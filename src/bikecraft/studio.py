@@ -83,6 +83,7 @@ ASSETS = {
     "/panels/chain-stays.js": ("panels/chain-stays.js", "text/javascript; charset=utf-8"),
     "/panels/catalog-stay.js": ("panels/catalog-stay.js", "text/javascript; charset=utf-8"),
     "/panels/stay-section.js": ("panels/stay-section.js", "text/javascript; charset=utf-8"),
+    "/panels/stay-deformation.js": ("panels/stay-deformation.js", "text/javascript; charset=utf-8"),
     "/panels/frame-messages.js": ("panels/frame-messages.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),
     "/panels/handlebar.js": ("panels/handlebar.js", "text/javascript; charset=utf-8"),

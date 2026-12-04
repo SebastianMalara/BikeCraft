@@ -121,10 +121,13 @@ def pieces(tube):
         middle = (sections[first]['s_mm'] + sections[last]['s_mm']) / 2
         segment = next(seg for seg in tube['path']['segments'] if middle <= seg['s1_mm'] + 1e-9)
         piece = {'first': first, 'last': last}
-        if segment['kind'] == 'line':
+        constant = all(_section_key(plane['section']) == _section_key(sections[first]['section'])
+                       for plane in sections[first:last + 1])
+        # A pressed stretch (#167) varies non-linearly between its planes.
+        pressed = any(plane['section']['kind'] == 'outline' for plane in sections[first:last + 1])
+        if segment['kind'] == 'line' and (constant or not pressed):
             piece['mode'] = 'ruled'
-        elif all(_section_key(plane['section']) == _section_key(sections[first]['section'])
-                 for plane in sections[first:last + 1]):
+        elif segment['kind'] == 'arc' and constant:
             piece.update(mode='revolve', center_mm=segment['center_mm'], normal=segment['normal'],
                          angle_rad=(sections[last]['s_mm'] - sections[first]['s_mm']) / segment['radius_mm'])
         else:
@@ -222,12 +225,19 @@ def profiled_stay_bounds(stay):
     linear pieces attain their extrema at the knots. Arcs: sampled every half
     degree with the exact ellipse support at each plane (sag below 1e-5 R).
     """
+    from .stay_deformation import Deformation, face_direction, press_section
     from .stay_section import frame, path_frame
 
     profile = stay['section_profile']
     length = stay['length_mm']
-    stations = [s['s_mm'] for s in profile['loft']['stations']]
-    positions = list(stations)
+    # Pressed stretches (#167) are bounded by their outline points at every
+    # loft plane and arc sample; the die only removes material.
+    pressed = [(item, Deformation.model_validate({key: item[key] for key in (
+        'from_tip_mm', 'length_mm', 'depth_mm', 'shape', 'radius_mm', 'transition_mm', 'face_deg')}))
+        for item in profile.get('deformations', [])]
+    positions = [s['s_mm'] for s in profile['loft']['stations']]
+    positions += [s['s_mm'] for s in profile['loft']['sections']
+                  if any(item['s_start_mm'] < s['s_mm'] < item['s_end_mm'] for item, _ in pressed)]
     for segment in stay['segments']:
         if segment['kind'] == 'arc':
             count = max(2, math.ceil(math.degrees(segment['angle_rad']) / ARC_STEP_DEG))
@@ -238,6 +248,18 @@ def profiled_stay_bounds(stay):
         origin, tangent = path_frame(stay['segments'], s)
         u, v = frame(tangent, profile['clock_deg'])
         side, plan = _dims_at(profile, s, length)
+        found = next(((item, d) for item, d in pressed if item['s_start_mm'] < s < item['s_end_mm']), None)
+        if found is not None:
+            item, deformation = found
+            depth = deformation.depth_at(length - s + profile['tip_cut_mm'])
+            local = face_direction(tangent, u, v, profile['inboard'], deformation.face_deg)
+            outline = press_section(side / 2, plan / 2, profile['wall_mm'], local, depth,
+                                    deformation.radius())['outer']
+            for x, y in outline:
+                for k in range(3):
+                    value = origin[k] + x * u[k] + y * v[k]
+                    lower[k], upper[k] = min(lower[k], value), max(upper[k], value)
+            continue
         for k in range(3):
             extent = math.hypot(side / 2 * u[k], plan / 2 * v[k])
             lower[k] = min(lower[k], origin[k] - extent)

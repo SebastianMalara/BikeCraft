@@ -244,6 +244,9 @@ pub struct Stay {
     /// names the nominal round stock and the section owns the shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<crate::stay_section::StaySection>,
+    /// Local crimps and dimples (#167), pressed into the resolved section.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deformations: Vec<crate::stay_deformation::Deformation>,
 }
 impl Stay {
     /// Largest outer dimension of the stay: its round diameter or the
@@ -318,6 +321,7 @@ impl Stay {
         if let Some(section) = &self.section {
             section.validate(self.wall_mm)?;
         }
+        crate::stay_deformation::validate_all(&self.deformations)?;
         Ok(())
     }
 }
@@ -662,6 +666,7 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
                 catalog_tube: None,
                 dropout_flange: None,
                 section: None,
+                deformations: vec![],
             },
         );
     }
@@ -690,6 +695,7 @@ pub(crate) fn proxy_seat_stays(frame: &Value) -> CoreResult<Value> {
             catalog_tube: None,
             dropout_flange: None,
             section: None,
+            deformations: vec![],
         };
         let point = crate::interfaces::vector;
         stays[role] = resolve_stay(&stay, point(&tube["start"])?, point(&tube["end"])?, 1.)?.0;
@@ -979,9 +985,21 @@ fn resolve_stay(spec: &Stay, start: P, end: P, side: f64) -> CoreResult<(Value, 
     });
     let mut resolved = circular_path(&segments, spec.diameter_mm, spec.wall_mm)?;
     resolved["points"] = json!(points);
-    if let Some(section) = &spec.section {
-        let tip_cut = spec.catalog_tube.as_ref().map_or(0., |tube| tube.tip_cut_mm);
-        crate::stay_section::apply(&mut resolved, section, spec.wall_mm, tip_cut)?;
+    if spec.section.is_some() || !spec.deformations.is_empty() {
+        let tip_cut = spec
+            .catalog_tube
+            .as_ref()
+            .map_or(0., |tube| tube.tip_cut_mm);
+        // A round stay with deformations (#167) is pressed from its round section.
+        let round = crate::stay_section::StaySection::round(spec.diameter_mm);
+        let section = spec.section.as_ref().unwrap_or(&round);
+        crate::stay_section::apply(
+            &mut resolved,
+            section,
+            spec.wall_mm,
+            tip_cut,
+            &spec.deformations,
+        )?;
     }
     let envelope = stay_envelope(&segments, spec.envelope_mm());
     // The annulus witness models a round section; a profiled stay keeps the

@@ -3,6 +3,7 @@ import math
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from .catalog_stay import CatalogTube
+from .stay_deformation import Deformation, validate_all as validate_deformations
 from .stay_section import StaySection, apply as apply_section
 
 class StrictModel(BaseModel):
@@ -104,6 +105,7 @@ class Stay(StrictModel):
     catalog_tube: CatalogTube|None=Field(default=None,exclude_if=lambda value: value is None)
     dropout_flange: DropoutFlange|None=Field(default=None,exclude_if=lambda value: value is None)
     section: StaySection|None=Field(default=None,exclude_if=lambda value: value is None)
+    deformations: list[Deformation]=Field(default_factory=list,exclude_if=lambda value: not value)
     @field_validator('diameter_mm','wall_mm',mode='before')
     @classmethod
     def numeric(cls,v):
@@ -122,6 +124,7 @@ class Stay(StrictModel):
         if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
         if self.catalog_tube is not None and self.bends: raise ValueError('A catalogue stay takes its bends from the catalogue shape')
         if self.section is not None: self.section.check_wall(self.wall_mm)
+        validate_deformations(self.deformations)
         return self
     def envelope_mm(self):
         return self.diameter_mm if self.section is None else self.section.envelope()
@@ -252,9 +255,12 @@ def resolve_stay(spec,start,end,side=1):
         length=bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
     length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
     resolved = _circular_path(segments, spec.diameter_mm, spec.wall_mm)
-    if spec.section is not None:
-        apply_section(resolved, spec.section, spec.wall_mm,
-                      spec.catalog_tube.tip_cut_mm if spec.catalog_tube is not None else 0.)
+    if spec.section is not None or spec.deformations:
+        # A round stay with deformations (#167) is pressed from its round section.
+        section = spec.section or StaySection(stations=[{'from_tip_mm': 0., 'side_mm': spec.diameter_mm,
+                                                         'plan_mm': spec.diameter_mm}])
+        apply_section(resolved, section, spec.wall_mm,
+                      spec.catalog_tube.tip_cut_mm if spec.catalog_tube is not None else 0., spec.deformations)
     envelope = _stay_envelope(segments, spec.envelope_mm())
     witness = (_stay_wall_intersection(segments, spec.diameter_mm, spec.wall_mm)
                if envelope['status'] == 'inconclusive' and spec.section is None else None)

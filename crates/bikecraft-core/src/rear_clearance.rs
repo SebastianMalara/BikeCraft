@@ -94,6 +94,49 @@ fn distance(point: [f64; 3], target: &Value) -> f64 {
         }
     }
 }
+/// Outer outline points of a non-round plane in world coordinates.
+pub(crate) fn outline_world(plane: &Value, a: f64, b: f64) -> Vec<[f64; 3]> {
+    let section = &plane["section"];
+    let points: Vec<[f64; 2]> = if section["kind"] == "outline" {
+        section["outer"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()])
+            .collect()
+    } else {
+        crate::stay_deformation::ellipse(a, b)
+    };
+    let origin = vec3(&plane["origin_mm"]);
+    let u = vec3(&plane["axis_u"]);
+    let v = vec3(&plane["axis_v"]);
+    points
+        .iter()
+        .map(|p| [0, 1, 2].map(|k| origin[k] + p[0] * u[k] + p[1] * v[k]))
+        .collect()
+}
+
+/// A plane measured on its outline: the nearest outline point is an upper
+/// bound, and less half the largest point spacing a lower one (1-Lipschitz).
+fn outline_reach(plane: &Value, a: f64, b: f64, target: &Value) -> (f64, f64) {
+    let points = outline_world(plane, a, b);
+    let nearest = points
+        .iter()
+        .map(|p| distance(*p, target))
+        .fold(f64::INFINITY, f64::min);
+    let spacing = (0..points.len())
+        .map(|i| {
+            let (p, q) = (points[i], points[(i + 1) % points.len()]);
+            ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt()
+        })
+        .fold(0., f64::max);
+    (nearest - spacing / 2., nearest)
+}
+
+fn sampled_plane(plane: &Value, a: f64, b: f64) -> bool {
+    plane["section"].is_object() && (plane["section"]["kind"] == "outline" || a != b)
+}
+
 fn row(
     stay: &Value,
     name: &str,
@@ -107,7 +150,8 @@ fn row(
         return json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":"unknown","lower_mm":null,"upper_mm":null,"witness_center_mm":null,"sample_max_interval_mm":null});
     };
     let sections = stay["sections"].as_array().unwrap();
-    // Each plane bounds its own section (#166): the outer semi-axes there.
+    // Each plane bounds its own section (#166): a round one by its radius, a
+    // non-round or pressed one (#167) on the points of its outer outline.
     let axes: Vec<_> = sections
         .iter()
         .map(|section| crate::stay_section::semi_axes(stay, section))
@@ -117,11 +161,39 @@ fn row(
         .zip(&axes)
         .map(|(section, (a, b))| distance(vec3(&section["origin_mm"]), target) - a.max(*b))
         .collect();
-    let best = distances.iter().copied().fold(f64::INFINITY, f64::min);
+    let mut lowers = distances.clone();
+    let mut uppers: Vec<f64> = distances
+        .iter()
+        .zip(&axes)
+        .map(|(d, (a, b))| d + (a.max(*b) - a.min(*b)))
+        .collect();
+    let sampled: Vec<bool> = sections
+        .iter()
+        .zip(&axes)
+        .map(|(section, (a, b))| sampled_plane(section, *a, *b))
+        .collect();
+    let mut best = (0..sections.len())
+        .filter(|&i| !sampled[i])
+        .map(|i| distances[i])
+        .fold(f64::INFINITY, f64::min);
+    // An outline point lies within the enclosing sphere and half a point
+    // spacing (at most the diameter) of the outline: skip planes that cannot
+    // come nearer than the best bound so far.
+    let reach = |i: usize| distances[i] - axes[i].0.max(axes[i].1);
+    let mut order: Vec<usize> = (0..sections.len()).filter(|&i| sampled[i]).collect();
+    order.sort_by(|&i, &j| reach(i).total_cmp(&reach(j)));
+    for i in order {
+        if reach(i) > best + 1e-8 {
+            break;
+        }
+        let (lower, upper) = outline_reach(&sections[i], axes[i].0, axes[i].1, target);
+        lowers[i] = lower;
+        uppers[i] = upper;
+        best = best.min(lower);
+    }
     // Keep the first tied witness on symmetric parts without changing the lower bound.
-    let index = distances.iter().position(|&d| d <= best + 1e-8).unwrap();
-    let (a, b) = axes[index];
-    let upper = distances[index] + (a.max(b) - a.min(b));
+    let index = lowers.iter().position(|&d| d <= best + 1e-8).unwrap();
+    let upper = uppers[index];
     let gap = sections
         .windows(2)
         .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())
@@ -240,6 +312,13 @@ pub fn stay_brake(rear: &Value, brakes: Option<&Value>, roles: &[&str]) -> Value
                 let (radial, normal) = crate::stay_section::semi_axes(stay, station);
                 let origin = vec3(&station["origin_mm"]);
                 if distance(origin, target) - radial.max(normal) >= upper {
+                    continue;
+                }
+                if station["section"]["kind"] == "outline" {
+                    // A pressed plane (#167): its actual outer outline.
+                    for point in outline_world(station, radial, normal) {
+                        upper = upper.min(distance(point, target));
+                    }
                     continue;
                 }
                 let u = vec3(&station["axis_u"]);

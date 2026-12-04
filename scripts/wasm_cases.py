@@ -273,6 +273,20 @@ def main():
                                         'clock_deg': clock}
     for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
         add('oval-stays-' + op, op, {'document':oval_stays})
+    # Local crimps and dimples (#167): a dimple on one round chain stay, a
+    # flat crimp on top of both clocked oval seat stays.
+    deformed_stays = copy.deepcopy(catalog_rear)
+    deformed_config = deformed_stays['geometry']['rear_triangle']['stays']
+    deformed_config['chain_left']['deformations'] = [
+        {'from_tip_mm': 200, 'length_mm': 80, 'depth_mm': 3, 'shape': 'dimple', 'radius_mm': 20,
+         'transition_mm': 20}]
+    for role in ('seat_left', 'seat_drive'):
+        deformed_config[role]['section'] = copy.deepcopy(oval_config[role]['section'])
+        deformed_config[role]['deformations'] = [
+            {'from_tip_mm': 250, 'length_mm': 40, 'depth_mm': 2, 'shape': 'flat', 'face_deg': 90,
+             'transition_mm': 10}]
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('deformed-stays-' + op, op, {'document':deformed_stays})
     add('asymmetric-pair-axis-configure', 'project.rear_triangle',
         {'document':catalog_rear, 'configuration':rear_pair})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
@@ -2181,6 +2195,8 @@ def main():
                          'reference':native_preview(asymmetric_pair_axis, view), 'reference_engine':'rust-native'})
         previews.append({'label':'oval-stays-'+view, 'document':oval_stays, 'view':view,
                          'reference':native_preview(oval_stays, view), 'reference_engine':'rust-native'})
+        previews.append({'label':'deformed-stays-'+view, 'document':deformed_stays, 'view':view,
+                         'reference':native_preview(deformed_stays, view), 'reference_engine':'rust-native'})
     for label,document in special_documents.items():
         previews.append({'label':label+'-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'),'reference_engine':'rust-native'})

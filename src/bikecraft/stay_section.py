@@ -9,6 +9,9 @@ import math
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .stay_deformation import (HOLD_INTERVAL_MM, MIN_BORE_MM, TRANSITION_PLANES, face_direction,
+                              outlines_cross, press_section)
+
 ASSUMPTIONS = ('orientation', 'transition', 'extent')
 
 
@@ -129,17 +132,85 @@ def _dedup(values):
     return out
 
 
-def apply(resolved, section, wall, tip_cut):
-    """Add per-plane dimensions, a sparse CAD loft and the exact volume."""
+def _segment_at(segments, s):
+    return next((x for x in segments if s <= x['s1_mm'] + 1e-9), segments[-1])
+
+
+class _Pressing:
+    """The stay's deformations (#167) along its resolved centreline."""
+
+    def __init__(self, segments, length, tip_cut, section, deformations):
+        self.segments, self.length, self.tip_cut = segments, length, tip_cut
+        self.section, self.deformations = section, list(deformations)
+        self.inboard = 0.
+        self.zones = []
+        if not self.deformations:
+            return
+        middle, _ = path_frame(segments, length / 2)
+        if abs(middle[1]) < 1:
+            raise ValueError('A deformation needs a stay that leaves the centre plane')
+        self.inboard = -1. if middle[1] > 0 else 1.
+        margin = section.envelope()
+        for index, deformation in enumerate(self.deformations):
+            start, end = deformation.zone()
+            if start < tip_cut + margin - 1e-9 or end > tip_cut + length - margin + 1e-9:
+                raise ValueError('A stay deformation must lie inside the tube, '
+                                 'one section envelope from each end')
+            t = deformation.transition()
+            edges = _dedup([length - (f - tip_cut) for f in (start, start + t, end - t, end)])
+            self.zones.append((index, deformation, edges))
+
+    def knots(self):
+        return [s for _, _, edges in self.zones for s in edges]
+
+    def samples(self):
+        result = []
+        for _, _, edges in self.zones:
+            pairs = list(zip(edges, edges[1:]))
+            for k, (a, b) in enumerate(pairs):
+                n = TRANSITION_PLANES if k in (0, len(pairs) - 1) else max(1, math.ceil((b - a) / HOLD_INTERVAL_MM))
+                result += [a + (b - a) * i / n for i in range(1, n)]
+        return result
+
+    def active(self, s):
+        """Index, declaration and depth of the deformation pressing at ``s``."""
+        from_tip = self.length - s + self.tip_cut
+        for index, deformation, edges in self.zones:
+            if edges[0] - 1e-9 <= s <= edges[-1] + 1e-9:
+                depth = deformation.depth_at(from_tip)
+                if depth > 0:
+                    return index, deformation, depth
+        return None
+
+    def press(self, s, tangent, u, v, side, plan, wall):
+        found = self.active(s)
+        if found is None:
+            return None
+        index, deformation, depth = found
+        direction = face_direction(tangent, u, v, self.inboard, deformation.face_deg)
+        pressed = press_section(side / 2, plan / 2, wall, direction, depth, deformation.radius())
+        return index, depth, direction, pressed
+
+
+def apply(resolved, section, wall, tip_cut, deformations=()):
+    """Add per-plane sections, a CAD loft and the material volume."""
     segments = resolved['segments']
     length = resolved['length_mm']
     kind = section.kind()
+    pressing = _Pressing(segments, length, tip_cut, section, deformations)
 
     def dims(s):
         return section.dims(length - s + tip_cut)
 
-    def value(side, plan):
-        return {'kind': kind, 'width_mm': side, 'height_mm': plan, 'wall_mm': wall}
+    def value(s, tangent, u, v):
+        side, plan = dims(s)
+        found = pressing.press(s, tangent, u, v, side, plan, wall)
+        if found is None:
+            return {'kind': kind, 'width_mm': side, 'height_mm': plan, 'wall_mm': wall}
+        index, depth, direction, pressed = found
+        return {'kind': 'outline', 'width_mm': side, 'height_mm': plan, 'wall_mm': wall,
+                'deformation': index, 'depth_mm': depth, 'direction': direction,
+                'outer': pressed['outer'], 'inner': pressed['inner'], 'area_mm2': pressed['area']}
 
     knots = [0., length]
     for segment in segments:
@@ -151,32 +222,84 @@ def apply(resolved, section, wall, tip_cut):
             knots.append(s)
         stations.append({'from_tip_mm': station.from_tip_mm, 's_mm': s,
                          'side_mm': station.side_mm, 'plan_mm': station.plan_mm})
-    knots = _dedup(knots)
-    volume = 0.
-    for a, b in zip(knots, knots[1:]):
-        area = [_annulus_area(*dims(s), wall) for s in (a, (a + b) / 2, b)]
-        volume += (b - a) / 6 * (area[0] + 4 * area[1] + area[2])
-    samples = list(knots)
+    knots = _dedup(knots + pressing.knots())
+    samples = list(knots) + pressing.samples()
     for segment in segments:
         if segment['kind'] == 'arc':
             n = max(math.ceil(segment['angle_rad'] / math.radians(5)), 2)
             s0, s1 = segment['s0_mm'], segment['s1_mm']
             samples += [s0 + (s1 - s0) * i / n for i in range(1, n)]
     samples = _dedup(samples)
-    if len(samples) > 150:
-        raise ValueError('Stay section requires more than 150 loft planes')
+    if len(samples) > 300:
+        raise ValueError('Stay section requires more than 300 loft planes')
+
+    def pressed_area(s, segment):
+        # A pressed section's centroid leaves the centreline: on a bend the
+        # material nearer the bend centre sweeps a shorter path (Pappus).
+        origin, tangent = path_frame(segments, s)
+        u, v = frame(tangent, section.clock_deg)
+        side, plan = dims(s)
+        found = pressing.press(s, tangent, u, v, side, plan, wall)
+        if found is None:
+            return _annulus_area(side, plan, wall)
+        area, moment = found[3]['area'], found[3]['moment']
+        if segment['kind'] == 'arc':
+            toward = _unit(_sub(segment['center_mm'], origin))
+            area -= (moment[0] * _dot(toward, u) + moment[1] * _dot(toward, v)) / segment['radius_mm']
+        return area
+
+    volume = 0.
+    for a, b in zip(knots, knots[1:]):
+        if pressing.active((a + b) / 2) is None:
+            area = [_annulus_area(*dims(s), wall) for s in (a, (a + b) / 2, b)]
+            volume += (b - a) / 6 * (area[0] + 4 * area[1] + area[2])
+            continue
+        segment = _segment_at(segments, (a + b) / 2)
+        panels = [s for s in samples if a - 1e-9 <= s <= b + 1e-9]
+        for p, q in zip(panels, panels[1:]):
+            volume += (q - p) / 6 * (pressed_area(p, segment) + 4 * pressed_area((p + q) / 2, segment)
+                                     + pressed_area(q, segment))
     loft = []
     for s in samples:
         origin, tangent = path_frame(segments, s)
         u, v = frame(tangent, section.clock_deg)
         loft.append({'s_mm': s, 'origin_mm': origin, 'tangent': tangent, 'axis_u': u, 'axis_v': v,
-                     'section': value(*dims(s))})
+                     'section': value(s, tangent, u, v)})
     for plane in resolved['sections']:
         u, v = _rotate(plane['axis_u'], plane['axis_v'], section.clock_deg)
         plane['axis_u'], plane['axis_v'] = u, v
-        plane['section'] = value(*dims(plane['s_mm']))
+        plane['section'] = value(plane['s_mm'], plane['tangent'], u, v)
+    resolved_deformations = []
+    for index, deformation, edges in pressing.zones:
+        t = deformation.transition()
+        bores = []
+        for from_tip in (deformation.zone()[0] + t, deformation.from_tip_mm, deformation.zone()[1] - t):
+            s = length - (from_tip - tip_cut)
+            _, tangent = path_frame(segments, s)
+            u, v = frame(tangent, section.clock_deg)
+            pressed = pressing.press(s, tangent, u, v, *dims(s), wall)[3]
+            if pressed['bore'] < MIN_BORE_MM:
+                raise ValueError('The deformation collapses the stay bore')
+            if outlines_cross(pressed['outer'], pressed['inner']):
+                raise ValueError('The deformation folds the stay section')
+            bores.append(pressed['bore'])
+        s = length - (deformation.from_tip_mm - tip_cut)
+        centre, tangent = path_frame(segments, s)
+        u, v = frame(tangent, section.clock_deg)
+        local = face_direction(tangent, u, v, pressing.inboard, deformation.face_deg)
+        resolved_deformations.append({
+            'index': index, 'shape': deformation.shape, 'from_tip_mm': deformation.from_tip_mm,
+            'length_mm': deformation.length_mm, 'transition_mm': t, 'depth_mm': deformation.depth_mm,
+            'radius_mm': deformation.radius_mm, 'face_deg': deformation.face_deg,
+            's_start_mm': edges[0], 's_end_mm': edges[-1], 'centre_s_mm': s, 'centre_mm': centre,
+            'direction': [local[0] * u[k] + local[1] * v[k] for k in range(3)],
+            'minimum_bore_mm': min(bores)})
     ends = [list(dims(0.)), list(dims(length))]
     resolved['diameter_mm'] = section.envelope()
+    method = 'Simpson integration of the linear elliptic annulus; exact for centred sections'
+    if pressing.zones:
+        method += ('. Pressed planes: composite Simpson over the exact annulus less the polygon area the die '
+                   'removes, with the centroid shift on bends')
     resolved['section_profile'] = {
         'kind': kind, 'clock_deg': section.clock_deg, 'source': section.source,
         'assumed': list(section.assumed), 'stations': stations, 'wall_mm': wall,
@@ -186,8 +309,10 @@ def apply(resolved, section, wall, tip_cut):
         'volume_mm3': volume,
         'loft': {'path': {'segments': segments, 'length_mm': length},
                  'stations': [{'s_mm': s} for s in knots], 'sections': loft, 'volume_mm3': volume,
-                 'volume_method': 'Simpson integration of the linear elliptic annulus; exact for centred sections'},
+                 'volume_method': method},
     }
+    if pressing.zones:
+        resolved['section_profile'].update(deformations=resolved_deformations, inboard=pressing.inboard)
     return resolved
 
 

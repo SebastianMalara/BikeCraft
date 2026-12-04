@@ -49,6 +49,7 @@ mod rider;
 pub mod seat_sleeve;
 mod seating;
 pub mod special_frames;
+pub mod stay_deformation;
 pub mod stay_section;
 mod steering;
 mod tandem;

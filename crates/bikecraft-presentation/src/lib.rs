@@ -151,6 +151,84 @@ fn convex_hull(mut points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     lower
 }
 
+/// Mark each crimp or dimple (#167) at its deepest point, with a short leader
+/// along the pressing direction and its declaration as the title.
+fn deformation_marks(markup: &mut String, role: &str, stay: &Value, side: bool, style: Style) {
+    let Some(items) = stay["section_profile"]["deformations"].as_array() else {
+        return;
+    };
+    let planes = stay["sections"].as_array().unwrap();
+    for item in items {
+        let centre = n(&item["centre_s_mm"]);
+        let Some(plane) = planes
+            .iter()
+            .filter(|plane| plane["section"]["kind"] == "outline")
+            .min_by(|a, b| {
+                (n(&a["s_mm"]) - centre)
+                    .abs()
+                    .total_cmp(&(n(&b["s_mm"]) - centre).abs())
+            })
+        else {
+            continue;
+        };
+        let section = &plane["section"];
+        let d = [n(&section["direction"][0]), n(&section["direction"][1])];
+        let face = section["outer"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|q| [n(&q[0]), n(&q[1])])
+            .filter(|q| q[0] * d[0] + q[1] * d[1] > 0.)
+            .min_by(|a, b| {
+                (a[1] * d[0] - a[0] * d[1])
+                    .abs()
+                    .total_cmp(&(b[1] * d[0] - b[0] * d[1]).abs())
+            })
+            .unwrap_or([0., 0.]);
+        let origin = p(&plane["origin_mm"]);
+        let u = p(&plane["axis_u"]);
+        let v = p(&plane["axis_v"]);
+        let at = |scale: f64| {
+            project(
+                [0, 1, 2].map(|i| origin[i] + face[0] * scale * u[i] + face[1] * scale * v[i]),
+                side,
+            )
+        };
+        let along = (face[0] * face[0] + face[1] * face[1]).sqrt().max(1e-9);
+        let (x1, y1) = at(1.);
+        let (x2, y2) = at((along + 6.) / along);
+        let depth = fmt_mm(n(&item["depth_mm"]));
+        let length = fmt_mm(n(&item["length_mm"]));
+        let labels = if item["shape"] == "flat" {
+            [
+                format!("Schiacciatura: profondità {depth} mm, lunghezza {length} mm"),
+                format!("Crimp: {depth} mm deep, {length} mm long"),
+                format!("Quetschung: {depth} mm tief, {length} mm lang"),
+                format!("Aplastado: {depth} mm de profundidad, {length} mm de longitud"),
+                format!("Écrasement : {depth} mm de profondeur, {length} mm de longueur"),
+                format!("Esmagamento: {depth} mm de profundidade, {length} mm de comprimento"),
+            ]
+        } else {
+            [
+                format!("Incavo: profondità {depth} mm, lunghezza {length} mm"),
+                format!("Dimple: {depth} mm deep, {length} mm long"),
+                format!("Delle: {depth} mm tief, {length} mm lang"),
+                format!("Hendidura: {depth} mm de profundidad, {length} mm de longitud"),
+                format!("Creux : {depth} mm de profondeur, {length} mm de longueur"),
+                format!("Reentrância: {depth} mm de profundidade, {length} mm de comprimento"),
+            ]
+        };
+        let (label, copy) = drawing_copy(style, labels.each_ref().map(String::as_str), "text");
+        let index = item["index"].as_u64().unwrap_or(0);
+        write!(markup, r##"<g data-stay-deformation="{role}-{index}"><title{copy}>{label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d"/><circle cx="{x1:.3}" cy="{y1:.3}" r="1.2" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+    }
+}
+
+fn fmt_mm(value: f64) -> String {
+    let rounded = (value * 100.).round() / 100.;
+    format!("{rounded}")
+}
+
 fn swept_outline(rings: &[Vec<(f64, f64)>]) -> String {
     rings
         .windows(2)
@@ -597,17 +675,24 @@ fn rear_projection(
                 let origin = p(&station["origin_mm"]);
                 let u = p(&station["axis_u"]);
                 let v = p(&station["axis_v"]);
-                (0..32)
+                // A pressed plane (#167) draws its actual outer outline.
+                let pressed: Vec<(f64, f64)> = station["section"]["outer"]
+                    .as_array()
+                    .map(|points| points.iter().map(|q| (n(&q[0]), n(&q[1]))).collect())
+                    .unwrap_or_default();
+                let count = if pressed.is_empty() {
+                    32
+                } else {
+                    pressed.len()
+                };
+                (0..count)
                     .map(|index| {
-                        let angle = std::f64::consts::TAU * f64::from(index) / 32.;
-                        let (x, y) = project(
-                            [0, 1, 2].map(|i| {
-                                origin[i]
-                                    + radius * angle.cos() * u[i]
-                                    + normal_radius * angle.sin() * v[i]
-                            }),
-                            side,
-                        );
+                        let (a, b) = pressed.get(index).copied().unwrap_or_else(|| {
+                            let angle = std::f64::consts::TAU * index as f64 / 32.;
+                            (radius * angle.cos(), normal_radius * angle.sin())
+                        });
+                        let (x, y) =
+                            project([0, 1, 2].map(|i| origin[i] + a * u[i] + b * v[i]), side);
                         // Sort coincident projected bridge coordinates at SVG precision.
                         if bucket == "bridges" {
                             let snap = |mm: f64| (mm * 1000. + 0.5).floor() / 1000.;
@@ -625,6 +710,7 @@ fn rear_projection(
             "<g data-rear-part=\"{role}\"{context}><path d=\"{path}\" fill=\"{color}\"/>"
         )
         .unwrap();
+        deformation_marks(markup, role, stay, side, style);
         centerline(
             markup,
             stay["sections"]

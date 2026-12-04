@@ -943,11 +943,16 @@ def _solids(ocp, shape):
     return found
 
 
-def _measure(ocp, shape, label: str) -> dict:
+def _measure(ocp, shape, label: str, precise: bool = False) -> dict:
     if not ocp['BRepCheck_Analyzer'](shape).IsValid():
         raise StepOcpError(f'{label}: OCP produced an invalid B-rep.')
     props = ocp['GProp_GProps']()
-    ocp['BRepGProp'].VolumeProperties_s(shape, props)
+    if precise:
+        # Smooth B-spline lofts (#167) need adaptive integration: the default
+        # Gauss rule overestimates their volume by a few tenths of a percent.
+        ocp['BRepGProp'].VolumeProperties_s(shape, props, 1e-7)
+    else:
+        ocp['BRepGProp'].VolumeProperties_s(shape, props)
     bounds = ocp['Bnd_Box']()
     ocp['BRepBndLib'].AddOptimal_s(shape, bounds, False, False)
     if bounds.IsVoid():
@@ -1085,7 +1090,10 @@ def _outline_wire(ocp, plane, key):
             made = ocp['BRepBuilderAPI_MakeEdge'](circle, start, start + math.radians(edge['sweep_deg']))
         else:
             from OCP.GeomAPI import GeomAPI_Interpolate
-            from OCP.TColgp import TColgp_HArray1OfPnt
+            try:  # OCP 7.8+ exposes NCollection arrays under OCP.OCP.collections.
+                from OCP.OCP.collections import HArray1_gp_Pnt as TColgp_HArray1OfPnt
+            except ImportError:
+                from OCP.TColgp import TColgp_HArray1OfPnt
             points = edge['points']
             array = TColgp_HArray1OfPnt(1, len(points))
             for index, point in enumerate(points, start=1):
@@ -1113,30 +1121,53 @@ def _make_section_loft(ocp, spec):
         maker.Add(inner)
         return _checked(maker, spec.name, 'build a section face')
 
-    def loft(chain, key, ruled):
-        maker = ocp['BRepOffsetAPI_ThruSections'](True, ruled)
-        maker.CheckCompatibility(False)
-        for plane in chain:
-            maker.AddWire(_outline_wire(ocp, plane, key))
-        maker.Build()
-        return _checked(maker, spec.name, 'loft the section planes')
+    # Sew the lateral surfaces of every piece and the two end faces into one
+    # shell: hollowing and joining B-spline lofts by Boolean operations takes
+    # minutes on pressed outlines (#167), sewing takes seconds.
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid, BRepBuilderAPI_Sewing
+    from OCP.ShapeFix import ShapeFix_Solid
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL
+    from OCP.TopExp import TopExp_Explorer
 
-    solids = []
+    sewing = BRepBuilderAPI_Sewing(1e-6)
+
+    def add(shape):
+        explorer = TopExp_Explorer(shape, TopAbs_FACE)
+        while explorer.More():
+            sewing.Add(explorer.Current())
+            explorer.Next()
+
     for piece in spec.data['pieces']:
         chain = planes[piece['first']:piece['last'] + 1]
-        if piece['mode'] == 'revolve':
-            axis = ocp['gp_Ax1'](_pnt(ocp, piece['center_mm']), _dir(ocp, piece['normal']))
-            solid = _checked(ocp['BRepPrimAPI_MakeRevol'](face(chain[0]), axis, piece['angle_rad']),
-                             spec.name, 'revolve a constant bend')
-        else:
-            ruled = piece['mode'] == 'ruled'
-            solid = _checked(ocp['BRepAlgoAPI_Cut'](loft(chain, 'outer', ruled), loft(chain, 'inner', ruled)),
-                             spec.name, 'hollow a lofted piece')
-        solids.append(solid)
-    shape = solids[0]
-    for solid in solids[1:]:
-        shape = _checked(ocp['BRepAlgoAPI_Fuse'](shape, solid), spec.name, 'join the lofted pieces')
-    return _single_solid(ocp, shape, spec.name)
+        for key in ('outer', 'inner'):
+            if piece['mode'] == 'revolve':
+                axis = ocp['gp_Ax1'](_pnt(ocp, piece['center_mm']), _dir(ocp, piece['normal']))
+                add(_checked(ocp['BRepPrimAPI_MakeRevol'](_outline_wire(ocp, chain[0], key), axis,
+                                                          piece['angle_rad']),
+                             spec.name, 'revolve a constant bend'))
+            else:
+                maker = ocp['BRepOffsetAPI_ThruSections'](False, piece['mode'] == 'ruled')
+                maker.CheckCompatibility(False)
+                for plane in chain:
+                    maker.AddWire(_outline_wire(ocp, plane, key))
+                maker.Build()
+                add(_checked(maker, spec.name, 'loft the section planes'))
+    add(face(planes[0]))
+    add(face(planes[-1]))
+    sewing.Perform()
+    explorer = TopExp_Explorer(sewing.SewedShape(), TopAbs_SHELL)
+    if not explorer.More():
+        raise StepOcpError(f'{spec.name}: OCP could not sew the lofted surfaces into a shell.')
+    shell = ocp['TopoDS'].Shell(explorer.Current())
+    explorer.Next()
+    if explorer.More():
+        raise StepOcpError(f'{spec.name}: the lofted surfaces do not close into one shell.')
+    made = BRepBuilderAPI_MakeSolid(shell)
+    if not made.IsDone():
+        raise StepOcpError(f'{spec.name}: OCP could not close the sewn shell into a solid.')
+    fix = ShapeFix_Solid(made.Solid())
+    fix.Perform()
+    return _single_solid(ocp, fix.Solid(), spec.name)
 
 
 def _make_plate(ocp, spec):
@@ -1250,13 +1281,13 @@ def _check_destination(destination: Path) -> None:
         raise FileExistsError(f'Output already exists: {destination}')
 
 
-def _read_step(ocp, path: Path) -> list[dict]:
+def _read_step(ocp, path: Path, precise: bool = False) -> list[dict]:
     reader = ocp['STEPControl_Reader']()
     if reader.ReadFile(str(path)) != ocp['IFSelect_RetDone']:
         raise StepOcpError('The written STEP file could not be reopened.')
     if not reader.TransferRoots():
         raise StepOcpError('The written STEP file contains no transferable root.')
-    return [_measure(ocp, solid, 'reopened STEP solid') for solid in _solids(ocp, reader.OneShape())]
+    return [_measure(ocp, solid, 'reopened STEP solid', precise) for solid in _solids(ocp, reader.OneShape())]
 
 
 def build_step(plan: object, destination: str | os.PathLike[str], *,
@@ -1281,9 +1312,11 @@ def build_step(plan: object, destination: str | os.PathLike[str], *,
 
 def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, source_sha256):
     shapes = []
+    precise = any(spec.kind == 'section_loft' and any(piece['mode'] == 'smooth' for piece in spec.data['pieces'])
+                  for spec in specs)
     for spec in specs:
         shape = make_solid(ocp, spec)
-        measured = _measure(ocp, shape, spec.name)
+        measured = _measure(ocp, shape, spec.name, precise)
         if not spec.matches(measured):
             raise StepOcpError(
                 f'{spec.name}: OCP geometry differs from the declared {spec.kind} '
@@ -1309,7 +1342,7 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
         if b'SI_UNIT(.MILLI.,.METRE.)' not in data:
             raise StepOcpError('The written STEP file does not declare millimetre units.')
 
-        actual = _read_step(ocp, output)
+        actual = _read_step(ocp, output, precise) if precise else _read_step(ocp, output)
         if len(actual) != len(specs):
             raise StepOcpError(
                 f'The reopened STEP file contains {len(actual)} solids instead of {len(specs)}.')

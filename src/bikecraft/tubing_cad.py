@@ -93,6 +93,12 @@ def loft_commands(role, tube, name=None):
                 emit('sketch.line', points=[profile['end'],profile['tip'],profile['start']],
                      ids=ids, infer=False, connect=True)
                 entities.extend([f'a{arc_index}',*ids])
+        elif section['kind'] == 'outline':
+            # A pressed stay plane (#167): periodic cubic splines through the
+            # resolved outline points, outer then inner.
+            for key in ('outer', 'inner'):
+                emit('sketch.spline.fit_point', points=section[key], periodic=True)
+            entities = ['s1', 's2']
         else:
             raise ValueError('Unsupported custom tube section')
         emit('sketch.constraint.fix', entities=entities, fixed=True)

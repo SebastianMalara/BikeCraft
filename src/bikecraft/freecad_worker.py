@@ -95,25 +95,32 @@ def _outline_wire(plane, key):
 
 
 def _section_loft(body):
+    """Sew the lateral surfaces of every piece and the two end faces into one
+    solid; hollowing and joining B-spline lofts by Boolean operations takes
+    minutes on pressed outlines (#167), sewing takes seconds."""
     planes = body['sections']
-    solids = []
+    faces = []
+
+    def end_face(plane):
+        return Part.Face(Part.Face(_outline_wire(plane, 'outer')).cut(Part.Face(_outline_wire(plane, 'inner'))).Faces[0])
+
     for piece in body['pieces']:
         chain = planes[piece['first']:piece['last'] + 1]
-        if piece['mode'] == 'revolve':
-            outer = Part.Face(_outline_wire(chain[0], 'outer'))
-            inner = Part.Face(_outline_wire(chain[0], 'inner'))
-            solid = outer.cut(inner).Faces[0].revolve(V(*piece['center_mm']), V(*piece['normal']),
-                                                      math.degrees(piece['angle_rad']))
-        else:
-            ruled = piece['mode'] == 'ruled'
-            outer, inner = (Part.makeLoft([_outline_wire(plane, key) for plane in chain], True, ruled)
-                            for key in ('outer', 'inner'))
-            solid = outer.cut(inner)
-        solids.append(solid)
-    fused = solids[0]
-    for solid in solids[1:]:
-        fused = fused.fuse(solid)
-    return fused.removeSplitter()
+        for key in ('outer', 'inner'):
+            if piece['mode'] == 'revolve':
+                surface = _outline_wire(chain[0], key).revolve(V(*piece['center_mm']), V(*piece['normal']),
+                                                               math.degrees(piece['angle_rad']))
+            else:
+                surface = Part.makeLoft([_outline_wire(plane, key) for plane in chain], False,
+                                        piece['mode'] == 'ruled')
+            faces.extend(surface.Faces)
+    faces += [end_face(planes[0]), end_face(planes[-1])]
+    shell = Part.Shell(faces)
+    shell.sewShape()
+    solid = Part.Solid(shell)
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
 
 
 def _custom_fillet(body):
