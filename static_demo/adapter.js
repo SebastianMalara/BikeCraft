@@ -313,8 +313,12 @@
   const POSTURES = ["aero", "sport", "endurance", "upright"];
   const PROVENANCES = ["self_measured", "assisted", "fitter"];
   const BODY_PROTOCOL = "bikecraft-body-v1";
+  const PREFILL_METHOD = "ansur2-height-quantile-p50-v1";
+  const REFERENCE_GROUPS = ["male", "female"];
+  const ESTIMATABLE_BODY_FIELDS = ["inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
   const BODY_FIELDS = ["height_mm", "inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
   const BODY_ANSWERS = BODY_FIELDS.map((key) => "body_" + key);
+  const BODY_PREFILL_ANSWERS = ["body_reference_group", "body_prefill_method", "body_estimated_fields"];
   const BODY_LIMITS = {
     height_mm: [900, 2300, "height"],
     inseam_mm: [450, 1100, "inseam"],
@@ -323,7 +327,7 @@
     foot_mm: [150, 350, "foot"],
   };
   const AVATAR_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
-  const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", ...AVATAR_FIELDS, "posture"];
+  const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", ...BODY_PREFILL_ANSWERS, ...AVATAR_FIELDS, "posture"];
   // Starting preset and proposed topology; posture is a declared preference, not a default.
   const USE_DEFAULTS = {
     road: ["road", "diamond", null],
@@ -471,6 +475,9 @@
       longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
+      body_reference_group: value.body_reference_group ?? null,
+      body_prefill_method: value.body_prefill_method ?? null,
+      body_estimated_fields: value.body_estimated_fields ?? null,
     };
     for (const key of BODY_FIELDS) answers["body_" + key] = value["body_" + key] ?? null;
     for (const key of AVATAR_FIELDS) answers[key] = value[key] ?? null;
@@ -490,6 +497,27 @@
     }
     for (const [key, [minimum, maximum, label]] of Object.entries(BODY_LIMITS)) {
       if (answers["body_" + key] !== null) readNumber(answers["body_" + key], minimum, maximum, diagnostic(label));
+    }
+    if (answers.body_reference_group !== null && !REFERENCE_GROUPS.includes(answers.body_reference_group)) {
+      invalid(diagnostic("wizardAnswers"));
+    }
+    if (answers.body_prefill_method !== null && answers.body_prefill_method !== PREFILL_METHOD) {
+      invalid(diagnostic("wizardAnswers"));
+    }
+    if (answers.body_estimated_fields !== null) {
+      if (!Array.isArray(answers.body_estimated_fields)
+          || answers.body_estimated_fields.some((f) => !ESTIMATABLE_BODY_FIELDS.includes(f))
+          || new Set(answers.body_estimated_fields).size !== answers.body_estimated_fields.length) {
+        invalid(diagnostic("wizardAnswers"));
+      }
+      if (answers.body_estimated_fields.length) {
+        if (answers.body_reference_group === null || answers.body_prefill_method !== PREFILL_METHOD || answers.body_height_mm === null) {
+          invalid(diagnostic("wizardAnswers"));
+        }
+        for (const field of answers.body_estimated_fields) {
+          if (answers["body_" + field] === null) invalid(diagnostic("wizardAnswers"));
+        }
+      }
     }
     const avatarGiven = AVATAR_FIELDS.map((key) => answers[key] !== null);
     if (avatarGiven.some(Boolean) && !avatarGiven.every(Boolean)) {
@@ -539,7 +567,11 @@
       if (values["body_" + key] !== null) measurements[key] = values["body_" + key];
     }
     if (!Object.keys(measurements).length) return null;
-    return { protocol: BODY_PROTOCOL, provenance: values.body_provenance, ...measurements };
+    const profile = { protocol: BODY_PROTOCOL, provenance: values.body_provenance, ...measurements };
+    if (values.body_reference_group !== null) profile.reference_group = values.body_reference_group;
+    if (values.body_prefill_method !== null) profile.prefill_method = values.body_prefill_method;
+    if (values.body_estimated_fields?.length) profile.estimated_fields = [...values.body_estimated_fields];
+    return profile;
   }
 
   function validateBikeDraft(raw) {

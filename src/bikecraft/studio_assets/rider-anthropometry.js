@@ -15,9 +15,9 @@
 
 export const RIDER_ANTHROPOMETRY = {
   "dataset_id": "ansur2-2012-working",
-  "prefill_method": "ansur2-height-ols-p50-v1",
+  "prefill_method": "ansur2-height-quantile-p50-v1",
   "avatar_mapping_method": "ansur2-body-to-avatar-v1",
-  "point_estimate": "height-conditioned 50th percentile (OLS conditional expectation E[Y | stature, sex], verified symmetric within +-1.0 mm residual median)",
+  "point_estimate": "Height-conditioned P50 from sex-specific linear median (L1) regression on the 2012 ANSUR II working database",
   "precision_mm": 1,
   "rounding": "half_up_positive_mm (floor(x + 0.5))",
   "source": {
@@ -47,28 +47,20 @@ export const RIDER_ANTHROPOMETRY = {
       "stature_sd_mm": 68.55,
       "from_height": {
         "inseam_mm": {
-          "intercept_mm": -176.319031,
-          "slope": 0.582075,
-          "r2": 0.7364,
-          "see_mm": 23.88
+          "intercept_mm": -181.886792452832,
+          "slope": 0.584905660377
         },
         "torso_mm": {
-          "intercept_mm": 74.869998,
-          "slope": 0.294834,
-          "r2": 0.4117,
-          "see_mm": 24.16
+          "intercept_mm": 67.165605095541,
+          "slope": 0.299363057325
         },
         "arm_mm": {
-          "intercept_mm": -24.073647,
-          "slope": 0.390288,
-          "r2": 0.676,
-          "see_mm": 18.52
+          "intercept_mm": -21.179104477611,
+          "slope": 0.388059701493
         },
         "foot_mm": {
-          "intercept_mm": 30.133685,
-          "slope": 0.137252,
-          "r2": 0.5156,
-          "see_mm": 9.12
+          "intercept_mm": 27.50495049505,
+          "slope": 0.138613861386
         },
         "avatar_thigh_mm": {
           "intercept_mm": -76.790144,
@@ -183,28 +175,20 @@ export const RIDER_ANTHROPOMETRY = {
       "stature_sd_mm": 64.2,
       "from_height": {
         "inseam_mm": {
-          "intercept_mm": -179.095593,
-          "slope": 0.590377,
-          "r2": 0.721,
-          "see_mm": 23.58
+          "intercept_mm": -172.931034482759,
+          "slope": 0.586206896552
         },
         "torso_mm": {
-          "intercept_mm": 85.511251,
-          "slope": 0.283616,
-          "r2": 0.4167,
-          "see_mm": 21.55
+          "intercept_mm": 69.419161676647,
+          "slope": 0.293413173653
         },
         "arm_mm": {
-          "intercept_mm": -48.957623,
-          "slope": 0.40273,
-          "r2": 0.661,
-          "see_mm": 18.52
+          "intercept_mm": -40.691176470588,
+          "slope": 0.397058823529
         },
         "foot_mm": {
-          "intercept_mm": 18.497638,
-          "slope": 0.139883,
-          "r2": 0.5215,
-          "see_mm": 8.6
+          "intercept_mm": 17.203125,
+          "slope": 0.140625
         },
         "avatar_thigh_mm": {
           "intercept_mm": -42.512401,

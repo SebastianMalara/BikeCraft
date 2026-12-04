@@ -13,20 +13,21 @@
 //!   - Male (n = 4,082): <https://tools.openlab.psu.edu/publicData/ANSUR_II_MALE_Public.csv>
 //!   - Female (n = 1,986): <https://tools.openlab.psu.edu/publicData/ANSUR_II_FEMALE_Public.csv>
 //!
-//! Method (`ansur2-height-ols-p50-v1` and `ansur2-body-to-avatar-v1`):
-//! Each estimate is the height-conditioned (or body-measurement-conditioned) OLS conditional
-//! expectation E[Y | X, sex], representing the conditional 50th percentile (residual medians lie
-//! within ±1.0 mm of zero across both sex groups). Stature-conditioned estimates are restricted to
-//! the observed ANSUR II stature range (1491–1993 mm for Male, 1409–1829 mm for Female) and are
-//! never extrapolated outside the published sample. Values are rounded to whole millimetres using
-//! `floor(x + 0.5)` for cross-language (Rust / Python / JavaScript) bit-exact agreement.
+//! Body prefill (`ansur2-height-quantile-p50-v1`) uses a linear conditional median fit
+//! (minimum sum of absolute residuals) for each measurement and reference group. Height is
+//! Stature (75); the target columns are Crotch Height (27), Suprasternale Height (76) minus
+//! Crotch Height, Acromion-Radiale (3) plus Radiale-Stylion (67) plus half Palm Length (65),
+//! and Foot Length (36). See `field_citations` in the bundled table for landmark differences.
+//! Fits are limited to the observed sample range (1491–1993 mm M, 1409–1829 mm F).
+//! The separate avatar mapping uses OLS to estimate sagittal segments. Both paths round
+//! with `floor(x + 0.5)` to whole millimetres.
 
 use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-pub const PREFILL_METHOD: &str = "ansur2-height-ols-p50-v1";
+pub const PREFILL_METHOD: &str = "ansur2-height-quantile-p50-v1";
 pub const AVATAR_MAPPING_METHOD: &str = "ansur2-body-to-avatar-v1";
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -307,20 +308,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ansur2_body_prefill_matches_published_sample_means_and_boundaries() {
-        // Male mean stature (1756 mm) reproduces ANSUR II male working database means within 1 mm.
+    fn ansur2_body_prefill_matches_source_medians_and_boundaries() {
+        // Conditional medians independently fitted to the public CSVs cited above.
         let m = estimate_body_from_height(1756., ReferenceGroup::Male).unwrap();
-        assert_eq!(m.inseam_mm, 846.);
-        assert_eq!(m.torso_mm, 593.);
-        assert_eq!(m.arm_mm, 661.);
-        assert_eq!(m.foot_mm, 271.);
-
-        // Female mean stature (1628 mm) reproduces ANSUR II female working database means within 1 mm.
+        assert_eq!([m.inseam_mm, m.torso_mm, m.arm_mm, m.foot_mm], [845., 593., 660., 271.]);
         let f = estimate_body_from_height(1628., ReferenceGroup::Female).unwrap();
-        assert_eq!(f.inseam_mm, 782.);
-        assert_eq!(f.torso_mm, 547.);
-        assert_eq!(f.arm_mm, 607.);
-        assert_eq!(f.foot_mm, 246.);
+        assert_eq!([f.inseam_mm, f.torso_mm, f.arm_mm, f.foot_mm], [781., 547., 606., 246.]);
 
         // Boundaries succeed; out-of-range statures are refused.
         assert!(estimate_body_from_height(1491., ReferenceGroup::Male).is_ok());

@@ -85,5 +85,31 @@ const {pathToFileURL} = require('node:url');
   assert.equal(profileOf(legacy).avatarBasis, 'unknown');
   assert.equal(profileOf(fullSaved).avatarBasis, 'profile_estimated');
   assert.equal(profileOf(saved).posture, 'endurance');
+
+  // ANSUR II height + M/F prefill (#178): source-backed fixtures, boundaries, out-of-range refusals.
+  const fixtures = [
+    ['male', 1491, {inseam_mm: 690, torso_mm: 514, arm_mm: 557, foot_mm: 234}],
+    ['male', 1756, {inseam_mm: 845, torso_mm: 593, arm_mm: 660, foot_mm: 271}],
+    ['male', 1993, {inseam_mm: 984, torso_mm: 664, arm_mm: 752, foot_mm: 304}],
+    ['female', 1409, {inseam_mm: 653, torso_mm: 483, arm_mm: 519, foot_mm: 215}],
+    ['female', 1628, {inseam_mm: 781, torso_mm: 547, arm_mm: 606, foot_mm: 246}],
+    ['female', 1829, {inseam_mm: 899, torso_mm: 606, arm_mm: 686, foot_mm: 274}],
+  ];
+  for (const [group, height, expected] of fixtures) {
+    const pre = anthro.estimateBodyFromHeight(height, group);
+    assert.equal(pre.ok, true, `${group}@${height} must succeed`);
+    assert.equal(pre.prefill_method, 'ansur2-height-quantile-p50-v1');
+    for (const [k, v] of Object.entries(expected)) assert.equal(pre.values[k], v, `${group}@${height} ${k}`);
+  }
+  for (const [group, bad] of [['male', 1490], ['male', 1994], ['female', 1408], ['female', 1830]]) {
+    const out = anthro.estimateBodyFromHeight(bad, group);
+    assert.equal(out.ok, false);
+    assert.equal(out.reason, 'out_of_range');
+  }
+  const preMeta = bodyMeasurements({height_mm: 1756, inseam_mm: 860, torso_mm: 593, arm_mm: 661, foot_mm: 271}, 'self_measured', {
+    reference_group: 'male', prefill_method: anthro.PREFILL_METHOD, estimated_fields: ['torso_mm', 'arm_mm', 'foot_mm'],
+  });
+  assert.deepEqual(preMeta.estimated_fields, ['torso_mm', 'arm_mm', 'foot_mm']);
+  assert.equal(preMeta.reference_group, 'male');
   console.log('rider profile tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1351,6 +1351,15 @@ def main():
     est_bike = native_execute({'contract_version':1,'operation':'assembly.rider','request_id':'est-body',
         'payload':{'document':rider_bike,'configuration':est_rider}})['result']['document']
     add('rider-profile-estimated-study', 'project.rider', {'document':est_bike})
+    prefill_profile = {
+        'protocol':'bikecraft-body-v1','provenance':'self_measured',
+        'height_mm':1756,'inseam_mm':860,'torso_mm':593,'arm_mm':660,'foot_mm':271,
+        'reference_group':'male','prefill_method':'ansur2-height-quantile-p50-v1',
+        'estimated_fields':['torso_mm','arm_mm','foot_mm'],
+    }
+    prefill_rider = {**rider_config,**estimate_avatar_from_body(prefill_profile)['values'],
+        'avatar_basis':'profile_estimated','body_measurements':prefill_profile}
+    add('rider-prefill-save', 'assembly.rider', {'document':rider_bike,'configuration':prefill_rider})
     add('rider-body-profile-frame', 'assembly.rider', {'document':road,'configuration':{'avatar_basis':'example',
         'body_measurements':body_profile}})
     add('rider-body-profile-invalid', 'assembly.rider', {'document':road,'configuration':{
@@ -2193,10 +2202,9 @@ def main():
     for view in ('side', 'top'):
         previews.append({'label':'painted-'+view,'document':painted,'view':view,
                          'reference':native_preview(painted,view), 'reference_engine':'rust-native'})
-    rider_est_doc = by_label['rider-profile-estimated-save']['result']['document']
     for view in ('side', 'top'):
-        previews.append({'label':'rider-profile-estimated-'+view,'document':rider_est_doc,'view':view,
-                         'reference':native_preview(rider_est_doc,view), 'reference_engine':'rust-native'})
+        previews.append({'label':'rider-profile-estimated-'+view,'document':est_bike,'view':view,
+                         'reference':native_preview(est_bike,view), 'reference_engine':'rust-native'})
     sheets = []
     for label, document, view, settings in [
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),

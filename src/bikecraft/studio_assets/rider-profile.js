@@ -1,11 +1,20 @@
-import {bindMessage, text} from "./i18n.js";
-import {AVATAR_ESTIMATE_FIELDS, estimateAvatarFromBody} from "./rider-anthropometry.js";
+import {bindMessage, localizedOption, text} from "./i18n.js";
+import {
+  AVATAR_ESTIMATE_FIELDS,
+  PREFILL_METHOD,
+  PREFILL_TARGET_FIELDS,
+  RIDER_ANTHROPOMETRY,
+  estimateAvatarFromBody,
+  estimateBodyFromHeight,
+} from "./rider-anthropometry.js";
 
 // Rider body profile shared by the bike wizard and the Ciclista section. Body measurements are the
-// person's, taken with BikeCraft's own method (protocol v1). When no explicit avatar joint-centre
-// lengths were entered, saving a body profile derives documented ANSUR II (NATICK/TR-15/007, 2014)
-// avatar segment estimates (`avatar_basis: "profile_estimated"`) so the side drawing reflects the
-// saved profile. Directly entered or legacy avatar lengths are never silently replaced.
+// person's, taken with BikeCraft's own method (protocol v1) or optionally prefilled from stature
+// and ANSUR II M/F reference group (method `ansur2-height-quantile-p50-v1`, NATICK/TR-15/007, Dec 2014).
+// When no explicit avatar joint-centre lengths were entered, saving a body profile derives
+// documented ANSUR II avatar segment estimates (`avatar_basis: "profile_estimated"`) so the side
+// drawing reflects the saved profile. Directly entered or legacy avatar lengths are never silently
+// replaced, and manually edited body fields are preserved across reopen and recalculation.
 export const BODY_PROTOCOL = "bikecraft-body-v1";
 export const BODY_FIELDS = [
   ["height_mm", 900, 2300],
@@ -36,29 +45,244 @@ export function missingRiderParts(documentState) {
   return RIDER_CONTACT_PARTS.filter(part => !documentState[part]);
 }
 
-/** Builds labelled inputs with their measuring method. Returns {inputs, read, write}. */
-export function bodyFieldset(container, prefix) {
+function groupCode(group) {
+  if (group === "male") return "M";
+  if (group === "female") return "F";
+  return "";
+}
+
+/**
+ * Builds labelled body inputs with measuring methods, per-field estimate/entered badges, and
+ * optional ANSUR II height + M/F prefill controls. Returns {inputs, read, readMeta, write, setDisabled}.
+ */
+export function bodyFieldset(container, prefix, {prefillContainer, formId, onEdit} = {}) {
   const inputs = {};
+  const badges = {};
+  let estimatedFields = new Set();
+  let estimateGroup = null;
+  let referenceGroupSelect = null;
+  let prefillButton = null;
+  let replaceButton = null;
+  let prefillStatus = null;
+
+  function syncBadges() {
+    const code = groupCode(estimateGroup);
+    for (const key of PREFILL_TARGET_FIELDS) {
+      const badge = badges[key];
+      const hasValue = inputs[key].value !== "";
+      if (!hasValue) {
+        badge.hidden = true;
+        badge.removeAttribute("data-value-source");
+        bindMessage(badge, "");
+      } else if (estimatedFields.has(key) && code) {
+        badge.hidden = false;
+        badge.dataset.valueSource = "estimated";
+        bindMessage(badge, "riderProfile.badge.estimated", () => ({code}));
+      } else {
+        badge.hidden = false;
+        badge.dataset.valueSource = "manual";
+        bindMessage(badge, "riderProfile.badge.manual");
+      }
+    }
+  }
+
   for (const [key, min, max] of BODY_FIELDS) {
     const row = document.createElement("div");
     row.className = "body-field";
     const label = document.createElement("label");
     const input = document.createElement("input");
     Object.assign(input, {type: "number", step: "any", min, max, id: prefix + key, inputMode: "decimal"});
+    if (formId) input.setAttribute("form", formId);
     label.htmlFor = input.id;
     bindMessage(label, "riderProfile.field." + key);
     const method = document.createElement("small");
     method.id = input.id + "-method";
     bindMessage(method, "riderProfile.method." + key);
-    input.setAttribute("aria-describedby", method.id);
-    row.append(label, input, method);
+    const describedBy = [method.id];
+    row.append(label, input);
+    if (PREFILL_TARGET_FIELDS.includes(key)) {
+      const badge = document.createElement("span");
+      badge.className = "body-field-badge";
+      badge.id = input.id + "-badge";
+      badge.hidden = true;
+      describedBy.push(badge.id);
+      row.append(badge);
+      badges[key] = badge;
+      input.addEventListener("input", () => {
+        // Any direct edit to an estimated field promotes it to a manual override.
+        estimatedFields.delete(key);
+        if (replaceButton) replaceButton.hidden = true;
+        syncExistingEstimates();
+      });
+    }
+    input.setAttribute("aria-describedby", describedBy.join(" "));
+    row.append(method);
     container.append(row);
     inputs[key] = input;
   }
+
+  const estimate = () => estimateBodyFromHeight(inputs.height_mm.valueAsNumber, referenceGroupSelect?.value);
+
+  function clearPrefillStatus() {
+    if (!prefillStatus) return;
+    bindMessage(prefillStatus, "");
+    delete prefillStatus.dataset.state;
+  }
+
+  function showPrefillError(result) {
+    const outOfRange = result.reason === "out_of_range";
+    const key = outOfRange ? "riderProfile.prefill.outOfRange" : "riderProfile.prefill.needInputs";
+    const values = outOfRange ? {code: result.code, min: result.range[0], max: result.range[1]} : undefined;
+    prefillStatus.dataset.state = "error";
+    bindMessage(prefillStatus, key, values);
+    return text(key, values);
+  }
+
+  function syncExistingEstimates() {
+    clearPrefillStatus();
+    inputs.height_mm.setCustomValidity("");
+    const result = estimate();
+    if (estimatedFields.size && result.ok) {
+      for (const key of estimatedFields) inputs[key].value = String(result.values[key]);
+      estimateGroup = result.reference_group;
+    } else if (estimatedFields.size) {
+      inputs.height_mm.setCustomValidity(showPrefillError(result));
+    }
+    syncBadges();
+  }
+
+  function applyPrefill({replaceManual = false} = {}) {
+    const result = estimate();
+    if (!result.ok) {
+      showPrefillError(result);
+      (Number.isFinite(inputs.height_mm.valueAsNumber) && result.reason === "missing_group"
+        ? referenceGroupSelect : inputs.height_mm).focus();
+      return;
+    }
+    let filled = 0;
+    let preserved = 0;
+    for (const key of PREFILL_TARGET_FIELDS) {
+      const isManual = inputs[key].value !== "" && !estimatedFields.has(key);
+      if (isManual && !replaceManual) {
+        preserved++;
+        continue;
+      }
+      inputs[key].value = String(result.values[key]);
+      estimatedFields.add(key);
+      filled++;
+    }
+    estimateGroup = result.reference_group;
+    inputs.height_mm.setCustomValidity("");
+    if (replaceManual) prefillButton.focus();
+    replaceButton.hidden = preserved === 0;
+    syncBadges();
+    if (prefillStatus) {
+      prefillStatus.dataset.state = "ok";
+      const code = groupCode(result.reference_group);
+      if (filled > 0 && preserved > 0) {
+        bindMessage(prefillStatus, "riderProfile.prefill.appliedPreserved", () => ({filled, preserved, code}));
+      } else if (filled > 0) {
+        bindMessage(prefillStatus, "riderProfile.prefill.applied", () => ({filled, code}));
+      } else {
+        bindMessage(prefillStatus, "riderProfile.prefill.preservedOnly", () => ({preserved}));
+      }
+    }
+    if (filled > 0) onEdit?.();
+  }
+
+  if (prefillContainer) {
+    const groupLabel = document.createElement("label");
+    groupLabel.htmlFor = prefix + "reference_group";
+    bindMessage(groupLabel, "riderProfile.prefill.group");
+
+    referenceGroupSelect = document.createElement("select");
+    referenceGroupSelect.id = prefix + "reference_group";
+    if (formId) referenceGroupSelect.setAttribute("form", formId);
+    referenceGroupSelect.append(
+      localizedOption("riderProfile.prefill.groupNone", ""),
+      localizedOption("riderProfile.prefill.groupMale", "male"),
+      localizedOption("riderProfile.prefill.groupFemale", "female"),
+    );
+    referenceGroupSelect.addEventListener("change", () => {
+      if (!referenceGroupSelect.value) {
+        for (const key of estimatedFields) inputs[key].value = "";
+        estimatedFields.clear();
+        estimateGroup = null;
+      }
+      replaceButton.hidden = true;
+      syncExistingEstimates();
+    });
+    inputs.height_mm.addEventListener("input", () => {
+      replaceButton.hidden = true;
+      syncExistingEstimates();
+    });
+
+    prefillButton = document.createElement("button");
+    prefillButton.type = "button";
+    prefillButton.id = prefix + "prefill";
+    bindMessage(prefillButton, "riderProfile.prefill.apply");
+    prefillButton.addEventListener("click", () => applyPrefill({replaceManual: false}));
+
+    replaceButton = document.createElement("button");
+    replaceButton.type = "button";
+    replaceButton.id = prefix + "prefill-replace";
+    replaceButton.hidden = true;
+    bindMessage(replaceButton, "riderProfile.prefill.replaceAll");
+    replaceButton.addEventListener("click", () => applyPrefill({replaceManual: true}));
+
+    const row = document.createElement("div");
+    row.className = "body-prefill-row";
+    row.append(groupLabel, referenceGroupSelect, prefillButton, replaceButton);
+
+    prefillStatus = document.createElement("p");
+    prefillStatus.id = prefix + "prefill-status";
+    prefillStatus.className = "body-prefill-status";
+    prefillStatus.setAttribute("role", "status");
+
+    const details = document.createElement("details");
+    details.className = "body-prefill-source";
+    const summary = document.createElement("summary");
+    bindMessage(summary, "riderProfile.prefill.sourceSummary");
+    const note = document.createElement("p");
+    bindMessage(note, "riderProfile.prefill.sourceBody");
+    const link = document.createElement("a");
+    link.href = RIDER_ANTHROPOMETRY.source.landing_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    bindMessage(link, "riderProfile.prefill.sourceLink");
+    details.append(summary, note, link);
+
+    prefillContainer.append(row, prefillStatus, details);
+  }
+
   return {
     inputs,
     read: () => Object.fromEntries(BODY_FIELDS.map(([key]) => [key, inputs[key].value === "" ? null : inputs[key].valueAsNumber])),
-    write: body => { for (const [key] of BODY_FIELDS) inputs[key].value = body?.[key] ?? ""; },
+    readMeta: () => {
+      const group = referenceGroupSelect?.value || null;
+      const activeEstimated = PREFILL_TARGET_FIELDS.filter(key => estimatedFields.has(key));
+      return {
+        reference_group: group,
+        prefill_method: activeEstimated.length ? PREFILL_METHOD : null,
+        estimated_fields: activeEstimated.length ? activeEstimated : null,
+      };
+    },
+    write: body => {
+      for (const [key] of BODY_FIELDS) inputs[key].value = body?.[key] ?? "";
+      if (referenceGroupSelect) referenceGroupSelect.value = body?.reference_group ?? "";
+      estimatedFields = new Set(Array.isArray(body?.estimated_fields) ? body.estimated_fields : []);
+      estimateGroup = body?.reference_group;
+      if (replaceButton) replaceButton.hidden = true;
+      inputs.height_mm.setCustomValidity("");
+      clearPrefillStatus();
+      syncBadges();
+    },
+    setDisabled: disabled => {
+      for (const input of Object.values(inputs)) input.disabled = disabled;
+      if (referenceGroupSelect) referenceGroupSelect.disabled = disabled;
+      if (prefillButton) prefillButton.disabled = disabled;
+      if (replaceButton) replaceButton.disabled = disabled;
+    },
   };
 }
 
@@ -73,9 +297,16 @@ export function profileOf(rider) {
 }
 
 /** Body measurements object for the schema, or null when no value is given. */
-export function bodyMeasurements(values, provenance) {
+export function bodyMeasurements(values, provenance, meta = null) {
   const given = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
-  return Object.keys(given).length ? {protocol: BODY_PROTOCOL, provenance, ...given} : null;
+  if (!Object.keys(given).length) return null;
+  const result = {protocol: BODY_PROTOCOL, provenance, ...given};
+  if (meta?.reference_group) result.reference_group = meta.reference_group;
+  if (meta?.prefill_method) result.prefill_method = meta.prefill_method;
+  if (Array.isArray(meta?.estimated_fields) && meta.estimated_fields.length) {
+    result.estimated_fields = [...meta.estimated_fields];
+  }
+  return result;
 }
 
 /**
@@ -177,14 +408,25 @@ export function bindRiderProfile({
 }) {
   const get = id => root.querySelector("#rider-profile-" + id);
   const form = document.getElementById("rider-profile-form");
-  const body = bodyFieldset(get("fields"), "rider-profile-");
-  for (const input of Object.values(body.inputs)) input.setAttribute("form", form.id);
   let ready = false, dirty = false, saving = false;
 
   function error(key = "") {
     if (key) bindMessage(get("error"), key); else get("error").textContent = "";
     get("error").hidden = !key;
   }
+
+  function edited() {
+    dirty = true;
+    get("status").textContent = "";
+    error();
+    controls();
+  }
+
+  const body = bodyFieldset(get("fields"), "rider-profile-", {
+    prefillContainer: get("prefill-box"),
+    formId: form.id,
+    onEdit: edited,
+  });
 
   function renderDrawingGuide() {
     const guide = get("drawing-guide");
@@ -258,7 +500,8 @@ export function bindRiderProfile({
 
   function controls() {
     const editable = ready && !saving;
-    for (const input of [...Object.values(body.inputs), get("provenance"), get("posture")]) input.disabled = !editable;
+    body.setDisabled(!editable);
+    for (const input of [get("provenance"), get("posture")]) input.disabled = !editable;
     get("save").disabled = !editable || !dirty;
     get("revert").disabled = !editable || !dirty;
     get("changes-hint").hidden = dirty;
@@ -280,13 +523,6 @@ export function bindRiderProfile({
     avatarNotice(get("avatar"), rider);
     get("frame-note").hidden = !documentState || Boolean(documentState.assembly_version);
     dirty = false;
-    error();
-    controls();
-  }
-
-  function edited() {
-    dirty = true;
-    get("status").textContent = "";
     error();
     controls();
   }
@@ -328,7 +564,7 @@ export function bindRiderProfile({
     const invalid = Object.values(body.inputs).find(input => !input.validity.valid);
     if (invalid) { error("riderProfile.invalid"); invalid.focus(); return; }
     const rider = riderOf(current());
-    const measurements = bodyMeasurements(body.read(), get("provenance").value);
+    const measurements = bodyMeasurements(body.read(), get("provenance").value, body.readMeta());
     const posture = get("posture").value || null;
     if (!rider && !measurements && !posture) { load(); return; }
     saving = true; controls();

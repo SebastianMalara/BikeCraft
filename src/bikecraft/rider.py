@@ -171,8 +171,11 @@ BODY_METHODS = {
 }
 
 
+EstimatedBodyField = Literal['inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm']
+
+
 class BodyMeasurements(StrictModel):
-    """Optional body measurements of the person, in mm. Never converted into avatar lengths."""
+    """Optional body measurements of the person, in mm, with optional ANSUR II prefill provenance."""
     protocol: Literal['bikecraft-body-v1']
     provenance: Literal['self_measured', 'assisted', 'fitter']
     height_mm: float | None = Field(default=None, strict=True, ge=900, le=2300, exclude_if=lambda value: value is None)
@@ -180,11 +183,23 @@ class BodyMeasurements(StrictModel):
     torso_mm: float | None = Field(default=None, strict=True, ge=350, le=850, exclude_if=lambda value: value is None)
     arm_mm: float | None = Field(default=None, strict=True, ge=450, le=950, exclude_if=lambda value: value is None)
     foot_mm: float | None = Field(default=None, strict=True, ge=150, le=350, exclude_if=lambda value: value is None)
+    reference_group: Literal['male', 'female'] | None = Field(default=None, exclude_if=lambda value: value is None)
+    prefill_method: Literal['ansur2-height-quantile-p50-v1'] | None = Field(default=None, exclude_if=lambda value: value is None)
+    estimated_fields: list[EstimatedBodyField] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode='after')
     def some_value(self):
         if all(getattr(self, key) is None for key in BODY_METHODS):
             raise ValueError('Enter at least one body measurement or remove the profile')
+        if self.estimated_fields is not None:
+            if len(set(self.estimated_fields)) != len(self.estimated_fields):
+                raise ValueError('Duplicate estimated body fields')
+            if self.estimated_fields:
+                if self.reference_group is None or self.prefill_method != PREFILL_METHOD or self.height_mm is None:
+                    raise ValueError('Estimated fields require height_mm, reference_group and prefill_method')
+                for field in self.estimated_fields:
+                    if getattr(self, field) is None:
+                        raise ValueError(f'Estimated field {field} must have a value')
         return self
 
 

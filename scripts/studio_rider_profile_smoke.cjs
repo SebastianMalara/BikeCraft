@@ -86,11 +86,16 @@ const riderSvgGeometry = page => page.evaluate(() => {
 });
 
 async function exercise(page, label, files) {
+  const screenshot = name => page.screenshot({path: path.join(artifacts, `rider-${name}-${label}.png`)});
+  const checkpoint = async name => {
+    if (process.env.BIKECRAFT_RIDER_EVIDENCE_ALL) await screenshot(name);
+  };
   await observe(page);
   const errors = [];
   page.on('pageerror', e => { errors.push(e.message); console.error('PAGEERROR', e.message); });
   page.on('dialog', d => d.type() === 'confirm' ? d.accept() : d.dismiss());
   await page.goto(url); await ready(page);
+  await checkpoint('initial');
 
   // 1. Bare frame project: empty profile, missing-component guidance + route buttons, local edits until save.
   const frame = await load(page, path.join(root, 'tests/fixtures/core_contract/v1/road.json'));
@@ -109,9 +114,11 @@ async function exercise(page, label, files) {
   assert.match(bareGuide, /trasmissione/);
   assert.equal(await page.locator('#rider-profile-drawing-actions button[data-rider-route]').count(), 3);
   assert.equal(await riderSvgGeometry(page), null, 'bare frame draws no rider avatar');
+  await checkpoint('bare-missing-parts');
   // Clicking route button opens the missing component panel.
   await page.locator('#rider-profile-drawing-actions button[data-rider-route="seating"]').click();
   await page.locator('#panel-seating[open]').waitFor({state: 'visible'});
+  await checkpoint('seating-route');
   await openRider(page);
 
   await field(page, 'inseam_mm').fill('842');
@@ -129,6 +136,7 @@ async function exercise(page, label, files) {
   await page.locator('#rider-profile-error').waitFor({state: 'visible'});
   assert.equal(await field(page, 'foot_mm').evaluate(e => e === document.activeElement), true);
   assert.deepEqual((await read(page)).document, frame);
+  await checkpoint('manual-invalid');
   await field(page, 'foot_mm').fill('271');
   await field(page, 'inseam_mm').fill('842');
   await page.locator('#rider-profile-provenance').selectOption('fitter');
@@ -147,6 +155,7 @@ async function exercise(page, label, files) {
   await closeAll(page);
   assert.deepEqual(await edit(page, () => page.locator('#undo-edit').click()), frame);
   assert.deepEqual(await edit(page, () => page.locator('#redo-edit').click()), saved);
+  await checkpoint('bare-profile-saved');
 
   // 2. Save JSON and reopen: the Ciclista section is precompiled from the file.
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
@@ -182,7 +191,7 @@ async function exercise(page, label, files) {
   await page.locator('#rider-study').waitFor({state: 'visible'});
   await page.locator('#rider-plot [data-rider-figure]').waitFor({state: 'visible'});
   assert.match(await page.locator('#rider-basis-note').innerText(), /ANSUR II/);
-  await page.screenshot({path: path.join(artifacts, `rider-side-drawing-${label}.png`)});
+  await screenshot('side-drawing');
 
   // Edit inseam + torso + arm: actual avatar geometry in the side drawing changes.
   await field(page, 'inseam_mm').fill('920');
@@ -194,6 +203,7 @@ async function exercise(page, label, files) {
   assert.notEqual(eqTaller.rider.torso_mm, eqSaved.rider.torso_mm);
   const svg2 = await riderSvgGeometry(page);
   assert.notDeepEqual(svg2.polylines, svg1.polylines, 'side drawing avatar geometry updates after profile edit');
+  await checkpoint('edited-pose');
 
   // Plan view (top): rider absent, guidance explains side-only, button switches back to side view.
   await closeAll(page);
@@ -201,6 +211,7 @@ async function exercise(page, label, files) {
   assert.equal(await riderSvgGeometry(page), null, 'plan view omits rider avatar');
   await openRider(page);
   assert.match(await page.locator('#rider-profile-drawing-status').innerText(), /solo nella vista laterale/i);
+  await checkpoint('side-only-guidance');
   await edit(page, () => page.locator('#rider-profile-switch-side').click());
   assert.ok(await riderSvgGeometry(page), 'switching back to side view restores rider');
 
@@ -210,11 +221,14 @@ async function exercise(page, label, files) {
   if (!await partsPanel.evaluate(el => el.open)) await partsPanel.locator('> summary').click();
   const riderCheckbox = partsPanel.locator('label', {hasText: /Postura e pedalata|Rider/}).locator('input[type="checkbox"]');
   await riderCheckbox.uncheck();
+  await partsPanel.locator('> summary').click();
   assert.equal((await riderSvgGeometry(page)).display, 'none', 'rider layer hidden');
   await openRider(page);
   assert.match(await page.locator('#rider-profile-drawing-status').innerText(), /nascosto/i);
+  await checkpoint('hidden-layer');
   await page.locator('#rider-profile-show-layer').click();
   assert.equal((await riderSvgGeometry(page)).display, null, 'Show rider button reveals rider layer');
+  await checkpoint('shown-layer');
 
   // 4. The wizard does not carry the profile into a new project unless asked.
   await load(page, savedFile);
@@ -294,6 +308,122 @@ async function exercise(page, label, files) {
   const optedIn = await edit(page, () => page.locator('#rider-profile-apply-estimates').click());
   assert.equal(optedIn.rider.avatar_basis, 'profile_estimated');
   assert.notEqual(optedIn.rider.thigh_mm, 462);
+  await checkpoint('applied-avatar-estimates');
+
+  // 7. Issue #178: ANSUR II height + M/F prefill in Rider profile and Bike wizard,
+  // distinct estimate vs manual badges, out-of-range refusal, override persistence on recalculation
+  // & reopen, undo/redo, explicit replace-manual button, and live side drawing screenshot.
+  await load(page, path.join(files, 'equipped.json'));
+  await openRider(page);
+  // Out-of-range stature refused cleanly without touching fields.
+  await field(page, 'height_mm').fill('1350');
+  await page.locator('#rider-profile-reference_group').selectOption('female');
+  await page.locator('#rider-profile-prefill').click();
+  assert.match(await page.locator('#rider-profile-prefill-status').innerText(), /1409–1829/);
+  assert.equal(await field(page, 'inseam_mm').inputValue(), '', 'out-of-range prefill leaves fields blank');
+
+  // Valid Female stature (1628 mm): fills all 4 fields with ANSUR II P50 (F) estimates.
+  await field(page, 'height_mm').fill('1628');
+  await page.locator('#rider-profile-prefill').press('Enter');
+  assert.equal(await field(page, 'inseam_mm').inputValue(), '781');
+  assert.equal(await field(page, 'torso_mm').inputValue(), '547');
+  assert.equal(await field(page, 'arm_mm').inputValue(), '606');
+  assert.equal(await field(page, 'foot_mm').inputValue(), '246');
+  assert.equal(await page.locator('#rider-profile-inseam_mm-badge').getAttribute('data-value-source'), 'estimated');
+  assert.match(await page.locator('#rider-profile-inseam_mm-badge').innerText(), /ANSUR II P50 \(F\)/);
+  await checkpoint('female-prefill');
+
+  // Manually edit inseam to 805: badge switches immediately to manual; recalculating at Male 1756 preserves 805.
+  await field(page, 'inseam_mm').fill('805');
+  assert.equal(await page.locator('#rider-profile-inseam_mm-badge').getAttribute('data-value-source'), 'manual');
+  await field(page, 'height_mm').fill('1900');
+  assert.equal(await field(page, 'arm_mm').inputValue(), '606', 'out-of-range edit keeps prior estimate visible');
+  await page.locator('#rider-profile-save').click();
+  await page.locator('#rider-profile-error').waitFor({state: 'visible'});
+  assert.equal(await field(page, 'height_mm').evaluate(e => e === document.activeElement), true);
+  assert.equal((await read(page)).document.rider, undefined);
+  await checkpoint('unsupported-height-with-estimates');
+  await field(page, 'height_mm').fill('1756');
+  await page.locator('#rider-profile-reference_group').selectOption('male');
+  assert.equal(await field(page, 'arm_mm').inputValue(), '660', 'switching reference group refreshes existing estimates');
+  assert.match(await page.locator('#rider-profile-arm_mm-badge').innerText(), /ANSUR II P50 \(M\)/);
+  await page.locator('#rider-profile-prefill').click();
+  assert.equal(await field(page, 'inseam_mm').inputValue(), '805', 'manual override preserved on recalculation');
+  assert.equal(await field(page, 'torso_mm').inputValue(), '593', 'estimated torso updated to Male 1756');
+  assert.equal(await field(page, 'arm_mm').inputValue(), '660');
+  assert.equal(await field(page, 'foot_mm').inputValue(), '271');
+  assert.equal(await page.locator('#rider-profile-inseam_mm-badge').getAttribute('data-value-source'), 'manual');
+  assert.equal(await page.locator('#rider-profile-torso_mm-badge').getAttribute('data-value-source'), 'estimated');
+  assert.equal(await page.locator('#rider-profile-prefill-replace').isVisible(), true);
+  await screenshot('prefill-panel');
+
+  // Save, undo, redo, save JSON & reopen: override provenance persists identically.
+  const prefilled = await edit(page, () => page.locator('#rider-profile-save').click());
+  assert.equal(prefilled.rider.body_measurements.reference_group, 'male');
+  assert.equal(prefilled.rider.body_measurements.prefill_method, 'ansur2-height-quantile-p50-v1');
+  assert.deepEqual(prefilled.rider.body_measurements.estimated_fields, ['torso_mm', 'arm_mm', 'foot_mm']);
+  assert.equal(prefilled.rider.body_measurements.inseam_mm, 805);
+  assert.equal(prefilled.rider.avatar_basis, 'profile_estimated');
+  await closeAll(page);
+  const drawing = await riderSvgGeometry(page);
+  assert.ok(drawing?.polylines.length >= 4 && drawing.display !== 'none', 'prefilled rider is visible on the bike');
+  await screenshot('drawn-on-bike');
+  const [preDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
+  const preFile = path.join(files, `prefilled-${label}.json`);
+  await preDownload.saveAs(preFile);
+  await edit(page, () => page.locator('#undo-edit').click());
+  assert.equal((await read(page)).document.rider, undefined, 'undo removes prefilled rider');
+  await edit(page, () => page.locator('#redo-edit').click());
+  assert.deepEqual((await read(page)).document.rider, prefilled.rider);
+  const preReopened = await load(page, preFile);
+  assert.deepEqual(preReopened.rider, prefilled.rider);
+  await openRider(page);
+  assert.equal(await page.locator('#rider-profile-inseam_mm-badge').getAttribute('data-value-source'), 'manual');
+  assert.equal(await page.locator('#rider-profile-torso_mm-badge').getAttribute('data-value-source'), 'estimated');
+  await checkpoint('prefill-reopened');
+
+  await page.locator('#rider-profile-reference_group').selectOption('');
+  assert.equal(await field(page, 'inseam_mm').inputValue(), '805', 'clearing group keeps manual values');
+  assert.equal(await field(page, 'torso_mm').inputValue(), '', 'clearing group clears estimates');
+  await page.locator('#rider-profile-revert').click();
+  assert.equal(await field(page, 'torso_mm').inputValue(), '593', 'revert restores estimate and group');
+
+  // Explicit Replace manual values too overwrites inseam with 845 (Male 1756).
+  await page.locator('#rider-profile-prefill').click();
+  await page.locator('#rider-profile-prefill-replace').click();
+  assert.equal(await field(page, 'inseam_mm').inputValue(), '845');
+  assert.equal(await page.locator('#rider-profile-inseam_mm-badge').getAttribute('data-value-source'), 'estimated');
+  await checkpoint('manual-value-replaced');
+
+  // Wizard prefill + manual override persistence.
+  await closeAll(page);
+  await page.locator('#open-bike-wizard').click();
+  await page.locator('#bike-wizard-use').waitFor({state: 'visible'});
+  await page.locator('input[name="bike-use"][value="road"]').check();
+  await page.locator('input[name="road-setup"][value="equipped"]').check();
+  await wizardNext('topology'); await wizardNext('rider');
+  await page.locator('#bike-wizard-body-height_mm').fill('1680');
+  await page.locator('#bike-wizard-body-reference_group').selectOption('female');
+  await page.locator('#bike-wizard-body-prefill').click();
+  assert.equal(await page.locator('#bike-wizard-body-inseam_mm').inputValue(), '812');
+  assert.equal(await page.locator('#bike-wizard-body-foot_mm').inputValue(), '253');
+  await page.locator('#bike-wizard-body-inseam_mm').fill('825');
+  assert.equal(await page.locator('#bike-wizard-body-inseam_mm-badge').getAttribute('data-value-source'), 'manual');
+  await checkpoint('wizard-prefill');
+  await wizardNext('posture');
+  await page.locator('#bike-wizard-back').click();
+  await page.locator('#bike-wizard-rider').waitFor({state: 'visible'});
+  assert.equal(await page.locator('#bike-wizard-body-inseam_mm').inputValue(), '825');
+  assert.equal(await page.locator('#bike-wizard-body-foot_mm-badge').getAttribute('data-value-source'), 'estimated');
+  await wizardNext('posture'); await wizardNext('review');
+  await checkpoint('wizard-review');
+  const wizardPrefilled = await edit(page, () => page.locator('#bike-wizard-confirm').click());
+  assert.equal(wizardPrefilled.rider.body_measurements.reference_group, 'female');
+  assert.deepEqual(wizardPrefilled.rider.body_measurements.estimated_fields, ['torso_mm', 'arm_mm', 'foot_mm']);
+  assert.equal(wizardPrefilled.rider.body_measurements.inseam_mm, 825);
+  assert.equal(wizardPrefilled.rider.avatar_basis, 'profile_estimated');
+  assert.ok(await riderSvgGeometry(page), 'equipped road created via wizard prefill draws rider immediately');
+  await checkpoint('wizard-created');
   assert.deepEqual(errors, []);
 }
 
@@ -304,8 +434,11 @@ if (require.main === module) (async () => {
   fixtures(files);
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [label, width, height] of [['desktop', 1366, 768], ['phone-landscape', 844, 390], ['mobile', 390, 844], ['reflow', 720, 500]]) {
-      const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, hasTouch: label === 'mobile' || label === 'phone-landscape', acceptDownloads: true});
+    const sizes = [['desktop', 1366, 768], ['phone-landscape', 844, 390], ['mobile', 390, 844], ['reflow', 720, 500]];
+    if (process.env.BIKECRAFT_RIDER_EVIDENCE_ALL) sizes.push(['full-size', 1650, 962]);
+    for (const [label, width, height] of sizes) {
+      const deviceScaleFactor = process.env.BIKECRAFT_RIDER_EVIDENCE_ALL ? Math.ceil(Math.max(1650 / width, 962 / height)) : 1;
+      const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, deviceScaleFactor, hasTouch: label === 'mobile' || label === 'phone-landscape', acceptDownloads: true});
       try { await exercise(page, label, files); console.log(`PASS rider profile ${label}`); } finally { await page.close(); }
     }
   } finally { await browser.close(); await fs.rm(files, {recursive: true, force: true}); }
