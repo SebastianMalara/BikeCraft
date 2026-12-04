@@ -4,6 +4,7 @@
 
 - Drivetrain catalog (#170): Shimano, SRAM and Campagnolo derailleur references include manufacturer citations, published specifications, saved bindings and fit checks in both editions.
 - Internal drives (#171): choose sourced Pinion gearboxes and internal-gear hubs, compute published internal gearing, and compare the selected variant with declared dropout, axle, torque reaction and gearbox mounts.
+- Drivetrain catalog sources (#170, #171): added older Campagnolo and SRAM mechanical groups, Platform 13 variants, historical Shimano and Sturmey-Archer hubs, and SRAM Automatix coaster gearing. The catalog includes published frame-fit dimensions, chainlines, and partial Pinion specifications with their own citations.
 
 ## 1.4.0
 

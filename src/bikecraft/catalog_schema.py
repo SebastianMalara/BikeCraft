@@ -85,6 +85,9 @@ class DrivetrainComponent(StrictModel):
     system_type: Literal['hub', 'cvt_hub', 'gearbox', 'bottom_bracket'] | None = None
     ratio_convention: Literal['output_over_input', 'input_over_output'] | None = None
     ratio_range_percent: float | None = Field(default=None, gt=0)
+    first_gear_ratio: float | None = Field(default=None, gt=0, le=100)
+    last_gear_ratio: float | None = Field(default=None, gt=0, le=100)
+    gear_step_percent: float | None = Field(default=None, gt=0)
     fit: InternalDriveFit | None = None
     ratios: list[Annotated[float, Field(gt=0, le=100)]] | None = Field(default=None, min_length=1, max_length=50)
     gear_count: int | None = Field(default=None, ge=2, le=50)

@@ -51,33 +51,32 @@ study when available. Generic dimensions remain editable study inputs.
 
 | Maker | Family | Front models | Rear models |
 |---|---|---|---|
-| Campagnolo | Ekar | 1× family | RD21-EK13 |
-| Campagnolo | Ekar GT | 1× family | RD25-EK13 |
-| Campagnolo | Record 2x13 | Coverage gap | RD03-RE13DHWRL |
+| Campagnolo | Athena Mechanical 11s (2013) | Athena 11s | Athena 11s |
+| Campagnolo | Centaur Mechanical 10s (2013) | Centaur 10s | Centaur 10s |
+| Campagnolo | Centaur Mechanical 11s | CFDCENTAURBLACK11S | CRDCENTAURBLACK11S |
+| Campagnolo | Chorus Mechanical 11s | Chorus 11s | Chorus 11s |
+| Campagnolo | Chorus Mechanical 11s (2013) | Chorus 11s | Chorus 11s |
+| Campagnolo | Chorus Mechanical 12s | CFDCHORUS12S | CRDCHORUS12S |
+| Campagnolo | Ekar | Coverage gap | RD21-EK13 |
+| Campagnolo | Ekar GT | Coverage gap | RD25-EK13 |
+| Campagnolo | Potenza Mechanical 11s | Potenza 11s | Potenza 11s |
+| Campagnolo | Record 13 | FD03-IRE13WRL, FD03-RE13WRL | Coverage gap |
+| Campagnolo | Record 2x13 | Coverage gap | RD03-IRE13DHWRL, RD03-RE13DHWRL |
+| Campagnolo | Record Mechanical 11s | Record 11s | Record 11s |
+| Campagnolo | Record Mechanical 11s (2013) | Record 11s | Record 11s |
+| Campagnolo | Record Mechanical 12s | CFDRECORD12S | CRDRECORD12S |
 | Campagnolo | Record Nano Clutch | Coverage gap | RD03-RE13DHWRLC |
-| Campagnolo | Super Record 2x13 | Coverage gap | RD02-SR13WRL |
+| Campagnolo | Record X | 1× family | RD03-REX13WRL |
+| Campagnolo | Super Record 13 | FD02-SR13WRL | Coverage gap |
+| Campagnolo | Super Record 2x13 | Coverage gap | RD02-SR13DHWRL, RD02-SR13WRL |
+| Campagnolo | Super Record Mechanical 11s | Super Record 11s | Super Record 11s |
+| Campagnolo | Super Record Mechanical 11s (2013) | Super Record 11s | Super Record 11s |
+| Campagnolo | Super Record Mechanical 12s | CFDSUPERRECORD12S | CRDSUPERRECORD12S |
 | Campagnolo | Super Record Nano Clutch | Coverage gap | RD02-SR13WRLC |
 | Campagnolo | Super Record S Wireless | FD01 | Coverage gap |
 | Campagnolo | Super Record Wireless | FD23-SR12WRL, FD26-13W | RD23-SR12WRL, RD26-13W2R |
-| SRAM | Apex XPLR | 1× family | RD-APX-1E-D1 |
-| SRAM | Force AXS | FD-FRC-E-D2, FD-FRC-E-E1 | RD-FRC-E-D2, RD-FRC-E-E1 |
-| SRAM | Force AXS Wide | FD-FRC-EW-D1, FD-FRC-EW-D2 | Coverage gap |
-| SRAM | Force XPLR | 1× family | RD-FRC-1E-D2, RD-FRC-1E-E1 |
-| SRAM | GX Eagle | 1× family | RD-GX-1-B1 |
-| SRAM | GX Eagle AXS | 1× family | RD-GX-1E-A1 |
-| SRAM | GX Eagle Transmission | 1× family | RD-GX-E-B1 |
-| SRAM | NX Eagle | 1× family | RD-NX-1-B1 |
-| SRAM | RED AXS | FD-RED-E-E1 | RD-RED-E-E1 |
-| SRAM | RED XPLR | 1× family | RD-RED-1E-E1 |
-| SRAM | Rival AXS | FD-RIV-E-D1, FD-RIV-E-E1 | RD-RIV-E-D1, RD-RIV-E-E1 |
-| SRAM | Rival AXS Wide | FD-RIV-EW-D1 | Coverage gap |
-| SRAM | Rival XPLR | 1× family | RD-RIV-1E-E1 |
-| SRAM | S1000 Eagle Transmission | 1× family | RD-S1000-E-A1 |
-| SRAM | SX Eagle | 1× family | RD-SX-1-B1 |
-| SRAM | X0 Eagle Transmission | 1× family | RD-X0-E-B1 |
-| SRAM | XX DH Transmission | 1× family | RD-XX-DHE-A1 |
-| SRAM | XX Eagle Transmission | 1× family | RD-XX-E-B1 |
-| SRAM | XX SL Eagle Transmission | 1× family | RD-XX-SLE-B1 |
+| Campagnolo | Super Record X | 1× family | RD02-SRX13WRL |
+| Campagnolo | Veloce Mechanical 10s (2013) | Veloce 10s | Veloce 10s |
 | Shimano | DEORE | FD-M4100-D, FD-M4100-E, FD-M4100-M, FD-M5100-D, FD-M5100-E, FD-M5100-M, FD-M6000-D, FD-M6000-E, FD-M6000-H, FD-M6000-L, FD-M6000-M, FD-M6025-D, FD-M6025-H, FD-M6025-L, FD-M618-E, FD-T6000-H3, FD-T6000-L3, FD-T6000-L6 | RD-M5100-SGS, RD-M5120-SGS, RD-M5130-GS, RD-M6000-GS, RD-M6000-SGS, RD-M6100-SGS, RD-M6200-SGS, RD-M6250-SGS, RD-M6260-11L, RD-M6260-12, RD-M7200-SGS, RD-M7230-SGS, RD-T6000-SGS |
 | Shimano | DEORE XT | FD-M8070, FD-T8000-H-3, FD-T8000-L-3, FD-T8000-L-6 | RD-M8000-SGS, RD-M8050-GS, RD-M8100-GS, RD-M8100-SGS, RD-M8120-SGS, RD-M8130-SGS, RD-M8150-11, RD-M8150-12, RD-M8200-GS, RD-M8200-SGS, RD-M8230-SGS, RD-M8250-GS, RD-M8250-SGS, RD-M8260-11L, RD-M8260-12, RD-T8000-SGS |
 | Shimano | DURA-ACE | FD-R9100-B, FD-R9100-F, FD-R9150, FD-R9250 | RD-R9250 |
@@ -91,22 +90,74 @@ study when available. Generic dimensions remain editable study inputs.
 | Shimano | ULTEGRA | FD-R8000-B, FD-R8000-F, FD-R8050, FD-R8150 | RD-R8000-GS, RD-R8000-SS, RD-R8150 |
 | Shimano | ULTEGRA RX | Coverage gap | RD-RX805-GS |
 | Shimano | XTR | Coverage gap | RD-M9050-SGS, RD-M9100-GS, RD-M9100-SGS, RD-M9250-GS, RD-M9250-SGS, RD-M9260-11L, RD-M9260-12 |
+| SRAM | Apex 1 | 1× family | RD-APX-1-A1 |
+| SRAM | Apex 10-speed | FD-APX-A1 | RD-APX-A1 |
+| SRAM | Apex Eagle Mechanical | 1× family | RD-APX-152-D1 |
+| SRAM | Apex XPLR | Coverage gap | RD-APX-1E-D1 |
+| SRAM | Apex XPLR Mechanical | 1× family | RD-APX-1-D1 |
+| SRAM | Eagle 70 Transmission | 1× family | RD-70-A1 |
+| SRAM | Eagle 90 Transmission | 1× family | RD-90-A1 |
+| SRAM | Eagle AXS S500 | 1× family | RD-S500-E-B1 |
+| SRAM | Eagle S100 | 1× family | RD-S100-B1 |
+| SRAM | Eagle S200 | Coverage gap | RD-S200-B1 |
+| SRAM | Force 1 | 1× family | RD-FRC-1-A2 |
+| SRAM | Force 22 | FD-FRC-B1 | RD-FRC-B1 |
+| SRAM | Force AXS | FD-FRC-E-D2, FD-FRC-E-E1 | RD-FRC-E-D2, RD-FRC-E-E1 |
+| SRAM | Force AXS Wide | FD-FRC-EW-D1, FD-FRC-EW-D2 | Coverage gap |
+| SRAM | Force Mechanical (2010) | Force 10-speed | Force 10-speed |
+| SRAM | Force XPLR | Coverage gap | RD-FRC-1E-D2, RD-FRC-1E-E1 |
+| SRAM | GX 10-speed Low Direct | FD-GX-LD-A1 | Coverage gap |
+| SRAM | GX 2x11 | Coverage gap | RD-GX-11-A1 |
+| SRAM | GX Eagle | Coverage gap | RD-GX-1-B1 |
+| SRAM | GX Eagle AXS | Coverage gap | RD-GX-1E-A1 |
+| SRAM | GX Eagle Transmission | Coverage gap | RD-GX-E-B1 |
+| SRAM | NX Eagle | Coverage gap | RD-NX-1-B1 |
+| SRAM | RED 10-speed | Coverage gap | RD-RED-B1 |
+| SRAM | RED 22 | FD-RED-C2 | RD-RED-C1 |
+| SRAM | RED AXS | FD-RED-E-E1 | RD-RED-E-E1 |
+| SRAM | RED Mechanical (2010) | RED 10-speed | RED 10-speed |
+| SRAM | RED XPLR | Coverage gap | RD-RED-1E-E1 |
+| SRAM | Rival 1 | 1× family | RD-RIV-1-A2 |
+| SRAM | Rival 22 | FD-RIV-B1 | RD-RIV-B1 |
+| SRAM | Rival AXS | FD-RIV-E-D1, FD-RIV-E-E1 | RD-RIV-E-D1, RD-RIV-E-E1 |
+| SRAM | Rival AXS Wide | FD-RIV-EW-D1 | Coverage gap |
+| SRAM | Rival Mechanical (2010) | Rival 10-speed | Rival 10-speed |
+| SRAM | Rival XPLR | Coverage gap | RD-RIV-1E-E1 |
+| SRAM | S1000 Eagle Transmission | Coverage gap | RD-S1000-E-A1 |
+| SRAM | SX Eagle | Coverage gap | RD-SX-1-B1 |
+| SRAM | X0 Eagle Transmission | Coverage gap | RD-X0-E-B1 |
+| SRAM | X01 Eagle | 1× family | RD-X0-1-B2 |
+| SRAM | X01 X-HORIZON | 1× family | RD-X0-1-A2 |
+| SRAM | X5 | Coverage gap | RD-X5-A1 |
+| SRAM | X7 | Coverage gap | RD-X7-A1 |
+| SRAM | X9 | Coverage gap | RD-X9-A1 |
+| SRAM | XX DH Transmission | Coverage gap | RD-XX-DHE-A1 |
+| SRAM | XX Eagle Transmission | Coverage gap | RD-XX-E-B1 |
+| SRAM | XX SL Eagle Transmission | Coverage gap | RD-XX-SLE-B1 |
+| SRAM | XX1 Eagle | 1× family | RD-XX-1-B2 |
+| SRAM | XX1 X-HORIZON | 1× family | RD-XX-1-A2 |
 
-Sources are listed per model in the catalog. Shimano specifications come from
-the November 2026 Shimano Specifications Handbook v3.0. SRAM road and Eagle
-Transmission references use the 2026 AXS compatibility map and the official
-installation documentation. SRAM Eagle references also use model service
-specifications. Campagnolo references use the 2024 Ekar and Ekar GT manuals and
-compatibility table, the 2025 wireless technical manuals, and the November 2026
-Platform 13 specifications.
+The catalog lists the source for each datum. The principal additions come from these editions.
 
-Common gaps include OEM cage geometry and clearance profiles. SRAM conventional
-hanger declarations, exact supported chainring and cassette pairings, and the
-full mechanical and discontinued range are incomplete. Campagnolo mechanical
-12-speed/cage variants, the complete Platform 13 front and off-road variant
-inventory, and some numeric installation constraints remain coverage gaps.
-The Shimano handbook has conditional tooth counts and variant combinations.
-Only single, unambiguous fields were imported from mixed cells.
+- Campagnolo mechanical 12s front mounting, tooth limits, and setup clearance come from the [Front Derailleur Manual, Rev. 01/08-2019, pp. 1–3 and 11](https://media.campagnolo.com/seecommerce/original/C-FD-SUPER-RECORD-12S-TM1EN#page=1). Rear tooth limits by cage marking and standard hanger offsets come from the [Rear Derailleur Manual, Rev. 09/07-2025, pp. 3–5](https://media.campagnolo.com/seecommerce/original/C-RD-CHORUS-12S-TM1EN#page=3).
+- Campagnolo mechanical 11s family coverage uses the [Front Derailleur Manual, Rev. 04/08-2017, pp. 1–4](https://media.campagnolo.com/seecommerce/original/C-FD-CENTAUR-BLACK-11S-TM1EN#page=1) and the [Rear Derailleur Manual, Rev. 04/09-2026, pp. 3–4](https://media.campagnolo.com/seecommerce/original/C-RD-CENTAUR-BLACK-11S-TM1EN#page=3).
+- Earlier Super Record, Record, Chorus, Athena, Centaur and Veloce entries use Campagnolo's own [2013 Product Catalogue, pp. 127–137](https://www.campagnolo-sirer.cz/img/cms/Produktove_katalogy_Campagnolo/2013_Campagnolo%20product%20catalogue.pdf#page=127). It publishes rear pulley-axle spacing and front clamp and chainring limits for the applicable variants. Campagnolo identifies Šírer, which hosts the PDF, in its [2017 sales network, PDF p. 66](https://www.campagnolo-sirer.cz/img/cms/Produktove_katalogy_Campagnolo/2017_Campagnolo%20product%20catalogue.pdf#page=66).
+- Campagnolo Platform 13 front, direct hanger, and X codes use the [2027 Preview Spare Parts Catalogue A, July 2026 edition, pp. 16–23](https://media.campagnolo.com/seecommerce/original/C-CL-RECORD-1X13-SP1#page=16). Standard, direct-mount and UDH drawings and dimensioned front projections come from the [Platform 13 Dimensional Specifications, Rev. 02/11-2026, pp. 6–11](https://media.campagnolo.com/seecommerce/original/C-CS-SUPER-RECORD-13-TM3EN#page=6).
+- SRAM mechanical road models and variants use the [2024+ Road Compatibility Map, Rev. A, pp. 4–7](https://www.sram.com/globalassets/document-hierarchy/compatibility-map/road/road-compatibility-map-2024.pdf#page=4), individual SRAM Service specifications, and the [2026 Spare Parts Catalog, Rev. C, pp. 11 and 51–53](https://www.sram.com/globalassets/document-hierarchy/spare-parts/spare-parts-catalog/2026-sram-spare-parts-catalog.pdf#page=11). Contemporary hanger dimensions, front mounting heights, chainlines, and clearance projections come from the [Road Frame Fit Specifications, Rev. J, pp. 17–24, 28 and 31–33](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=17). Earlier RED, Force and Rival hanger, front-clearance and clamp drawings and the 44.5 mm chainline are from the [2010 SRAM Technical Manual, pp. 6 and 9–10](https://www.sram.com/globalassets/document-hierarchy/user-manuals/sram-mtb/drivetrain/2010-sram-technical-manual.pdf#page=6).
+
+`dimensions_mm` and `angles_deg` retain the vendor drawing datums and applicability.
+For example, Campagnolo's mechanical `hanger_to_first_sprocket_max`,
+Platform 13 `direct_mount_section_aa_sprocket_clearance_max`, and SRAM's
+`hanger_x_at_l26_min` define different measurements. SRAM's `outline_f`
+through `outline_k` use the labelled dimensions of its front clearance
+drawing. `pulley_axle_spacing` measures between the two rear pulley axes.
+The projections and dimensions can support a manual clearance review.
+Exact moving outlines, standalone B-knuckle geometry, and complete pivot
+and cage drawings for many models are still open. Several Campagnolo
+mechanical rows use the family name on the edition's drawing because the
+same document gives no retail SKU. SRAM's pre-Eagle model pages sometimes
+list several speeds or cage lengths together. The catalog leaves their
+unmapped combinations and other variant-dependent data open.
 
 ## Internal drive fit
 
@@ -115,7 +166,10 @@ Only single, unambiguous fields were imported from mixed cells.
 with `ratio_convention: "input_over_output"`, the engine divides by each
 published ratio. The computed `internal_ratio` always uses output per input.
 This preserves the original units and precision of manufacturer tables, such
-as Pinion's calculator.
+as Pinion's calculator. When published separately, `drivetrain.first_gear_ratio`,
+`drivetrain.last_gear_ratio` and `drivetrain.gear_step_percent` are display
+metadata with their own field citations. The ratio endpoints follow the
+row's `ratio_convention`. Gear calculations use the full `ratios` array.
 
 Declare the frame side of those requirements under project
 `drivetrain.catalog.frame_fit`:
@@ -147,14 +201,30 @@ physical dimension or ratio table.
 
 | Manufacturer | References | Gaps |
 | --- | --- | --- |
-| Shimano | Current 2026–2027 ALFINE and NEXUS, including Di2 and INTER-5E, plus 2021–2022, 2015–2016 and 2013–2014 handbook variants, the 2006 line-up and legacy exploded diagrams | This is not a complete historical model census. Regional and older exploded views may lack complete ratios, axle fit, washer type and chainline. |
-| Pinion | Classic P-Line and C-Line with published discrete ratios, Ci-Line Smart.Shift, E1.9/E1.12 MGU including S variants | The public classic calculator does not identify Ci or MGU ratio tables. Clearance against model-specific mounting drawings remains a declared check. |
+| Shimano | Current ALFINE and NEXUS, plus SG-S500, historic INTER-7 and INTER-8 including VS and coaster variants, and the SG-4C35 exploded view | NEXUS INTER-4 ratios, some early and regional models, and model-specific washer/dropout fit and chainline remain open. |
+| Pinion | Classic P-Line and C-Line discrete tables, Ci-Line Smart.Shift end ratios and steps, and MGU E1.9/E1.12 ranges and mounting dimensions including S variants | Complete individual ratios for Ci Smart.Shift and E-Line MGU are unverified. Clearance against model-specific drawings remains a declared check. |
 | Rohloff | Standard CC/TS and A12, XL/XXL variants, OEM and OEM2 selections and published 14-speed ratios | PM, standard torque-arm variants and sprocket/carrier-specific chainline are incomplete. An OEM2 anchor still requires the approved frame arrangement. |
 | Enviolo | Urban, City, Trekking, Heavy Duty, Extreme and Utility hub families, by applicable model year and axle width | Continuously variable ranges have no discrete gears. Modular axle/thread and retention combinations and some sprocket configurations require variant-specific confirmation. |
 | Kindernay | VII integrated torque arm and 148 mm universal torque arm, XIV 12 mm hub, both official ratio tables | Remaining XIV widths and every OEM mount option are not enumerated. |
-| Sturmey-Archer | S-RF3 published variants and F30 CS-RF3 | Some axle-part variants and other Sturmey-Archer series are outside the current inventory. |
-| SRAM | Automatix coaster, freewheel, disc, and roller-brake variants | The cited service documents do not provide full ratio and OLD tables. |
+| Sturmey-Archer | S-RF3 and CS-RF3, S80 Wide, C50, rotary 3-speed, and S2/S2C, with ratio and axle/OLD variants where published | Earlier and regional hub series, and some axle-part, brake, chainline and torque-reaction combinations remain open. |
+| SRAM | Automatix coaster, freewheel, disc, and roller-brake variants, including both coaster ratios | The ratio table remains unverified for freewheel, disc and roller-brake versions. OLD and applicable axle lengths remain open. |
 | Effigear | MIMIC Evo 6- and 9-speed, legacy Mimic and Original | Legacy individual ratios and installation dimensions are incomplete. |
+
+Shimano's archive tables are in the [2005 edition, p. 162](https://productinfo.shimano.com/pdfs/product/archive/2005_SPECIFICATION.pdf#page=162), the [2008 edition, pp. 167 and 170](https://productinfo.shimano.com/pdfs/product/archive/2008_SPECIFICATION.pdf#page=167), and the [2009 edition, p. 160](https://productinfo.shimano.com/pdfs/product/archive/2009_SPECIFICATION.pdf#page=160). The [SG-4C35 exploded view, 1855A, p. 1](https://si.shimano.com/en/pdfs/ev/SG-4C35-1855/EV-SG-4C35-1855A.pdf#page=1) gives axle length. Sturmey-Archer's new ratio and axle data come from its [2014–2015 catalogue, pp. 65, 68 and 77](https://www.sturmey-archer.com/files/catalogs/Sturmey-Archer-2014-2015-Catalogue.pdf#page=65) and [2016–2017 catalogue, p. 76](https://www.sturmey-archer.com/pdf/Sturmey-Archer-Catalogue-2016-2017.pdf#page=76). The latter prints a 242% total range for C50.
+
+The [Pinion C-Line calculator](https://pinion.eu/en/c-line-calculator/) lists the individual ratios for the mechanical C1.12, C1.9XR and C1.6. The [Workshop Manual Classic, 2024, p. 22](https://pinion.eu/wp-content/uploads/2024/03/Workshop-Manual_Classic_web-1.pdf#page=22) prints both end ratios and the step for each C1(i) pair. It has no list of every Ci gear. MGU ranges are published by [Pinion under MGU options](https://pinion.eu/en/e-drive/) and by [FIT for the E-Line and S variants](https://www.fit-ebike.com/en-en/technology/pinion-mgu/). Pinion gives 55.7 mm chainline and 58.2 mm beltline, and 174 mm Q-factor and 148 mm I-factor with the standard forged cranks, in the [MGU User Manual, 26 September 2024, pp. 22–23](https://pinion.eu/wp-content/uploads/2024/09/MGU_Benutzerhandbuch_2024-09-26_Web.pdf#page=22).
+
+The manufacturer-authored [SRAM Comfort Newsletter, 04/2011, p. 1](https://cx-sport.de/sites/default/files/PR_Comfort_Automatix_D.pdf#page=1), survives as a PDF hosted by CX-Sport. It explicitly gives the two coaster ratios as 1:1 and 1:1.37. The same page gives an inconsistent overall range of 124%, which is omitted. The [SRAM service manual, Rev. A, p. 5](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sram-urban/automatix-service-manual.pdf#page=5) shows the other versions but gives no ratios or OLD.
+
+### Candidate third-party values (not imported)
+
+| Component or family | Candidate value | Source |
+| --- | --- | --- |
+| Shimano NEXUS INTER-4 | 1.000, 1.244, 1.500, 1.843. The sources give a family table, with exact model applicability unconfirmed. | [Sheldon Brown, Shimano Nexus 4-Speed Hubs, ratio table](https://sheldonbrown.com/nexus4.html), [BikeForums, 2011, post 3](https://www.bikeforums.net/12457152-post3.html) |
+| SRAM Automatix | 1.00 and 1.36 (64/47). This differs from SRAM's printed second ratio. | [Sheldon Brown, The SRAM Automatix 2-speed Bicycle Hub, Overview](https://www.sheldonbrown.com/automatix.html) |
+| SRAM Automatix freewheel, 36-hole | 130 mm OLD and 178 mm axle for one retail configuration. | [Vélo Station, SRAM Automatix 36H hub listing](https://www.velostation.com/shop/sram-moyeu-automatic-2-vit-roue-libre-36h-130-old-178-axle-50321) |
+| Pinion MGU E1.9 and E1.12 | Both lowest ratios 1.82. Highest ratios 0.32 and 0.30 respectively. Pinkbike reports about 24% and 17.7% steps. | [Pinkbike first ride, 2023](https://www.pinkbike.com/news/first-ride-pinion-e-drive-system.html), [E-MOUNTAINBIKE first ride, 2023, specification table](https://ebike-mtb.com/en/pinion-mgu-e1-9-e1-12-motor-transmission-review-2/) |
+| SRAM Rival mechanical rear cage | About 75 mm pulley-centre spacing. The post gives no exact model code. | [Reddit measurement, August 2025](https://www.reddit.com/r/bicycling/comments/1mmdrwh) |
 
 For a combined catalog after integrating parallel work, regenerate both
 SQLite files from the merged JSON with `bikecraft export-db <new-path>`.
