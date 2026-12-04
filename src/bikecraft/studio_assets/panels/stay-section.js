@@ -46,6 +46,7 @@ export function stayProfileControls(context, side, family) {
     taper: measureField(grid, id + "taper", "rear.profile.taper", false),
     clock: measureField(grid, id + "clock", "rear.profile.clock", false),
   };
+  for (const field of Object.values(fields)) field.setAttribute("form", "stay-section-fields");
   for (const key of ["side", "plan", "tip"]) Object.assign(fields[key], {min:"2.01", max:"79.99", required:true});
   Object.assign(fields.taper, {min:"1", max:"2000", required:true});
   Object.assign(fields.clock, {min:"-90", max:"90", required:true});
