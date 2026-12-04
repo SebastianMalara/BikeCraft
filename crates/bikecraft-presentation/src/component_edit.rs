@@ -65,7 +65,11 @@ pub(super) fn draw_rider(layer: &mut super::annotations::Layer, report: &Value) 
         "#6a5164",
         false,
     );
-    limb(&[&right["heel_xz_mm"], &right["toe_xz_mm"]], "#6a5164", false);
+    limb(
+        &[&right["heel_xz_mm"], &right["toe_xz_mm"]],
+        "#6a5164",
+        false,
+    );
     // Joint markers and a schematic head reference along the torso extension.
     for joint in [hip, shoulder] {
         if let Some([x, _, z]) = rider_point(joint) {

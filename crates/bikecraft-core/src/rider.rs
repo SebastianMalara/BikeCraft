@@ -170,7 +170,9 @@ impl BodyMeasurements {
                     || self.prefill_method.as_deref() != Some(crate::anthropometry::PREFILL_METHOD)
                     || self.height_mm.is_none()
                 {
-                    return invalid("I campi stimati richiedono altezza, gruppo M/F e metodo ANSUR II.");
+                    return invalid(
+                        "I campi stimati richiedono altezza, gruppo M/F e metodo ANSUR II.",
+                    );
                 }
                 for field in fields {
                     let present = match field {
@@ -180,7 +182,9 @@ impl BodyMeasurements {
                         EstimatedBodyField::FootMm => self.foot_mm.is_some(),
                     };
                     if !present {
-                        return invalid("Ogni campo stimato deve avere un valore numerico salvato.");
+                        return invalid(
+                            "Ogni campo stimato deve avere un valore numerico salvato.",
+                        );
                     }
                 }
             }
@@ -266,15 +270,16 @@ impl Configuration {
         };
         if self.avatar_basis == Some(AvatarBasis::ProfileEstimated) {
             if let Some(body) = &self.body_measurements {
-                let estimate =
-                    crate::anthropometry::estimate_avatar_from_body(crate::anthropometry::BodyInputs {
+                let estimate = crate::anthropometry::estimate_avatar_from_body(
+                    crate::anthropometry::BodyInputs {
                         height_mm: body.height_mm,
                         inseam_mm: body.inseam_mm,
                         torso_mm: body.torso_mm,
                         arm_mm: body.arm_mm,
                         foot_mm: body.foot_mm,
                         reference_group: body.reference_group,
-                    });
+                    },
+                );
                 return json!({
                     "basis": basis,
                     "method": estimate.method,

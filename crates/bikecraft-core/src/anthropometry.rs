@@ -88,8 +88,10 @@ static DATASET: OnceLock<Dataset> = OnceLock::new();
 
 pub fn dataset() -> &'static Dataset {
     DATASET.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../src/bikecraft/data/rider_anthropometry.json"))
-            .expect("valid bundled ANSUR II anthropometry table")
+        serde_json::from_str(include_str!(
+            "../../../src/bikecraft/data/rider_anthropometry.json"
+        ))
+        .expect("valid bundled ANSUR II anthropometry table")
     })
 }
 
@@ -128,10 +130,7 @@ pub struct BodyPrefill {
 
 /// Estimate BikeCraft body measurements (`bikecraft-body-v1`) from stature and ANSUR II M/F group.
 /// Refuses statures outside the group's observed ANSUR II sample range.
-pub fn estimate_body_from_height(
-    height_mm: f64,
-    group: ReferenceGroup,
-) -> CoreResult<BodyPrefill> {
+pub fn estimate_body_from_height(height_mm: f64, group: ReferenceGroup) -> CoreResult<BodyPrefill> {
     let g = group_data(Some(group));
     if !height_mm.is_finite() || height_mm < g.stature_min_mm || height_mm > g.stature_max_mm {
         return Err(CoreError::new(
@@ -265,10 +264,9 @@ pub fn estimate_avatar_from_body(inputs: BodyInputs) -> AvatarEstimate {
     // Foot landmarks: prefer foot_mm, fallback to height_mm.
     if let Some(foot) = inputs.foot_mm {
         let foot_rounded = round_mm(foot);
-        let heel_to_pedal =
-            eval_body_model(&g.avatar_from_body["nominal_heel_to_pedal_mm"], foot)
-                .min(foot_rounded - 1.)
-                .max(1.);
+        let heel_to_pedal = eval_body_model(&g.avatar_from_body["nominal_heel_to_pedal_mm"], foot)
+            .min(foot_rounded - 1.)
+            .max(1.);
         let ankle_z = eval_body_model(&g.avatar_from_body["ankle_above_sole_mm"], foot);
         est.nominal_foot_mm = Some(foot_rounded);
         est.nominal_heel_to_pedal_mm = Some(heel_to_pedal);
@@ -311,9 +309,15 @@ mod tests {
     fn ansur2_body_prefill_matches_source_medians_and_boundaries() {
         // Conditional medians independently fitted to the public CSVs cited above.
         let m = estimate_body_from_height(1756., ReferenceGroup::Male).unwrap();
-        assert_eq!([m.inseam_mm, m.torso_mm, m.arm_mm, m.foot_mm], [845., 593., 660., 271.]);
+        assert_eq!(
+            [m.inseam_mm, m.torso_mm, m.arm_mm, m.foot_mm],
+            [845., 593., 660., 271.]
+        );
         let f = estimate_body_from_height(1628., ReferenceGroup::Female).unwrap();
-        assert_eq!([f.inseam_mm, f.torso_mm, f.arm_mm, f.foot_mm], [781., 547., 606., 246.]);
+        assert_eq!(
+            [f.inseam_mm, f.torso_mm, f.arm_mm, f.foot_mm],
+            [781., 547., 606., 246.]
+        );
 
         // Boundaries succeed; out-of-range statures are refused.
         assert!(estimate_body_from_height(1491., ReferenceGroup::Male).is_ok());

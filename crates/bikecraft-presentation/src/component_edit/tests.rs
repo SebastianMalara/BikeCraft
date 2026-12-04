@@ -244,7 +244,10 @@ fn rider_side_drawing_uses_profile_estimates_omits_plan_views_and_respects_groun
         }
     });
     let side = preview_switchable(&doc, "side", &res).unwrap();
-    assert!(side["svg"].as_str().unwrap().contains(r#"data-rider="rider" data-rider-basis="profile_estimated""#));
+    assert!(side["svg"]
+        .as_str()
+        .unwrap()
+        .contains(r#"data-rider="rider" data-rider-basis="profile_estimated""#));
     assert_eq!(side["rider_drawing"]["status"], "ready");
     assert_eq!(side["rider_drawing"]["avatar_basis"], "profile_estimated");
     assert_eq!(side["rider_drawing"]["view_supported"], true);
@@ -253,13 +256,20 @@ fn rider_side_drawing_uses_profile_estimates_omits_plan_views_and_respects_groun
     let study = bikecraft_core::rider_study(&doc, None, None, None, &res).unwrap();
     let study_shoulder = study["pose"]["shoulder_xz_mm"].as_array().unwrap();
     let preview_shoulder = side["rider_shoulder"].as_array().unwrap();
-    assert!((preview_shoulder[0].as_f64().unwrap() - study_shoulder[0].as_f64().unwrap()).abs() < 1e-9);
-    assert!((preview_shoulder[2].as_f64().unwrap() - study_shoulder[1].as_f64().unwrap()).abs() < 1e-9);
+    assert!(
+        (preview_shoulder[0].as_f64().unwrap() - study_shoulder[0].as_f64().unwrap()).abs() < 1e-9
+    );
+    assert!(
+        (preview_shoulder[2].as_f64().unwrap() - study_shoulder[1].as_f64().unwrap()).abs() < 1e-9
+    );
 
     // Plan views never draw the rider and report view_supported = false.
     for view in ["top", "seat_plan", "cockpit"] {
         let plan = preview_switchable(&doc, view, &res).unwrap();
-        assert!(!plan["svg"].as_str().unwrap().contains("data-rider="), "{view} omits rider");
+        assert!(
+            !plan["svg"].as_str().unwrap().contains("data-rider="),
+            "{view} omits rider"
+        );
         assert_eq!(plan["rider_drawing"]["view_supported"], false);
     }
 
@@ -287,5 +297,8 @@ fn rider_side_drawing_uses_profile_estimates_omits_plan_views_and_respects_groun
     let missing = preview_switchable(&bare, "side", &res).unwrap();
     assert!(!missing["svg"].as_str().unwrap().contains("data-rider="));
     assert_eq!(missing["rider_drawing"]["status"], "missing_components");
-    assert_eq!(missing["rider_drawing"]["missing"], json!(["seating", "drivetrain"]));
+    assert_eq!(
+        missing["rider_drawing"]["missing"],
+        json!(["seating", "drivetrain"])
+    );
 }
