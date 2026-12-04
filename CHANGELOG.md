@@ -7,6 +7,9 @@
 - Schlumpf (#173): sourced Speed, Mountain and High-Speed Drive variants apply both ratios and check bottom bracket, mount and chainring fit.
 
 
+- Gates Carbon Drive (#174): sourced belt and sprocket options feed branded sizing, with mounting, belt opening, beltline, centre distance and tensioning checks. The generic sizing mode stays available.
+
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.

@@ -13,7 +13,7 @@ An internal transmission is a component of kind `internal_drive`.
 `drivetrain.gear_count` may be present with or without a full ratio table.
 
 Save `drivetrain.catalog.internal_drive = { "id": "<component id>",
-"gear_index": 0 }` on the assembly, via `project_assembly` (MCP) or the
+"gear_index": 0 }` on the assembly, via `project_geometry` (MCP) or the
 same `drivetrain_changes` object passed through Studio's project edit API.
 The engine resolves published values by ID. A gear index is zero-based and
 optional. Defaults to the first published ratio. An unknown ID or an explicit
@@ -62,3 +62,38 @@ Use `installed_chainline_mm` for the chainline of the actual drive with its axle
 ring and spacers. The manufacturer does not publish one absolute chainline for
 these configurations. Cone material, shell wall thickness, and torque arm
 anchor geometry require inspection of the actual frame.
+
+## Gates Carbon Drive
+
+Search for `belt` and `belt_sprocket` records in the shared catalog. A row
+has a published `sku`, a `drivetrain.product_line`, `tracking_profile`,
+pitch and tooth count, with sprocket side and mounting interface under
+`interfaces`. CDX:BLACK, CDX:EXP and CDX:SL are sprocket lines using CDX
+belts. The catalog also includes SideTrack, which cannot use CenterTrack parts.
+The documented CDX rear option for CDN uses the CenterTrack compatibility
+published by Gates and remains subject to CDN application limits.
+
+Save the selection under `drivetrain.sizing` with `mode: "belt"` and
+`gates.product_line`. Supply `belt_part_number` to limit the result to one
+documented belt, and `front_sprocket_part_number` and
+`rear_sprocket_part_number` for the installed sprockets. Use their
+`interfaces.mount` values for the observed `front_mount` and `rear_mount`.
+The assembly computes part compatibility against the modeled tooth counts.
+
+Declare `frame_opening` and `tensioner_kind` for the configured frame.
+A modeled slider supplies its measured travel from the dropout geometry.
+For other tensioners, use `adjustment_shorter_mm` and
+`adjustment_longer_mm` relative to the modeled centre distance. Set
+`application` and, where applicable, `motor_torque_nm` and
+`frame_test_passed`. The output is `metrics.sizing`. The check requires
+coplanar beltlines and reaches the estimated nominal centre distance with
+Gates's 10 mm of installation slack and 2 mm of tensioning travel.
+`verified` means the modeled checks passed. Physical stiffness, installation
+tension, clearance and runout still require checking on the actual frame.
+Without `sizing.gates`, use the generic sizing inputs and results.
+
+The 2023 Gates price list misaligns several CDC belt description and length
+rows. The catalog uses the tooth counts printed in the belt identifiers and
+the separately listed pitch-length entries for those counts. The 128T CDX
+length follows the 2021 technical manual. An OEM part number for the
+next-generation CDN rear sprocket remains unpublished in the reviewed tables.

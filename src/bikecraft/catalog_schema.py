@@ -109,6 +109,7 @@ class DrivetrainComponent(StrictModel):
     gear_count: int | None = Field(default=None, ge=2, le=50)
     product_line: Name | None = None
     tracking_profile: Literal['center_track', 'side_track'] | None = None
+    teeth: Annotated[int, Field(ge=8, le=1000)] | None = None
     belt_pitch_mm: Annotated[float, Field(gt=0)] | None = None
     belt_teeth_options: list[Annotated[int, Field(ge=8, le=1000)]] | None = None
     min_rear_sprocket_teeth: Annotated[int, Field(ge=8, le=100)] | None = None

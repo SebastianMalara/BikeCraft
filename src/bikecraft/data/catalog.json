@@ -640,6 +640,126 @@
       "reviewed_on": "2026-12-04",
       "page_numbering": "A-1, B-2 and H-1 (PDF pages 4, 12 and 35), November 2006",
       "catalog_year": 2006
+    },
+    {
+      "id": "gates-manual-2021-p8",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=8",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 8–12: Center distance, frame break, dropouts, frame and axis alignment",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-my25-line-compatibility",
+      "title": "Gates Carbon Drive MY25 Product Lines",
+      "url": "https://www.gates.com/content/dam/documents-library/brochures/belt-drive-systems-product-line-brochure.pdf#page=9",
+      "catalog_year": 2025,
+      "page_numbering": "Printed pages 6–9, Product Line Positioning and Product Line Compatibility",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-retail-2023-belts",
+      "title": "Gates Carbon Drive Retail MSRP Pricing (February 1, 2023)",
+      "url": "https://www.gatescarbondrive.com/~/media/files/gcd/gates-carbon-drive-list-prices.pdf#page=5",
+      "catalog_year": 2023,
+      "page_numbering": "Printed pages 5–6, Belt CDN, Belt CDC and Belt CDX",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-retail-2023-black",
+      "title": "Gates Carbon Drive Retail MSRP Pricing (February 1, 2023)",
+      "url": "https://www.gatescarbondrive.com/~/media/files/gcd/gates-carbon-drive-list-prices.pdf#page=9",
+      "catalog_year": 2023,
+      "page_numbering": "Printed page 9, CDX: BLACK Rohloff splined rear sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-my17-cdx-cdn",
+      "title": "Gates Carbon Drive Taichung Product Presentation, MY17",
+      "url": "https://www.gatescarbondrive.com/~/media/cds/oemfactoryfiles/gates-taichung-product-presentation.pdf?la=en#page=11",
+      "catalog_year": 2017,
+      "page_numbering": "PDF page 11, CDN CenterTrack compatibility with CDX",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p54",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=54",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 54: CDX CenterTrack belts and pitch lengths",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p67",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=67",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 67: SideTrack belts",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p40",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=40",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 40: CDX and CDN front five- and four-bolt sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p41",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=41",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 41: CDC front five- and four-bolt sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p42",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=42",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 42: CDX:EXP S550 direct mount",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p43",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=43",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 43: Pinion front sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p46",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=46",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 46: Shimano SureFit three-lobe rear sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p48",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=48",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 48: Nine-spline rear sprockets",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p65",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=65",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 65: S050 SideTrack crankset and front sprocket",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "gates-manual-2021-p66",
+      "title": "Gates Carbon Drive 2021 Technical Manual (MAR21)",
+      "url": "https://www.gatescarbondrive.com/-/media/files/gcd/gates-tech-manual-en.pdf#page=66",
+      "catalog_year": 2021,
+      "page_numbering": "Printed page 66: SideTrack rear sprockets",
+      "reviewed_on": "2026-12-04"
     }
   ],
   "tubes": [
@@ -8242,6 +8362,5514 @@
         "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
         "The shell requires a right-side chamfer for the toothed cone."
       ]
+    },
+    {
+      "id": "gates-cdx-11m-108t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 108T · 11M-108T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 108T",
+      "sku": "11M-108T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 108
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1188,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-111t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 111T · 11M-111T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 111T",
+      "sku": "11M-111T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 111
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1221,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-113t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 113T · 11M-113T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 113T",
+      "sku": "11M-113T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 113
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1243,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-115t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 115T · 11M-115T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 115T",
+      "sku": "11M-115T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 115
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1265,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-118t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 118T · 11M-118T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 118T",
+      "sku": "11M-118T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 118
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1298,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-120t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 120T · 11M-120T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 120T",
+      "sku": "11M-120T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 120
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1320,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-122t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 122T · 11M-122T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 122T",
+      "sku": "11M-122T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 122
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1342,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-125t-12cts-blue",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 125T · 11M-125T-12CTS BLUE",
+      "model": "CDX",
+      "variant": "belt 125T",
+      "sku": "11M-125T-12CTS BLUE",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 125
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1375,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-128t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 128T · 11M-128T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 128T",
+      "sku": "11M-128T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn",
+        "gates-manual-2021-p54"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 128
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p54"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1408,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 128T pitch length follows the technical manual. The 2023 price list gives conflicting lengths for its 128T color rows."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-130t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 130T · 11M-130T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 130T",
+      "sku": "11M-130T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 130
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1430,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-132t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 132T · 11M-132T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 132T",
+      "sku": "11M-132T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 132
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1452,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-137t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 137T · 11M-137T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 137T",
+      "sku": "11M-137T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 137
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1507,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-143t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 143T · 11M-143T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 143T",
+      "sku": "11M-143T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 143
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1573,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-151t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 151T · 11M-151T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 151T",
+      "sku": "11M-151T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 151
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1661,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-158t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 158T · 11M-158T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 158T",
+      "sku": "11M-158T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 158
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1738,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-160t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 160T · 11M-160T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 160T",
+      "sku": "11M-160T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 160
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1760,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-166t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 166T · 11M-166T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 166T",
+      "sku": "11M-166T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 166
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1826,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-168t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 168T · 11M-168T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 168T",
+      "sku": "11M-168T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 168
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1848,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-174t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 174T · 11M-174T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 174T",
+      "sku": "11M-174T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 174
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1914,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-177t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 177T · 11M-177T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 177T",
+      "sku": "11M-177T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 177
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1947,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-178t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 178T · 11M-178T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 178T",
+      "sku": "11M-178T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 178
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1958,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-181t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 181T · 11M-181T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 181T",
+      "sku": "11M-181T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 181
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1991,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-11m-183t-12cts-blue-gacd",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDX belt 183T · 11M-183T-12CTS BLUE GACD",
+      "model": "CDX",
+      "variant": "belt 183T",
+      "sku": "11M-183T-12CTS BLUE GACD",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 183
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 2013,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-111t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 111T · 11M-111T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 111T",
+      "sku": "11M-111T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 111
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1221,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-113t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 113T · 11M-113T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 113T",
+      "sku": "11M-113T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 113
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1243,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-115t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 115T · 11M-115T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 115T",
+      "sku": "11M-115T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 115
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1265,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-118t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 118T · 11M-118T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 118T",
+      "sku": "11M-118T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 118
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1298,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-120t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 120T · 11M-120T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 120T",
+      "sku": "11M-120T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 120
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1320,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-122t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 122T · 11M-122T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 122T",
+      "sku": "11M-122T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 122
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1342,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-125t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 125T · 11M-125T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 125T",
+      "sku": "11M-125T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 125
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1375,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-128t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 128T · 11M-128T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 128T",
+      "sku": "11M-128T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 128
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1408,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-130t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 130T · 11M-130T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 130T",
+      "sku": "11M-130T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 130
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1430,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdn-11m-132t-12cts-cdn-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDN belt 132T · 11M-132T-12CTS CDN BLACK",
+      "model": "CDN",
+      "variant": "belt 132T",
+      "sku": "11M-132T-12CTS CDN BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 132
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1452,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-111t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 111T · 11M-111T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 111T",
+      "sku": "11M-111T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 111
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1221,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-113t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 113T · 11M-113T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 113T",
+      "sku": "11M-113T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 113
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1243,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-115t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 115T · 11M-115T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 115T",
+      "sku": "11M-115T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 115
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1265,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-118t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 118T · 11M-118T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 118T",
+      "sku": "11M-118T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 118
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1298,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-120t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 120T · 11M-120T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 120T",
+      "sku": "11M-120T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 120
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1320,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-122t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 122T · 11M-122T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 122T",
+      "sku": "11M-122T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 122
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1342,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-125t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 125T · 11M-125T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 125T",
+      "sku": "11M-125T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 125
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1375,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-128t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 128T · 11M-128T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 128T",
+      "sku": "11M-128T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 128
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1408,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-130t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 130T · 11M-130T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 130T",
+      "sku": "11M-130T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 130
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1430,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-132t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 132T · 11M-132T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 132T",
+      "sku": "11M-132T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 132
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1452,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ],
+      "notes": [
+        "The 2023 Gates price sheet misaligns some CDC tooth and description columns. The listed part numbers supply the tooth count. Its separate CDC tooth and pitch-length columns confirm the available sizes."
+      ]
+    },
+    {
+      "id": "gates-cdc-11m-137t-12cts-cdc-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates CDC belt 137T · 11M-137T-12CTS CDC BLACK",
+      "model": "CDC",
+      "variant": "belt 137T",
+      "sku": "11M-137T-12CTS CDC BLACK",
+      "source_ids": [
+        "gates-retail-2023-belts",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 137
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-belts",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-belts"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-retail-2023-belts"
+        ],
+        "dimensions_mm.width": [
+          "gates-retail-2023-belts"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1507,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-111t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 111T · 11M-111T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 111T",
+      "sku": "11M-111T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 111
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1221,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-113t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 113T · 11M-113T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 113T",
+      "sku": "11M-113T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 113
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1243,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-115t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 115T · 11M-115T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 115T",
+      "sku": "11M-115T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 115
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1265,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-118t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 118T · 11M-118T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 118T",
+      "sku": "11M-118T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 118
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1298,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-120t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 120T · 11M-120T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 120T",
+      "sku": "11M-120T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 120
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1320,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-st-11m-122t-12-sidetrack-black",
+      "kind": "belt",
+      "brand": "Gates",
+      "name": "Gates SideTrack belt 122T · 11M-122T-12 SIDETRACK BLACK",
+      "model": "SideTrack",
+      "variant": "belt 122T",
+      "sku": "11M-122T-12 SIDETRACK BLACK",
+      "source_ids": [
+        "gates-manual-2021-p67",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 122
+      },
+      "interfaces": {
+        "position": "belt"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p67",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p67"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.pitch_length": [
+          "gates-manual-2021-p67"
+        ],
+        "dimensions_mm.width": [
+          "gates-manual-2021-p67"
+        ]
+      },
+      "dimensions_mm": {
+        "pitch_length": 1342,
+        "width": 12
+      },
+      "compatibility_conditions": [
+        "A continuous belt needs an opening in the rear triangle and aligned sprockets.",
+        "For a single ratio, provide 10 mm of center-distance shortening and 2 mm of extension around nominal."
+      ]
+    },
+    {
+      "id": "gates-cdx-ct11394aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 39T · CT11394AA",
+      "model": "CDX",
+      "variant": "front 39T",
+      "sku": "CT11394AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 39
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdx-ct11424aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 42T · CT11424AA",
+      "model": "CDX",
+      "variant": "front 42T",
+      "sku": "CT11424AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 42
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdx-ct11464aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 46T · CT11464AA",
+      "model": "CDX",
+      "variant": "front 46T",
+      "sku": "CT11464AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdx-ct11504aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 50T · CT11504AA",
+      "model": "CDX",
+      "variant": "front 50T",
+      "sku": "CT11504AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdx-ct11554aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 55T · CT11554AA",
+      "model": "CDX",
+      "variant": "front 55T",
+      "sku": "CT11554AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdx-ct11465aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 46T · CT11465AA",
+      "model": "CDX",
+      "variant": "front 46T",
+      "sku": "CT11465AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11485aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 48T · CT11485AA",
+      "model": "CDX",
+      "variant": "front 48T",
+      "sku": "CT11485AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 48
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11505aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 50T · CT11505AA",
+      "model": "CDX",
+      "variant": "front 50T",
+      "sku": "CT11505AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11555aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 55T · CT11555AA",
+      "model": "CDX",
+      "variant": "front 55T",
+      "sku": "CT11555AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11605aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 60T · CT11605AA",
+      "model": "CDX",
+      "variant": "front 60T",
+      "sku": "CT11605AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 60
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11635aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 63T · CT11635AA",
+      "model": "CDX",
+      "variant": "front 63T",
+      "sku": "CT11635AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 63
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-ct11705aa",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 70T · CT11705AA",
+      "model": "CDX",
+      "variant": "front 70T",
+      "sku": "CT11705AA",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 70
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdn-ct11465cn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDN front 46T · CT11465CN",
+      "model": "CDN",
+      "variant": "front 46T",
+      "sku": "CT11465CN",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      },
+      "notes": [
+        "Published pre-assembled on applicable S100, S150 or S250 cranksets."
+      ]
+    },
+    {
+      "id": "gates-cdc-cf11464at",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 46T · CF11464AT",
+      "model": "CDC",
+      "variant": "front 46T",
+      "sku": "CF11464AT",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdn-ct11505cn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDN front 50T · CT11505CN",
+      "model": "CDN",
+      "variant": "front 50T",
+      "sku": "CT11505CN",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      },
+      "notes": [
+        "Published pre-assembled on applicable S100, S150 or S250 cranksets."
+      ]
+    },
+    {
+      "id": "gates-cdc-cf11504at",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 50T · CF11504AT",
+      "model": "CDC",
+      "variant": "front 50T",
+      "sku": "CF11504AT",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdn-ct11555cn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDN front 55T · CT11555CN",
+      "model": "CDN",
+      "variant": "front 55T",
+      "sku": "CT11555CN",
+      "source_ids": [
+        "gates-manual-2021-p40",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDN",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p40",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p40"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p40"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p40"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      },
+      "notes": [
+        "Published pre-assembled on applicable S100, S150 or S250 cranksets."
+      ]
+    },
+    {
+      "id": "gates-cdc-cf11554at",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 55T · CF11554AT",
+      "model": "CDC",
+      "variant": "front 55T",
+      "sku": "CF11554AT",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "4_bolt_104_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 104
+      }
+    },
+    {
+      "id": "gates-cdc-cf11465at-d",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 46T · CF11465AT-D",
+      "model": "CDC",
+      "variant": "front 46T",
+      "sku": "CF11465AT-D",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdc-cf11505at-d",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 50T · CF11505AT-D",
+      "model": "CDC",
+      "variant": "front 50T",
+      "sku": "CF11505AT-D",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdc-cf11555at-d",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 55T · CF11555AT-D",
+      "model": "CDC",
+      "variant": "front 55T",
+      "sku": "CF11555AT-D",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdc-cf11575at-d",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 57T · CF11575AT-D",
+      "model": "CDC",
+      "variant": "front 57T",
+      "sku": "CF11575AT-D",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 57
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdc-cf11605at-d",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC front 60T · CF11605AT-D",
+      "model": "CDC",
+      "variant": "front 60T",
+      "sku": "CF11605AT-D",
+      "source_ids": [
+        "gates-manual-2021-p41",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 60
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "5_bolt_130_bcd"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p41",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p41"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p41"
+        ],
+        "dimensions_mm.bcd": [
+          "gates-manual-2021-p41"
+        ]
+      },
+      "dimensions_mm": {
+        "bcd": 130
+      }
+    },
+    {
+      "id": "gates-cdx-exp-ct1146mba-5.8",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:EXP front 46T · CT1146MBA-5.8",
+      "model": "CDX:EXP",
+      "variant": "front 46T",
+      "sku": "CT1146MBA-5.8",
+      "source_ids": [
+        "gates-manual-2021-p42",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:EXP",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "gates_s550"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p42",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p42"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-exp-ct1150mba-5.8",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:EXP front 50T · CT1150MBA-5.8",
+      "model": "CDX:EXP",
+      "variant": "front 50T",
+      "sku": "CT1150MBA-5.8",
+      "source_ids": [
+        "gates-manual-2021-p42",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:EXP",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "gates_s550"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p42",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p42"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-exp-ct1155mba-5.8",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:EXP front 55T · CT1155MBA-5.8",
+      "model": "CDX:EXP",
+      "variant": "front 55T",
+      "sku": "CT1155MBA-5.8",
+      "source_ids": [
+        "gates-manual-2021-p42",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:EXP",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 55
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "gates_s550"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p42",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p42"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p42"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1132pmn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX front 32T · CT1132PMN",
+      "model": "CDX",
+      "variant": "front 32T",
+      "sku": "CT1132PMN",
+      "source_ids": [
+        "gates-manual-2021-p43",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 32
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "pinion"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p43",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p43"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-exp-ct1139pmn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:EXP front 39T · CT1139PMN",
+      "model": "CDX:EXP",
+      "variant": "front 39T",
+      "sku": "CT1139PMN",
+      "source_ids": [
+        "gates-manual-2021-p43",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:EXP",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 39
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "pinion"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p43",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p43"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1132pba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL front 32T · CT1132PBA",
+      "model": "CDX:SL",
+      "variant": "front 32T",
+      "sku": "CT1132PBA",
+      "source_ids": [
+        "gates-manual-2021-p43",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 32
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "pinion"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p43",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p43"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1139pba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL front 39T · CT1139PBA",
+      "model": "CDX:SL",
+      "variant": "front 39T",
+      "sku": "CT1139PBA",
+      "source_ids": [
+        "gates-manual-2021-p43",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 39
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "pinion"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p43",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p43"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p43"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1119smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 19T · CT1119SMN",
+      "model": "CDX",
+      "variant": "rear 19T",
+      "sku": "CT1119SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 19
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1120smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 20T · CT1120SMN",
+      "model": "CDX",
+      "variant": "rear 20T",
+      "sku": "CT1120SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 20
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1121smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 21T · CT1121SMN",
+      "model": "CDX",
+      "variant": "rear 21T",
+      "sku": "CT1121SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 21
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1122smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 22T · CT1122SMN",
+      "model": "CDX",
+      "variant": "rear 22T",
+      "sku": "CT1122SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1123smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 23T · CT1123SMN",
+      "model": "CDX",
+      "variant": "rear 23T",
+      "sku": "CT1123SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 23
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1124smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 24T · CT1124SMN",
+      "model": "CDX",
+      "variant": "rear 24T",
+      "sku": "CT1124SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 24
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1126smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 26T · CT1126SMN",
+      "model": "CDX",
+      "variant": "rear 26T",
+      "sku": "CT1126SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 26
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1128smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 28T · CT1128SMN",
+      "model": "CDX",
+      "variant": "rear 28T",
+      "sku": "CT1128SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 28
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1130smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 30T · CT1130SMN",
+      "model": "CDX",
+      "variant": "rear 30T",
+      "sku": "CT1130SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 30
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1132smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 32T · CT1132SMN",
+      "model": "CDX",
+      "variant": "rear 32T",
+      "sku": "CT1132SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 32
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1134smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 34T · CT1134SMN",
+      "model": "CDX",
+      "variant": "rear 34T",
+      "sku": "CT1134SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 34
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1139smn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 39T · CT1139SMN",
+      "model": "CDX",
+      "variant": "rear 39T",
+      "sku": "CT1139SMN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 39
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1124sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 24T · CT1124SBA",
+      "model": "CDX:SL",
+      "variant": "rear 24T",
+      "sku": "CT1124SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 24
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1126sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 26T · CT1126SBA",
+      "model": "CDX:SL",
+      "variant": "rear 26T",
+      "sku": "CT1126SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 26
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1128sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 28T · CT1128SBA",
+      "model": "CDX:SL",
+      "variant": "rear 28T",
+      "sku": "CT1128SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 28
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1130sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 30T · CT1130SBA",
+      "model": "CDX:SL",
+      "variant": "rear 30T",
+      "sku": "CT1130SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 30
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1132sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 32T · CT1132SBA",
+      "model": "CDX:SL",
+      "variant": "rear 32T",
+      "sku": "CT1132SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 32
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1134sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 34T · CT1134SBA",
+      "model": "CDX:SL",
+      "variant": "rear 34T",
+      "sku": "CT1134SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 34
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-sl-ct1139sba",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:SL rear 39T · CT1139SBA",
+      "model": "CDX:SL",
+      "variant": "rear 39T",
+      "sku": "CT1139SBA",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:SL",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 39
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdc-ct1122svn",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC rear 22T · CT1122SVN",
+      "model": "CDC",
+      "variant": "rear 22T",
+      "sku": "CT1122SVN",
+      "source_ids": [
+        "gates-manual-2021-p48",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p48",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p48"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p48"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdc-ct1122xse-u",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC rear 22T · CT1122XSE-U",
+      "model": "CDC",
+      "variant": "rear 22T",
+      "sku": "CT1122XSE-U",
+      "source_ids": [
+        "gates-manual-2021-p46",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "shimano_surefit_3_lobe"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p46",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p46"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1122xmn-u",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 22T · CT1122XMN-U",
+      "model": "CDX",
+      "variant": "rear 22T",
+      "sku": "CT1122XMN-U",
+      "source_ids": [
+        "gates-manual-2021-p46",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "shimano_surefit_3_lobe"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p46",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p46"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdc-ct1124xse-u",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDC rear 24T · CT1124XSE-U",
+      "model": "CDC",
+      "variant": "rear 24T",
+      "sku": "CT1124XSE-U",
+      "source_ids": [
+        "gates-manual-2021-p46",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDC",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 24
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "shimano_surefit_3_lobe"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p46",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p46"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-ct1124xmn-u",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX rear 24T · CT1124XMN-U",
+      "model": "CDX",
+      "variant": "rear 24T",
+      "sku": "CT1124XMN-U",
+      "source_ids": [
+        "gates-manual-2021-p46",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8",
+        "gates-my17-cdx-cdn"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 24
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "shimano_surefit_3_lobe"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p46",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p46"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p46"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-black-ct1119rssbs",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:BLACK rear 19T · CT1119RSSBS",
+      "model": "CDX:BLACK",
+      "variant": "rear 19T",
+      "sku": "CT1119RSSBS",
+      "source_ids": [
+        "gates-retail-2023-black",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:BLACK",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 19
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "rohloff_splined"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-black",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.mount": [
+          "gates-retail-2023-black"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-black-ct1120rssbs",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:BLACK rear 20T · CT1120RSSBS",
+      "model": "CDX:BLACK",
+      "variant": "rear 20T",
+      "sku": "CT1120RSSBS",
+      "source_ids": [
+        "gates-retail-2023-black",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:BLACK",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 20
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "rohloff_splined"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-black",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.mount": [
+          "gates-retail-2023-black"
+        ]
+      }
+    },
+    {
+      "id": "gates-cdx-black-ct1122rssbs",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates CDX:BLACK rear 22T · CT1122RSSBS",
+      "model": "CDX:BLACK",
+      "variant": "rear 22T",
+      "sku": "CT1122RSSBS",
+      "source_ids": [
+        "gates-retail-2023-black",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "CDX:BLACK",
+        "tracking_profile": "center_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "rohloff_splined"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-retail-2023-black",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.position": [
+          "gates-retail-2023-black"
+        ],
+        "interfaces.mount": [
+          "gates-retail-2023-black"
+        ]
+      }
+    },
+    {
+      "id": "gates-st-fc-s050-jis-170bm-46t",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack front 46T · FC S050 JIS 170BM 46T",
+      "model": "SideTrack",
+      "variant": "front 46T",
+      "sku": "FC S050 JIS 170BM 46T",
+      "source_ids": [
+        "gates-manual-2021-p65",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 46
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "jis_square_taper"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p65",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p65"
+        ],
+        "dimensions_mm.bb_width": [
+          "gates-manual-2021-p65"
+        ]
+      },
+      "dimensions_mm": {
+        "bb_width": 68
+      }
+    },
+    {
+      "id": "gates-st-fc-s050-jis-170bm-50t",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack front 50T · FC S050 JIS 170BM 50T",
+      "model": "SideTrack",
+      "variant": "front 50T",
+      "sku": "FC S050 JIS 170BM 50T",
+      "source_ids": [
+        "gates-manual-2021-p65",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 50
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "jis_square_taper"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p65",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p65"
+        ],
+        "dimensions_mm.bb_width": [
+          "gates-manual-2021-p65"
+        ]
+      },
+      "dimensions_mm": {
+        "bb_width": 68
+      }
+    },
+    {
+      "id": "gates-st-fc-s050-jis-160bm-60t",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack front 60T · FC S050 JIS 160BM 60T",
+      "model": "SideTrack",
+      "variant": "front 60T",
+      "sku": "FC S050 JIS 160BM 60T",
+      "source_ids": [
+        "gates-manual-2021-p65",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 60
+      },
+      "interfaces": {
+        "position": "front",
+        "mount": "jis_square_taper"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p65",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p65"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p65"
+        ],
+        "dimensions_mm.bb_width": [
+          "gates-manual-2021-p65"
+        ]
+      },
+      "dimensions_mm": {
+        "bb_width": 68
+      }
+    },
+    {
+      "id": "gates-st-st1122xse-plus-3.3",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack rear 22T · ST1122XSE+3.3",
+      "model": "SideTrack",
+      "variant": "rear 22T",
+      "sku": "ST1122XSE+3.3",
+      "source_ids": [
+        "gates-manual-2021-p66",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "shimano_surefit_3_or_6_lobe"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p66",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p66"
+        ]
+      }
+    },
+    {
+      "id": "gates-st-st1122sse",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack rear 22T · ST1122SSE",
+      "model": "SideTrack",
+      "variant": "rear 22T",
+      "sku": "ST1122SSE",
+      "source_ids": [
+        "gates-manual-2021-p66",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "9_spline"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p66",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p66"
+        ]
+      }
+    },
+    {
+      "id": "gates-st-st1122fse",
+      "kind": "belt_sprocket",
+      "brand": "Gates",
+      "name": "Gates SideTrack rear 22T · ST1122FSE",
+      "model": "SideTrack",
+      "variant": "rear 22T",
+      "sku": "ST1122FSE",
+      "source_ids": [
+        "gates-manual-2021-p66",
+        "gates-my25-line-compatibility",
+        "gates-manual-2021-p8"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Gates Carbon Drive",
+        "product_line": "ST",
+        "tracking_profile": "side_track",
+        "belt_pitch_mm": 11,
+        "teeth": 22
+      },
+      "interfaces": {
+        "position": "rear",
+        "mount": "iso_threaded"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "gates-manual-2021-p66",
+          "gates-my25-line-compatibility"
+        ],
+        "sku": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.position": [
+          "gates-manual-2021-p66"
+        ],
+        "interfaces.mount": [
+          "gates-manual-2021-p66"
+        ]
+      }
     }
   ],
   "bent_stays": {
