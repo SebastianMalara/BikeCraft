@@ -89,12 +89,15 @@ enum Provenance {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
 enum EstimatedBodyField {
-    InseamMm,
-    TorsoMm,
-    ArmMm,
-    FootMm,
+    #[serde(rename = "inseam_mm")]
+    Inseam,
+    #[serde(rename = "torso_mm")]
+    Torso,
+    #[serde(rename = "arm_mm")]
+    Arm,
+    #[serde(rename = "foot_mm")]
+    Foot,
 }
 
 /// Optional body measurements in mm, each taken with the method named by `protocol`.
@@ -176,10 +179,10 @@ impl BodyMeasurements {
                 }
                 for field in fields {
                     let present = match field {
-                        EstimatedBodyField::InseamMm => self.inseam_mm.is_some(),
-                        EstimatedBodyField::TorsoMm => self.torso_mm.is_some(),
-                        EstimatedBodyField::ArmMm => self.arm_mm.is_some(),
-                        EstimatedBodyField::FootMm => self.foot_mm.is_some(),
+                        EstimatedBodyField::Inseam => self.inseam_mm.is_some(),
+                        EstimatedBodyField::Torso => self.torso_mm.is_some(),
+                        EstimatedBodyField::Arm => self.arm_mm.is_some(),
+                        EstimatedBodyField::Foot => self.foot_mm.is_some(),
                     };
                     if !present {
                         return invalid(
