@@ -513,6 +513,8 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       inputmode:"numeric", form:"drive-placement"});
     bindAriaLabel(edit, `driveWizard.edit.${info.name}`);
     edit.addEventListener("input", event => event.stopPropagation());
+    const editLabel = element("label", "drive-edit-label");
+    editLabel.append(message(element("span"), "drive.teeth"), edit);
     const installed = element("div", "drive-installed", {role:"group", "aria-labelledby":title.id});
 
     const tools = element("div", "drive-tools");
@@ -604,7 +606,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     const options = element("details", "advanced-controls");
     options.append(message(element("summary"), "driveWizard.ruler"), source, sourceHelp, limit, track, nav,
       form, clearedNote, tools, presetGroup, hint, scrollHelp);
-    section.append(heading, installed, edit, options);
+    section.append(heading, installed, editLabel, options);
     options.addEventListener("toggle", () => {
       if (!options.open && gesture?.bar === bars[key]) endGesture();
       if (options.open && current) {

@@ -272,8 +272,6 @@ struct PreviousDrivetrain {
     drivetrain: Drivetrain,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    rear_axle_diameter_mm: Option<f64>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {

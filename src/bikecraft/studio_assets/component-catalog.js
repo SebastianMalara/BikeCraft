@@ -57,7 +57,10 @@ function fromReference(row, sources) {
   if (family === "crankset" && spec.chainring_combination) {
     parameters.chainring_teeth = splitTeeth(spec.chainring_combination);
   }
-  if (family === "cassette" && spec.sprocket_teeth) parameters.cassette_teeth = splitTeeth(spec.sprocket_teeth);
+  if (family === "cassette") {
+    const teeth = row.drivetrain?.cassette_teeth ?? splitTeeth(spec.sprocket_teeth);
+    if (teeth?.length) parameters.cassette_teeth = teeth;
+  }
   if (!Object.keys(parameters).length) return [];
   const other = Object.fromEntries(Object.entries(otherMeasures[family] ?? {}).map(([key, label]) => [label, mm[key] ?? null]));
   const {upper_shis, lower_shis, rotor_mount, position, brake_mount} = spec;

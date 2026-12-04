@@ -56,7 +56,6 @@ class WheelPair(StrictModel):
 class PreviousDrivetrain(StrictModel):
     drivetrain: DrivetrainSpec
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
-    rear_axle_diameter_mm: float | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AssemblyDocument(StrictModel):

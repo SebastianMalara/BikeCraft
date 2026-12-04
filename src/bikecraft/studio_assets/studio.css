@@ -782,6 +782,7 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 #drivetrain-wizard > .actions { margin-top: 8px; }
 #drivetrain-wizard button { min-height: 44px; }
 .drive-edit-teeth { width: 6rem; min-height: 44px; margin-block: 4px; }
+.drive-edit-label { display: flex; align-items: center; gap: 8px; }
 @media (min-width: 900px) {
   #panel-drivetrain[open]:has(#drive-grid:not([hidden])) {
     width: var(--palette-width, min(780px, calc(100vw - 16px)));
@@ -792,10 +793,11 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 .drive-grid p { margin:.4rem 0; }
 .drive-grid details { margin:.5rem 0; }
 .drive-dimension-fields { border:0; margin:0; padding:0; min-width:0; }
-.drive-bars { display:flex; flex-wrap:wrap; gap:12px; }
+.drive-bars { display:flex; flex-wrap:wrap; align-items:start; gap:12px; }
 .drive-bars > .drive-bar {
   flex: 1 1 clamp(185px, calc(var(--drive-part-count, 1) * 48px + 18px), 100%);
 }
+.drive-bars:has(> .drive-bar > details[open]) > .drive-bar { flex-basis:100%; }
 .drive-bar { border:1px solid var(--line); border-radius:var(--panel-radius); padding:10px; background:var(--surface); min-width:0; }
 .drive-installed { display:flex; flex-wrap:wrap; gap:4px; margin-block: 4px; }
 .drive-installed-part {

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {setStudioLanguage} = require('./studio_smoke_input.cjs');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || os.tmpdir();
 const CELL = 24, PAD = 12, MIN = 8;
@@ -131,6 +132,62 @@ async function dragNew(page, drag, source, key, teeth) {
   }
   assert.ok(await source.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), start));
   return drag(page, start, target);
+}
+
+async function catalogWitness(page) {
+  const banner = page.locator('#static-demo-banner button');
+  if (await banner.isVisible()) await banner.press('Enter');
+  await page.locator('#panel-drivetrain > summary').press('Enter');
+  await page.locator('#attach-drivetrain').press('Enter');
+  const dialog = page.locator('#drivetrain-wizard');
+  const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
+  const next = dialog.locator('button[data-l10n="wizard.next"]');
+  const back = dialog.locator('button[data-l10n="wizard.back"]');
+  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]');
+  const shot = name => page.screenshot({path:path.join(artifacts, `catalog-${name}.png`), animations:'disabled'});
+
+  await next.press('Enter');
+  await next.press('Enter');
+  await next.press('Enter');
+  await field('rear_derailleur').selectOption('shimano-rd-r9250');
+  assert.ok(await dialog.locator('a').count() > 0);
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
+  assert.ok(await apply.isDisabled());
+  await shot('incompatible-derailleur');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.evaluate(() => window.__grid.document)).drivetrain);
+
+  await page.locator('#attach-drivetrain').press('Enter');
+  await field('type').selectOption('internal');
+  await next.press('Enter');
+  await next.press('Enter');
+  await field('product').selectOption('pinion-p1.18');
+  await field('internalGear').selectOption('1');
+  await field('rearTeeth').fill('20');
+  await next.press('Enter');
+  await field('gearbox_mount').selectOption('none');
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
+  assert.ok(await apply.isDisabled());
+  await shot('incompatible-gearbox');
+  await back.press('Enter');
+  await field('gearbox_mount').selectOption('pinion_classic');
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.fitUnknown"]').waitFor();
+  await shot('review-gearbox');
+  const doc = await changed(page, () => apply.press('Enter'));
+  assert.equal(doc.drivetrain.catalog.internal_drive.id, 'pinion-p1.18');
+  assert.equal(doc.drivetrain.catalog.internal_drive.gear_index, 1);
+  assert.equal(await page.evaluate(() => window.__grid.drivetrain.metrics.selected.internal_gear_index), 1);
+  await page.locator('#change-drivetrain').press('Enter');
+  assert.equal(await field('type').inputValue(), 'internal');
+  await next.press('Enter');
+  await next.press('Enter');
+  assert.equal(await field('product').inputValue(), 'pinion-p1.18');
+  assert.equal(await field('internalGear').inputValue(), '1');
+  await shot('prefilled-gearbox');
+  await page.keyboard.press('Escape');
 }
 
 async function witness(page, mode) {
@@ -531,6 +588,32 @@ async function witness(page, mode) {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#panel-drivetrain:not([open]) > summary:focus').count(), 1);
   await shot('closed');
+
+  if (mode === 'desktop') {
+    // A manually resized card stays the same size when a bare project opens.
+    const palette = page.locator('#panel-drivetrain');
+    await palette.locator(':scope > summary').press('Enter');
+    const size = async () => {
+      const {x, y, width, height} = await palette.boundingBox();
+      return {x, y, width, height};
+    };
+    const fitted = await size();
+    const frame = fs.readFileSync(path.join(__dirname, '../examples/tandem-reference-frame.json'));
+    await changed(page, () => page.locator('#file').setInputFiles({name:'frame.json', mimeType:'application/json', buffer:frame}));
+    assert.deepEqual(await size(), fitted);
+    await page.locator('#attach-drivetrain').press('Enter');
+    for (const language of ['en', 'de', 'es', 'fr', 'pt', 'it']) {
+      await setStudioLanguage(page, language);
+      assert.equal(await dialog.locator('h2').evaluate(node => node.textContent === node.dataset.l10n), false);
+      assert.equal(await field('type').locator('option').count(), 6);
+      assert.ok(await field('type').locator('option').evaluateAll(nodes =>
+        nodes.every(node => node.textContent !== node.dataset.l10n)));
+      await shot('locale-' + language);
+    }
+    await cancel();
+    assert.deepEqual(await size(), fitted);
+    await shot('manual-size-empty');
+  }
 }
 
 (async () => {
@@ -556,13 +639,14 @@ async function witness(page, mode) {
         window.__gridCount = (window.__gridCount || 0) + 1;
       }));
       const errors = [];
-      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
       page.on('dialog', (dialog) => dialog.accept()); // Opening a file over unsaved edits asks before discarding.
       await page.goto(base);
       await page.waitForFunction(() => window.__grid && !document.querySelector('#save').disabled);
       if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 4]);
-      await witness(page, mode);
-      assert.deepEqual(errors, []);
+      if (mode === 'catalog') await catalogWitness(page);
+      else await witness(page, mode);
+      assert.deepEqual(errors, [], `Page errors in ${mode}`);
     } finally {
       await context.close();
       if (browser) await browser.close();
