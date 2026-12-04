@@ -604,17 +604,15 @@ def main():
     twin = copy.deepcopy(road)
     twin['geometry']['topology'] = {'step_through': {}}
     add('step-through-twin-default', 'frame.solve', {'document': twin})
-    bridge = copy.deepcopy(twin)
-    bridge['geometry']['topology'] = {'step_through': {'spacing_diameters': 1.6,
+    step_bridge = copy.deepcopy(twin)
+    step_bridge['geometry']['topology'] = {'step_through': {'spacing_diameters': 1.6,
         'head_offset_mm': 6, 'seat_offset_mm': 9}, 'extra_tubes': [
         {'id': 'step-through-bridge', 'start': {'tube': 'top_tube', 'fraction': .5},
          'end': {'tube': 'down_tube', 'fraction': .55}, 'diameter_mm': 16, 'wall_mm': 1}]}
-    add('step-through-twin-workshop', 'frame.workshop', {'document': bridge})
-    for view in ('side', 'top', 'seat_plan'):
-        add('step-through-twin-' + view, 'studio.preview', {'document': bridge, 'view': view})
-    add('step-through-twin-angle-control', 'project.geometry', {'document': bridge,
+    add('step-through-twin-workshop', 'frame.workshop', {'document': step_bridge})
+    add('step-through-twin-angle-control', 'project.geometry', {'document': step_bridge,
         'mode': 'effective_top_tube_angle', 'values': {'effective_top_tube': 550, 'top_tube_angle': 48}})
-    add('step-through-twin-remove', 'project.geometry', {'document': bridge,
+    add('step-through-twin-remove', 'project.geometry', {'document': step_bridge,
         'changes': {'topology': {'step_through': {}, 'omit_top_tube': True}}})
     add('step-through-bent-host', 'frame.solve', {'document':bent_step})
     add('step-through-bag', 'assembly.cargo', {'document':documents['step_through'],
@@ -2168,6 +2166,9 @@ def main():
                         expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
+    for view in ('side', 'top', 'seat_plan'):
+        previews.append({'label':'step-through-twin-'+view, 'document':step_bridge, 'view':view,
+                         'reference':native_preview(step_bridge, view), 'reference_engine':'rust-native'})
     for view in ('side', 'seat_plan'):
         previews.append({'label':'gravel-lowered-'+view, 'document':dropped, 'view':view,
                          'reference':native_preview(dropped,view),'reference_engine':'rust-native'})
