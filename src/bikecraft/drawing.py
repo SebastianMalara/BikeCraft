@@ -399,7 +399,15 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 group = 'rear-derailleur'
             else:
                 group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
-            markup.append(f'<g data-{family}="{group}" data-{family}-part="{escape(component["id"], quote=True)}">')
+            part = component['id']
+            gear_index = part.split('_', 1)[-1]
+            gear_attribute = (
+                f' data-drive-index="{gear_index}"'
+                if family == 'drivetrain' and component['kind'] == 'annulus'
+                and part.startswith(('chainring_', 'cog_')) and gear_index.isdigit()
+                else ''
+            )
+            markup.append(f'<g data-{family}="{group}" data-{family}-part="{escape(part, quote=True)}"{gear_attribute}>')
             if component['kind'] == 'fender_shell':
                 center = component['center_mm']
                 profile = component['profile_mm']

@@ -1,6 +1,7 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
 import {bindAriaLabel, bindMessage, decimal, fileName, localizedOption, number, serverErrorCopy, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
+import {bindDrivetrainWizard} from "./drivetrain-wizard.js";
 import {acceptDecimalComma} from "./decimal-input.js";
 import {limitFor, withinLimit} from "./geometry-limits.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
@@ -1294,9 +1295,10 @@ let selectedSeating = "post";
 let lastDropperSettings;
 function openDriveGrid(part = "chainrings", index) {
   openInspector("panel-drivetrain");
-  $("#drive-grid").open = true;
-  if (documentState?.drivetrain) driveGrid.focusBar(part, index);
-  else driveGrid.focusAttach();
+  if (documentState?.drivetrain) {
+    $("#drive-grid").open = true;
+    driveGrid.focusBar(part, index);
+  } else $("#attach-drivetrain").focus();
 }
 const driveGrid = bindDrivetrainGrid({
   root: $("#drive-grid"),
@@ -1308,8 +1310,6 @@ const driveGrid = bindDrivetrainGrid({
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
-// The power unit is the drive unit: it belongs with the transmission, not with the cockpit.
-drivetrainInspector.append(powerUnitEntry);
 const brakes = bindBrakes(inspectorPanels.get("panel-brakes").content, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
@@ -1324,6 +1324,23 @@ const pedalFit = bindPedalFit($("#drivetrain-pedals"));
 $("#rider-shoes-slot").append($("#drivetrain-shoe-controls"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
+const driveWizard = bindDrivetrainWizard({
+  attach: attachDrivetrain, grid: $("#drive-grid"), catalog: componentCatalog,
+  current: () => documentState,
+  request: async (operation, payload) => {
+    try {
+      return await core.request(++revision, {operation, payload, view: "side"});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  commit: (source, document, onError) => commitProjectEdit(undefined, {document},
+    {id: source.drivetrain ? "drive.updated" : "drive.added"}, undefined, onError, source),
+  focusGrid: () => openDriveGrid(),
+  setError: setDrivetrainError,
+});
+$("#topology-studies").append(powerUnitEntry);
 const drivetrainInputs = new Map();
 let selectedDrivetrain = "crankset";
 const massPanel = $("#mass-panel");
@@ -2344,7 +2361,7 @@ function setDrivetrainError(message = "") {
   error.hidden = !message;
 }
 
-function selectDrivetrain(component, reveal = false) {
+function selectDrivetrain(component, reveal = false, index) {
   selectedDrivetrain = component;
   for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
     button.setAttribute("aria-pressed", String(button.dataset.selectDrivetrain === component));
@@ -2354,7 +2371,7 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (!reveal) return;
   if (component === "crankset" || component === "cassette") {
-    openDriveGrid(component === "crankset" ? "chainrings" : "cassette");
+    openDriveGrid(component === "crankset" ? "chainrings" : "cassette", index);
     return;
   }
   openInspector("panel-drivetrain");
@@ -2532,7 +2549,7 @@ function showDrivetrainGears(drivetrain, metrics, ratioEvidence) {
 function syncDrivetrain(resolved, resetInputs) {
   const drivetrain = documentState.drivetrain;
   drivetrainDetails.hidden = !drivetrain;
-  $("#drivetrain-missing").hidden = Boolean(drivetrain);
+  driveWizard.sync(documentState, resetInputs);
   if (resetInputs || !drivetrain) {
     for (const details of [...drivetrainDetails.querySelectorAll("details"), $(".drive-dimensions")]) details.open = false;
   }
@@ -3426,7 +3443,7 @@ for (const id of ["panel-tubes", "panel-brakes", "panel-drivetrain"]) {
   link.type = "button";
   bindMessage(link, "cables.routing.title");
   link.addEventListener("click", () => revealControl($("#cable-routing-heading"), true));
-  inspectorPanels.get(id).content.append(link);
+  (id === "panel-drivetrain" ? $("#drivetrain-advanced") : inspectorPanels.get(id).content).append(link);
 }
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
 geometryPanel.prepend(geometryReferenceEntry);
@@ -3904,6 +3921,7 @@ function syncControls() {
   if (appliedSpecial) attachDrivetrain.setAttribute("aria-describedby", "drive-attach-reason");
   else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
+  driveWizard.setReady(ready && !appliedSpecial);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
   bossAccess.setReady(ready && !appliedSpecial);
@@ -4950,10 +4968,6 @@ function mountParts(button, destination) {
 }
 attachFrontEnd.addEventListener("click", () => mountParts(attachFrontEnd, inspectorPanels.get("panel-cockpit")));
 attachSeating.addEventListener("click", () => mountParts(attachSeating, inspectorPanels.get("panel-seating")));
-attachDrivetrain.addEventListener("click", () => {
-  setDrivetrainError();
-  commitProjectEdit("assembly.drivetrain", {}, {id:"drive.added"}, () => driveGrid.focusBar("chainrings"));
-});
 attachMass.addEventListener("click", () => {
   commitMassChanges({}, {id:"mass.enabled"}, () => {
     openInspector("panel-mass");
@@ -5156,7 +5170,7 @@ drawing.addEventListener("click", event => {
       pedalFit.select(drivetrain.dataset.drivetrainPart.endsWith("_left") ? "left" : "right");
       return;
     }
-    selectDrivetrain(drivetrain.dataset.drivetrain, true);
+    selectDrivetrain(drivetrain.dataset.drivetrain, true, drivetrain.dataset.driveIndex);
     return;
   }
   const seating = event.target.closest("[data-seating]");
@@ -6705,6 +6719,7 @@ async function startCore(resume) {
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
     const builtInLibrary = await core.request(++revision, {operation:"component.library", payload:{}, resultOnly:true});
     componentCatalog.load(bootstrap.catalog_references, builtInLibrary);
+    driveWizard.load(bootstrap.catalog_references);
     if (!documentState) {
       // A fresh launch recreates the host's starting project titled in the
       // interface language; a project the host opened from a file is kept as is.

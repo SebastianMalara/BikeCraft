@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium} = require('playwright');
-const {clickDrawingPart} = require('./studio_smoke_input.cjs');
+const {addDefaultDrivetrain, clickDrawingPart} = require('./studio_smoke_input.cjs');
 
 const fixture = path.resolve(__dirname, '../examples/mixte-mounted-assembly-study.json');
 const cards = [
@@ -85,9 +85,10 @@ async function exercise(browser, width, height, directory) {
     assert.match(letter, /^[A-Z]+$/);
     const box = await front(id).boundingBox();
     const layout = await front(id).getAttribute('data-panel-layout');
-    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork'].includes(id);
+    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork', 'drivetrain'].includes(id);
     assert.equal(layout, expectWide ? 'wide' : 'tall', id + ' layout');
-    assert.ok(expectWide ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
+    const wideWidth = expectWide || (id === 'drivetrain' && width >= 900);
+    assert.ok(wideWidth ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
   try {
@@ -177,7 +178,8 @@ async function exercise(browser, width, height, directory) {
     await edit(() => page.locator('#brake-front-rim-mount_family').selectOption('cantilever'), 'cantilever');
     await check('brakes','brake-front-rim-boss_spacing_mm');
     await open('drivetrain');
-    await page.locator('#drive-grid > summary').press('Enter');
+    if (!await page.locator('#drive-grid').evaluate(node => node.open)) await page.locator('#drive-grid > summary').press('Enter');
+    await page.locator('.drive-dimensions > summary').press('Enter');
     await check('drivetrain', 'drivetrain-line-chainrings');
     const chainline = page.locator('#drivetrain-line-chainrings');
     const line = Number(await chainline.inputValue()) + 1;
@@ -290,15 +292,14 @@ async function verifyHeaderLayout(browser, url, directory) {
         await page.locator('#save:enabled').waitFor();
         await checkDrawing('first-visit');
         await page.locator('#panel-drivetrain > summary').press('Enter');
-        await page.locator('#drive-grid > summary').press('Space');
         await check('clean');
-        await page.locator('#attach-drivetrain').press('Enter');
+        await addDefaultDrivetrain(page);
         await page.locator('#project-state:visible').waitFor();
         await check('dirty');
         await page.locator('#file').setInputFiles({name:'checks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
         await page.locator('#review-project-checks:visible').waitFor();
         await check('review');
-        await page.locator('#attach-drivetrain').press('Enter');
+        await addDefaultDrivetrain(page);
         await page.locator('#project-state:visible').waitFor();
         await page.locator('#review-project-checks:visible').waitFor();
         await check('review-dirty');

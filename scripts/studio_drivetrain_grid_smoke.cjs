@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {setStudioLanguage} = require('./studio_smoke_input.cjs');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || os.tmpdir();
 const CELL = 24, PAD = 12, MIN = 8;
@@ -21,6 +22,7 @@ async function changed(page, action) {
   } catch (error) {
     const state = await page.evaluate(() => ({status: document.querySelector('[data-drive-status]').textContent,
       error: document.querySelector('#drivetrain-error').textContent, app: document.querySelector('#status').textContent, busy: document.querySelector('#drive-grid').hasAttribute('aria-busy'),
+      wizard: document.querySelector('#drivetrain-wizard[open] [role=alert]')?.textContent,
       chips: [...document.querySelectorAll('.drive-chip')].map((node) => node.dataset.teeth)}));
     throw new Error(`Gesture produced no edit: ${JSON.stringify(state)}`, {cause: error});
   }
@@ -57,6 +59,31 @@ async function cell(page, key, teeth) {
     const box = track.getBoundingClientRect();
     return {x: box.left + centre - track.scrollLeft, y: box.top + box.height / 2};
   }, [key, teeth, CELL, PAD, MIN]);
+}
+
+async function fullSets(page, doc, columns) {
+  const layout = await page.locator('.drive-bars').evaluate(bars => {
+    const groups = [...bars.querySelectorAll('.drive-bar')];
+    return {sideBySide: Math.abs(groups[0].getBoundingClientRect().top - groups[1].getBoundingClientRect().top) < 1,
+      sets: groups.map(group => {
+        const list = group.querySelector('.drive-installed');
+        const bounds = list.getBoundingClientRect();
+        const parts = [...list.querySelectorAll('button')];
+        return {teeth:parts.map(part => Number(part.dataset.teeth)).sort((a,b) => a-b),
+          selected:parts.filter(part => part.getAttribute('aria-pressed') === 'true').map(part => Number(part.dataset.teeth)),
+          fits:list.scrollWidth <= list.clientWidth && parts.every(part => {
+            const box = part.getBoundingClientRect();
+            return box.width >= 44 && box.height >= 44 &&
+              box.left >= bounds.left - 1 && box.right <= bounds.right + 1 &&
+              box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+          })};
+      })};
+  });
+  assert.deepEqual(layout.sets.map(set => set.teeth), [rings(doc), cogs(doc)].map(set => [...set].sort((a,b) => a-b)));
+  assert.deepEqual(layout.sets.map(set => set.selected), [[rings(doc)[doc.drivetrain.selected_chainring]],
+    [cogs(doc)[doc.drivetrain.selected_cog]]]);
+  assert.ok(layout.sets.every(set => set.fits), JSON.stringify(layout));
+  if (columns !== undefined) assert.equal(layout.sideBySide, columns === 2, JSON.stringify(layout));
 }
 
 async function centre(locator) {
@@ -108,8 +135,64 @@ async function dragNew(page, drag, source, key, teeth) {
   return drag(page, start, target);
 }
 
+async function catalogWitness(page) {
+  const banner = page.locator('#static-demo-banner button');
+  if (await banner.isVisible()) await banner.press('Enter');
+  await page.locator('#panel-drivetrain > summary').press('Enter');
+  await page.locator('#attach-drivetrain').press('Enter');
+  const dialog = page.locator('#drivetrain-wizard');
+  const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
+  const next = dialog.locator('button[data-l10n="wizard.next"]');
+  const back = dialog.locator('button[data-l10n="wizard.back"]');
+  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]');
+  const shot = name => page.screenshot({path:path.join(artifacts, `catalog-${name}.png`), animations:'disabled'});
+
+  await next.press('Enter');
+  await next.press('Enter');
+  await next.press('Enter');
+  await field('rear_derailleur').selectOption('shimano-rd-r9250');
+  assert.ok(await dialog.locator('a').count() > 0);
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
+  assert.ok(await apply.isDisabled());
+  await shot('incompatible-derailleur');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.evaluate(() => window.__grid.document)).drivetrain);
+
+  await page.locator('#attach-drivetrain').press('Enter');
+  await field('type').selectOption('internal');
+  await next.press('Enter');
+  await next.press('Enter');
+  await field('product').selectOption('pinion-p1.18');
+  await field('internalGear').selectOption('1');
+  await field('rearTeeth').fill('20');
+  await next.press('Enter');
+  await field('gearbox_mount').selectOption('none');
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
+  assert.ok(await apply.isDisabled());
+  await shot('incompatible-gearbox');
+  await back.press('Enter');
+  await field('gearbox_mount').selectOption('pinion_classic');
+  await next.press('Enter');
+  await dialog.locator('[data-l10n="driveWizard.fitUnknown"]').waitFor();
+  await shot('review-gearbox');
+  const doc = await changed(page, () => apply.press('Enter'));
+  assert.equal(doc.drivetrain.catalog.internal_drive.id, 'pinion-p1.18');
+  assert.equal(doc.drivetrain.catalog.internal_drive.gear_index, 1);
+  assert.equal(await page.evaluate(() => window.__grid.drivetrain.metrics.selected.internal_gear_index), 1);
+  await page.locator('#change-drivetrain').press('Enter');
+  assert.equal(await field('type').inputValue(), 'internal');
+  await next.press('Enter');
+  await next.press('Enter');
+  assert.equal(await field('product').inputValue(), 'pinion-p1.18');
+  assert.equal(await field('internalGear').inputValue(), '1');
+  await shot('prefilled-gearbox');
+  await page.keyboard.press('Escape');
+}
+
 async function witness(page, mode) {
-  const touch = mode === 'mobile';
+  const touch = ['mobile', 'landscape'].includes(mode);
   const drag = touch ? touchDrag : mouseDrag;
   const undo = page.locator('#undo-edit'), redo = page.locator('#redo-edit');
   const status = page.locator('[data-drive-status]');
@@ -133,29 +216,99 @@ async function witness(page, mode) {
   const drawingBefore = await drawingState();
   await page.locator('#panel-drivetrain > summary').press('Enter');
   await shot('card');
-  await page.locator('#drive-grid > summary').press('Space');
   await page.locator('#attach-drivetrain:visible').waitFor();
+  assert.equal(await page.locator('#drive-grid').isHidden(), true);
+  assert.equal(await page.locator('[data-catalog-panel=drivetrain]').isHidden(), true);
+  assert.equal(await page.locator('#open-power-unit').isHidden(), true);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const placement = await page.locator('#panel-drivetrain').evaluate(panel => {
     const {x,y,width,height,right,bottom} = panel.getBoundingClientRect();
     return {width,x,right,bottom,layout:panel.dataset.panelLayout,innerWidth,innerHeight,
       centred:Math.abs(x+width/2-innerWidth/2)<1 && Math.abs(y+height/2-innerHeight/2)<1};
   });
-  const wide = placement.innerWidth >= 900;
-  assert.equal(placement.layout, wide ? 'wide' : 'tall');
-  const widthOk = wide ? placement.width > 420 : placement.width <= 420;
+  assert.equal(placement.layout, 'tall');
+  const widthOk = placement.width <= 420;
   assert.ok(widthOk && placement.x >= 0 && placement.right <= placement.innerWidth
     && placement.bottom <= placement.innerHeight && (placement.innerWidth <= 760 || placement.centred), JSON.stringify(placement));
   assert.deepEqual(await drawingState(),drawingBefore);
   await shot('add');
-  // Mounting uses the generic default; both bars are populated from the document.
-  let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const dialog = page.locator('#drivetrain-wizard');
+  const next = dialog.locator('button[data-l10n="wizard.next"]');
+  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]:enabled');
+  const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
+  const advance = async name => { await next.press('Enter'); await shot(name); };
+  const cancel = async () => { await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'}); };
+  for (const [type, nextCount] of [['internal', 2], ['powershift', 2], ['schlumpf', 1]]) {
+    await page.locator('#attach-drivetrain').press('Enter');
+    await field('type').selectOption(type);
+    for (let step = 0; step < nextCount; step++) await next.press('Enter');
+    if (await field('product').isDisabled()) {
+      await next.press('Enter');
+      await dialog.locator('[role=status]').filter({hasText:'Scegli un prodotto'}).waitFor();
+    }
+    await shot(type);
+    await cancel();
+    assert.equal(await page.locator('#attach-drivetrain:focus').count(), 1);
+    assert.ok(!(await page.evaluate(() => window.__grid.document)).drivetrain);
+  }
+
+  if (touch) await page.locator('#attach-drivetrain').tap();
+  else await page.locator('#attach-drivetrain').press('Enter');
+  await shot('type');
+  await advance('front');
+  await field('frontTeeth').fill('40 / 40');
+  await next.press('Enter');
+  assert.equal(await field('frontTeeth').evaluate(input => input.validity.customError), true);
+  await field('frontTeeth').fill('40 / 24');
+  await advance('rear');
+  await dialog.locator('button[data-l10n="wizard.back"]').press('Enter');
+  assert.equal(await field('frontTeeth').inputValue(), '40 / 24');
+  await next.press('Enter');
+  await next.press('Enter');
+  await advance('review');
+  await apply.waitFor();
+  let doc = await changed(page, () => apply.press('Enter'));
   assert.deepEqual(rings(doc), [40, 24]);
   assert.equal(doc.drivetrain.cassette.length, 10);
   const original = doc;
+  const edit = bar(page, 'chainrings').locator('.drive-edit-teeth');
+  await edit.fill('41');
+  doc = await changed(page, () => edit.press('Enter'));
+  assert.deepEqual(rings(doc), [41, 24]);
+  assert.match(await page.locator('[data-drive-ratio]').innerText(), /41 \/ 19/);
+  const updated = doc;
+  await shot('direct-edit');
+
+  for (const type of ['single_speed', 'belt']) {
+    await page.locator('#change-drivetrain').press('Enter');
+    assert.equal(await field('type').inputValue(), 'derailleur');
+    await field('type').selectOption(type);
+    await advance(type + '-front');
+    assert.equal(await field('frontTeeth').inputValue(), '41');
+    await advance(type + '-rear');
+    await next.press('Enter');
+    if (type === 'belt') await next.press('Enter');
+    await apply.waitFor();
+    doc = await changed(page, () => apply.press('Enter'));
+    assert.equal(doc.drivetrain.sizing.mode, type);
+    assert.equal(doc.drivetrain.cassette.length, 1);
+    assert.deepEqual(doc.previous_drivetrain.drivetrain, updated.drivetrain);
+    await shot(type + '-installed');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+    const buffer = fs.readFileSync(await download.path());
+    await changed(page, () => page.locator('#file').setInputFiles({name:'setup.json', mimeType:'application/json', buffer}));
+    doc = await changed(page, () => page.locator('#restore-drivetrain').press('Enter'));
+    assert.deepEqual(doc.drivetrain, updated.drivetrain);
+    assert.equal(doc.previous_drivetrain.drivetrain.sizing.mode, type);
+    await shot(type + '-restored');
+  }
+  await edit.fill('40');
+  doc = await changed(page, () => edit.press('Enter'));
+
 
   assert.equal(await page.locator('#panel-drivetrain[open] #drive-grid[open] [data-drive-bar]').count(), 2);
   assert.equal(await page.locator('.board #drive-grid').count(), 0);
+  await fullSets(page, doc, ['desktop', 'landscape'].includes(mode) ? 2 : 1);
   await shot('mounted');
 
   for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
@@ -207,6 +360,7 @@ async function witness(page, mode) {
   assert.match(await bar(page, 'chainrings').locator('.drive-count').innerText(), /2× 50\/42/);
   assert.equal(await chip(page, 'chainrings', 50).evaluate((node) => node.style.left), `${PAD + (50 - MIN) * CELL}px`);
   assert.equal(await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width), rulerWidth);
+  await fullSets(page, doc);
   await shot('two-rings');
   const twoRings = doc;
 
@@ -324,6 +478,40 @@ async function witness(page, mode) {
   assert.deepEqual(rings(doc), [50, 32]);
   await shot('presets');
 
+  // Check a wide 1× cassette with the ruler collapsed, then resize and reflow.
+  doc = await changed(page, () => bar(page, 'chainrings').locator('[data-preset="gravel1x"]').click());
+  doc = await changed(page, () => bar(page, 'cassette').locator('[data-preset="mtb12"]').click());
+  const toggleRulers = async () => {
+    for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
+  };
+  await toggleRulers();
+  await fullSets(page, doc, mode === 'landscape' ? 2 : 1);
+  await page.locator('#panel-drivetrain > .section-content').evaluate(node => { node.scrollTop = 0; });
+  await shot(mode === 'landscape' ? 'full-cassette-two-columns' : 'full-cassette-stacked');
+  if (mode === 'desktop') {
+    const east = page.locator('#panel-drivetrain > [data-edge="e"]');
+    for (let i = 0; i < 7; i++) await east.press('Shift+ArrowRight');
+    await fullSets(page, doc, 2);
+    await shot('full-cassette-two-columns');
+    for (let i = 0; i < 7; i++) await east.press('Shift+ArrowLeft');
+    await fullSets(page, doc, 1);
+  }
+  const compact = bar(page, 'cassette').locator('.drive-installed-part[data-teeth="52"]');
+  doc = await changed(page, () => touch ? compact.tap() : compact.press('Enter'));
+  assert.equal(cogs(doc)[doc.drivetrain.selected_cog], 52);
+  await fullSets(page, doc);
+  doc = await changed(page, () => compact.press('ArrowLeft'));
+  assert.equal(cogs(doc)[doc.drivetrain.selected_cog], 51);
+  await fullSets(page, doc);
+  await toggleRulers();
+  doc = await changed(page, () => bar(page, 'cassette').locator('[data-preset="gravel"]').click());
+  doc = await changed(page, () => bar(page, 'chainrings').locator('[data-preset="road2x"]').click());
+  doc = await changed(page, () => chip(page, 'chainrings', 34).press('Shift+ArrowLeft'));
+  doc = await changed(page, () => chip(page, 'chainrings', 29).press('ArrowRight'));
+  doc = await changed(page, () => chip(page, 'chainrings', 30).press('ArrowRight'));
+  doc = await changed(page, () => chip(page, 'chainrings', 31).press('ArrowRight'));
+  await fullSets(page, doc);
+
   // Selecting a part sets the active gear and the ratio line follows.
   doc = await changed(page, () => chip(page, 'cassette', 13).click());
   assert.equal(doc.drivetrain.selected_cog, 1);
@@ -402,6 +590,32 @@ async function witness(page, mode) {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#panel-drivetrain:not([open]) > summary:focus').count(), 1);
   await shot('closed');
+
+  if (mode === 'desktop') {
+    // A manually resized card stays the same size when a bare project opens.
+    const palette = page.locator('#panel-drivetrain');
+    await palette.locator(':scope > summary').press('Enter');
+    const size = async () => {
+      const {x, y, width, height} = await palette.boundingBox();
+      return {x, y, width, height};
+    };
+    const fitted = await size();
+    const frame = fs.readFileSync(path.join(__dirname, '../examples/tandem-reference-frame.json'));
+    await changed(page, () => page.locator('#file').setInputFiles({name:'frame.json', mimeType:'application/json', buffer:frame}));
+    assert.deepEqual(await size(), fitted);
+    await page.locator('#attach-drivetrain').press('Enter');
+    for (const language of ['en', 'de', 'es', 'fr', 'pt', 'it']) {
+      await setStudioLanguage(page, language);
+      assert.equal(await dialog.locator('h2').evaluate(node => node.textContent === node.dataset.l10n), false);
+      assert.equal(await field('type').locator('option').count(), 6);
+      assert.ok(await field('type').locator('option').evaluateAll(nodes =>
+        nodes.every(node => node.textContent !== node.dataset.l10n)));
+      await shot('locale-' + language);
+    }
+    await cancel();
+    assert.deepEqual(await size(), fitted);
+    await shot('manual-size-empty');
+  }
 }
 
 (async () => {
@@ -414,7 +628,7 @@ async function witness(page, mode) {
     const context = zoom
       ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null,
           args: ['--window-size=1440,1000', '--force-device-scale-factor=2']})
-      : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1366, height: mode === 'mobile' ? 844 : 768}, deviceScaleFactor: mode === 'mobile' ? 5 : 2, hasTouch: mode === 'mobile'});
+      : await browser.newContext({locale: 'it-IT', viewport: mode === 'mobile' ? {width:390, height:844} : mode === 'landscape' ? {width:844, height:390} : {width:1366, height:768}, deviceScaleFactor: mode === 'mobile' ? 5 : mode === 'landscape' ? 3 : 2, hasTouch: ['mobile', 'landscape'].includes(mode)});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
       if (zoom) {
@@ -427,13 +641,14 @@ async function witness(page, mode) {
         window.__gridCount = (window.__gridCount || 0) + 1;
       }));
       const errors = [];
-      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
       page.on('dialog', (dialog) => dialog.accept()); // Opening a file over unsaved edits asks before discarding.
       await page.goto(base);
       await page.waitForFunction(() => window.__grid && !document.querySelector('#save').disabled);
       if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 4]);
-      await witness(page, mode);
-      assert.deepEqual(errors, []);
+      if (mode === 'catalog') await catalogWitness(page);
+      else await witness(page, mode);
+      assert.deepEqual(errors, [], `Page errors in ${mode}`);
     } finally {
       await context.close();
       if (browser) await browser.close();

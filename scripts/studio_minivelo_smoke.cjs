@@ -5,6 +5,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const os=require('node:os');
 const {chromium}=require('playwright');
+const {addDefaultDrivetrain} = require('./studio_smoke_input.cjs');
 const url=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773/';
 const artifacts=process.env.BIKECRAFT_UX_ARTIFACTS||'build/minivelo-defaults';
 async function exercise(page,label){
@@ -31,8 +32,7 @@ async function exercise(page,label){
   const frame=await edit(()=>page.locator('#bike-wizard-confirm').press('Enter'));
   assert.equal(frame.geometry.front_bsd,Number(wheel));assert.equal(frame.geometry.rear_bsd,Number(wheel));assert.ok(frame.geometry.bb_drop<0);
   await page.locator('#panel-drivetrain > summary').press('Enter');
-  if (!await page.locator('#drive-grid').evaluate(n=>n.open)) await page.locator('#drive-grid > summary').press('Enter');
-  const mounted=await edit(()=>page.locator('#attach-drivetrain').click());
+  const mounted=await edit(()=>addDefaultDrivetrain(page));
   assert.equal(mounted.drivetrain.crank_length_mm,170);
   const phase=page.locator('#drivetrain-crank_phase_deg');
   for(const details of await phase.locator('xpath=ancestor::details').all())if(!await details.evaluate(e=>e.open))await details.locator(':scope > summary').press('Enter');

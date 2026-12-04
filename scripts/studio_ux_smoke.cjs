@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const { chromium } = require('playwright');
-const {clickDrawingPart, studioEntryUrl, setStudioLanguage} = require('./studio_smoke_input.cjs');
+const {addDefaultDrivetrain, clickDrawingPart, studioEntryUrl, setStudioLanguage} = require('./studio_smoke_input.cjs');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
@@ -74,14 +74,16 @@ async function openDriveEditor(page) {
   await expand(page, '#drive-grid');
 }
 async function mountDrivetrain(page) {
-  await openDriveEditor(page);
-  await page.locator('#attach-drivetrain').press('Enter');
+  if (!await page.locator('#panel-drivetrain.palette-front[open]').count()) {
+    await openPanel(page, 'panel-drivetrain', 'Enter');
+  }
+  await addDefaultDrivetrain(page);
 }
 async function selectGear(page, part, index) {
   await openDriveEditor(page);
-  await page.locator(`[data-drive-bar="${part}"] .drive-chip[data-index="${index}"]`).click();
+  await page.locator(`[data-drive-bar="${part}"] .drive-installed-part[data-index="${index}"]`).click();
 }
-const activeGear = (page, part) => page.locator(`[data-drive-bar="${part}"] .drive-chip[aria-pressed="true"]`).getAttribute('data-index');
+const activeGear = (page, part) => page.locator(`[data-drive-bar="${part}"] .drive-installed-part[aria-pressed="true"]`).getAttribute('data-index');
 
 async function editAndReadPreview(page, edit) {
   const previous = await page.evaluate(() => window.__previewSequence || 0);
@@ -1005,6 +1007,7 @@ async function exerciseDrivetrain(page) {
   const table = page.locator('#drivetrain-gears');
   // Tooth counts are placed in the drivetrain card; the keyboard path types the count.
   const place = async (bar, teeth) => {
+    await expand(page, `[data-drive-bar="${await bar.getAttribute('data-drive-bar')}"] > details`);
     await bar.locator('.drive-source').press('Enter');
     await bar.locator('.drive-place input').fill(String(teeth));
     return editAndReadPreview(page, () => bar.locator('.drive-place input').press('Enter'));
@@ -1013,7 +1016,7 @@ async function exerciseDrivetrain(page) {
   const mounted = await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.deepEqual(mounted.document.drivetrain.chainrings.map(({teeth}) => teeth), [40, 24]);
   assert.equal(mounted.document.drivetrain.cassette.length, 10);
-  assert.equal(await ringBar.locator('.drive-chip[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
+  assert.equal(await ringBar.locator('.drive-installed-part[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
   assert.equal(await page.locator('#drive-grid .drive-dimensions[open]').count(), 0);
   assert.equal((await editAndReadPreview(page, () => undo.press('Enter'))).document.drivetrain ?? null, null);
   assert.equal(await attach.isVisible(), true);
@@ -1046,7 +1049,7 @@ async function exerciseDrivetrain(page) {
   await openPanel(page, 'panel-project', 'Enter');
   await clickDrawingStroke(page, page.locator('#drawing [data-drivetrain-part="cog_9"] circle').first(), 'circle');
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
-  assert.equal(await cogBar.locator('.drive-chip[data-index="9"]').evaluate(chip => chip === document.activeElement), true);
+  assert.equal(await cogBar.locator('.drive-installed-part[data-index="9"]').evaluate(chip => chip === document.activeElement), true);
   const added = await place(cogBar, 42);
   assert.equal(added.document.drivetrain.cassette.length, 11);
   await editAndReadPreview(page, () => selectGear(page, 'cassette', 10));
@@ -3857,6 +3860,7 @@ async function exerciseDriveEnglish(page) {
   assert.equal(await page.locator('#attach-drivetrain').isHidden(), true);
   const rings = page.locator('[data-drive-bar="chainrings"]');
   await rings.getByRole('heading',{name:'Chainrings',exact:true}).waitFor();
+  await expand(page, '[data-drive-bar="chainrings"] > details');
   await rings.locator('.drive-source').press('Enter');
   await rings.getByLabel('Teeth of the new chainring').fill('30');
   const added = await editAndReadPreview(page, () => rings.getByLabel('Teeth of the new chainring').press('Enter'));
@@ -4645,7 +4649,7 @@ async function exerciseAppearance(page) {
 }
 
 async function exercisePowerUnit(page, layout = 'mobile') {
-  await openPanel(page,'panel-drivetrain','Enter');
+  await openPanel(page,'panel-topology','Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
@@ -4742,7 +4746,7 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   const entry = page.locator('#open-power-unit');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   async function open() {
-    if (await page.locator('#panel-drivetrain').getAttribute('open') === null) await openPanel(page,'panel-drivetrain','Enter');
+    if (await page.locator('#panel-topology').getAttribute('open') === null) await openPanel(page,'panel-topology','Enter');
     const group = page.getByText('Motore e gearbox',{exact:true});
     if (!await entry.isVisible()) await group.press('Enter');
     await entry.press('Enter');
@@ -5635,7 +5639,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await tandem.locator('#tandem-plot .chain.timing').waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-topology', 'Enter');
   await page.getByText('Motor and gearbox', {exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const power = page.getByRole('dialog', {name:'Motor and battery study'});
@@ -5666,7 +5670,7 @@ async function exerciseLean(page) {
   await assertOpenPanel(page, 'panel-drivetrain');
   const mount = page.locator('#attach-drivetrain');
   assert.equal(await mount.evaluate((button) => button === document.activeElement), true);
-  const mounted = await editAndReadPreview(page, () => mount.press('Enter'));
+  const mounted = await editAndReadPreview(page, () => addDefaultDrivetrain(page));
 
   await page.locator('#view-more').press('Enter');
   await entry.press('Enter');

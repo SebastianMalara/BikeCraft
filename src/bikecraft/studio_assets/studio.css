@@ -768,15 +768,54 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 
 #archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-#drive-grid[open] + #drivetrain-missing { display: none; }
 #drive-grid { position: relative; min-width: 0; padding: 0; border-top: 0; }
+#attach-drivetrain, #drivetrain-configuration button { min-height: 44px; }
+#drivetrain-configuration { justify-content: flex-start; margin: 0 0 6px; }
+#drivetrain-wizard { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#drivetrain-wizard[open] { display: flex; flex-direction: column; }
+#drivetrain-wizard h2, #drivetrain-wizard h3 { margin: 0 0 8px; }
+.drive-wizard-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
+.drive-wizard-body label { display: grid; gap: 4px; margin-block: 8px; }
+.drive-wizard-body :is(input, select) { min-width: 0; min-height: 44px; width: 100%; }
+.drive-wizard-body a { display: block; }
+.drive-wizard-body dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+.drive-wizard-body dd { margin: 0; }
+.drive-wizard-body p:empty { display: none; }
+#drivetrain-wizard > .actions { margin-top: 8px; }
+#drivetrain-wizard button { min-height: 44px; }
+.drive-edit-teeth { width: 6rem; min-height: 44px; margin-block: 4px; }
+.drive-edit-label { display: flex; align-items: center; gap: 8px; }
+@media (min-width: 900px) {
+  #panel-drivetrain[open]:has(#drive-grid:not([hidden])) {
+    width: var(--palette-width, min(780px, calc(100vw - 16px)));
+  }
+}
+@media (761px <= width < 900px) and (orientation: landscape) {
+  #panel-drivetrain[open]:has(#drive-grid:not([hidden])) {
+    width: var(--palette-width, calc(100vw - 16px));
+  }
+}
 .drive-bar .drive-source { margin-block: 4px; }
 .drive-bar .drive-track { margin-top: 2px; }
 .drive-grid p { margin:.4rem 0; }
 .drive-grid details { margin:.5rem 0; }
 .drive-dimension-fields { border:0; margin:0; padding:0; min-width:0; }
-.drive-bars { display:grid; gap:14px; }
+.drive-bars { display:flex; flex-wrap:wrap; align-items:start; gap:12px; }
+.drive-bars > .drive-bar {
+  flex: 1 1 clamp(185px, calc(var(--drive-part-count, 1) * 48px + 18px), 100%);
+}
+.drive-bars:has(> .drive-bar > details[open]) > .drive-bar { flex-basis:100%; }
 .drive-bar { border:1px solid var(--line); border-radius:var(--panel-radius); padding:10px; background:var(--surface); min-width:0; }
+.drive-installed { display:flex; flex-wrap:wrap; gap:4px; margin-block: 4px; }
+.drive-installed-part {
+  position:relative; isolation:isolate; display:grid; place-items:center;
+  min-width:44px; height:44px; padding:0 6px; font-size: .875rem;
+}
+.drive-installed-outline {
+  position:absolute; z-index:-1; border-radius:50%; border:1px solid var(--line);
+  inline-size:var(--drive-diameter); block-size:var(--drive-diameter);
+}
+.drive-installed-part[aria-pressed="true"] .drive-installed-outline { border:2px solid currentColor; }
 .drive-bar-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
 .drive-bar h3 { margin:0; font-size:.95rem; }
 .drive-count { margin:0; font-weight:600; color:var(--accent); }
@@ -1897,16 +1936,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   #panel-drivetrain[open][data-panel-layout="wide"] {
     --wide-drawing-reserve: 180px;
   }
-  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 14px;
-    row-gap: 4px;
-    align-items: center;
-  }
-  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content > #drivetrain-panel {
-    grid-column: 1 / -1;
-  }
   #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid {
     margin: 0 0 4px;
   }
@@ -1925,10 +1954,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   }
   #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] #mounted-chainline-view > .component-diagram {
     height: 112px;
-  }
-  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] .drive-bars {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
   }
   #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details:not([hidden]) {
     display: grid;

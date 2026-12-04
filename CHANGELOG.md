@@ -16,6 +16,9 @@
 
 - Gates Carbon Drive (#174): sourced belt and sprocket options feed branded sizing, with mounting, belt opening, beltline, centre distance and tensioning checks. The generic sizing mode stays available.
 
+- Drivetrain setup (#179): the compact empty card opens a guided setup with a compatibility review. Change configuration starts from the installed setup, Restore previous configuration preserves other project edits, and selected ring and cog tooth counts remain directly editable.
+
+- Installed gearing (#168): every chainring and sprocket is visible and selectable in the drivetrain card. The two sets sit side by side when they both fit and stack at smaller widths. The tooth-count ruler remains available for drag editing and presets.
 
 ## 1.4.0
 

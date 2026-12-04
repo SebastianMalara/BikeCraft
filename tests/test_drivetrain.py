@@ -152,3 +152,21 @@ def test_drivetrain_three_by_fourteen_and_legacy_roundtrip():
     result=resolve_assembly(updated)['drivetrain']
     assert len(result['metrics']['combinations']) == 42
     assert result['metrics']['selected']['ratio'] == pytest.approx(44/23)
+
+
+def test_previous_drivetrain_survives_geometry_and_tooth_edits():
+    from bikecraft import native_runtime
+
+    document = add_drivetrain(sample()).model_dump(mode='json')
+    document['previous_drivetrain'] = {'drivetrain': copy.deepcopy(document['drivetrain'])}
+    edits = {'selected_cog': 0}
+    original = load_project(document)
+    geometry = {'name': 'Another project name'}
+    reference = apply_project_changes(original, geometry, {}, drivetrain_changes=edits)
+    native = native_runtime.run('project.geometry', {
+        'document': document, 'changes': geometry, 'drivetrain_changes': edits,
+    })['document']
+    assert reference.previous_drivetrain == original.previous_drivetrain
+    assert native['previous_drivetrain'] == document['previous_drivetrain']
+    assert reference.drivetrain.selected_cog == native['drivetrain']['selected_cog'] == 0
+    assert reference.frame.geometry.name == native['frame']['geometry']['name'] == geometry['name']

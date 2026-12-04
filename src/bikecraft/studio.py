@@ -113,6 +113,7 @@ ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
     "/rack.js": ("rack.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid.js": ("drivetrain-grid.js", "text/javascript; charset=utf-8"),
+    "/drivetrain-wizard.js": ("drivetrain-wizard.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid-model.js": ("drivetrain-grid-model.js", "text/javascript; charset=utf-8"),
     "/cargo.js": ("cargo.js", "text/javascript; charset=utf-8"),
     "/cables.js": ("cables.js", "text/javascript; charset=utf-8"),

@@ -57,7 +57,10 @@ function fromReference(row, sources) {
   if (family === "crankset" && spec.chainring_combination) {
     parameters.chainring_teeth = splitTeeth(spec.chainring_combination);
   }
-  if (family === "cassette" && spec.sprocket_teeth) parameters.cassette_teeth = splitTeeth(spec.sprocket_teeth);
+  if (family === "cassette") {
+    const teeth = row.drivetrain?.cassette_teeth ?? splitTeeth(spec.sprocket_teeth);
+    if (teeth?.length) parameters.cassette_teeth = teeth;
+  }
   if (!Object.keys(parameters).length) return [];
   const other = Object.fromEntries(Object.entries(otherMeasures[family] ?? {}).map(([key, label]) => [label, mm[key] ?? null]));
   const {upper_shis, lower_shis, rotor_mount, position, brake_mount} = spec;
@@ -333,7 +336,7 @@ export function bindComponentCatalog({current, commit}) {
         }
         if (reset) bindMessage(failure, null);
       }
-      details.hidden = !rows.length || Boolean(doc?.special_frame);
+      details.hidden = !rows.length || Boolean(doc?.special_frame) || (panel === "drivetrain" && !doc?.drivetrain);
       update();
     }
     function change(level) {
@@ -367,6 +370,11 @@ export function bindComponentCatalog({current, commit}) {
   });
 
   return {
+    choices(slot) {
+      return rows.filter(row => row.family === familyOf(slot) &&
+        (!row.position || row.position === sideOf(slot)));
+    },
+    gearRows,
     load(references, library) {
       const sources = new Map((references?.sources ?? []).map(source => [source.id, source]));
       const referencesById = new Map((references?.components ?? []).map(row => [row.id, row]));
