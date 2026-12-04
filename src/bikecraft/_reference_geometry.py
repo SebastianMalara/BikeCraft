@@ -185,7 +185,7 @@ def solve(spec: FrameSpec):
 
 
 def ground_scene(geometry, assembly=None, *, pitch=None):
-    """Independent reference projection for the browser parity fixtures."""
+    """Independent reference projection for the browser comparison fixtures."""
     import json
     pitch = geometry['ground_pitch_deg'] if pitch is None else pitch
     sine, cosine = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
