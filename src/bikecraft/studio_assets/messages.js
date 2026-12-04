@@ -2,6 +2,16 @@
 import {panelMessages} from "./panels/catalogs.js";
 
 export const messages = {
+  "catalogEvidence.unofficial": {"it": "Valore non ufficiale", "en": "Unofficial value"},
+  "catalogEvidence.details": {"it": "Fonti dei valori non ufficiali", "en": "Sources for unofficial values"},
+  "catalogEvidence.referenceOnly": {"it": "Solo come riferimento", "en": "Reference only"},
+  "catalogEvidence.ratios": {"it": "Rapporti interni", "en": "Internal gear ratios"},
+  "catalogEvidence.first": {"it": "Rapporto della prima marcia", "en": "First gear ratio"},
+  "catalogEvidence.last": {"it": "Rapporto dell’ultima marcia", "en": "Last gear ratio"},
+  "catalogEvidence.step": {"it": "Salto tra le marce", "en": "Gear step"},
+  "catalogEvidence.old": {"it": "Battuta del mozzo (OLD)", "en": "Hub spacing (OLD)"},
+  "catalogEvidence.axle": {"it": "Lunghezza asse", "en": "Axle length"},
+  "catalogEvidence.pulley": {"it": "Interasse pulegge", "en": "Pulley axle spacing"},
   "catalogPreset.title": {"it": "Da catalogo", "en": "From catalog"},
   "catalogPreset.component": {"it": "Componente", "en": "Component"},
   "catalogPreset.vendor": {"it": "Produttore", "en": "Vendor"},

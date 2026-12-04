@@ -1,5 +1,15 @@
 // German interface copy. Keys and placeholders follow messages.js.
 export const german = {
+  "catalogEvidence.unofficial": "Inoffizieller Wert",
+  "catalogEvidence.details": "Quellen für inoffizielle Werte",
+  "catalogEvidence.referenceOnly": "Nur zur Information",
+  "catalogEvidence.ratios": "Interne Übersetzungen",
+  "catalogEvidence.first": "Übersetzung im ersten Gang",
+  "catalogEvidence.last": "Übersetzung im höchsten Gang",
+  "catalogEvidence.step": "Gangsprung",
+  "catalogEvidence.old": "Einbaubreite (OLD)",
+  "catalogEvidence.axle": "Achslänge",
+  "catalogEvidence.pulley": "Schaltrollenabstand",
   "catalogPreset.title": "Aus dem Katalog",
   "catalogPreset.component": "Komponente",
   "catalogPreset.vendor": "Hersteller",

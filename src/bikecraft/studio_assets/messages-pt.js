@@ -1,5 +1,15 @@
 // European Portuguese translations for editor-owned Studio text.
 export const portuguese = {
+  "catalogEvidence.unofficial": "Valor não oficial",
+  "catalogEvidence.details": "Fontes dos valores não oficiais",
+  "catalogEvidence.referenceOnly": "Apenas para referência",
+  "catalogEvidence.ratios": "Relações internas",
+  "catalogEvidence.first": "Relação da primeira mudança",
+  "catalogEvidence.last": "Relação da última mudança",
+  "catalogEvidence.step": "Salto entre mudanças",
+  "catalogEvidence.old": "Largura do cubo (OLD)",
+  "catalogEvidence.axle": "Comprimento do eixo",
+  "catalogEvidence.pulley": "Distância entre roldanas",
   "catalogPreset.title": "Do catálogo",
   "catalogPreset.component": "Componente",
   "catalogPreset.vendor": "Fabricante",

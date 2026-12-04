@@ -274,7 +274,9 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         raise BuildError("Unexpected native core identity")
 
     resources_json = json.dumps(
-        {"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False,
+        {"tubes": catalog["tubes"], "components": [row for row in catalog["components"] if "drivetrain" in row],
+         "sources": [row for row in catalog["sources"] if row.get("official") is False]},
+        separators=(",", ":"), allow_nan=False,
     )
     tube_source_ids = {tube["source_id"] for tube in catalog["tubes"]}
     bootstrap = {
@@ -285,10 +287,7 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         "tube_sources": [source for source in catalog["sources"] if source["id"] in tube_source_ids],
         "catalog_references": {
             "components": catalog.get("components", []),
-            "sources": [
-                {"id": item["id"], "title": item["title"], "url": item.get("url")}
-                for item in catalog.get("sources", [])
-            ],
+            "sources": catalog["sources"],
         },
         "presets": presets_envelope["result"]["presets"],
         "document": document,

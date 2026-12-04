@@ -198,6 +198,8 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 #seating-position-target .input-grid { margin-top: 6px; }
 .seating-metrics, .drivetrain-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; margin: 8px 0; }
 .seating-metrics dd, .drivetrain-metrics dd { margin: 0; font-size: 13px; text-align: right; white-space: nowrap; }
+.catalog-unofficial { margin-inline-start: .35em; border: 1px solid currentColor; border-radius: .25em; padding: 0 .25em; font-weight: 600; }
+.drivetrain-metrics dd:has(.catalog-unofficial) { white-space: normal; }
 .mass-summary { display: grid; grid-template-columns: minmax(64px, .7fr) minmax(0, 1.5fr); gap: 6px 10px; margin: 10px 0; }
 .mass-summary dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 #mass-item-status[data-status="stale"], #mass-item-status[data-status="orphan"] { color: #674719; }

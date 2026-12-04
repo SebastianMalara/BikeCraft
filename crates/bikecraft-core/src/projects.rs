@@ -1131,7 +1131,7 @@ mod tests {
         let stack = number(g, "stack").unwrap();
         let ett = number(g, "reach").unwrap()
             + stack / number(g, "seat_angle").unwrap().to_radians().tan();
-        let resources = Resources { tubes: vec![] };
+        let resources = Resources::from_catalog(&json!({"tubes": []})).unwrap();
         let result = apply_geometry(
             &doc,
             &json!({"constraints":{"locked_fields":[]},"mode":"effective_top_tube_stack","values":{"effective_top_tube":ett,"stack":stack+5.}}),
@@ -1144,7 +1144,7 @@ mod tests {
     fn malformed_transactions_return_errors_without_mutating_document() {
         let doc = documents::load_document(&json!({})).unwrap();
         let saved = doc.clone();
-        let resources = Resources { tubes: vec![] };
+        let resources = Resources::from_catalog(&json!({"tubes": []})).unwrap();
         for payload in [
             json!({"changes": []}),
             json!({"changes": {"unknown": 1}}),

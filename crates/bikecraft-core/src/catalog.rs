@@ -153,6 +153,7 @@ mod tests {
         };
         let resources = Resources {
             tubes: vec![t.clone()],
+            drivetrain_components: Default::default(),
         };
         assert!(cut("x", 50., 0., false, &resources).is_err());
         assert!(tube_volume(&t, &[(0., 1.), (50., 1.)]).is_err());

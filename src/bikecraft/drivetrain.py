@@ -1,6 +1,7 @@
 """Generic drivetrain envelopes and gearing; not manufacturer fit data."""
 import math
-from pydantic import Field, StrictInt, field_validator, model_validator
+from typing import Literal
+from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 from .models import StrictModel
 from .drive_sizing import DriveSizing, resolve_sizing
 from .rear_derailleur import RearDerailleurSpec, resolve_rear_derailleur
@@ -53,6 +54,60 @@ def _cassette():
             for t,c in zip((11,13,15,17,19,21,24,28,32,36),(58,54,50,46,42,38,34,30,26,22))]
 
 
+class InternalDrive(StrictModel):
+    id: str
+    gear_index: StrictInt | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
+
+
+class DrivetrainFrameFit(StrictModel):
+    rear_dropout: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    rear_torque_reaction: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_clearance_verified: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_stock_sprocket: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    drive_line: Literal['chain', 'belt'] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class DrivetrainCatalogSelection(StrictModel):
+    internal_drive: InternalDrive | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_derailleur_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_derailleur_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_clamp_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    frame_fit: DrivetrainFrameFit | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+def catalog_component(kind, component_id):
+    from .catalog import load_catalog
+    catalog = load_catalog()
+    record = next((r for r in catalog['components']
+                   if r['kind'] == kind and r['id'] == component_id), None)
+    if record is None:
+        raise ValueError(f'Unknown {kind} catalog reference: {component_id}')
+    if fields := record.get('unofficial_values'):
+        sources = {source['id']: source for source in catalog['sources'] if source.get('official') is False}
+        for evidence in fields.values():
+            for citation in evidence['citations']:
+                citation['source'] = sources[citation['source_id']]
+    return record
+
+
+def internal_gearing(selection):
+    if selection is None or selection.internal_drive is None:
+        return None, [1.0], 0
+    drive = selection.internal_drive
+    record = catalog_component('internal_drive', drive.id)
+    ratios = record['drivetrain'].get('ratios', [])
+    if drive.gear_index is not None and drive.gear_index >= len(ratios):
+        raise ValueError('Selected internal gear index is out of range')
+    if record['drivetrain'].get('ratio_convention') == 'input_over_output':
+        ratios = [1 / ratio for ratio in ratios]
+    return record, ratios, drive.gear_index or 0
+
+
 class DrivetrainSpec(StrictModel):
     crank_length_mm: float = Field(default=170, gt=50, lt=260)
     q_factor_mm: float = Field(default=150, gt=40, lt=300)
@@ -65,6 +120,7 @@ class DrivetrainSpec(StrictModel):
     rear_derailleur: RearDerailleurSpec | None = Field(default=None, exclude_if=lambda value: value is None)
     front_derailleur: FrontDerailleurSpec | None = Field(default=None, exclude_if=lambda value: value is None)
     pedal_fit: PedalFit | None = Field(default=None, exclude_if=lambda value: value is None)
+    catalog: DrivetrainCatalogSelection | None = Field(default=None, exclude_if=lambda value: value is None)
     chainrings: list[SprocketSpec] = Field(default_factory=_chainrings, min_length=1, max_length=3)
     cassette: list[SprocketSpec] = Field(default_factory=_cassette, min_length=1, max_length=14)
     selected_chainring: StrictInt = Field(default=0, ge=0)
@@ -145,21 +201,46 @@ def resolve_drivetrain(spec, geometry, frame):
           'center_mm':[mount[0],mount[1]+sign*spec.pedal_width_mm/2,mount[2]],
           'x_axis':[1,0,0],'y_axis':[0,1,0],'z_axis':[0,0,1],
           'dimensions_mm':[spec.pedal_length_mm,spec.pedal_width_mm,spec.pedal_thickness_mm]})
-    combinations=[]
-    for i,ring in enumerate(spec.chainrings):
-        for j,cog in enumerate(spec.cassette):
-            ratio=ring.teeth/cog.teeth; rollout=2*math.pi*radius*ratio
-            combinations.append({'chainring_index':i,'cog_index':j,'ratio':ratio,'rollout_mm':rollout,
-                                 'gear_inches':2*radius/25.4*ratio,'gain_ratio':radius/spec.crank_length_mm*ratio,
-                                 'speed_kph':rollout*spec.cadence_rpm*60/1e6})
+    record, ratios, gear = internal_gearing(spec.catalog)
+    combinations = []
+    selected = None
+    for i, ring in enumerate(spec.chainrings):
+        for j, cog in enumerate(spec.cassette):
+            for g, internal_ratio in enumerate(ratios):
+                ratio = ring.teeth / cog.teeth * internal_ratio
+                rollout = 2 * math.pi * radius * ratio
+                combination = {'chainring_index': i, 'cog_index': j, 'ratio': ratio, 'rollout_mm': rollout,
+                               'gear_inches': 2 * radius / 25.4 * ratio, 'gain_ratio': radius / spec.crank_length_mm * ratio,
+                               'speed_kph': rollout * spec.cadence_rpm * 60 / 1e6}
+                if record:
+                    combination.update(internal_gear_index=g, internal_ratio=internal_ratio)
+                    if record.get('unofficial_values', {}).get('drivetrain.ratios', {}).get('note_only') is False:
+                        combination['internal_ratio_provenance'] = 'third_party'
+                if (i, j, g) == (spec.selected_chainring, spec.selected_cog, gear):
+                    selected = combination
+                combinations.append(combination)
     ring=spec.chainrings[spec.selected_chainring]; cog=spec.cassette[spec.selected_cog]
-    selected=combinations[spec.selected_chainring*len(spec.cassette)+spec.selected_cog]
     offset=ring.chainline_mm-cog.chainline_mm
     distance=math.hypot(rear[0],rear[2]); r1=pitch_radius(ring.teeth); r2=pitch_radius(cog.teeth); diff=r1-r2
     length=None
     if abs(offset)<=1e-6 and distance>abs(diff):
         length=2*math.sqrt(distance*distance-diff*diff)+math.pi*(r1+r2)+2*diff*math.asin(diff/distance)
     derailleur = {}
+    if record:
+        from .drivetrain_catalog import internal_drive as internal_fit
+        derailleur['catalog'] = {'internal_drive': internal_fit(
+            record, spec.catalog.frame_fit, frame, spec.chainrings, spec.cassette, spec.selected_cog, bool(ratios),
+        )}
+    if spec.catalog:
+        from .drivetrain_catalog import derailleur as derailleur_fit
+        for kind in ('front_derailleur', 'rear_derailleur'):
+            if (component_id := getattr(spec.catalog, f'{kind}_id')) is not None:
+                component = catalog_component(kind, component_id)
+                mount = getattr(spec.catalog, f'{kind}_mount')
+                diameter = spec.catalog.front_clamp_diameter_mm if kind == 'front_derailleur' else None
+                derailleur.setdefault('catalog', {})[kind] = derailleur_fit(
+                    component, mount, diameter, spec.chainrings, spec.cassette,
+                )
     if spec.rear_derailleur is not None:
         pose, solids = resolve_rear_derailleur(spec.rear_derailleur,
             ring_centers[spec.selected_chainring], cog_centers[spec.selected_cog], r1, r2, pitch_radius)

@@ -2,12 +2,14 @@
 use crate::{
     interfaces::{vector, Vector},
     models::{coerce_number, FrameSpec},
-    CoreError, CoreResult,
+    CoreError, CoreResult, Resources,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 #[path = "drive_sizing.rs"]
 mod drive_sizing;
+#[path = "drivetrain_catalog.rs"]
+mod drivetrain_catalog;
 #[path = "front_derailleur.rs"]
 mod front_derailleur;
 #[path = "pedal_fit.rs"]
@@ -65,6 +67,33 @@ struct Sprocket {
     bolt_heads: Option<ChainringBoltHeads>,
 }
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InternalDrive {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gear_index: Option<usize>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct CatalogSelection {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    internal_drive: Option<InternalDrive>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_derailleur_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rear_derailleur_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_derailleur_mount: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rear_derailleur_mount: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_clamp_diameter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame_fit: Option<drivetrain_catalog::FrameFit>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Drivetrain {
     pub(crate) crank_length_mm: f64,
@@ -82,6 +111,8 @@ pub(crate) struct Drivetrain {
     front_derailleur: Option<front_derailleur::FrontDerailleur>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pedal_fit: Option<pedal_fit::PedalFit>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    catalog: Option<CatalogSelection>,
     chainrings: Vec<Sprocket>,
     cassette: Vec<Sprocket>,
     selected_chainring: usize,
@@ -105,6 +136,7 @@ impl Default for Drivetrain {
             rear_derailleur: None,
             front_derailleur: None,
             pedal_fit: None,
+            catalog: None,
             chainrings: vec![
                 Sprocket {
                     teeth: 40,
@@ -224,7 +256,7 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                     coerce_number(number);
                 }
             }
-        } else if key != "selected_chainring" && key != "selected_cog" {
+        } else if !["catalog", "selected_chainring", "selected_cog"].contains(&key.as_str()) {
             if v.is_boolean() {
                 return Err(CoreError::validation(
                     "Drivetrain numbers must not be boolean",
@@ -237,6 +269,25 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 }
 impl Drivetrain {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if self
+            .catalog
+            .as_ref()
+            .and_then(|catalog| catalog.front_clamp_diameter_mm)
+            .is_some_and(|diameter| diameter <= 0.)
+        {
+            return Err(CoreError::validation(
+                "Front derailleur clamp diameter must be positive",
+            ));
+        }
+        if self
+            .catalog
+            .as_ref()
+            .and_then(|catalog| catalog.frame_fit.as_ref())
+            .and_then(|fit| fit.rear_axle_diameter_mm)
+            .is_some_and(|diameter| diameter <= 0.)
+        {
+            return Err(CoreError::validation("Rear axle diameter must be positive"));
+        }
         if let Some(sizing) = &self.sizing {
             sizing.validate()?;
         }
@@ -325,7 +376,12 @@ pub(crate) fn open_loop_length(distance: f64, r1: f64, r2: f64) -> f64 {
         + 2. * diff * (diff / distance).asin()
 }
 
-pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> CoreResult<Value> {
+pub(crate) fn resolve(
+    s: &Drivetrain,
+    geometry: &Value,
+    frame: &FrameSpec,
+    resources: &Resources,
+) -> CoreResult<Value> {
     s.validate()?;
     let rear = vector(&geometry["points"]["rear_axle"])?;
     let radius = frame.rear_bsd / 2. + frame.rear_tire_height;
@@ -398,12 +454,93 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
         primitives.push(json!({"id":format!("crank_{side}"),"kind":"oriented_box","center_mm":[mount[0]/2.,sign*(s.q_factor_mm/2.-s.crank_arm_thickness_mm/2.),mount[2]/2.],"x_axis":radial,"y_axis":[0,1,0],"z_axis":[-radial[2],0.,radial[0]],"dimensions_mm":[s.crank_length_mm,s.crank_arm_thickness_mm,s.crank_arm_width_mm]}));
         primitives.push(json!({"id":format!("pedal_{side}"),"kind":"oriented_box","center_mm":[mount[0],mount[1]+sign*s.pedal_width_mm/2.,mount[2]],"x_axis":[1,0,0],"y_axis":[0,1,0],"z_axis":[0,0,1],"dimensions_mm":[s.pedal_length_mm,s.pedal_width_mm,s.pedal_thickness_mm]}));
     }
+    let internal = s
+        .catalog
+        .as_ref()
+        .and_then(|catalog| catalog.internal_drive.as_ref());
+    let internal_record = internal
+        .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
+        .transpose()?;
+    let ratios = match internal_record {
+        None => vec![1.],
+        Some(record) => record["drivetrain"]["ratios"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|value| {
+                value
+                    .as_f64()
+                    .filter(|v| v.is_finite() && *v > 0.)
+                    .ok_or_else(|| CoreError::validation("Invalid catalog internal gear ratio"))
+            })
+            .collect::<CoreResult<Vec<_>>>()?,
+    };
+    let gear = internal
+        .and_then(|drive| drive.gear_index)
+        .unwrap_or_default();
+    if internal.and_then(|drive| drive.gear_index).is_some() && gear >= ratios.len() {
+        return Err(CoreError::validation(
+            "Selected internal gear index is out of range",
+        ));
+    }
+    let internal = s
+        .catalog
+        .as_ref()
+        .and_then(|catalog| catalog.internal_drive.as_ref());
+    let internal_record = internal
+        .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
+        .transpose()?;
+    let ratios = match internal_record {
+        None => vec![1.],
+        Some(record) => record["drivetrain"]["ratios"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|value| {
+                value
+                    .as_f64()
+                    .filter(|v| v.is_finite() && *v > 0.)
+                    .ok_or_else(|| CoreError::validation("Invalid catalog internal gear ratio"))
+            })
+            .collect::<CoreResult<Vec<_>>>()?,
+    };
+    let gear = internal
+        .and_then(|drive| drive.gear_index)
+        .unwrap_or_default();
+    if internal.and_then(|drive| drive.gear_index).is_some() && gear >= ratios.len() {
+        return Err(CoreError::validation(
+            "Selected internal gear index is out of range",
+        ));
+    }
+    let input_over_output = internal_record
+        .is_some_and(|record| record["drivetrain"]["ratio_convention"] == "input_over_output");
     let mut combinations = Vec::new();
+    let mut selected = Value::Null;
     for (i, ring) in s.chainrings.iter().enumerate() {
         for (j, cog) in s.cassette.iter().enumerate() {
-            let ratio = f64::from(ring.teeth) / f64::from(cog.teeth);
-            let rollout = 2. * std::f64::consts::PI * radius * ratio;
-            combinations.push(json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":radius/s.crank_length_mm*ratio,"speed_kph":rollout*s.cadence_rpm*60./1e6}));
+            for (g, &published_ratio) in ratios.iter().enumerate() {
+                let internal_ratio = if input_over_output {
+                    published_ratio.recip()
+                } else {
+                    published_ratio
+                };
+                let ratio = f64::from(ring.teeth) / f64::from(cog.teeth) * internal_ratio;
+                let rollout = 2. * std::f64::consts::PI * radius * ratio;
+                let mut combination = json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":radius/s.crank_length_mm*ratio,"speed_kph":rollout*s.cadence_rpm*60./1e6});
+                if internal.is_some() {
+                    combination["internal_gear_index"] = json!(g);
+                    combination["internal_ratio"] = json!(internal_ratio);
+                    if internal_record.is_some_and(|record| {
+                        drivetrain_catalog::unofficial(record, "drivetrain.ratios")
+                    }) {
+                        combination["internal_ratio_provenance"] = json!("third_party");
+                    }
+                }
+                if (i, j, g) == (s.selected_chainring, s.selected_cog, gear) {
+                    selected = combination.clone();
+                }
+                combinations.push(combination);
+            }
         }
     }
     let ring = &s.chainrings[s.selected_chainring];
@@ -455,8 +592,66 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
         )
     });
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
-        "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
+        "metrics":{"selected":selected,"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
+    if let Some(catalog) = &s.catalog {
+        let limits = |sprockets: &[Sprocket]| {
+            let teeth = sprockets.iter().map(|s| s.teeth);
+            (teeth.clone().min().unwrap(), teeth.max().unwrap())
+        };
+        let (smallest_ring, largest_ring) = limits(&s.chainrings);
+        let (smallest_cog, largest_cog) = limits(&s.cassette);
+        let mut lines: Vec<_> = s.chainrings.iter().map(|item| item.chainline_mm).collect();
+        lines.sort_by(f64::total_cmp);
+        let front_chainline_mm = match lines.as_slice() {
+            [inner, outer] => (inner + outer) / 2.,
+            _ => lines[lines.len() / 2],
+        };
+        let surroundings = drivetrain_catalog::SurroundingDrive {
+            ring_count: s.chainrings.len(),
+            cog_count: s.cassette.len(),
+            smallest_ring,
+            largest_ring,
+            smallest_cog,
+            largest_cog,
+            front_chainline_mm,
+        };
+        if let Some(record) = internal_record {
+            result["catalog"]["internal_drive"] = drivetrain_catalog::internal_drive(
+                record,
+                catalog.frame_fit.as_ref().unwrap_or(&Default::default()),
+                frame,
+                cog.chainline_mm,
+                surroundings,
+                !ratios.is_empty(),
+            );
+        }
+        for (kind, id, mount, diameter) in [
+            (
+                "front_derailleur",
+                &catalog.front_derailleur_id,
+                &catalog.front_derailleur_mount,
+                catalog.front_clamp_diameter_mm,
+            ),
+            (
+                "rear_derailleur",
+                &catalog.rear_derailleur_id,
+                &catalog.rear_derailleur_mount,
+                None,
+            ),
+        ] {
+            if let Some(id) = id {
+                let record = resources.drivetrain_component(id, kind)?;
+                result["catalog"][kind] = drivetrain_catalog::derailleur(
+                    record,
+                    mount.as_deref(),
+                    diameter,
+                    surroundings,
+                    kind == "front_derailleur",
+                );
+            }
+        }
+    }
     if !bolt_sweeps.is_empty() {
         result["chainring_bolt_sweeps"] = json!(bolt_sweeps);
     }

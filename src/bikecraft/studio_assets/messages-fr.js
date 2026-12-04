@@ -1,5 +1,15 @@
 // French interface copy. Keys and placeholders follow messages.js.
 export const french = {
+  "catalogEvidence.unofficial": "Valeur non officielle",
+  "catalogEvidence.details": "Sources des valeurs non officielles",
+  "catalogEvidence.referenceOnly": "À titre indicatif",
+  "catalogEvidence.ratios": "Rapports internes",
+  "catalogEvidence.first": "Rapport de première",
+  "catalogEvidence.last": "Rapport de dernière vitesse",
+  "catalogEvidence.step": "Écart entre les rapports",
+  "catalogEvidence.old": "Largeur du moyeu (OLD)",
+  "catalogEvidence.axle": "Longueur de l’axe",
+  "catalogEvidence.pulley": "Entraxe des galets",
   "catalogPreset.title": "Depuis le catalogue",
   "catalogPreset.component": "Composant",
   "catalogPreset.vendor": "Fabricant",
