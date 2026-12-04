@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 #[path = "drive_sizing.rs"]
 mod drive_sizing;
+#[path = "drivetrain_catalog.rs"]
+mod drivetrain_catalog;
 #[path = "front_derailleur.rs"]
 mod front_derailleur;
 #[path = "pedal_fit.rs"]
@@ -77,6 +79,16 @@ struct InternalDrive {
 struct CatalogSelection {
     #[serde(skip_serializing_if = "Option::is_none")]
     internal_drive: Option<InternalDrive>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_derailleur_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rear_derailleur_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_derailleur_mount: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rear_derailleur_mount: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front_clamp_diameter_mm: Option<f64>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -255,6 +267,16 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 }
 impl Drivetrain {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if self
+            .catalog
+            .as_ref()
+            .and_then(|catalog| catalog.front_clamp_diameter_mm)
+            .is_some_and(|diameter| diameter <= 0.)
+        {
+            return Err(CoreError::validation(
+                "Front derailleur clamp diameter must be positive",
+            ));
+        }
         if let Some(sizing) = &self.sizing {
             sizing.validate()?;
         }
@@ -549,6 +571,54 @@ pub(crate) fn resolve(
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
         "metrics":{"selected":selected,"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
+    if let Some(catalog) = &s.catalog {
+        let limits = |sprockets: &[Sprocket]| {
+            let teeth = sprockets.iter().map(|s| s.teeth);
+            (teeth.clone().min().unwrap(), teeth.max().unwrap())
+        };
+        let (smallest_ring, largest_ring) = limits(&s.chainrings);
+        let (smallest_cog, largest_cog) = limits(&s.cassette);
+        let mut lines: Vec<_> = s.chainrings.iter().map(|item| item.chainline_mm).collect();
+        lines.sort_by(f64::total_cmp);
+        let front_chainline_mm = match lines.as_slice() {
+            [inner, outer] => (inner + outer) / 2.,
+            _ => lines[lines.len() / 2],
+        };
+        let surroundings = drivetrain_catalog::SurroundingDrive {
+            ring_count: s.chainrings.len(),
+            cog_count: s.cassette.len(),
+            smallest_ring,
+            largest_ring,
+            smallest_cog,
+            largest_cog,
+            front_chainline_mm,
+        };
+        for (kind, id, mount, diameter) in [
+            (
+                "front_derailleur",
+                &catalog.front_derailleur_id,
+                &catalog.front_derailleur_mount,
+                catalog.front_clamp_diameter_mm,
+            ),
+            (
+                "rear_derailleur",
+                &catalog.rear_derailleur_id,
+                &catalog.rear_derailleur_mount,
+                None,
+            ),
+        ] {
+            if let Some(id) = id {
+                let record = resources.drivetrain_component(id, kind)?;
+                result["catalog"][kind] = drivetrain_catalog::derailleur(
+                    record,
+                    mount.as_deref(),
+                    diameter,
+                    surroundings,
+                    kind == "front_derailleur",
+                );
+            }
+        }
+    }
     if let Some(record) = internal_record {
         result["catalog"]["internal_drive"] = json!({
             "id": record["id"],

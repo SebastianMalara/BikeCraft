@@ -76,6 +76,23 @@ class DrivetrainComponent(StrictModel):
     ratios: list[Annotated[float, Field(gt=0, le=100)]] | None = Field(default=None, min_length=1, max_length=50)
     gear_count: int | None = Field(default=None, ge=2, le=50)
 
+    mounts: list[Name] | None = None
+    rear_speed_options: list[int] | None = None
+    clamp_diameters_mm: list[Annotated[float, Field(gt=0)]] | None = None
+    cage: Name | None = None
+    front_speeds: Annotated[int, Field(ge=0, le=255)] | None = None
+    rear_speeds: Annotated[int, Field(ge=0, le=255)] | None = None
+    capacity_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    max_front_difference_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    largest_ring_min_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    largest_ring_max_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    largest_cog_min_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    largest_cog_max_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    smallest_cog_min_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    smallest_cog_max_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    guide_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    tension_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+
     @model_validator(mode='after')
     def ratio_count(self):
         if self.ratios and self.gear_count and len(self.ratios) != self.gear_count:
@@ -85,7 +102,7 @@ class DrivetrainComponent(StrictModel):
 
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive', 'front_derailleur', 'rear_derailleur']
     brand: Name
     name: Name
     model: Name | None = None

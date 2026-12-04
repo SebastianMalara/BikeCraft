@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Drivetrain catalog (#170): Shimano, SRAM and Campagnolo derailleur references include manufacturer citations, published specifications, saved bindings and fit checks in both editions.
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.

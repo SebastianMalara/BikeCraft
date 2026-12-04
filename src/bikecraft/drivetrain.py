@@ -60,17 +60,27 @@ class InternalDrive(StrictModel):
 
 class DrivetrainCatalogSelection(StrictModel):
     internal_drive: InternalDrive | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_derailleur_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_derailleur_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_clamp_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+
+
+def catalog_component(kind, component_id):
+    from .catalog import load_catalog
+    record = next((r for r in load_catalog()['components']
+                   if r['kind'] == kind and r['id'] == component_id), None)
+    if record is None:
+        raise ValueError(f'Unknown {kind} catalog reference: {component_id}')
+    return record
 
 
 def internal_gearing(selection):
     if selection is None or selection.internal_drive is None:
         return None, [1.0], 0
-    from .catalog import load_catalog
     drive = selection.internal_drive
-    record = next((r for r in load_catalog()['components']
-                   if r['kind'] == 'internal_drive' and r['id'] == drive.id), None)
-    if record is None:
-        raise ValueError(f'Unknown internal_drive catalog reference: {drive.id}')
+    record = catalog_component('internal_drive', drive.id)
     ratios = record['drivetrain'].get('ratios', [])
     if drive.gear_index is not None and drive.gear_index >= len(ratios):
         raise ValueError('Selected internal gear index is out of range')
@@ -196,6 +206,16 @@ def resolve_drivetrain(spec, geometry, frame):
     if record:
         derailleur['catalog'] = {'internal_drive': {'id': record['id'],
                                 'gearing_status': 'published' if ratios else 'unknown'}}
+    if spec.catalog:
+        from .drivetrain_catalog import derailleur as derailleur_fit
+        for kind in ('front_derailleur', 'rear_derailleur'):
+            if (component_id := getattr(spec.catalog, f'{kind}_id')) is not None:
+                component = catalog_component(kind, component_id)
+                mount = getattr(spec.catalog, f'{kind}_mount')
+                diameter = spec.catalog.front_clamp_diameter_mm if kind == 'front_derailleur' else None
+                derailleur.setdefault('catalog', {})[kind] = derailleur_fit(
+                    component, mount, diameter, spec.chainrings, spec.cassette,
+                )
     if spec.rear_derailleur is not None:
         pose, solids = resolve_rear_derailleur(spec.rear_derailleur,
             ring_centers[spec.selected_chainring], cog_centers[spec.selected_cog], r1, r2, pitch_radius)

@@ -26,6 +26,40 @@ fn matches_if_known(a: Option<f64>, b: Option<f64>) -> bool {
     a.zip(b).is_none_or(|(a, b)| matching_dimensions(a, b))
 }
 
+fn apply_derailleur(
+    document: &Value,
+    slot: &str,
+    reference: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let id = reference["id"]
+        .as_str()
+        .ok_or_else(|| CoreError::validation("Catalog derailleur requires an ID"))?;
+    resources.drivetrain_component(id, slot)?;
+    let doc = assembly::add_drivetrain(document, &json!({}), resources)?;
+    let mut bindings = doc["drivetrain"]["catalog"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    bindings.insert(format!("{slot}_id"), json!(id));
+    let bound = assembly::add_drivetrain(&doc, &json!({"catalog":bindings}), resources)?;
+    let solved = assembly::solve(&bound, resources)?;
+    let fit = &solved["drivetrain"]["catalog"][slot];
+    let mut study = bound["drivetrain"][slot]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    if let Some(fields) = fit["study_preset"]
+        .as_object()
+        .filter(|fields| !fields.is_empty())
+    {
+        study.extend(fields.clone());
+        let updated = assembly::add_drivetrain(&bound, &json!({(slot):study}), resources)?;
+        return Ok(json!({"document":updated, "fit":fit}));
+    }
+    Ok(json!({"document":bound, "fit":fit}))
+}
+
 pub(crate) fn apply(
     document: &Value,
     slot: &str,
@@ -33,6 +67,9 @@ pub(crate) fn apply(
     gear_rows: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    if matches!(slot, "front_derailleur" | "rear_derailleur") {
+        return apply_derailleur(document, slot, snapshot, resources);
+    }
     let measures = snapshot["parameters"]
         .as_object()
         .filter(|values| !values.is_empty())
