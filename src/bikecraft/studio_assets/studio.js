@@ -2924,7 +2924,15 @@ function commitMassChanges(changes, message, onSuccess, onError) {
   return commitProjectEdit("assembly.mass_properties", {changes}, message, onSuccess, onError);
 }
 
-function massCsv(report) {
+function massCatalogEvidence() {
+  const catalog = lastResult?.drivetrain?.catalog ?? {};
+  return Object.values(catalog).flatMap(row => Object.entries(row.unofficial_values ?? {}).map(([field, evidence]) => ({
+    component_id: row.id, component_name: row.name, field,
+    provenance: "third_party", label: text("catalogEvidence.unofficial"), ...evidence,
+  })));
+}
+
+function massCsv(report, evidence) {
   const columns = [
     "row_type", "id", "label", "category", "variant", "quantity", "status", "unit_mass_g", "known_mass_g",
     "mass_min_g", "mass_max_g", "center_x_mm", "center_y_mm", "center_z_mm", "record_json",
@@ -2932,7 +2940,9 @@ function massCsv(report) {
   // Cable fittings and lines add the same columns as the Self-hosted BOM.csv.
   const cableColumns = report.inventory.some(row => "preset_id" in row)
     ? ["preset_id", "preset_revision", "nominal_length_mm", "route_status", "routing"] : [];
-  columns.push(...cableColumns);
+  const catalogColumns = evidence.length
+    ? ["catalog_field", "catalog_value", "catalog_notice", "catalog_citations_json"] : [];
+  columns.push(...cableColumns, ...catalogColumns);
   const quote = (value) => {
     let text = value == null ? "" : String(value);
     if (typeof value === "string" && (/[\t\r\n]/.test(text.match(/^\s*/u)[0]) || /^[=+\-@−]/u.test(text.trimStart()))) {
@@ -2947,8 +2957,18 @@ function massCsv(report) {
         type, row.id, row.label, row.category, row.variant, row.quantity, row.status, row.unit_mass_g, row.known_mass_g,
         ...(row.mass_interval_g ?? [null, null]), ...(row.center_mm ?? [null, null, null]), row.record && JSON.stringify(row.record),
         ...cableColumns.map(key => row[key]),
+        ...catalogColumns.map(() => undefined),
       ].map(quote).join(","));
     }
+  }
+  for (const entry of evidence) {
+    const row = {
+      row_type: "catalog", id: entry.component_id, label: entry.component_name,
+      status: entry.note_only ? "reference_only" : "active", catalog_field: entry.field,
+      catalog_value: entry.citations[0].printed, catalog_notice: entry.label,
+      catalog_citations_json: JSON.stringify(entry.citations),
+    };
+    lines.push(columns.map(column => quote(row[column])).join(","));
   }
   return lines.join("\r\n") + "\r\n";
 }
@@ -5075,11 +5095,13 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
   });
 });
 $("#mass-report-json").addEventListener("click", () => {
-  const report = {schema_version: 1, document: documentState, core: coreResources.core, mass_properties: massReport};
+  const evidence = massCatalogEvidence();
+  const report = {schema_version: 1, document: documentState, core: coreResources.core, mass_properties: massReport,
+    ...(evidence.length ? {catalog_evidence: evidence} : {})};
   download(JSON.stringify(report, null, 2) + "\n", "application/json", "bikecraft-masse.json");
 });
 $("#mass-report-csv").addEventListener("click", () => {
-  download(massCsv(massReport), "text/csv;charset=utf-8", "bikecraft-distinta.csv");
+  download(massCsv(massReport, massCatalogEvidence()), "text/csv;charset=utf-8", "bikecraft-distinta.csv");
 });
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
