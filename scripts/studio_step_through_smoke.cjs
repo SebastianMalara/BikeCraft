@@ -16,7 +16,17 @@ const scenarios = [
 ];
 
 async function exercise(page, scenario) {
-  const shot = state => page.screenshot({path:path.join(artifacts, `${edition}-${scenario}-${state}.png`)});
+  const shot = async state => {
+    const file = path.join(artifacts, `${edition}-${scenario}-${state}.png`);
+    if (scenario !== 'zoom') return page.screenshot({path:file});
+    const session = await page.context().newCDPSession(page);
+    try {
+      const {cssLayoutViewport:viewport} = await session.send('Page.getLayoutMetrics');
+      const {data} = await session.send('Page.captureScreenshot', {format:'png', fromSurface:true,
+        clip:{x:0, y:0, width:viewport.clientWidth, height:viewport.clientHeight, scale:2}});
+      await fs.writeFile(file, Buffer.from(data, 'base64'));
+    } finally { await session.detach(); }
+  };
   const ready = () => page.waitForFunction(() => !document.querySelector('#save').disabled);
   const read = () => page.evaluate(() => structuredClone(window.stepThroughQA));
   const frame = result => result?.document?.frame ?? result?.document;
