@@ -1515,6 +1515,9 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   border-color: var(--accent); color: var(--accent-strong);
   font-size: 18px; font-weight: 750; text-decoration: none;
 }
+@media (pointer: coarse) {
+  #project-guide { inline-size: 44px; block-size: 44px; }
+}
 @media (max-width: 540px) {
   .project {
     display: grid;
