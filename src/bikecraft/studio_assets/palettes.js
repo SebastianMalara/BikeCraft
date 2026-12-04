@@ -189,7 +189,8 @@ export function bindPalettes({dock, drawing}) {
       return;
     }
     if (placement) {
-      setPosition(panel, placement.x, placement.y, placement.width !== undefined);
+      const fits = placement.width <= innerWidth - 2 * margin && placement.height <= innerHeight - 2 * margin;
+      setPosition(panel, placement.x, placement.y, fits);
       return;
     }
     panel.paletteState.offset ??= cascade(panel);
