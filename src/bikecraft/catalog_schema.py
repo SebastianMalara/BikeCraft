@@ -71,9 +71,21 @@ class AssetProvenance(StrictModel):
         return value
 
 
+class DrivetrainComponent(StrictModel):
+    family: Name
+    ratios: list[Annotated[float, Field(gt=0, le=100)]] | None = Field(default=None, min_length=1, max_length=50)
+    gear_count: int | None = Field(default=None, ge=2, le=50)
+
+    @model_validator(mode='after')
+    def ratio_count(self):
+        if self.ratios and self.gear_count and len(self.ratios) != self.gear_count:
+            raise ValueError('Internal ratios must cover every gear')
+        return self
+
+
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive']
     brand: Name
     name: Name
     model: Name | None = None
@@ -88,6 +100,7 @@ class Component(StrictModel):
     dimensions_mm: dict[Name, float] = Field(default_factory=dict)
     angles_deg: dict[Name, float] = Field(default_factory=dict)
     interfaces: dict[Name, Name] = Field(default_factory=dict)
+    drivetrain: DrivetrainComponent | None = None
     material: str | None = None
     mass_g: Annotated[float, Field(gt=0)] | None = None
     mass_conditions: str | None = None
@@ -256,6 +269,11 @@ class Catalog(StrictModel):
             for field, field_refs in component.field_sources.items():
                 if not field_refs or len(field_refs) != len(set(field_refs)) or not set(field_refs) <= set(refs):
                     raise ValueError(f'Invalid field provenance for {component.id}: {field}')
+            if component.drivetrain is not None:
+                if not component.model or not component.field_sources.get('drivetrain'):
+                    raise ValueError(f'Drivetrain records require a model and field sources: {component.id}')
+                if any(not (by_source[ref].url and by_source[ref].page_numbering) for ref in refs):
+                    raise ValueError(f'Drivetrain sources require a URL and page or section: {component.id}')
             if component.asset and component.asset.rights_source_id not in refs:
                 raise ValueError(f'Asset rights source not declared for {component.id}')
             for conflict in component.conflicts:

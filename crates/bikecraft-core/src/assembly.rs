@@ -702,7 +702,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let drivetrain = if let Some(d) = &assembly.drivetrain {
         ground["pedal_axle_height_mm"] =
             json!(ground["bb_height_mm"].as_f64().unwrap() - d.crank_length_mm);
-        drivetrain::resolve(d, &geometry, &spec)?
+        drivetrain::resolve(d, &geometry, &spec, resources)?
     } else {
         Value::Null
     };
@@ -1399,7 +1399,7 @@ mod tests {
     #[test]
     fn assembly_aliases_and_legacy_numeric_fields_normalize_canonically() {
         let frame = documents::load_document(&json!({})).unwrap();
-        let resources = Resources { tubes: vec![] };
+        let resources = Resources::from_catalog(&json!({"tubes": []})).unwrap();
         let original = add_front_end(&frame, &json!({}), &resources).unwrap();
         assert_eq!(original["frame"], frame);
         assert_eq!(

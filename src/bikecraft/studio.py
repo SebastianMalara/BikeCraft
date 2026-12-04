@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import ValidationError
 
 from .core_contract import validate_json
-from .catalog import load_catalog
+from .catalog import core_resources, load_catalog
 from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
@@ -428,7 +428,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     catalog = load_catalog()
     tube_source_ids = {tube["source_id"] for tube in catalog["tubes"]}
     tube_sources = [source for source in catalog["sources"] if source["id"] in tube_source_ids]
-    resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
+    resources_json = json.dumps(core_resources(catalog), separators=(",", ":"), allow_nan=False)
     resource_metadata = {
         "core": {"contract_version": native_runtime.CONTRACT_VERSION,
                  "engine_version": native_runtime.ENGINE_VERSION,
@@ -663,9 +663,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                        if multi else {"token": token}), "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
                                      "bent_stays": catalog.get("bent_stays"),
                                      "tube_sources": tube_sources,
-                                     "catalog_references": {"components": catalog["components"], "sources": [
-                                         {"id": source["id"], "title": source["title"], "url": source.get("url")}
-                                         for source in catalog["sources"]]},
+                                     "catalog_references": {"components": catalog["components"], "sources": catalog["sources"]},
                                      "presets": native_runtime.run("project.presets", {})["presets"],
                                      **({"starter_preset": starter_preset} if starter_preset else {}),
                                      **preview(document), **resource_metadata})

@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from bikecraft.assembly import load_project
+from bikecraft.catalog import core_resources
 from bikecraft.reference_engine import execute
 from bikecraft.studio import reference_preview as preview
 from bikecraft.projects import geometry_controls
@@ -2363,6 +2364,6 @@ def main():
     assert rider_gif['ok'] and rider_sequence['ok']
     rider_animation = {'payload':rider_payload,'settings':rider_settings,'native':rider_sequence,
                        'base64':rider_gif['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'entry_errors': entry_errors, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'batches':batches, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    print(json.dumps({'cases': requests, 'entry_errors': entry_errors, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'batches':batches, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':core_resources(json.loads(CATALOG.read_text()))}, allow_nan=False))
 
 if __name__ == '__main__': main()
