@@ -612,6 +612,8 @@ def main():
     add('step-through-twin-workshop', 'frame.workshop', {'document': bridge})
     for view in ('side', 'top', 'seat_plan'):
         add('step-through-twin-' + view, 'studio.preview', {'document': bridge, 'view': view})
+    add('step-through-twin-angle-control', 'project.geometry', {'document': bridge,
+        'mode': 'effective_top_tube_angle', 'values': {'effective_top_tube': 550, 'top_tube_angle': 48}})
     add('step-through-twin-remove', 'project.geometry', {'document': bridge,
         'changes': {'topology': {'step_through': {}, 'omit_top_tube': True}}})
     add('step-through-bent-host', 'frame.solve', {'document':bent_step})

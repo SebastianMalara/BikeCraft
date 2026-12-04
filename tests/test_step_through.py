@@ -81,6 +81,29 @@ def test_city_wizard_creates_twin_by_default():
     assert 'top_tube' in native_solve(frame)['tubes']
 
 
+@pytest.mark.parametrize('engine', ['native', 'reference'])
+def test_effective_length_and_angle_can_drive_the_low_tube(engine):
+    from bikecraft.projects import apply_geometry_transaction
+
+    document = twin({'head_offset_mm': 4, 'seat_offset_mm': 6}, bridge=True)
+    spec = load_project(document).geometry
+    target = {'effective_top_tube': spec.reach + spec.stack/math.tan(math.radians(spec.seat_angle)),
+              'top_tube_angle': 48}
+    mode = 'effective_top_tube_angle'
+    if engine == 'native':
+        edited = native_runtime.run('project.geometry', {'document': document, 'mode': mode, 'values': target})['document']
+        result = native_solve(edited)
+    else:
+        edited = apply_geometry_transaction(load_project(document), mode=mode, values=target)
+        result = reference_solve(edited.geometry)
+        edited = edited.model_dump(mode='json')
+    tube = result['tubes']['top_tube']
+    x = tube['end'][0] - tube['start'][0]
+    z = tube['end'][2] - tube['start'][2]
+    assert math.degrees(math.atan2(z, x)) == pytest.approx(target['top_tube_angle'])
+    assert edited['geometry']['topology']['step_through']['head_offset_mm'] == 4
+
+
 def test_save_round_trip_legacy_and_twin():
     legacy = json.loads(LEGACY.read_text())
     normalized = load_project(legacy).model_dump(mode='json')

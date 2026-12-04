@@ -453,6 +453,61 @@ fn preserve_fixed_drop_gap(g: &mut Value, original: &Value, target: Option<f64>)
     set(g, "chainstay", length)
 }
 
+fn step_through_angle_stack(
+    geometry: &Value,
+    resources: &Resources,
+    ett: f64,
+    angle: f64,
+    cot: f64,
+    chord_stack: f64,
+) -> CoreResult<f64> {
+    let mut spec = models::frame_spec(geometry)?;
+    let previous_stack = spec.stack;
+    let mut residual = |stack| -> CoreResult<f64> {
+        spec.stack = stack;
+        spec.reach = ett - stack * cot;
+        let solved = geometry::solve(&spec, resources)?;
+        let tube = &solved["tubes"]["top_tube"];
+        let span = geometry::sub(
+            crate::interfaces::vector(&tube["end"])?,
+            crate::interfaces::vector(&tube["start"])?,
+        );
+        Ok(span[2].atan2(span[0]).to_degrees() - angle)
+    };
+    // With zero joint offsets the upper chord is parallel to the down chord.
+    // Use that analytical solution to seed the solve for independent offsets.
+    let mut stack = chord_stack;
+    let mut error = match residual(stack) {
+        Ok(error) => error,
+        Err(_) => {
+            stack = previous_stack;
+            residual(stack)?
+        }
+    };
+    for _ in 0..12 {
+        if error.abs() < 1e-8 {
+            return Ok(stack);
+        }
+        let slope = [0.1, -0.1].into_iter().find_map(|delta| {
+            let slope = (residual(stack + delta).ok()? - error) / delta;
+            (slope.abs() > 1e-9).then_some(slope)
+        });
+        let Some(slope) = slope else { break };
+        let step = (-error / slope).clamp(-100., 100.);
+        let Some((next, next_error)) = [1., 0.5, 0.25, 0.125].into_iter().find_map(|factor| {
+            let trial = stack + factor * step;
+            let value = residual(trial).ok()?;
+            (value.abs() < error.abs()).then_some((trial, value))
+        }) else {
+            break;
+        };
+        (stack, error) = (next, next_error);
+    }
+    Err(err(
+        "Cannot satisfy the top tube angle with these step-through joints",
+    ))
+}
+
 pub fn apply_geometry(
     document: &Value,
     payload: &Value,
@@ -748,10 +803,18 @@ pub(crate) fn apply_geometry_with_components(
                 if denom.abs() < 1e-9 {
                     return Err(err("Top tube angle has no unique solution"));
                 }
-                let [sx, _, sz] = geometry::top_seat_joint(&models::frame_spec(g)?)?;
-                let inset = number(g, "top_joint_inset")?;
                 let ett = number(values, "effective_top_tube")?;
-                let stack = (inset * ha.sin() + sz + t * (ett + inset * ha.cos() - sx)) / denom;
+                let stack = if g["topology"]["step_through"].is_object()
+                    && g["topology"]["omit_top_tube"] != true
+                {
+                    let inset = number(g, "head_length")? - number(g, "down_joint_inset")?;
+                    let chord_stack = (inset * ha.sin() + t * (ett + inset * ha.cos())) / denom;
+                    step_through_angle_stack(g, resources, ett, a, cot, chord_stack)?
+                } else {
+                    let [sx, _, sz] = geometry::top_seat_joint(&models::frame_spec(g)?)?;
+                    let inset = number(g, "top_joint_inset")?;
+                    (inset * ha.sin() + sz + t * (ett + inset * ha.cos() - sx)) / denom
+                };
                 set(g, "stack", stack)?;
                 set(g, "reach", ett - stack * cot)?;
             }
