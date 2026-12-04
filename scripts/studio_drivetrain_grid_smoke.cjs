@@ -308,7 +308,7 @@ async function witness(page, mode) {
 
   assert.equal(await page.locator('#panel-drivetrain[open] #drive-grid[open] [data-drive-bar]').count(), 2);
   assert.equal(await page.locator('.board #drive-grid').count(), 0);
-  await fullSets(page, doc, mode === 'desktop' ? 2 : 1);
+  await fullSets(page, doc, ['desktop', 'landscape'].includes(mode) ? 2 : 1);
   await shot('mounted');
 
   for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
@@ -485,8 +485,9 @@ async function witness(page, mode) {
     for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
   };
   await toggleRulers();
-  await fullSets(page, doc, 1);
-  await shot('full-cassette-stacked');
+  await fullSets(page, doc, mode === 'landscape' ? 2 : 1);
+  await page.locator('#panel-drivetrain > .section-content').evaluate(node => { node.scrollTop = 0; });
+  await shot(mode === 'landscape' ? 'full-cassette-two-columns' : 'full-cassette-stacked');
   if (mode === 'desktop') {
     const east = page.locator('#panel-drivetrain > [data-edge="e"]');
     for (let i = 0; i < 7; i++) await east.press('Shift+ArrowRight');
