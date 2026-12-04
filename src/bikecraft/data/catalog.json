@@ -597,6 +597,49 @@
       "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278144344605-Chainring-and-sprocket-sizes-for-the-9-spline-hub",
       "page_numbering": "Unpaginated; edition not stated. Recommended minimum front tooth count by rear sprocket and hub spacing",
       "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "schlumpf-installation",
+      "title": "Haberstock Mobility — Three versions of the same bottom bracket gearbox",
+      "url": "https://www.drive-mobility.com/en/drives",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Unpaginated; edition not stated. Bottom bracket, torque support, bolt circle and cargo sections"
+    },
+    {
+      "id": "schlumpf-speed-product",
+      "title": "Haberstock Mobility — Speed Drive",
+      "url": "https://www.drive-mobility.com/en/shop/speed-drive-988",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Unpaginated; edition not stated. Configuration and Technical data sections"
+    },
+    {
+      "id": "schlumpf-mountain-product",
+      "title": "Haberstock Mobility — Mountain Drive",
+      "url": "https://www.drive-mobility.com/en/shop/mountain-drive-987",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Unpaginated; edition not stated. Configuration and Technical data sections"
+    },
+    {
+      "id": "schlumpf-mountain-arm-product",
+      "title": "Haberstock Mobility — Mountain Drive torque arm",
+      "url": "https://www.drive-mobility.com/en/shop/mountain-drive-torque-arm-989?category=1",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Unpaginated; edition not stated. Configuration and Technical data sections"
+    },
+    {
+      "id": "schlumpf-high-speed-product",
+      "title": "Haberstock Mobility — High Speed Drive",
+      "url": "https://www.drive-mobility.com/en/shop/high-speed-drive-992",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Unpaginated; edition not stated. Configuration and Technical data sections"
+    },
+    {
+      "id": "schlumpf-speed-handbook-2006",
+      "title": "Schlumpf innovations — Speed-drive workshop manual",
+      "url": "https://www.schlumpf.ch/hp/handbuecher/WHB.sd.engl.pdf#page=35",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "A-1, B-2 and H-1 (PDF pages 4, 12 and 35), November 2006",
+      "catalog_year": 2006
     }
   ],
   "tubes": [
@@ -7314,6 +7357,890 @@
       ],
       "notes": [
         "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "schlumpf-speed-drive-110",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Speed Drive · 110 mm BCD",
+      "model": "Speed Drive",
+      "variant": "110 mm BCD",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-speed-product",
+        "schlumpf-speed-handbook-2006"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          1.65
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_bcd_mm": 110,
+          "bb_shell_id_mm": [
+            33.6,
+            34
+          ],
+          "bb_chamfer_od_mm": [
+            39,
+            39.5
+          ]
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_id_mm": [
+          "schlumpf-speed-handbook-2006"
+        ],
+        "drivetrain.fit.bb_chamfer_od_mm": [
+          "schlumpf-speed-handbook-2006"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone.",
+        "The original Speed Drive manual specifies a 45-degree chamfer and 39–39.5 mm chamfer OD. Chainring spacers can set chainline."
+      ]
+    },
+    {
+      "id": "schlumpf-mountain-drive-110",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Mountain Drive · 110 mm BCD · cone",
+      "model": "Mountain Drive",
+      "variant": "110 mm BCD · cone",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-mountain-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Mountain Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          0.4
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_bcd_mm": 110
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "138, 148",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-mountain-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-mountain-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-mountain-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
+      ]
+    },
+    {
+      "id": "schlumpf-mountain-drive-arm-110",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Mountain Drive · 110 mm BCD · torque arm",
+      "model": "Mountain Drive",
+      "variant": "110 mm BCD · torque arm",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-mountain-arm-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Mountain Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          0.4
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "torque_arm"
+          ],
+          "chainring_bcd_mm": 110
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148",
+        "crank_interface": "square taper",
+        "torque_reaction": "torque_arm"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-mountain-arm-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-mountain-arm-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The frame must provide a mounting point for the torque arm."
+      ]
+    },
+    {
+      "id": "schlumpf-speed-drive-130",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Speed Drive · 130 mm BCD",
+      "model": "Speed Drive",
+      "variant": "130 mm BCD",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-speed-product",
+        "schlumpf-speed-handbook-2006"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          1.65
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_bcd_mm": 130,
+          "bb_shell_id_mm": [
+            33.6,
+            34
+          ],
+          "bb_chamfer_od_mm": [
+            39,
+            39.5
+          ]
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_id_mm": [
+          "schlumpf-speed-handbook-2006"
+        ],
+        "drivetrain.fit.bb_chamfer_od_mm": [
+          "schlumpf-speed-handbook-2006"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone.",
+        "The original Speed Drive manual specifies a 45-degree chamfer and 39–39.5 mm chamfer OD. Chainring spacers can set chainline."
+      ]
+    },
+    {
+      "id": "schlumpf-mountain-drive-130",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Mountain Drive · 130 mm BCD · cone",
+      "model": "Mountain Drive",
+      "variant": "130 mm BCD · cone",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-mountain-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Mountain Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          0.4
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_bcd_mm": 130
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "138, 148",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-mountain-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-mountain-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-mountain-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-mountain-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
+      ]
+    },
+    {
+      "id": "schlumpf-mountain-drive-arm-130",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Mountain Drive · 130 mm BCD · torque arm",
+      "model": "Mountain Drive",
+      "variant": "130 mm BCD · torque arm",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-mountain-arm-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Mountain Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          0.4
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "torque_arm"
+          ],
+          "chainring_bcd_mm": 130
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148",
+        "crank_interface": "square taper",
+        "torque_reaction": "torque_arm"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-mountain-arm-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-mountain-arm-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-mountain-arm-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The frame must provide a mounting point for the torque arm."
+      ]
+    },
+    {
+      "id": "schlumpf-speed-drive-34t",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf Speed Drive · 34T integrated ring",
+      "model": "Speed Drive",
+      "variant": "34T integrated ring",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-speed-product",
+        "schlumpf-speed-handbook-2006"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          1.65
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_teeth": 34,
+          "bb_shell_id_mm": [
+            33.6,
+            34
+          ],
+          "bb_chamfer_od_mm": [
+            39,
+            39.5
+          ]
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.chainring_teeth": [
+          "schlumpf-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_id_mm": [
+          "schlumpf-speed-handbook-2006"
+        ],
+        "drivetrain.fit.bb_chamfer_od_mm": [
+          "schlumpf-speed-handbook-2006"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone.",
+        "The original Speed Drive manual specifies a 45-degree chamfer and 39–39.5 mm chamfer OD. Chainring spacers can set chainline."
+      ]
+    },
+    {
+      "id": "schlumpf-high-speed-drive-130",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf High-Speed Drive · 130 mm BCD",
+      "model": "High-Speed Drive",
+      "variant": "130 mm BCD",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-high-speed-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf High-Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          2.5
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_bcd_mm": 130
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.chainring_bcd_mm": [
+          "schlumpf-high-speed-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
+      ]
+    },
+    {
+      "id": "schlumpf-high-speed-drive-27t",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf High-Speed Drive · 27T integrated ring",
+      "model": "High-Speed Drive",
+      "variant": "27T integrated ring",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-high-speed-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf High-Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          2.5
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_teeth": 27
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.chainring_teeth": [
+          "schlumpf-high-speed-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
+      ]
+    },
+    {
+      "id": "schlumpf-high-speed-drive-30t",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf High-Speed Drive · 30T integrated ring",
+      "model": "High-Speed Drive",
+      "variant": "30T integrated ring",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-high-speed-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf High-Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          2.5
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_teeth": 30
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.chainring_teeth": [
+          "schlumpf-high-speed-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
+      ]
+    },
+    {
+      "id": "schlumpf-high-speed-drive-34t",
+      "kind": "internal_drive",
+      "brand": "Schlumpf",
+      "name": "Schlumpf High-Speed Drive · 34T integrated ring",
+      "model": "High-Speed Drive",
+      "variant": "34T integrated ring",
+      "source_ids": [
+        "schlumpf-installation",
+        "schlumpf-high-speed-product"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "drivetrain": {
+        "family": "Schlumpf High-Speed Drive",
+        "system_type": "bottom_bracket",
+        "ratios": [
+          1.0,
+          2.5
+        ],
+        "gear_count": 2,
+        "fit": {
+          "bb_shell_standard": [
+            "bsa"
+          ],
+          "bb_shell_width_mm": [
+            68,
+            72
+          ],
+          "bb_mount_modes": [
+            "toothed_cone"
+          ],
+          "chainring_teeth": 34
+        }
+      },
+      "interfaces": {
+        "axle_lengths_mm": "120, 138, 148, 170",
+        "crank_interface": "square taper",
+        "torque_reaction": "toothed_cone"
+      },
+      "field_sources": {
+        "drivetrain": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.ratios": [
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.bb_shell_standard": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_shell_width_mm": [
+          "schlumpf-installation"
+        ],
+        "drivetrain.fit.bb_mount_modes": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.axle_lengths_mm": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.crank_interface": [
+          "schlumpf-high-speed-product"
+        ],
+        "interfaces.torque_reaction": [
+          "schlumpf-installation",
+          "schlumpf-high-speed-product"
+        ],
+        "drivetrain.fit.chainring_teeth": [
+          "schlumpf-high-speed-product"
+        ]
+      },
+      "compatibility_conditions": [
+        "Use the published BSA nominal shell width range. Confirm the fitted chainline for the chosen axle, ring and spacers.",
+        "The shell requires a right-side chamfer for the toothed cone."
       ]
     }
   ],

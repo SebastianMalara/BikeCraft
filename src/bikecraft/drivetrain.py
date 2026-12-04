@@ -64,10 +64,15 @@ class FrameFit(StrictModel):
     bb_shell_standard: str | None = Field(default=None, exclude_if=lambda value: value is None)
     bb_shell_chamfered: bool | None = Field(default=None, exclude_if=lambda value: value is None)
     bb_shell_chamfer_od_mm: float | None = Field(default=None, ge=20, le=80, exclude_if=lambda value: value is None)
+    bb_shell_id_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    chainring_bcd_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    installed_chainline_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    bb_torque_arm_attached: bool | None = Field(default=None, exclude_if=lambda value: value is None)
     bb_mount_mode: str | None = Field(default=None, exclude_if=lambda value: value is None)
     ebike: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
-    @field_validator('rear_axle_diameter_mm', 'bb_shell_chamfer_od_mm', 'motor_torque_nm', mode='before')
+    @field_validator('rear_axle_diameter_mm', 'bb_shell_chamfer_od_mm', 'motor_torque_nm',
+                     'bb_shell_id_mm', 'chainring_bcd_mm', 'installed_chainline_mm', mode='before')
     @classmethod
     def no_bool_dims(cls, value):
         if isinstance(value, bool):
@@ -244,6 +249,42 @@ def _evaluate_hub_fit(spec, record, cassette_record, frame_fit, context):
     return checks
 
 
+def _evaluate_bottom_bracket_fit(spec, frame, fit, observations):
+    def check(key, observed, matches, reason):
+        status = 'unknown' if observed is None else 'compatible' if matches(observed) else 'incompatible'
+        checks[key] = {'status': status, 'reason': reason}
+
+    obs = observations or FrameFit()
+    checks = {}
+    check('shell_standard', obs.bb_shell_standard, lambda v: v in fit['bb_shell_standard'],
+          'The drive requires a BSA bottom bracket shell.')
+    for key, observed, requirement in (
+        ('shell_width', frame.bb_width, 'bb_shell_width_mm'),
+        ('shell_bore', obs.bb_shell_id_mm, 'bb_shell_id_mm'),
+        ('chamfer_diameter', obs.bb_shell_chamfer_od_mm, 'bb_chamfer_od_mm'),
+    ):
+        if requirement in fit:
+            low, high = fit[requirement]
+            check(key, observed, lambda v: low <= v <= high, f'Required dimension is {low:g}–{high:g} mm.')
+    modes = fit['bb_mount_modes']
+    check('mount_mode', obs.bb_mount_mode, lambda v: v in modes, 'Confirm the selected torque-reaction mount.')
+    if 'toothed_cone' in modes:
+        check('torque_reaction', obs.bb_shell_chamfered, bool, 'The toothed cone requires a right-side shell chamfer.')
+    if 'torque_arm' in modes:
+        check('torque_reaction', obs.bb_torque_arm_attached, bool, 'The torque arm requires an attachment on the frame.')
+    if 'chainring_bcd_mm' in fit:
+        check('chainring_interface', obs.chainring_bcd_mm, lambda v: abs(v - fit['chainring_bcd_mm']) <= 1e-6,
+              'The mounted chainring must match the published spider BCD.')
+    if 'chainring_teeth' in fit:
+        expected = fit['chainring_teeth']
+        check('chainring_interface', [ring.teeth for ring in spec.chainrings], lambda v: v == [expected],
+              f'The selected drive has a single integrated {expected}T ring.')
+    chainline = spec.chainrings[spec.selected_chainring].chainline_mm
+    check('chainline', obs.installed_chainline_mm, lambda v: abs(v - chainline) <= 1e-6,
+          'Match the modeled chainline to the fitted drive with its axle, ring and spacers.')
+    return checks
+
+
 class DrivetrainSpec(StrictModel):
     crank_length_mm: float = Field(default=170, gt=50, lt=260)
     q_factor_mm: float = Field(default=150, gt=40, lt=300)
@@ -377,7 +418,11 @@ def resolve_drivetrain(spec, geometry, frame, context=None):
                 entry['calculated_range_percent'] = round(max_r / min_r * 100.0, 2)
         if dt_meta.get('fit'):
             frame_fit = spec.catalog.frame_fit if spec.catalog else None
-            checks = _evaluate_hub_fit(spec, record, cassette_record, frame_fit, context) if dt_meta.get('system_type') == 'hub' else {}
+            checks = {}
+            if dt_meta.get('system_type') == 'hub':
+                checks = _evaluate_hub_fit(spec, record, cassette_record, frame_fit, context)
+            elif dt_meta.get('system_type') == 'bottom_bracket' and 'bb_mount_modes' in dt_meta['fit']:
+                checks = _evaluate_bottom_bracket_fit(spec, frame, dt_meta['fit'], frame_fit)
             if checks:
                 entry['status'] = _summarize_checks(checks)
                 entry['checks'] = checks

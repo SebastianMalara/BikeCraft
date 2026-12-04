@@ -88,6 +88,14 @@ pub(crate) struct FrameFit {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bb_shell_chamfer_od_mm: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_shell_id_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) chainring_bcd_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) installed_chainline_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_torque_arm_attached: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bb_mount_mode: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) ebike: Option<bool>,
@@ -265,6 +273,9 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                     "rear_axle_diameter_mm",
                     "bb_shell_chamfer_od_mm",
                     "motor_torque_nm",
+                    "bb_shell_id_mm",
+                    "chainring_bcd_mm",
+                    "installed_chainline_mm",
                 ] {
                     if let Some(val) = fit.get_mut(name) {
                         if val.is_boolean() {
@@ -352,6 +363,19 @@ impl Drivetrain {
                 .is_some_and(|d| !d.is_finite() || d <= 0.)
             {
                 return Err(CoreError::validation("Motor torque must be positive"));
+            }
+            if [
+                fit.bb_shell_id_mm,
+                fit.chainring_bcd_mm,
+                fit.installed_chainline_mm,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|d| !d.is_finite() || d <= 0.)
+            {
+                return Err(CoreError::validation(
+                    "Bottom bracket fit dimensions must be positive",
+                ));
             }
             if fit
                 .bb_shell_chamfer_od_mm
@@ -851,6 +875,93 @@ fn evaluate_hub_fit(
     checks
 }
 
+fn evaluate_bottom_bracket_fit(
+    spec: &Drivetrain,
+    frame: &FrameSpec,
+    fit: &Value,
+    obs: Option<&FrameFit>,
+) -> serde_json::Map<String, Value> {
+    let absent = FrameFit::default();
+    let obs = obs.unwrap_or(&absent);
+    let mut checks = serde_json::Map::new();
+    let mut check = |key: &str, status: Option<bool>, reason: &str| {
+        let status = match status {
+            Some(true) => "compatible",
+            Some(false) => "incompatible",
+            None => "unknown",
+        };
+        checks.insert(key.into(), check_entry(status, reason));
+    };
+    check(
+        "shell_standard",
+        obs.bb_shell_standard
+            .as_deref()
+            .map(|v| str_list(&fit["bb_shell_standard"]).contains(&v)),
+        "The drive requires a BSA bottom bracket shell.",
+    );
+    for (key, measured, requirement) in [
+        ("shell_width", Some(frame.bb_width), "bb_shell_width_mm"),
+        ("shell_bore", obs.bb_shell_id_mm, "bb_shell_id_mm"),
+        (
+            "chamfer_diameter",
+            obs.bb_shell_chamfer_od_mm,
+            "bb_chamfer_od_mm",
+        ),
+    ] {
+        if let (Some(low), Some(high)) =
+            (fit[requirement][0].as_f64(), fit[requirement][1].as_f64())
+        {
+            check(
+                key,
+                measured.map(|v| (low..=high).contains(&v)),
+                &format!("Required dimension is {low}–{high} mm."),
+            );
+        }
+    }
+    let modes = str_list(&fit["bb_mount_modes"]);
+    check(
+        "mount_mode",
+        obs.bb_mount_mode.as_deref().map(|v| modes.contains(&v)),
+        "Confirm the selected torque-reaction mount.",
+    );
+    if modes.contains(&"toothed_cone") {
+        check(
+            "torque_reaction",
+            obs.bb_shell_chamfered,
+            "The toothed cone requires a right-side shell chamfer.",
+        );
+    }
+    if modes.contains(&"torque_arm") {
+        check(
+            "torque_reaction",
+            obs.bb_torque_arm_attached,
+            "The torque arm requires an attachment on the frame.",
+        );
+    }
+    if let Some(bcd) = fit["chainring_bcd_mm"].as_f64() {
+        check(
+            "chainring_interface",
+            obs.chainring_bcd_mm.map(|v| (v - bcd).abs() <= 1e-6),
+            "The mounted chainring must match the published spider BCD.",
+        );
+    }
+    if let Some(expected) = fit["chainring_teeth"].as_u64() {
+        check(
+            "chainring_interface",
+            Some(spec.chainrings.len() == 1 && u64::from(spec.chainrings[0].teeth) == expected),
+            &format!("The selected drive has a single integrated {expected}T ring."),
+        );
+    }
+    let chainline = spec.chainrings[spec.selected_chainring].chainline_mm;
+    check(
+        "chainline",
+        obs.installed_chainline_mm
+            .map(|v| (v - chainline).abs() <= 1e-6),
+        "Match the modeled chainline to the fitted drive with its axle, ring and spacers.",
+    );
+    checks
+}
+
 pub(crate) fn resolve(
     s: &Drivetrain,
     geometry: &Value,
@@ -1067,16 +1178,20 @@ pub(crate) fn resolve(
                     json!(((max_r / min_r) * 10000.).round() / 100.);
             }
         }
-        if record["drivetrain"]["fit"].is_object() {
-            let frame_fit = s.catalog.as_ref().and_then(|c| c.frame_fit.as_ref());
-            let checks = match record["drivetrain"]["system_type"].as_str() {
-                Some("hub") => evaluate_hub_fit(s, record, cassette_record, frame_fit, fit_ctx),
-                _ => serde_json::Map::new(),
-            };
-            if !checks.is_empty() {
-                entry["status"] = json!(summarize_checks(&checks));
-                entry["checks"] = Value::Object(checks);
+        let frame_fit = s.catalog.as_ref().and_then(|cat| cat.frame_fit.as_ref());
+        let fit = &record["drivetrain"]["fit"];
+        let checks = match record["drivetrain"]["system_type"].as_str() {
+            Some("hub") if fit.is_object() => {
+                evaluate_hub_fit(s, record, cassette_record, frame_fit, fit_ctx)
             }
+            Some("bottom_bracket") if fit["bb_mount_modes"].is_array() => {
+                evaluate_bottom_bracket_fit(s, frame, fit, frame_fit)
+            }
+            _ => Default::default(),
+        };
+        if !checks.is_empty() {
+            entry["status"] = json!(summarize_checks(&checks));
+            entry["checks"] = json!(checks);
         }
         result["catalog"]["internal_drive"] = entry;
     }

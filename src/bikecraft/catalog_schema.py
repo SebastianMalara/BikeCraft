@@ -94,6 +94,8 @@ class InternalDriveFit(StrictModel):
     bb_chamfer_od_mm: tuple[float, float] | None = None
     bb_chamfer_od_limit_mm: Annotated[float, Field(gt=0)] | None = None
     bb_mount_modes: list[Name] | None = None
+    chainring_bcd_mm: Annotated[float, Field(gt=0)] | None = None
+    chainring_teeth: Annotated[int, Field(ge=8, le=255)] | None = None
     max_chainrings: Annotated[int, Field(ge=1, le=3)] | None = None
 
 

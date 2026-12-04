@@ -4,6 +4,9 @@
 
 - Classified Powershift (#172): sourced 142 and 148 mm hub variants, cassettes, two-mode gearing and rear interface checks are available through the shared drivetrain catalog. Projects retain hub, cassette and gear selections.
 
+- Schlumpf (#173): sourced Speed, Mountain and High-Speed Drive variants apply both ratios and check bottom bracket, mount and chainring fit.
+
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.

@@ -45,3 +45,20 @@ through `ebike` and any applicable mid-drive torque in `motor_torque_nm`.
 The assembly returns named fit checks under `catalog.internal_drive.checks`.
 These cover the configured interfaces. Axle thread and length, hardware
 installation and physical clearance still depend on the actual frame.
+
+## Schlumpf
+
+Speed Drive, Mountain Drive and High-Speed Drive use the same
+`internal_drive` binding. Gear 0 is direct. Gear 1 applies 1.65, 0.4 or 2.5
+output revolutions per input revolution, respectively. Select an integrated
+ring or the applicable bolt circle. The Mountain Drive can also be selected
+with the frame-mounted torque arm.
+
+Shell width is taken from the frame. Use `frame_fit` to supply the shell
+standard (`bsa`), mount type (`toothed_cone` or `torque_arm`), chamfer
+presence or measured bore and chamfer diameters where required. For the torque
+arm use `bb_torque_arm_attached`. For spider variants use `chainring_bcd_mm`.
+Use `installed_chainline_mm` for the chainline of the actual drive with its axle,
+ring and spacers. The manufacturer does not publish one absolute chainline for
+these configurations. Cone material, shell wall thickness, and torque arm
+anchor geometry require inspection of the actual frame.
