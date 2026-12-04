@@ -27,7 +27,7 @@ Il campo facoltativo `geometry.topology` conserva `omit_top_tube`, `omit_down_tu
 
 Passa `changes: {topology: …}` a `project_geometry` via MCP. `changes: {topology: null}` ripristina la configurazione standard. Il comando CLI `geometry` usa la stessa operazione. Gli ospiti aggiuntivi si indicano con il loro ID. I nomi degli ospiti standard sono riservati e i membri vengono risolti dopo i loro ospiti. Il documento e i risultati mantengono l’ordine di inserimento. Un attacco a un tubo assente, un ciclo, due punti coincidenti o uno spessore incompatibile fanno fallire la modifica senza sostituire il progetto valido. Il blocco telaio si applica anche alla topologia.
 
-P81 è parziale. Restano tubi aggiunti curvi o a sezione variabile, attacchi fisici ai forcellini, giunzioni mixte, altre rimozioni e confronto diretto con BikeCAD Pro. [Tubi aggiuntivi in BikeCAD](https://www.bikecad.ca/extra_tubes) · [Telaio step-through](https://www.bikecad.ca/step_through_frame) · [Telaio mixte](https://www.bikecad.ca/mixte)
+P81 è parziale. Restano tubi aggiunti curvi o a sezione variabile, attacchi fisici ai forcellini, giunzioni mixte, altre rimozioni.
 
 ### Mixte nominale con longheroni continui
 

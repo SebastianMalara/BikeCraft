@@ -1,4 +1,4 @@
-"""Acceptance checks against exports generated in the bikegeocalc interface."""
+"""Acceptance checks for geometry calculator exports and share links."""
 import json
 from math import hypot
 import os

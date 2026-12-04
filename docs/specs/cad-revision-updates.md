@@ -1,6 +1,6 @@
 # Aggiornare una revisione CAD
 
-BC-005 aggiunge un percorso per aggiornare il modello nativo di un job già verificato. La nuova revisione conserva una copia privata della sorgente: non sovrascrive il file precedente e non confonde aggiornamento e generazione da zero. È una capacità del backend BikeCraft, non una nuova equivalenza numerica con BikeCAD.
+BC-005 aggiunge un percorso per aggiornare il modello nativo di un job già verificato. La nuova revisione conserva una copia privata della sorgente: non sovrascrive il file precedente e non confonde aggiornamento e generazione da zero.
 
 ## Contratto e provenienza
 
@@ -34,11 +34,7 @@ Per i foderi alti dritti di sezione circolare costante, uno scarto di volume all
 
 Il primo percorso resta «Genera 3D». Con una generazione verificata associata al progetto, «Aggiorna 3D» mostra la revisione sorgente e permette di scegliere l'aggiornamento oppure una generazione da zero. Si applica la [UX-SOP](studio-ux.md): dettagli su richiesta, focus e tastiera, errori recuperabili, annulla/ripeti del job e separazione tra documento in modifica e revisione esportata. Il rapporto presenta la continuità effettiva; le copie precedenti restano raggiungibili. Aprire un progetto diverso non gli attribuisce automaticamente la sorgente del progetto precedente.
 
-Questo documento descrive il contratto dell'incremento. Gli esiti effettivamente provati e i limiti residui sono registrati nel [parity report](bikecad-parity-report.md) e nella PR, senza estendere una prova di un singolo primitivo all'intero assieme.
-
-## Confronto documentale BikeCAD
-
-La guida BikeCAD descrive l’export verso FreeCAD come uno script Python, con quote costruttive aggiuntive richieste nel dialogo. Per i forcellini distingue estrusioni parametriche e importazione di file STEP associati. Queste fonti non dimostrano che il presente aggiornamento SolidCraft conservi identità o geometrie equivalenti a quelle di BikeCAD: tale confronto non è stato eseguito. [Export FreeCAD](https://www.bikecad.ca/freecad_export) · [Forcellini in FreeCAD](https://www.bikecad.ca/dropouts_in_freecad), consultati il 6 novembre 2026.
+Record the verified cases and their limits in the pull request.
 
 ## Prove ripetibili nel repository
 
@@ -47,4 +43,4 @@ La guida BikeCAD descrive l’export verso FreeCAD come uno script Python, con q
 - `tests/test_revision_jobs.py`: ammissione/integrità, idempotenza, compatibilità dei job precedenti, risultati tardivi, annullamento dopo l’avvio del CAD e retry sulla stessa sorgente.
 - `scripts/studio_ux_smoke.cjs`: scelta aggiornamento/nuovo, focus, origine, errore/recupero, retry di trasporto, riapertura, progetto diverso con stesso nome e vecchio formato non aggiornabile. Le build qui sono simulate; le prove native separate non lo sono.
 
-Le integrazioni CAD richiedono `BIKECRAFT_INTEGRATION=1` e SolidCraft installato. Il [parity report](bikecad-parity-report.md) registra i risultati della suite completa e della prova reale browser→HTTP→CAD, distinguendoli dagli scenari di trasporto simulati.
+Le integrazioni CAD richiedono `BIKECRAFT_INTEGRATION=1` e SolidCraft installato.

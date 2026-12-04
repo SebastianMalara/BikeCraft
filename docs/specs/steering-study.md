@@ -4,7 +4,7 @@ In **Forcella e cockpit → Studia la sterzata**, il campo numerico e il cursore
 
 ## Modello
 
-La rotazione rigida usa il punto superiore e la direzione ascendente dell’asse sterzo del telaio. L’angolo positivo segue la regola della mano destra. Asse ruota, corona forcella, datumi e cilindri di forcella e cockpit seguono la trasformazione. Il telaio, l’asse posteriore e i piedi restano fermi nelle coordinate del progetto. La pianta mostra il contorno proiettato esterno degli ingombri. Una sovrapposizione in pianta non determina da sola il risultato in 3D. [Visualizzazione pubblica BikeCAD](https://www.bikecad.ca/toe_overlap)
+La rotazione rigida usa il punto superiore e la direzione ascendente dell’asse sterzo del telaio. L’angolo positivo segue la regola della mano destra. Asse ruota, corona forcella, datumi e cilindri di forcella e cockpit seguono la trasformazione. Il telaio, l’asse posteriore e i piedi restano fermi nelle coordinate del progetto. La pianta mostra il contorno proiettato esterno degli ingombri. Una sovrapposizione in pianta non determina da sola il risultato in 3D.
 
 Lo pneumatico è il solido di rivoluzione del profilo poligonale risolto. Per ogni punto della scarpa si applica la rotazione inversa, poi si misura la distanza con segno dalla sezione nel piano laterale-radiale `(Y, hypot(X,Z))` centrato sul mozzo. La distanza ha lo stesso valore della distanza dalla superficie di rivoluzione nel modello. La scarpa è il [prisma convesso di studio](drivetrain-assembly.md#pedali-scarpe-e-tacchette).
 
@@ -16,11 +16,11 @@ Per la scansione, la griglia include −70°, 0° e +70°. Il passo effettivo è
 - **Sovrapposizione** indica un testimone all’interno dello pneumatico. Un valore negativo misura la distanza di quel punto dalla superficie, senza stimare la forza o lo spostamento necessario a separare i pezzi.
 - **Indeterminato** indica un intervallo che include lo zero. Un passo più fine può stringere il limite angolare.
 
-Il risultato riguarda gli ingombri del progetto. Restano fuori parafango, cinematica della pedalata durante la sterzata, inclinazione della bici, elasticità e interferenze con forcella, manubrio, mani o accessori. Questa analisi non implementa la misura di toe clearance ISO descritta nella guida BikeCAD. [Guida BikeCAD alla misura](https://bikecad.ca/iso_toe_clearance) · [Norme e perimetro](standards-scope.md)
+Il risultato riguarda gli ingombri del progetto. Restano fuori parafango, cinematica della pedalata durante la sterzata, inclinazione della bici, elasticità e interferenze con forcella, manubrio, mani o accessori. La misura di toe clearance ISO resta fuori dal perimetro. [Norme e perimetro](standards-scope.md)
 
 ## Corona, pneumatico e tubo obliquo
 
-In **Ingombri da controllare → Forcella, pneumatico e tubo obliquo**, la posa e la scansione si estendono da −110° a +110°. Lo studio misura pneumatico–obliquo e, con forcella e cockpit montati, corona–obliquo e corona–pneumatico. La terza distanza vale per ogni posa perché le due parti ruotano insieme. Gli angoli sono pose matematiche, anche oltre un eventuale fine corsa. La documentazione BikeCAD descrive tre stati di visualizzazione; l’intervallo BikeCraft è una scelta del modello. [Corona forcella in BikeCAD](https://www.bikecad.ca/fork_crown_clearance)
+In **Ingombri da controllare → Forcella, pneumatico e tubo obliquo**, la posa e la scansione si estendono da −110° a +110°. Lo studio misura pneumatico–obliquo e, con forcella e cockpit montati, corona–obliquo e corona–pneumatico. La terza distanza vale per ogni posa perché le due parti ruotano insieme. Gli angoli sono pose matematiche, anche oltre un eventuale fine corsa.
 
 La corona generica è un cilindro finito. L’obliquo diritto circolare o ovale a sezione costante usa un prisma inscritto a 24 lati con un margine sottratto al limite inferiore. Per gli altri obliqui, il limite inferiore combina raggio massimo delle sezioni, deviazione della curva dalla corda e distanza con segno sulla corda. Il limite superiore usa centri e punti delle sezioni realizzate nel modello. La pianta mostra l’inviluppo convesso proiettato dei punti disegnati.
 
@@ -68,11 +68,11 @@ La scansione da −70° a +70° restituisce separatamente le pose campionate e l
 
 In **Forcella e cockpit → Forcella → Tipo e sospensione → Analizza tutta la corsa**, Studio parte dalla compressione salvata. Il cursore, la riproduzione con pausa e i pulsanti dei campioni critici spostano la posa di studio, con inquadratura fissa. Il progetto conserva la compressione impostata. In **Precisione del calcolo** si può scegliere l’angolo di sterzo, che resta fisso durante tutta la corsa. La vista laterale proietta gli ingombri, mentre le distanze usano il modello 3D.
 
-Il motore trasla l’asse anteriore, il pneumatico e i foderi lungo il cannotto. La corona ruota con la forcella e resta alla stessa quota lungo il cannotto durante la compressione. L’obliquo resta solidale al telaio. La griglia include estensione, fine corsa e compressione salvata. Per ciascun intervallo di lunghezza (d), se (a) e (b) sono i limiti inferiori dei due campioni, il limite inferiore è `max(a − d, b − d, (a + b − d)/2)`. La distanza con segno dallo pneumatico è 1-Lipschitz rispetto alla traslazione. Il limite superiore è la minima distanza testimoniata nei campioni. Anche con i due estremi separati, una posa intermedia può avere sovrapposizione. [Prove](../../tests/test_steering.py) · [Flusso documentato in BikeCAD](https://www.bikecad.ca/comment/2794)
+Il motore trasla l’asse anteriore, il pneumatico e i foderi lungo il cannotto. La corona ruota con la forcella e resta alla stessa quota lungo il cannotto durante la compressione. L’obliquo resta solidale al telaio. La griglia include estensione, fine corsa e compressione salvata. Per ciascun intervallo di lunghezza (d), se (a) e (b) sono i limiti inferiori dei due campioni, il limite inferiore è `max(a − d, b − d, (a + b − d)/2)`. La distanza con segno dallo pneumatico è 1-Lipschitz rispetto alla traslazione. Il limite superiore è la minima distanza testimoniata nei campioni. Anche con i due estremi separati, una posa intermedia può avere sovrapposizione. [Prove](../../tests/test_steering.py)
 
 Usa `bikecraft fork-travel progetto.json --steering-angle-deg 32 --max-step-mm 5 --tolerance-mm 1` oppure `project_fork_travel(document, steering_angle_deg=32, max_step_mm=5, tolerance_mm=1)` in MCP. L’angolo accetta da −110° a 110° e parte da 0°. Il passo accetta 2,5–25 mm e la tolleranza spaziale richiesta 0,2–5 mm. Il risultato include campioni, intervalli, testimoni e indici delle pose peggiori osservate. Ridurre il passo può stringere i limiti di traslazione. La risoluzione spaziale e l’inviluppo del tubo possono comunque lasciare un esito indeterminato.
 
-Le coppie analizzate sono gomma–obliquo e gomma–corona. I limiti valgono per la corsa all’angolo scelto. Gli ingombri dei parafanghi e delle altre parti e il confronto diretto con Pro restano da verificare. Lo studio congiunto descritto sotto è disponibile in Studio, CLI e MCP.
+Le coppie analizzate sono gomma–obliquo e gomma–corona. I limiti valgono per la corsa all’angolo scelto. Gli ingombri dei parafanghi e delle altre parti restano da verificare. Lo studio congiunto descritto sotto è disponibile in Studio, CLI e MCP.
 
 ## Sterzo e compressione congiunti
 

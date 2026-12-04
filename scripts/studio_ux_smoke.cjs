@@ -1440,13 +1440,13 @@ async function exerciseBcadImport(page) {
   assert.equal(await format.evaluate(el => el === document.activeElement), true);
   await format.selectOption('bcad');
   assert.equal(await dialog.getByLabel('Preset di mappatura JSON').isVisible(), false);
-  await dialog.getByLabel('File BCAD').setInputFiles({
+  await dialog.getByLabel('File .bcad').setInputFiles({
     name:'invalid.bcad', mimeType:'application/xml', buffer:Buffer.from('<properties>'),
   });
   await verify.press('Enter');
   await dialog.getByRole('alert').getByText(/XML non valido/).waitFor();
   const fixture = path.join(__dirname, '../tests/fixtures/core_contract/v1/bcad_geometry.bcad');
-  await dialog.getByLabel('File BCAD').setInputFiles(fixture);
+  await dialog.getByLabel('File .bcad').setInputFiles(fixture);
   await verify.press('Enter');
   const title = dialog.getByRole('heading',{name:'Anteprima importazione'});
   await title.waitFor();
@@ -1506,7 +1506,7 @@ async function exerciseImportEnglish(page) {
   const dialog = page.locator('#csv-dialog');
   await dialog.getByLabel('Format', {exact:true}).selectOption('bcad');
   const verify = dialog.getByRole('button', {name:'Check import'});
-  const file = dialog.getByLabel('BCAD file');
+  const file = dialog.getByLabel('.bcad file');
   await file.setInputFiles({name:'invalid.bcad', mimeType:'application/xml', buffer:Buffer.from('<properties>')});
   await verify.press('Enter');
   const alert = dialog.getByRole('alert');

@@ -1,8 +1,6 @@
 # Libreria riutilizzabile e catalogo componenti
 
-Questo incremento di BC-006 permette di salvare, riutilizzare e scambiare parametri di parti generiche. Le forme rimangono **modelli di ingombro**: un preset e il relativo catalogo non certificano tolleranze, compatibilità, forma commerciale o prestazioni. L'issue #6 resta aperta per le famiglie non modellate, asset vendor autorizzati montati nell'assieme e preset commerciali verificati. Nessuna nuova equivalenza numerica BikeCAD è dimostrata.
-
-La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive il salvataggio e il riuso di componenti personalizzati nelle librerie. È un riferimento per il flusso, non un confronto diretto dei formati o dei risultati.
+Questo incremento di BC-006 permette di salvare, riutilizzare e scambiare parametri di parti generiche. Le forme rimangono **modelli di ingombro**: un preset e il relativo catalogo non certificano tolleranze, compatibilità, forma commerciale o prestazioni. L'issue #6 resta aperta per le famiglie non modellate, asset vendor autorizzati montati nell'assieme e preset commerciali verificati.
 
 ## Parti e montaggio
 
@@ -87,7 +85,7 @@ La verifica `asset-verify` in CLI legge un file locale scelto dall'utente; MCP `
 
 `catalog-manifest` calcola il digest canonico del catalogo e riporta gli hash delle fonti dichiarati; `export-db` produce SQLite da uno snapshot con inserimenti deterministici e manifest incorporato. `catalog-source-verify` confronta bytes forniti con un hash già registrato; MCP `catalog_source_verify` riceve bytes base64. Nessuno dei due controlla automaticamente le pagine online o i diritti.
 
-I test catalogo e asset eseguiti durante lo sviluppo hanno passato 45 casi, inclusi hash alterati, unità ambigue e datum non validi. Una prova separata ha creato un cilindro generico in SolidCraft headless, esportato e riaperto lo STEP e confrontato il volume analitico: è una fixture originale, non un modello vendor. Le verifiche sono nei [test catalogo e asset](../../tests/test_catalog_assets.py) e nei [test della libreria](../../tests/test_component_library.py); i risultati finali e i limiti delle verifiche sono nel [rapporto di parità](bikecad-parity-report.md#incremento-bc-006--libreria-di-parti-e-qualità-del-catalogo).
+I test catalogo e asset eseguiti durante lo sviluppo hanno passato 45 casi, inclusi hash alterati, unità ambigue e datum non validi. Una prova separata ha creato un cilindro generico in SolidCraft headless, esportato e riaperto lo STEP e confrontato il volume analitico: è una fixture originale, non un modello vendor. Le verifiche sono nei [test catalogo e asset](../../tests/test_catalog_assets.py) e nei [test della libreria](../../tests/test_component_library.py).
 
 ## Esempio CLI
 

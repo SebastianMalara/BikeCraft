@@ -1,4 +1,4 @@
-"""Shared native entry point for importing bikegeocalc exports and share URLs."""
+"""Shared native entry point for importing geometry calculator exports and share URLs."""
 from . import native_runtime
 
 MAX_BYTES = 64_000

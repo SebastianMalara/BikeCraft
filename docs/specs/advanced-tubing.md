@@ -1,18 +1,8 @@
 # Tubazioni avanzate: contratto e verifiche
 
-BC-003 / issue #3 è **parziale e aperta**. Il presente documento descrive il modello di studio e le prove disponibili; non dichiara la parità completa con BikeCAD. La matrice completa e lo stato di parità restano nel [rapporto BikeCAD](bikecad-parity-report.md) e nella [copertura](bikecad-coverage.md).
+BC-003 / issue #3 è **parziale e aperta**. Il presente documento descrive il modello di studio e le prove disponibili.
 
 Il percorso standard senza override taglia i profili di spessore dei tubi di catalogo senza scalarli e genera i tubi superiore e obliquo circolari; piantone e foderi usano geometrie di studio limitate. I profili di catalogo non attribuiscono automaticamente tubi Columbus a un telaio Nordest. [Catalogo](../../src/bikecraft/catalog.py) · [Compiler](../../src/bikecraft/solidcraft.py)
-
-## Confronto con le fonti
-
-- La guida BikeCAD descrive sezioni ellittiche con altezza e larghezza indipendenti alle due estremità, anche nel triangolo principale. La larghezza influisce sul profilo di sgolatura; la sola vista laterale non ne prova la forma. [Tubi ovalizzati](https://bikecad.ca/ovalized)
-- La guida distingue la curva definita dalla posizione e dalla deflessione dell'intersezione teorica, con un raggio, dal metodo che usa lunghezza diritta, angolo e raggio in successione. Cambiare il raggio non sposta il vertice teorico nel primo metodo; nel secondo sposta le pieghe successive. Una conversione va verificata, non presunta. [Curve](https://bikecad.ca/curved_tubes) · [Metodo alternativo](https://bikecad.ca/curved_tubes_new_method)
-- Il controllo delle curve BikeCAD evidenzia un raggio che non entra nelle lunghezze disponibili. Per BikeCraft occorre inoltre distinguere il controllo locale da intersezioni di tratti distanti. [Curve problematiche](https://bikecad.ca/problem_curves)
-- BikeCAD documenta profili sterzo costanti, variabili, aero e conici, e una libreria le cui scelte non impostano automaticamente la lunghezza totale. [Profili sterzo](https://www.bikecad.ca/headtube_profiles)
-- I tubi rettangolari compaiono nelle note della versione 24. La pagina specifica collegata dalla guida non era accessibile durante questa verifica; non si deducono dettagli dei controlli o dell'interpolazione dal solo titolo. [Note v24](https://www.bikecad.ca/version_24) · [Guida](https://www.bikecad.ca/user_guide)
-
-Le fonti indicano operazioni da confrontare, non una prova di equivalenza con ogni versione BikeCAD. L'audit dal vivo disponibile riguarda la 20.1; le aggiunte fino alla 24.5 restano documentali.
 
 ## Modello di studio e limiti
 
@@ -203,7 +193,7 @@ In Studio il risultato è visibile sotto **Profili e curve** e il limite di pare
 
 In Studio apri **Tubi e costruzione → Piantone → Manicotti del piantone** e scegli superiore o inferiore. Imposta lunghezza e parete. In **Posizione e gioco** puoi spostare il manicotto lungo l’asse del tratto diritto e impostare un gioco radiale. Per il superiore la distanza parte dalla sommità del piantone. Per l’inferiore parte dal centro del movimento centrale. Il disegno laterale mostra gli ingombri e il riepilogo riporta diametri e margine rispetto al disco esterno della gomma in proiezione laterale. Il valore usa la ruota montata quando presente.
 
-Ogni manicotto deve rientrare nel proprio tratto diritto di un piantone tondo. Su un tubo diritto le estensioni dei due manicotti possono toccarsi senza sovrapporsi. Il foro segue i diametri risolti del piantone, inclusi il verso e il taglio del grezzo rastremato. I limiti sono 5–300 mm di lunghezza, 0,2–10 mm di parete radiale, 0–300 mm dal riferimento e 0–5 mm di gioco. Il CAD esporta corpi cavi separati con estremità piane e verifica volume e ingombro. Restano da verificare le interferenze tra corpi e con le giunzioni, le sagomature delle estremità, le asole, le saldature e la resistenza. [Manicotti in BikeCAD 20.7](https://bikecad.ca/st_sleeve)
+Ogni manicotto deve rientrare nel proprio tratto diritto di un piantone tondo. Su un tubo diritto le estensioni dei due manicotti possono toccarsi senza sovrapporsi. Il foro segue i diametri risolti del piantone, inclusi il verso e il taglio del grezzo rastremato. I limiti sono 5–300 mm di lunghezza, 0,2–10 mm di parete radiale, 0–300 mm dal riferimento e 0–5 mm di gioco. Il CAD esporta corpi cavi separati con estremità piane e verifica volume e ingombro. Restano da verificare le interferenze tra corpi e con le giunzioni, le sagomature delle estremità, le asole, le saldature e la resistenza.
 
 In MCP passa a `project_geometry` il progetto con `changes.seat_sleeve` per il superiore o `changes.seat_sleeve_lower` per l’inferiore. In CLI usa `bikecraft geometry progetto.json --changes '{"seat_sleeve_lower":{"length_mm":50,"wall_mm":1.2,"setback_mm":15,"radial_gap_mm":0.2}}'`. Distanza dal riferimento e gioco radiale hanno valore iniziale zero. Imposta il singolo manicotto a `null` per rimuoverlo. Le proprietà risolte sono disponibili in `frame.solve` e `assembly.solve`. [Test dei riferimenti e del foro rastremato](../../tests/test_seat_sleeve.py)
 
@@ -261,7 +251,6 @@ non certifica la parete minima fra le stazioni, i raccordi curvi o ovali, la
 parete normale alla superficie, l'assenza generale di auto-intersezioni o la
 resistenza. Se il taglio non è verificabile il controllo fallisce, senza
 sostituire un risultato stimato.
-
 
 Per campionare più sezioni dello stesso tubo, usare `bikecraft tube-interior-check
 CARTELLA --tube top_tube --fractions 0.25 0.75` oppure il tool MCP

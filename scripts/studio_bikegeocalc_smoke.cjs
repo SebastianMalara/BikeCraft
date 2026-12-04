@@ -14,9 +14,9 @@ const url = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/'
 const edition = process.env.BIKECRAFT_EDITION || 'selfhost';
 const artifacts = process.env.BIKECRAFT_SMOKE_ARTIFACTS;
 const titles = {
-  it: 'Importa da bikegeocalc', en: 'Import from bikegeocalc',
-  de: 'Aus bikegeocalc importieren', es: 'Importar desde bikegeocalc',
-  fr: 'Importer depuis bikegeocalc', 'pt-PT': 'Importar do bikegeocalc',
+  it: 'Importa geometria', en: 'Import geometry',
+  de: 'Geometrie importieren', es: 'Importar geometría',
+  fr: 'Importer la géométrie', 'pt-PT': 'Importar geometria',
 };
 const ready = page => page.waitForFunction(() => !document.querySelector('#save').disabled && !!window.importPreview);
 const current = page => page.evaluate(() => window.importPreview.document);
@@ -101,7 +101,7 @@ async function exercise(page, label) {
   await shot('03-invalid-file-selected');
   await verify.press('Enter');
   await error.waitFor();
-  assert.match(await error.innerText(), /valid bikegeocalc JSON export/);
+  assert.match(await error.innerText(), /valid geometry JSON export/);
   assert.deepEqual(await current(page), old);
   assert.equal(await page.locator('#accept-bikegeocalc').isVisible(), false);
   await shot('04-invalid-file');

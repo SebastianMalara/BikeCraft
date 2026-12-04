@@ -14,7 +14,7 @@ bikecraft morph prima.json dopo.json --frames 12 --width-px 640 --delay-ms 120 -
 
 `--alignment` accetta `bb`, `rear_wheel` o `center`. `--no-repeat` esporta un’animazione con fine. MCP `morph_gif` accetta i due documenti e le stesse impostazioni e restituisce il GIF in Base64, le revisioni, le dimensioni e le quote campionate. Il motore nativo espone `studio.morph` per le sagome intermedie e `studio.morph_gif` per il file animato.
 
-Il morph copre la vista laterale di due configurazioni compatibili. Restano animazione del ciclista e confronto diretto con BikeCAD Pro. [Test BikeCraft](../../tests/test_morph_animation.py) · [Morph in BikeCAD](https://www.bikecad.ca/morphing) · [GIF animati in BikeCAD](https://www.bikecad.ca/animated_gif)
+Il morph copre la vista laterale di due configurazioni compatibili. L’animazione del ciclista resta da implementare. [Test BikeCraft](../../tests/test_morph_animation.py)
 
 ## GIF dello sterzo
 
@@ -36,4 +36,4 @@ bikecraft rider-gif progetto.json --phase-deg 90 --frames 36 --width-px 640 --de
 
 Con `--configuration` si può usare un file di misure del manichino e con `--no-repeat` riprodurre un solo giro. In MCP, `rider_gif` restituisce il GIF in Base64, la revisione della bici, la configurazione effettiva, la camera e i campioni con fase e posizioni degli assi dei pedali. Il motore espone `studio.rider_animation` e `studio.rider_gif`.
 
-L’intervallo accetta da 20 a 5.000 ms in multipli di 10. La larghezza accetta da 160 a 1.200 px e il numero di fotogrammi da 2 a 48, entro il limite complessivo del codificatore. Il GIF è una sequenza di studio. Nella guida di BikeCAD Pro sono documentati anche più giri, busto in movimento e traslazione della bici. [Guida GIF di BikeCAD](https://www.bikecad.ca/animated_gif)
+L’intervallo accetta da 20 a 5.000 ms in multipli di 10. La larghezza accetta da 160 a 1.200 px e il numero di fotogrammi da 2 a 48, entro il limite complessivo del codificatore. Il GIF è una sequenza di studio.

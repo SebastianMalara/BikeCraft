@@ -130,8 +130,7 @@ P88 è parziale. Sono disponibili archivio locale, condivisione privata
 cifrata, permessi di lettura revocabili per copia e un archivio pubblico
 facoltativo. Studio può cercare e aprire copie dal relay scelto all’avvio.
 Restano gli account individuali e i ruoli di pubblicazione per più
-proprietari. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md)
-rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+proprietari.
 
 ### Apertura da Studio
 

@@ -1,4 +1,4 @@
-"""Read BikeCAD Java properties files as data and reconstruct supported frame controls."""
+"""Read .bcad Java properties files as data and reconstruct supported frame controls."""
 import hashlib
 import math
 import re
@@ -104,7 +104,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     elif 'Seat tube length' in properties:
         warnings.append('La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.')
     if 'Seat angle' in properties:
-        warnings.append('L’angolo del piantone resta quello del preset. Il file BikeCAD può riferirlo al reggisella anziché alla corda.')
+        warnings.append('L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.')
 
     for side in ('front', 'rear'):
         key = f'Wheel diameter {side}'

@@ -12,6 +12,4 @@ Il risultato riporta separatamente le distanze minime firmate dallo pneumatico p
 
 In Studio, aprire **Tubi e costruzione → Attacchi e accessori → Configura portapacchi**. La selezione dal disegno apre lo stesso editor. In CLI, usare `bikecraft rack progetto.json --changes '{"deck_height_mm":380}'`. In MCP, `assembly_rack` accetta `document` e `changes`. Un oggetto aggiorna le quote, `null` rimuove il portapacchi. Il rapporto risolto include riferimenti, ancoraggi, sito nominale, intervalli e cinque solidi di studio esportabili in STEP.
 
-[Prove geometriche e CAD](../../tests/test_rack.py) · [Prove MCP](../../tests/test_mcp.py) · [Riferimento BikeCAD sui punti di montaggio](https://www.bikecad.ca/node/125566)
-
-Il riferimento pubblico BikeCAD descrive la stazione sul fodero, l’offset perpendicolare e l’occhiello inferiore. La famiglia P32 resta parziale e il registro dei confronti diretti resta a **1/90**. [Registro](bikecad-parity-ledger-v1.md)
+[Prove geometriche e CAD](../../tests/test_rack.py) · [Prove MCP](../../tests/test_mcp.py)

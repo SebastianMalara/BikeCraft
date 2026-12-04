@@ -33,4 +33,4 @@ bikecraft draw progetto-quotato.json --view side > tavola.svg
 ]
 ```
 
-`document.compare` indica il cambiamento delle annotazioni come modifica di presentazione. La funzione copre la vista laterale, con quote e note in mm e gradi. Restano da fare quote nelle altre viste, posizionamento automatico per evitare sovrapposizioni, cartigli, scala fisica del foglio ed export PDF delle tavole. [Prove geometriche](../../tests/test_drawing_annotations.py) · [Documentazione BikeCAD sulle quote utente](https://www.bikecad.ca/user_dimensions)
+`document.compare` indica il cambiamento delle annotazioni come modifica di presentazione. La funzione copre la vista laterale, con quote e note in mm e gradi. Restano da fare quote nelle altre viste, posizionamento automatico per evitare sovrapposizioni, cartigli, scala fisica del foglio ed export PDF delle tavole. [Prove geometriche](../../tests/test_drawing_annotations.py)

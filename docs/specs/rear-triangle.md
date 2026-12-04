@@ -1,6 +1,6 @@
 # Carro posteriore: riferimenti e verifiche
 
-BC-008 / issue #8 è aperta. Questo documento descrive l’incremento in corso e le sue fonti; non dichiara la chiusura dell’issue né equivalenza numerica con BikeCAD. Le prove circoscritte CAD, MCP e Studio descritte sotto sono passate; la suite complessiva è stata verificata con le esecuzioni distinte riportate nel rapporto di parità. L'audit dal vivo riguarda la 20.1; le funzioni documentate nelle versioni successive non sono state riprovate nell'app.
+This specification documents the generic rear triangle and its CAD, MCP and Studio checks.
 
 Il telaio usa BB all'origine, X avanti, Y a sinistra e Z in alto; il lato trasmissione è Y negativo. Il percorso legacy usa `rear_old` anche come distanza tra gli estremi dei foderi e mantiene il cilindro di ingombro dello yoke. Il nuovo carro opzionale distingue i piani di riferimento dei due forcellini dall’OLD e modella quattro foderi circolari e due piastre generiche; non attribuisce un pezzo a catalogo né certifica uno standard. [Geometria](../../src/bikecraft/geometry.py) · [Compiler](../../src/bikecraft/solidcraft.py)
 
@@ -8,17 +8,15 @@ La nuova operazione `project.rear_triangle` abilita o configura il carro opziona
 
 ## Riferimenti distinti
 
-- **OLD** è la quota tra le battute del mozzo; **DS** indica qui la distanza fra le superfici interne dei forcellini adottate come riferimento telaio. I riferimenti per l'attacco dei foderi alti e bassi devono dichiarare separatamente i propri offset e lati. La guida BikeCAD riporta per i suoi preset QR/track DS uguale a OLD, e per i preset perno passante 142/148/157 mm DS minore di 7 mm; quest'ultima relazione descrive quei preset, non una legge universale. [Dropout spacing](https://www.bikecad.ca/dropout_spacing_new)
+- **OLD** è la quota tra le battute del mozzo; **DS** indica qui la distanza fra le superfici interne dei forcellini adottate come riferimento telaio. I riferimenti per l'attacco dei foderi alti e bassi devono dichiarare separatamente i propri offset e lati.
 - Una distanza sconosciuta o un'interfaccia non verificata deve restare tale; non dedurre automaticamente DS, filetti o standard dal solo OLD. L'apertura di un vecchio progetto conserva il percorso precedente; attivando il carro generico, i piani iniziali a ±OLD/2 sono ipotesi modificabili, non misure né regole universali.
 - Un forcellino generico parametrico può rappresentare ingombro, foro e datum noti, con una qualità dichiarata. Geometria generica e dimensioni di studio non certificano un montaggio reale. Disegni pubblici non sono automaticamente ridistribuibili: il [disegno Paragon DR0044](https://paragonmachineworks.com/files/public-docs/DR0044.PDF) vieta la riproduzione senza permesso scritto.
 
 ## Yoke e regolazione
 
-La guida BikeCAD definisce F come distanza tra centro BB e fronte **non lavorato** dello yoke; X e Z collocano gli attacchi dei foderi rispetto a quel fronte. Per alcuni pezzi premachinati descrive invece F=0: non trattare F come generico gioco dal movimento. Il nuovo carro di questa tranche non modella ancora uno yoke mono o bilaterale; la scelta descritta rimane aperta. [Yokes](https://www.bikecad.ca/yokes) · [F e pezzi premachinati](https://bikecad.ca/yoke_f_dim) · [Un lato o due](https://www.bikecad.ca/yokes_single_sided)
+This rear-triangle model leaves single-sided and double-sided yokes outside its scope.
 
-Nella guida BikeCAD la regolazione di un forcellino track o scorrevole ha due comportamenti: senza blocco del telaio può mantenere la distanza BB–asse e spostare il forcellino; con telaio bloccato mantiene fissi i foderi e sposta asse e ruota. Nel modello BikeCraft, aumentando la posizione slider si muove il carrier verso +X se la lunghezza carro resta pilotante; con telaio bloccato il carrier resta fermo e asse, ruota e cassetta si spostano verso −X. Un blocco esplicito della quota carro impedisce quella variazione. La lunghezza di catena o cinghia non è implicita in questo movimento. [Track e sliding](https://www.bikecad.ca/track_and_sliding_dropouts)
-
-Un dimple della guida BikeCAD ha lato, posizione, larghezza o diametro e profondità; la misura longitudinale usa riferimenti diversi secondo la superficie interna o esterna. Non equivale a una sagoma produttiva o a parete residua verificata. [Cutout e dimples](https://www.bikecad.ca/chainstay_dimples)
+Nel modello BikeCraft, aumentando la posizione slider si muove il carrier verso +X se la lunghezza carro resta pilotante; con telaio bloccato il carrier resta fermo e asse, ruota e cassetta si spostano verso −X. Un blocco esplicito della quota carro impedisce quella variazione. La lunghezza di catena o cinghia non è implicita in questo movimento.
 
 ## Controllo continuo del singolo fodero
 
@@ -36,13 +34,13 @@ Il numero finito di stazioni cerca soltanto testimoni positivi: nessun punto tro
 
 In Studio apri **Tubi e costruzione → Configura carro → Ponticelli del carro** e attiva il ponticello dei foderi bassi, alti o entrambi. Scegli se misurare lungo il fodero sinistro o dall’asse posteriore, quindi indica distanza, diametro e parete. In **Curvatura e asimmetria** puoi impostare una freccia e spostare l’attacco lato trasmissione. Entrambe le viste del telaio mostrano il risultato. Selezionando il ponticello puoi leggere lunghezza sviluppata, distanza asse–centro nella vista laterale e, con ruota montata, l’intervallo di luce dell’ingombro rispetto allo pneumatico.
 
-Apri **Sezione tonda** e attiva **Usa sezione ovale** per impostare il secondo diametro. Sul ponticello curvo il primo diametro è radiale e il secondo è normale al piano dell’arco. Sul ponticello diritto il primo asse segue la direzione dal riferimento dei forcellini al centro del ponticello, proiettata sulla sezione. Il foro interno sottrae la parete da ciascun semiasse. La parete è quindi una quota sui due assi. Il calcolo della luce usa i raggi del cerchio inscritto e di quello circoscritto alla sezione, quindi può dare un intervallo più ampio rispetto alla sezione tonda. [D1 e D2 in BikeCAD](https://bikecad.ca/bridges)
+Apri **Sezione tonda** e attiva **Usa sezione ovale** per impostare il secondo diametro. Sul ponticello curvo il primo diametro è radiale e il secondo è normale al piano dell’arco. Sul ponticello diritto il primo asse segue la direzione dal riferimento dei forcellini al centro del ponticello, proiettata sulla sezione. Il foro interno sottrae la parete da ciascun semiasse. La parete è quindi una quota sui due assi. Il calcolo della luce usa i raggi del cerchio inscritto e di quello circoscritto alla sezione, quindi può dare un intervallo più ampio rispetto alla sezione tonda.
 
-La misura lungo il fodero parte dall’estremità al forcellino. Il lato trasmissione usa lo stesso sviluppo più l’eventuale correzione. La misura dall’asse usa il centro del ponticello nel piano XZ. Il calcolo cerca, partendo dai forcellini, il primo attraversamento della quota sul tratto di foderi utilizzabile. Su geometrie ripiegate o in un punto di tangenza isolato può essere necessario scegliere direttamente lo sviluppo. Gli attacchi sono risolti sui segmenti e sugli archi effettivi. Zero dà un tubo diritto. La freccia curva misura lo scostamento a metà corda. Una freccia positiva allontana il centro dal carrier. [Ponticelli in BikeCAD](https://bikecad.ca/bridges) · [Ponticelli curvi](https://www.bikecad.ca/curved_bridge)
+La misura lungo il fodero parte dall’estremità al forcellino. Il lato trasmissione usa lo stesso sviluppo più l’eventuale correzione. La misura dall’asse usa il centro del ponticello nel piano XZ. Il calcolo cerca, partendo dai forcellini, il primo attraversamento della quota sul tratto di foderi utilizzabile. Su geometrie ripiegate o in un punto di tangenza isolato può essere necessario scegliere direttamente lo sviluppo. Gli attacchi sono risolti sui segmenti e sugli archi effettivi. Zero dà un tubo diritto. La freccia curva misura lo scostamento a metà corda. Una freccia positiva allontana il centro dal carrier.
 
-Con lo slider e il telaio libero la quota dall’asse resta pilotante. Con il telaio bloccato il ponticello resta solidale ai foderi, mentre cambia la distanza dal vero asse. Lo sblocco riprende la quota impostata. Se lo sblocco segnala che la quota è irraggiungibile, riporta lo slider verso la posizione di partenza. [Slider in BikeCAD](https://www.bikecad.ca/track_and_sliding_dropouts)
+Con lo slider e il telaio libero la quota dall’asse resta pilotante. Con il telaio bloccato il ponticello resta solidale ai foderi, mentre cambia la distanza dal vero asse. Lo sblocco riprende la quota impostata. Se lo sblocco segnala che la quota è irraggiungibile, riporta lo slider verso la posizione di partenza.
 
-Apri **Foro del ponticello** e attiva **Aggiungi foro passante** per forare entrambe le pareti. Il foro parte a metà sviluppo del ponticello, con asse perpendicolare al piano dell’arco. Sul ponticello diritto usa il secondo asse della sezione. **Asse–faccia foro** misura in laterale fino al centro dell’apertura esterna sul verso positivo del secondo asse locale. Le viste mostrano il centro e l’asse del foro. Il diametro resta sotto la larghezza interna del tubo in direzione radiale. [Riferimento al foro in BikeCAD](https://bikecad.ca/bridges)
+Apri **Foro del ponticello** e attiva **Aggiungi foro passante** per forare entrambe le pareti. Il foro parte a metà sviluppo del ponticello, con asse perpendicolare al piano dell’arco. Sul ponticello diritto usa il secondo asse della sezione. **Asse–faccia foro** misura in laterale fino al centro dell’apertura esterna sul verso positivo del secondo asse locale. Le viste mostrano il centro e l’asse del foro. Il diametro resta sotto la larghezza interna del tubo in direzione radiale.
 
 Dentro **Foro passante**, apri **Sede per il dado** e scegli faccia, diametro e profondità. Il diametro della sede deve superare quello del foro. La profondità si misura dalla superficie esterna del grezzo lungo l’asse del foro. Il fondo deve formare un anello piano interamente nella parete. Se diametro, profilo e spessore non lo consentono, Studio riapre i campi della sede per correggerli. La quota **Asse–faccia del foro** conserva il riferimento alla faccia positiva del grezzo. Il risultato riporta separatamente il centro del fondo e la distanza asse–fondo.
 
@@ -58,11 +56,11 @@ In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` co
 }
 ```
 
-Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica confronta il volume asportato, i diametri e gli assi cilindrici in nativo e STEP. Per la sede controlla anche il piano del fondo e i due bordi circolari. Le estremità del grezzo arrivano agli assi dei foderi. Si possono applicare le sgolature ai due capi anche sui [ponticelli curvi](miter-templates.md#sgolature-3d-dei-ponticelli-curvi), se il taglio continuo è verificabile entro un tratto diritto, un arco o [un raccordo fra i due](miter-templates.md#innesti-su-una-curva-del-fodero). Restano gli innesti che attraversano più di un raccordo, le filettature e la compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica confronta il volume asportato, i diametri e gli assi cilindrici in nativo e STEP. Per la sede controlla anche il piano del fondo e i due bordi circolari. Le estremità del grezzo arrivano agli assi dei foderi. Si possono applicare le sgolature ai due capi anche sui [ponticelli curvi](miter-templates.md#sgolature-3d-dei-ponticelli-curvi), se il taglio continuo è verificabile entro un tratto diritto, un arco o [un raccordo fra i due](miter-templates.md#innesti-su-una-curva-del-fodero). Restano gli innesti che attraversano più di un raccordo, le filettature e la compatibilità del freno.
 
 ## Standard e compatibilità
 
-La presenza del cambio e quella di una piastrina non sono sinonimi: BikeCAD distingue il cambio montato all'asse dalla presenza di un hanger. SRAM distingue la piastrina UDH dal montaggio Full Mount sulla specifica interfaccia del telaio attorno all'asse. Un foro generico non dimostra conformità UDH, T-Type o di un prodotto; occorrono dati applicabili, versione della specifica, geometria e verifiche pertinenti. I modelli senza tali dati devono riportare compatibilità `unknown` o `not_evaluated`. [BikeCAD: cambio](https://www.bikecad.ca/derailleur_mounting) · [SRAM: UDH e Full Mount](https://www.sram.com/en/learn/understanding-udh-and-full-mount) · [SRAM: frame fit](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf)
+La presenza del cambio e quella di una piastrina sono indipendenti. SRAM distingue la piastrina UDH dal montaggio Full Mount sulla specifica interfaccia del telaio attorno all'asse. Un foro generico non dimostra conformità UDH, T-Type o di un prodotto; occorrono dati applicabili, versione della specifica, geometria e verifiche pertinenti. I modelli senza tali dati devono riportare compatibilità `unknown` o `not_evaluated`. [SRAM: UDH e Full Mount](https://www.sram.com/en/learn/understanding-udh-and-full-mount) · [SRAM: frame fit](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf)
 
 ## Distanze di studio
 
@@ -83,7 +81,7 @@ Le corone e i pignoni con diametro esterno dichiarato aggiungono una verifica ci
 
 I [due test CAD dedicati](../../tests/test_rear_triangle_cad.py) comprendono il confronto di sei corpi di carro e otto controlli degli assi delle aperture e sedi, la riapertura dei file nativi e STEP, una revisione di curve/slider con ID produttori conservati, il passaggio da asola a foro fisso con sostituzione esplicita e il ritorno al legacy. Il controllo negativo rifiuta un asse spostato e una sede mancante. I [due test CLI/MCP](../../tests/test_rear_triangle_channels.py) coprono scoperta via stdio, editing di un assieme con `project_geometry`, blocco, slider e recupero da errore. Queste sono prove sul modello generico, non misure di parti reali.
 
-Il confronto interno browser passa 110 casi WASM e 58 anteprime; lo zoom browser reale al 200% è stato verificato sul flusso del carro. Il confronto fra implementazioni BikeCraft non prova equivalenza con Pro. La suite complessiva è stata completata con esecuzioni separate; [risultati e limiti](bikecad-parity-report.md#incremento-bc-008--carro-generico-e-verifiche-di-studio).
+Il confronto interno browser passa 110 casi WASM e 58 anteprime; lo zoom browser reale al 200% è stato verificato sul flusso del carro.
 
 ### Assieme di studio riproducibile
 
@@ -180,7 +178,7 @@ both trims of each catalogue stay (stock origin at the dropout end). The
 construction table offers `chain_stay_tip_cut_mm`, `chain_stay_far_cut_mm`,
 `seat_stay_tip_cut_mm` and `seat_stay_far_cut_mm`, empty for other stays.
 
-Verification: [catalogue and parity tests](../../tests/test_catalog_bent_stays.py),
+Verification: [catalogue and engine agreement tests](../../tests/test_catalog_bent_stays.py),
 Rust `catalog_stay::tests` and `tube_bend::rear_tests`, and
 `scripts/studio_catalog_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
 edition at 1366 × 768 and 390 × 844.
@@ -255,6 +253,6 @@ rest of the configuration.
 
 Verification: Rust `rear_triangle::tests` and `tube_bend::rear_tests`,
 [per-side tests](../../tests/test_asymmetric_stays.py) with Python, native and
-real OCP STEP, WASM parity cases `asymmetric-stays-*`, and
+real OCP STEP, WASM comparison cases `asymmetric-stays-*`, and
 `scripts/studio_asymmetric_stays_smoke.cjs` on each edition at 1366 × 768 and
 390 × 844.

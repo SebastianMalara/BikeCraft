@@ -1,13 +1,12 @@
 # Piano di copertura BikeCraft
 
-La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le consegne di prodotto e le relative prove. Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle ruote parametriche agli altri componenti e ai relativi attacchi. L’Albarda è la fixture del primo incremento. Le sezioni di pianificazione sotto registrano il piano iniziale; lo stato consegnato e verificato è nel [parity report](bikecad-parity-report.md).
+Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle ruote parametriche agli altri componenti e ai relativi attacchi. L’Albarda è la fixture del primo incremento. Le sezioni di pianificazione sotto registrano il piano iniziale.
 
 | Specifica | Decisione che prepara |
 | --- | --- |
-| [Copertura BikeCAD](bikecad-coverage.md) | Capacità da riprodurre, stato di BikeCraft, priorità e prove di accettazione. |
 | [Componenti parametrici](parametric-components.md) | Famiglie generabili, preset, parametri, attacchi e prima implementazione. |
 | [Libreria e catalogo componenti](component-library.md) | Preset riutilizzabili, provenienza, qualità e limiti della verifica asset. |
-| [Scheda di avanzamento](progress-scorecard.md) | Issue, capacità per canale e confronti Pro con denominatori espliciti. |
+| [Issue backlog](../planning/BACKLOG.md) | Feature scope and acceptance criteria. |
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
 | [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Core nativo, parità Python/Rust, confini e integrazioni successive. |
 | [Adapter nativi CLI, MCP e CAD](core-native-adapters.md) | Preparazione, verifica STEP e limiti del modello di studio. |
@@ -26,7 +25,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 
 BikeCraft sa già risolvere la geometria del telaio, rappresentare la gomma in 2D, ritagliare i tubi dal catalogo e compilare il telaio in una sessione SolidCraft isolata. `component_place` restituisce la trasformazione tra due datum; l’applicazione della trasformazione ai componenti di un assieme è il collegamento da costruire. Il catalogo attuale distingue dati pubblicati e disponibilità di geometria. [Studio](../../src/bikecraft/studio.py) · [Build](../../src/bikecraft/solidcraft.py) · [Datum](../INTERFACES.md) · [Catalogo](../CATALOGO.md)
 
-BikeCAD documenta quote di progetto alternative, componenti personalizzabili salvabili in libreria, viste ausiliarie ed export di uno script FreeCAD. BikeCraft adotta le capacità che sostengono un flusso di lavoro verificabile, con modello dati e interfaccia propri. [Guida BikeCAD](https://www.bikecad.ca/user_guide) · [Quote imposte e derivate](https://www.bikecad.ca/driving_vs_driven) · [Libreria](https://www.bikecad.ca/standard_parts_library) · [Export FreeCAD](https://www.bikecad.ca/freecad_export)
+Alternative driving dimensions, reusable components and auxiliary views support repeatable design and inspection workflows.
 
 ## Un modello per libreria, viste e assieme
 
@@ -36,7 +35,7 @@ BikeCAD documenta quote di progetto alternative, componenti personalizzabili sal
 4. **Posa.** Usa i datum esistenti e trasformazioni rigide, con X avanti, Y a sinistra e Z verso l’alto. Una posa riuscita dimostra l’allineamento dei riferimenti. La compatibilità richiede regole e dati separati, per esempio diametro, larghezza di battuta, sede e variante.
 5. **Rappresentazione.** SVG, eventuale mesh interattiva e solidi derivano dagli stessi parametri risolti e dalla stessa posa. La mesh serve alla vista; la build isolata SolidCraft produce i solidi e gli artefatti di scambio. La vista indica quando sta mostrando un ingombro e quando sta mostrando un solido verificato.
 
-Il contratto dell’assieme avrà una versione propria e conterrà o farà riferimento a una specifica telaio v1. Gli input v1 di CLI, Studio e MCP restano validi. I nomi definitivi di endpoint e classi si decidono nella prima PR. Il server Python e il backend SolidCraft restano integrati; Studio usa il Worker WASM per i calcoli locali dopo il bootstrap. La direzione approvata è [bikecraft-core in Rust, nativo e WebAssembly](bikecraft-core.md), con migrazione progressiva verificata; SolidCraft resta il backend CAD e Proa è escluso dal piano.
+Il contratto dell’assieme avrà una versione propria e conterrà o farà riferimento a una specifica telaio v1. Gli input v1 di CLI, Studio e MCP restano validi. I nomi definitivi di endpoint e classi si decidono nella prima PR. Il server Python e il backend SolidCraft restano integrati; Studio usa il Worker WASM per i calcoli locali dopo il bootstrap. La direzione approvata è [bikecraft-core in Rust, nativo e WebAssembly](bikecraft-core.md), con migrazione progressiva verificata; SolidCraft resta il backend CAD.
 
 **Regola sulle quote condivise.** Quando si aggiungono le ruote a un telaio v1, si possono inizializzare da BSD e altezza nominale del documento. In un assieme con ruote assegnate, le istanze governano quei valori nella geometria effettiva e il risolutore del telaio continua a governare le posizioni degli assi. Lo Studio mostra quale dato è modificabile e quale è derivato. Una larghezza sconosciuta non diventa una misura utile per un controllo laterale. Il datum posteriore è già esposto; quello anteriore va esposto dal punto già risolto, con base e assi espliciti.
 
@@ -54,7 +53,7 @@ I passi 1A, 1B e 2 suddividono la tranche A della specifica di copertura in cons
 
 ## Come misurare la copertura
 
-L’unità di avanzamento è un’operazione con input, risultato e prova, come «configura un rotore generico e ispeziona il suo piano rispetto alla pinza». Per ciascuna si registrano separatamente supporto dei parametri, vista 2D, posa, corpo 3D, export e verifica. Un’operazione può risultare utile solo per ingombri o ispezione. Le voci documentate da BikeCAD e gli ID del backlog danno tracciabilità, senza sommare come equivalenti operazioni di complessità diversa.
+L’unità di avanzamento è un’operazione con input, risultato e prova, come «configura un rotore generico e ispeziona il suo piano rispetto alla pinza». Per ciascuna si registrano separatamente supporto dei parametri, vista 2D, posa, corpo 3D, export e verifica. Un’operazione può risultare utile solo per ingombri o ispezione.
 
 Le fixture devono includere un progetto senza record vendor e un caso con variante documentata quando la famiglia lo consente. Verificano quote indipendenti dal CAD, errori su dati insufficienti, coerenza 2D/3D e regressione del telaio v1. I test di integrazione controllano solidi, riferimenti ed export sul backend disponibile. Il manifest lega artefatti, documento risolto e versioni usate; lo Studio distingue la revisione in modifica dall’ultima esportazione.
 

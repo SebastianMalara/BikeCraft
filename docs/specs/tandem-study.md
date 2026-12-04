@@ -37,7 +37,7 @@ la prova opzionale `BIKECRAFT_INTEGRATION=1 pytest tests/test_tandem_cad.py -k r
 costruisce e riapre nativo e STEP, verificando corpi, sezioni e volumi nominali.
 La fixture non dimostra giunzioni, compatibilità fisica o resistenza strutturale.
 
-P83 resta parziale. Il modello ha due postazioni, geometria schematica e catene a lunghezza teorica continua. Restano il documento CAD tandem completo, più di due postazioni, fasi e interferenze delle pedivelle, collegamenti e tensionamento reali e confronto diretto con Pro. [Guida tandem BikeCAD](https://www.bikecad.ca/tandems)
+P83 resta parziale. Il modello ha due postazioni, geometria schematica e catene a lunghezza teorica continua. Restano il documento CAD tandem completo, più di due postazioni, fasi e interferenze delle pedivelle, collegamenti e tensionamento reali.
 
 ### Studio CAD nominale
 

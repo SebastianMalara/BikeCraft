@@ -1,6 +1,6 @@
 """Direct OCP STEP export: real roundtrips, explicit refusals, bipartite matching, atomic output.
 
-None of these tests starts FreeCAD, SolidCraft or BikeCAD.  Document tests use
+None of these tests starts FreeCAD or SolidCraft.  Document tests use
 the local native core only to resolve the CAD plan, exactly like Studio.
 """
 import builtins

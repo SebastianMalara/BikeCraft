@@ -64,4 +64,4 @@ BikeCraft non calcola nulla di ciò che la specifica EPAC tratta: ha solo riferi
 3. **Perimetro.** Prima di qualsiasi soglia occorre fissare edizione e fascia (altezza sella, tipo), poiché l’emendamento 1 della ISO 4210-2 è una bozza in fase di inchiesta (stadio 40.00) e le modifiche proposte non sono state verificate.
 4. **Prove.** Con le clausole in mano, un controllo implementabile va confrontato con un caso risolto indipendentemente. Fino ad allora, nessun risultato BikeCraft è presentato come conforme o non conforme.
 
-Il criterio «Norme/licenze e campo di applicazione verificati» di #22 resta quindi **parziale**: perimetro e titoli sono documentati, le clausole no. Il confronto con BikeCAD Pro è nel [report di parità corrente](bikecad-parity-report.md). [Controlli UCI](uci-checks.md) · [Guida BikeCAD alla toe clearance ISO](https://bikecad.ca/iso_toe_clearance)
+Il criterio «Norme/licenze e campo di applicazione verificati» di #22 resta quindi **parziale**: perimetro e titoli sono documentati, le clausole no. [Controlli UCI](uci-checks.md)

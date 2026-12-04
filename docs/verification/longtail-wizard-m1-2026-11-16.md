@@ -52,16 +52,16 @@ finds no `/Users/`, `/Volumes/` or `/private/tmp` strings in compiled assets.
 | New active-project wizard smoke | Desktop/mobile/reflow passed, six languages, error recovery and JSON round-trip | `wizard-smoke.log` |
 | Real Chrome 200% zoom, isolated profile | Passed | `zoom-smoke.log` |
 | Packaged online wizard smoke | Desktop/mobile/reflow passed, creation and JSON round-trip | `online-wizard-smoke.log` |
-| Official online/Python host parity | 171 answers identical | `online-host-parity.log` |
-| Full native/WASM parity | 855 cases and 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
+| Online and Self-hosted comparison | 171 answers identical | `online-host-parity.log` |
+| Full native and WASM comparison | 855 cases and 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
 | Online bundle tests | 9 passed | `static-bundle-tests.log` |
 | Whitespace and forbidden parallel-thread files | Clean; tandem.rs, tandem.js and bakfiets.js unchanged | `git diff --check` and file-scoped diff |
 
 The new tests independently check deck corner coordinates, both brace endpoints,
 member uniqueness, material host declarations, one connected nominal component,
 all four front topologies, project normalization, rider promotion, invalid inputs,
-tampered declarations and Python/Rust type refusal. The parity suites add longtail
-creation/customization/refusal cases; host parity additionally covers all four
+tampered declarations and Python/Rust type refusal. The comparison suites add longtail
+creation/customization/refusal cases; host comparison additionally covers all four
 front topologies, rider promotion, draft resume and switching away from Longtail.
 
 Screenshots include:

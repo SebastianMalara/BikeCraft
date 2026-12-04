@@ -142,8 +142,7 @@ modello nominale, non una verifica di montaggio o compatibilità con un prodotto
 commerciale.
 
 P84 resta parziale. Restano interfacce di prodotto con staffe e forature
-specifiche, corpi reali o integrati nell’obliquo, verifiche di montaggio e
-confronto diretto con Pro. [Gearbox in BikeCAD](https://www.bikecad.ca/pinion) · [Motore e batteria in BikeCAD](https://www.bikecad.ca/shimano_steps) · [Motore integrato in BikeCAD](https://www.bikecad.ca/vinka)
+specifiche, corpi reali o integrati nell’obliquo, verifiche di montaggio.
 
 ### Involucro riutilizzabile
 

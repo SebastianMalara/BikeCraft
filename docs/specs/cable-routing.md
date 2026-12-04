@@ -69,7 +69,7 @@ SolidCraft e STEP includono i solidi di studio delle guide esterne e le aperture
 
 Via CLI, usare `bikecraft cables progetto.json --changes '{"guides":[{"id":"obliquo","channels":4}]}'`. Via MCP, `assembly_cables` accetta `document` e `changes`. Le proprietà `guides` e `routes` sostituiscono ciascuna la propria lista. Il valore `null` rimuove l’intera configurazione. Una guida referenziata da un percorso va prima sostituita o rimossa dal percorso.
 
-P33 è parziale nella matrice di copertura. Il registro dei confronti diretti con BikeCAD Pro rimane a **1/90**. [Prove](../../tests/test_cables.py) · [Documentazione BikeCAD](https://www.bikecad.ca/cable_guides) · [Riferimento dalle estremità](https://www.bikecad.ca/version_13) · [Registro](bikecad-parity-ledger-v1.md)
+[Routing geometry and CAD tests](../../tests/test_cables.py)
 
 ## Studio di sterzata campionata
 

@@ -44,7 +44,7 @@ bikecraft miter-cnc progetto.json chain_left_bb --end-joint chain_left_dropout -
 
 Il rapporto contiene due elementi in `programs` e la distanza tra le origini in `datum_span_mm`. Selezionare **Estremità visualizzata** per scaricare il programma corrispondente. In CLI usare `--format gcode` per il primo capo e `--format end-gcode` per il secondo. Ogni file termina con M2 e ha una pausa iniziale. Per un fodero curvo calcolare separatamente i due capi, con riferimenti locali.
 
-La simulazione delle sgolature lascia all’attrezzaggio reale offset, quota Z, mandrino, cambio utensile e riposizionamento. Restano i cicli di ingresso e uscita, gli altri dialetti macchina e le prove sul controller. Il confronto con BikeCAD Pro si basa sulla guida pubblica. [Guida CNC di BikeCAD](https://www.bikecad.ca/cnc)
+La simulazione delle sgolature lascia all’attrezzaggio reale offset, quota Z, mandrino, cambio utensile e riposizionamento. Restano i cicli di ingresso e uscita, gli altri dialetti macchina e le prove sul controller.
 
 ### Foratura degli attacchi
 

@@ -45,7 +45,7 @@ class CSVImportPreset(StrictModel):
     name: str = Field(min_length=1,max_length=120)
     delimiter: Literal[',',';','\t'] = ','
     decimal_mark: Literal['.',','] = '.'
-    # Required: BikeCAD's upper-tangent seat angle must not be silently read as this chord.
+    # Required: An upper-tangent seat angle must not be silently read as this chord.
     seat_angle_reference: Literal['bb_to_seat_top_chord']
     columns: dict[str,ColumnBinding]
     name_column: str | None = None

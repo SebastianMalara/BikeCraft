@@ -8,7 +8,7 @@ BikeCraft adotterà un nucleo di dominio `bikecraft-core` in Rust, compilabile p
 
 Il [crate Rust e il suo host nativo](core-rust-native.md) implementano le operazioni di dominio e si confrontano con il riferimento Python. Il [Worker WASM di Studio](core-wasm-studio.md) esegue calcoli e anteprime dopo il bootstrap; import CSV e orchestrazione CAD rimangono sul server Python; la geometria CAD è risolta dal core nativo. SolidCraft opera in un processo separato.
 
-La copertura funzionale di BikeCAD Pro rimane l’obiettivo di prodotto. Il porting non aumenta da solo quella copertura e non azzera le capacità già verificate. La migrazione procede per operazione o famiglia, mantenendo un percorso funzionante durante la transizione.
+La migrazione procede per operazione o famiglia, mantenendo un percorso funzionante durante la transizione.
 
 ## Confini del sistema obiettivo
 
@@ -51,7 +51,7 @@ CORE-01 definisce il riferimento attuale. CORE-02 è integrato con #41 e CORE-03
 
 CORE-03 e CORE-04 possono procedere in parallelo dopo che il relativo sottoinsieme del core nativo è verificato. Per ogni incremento si dichiara quali operazioni passano al core e quali restano nel percorso Python. Non mantenere indefinitamente due implementazioni autorevoli della stessa operazione.
 
-La preparazione del contratto accompagna la tappa 2 della [roadmap di copertura](bikecad-pro-roadmap.md); il passaggio predefinito al nuovo motore avviene soltanto dopo le prove di uscita. Le nuove famiglie della roadmap devono dichiarare come rispettano quel contratto e dove stanno i relativi algoritmi. Le issue di prodotto esistenti restano aperte finché non soddisfano i propri criteri.
+Switch the default engine only after the release checks pass. Each new operation must document its contract and where its algorithms run.
 
 ## Prestazioni, offline e UX
 

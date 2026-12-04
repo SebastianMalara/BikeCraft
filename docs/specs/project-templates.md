@@ -50,4 +50,4 @@ Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e
 
 ## Copertura
 
-P86 comprende ora anche il template della foto calibrata in Studio. Restano il confronto operativo con BikeCAD Pro e le prove fotografiche su una bici misurata. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
+The template can preserve a calibrated photo. Validation against a photograph of a measured bicycle remains open.

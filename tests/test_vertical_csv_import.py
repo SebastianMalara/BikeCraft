@@ -9,7 +9,7 @@ from bikecraft.presets import CSVImportPreset, import_with_preset
 ROOT = Path('examples/import-presets')
 
 
-def test_real_bikecad_numeric_export_imports_with_provenance():
+def test_real_vertical_numeric_export_imports_with_provenance():
     csv_text = (ROOT / 'bikecad-pro-20.1-it-numeric.csv').read_text()
     preset = CSVImportPreset.model_validate_json((ROOT / 'bikecad-pro-20.1-it.json').read_text())
     result = import_with_preset(csv_text, preset)

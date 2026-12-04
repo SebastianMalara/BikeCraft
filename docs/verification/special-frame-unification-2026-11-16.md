@@ -12,8 +12,8 @@ directories with `lsof`.
 
 | Merge | Parents | Resolution |
 | --- | --- | --- |
-| `e559ebf` — Tandem | `876ea2b`, `3fd36ca` | Conflicts in `project_wizard.py` and `static_demo/adapter.js`: retained longtail construction and wheel-specific minivelo defaults/sweep checks; selected the tandem-specific front templates only for tandem. Kept all parity cases from both sides. |
-| `48ae40f` — Long-john drawings | `e559ebf`, `c8de89c` | Clean merge. Retained the resolved long-john members and all parity witnesses. |
+| `e559ebf` — Tandem | `876ea2b`, `3fd36ca` | Conflicts in `project_wizard.py` and `static_demo/adapter.js`: retained longtail construction and wheel-specific minivelo defaults/sweep checks; selected the tandem-specific front templates only for tandem. Kept all Comparison cases from both sides. |
+| `48ae40f` — Long-john drawings | `e559ebf`, `c8de89c` | Clean merge. Retained the resolved long-john members and all comparison witnesses. |
 
 The tandem merge supplied nine new text keys in `messages.js`, with translations
 inside that file. The merge commit also copied the German, Spanish, French and
@@ -30,7 +30,7 @@ Evidence: `build/special-integration/`.
 | --- | --- | --- |
 | Combined Python regression, CAD integrations enabled | 225 passed, no skips | `python-regression.log` |
 | Rust core | 61 passed | `rust-tests.log` |
-| Full online/Python-host parity | 278 identical answers | `host-parity.log` |
+| Full Online and Self-hosted comparison | 278 identical answers | `host-parity.log` |
 | Wizard | Desktop, 390 px, 720 px passed | `studio_bike_wizard_smoke.log` |
 | Longtail study and real wizard project | Desktop, 390 px, 720 px passed | `studio_longtail_smoke.log`, `studio_longtail_wizard_smoke.log` |
 | Tandem wizard | Four variants, shifted stations, invalid recovery, save/reopen, unsupported guards passed at all three sizes | `studio_tandem_wizard_smoke.log` |
@@ -127,11 +127,11 @@ Evidence root: `build/special-119/`.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Combined Python, contracts, native parity and CAD/STEP regression | **340 passed, no skips** | `final-python-regression.log` |
+| Combined Python, contracts, native engine comparisons and CAD/STEP regression | **340 passed, no skips** | `final-python-regression.log` |
 | Additional existing Studio/model/assembly/topology/native-build tests | **145 passed, 29 integration tests skipped** | `studio-model-regression.log` |
 | Whole Rust workspace | **71 tests passed**: core 61, presentation 7, PDF 3; CLI/WASM/doc targets also passed | `rust-workspace-tests.log` |
-| Full host parity | **405 answers identical** | `host-parity.log` |
-| Full native/WASM parity | **946 cases, 297 previews**, plus existing sheets/export coverage | `wasm-parity.log`, `wasm-parity-report.json` |
+| Full host comparison | **405 answers identical** | `host-parity.log` |
+| Full native and WASM comparison | **946 cases, 297 previews**, plus existing sheets/export coverage | `wasm-parity.log`, `wasm-parity-report.json` |
 | Six existing requested browser smokes | All passed | `studio_*smoke.log` |
 | New native-host UI matrix | All 12 × 3 sizes, actual file reopen, configuration Apply, locks/assembly refusal and locales passed | `topology-proof.log` |
 | Actual online UI matrix | All 12 × 3 sizes; same persistence, edits, refusals and six-language accessible names passed | `topology-online.log` |
@@ -143,7 +143,7 @@ Evidence root: `build/special-119/`.
 projection of tandem spatial members, resolved long-john member presence/omission,
 longtail connectivity, metadata validation, exact normalization/reopen, source
 immutability, configuration edits, locks/assembly refusals, unknown inputs,
-study-only refusals and family CAD-plan equivalence. Parity also covers custom
+study-only refusals and family CAD-plan equivalence. The comparison also covers custom
 shifted tandem stations, a configured long john and a 451 rear-wheel longtail.
 
 The legacy/custom tandem tests retain their independent geometry witnesses.

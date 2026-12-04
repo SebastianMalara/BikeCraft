@@ -36,7 +36,7 @@ forcella ruota di circa 21,431°. L’interasse neutro a terra è circa
 1747,291 mm. Il cassone è un inviluppo di 670 × 520 × 340 mm.
 Le quote sono dichiarate per lo studio geometrico.
 
-P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale e confronto diretto con Pro. [Guida cargo BikeCAD](https://www.bikecad.ca/bakfiets)
+P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale.
 
 ### Studio CAD nominale long-john
 

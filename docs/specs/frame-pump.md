@@ -16,4 +16,4 @@ La verifica riguarda l’inviluppo pieno del tubo scelto e le primitive di studi
 
 `bikecraft pump progetto.json --changes '{"reference":"end","compression_mm":15}'` aggiorna il progetto. Via MCP, `assembly_pump(document, changes)` restituisce anche quote, solidi e limiti. Passare `changes: null` per rimuovere la pompa. Le modifiche parziali conservano le altre quote.
 
-La documentazione BikeCAD descrive pompa comprimibile, riferimenti ai tubi principali e orientamento di testa e manico. BikeCraft usa una pompa generica e riferimenti alla mezzeria sviluppata. Le varianti commerciali e il confronto numerico diretto restano aperti. [Riferimento BikeCAD](https://bikecad.ca/pump) · [Prove BikeCraft](../../tests/test_pump.py)
+The pump is a generic model positioned along the developed tube centreline. Commercial variants need separate models. [Tests](../../tests/test_pump.py)

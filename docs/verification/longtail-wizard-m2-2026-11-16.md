@@ -58,8 +58,8 @@ checks, not performance measurements.
 | Packaged online edition, same wizard/edit scenarios | Desktop, 390 px, 720 px passed | `online-wizard-smoke.log`, `online-proof/` |
 | Real Chrome zoom 200%, isolated temporary profile | Passed; frame and mounted-wheel recovery and reopening | `zoom-smoke.log` |
 | Existing longtail study browser smoke | Desktop/mobile/reflow passed | `longtail-study-smoke.log` |
-| Official online/Python host parity | 177 answers identical | `online-host-parity.log` |
-| Full native/WASM parity | 860 cases, 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
+| Online and Self-hosted comparison | 177 answers identical | `online-host-parity.log` |
+| Full native and WASM comparison | 860 cases, 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
 | Packaged online bundle tests | 9 passed | `static-bundle-tests.log` |
 | Whitespace and excluded-file boundaries | Clean | `git diff --check`, scoped `git diff --name-only` |
 

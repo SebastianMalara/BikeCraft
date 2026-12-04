@@ -10,9 +10,9 @@ Le facce dei boss sono centrate sulla direzione radiale della sezione. La gabbia
 
 `bikecraft accessories progetto.json attacchi.json` restituisce il documento aggiornato. Il secondo file contiene una lista come `[{"id":"obliquo","tube":"down_tube","count":3,"equipment":"cage"}]`. Via MCP, `assembly_accessories(document, mounts)` restituisce anche le facce dei boss, gli scarti di allineamento e i solidi. Una lista vuota rimuove gli attacchi. La distinta considera il gruppo a massa sconosciuta finché non viene registrata una massa.
 
-## Confronto con BikeCAD Pro
+## Model scope
 
-La documentazione pubblica descrive boss e gabbie a due o tre fori, posizionamento su più tubi e misure della borraccia rispetto al primo boss. BikeCraft usa riferimenti sulla mezzeria sviluppata e corpi generici. Adattatori, cataloghi e confronto numerico diretto restano aperti. [Aggiunta di boss e gabbie](https://bikecad.ca/waterbottles) · [Posizionamento](https://www.bikecad.ca/waterbottle_position) · [Prove BikeCraft](../../tests/test_accessories.py)
+Bosses and cages use positions along the developed tube centreline and generic shapes. Adapters and commercial components need separate models. [Tests](../../tests/test_accessories.py)
 
 ## Accesso nominale ai boss
 

@@ -504,7 +504,7 @@ export async function importCsv(payload, run) {
   return imported;
 }
 
-// --- BCAD: BikeCAD Java properties XML ----------------------------------------
+// --- BCAD: Java properties XML ----------------------------------------
 
 const JAVA_DTD = /<!DOCTYPE\s+properties\s+SYSTEM\s+(?:"http:\/\/java\.sun\.com\/dtd\/properties\.dtd"|'http:\/\/java\.sun\.com\/dtd\/properties\.dtd')\s*>/;
 const FORBIDDEN_XML = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
@@ -637,7 +637,7 @@ export async function importBcad(payload, run) {
     warnings.push("La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.");
   }
   if (properties.has("Seat angle")) {
-    warnings.push("L’angolo del piantone resta quello del preset. Il file BikeCAD può riferirlo al reggisella anziché alla corda.");
+    warnings.push("L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.");
   }
 
   for (const side of ["front", "rear"]) {
