@@ -57,7 +57,11 @@ fn bad_link() -> CoreError {
     )
 }
 fn no_state() -> CoreError {
-    CoreError::new("bikegeocalc_no_state", "/payload/source", "This link contains no measurements. Copy the full share link or use a JSON export.")
+    CoreError::new(
+        "bikegeocalc_no_state",
+        "/payload/source",
+        "This link contains no measurements. Copy the full share link or use a JSON export.",
+    )
 }
 
 // Use the share link's five decimal places for the base measurements in both
