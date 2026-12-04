@@ -53,7 +53,7 @@ Ogni modulo di scheda sceglie il proprio formato con la proprietà `format` (`"t
 | Sella | `panel-seating` | `wide` | Schema a sinistra; quote sella e posizione a piena estensione affiancate |
 | Reggisella | `panel-seatpost` | `tall` | Contenuto breve (414 px), già 0 scroll a 1366 × 768 |
 | Ruote | `panel-wheels` | `tall` | Contenuto breve (383 px), già 0 scroll a 1366 × 768 |
-| Pedivelle e trasmissione | `panel-drivetrain` | `wide` | Schema pedivelle, campi, metriche rapporti e dettagli affiancati; corone e pignoni affiancati quando espansi |
+| Pedivelle e trasmissione | `panel-drivetrain` | Compact | Add drivetrain on bare frames. Complete sets of installed rings and cogs fit side by side or stack. |
 | Freni | `panel-brakes` | `wide` | Schema disco/pattino a lato dei controlli; lato anteriore e posteriore affiancati |
 | Borracce e accessori | `panel-accessories` | `wide` | Schema a sinistra; attacchi, parafanghi, pompa, portapacchi e borse su 3 colonne |
 | Masse e carichi | `panel-mass` | `wide` | Schema baricentro, riepilogo masse, selettore distinta e dettagli affiancati |
@@ -834,10 +834,13 @@ Sotto il disegno restano la didascalia, le quote principali e le quote a terra. 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-drivetrain` | `drive-grid` | Corone e pacco pignoni | P | — | — |
-| `drive-grid` | `attach-drivetrain` | Aggiungi trasmissione | P | — | — |
-| `panel-drivetrain` | `drivetrain-line-chainrings` | Linea catena corona attiva (mm) | P | A | Sì |
-| `panel-drivetrain` | `drivetrain-line-cassette` | Linea catena pignone attivo (mm) | P | B | Sì |
-| `panel-drivetrain` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | P | — | — |
+| `panel-drivetrain` | `attach-drivetrain` | Add drivetrain | P | — | — |
+| `panel-drivetrain` | `change-drivetrain` | Change configuration | P | — | — |
+| `panel-drivetrain` | `restore-drivetrain` | Restore previous configuration | P | — | — |
+| `drive-grid` | `.drive-edit-teeth` | Selected chainring or sprocket teeth | P | — | — |
+| `drive-grid` | `drivetrain-line-chainrings` | Linea catena corona attiva (mm) | A | A | Sì |
+| `drive-grid` | `drivetrain-line-cassette` | Linea catena pignone attivo (mm) | A | B | Sì |
+| `drivetrain-advanced` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | A | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="pedals"]` | Pedali | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="rear-derailleur"]` | Cambio posteriore | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="front-derailleur"]` | Cambio anteriore | P | — | — |
@@ -883,7 +886,7 @@ Sotto il disegno restano la didascalia, le quote principali e le quote a terra. 
 | `panel-drivetrain` | `drivetrain-chain_pitch_mm` | Passo catena (mm) | A | L | Sì |
 | `panel-drivetrain` | `drive.table` | Tabella rapporti e sviluppo | A | — | — |
 | `panel-drivetrain` | `special.power.entry` | Motore e gearbox | A | — | — |
-| `panel-drivetrain` | `open-power-unit` | Studia gruppo e batteria | A | — | — |
+| `panel-topology` | `open-power-unit` | Studia gruppo e batteria | A | — | — |
 | `power-unit-dialog` | `[data-power-field="kind"]` | Tipo di gruppo | A | — | — |
 | `power-unit-dialog` | `[data-power-field="rotation_deg"]` | Rotazione gruppo (°) | A | — | — |
 | `power-unit-dialog` | `power.housing` | Corpo e uscita | A | — | — |
