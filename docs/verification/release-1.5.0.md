@@ -1,0 +1,75 @@
+# BikeCraft 1.5.0 release verification
+
+**The release gate is not green without reservations.** The coordinator requested a safe stop before host shutdown.
+
+This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The product candidate is `3f4c301b23234a1f1bcbd538dd37d78684dff951`; the final report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
+
+Browser captures and commands are indexed in the Ghostex evidence store under `bikecraft-1.5/integration-gate/index.md`. The corresponding bulk archive is named `ghostex-prove/bikecraft-1.5-gate`. Log and artifact names in this report are relative to that archive.
+
+## Integration
+
+| Integrated branch tip | Merge | Resolution |
+| --- | --- | --- |
+| `187b1c00` | `d71ad2a2` | Clean merge. Retained the saved format identifiers and neutral import labels. |
+| `32bd704f` | `d74ec510` | Kept both changelog entries plus the neutral-reference note. |
+| `0b64dd17` | `89edf189` | Added the derailleur, internal-drive and provenance changelog entries to the existing notes. |
+| `a661bced` | `c66e10b9` | Combined changelog entries and the drivetrain catalog contract. Merged the catalog JSON by stable record ID and regenerated both SQLite snapshots. Both bootstrap resource projections include cassette records and third-party sources. The Rust and Python solvers share the union of frame-fit declarations and preserve the applicable fit checks, gear convention, derailleur bindings and provenance. The Self-hosted search description lists both sets of kinds. Studio keeps the ratio evidence mark and fallback gear display. |
+| `2e4a368b` | `c62af491` | Kept the changelog entries and combined the new grid and wizard with the earlier resolved gear metric, including unknown gearing. |
+| `1217accc` | `4317ba1e` | Kept both rider entries and the accumulated changelog. |
+| `2a2d9b16` | `328e8967` | Combined changelog entries and orientation and provenance labels in all translation catalogs. |
+| `abb68801` | `384316bb` | Retained the Drawing settings verification instructions and the Step-through editor contract in the Studio UX specification, along with both changelog entries. |
+
+Both SQLite snapshots passed SQLite integrity checks and matched the JSON projection for all 723 component rows and 197 tube rows. The merged catalog has 379 source records. The remaining-reference scan found zero competitor-name hits in the README, docs and Studio labels. Saved legacy format identifiers remain supported. `examples/` has an empty diff from 1.4.0.
+
+## Fixes found during the gate
+
+- `23958abe` uses the shared frame-fit type in the Schlumpf solver.
+- `a55f36a9` uses real catalog teeth and part numbers in the wizard, applies integrated Schlumpf ring counts and supports the single-sprocket Powershift variant. `236eb974` keeps belt declarations in the draft and marks unofficial computed gear ratios in the wizard.
+- `72123527` moves touch workflows to landscape while keeping narrow desktop checks where their layout is the subject.
+- `f23e09ee`, `6a0cc75a` and `9191d288` resolve format and Clippy failures. Rider field names in saved JSON retain their serialized spelling.
+- `50652cde` points the six Studio guides and the UX specification to the Drawing settings label and groups.
+- `1b2f7f4c` isolates stay-profile draft validation from unrelated frame edits. The Online bundle smoke reproduced the defect after importing a project that had no individually configured stays.
+- `e67e09f2` restores the touch Guide target to 44 CSS pixels in landscape. `e8b858df` clamps saved palettes that exceed the current viewport while retaining the stored placement.
+- `3f4c301b` adds marked and cited catalog values to Studio CSV and JSON reports in both editions. The pre-fix Online CSV test showed only inventory rows for an unofficial-ratio hub.
+
+## Catalog source spot-checks
+
+| Value checked | Source |
+| --- | --- |
+| Official Shimano RD-R9250 total capacity, 37T | [Shimano 2026–2027 specifications v3.0, printed p. 103](https://productinfo.shimano.com/pdfs/product/thisyear/2026-2027_Specifications_v030_en.pdf#page=106) |
+| Official Classified HUB-C142-D27-A-00 rear spacing, 142 mm | [Classified hub selection, rear hub spacing](https://support.classified-cycling.cc/hc/en-us/articles/33839899826333-Selecting-the-correct-Powershift-Hub) |
+| Official Schlumpf Speed Drive geared ratio, 1.65 | [Schlumpf Speed Drive, Technical Data](https://www.drive-mobility.com/en/shop/speed-drive-988) |
+| Unofficial Shimano Nexus Inter 4 fourth gear, 1.843 | [Sheldon Brown and John Allen, Gear range](https://www.sheldonbrown.com/nexus4.html) |
+| Unofficial SRAM Automatix second gear, 1.36 | [John Allen, SRAM Automatix ratio table](https://www.sheldonbrown.com/automatix.html) |
+
+## Targeted CAD
+
+| Case | OCP | FreeCAD 1.1.4 | SolidCraft |
+| --- | --- | --- | --- |
+| Oval Dedacciai MPO240C2024 | 11 solids | 11 solids | 11 closed native and 11 reopened STEP solids |
+| Bent seat-stay crimp and chainstay dimple | 11 solids | 11 solids | 11 closed native and 11 reopened STEP solids |
+| Step-through with bridge | 10 solids | 10 solids | 10 closed native and 10 reopened STEP solids |
+| Gates CDX study | 15 frame and wheel solids | 15 frame and wheel solids | 22 closed native and 22 reopened STEP solids in the full nominal assembly |
+
+OCP independently measured a 3.000 mm dimple with a 0.900 mm wall and a 2.000 mm crimp with a 0.800 mm wall in each backend's STEP file. Relative volume errors against the model were at most 7.06 × 10⁻⁶ and the bounding boxes agreed. The first FreeCAD STEP attempt reached the 120-second worker limit. The isolated retry ran the same import and geometric revalidation and finished the STEP worker in 73.35 seconds.
+
+OCP and FreeCAD support the frame and wheels from the Gates study. Their direct assembly export returns the existing explicit unsupported-drivetrain error. The verified study copy retained the identical frame and wheels, while the full nominal drivetrain assembly was built and reopened with SolidCraft.
+
+## Legacy measurements
+
+The candidate and 1.4.0 made identical measurements on all 45 supported examples and studies. The numerical comparison covered 146,510 values with zero differences. Ten examples remained unavailable through the preview entry points used by the witness. The same three Albarda projects and the full `examples/` tree are present byte for byte.
+
+## Verification completed before shutdown
+
+- Rust formatting and Clippy passed. The Rust workspace passed 145 tests. The browser-first driver stopped at the Power Unit smoke because the test tried to activate a control inside the closed advanced topology group. The focused replay passed with the group opened. The smoke fix is `e757858c`.
+- The [WASM parity runner](../../scripts/wasm_parity.cjs) passed 1,095 cases, 327 previews, 12 sheets, 11 PDF pages and five raster images. The focused Python 3.12 feature suite passed 187 tests.
+- Python 3.11 completed 2,668 passing tests and 366 skips. One initial privacy test expected the draft notice against a final-notice bundle. The focused replay with that notice explicitly configured passed 32 bundle, guide and release tests with one skip.
+- Online build `32364c11bc12ea024fd9` reported version 1.5.0 and verified 166 files against the manifest. The release driver passed 41 bundle checks with one skip, the primary Studio smoke, the localized notice and the privacy browser smoke. The primary browser smoke observed 135 static GETs, zero API requests and zero external requests. The driver was interrupted before the guide result, host parity and Wrangler dry-run.
+- An earlier Self-hosted candidate, `1b2f7f4c`, completed the local release command for macOS arm64, Linux arm64 and Linux amd64. At product revision `3f4c301b`, the macOS archive passed the offline install and single-user edit, JSON, SVG and real OCP STEP smoke. Linux arm64 built and started in OrbStack. The latest Linux packaging driver was interrupted. Fresh and 1.4.0-migrated multi-user checks passed on the current macOS archive and Linux arm64 image, including migrated revision visibility for the administrator and isolation from the second account. Latest Linux amd64 packaging and its fresh and migrated account checks remain.
+- The [full CAD driver](../../scripts/verify-cad-local.sh) ran on integration revision `23958abe` with real runtimes and reached 2,374 passes, 12 skips and one old guide-catalog failure before interruption. The current guide passed its bundle replay after the fix. The four targeted CAD cases above were independently verified with the actual runtimes.
+- The drivetrain wizard completed 28 browser workflows across both editions and both landscape sizes. The tested variants were derailleur, internal-gear hub, Pinion, Powershift cassette, Powershift 9-spline, Schlumpf and Gates. Studio displayed the unofficial SRAM ratio and both editions exported the localized mark, ratio and source link in both CSV and JSON.
+- Both editions passed the orientation witness for six phone languages, a tablet, a narrow desktop and Android with a fine pointer. Both passed Drawing settings at 1366 × 768 and 844 × 390, plus real Chrome 200% zoom. The focused 200% axe audit found zero violations in four states per edition covering the drivetrain wizard, rider and stays. The Online audit found zero violations in 76 states. The full browser matrix remains open, including the Self-hosted broad axe run.
+- A project and palette state saved by 1.4.0 reopened in Online and Self-hosted at 1366 × 768, 844 × 390 and desktop-class 390 × 844. The migrated document was identical in all six runs.
+- The bundle, excluding its manifest, increased from 20,143,329 to 22,487,776 bytes. The browser-observed resource transfer for the loopback cache witness was 3,569,703 bytes on 1.4.0, 5,303,273 bytes on cold 1.5.0 and 1,729,665 bytes on the 1.5.0 reload. The same-origin upgrade fetched a different immutable fingerprint and returned HTTP 404 when revalidating the old one. Both WASM files returned the expected MIME type and SHA-256. Seven alternating cold loads per version on the latest bundle gave median first drawing times of 800.8 ms and 684.5 ms respectively. The earlier rehearsal gave 409.3 ms and 530.3 ms under different concurrent build load.
+
+The Python 3.12 full run, final browser-first rerun, final Online and Self-hosted release drivers, full CAD matrix and browser acceptance matrix were interrupted. The resume procedure is in the evidence index. Ports 39880 and 39881 were left untouched. No publication or deployment was performed.
