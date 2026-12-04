@@ -81,9 +81,9 @@ async function mountDrivetrain(page) {
 }
 async function selectGear(page, part, index) {
   await openDriveEditor(page);
-  await page.locator(`[data-drive-bar="${part}"] .drive-chip[data-index="${index}"]`).click();
+  await page.locator(`[data-drive-bar="${part}"] .drive-installed-part[data-index="${index}"]`).click();
 }
-const activeGear = (page, part) => page.locator(`[data-drive-bar="${part}"] .drive-chip[aria-pressed="true"]`).getAttribute('data-index');
+const activeGear = (page, part) => page.locator(`[data-drive-bar="${part}"] .drive-installed-part[aria-pressed="true"]`).getAttribute('data-index');
 
 async function editAndReadPreview(page, edit) {
   const previous = await page.evaluate(() => window.__previewSequence || 0);
@@ -1007,6 +1007,7 @@ async function exerciseDrivetrain(page) {
   const table = page.locator('#drivetrain-gears');
   // Tooth counts are placed in the drivetrain card; the keyboard path types the count.
   const place = async (bar, teeth) => {
+    await expand(page, `[data-drive-bar="${await bar.getAttribute('data-drive-bar')}"] > details`);
     await bar.locator('.drive-source').press('Enter');
     await bar.locator('.drive-place input').fill(String(teeth));
     return editAndReadPreview(page, () => bar.locator('.drive-place input').press('Enter'));
@@ -1015,7 +1016,7 @@ async function exerciseDrivetrain(page) {
   const mounted = await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.deepEqual(mounted.document.drivetrain.chainrings.map(({teeth}) => teeth), [40, 24]);
   assert.equal(mounted.document.drivetrain.cassette.length, 10);
-  assert.equal(await ringBar.locator('.drive-chip[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
+  assert.equal(await ringBar.locator('.drive-installed-part[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
   assert.equal(await page.locator('#drive-grid .drive-dimensions[open]').count(), 0);
   assert.equal((await editAndReadPreview(page, () => undo.press('Enter'))).document.drivetrain ?? null, null);
   assert.equal(await attach.isVisible(), true);
@@ -1048,7 +1049,7 @@ async function exerciseDrivetrain(page) {
   await openPanel(page, 'panel-project', 'Enter');
   await clickDrawingStroke(page, page.locator('#drawing [data-drivetrain-part="cog_9"] circle').first(), 'circle');
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
-  assert.equal(await cogBar.locator('.drive-chip[data-index="9"]').evaluate(chip => chip === document.activeElement), true);
+  assert.equal(await cogBar.locator('.drive-installed-part[data-index="9"]').evaluate(chip => chip === document.activeElement), true);
   const added = await place(cogBar, 42);
   assert.equal(added.document.drivetrain.cassette.length, 11);
   await editAndReadPreview(page, () => selectGear(page, 'cassette', 10));
@@ -3859,6 +3860,7 @@ async function exerciseDriveEnglish(page) {
   assert.equal(await page.locator('#attach-drivetrain').isHidden(), true);
   const rings = page.locator('[data-drive-bar="chainrings"]');
   await rings.getByRole('heading',{name:'Chainrings',exact:true}).waitFor();
+  await expand(page, '[data-drive-bar="chainrings"] > details');
   await rings.locator('.drive-source').press('Enter');
   await rings.getByLabel('Teeth of the new chainring').fill('30');
   const added = await editAndReadPreview(page, () => rings.getByLabel('Teeth of the new chainring').press('Enter'));

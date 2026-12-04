@@ -30,7 +30,9 @@ def test_study_primitives_are_selectable_and_inside_view(view):
     document,resolved=sample()
     svg=draw_assembly(document,view,resolved=resolved)
     assert 'data-drivetrain="crankset"' in svg and 'data-drivetrain="cassette"' in svg
-    assert 'data-drivetrain-part="crank_right"' in svg and 'data-drivetrain-part="chainring_0"' in svg
+    assert 'data-drivetrain-part="crank_right"' in svg
+    assert 'data-drivetrain-part="chainring_0" data-drive-index="0"' in svg
+    assert 'data-drivetrain-part="cog_0" data-drive-index="0"' in svg
     x0,y0,w,h=map(float,re.search(r'viewBox="([^"]+)"',svg).group(1).split())
     polygon=re.search(r'data-drivetrain-part="crank_right"><polygon points="([^"]+)"',svg).group(1)
     for pair in polygon.split():

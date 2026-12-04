@@ -4250,6 +4250,7 @@ export const portuguese = {
   "driveWizard.unavailable": "Não há um produto suportado no catálogo para esta transmissão.",
   "driveWizard.chooseProduct": "Selecione um produto suportado do catálogo para continuar.",
   "driveWizard.teethError": "Introduza até {limit} números inteiros distintos de dentes, de {min} a {max}, separados por barras.",
+  "driveWizard.ruler": "Régua de dentes e predefinições",
   "driveWizard.edit.ring": "Dentes do prato selecionado",
   "driveWizard.edit.cog": "Dentes do carreto selecionado",
   "driveGrid.missing": "Abra Pratos e cassete para adicionar uma transmissão.",

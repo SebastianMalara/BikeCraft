@@ -4250,6 +4250,7 @@ export const spanish = {
   "driveWizard.unavailable": "No hay ningún producto compatible en el catálogo para esta transmisión.",
   "driveWizard.chooseProduct": "Selecciona un producto compatible del catálogo para continuar.",
   "driveWizard.teethError": "Introduce hasta {limit} números enteros distintos de dientes, de {min} a {max}, separados por barras.",
+  "driveWizard.ruler": "Regla de dientes y preajustes",
   "driveWizard.edit.ring": "Dientes del plato seleccionado",
   "driveWizard.edit.cog": "Dientes del piñón seleccionado",
   "driveGrid.missing": "Abre Platos y cassette para añadir una transmisión.",

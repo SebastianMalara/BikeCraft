@@ -4250,6 +4250,7 @@ export const french = {
   "driveWizard.unavailable": "Aucun produit pris en charge dans le catalogue pour cette transmission.",
   "driveWizard.chooseProduct": "Choisissez un produit pris en charge dans le catalogue pour continuer.",
   "driveWizard.teethError": "Saisissez jusqu’à {limit} nombres entiers de dents différents, de {min} à {max}, séparés par des barres obliques.",
+  "driveWizard.ruler": "Règle de denture et préréglages",
   "driveWizard.edit.ring": "Dents du plateau sélectionné",
   "driveWizard.edit.cog": "Dents du pignon sélectionné",
   "driveGrid.missing": "Ouvrez Plateaux et cassette pour ajouter une transmission.",

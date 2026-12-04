@@ -4250,6 +4250,7 @@ export const german = {
   "driveWizard.unavailable": "Für diesen Antrieb ist kein unterstütztes Katalogprodukt verfügbar.",
   "driveWizard.chooseProduct": "Zum Fortfahren ein unterstütztes Katalogprodukt auswählen.",
   "driveWizard.teethError": "Bis zu {limit} verschiedene ganze Zahnzahlen von {min} bis {max} eingeben, getrennt durch Schrägstriche.",
+  "driveWizard.ruler": "Zahnzahlskala und Voreinstellungen",
   "driveWizard.edit.ring": "Zähne des gewählten Kettenblatts",
   "driveWizard.edit.cog": "Zähne des gewählten Ritzels",
   "driveGrid.missing": "Öffne Kettenblätter und Kassette, um einen Antrieb hinzuzufügen.",

@@ -59,6 +59,31 @@ async function cell(page, key, teeth) {
   }, [key, teeth, CELL, PAD, MIN]);
 }
 
+async function fullSets(page, doc, columns) {
+  const layout = await page.locator('.drive-bars').evaluate(bars => {
+    const groups = [...bars.querySelectorAll('.drive-bar')];
+    return {sideBySide: Math.abs(groups[0].getBoundingClientRect().top - groups[1].getBoundingClientRect().top) < 1,
+      sets: groups.map(group => {
+        const list = group.querySelector('.drive-installed');
+        const bounds = list.getBoundingClientRect();
+        const parts = [...list.querySelectorAll('button')];
+        return {teeth:parts.map(part => Number(part.dataset.teeth)).sort((a,b) => a-b),
+          selected:parts.filter(part => part.getAttribute('aria-pressed') === 'true').map(part => Number(part.dataset.teeth)),
+          fits:list.scrollWidth <= list.clientWidth && parts.every(part => {
+            const box = part.getBoundingClientRect();
+            return box.width >= 44 && box.height >= 44 &&
+              box.left >= bounds.left - 1 && box.right <= bounds.right + 1 &&
+              box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+          })};
+      })};
+  });
+  assert.deepEqual(layout.sets.map(set => set.teeth), [rings(doc), cogs(doc)].map(set => [...set].sort((a,b) => a-b)));
+  assert.deepEqual(layout.sets.map(set => set.selected), [[rings(doc)[doc.drivetrain.selected_chainring]],
+    [cogs(doc)[doc.drivetrain.selected_cog]]]);
+  assert.ok(layout.sets.every(set => set.fits), JSON.stringify(layout));
+  if (columns !== undefined) assert.equal(layout.sideBySide, columns === 2, JSON.stringify(layout));
+}
+
 async function centre(locator) {
   await locator.evaluate((node) => node.closest('[data-drive-bar]').querySelector('.drive-track').scrollIntoView({block: 'center'}));
   const box = await locator.boundingBox();
@@ -225,6 +250,7 @@ async function witness(page, mode) {
 
   assert.equal(await page.locator('#panel-drivetrain[open] #drive-grid[open] [data-drive-bar]').count(), 2);
   assert.equal(await page.locator('.board #drive-grid').count(), 0);
+  await fullSets(page, doc, mode === 'desktop' ? 2 : 1);
   await shot('mounted');
 
   for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
@@ -276,6 +302,7 @@ async function witness(page, mode) {
   assert.match(await bar(page, 'chainrings').locator('.drive-count').innerText(), /2× 50\/42/);
   assert.equal(await chip(page, 'chainrings', 50).evaluate((node) => node.style.left), `${PAD + (50 - MIN) * CELL}px`);
   assert.equal(await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width), rulerWidth);
+  await fullSets(page, doc);
   await shot('two-rings');
   const twoRings = doc;
 
@@ -392,6 +419,39 @@ async function witness(page, mode) {
   doc = await changed(page, async () => dragChip(page, drag, 'chainrings', 34, 32));
   assert.deepEqual(rings(doc), [50, 32]);
   await shot('presets');
+
+  // Check a wide 1× cassette with the ruler collapsed, then resize and reflow.
+  doc = await changed(page, () => bar(page, 'chainrings').locator('[data-preset="gravel1x"]').click());
+  doc = await changed(page, () => bar(page, 'cassette').locator('[data-preset="mtb12"]').click());
+  const toggleRulers = async () => {
+    for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
+  };
+  await toggleRulers();
+  await fullSets(page, doc, 1);
+  await shot('full-cassette-stacked');
+  if (mode === 'desktop') {
+    const east = page.locator('#panel-drivetrain > [data-edge="e"]');
+    for (let i = 0; i < 7; i++) await east.press('Shift+ArrowRight');
+    await fullSets(page, doc, 2);
+    await shot('full-cassette-two-columns');
+    for (let i = 0; i < 7; i++) await east.press('Shift+ArrowLeft');
+    await fullSets(page, doc, 1);
+  }
+  const compact = bar(page, 'cassette').locator('.drive-installed-part[data-teeth="52"]');
+  doc = await changed(page, () => touch ? compact.tap() : compact.press('Enter'));
+  assert.equal(cogs(doc)[doc.drivetrain.selected_cog], 52);
+  await fullSets(page, doc);
+  doc = await changed(page, () => compact.press('ArrowLeft'));
+  assert.equal(cogs(doc)[doc.drivetrain.selected_cog], 51);
+  await fullSets(page, doc);
+  await toggleRulers();
+  doc = await changed(page, () => bar(page, 'cassette').locator('[data-preset="gravel"]').click());
+  doc = await changed(page, () => bar(page, 'chainrings').locator('[data-preset="road2x"]').click());
+  doc = await changed(page, () => chip(page, 'chainrings', 34).press('Shift+ArrowLeft'));
+  doc = await changed(page, () => chip(page, 'chainrings', 29).press('ArrowRight'));
+  doc = await changed(page, () => chip(page, 'chainrings', 30).press('ArrowRight'));
+  doc = await changed(page, () => chip(page, 'chainrings', 31).press('ArrowRight'));
+  await fullSets(page, doc);
 
   // Selecting a part sets the active gear and the ratio line follows.
   doc = await changed(page, () => chip(page, 'cassette', 13).click());

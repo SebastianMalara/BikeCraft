@@ -85,9 +85,10 @@ async function exercise(browser, width, height, directory) {
     assert.match(letter, /^[A-Z]+$/);
     const box = await front(id).boundingBox();
     const layout = await front(id).getAttribute('data-panel-layout');
-    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork'].includes(id);
+    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork', 'drivetrain'].includes(id);
     assert.equal(layout, expectWide ? 'wide' : 'tall', id + ' layout');
-    assert.ok(expectWide ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
+    const wideWidth = expectWide || (id === 'drivetrain' && width >= 900);
+    assert.ok(wideWidth ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
   try {
@@ -177,7 +178,8 @@ async function exercise(browser, width, height, directory) {
     await edit(() => page.locator('#brake-front-rim-mount_family').selectOption('cantilever'), 'cantilever');
     await check('brakes','brake-front-rim-boss_spacing_mm');
     await open('drivetrain');
-    await page.locator('#drive-grid > summary').press('Enter');
+    if (!await page.locator('#drive-grid').evaluate(node => node.open)) await page.locator('#drive-grid > summary').press('Enter');
+    await page.locator('.drive-dimensions > summary').press('Enter');
     await check('drivetrain', 'drivetrain-line-chainrings');
     const chainline = page.locator('#drivetrain-line-chainrings');
     const line = Number(await chainline.inputValue()) + 1;

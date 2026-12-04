@@ -1047,9 +1047,19 @@ fn mechanical_projection(
         } else {
             "crankset"
         };
+        let gear_index = if family == "drivetrain" && c["kind"] == "annulus" {
+            id.strip_prefix("chainring_")
+                .or_else(|| id.strip_prefix("cog_"))
+                .and_then(|index| index.parse::<usize>().ok())
+        } else {
+            None
+        };
+        let gear_attribute = gear_index
+            .map(|index| format!(" data-drive-index=\"{index}\""))
+            .unwrap_or_default();
         write!(
             m,
-            "<g data-{family}=\"{group}\" data-{family}-part=\"{}\">",
+            "<g data-{family}=\"{group}\" data-{family}-part=\"{}\"{gear_attribute}>",
             esc(id)
         )
         .unwrap();

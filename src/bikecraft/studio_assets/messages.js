@@ -4253,6 +4253,7 @@ export const messages = {
   "driveWizard.unavailable": {"it": "Il catalogo non offre ancora un prodotto supportato per questa trasmissione.", "en": "This drivetrain has no supported catalog product available."},
   "driveWizard.chooseProduct": {"it": "Scegli un prodotto supportato dal catalogo per continuare.", "en": "Select a supported catalog product to continue."},
   "driveWizard.teethError": {"it": "Inserisci fino a {limit} dentature intere diverse da {min} a {max}, separate da barre.", "en": "Enter up to {limit} distinct whole tooth counts from {min} to {max}, separated by slashes."},
+  "driveWizard.ruler": {"it": "Righello e preset", "en": "Tooth-count ruler and presets"},
   "driveWizard.edit.ring": {"it": "Denti della corona selezionata", "en": "Selected chainring teeth"},
   "driveWizard.edit.cog": {"it": "Denti del pignone selezionato", "en": "Selected sprocket teeth"},
   "driveGrid.missing": {"it": "Apri Corone e pacco pignoni per aggiungere una trasmissione.", "en": "Open Chainrings and cassette to add a drivetrain."},

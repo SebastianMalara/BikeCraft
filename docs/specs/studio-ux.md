@@ -442,6 +442,12 @@ drivetrain setups from the project JSON and leaves unrelated edits in place.
 Cable routing is in the installed drivetrain's advanced settings, and the
 independent motor and battery study opens from Topology.
 
+The installed card shows every ring and sprocket with its tooth count and
+selection state. The sets stack unless both complete rows fit at the size of
+their touch targets. Select a part from either the drawing or the card, then
+edit its tooth count by typing it or using the arrow keys. Open **Tooth-count
+ruler and presets** for the fixed drag ruler, reset and presets.
+
 Lo smoke `scripts/studio_drivetrain_grid_smoke.cjs` verifica su desktop, 390 px con tocco reale e Chrome a zoom 200% l’aggiunta per trascinamento 50 poi 42, la scala fissa, modifica, rimozione, rifiuti, tastiera, pignoni, preset, annulla/ripristina, salvataggio/riapertura e un progetto con linee catena e bulloni personalizzati. Screen reader e dispositivi touch fisici restano non verificati. [Desktop](../images/drivetrain-grid-desktop.png) · [390 px](../images/drivetrain-grid-mobile.png) · [Preset a 390 px](../images/drivetrain-grid-presets-mobile.png) · [Zoom 200%](../images/drivetrain-grid-zoom200.png) · [Cassetta a 200%](../images/drivetrain-grid-cassette-zoom200.png).
 
 ## Incremento trasmissione

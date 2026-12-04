@@ -2361,7 +2361,7 @@ function setDrivetrainError(message = "") {
   error.hidden = !message;
 }
 
-function selectDrivetrain(component, reveal = false) {
+function selectDrivetrain(component, reveal = false, index) {
   selectedDrivetrain = component;
   for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
     button.setAttribute("aria-pressed", String(button.dataset.selectDrivetrain === component));
@@ -2371,7 +2371,7 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (!reveal) return;
   if (component === "crankset" || component === "cassette") {
-    openDriveGrid(component === "crankset" ? "chainrings" : "cassette");
+    openDriveGrid(component === "crankset" ? "chainrings" : "cassette", index);
     return;
   }
   openInspector("panel-drivetrain");
@@ -5154,7 +5154,7 @@ drawing.addEventListener("click", event => {
       pedalFit.select(drivetrain.dataset.drivetrainPart.endsWith("_left") ? "left" : "right");
       return;
     }
-    selectDrivetrain(drivetrain.dataset.drivetrain, true);
+    selectDrivetrain(drivetrain.dataset.drivetrain, true, drivetrain.dataset.driveIndex);
     return;
   }
   const seating = event.target.closest("[data-seating]");

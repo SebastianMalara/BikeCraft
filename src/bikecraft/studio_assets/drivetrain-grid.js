@@ -111,14 +111,18 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     }
     if (!changes) { success?.(); return false; }
     const origin = document.activeElement;
-    const fromChip = bars[key].chips.contains(origin);
+    const bar = bars[key];
+    const fromChip = bar.chips.contains(origin) || bar.installed.contains(origin);
+    const installed = bar.installed.contains(origin) || !bar.track.clientWidth;
     busy = true;
     sync();
-    if (focusTeeth !== undefined) {
-      pendingFocus = {key, teeth: focusTeeth};
+    if (origin === bar.edit) {
+      pendingFocus = {key, node:origin};
+    } else if (focusTeeth !== undefined) {
+      pendingFocus = {key, teeth: focusTeeth, installed};
     } else if (fromChip) {
       const rows = changes[key] ?? current[key];
-      pendingFocus = {key, teeth: rows[changes[PARTS[key].selection] ?? current[PARTS[key].selection]]?.teeth};
+      pendingFocus = {key, teeth: rows[changes[PARTS[key].selection] ?? current[PARTS[key].selection]]?.teeth, installed};
     } else if (origin && origin !== document.body && root.contains(origin)) {
       pendingFocus = {key, node: origin};
     } else {
@@ -280,25 +284,39 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     if (bar.signature === signature) return;
     bar.signature = signature;
     const lanes = new Map();
-    const chips = rows.map((row, index) => ({row, index})).sort((a, b) => a.row.teeth - b.row.teeth).map(({row, index}) => {
+    const items = rows.map((row, index) => ({row, index})).sort((a, b) => a.row.teeth - b.row.teeth);
+    const makeChip = (row, index, className) => {
+      const chip = element("button", className, {type:"button", "data-teeth":row.teeth, "data-index":index});
+      chip.setAttribute("aria-pressed", String(index === selected));
+      chip.textContent = String(row.teeth);
+      bindAriaLabel(chip, `driveGrid.${info.name}.chip`, {count:row.teeth});
+      chip.addEventListener("click", () => { if (!suppressClick) choose(key, index); });
+      chip.addEventListener("keydown", (event) => chipKey(key, index, event));
+      return chip;
+    };
+    const chips = items.map(({row, index}) => {
       const lane = lanes.get(row.teeth) ?? 0;
       lanes.set(row.teeth, lane + 1);
-      const chip = element("button", "drive-chip", {type: "button", "data-teeth": row.teeth, "data-index": index});
+      const chip = makeChip(row, index, "drive-chip");
       chip.style.left = cellLeft(row.teeth) + "px";
       chip.style.setProperty("--lane", lane);
-      chip.setAttribute("aria-pressed", String(index === selected));
       chip.setAttribute("aria-describedby", bar.hintId);
-      chip.textContent = String(row.teeth);
-      bindAriaLabel(chip, `driveGrid.${info.name}.chip`, {count: row.teeth});
       chip.addEventListener("pointerdown", (event) => beginGesture(event, key, "move", index, chip, row.teeth));
       chip.addEventListener("pointermove", moveGesture);
       chip.addEventListener("pointerup", releaseGesture);
       chip.addEventListener("pointercancel", cancelGesture);
-      chip.addEventListener("click", () => { if (!suppressClick) choose(key, index); });
-      chip.addEventListener("keydown", (event) => chipKey(key, index, event));
       return chip;
     });
     bar.chips.replaceChildren(...chips);
+    const max = items.at(-1)?.row.teeth ?? 1;
+    bar.installed.replaceChildren(...items.map(({row, index}) => {
+      const chip = makeChip(row, index, "drive-installed-part");
+      const outline = element("span", "drive-installed-outline", {"aria-hidden":"true"});
+      outline.style.setProperty("--drive-diameter", (16 + 18 * row.teeth / max) + "px");
+      chip.prepend(outline);
+      return chip;
+    }));
+    bar.section.style.setProperty("--drive-part-count", Math.max(rows.length, 1));
   }
 
   function describe(key) {
@@ -362,24 +380,25 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
   function rememberFocus(node) {
     for (const [key, bar] of Object.entries(bars)) {
-      if (bar.chips.contains(node)) pendingFocus = {key, teeth: Number(node.dataset.teeth)};
+      const installed = bar.installed.contains(node);
+      if (installed || bar.chips.contains(node)) pendingFocus = {key, teeth:Number(node.dataset.teeth), installed};
     }
   }
 
   function restoreFocus() {
     if (!pendingFocus || !ready || busy) return;
-    const {key, teeth, node} = pendingFocus;
+    const {key, teeth, node, installed} = pendingFocus;
     const bar = bars[key];
     pendingFocus = undefined;
     let target = node && node.isConnected && !node.disabled ? node : undefined;
     if (!target && teeth !== undefined) {
       // The part may be gone (an undone move): fall back to the nearest remaining one on the same bar.
-      const all = [...bar.chips.children];
+      const all = [...(installed ? bar.installed : bar.chips).children];
       target = all.find((chip) => Number(chip.dataset.teeth) === teeth) ??
         all.sort((a, b) => Math.abs(a.dataset.teeth - teeth) - Math.abs(b.dataset.teeth - teeth))[0];
     }
     target ??= bar.chips.querySelector("[aria-pressed='true']") ?? bar.source;
-    if (target.dataset?.teeth) reveal(bar, Number(target.dataset.teeth));
+    if (!installed && target.dataset?.teeth) reveal(bar, Number(target.dataset.teeth));
     target.focus({preventScroll: true});
   }
 
@@ -494,6 +513,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       inputmode:"numeric", form:"drive-placement"});
     bindAriaLabel(edit, `driveWizard.edit.${info.name}`);
     edit.addEventListener("input", event => event.stopPropagation());
+    const installed = element("div", "drive-installed", {role:"group", "aria-labelledby":title.id});
 
     const tools = element("div", "drive-tools");
     const source = element("button", "drive-source", {type: "button", "aria-describedby": `${id}-source-help`});
@@ -582,8 +602,16 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     presetGroup.append(message(element("span", "drive-presets-title"), `driveGrid.${info.name}.presetsTitle`), ...presets);
 
     const options = element("details", "advanced-controls");
-    options.append(message(element("summary"), "diagram.advanced"), tools, presetGroup, hint, scrollHelp);
-    section.append(heading, edit, source, sourceHelp, limit, track, nav, form, clearedNote, options);
+    options.append(message(element("summary"), "driveWizard.ruler"), source, sourceHelp, limit, track, nav,
+      form, clearedNote, tools, presetGroup, hint, scrollHelp);
+    section.append(heading, installed, edit, options);
+    options.addEventListener("toggle", () => {
+      if (!options.open && gesture?.bar === bars[key]) endGesture();
+      if (options.open && current) {
+        ensureSomeVisible(bars[key], rowsOf(key));
+        updateNav(key);
+      }
+    });
     const editSelected = async () => {
       const index = selectedOf(key);
       if (index >= 0) await move(key, index, edit.valueAsNumber);
@@ -661,7 +689,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     for (const jump of [jumpLeft, jumpRight]) {
       jump.addEventListener("click", () => track.scrollTo({left: Math.max(0, cellLeft(Number(jump.dataset.teeth)) - track.clientWidth / 2)}));
     }
-    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, cursor, cursorValue, count, edit, source, sourceHelp, limit, minimum, less, more, remove: removeButton, reset, undoReset,
+    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, installed, cursor, cursorValue, count, edit, source, sourceHelp, limit, minimum, less, more, remove: removeButton, reset, undoReset,
       clearedNote, form, input, formState, presets, hintId};
     return section;
   }
@@ -699,8 +727,8 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     },
     focusBar(key,index) {
       const bar = bars[key];
-      const chip = index == null ? null : bar.chips.querySelector('[data-index="'+CSS.escape(String(index))+'"]');
-      (chip ?? bar.chips.querySelector("[aria-pressed='true']") ?? bar.source).focus();
+      const chip = index == null ? null : bar.installed.querySelector('[data-index="'+CSS.escape(String(index))+'"]');
+      (chip ?? bar.installed.querySelector("[aria-pressed='true']") ?? bar.edit).focus();
     },
     // Used by acceptance tests: the fixed scale and the cells it exposes.
     scale: {cell: CELL, min: MIN_TEETH, max: MAX_TEETH},
