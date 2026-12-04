@@ -26,3 +26,22 @@ record has no discrete ratios, `metrics.selected` is null,
 `metrics.combinations` is empty and `catalog.internal_drive.gearing_status`
 is `unknown`. Existing projects without a catalog binding use the existing
 external-pair gearing and document format.
+
+## Classified Powershift
+
+Select a hub using `internal_drive` and a cassette by its `cassette_id`
+in the same drivetrain catalog object. Copy `drivetrain.cassette_teeth`
+into the modeled sprockets. The selection supplies the driver and published
+teeth for verification. Cog offsets and thicknesses remain project inputs.
+The two gear indices select direct drive and 0.686 reduction, respectively.
+
+Set `frame_fit.rear_dropout` to `closed_thru` and `frame_fit.rear_axle` to
+`thru_bolt` when these interfaces have been confirmed. Declare the actual
+torque support with `rear_torque_reaction` (`classified_its`,
+`classified_flat_mount`, or `classified_post_mount`). For single-sprocket
+models the catalog has no Classified sprocket ID. Confirm the interface
+with `rear_sprocket_interface: "9_spline"`. Declare electric application
+through `ebike` and any applicable mid-drive torque in `motor_torque_nm`.
+The assembly returns named fit checks under `catalog.internal_drive.checks`.
+These cover the configured interfaces. Axle thread and length, hardware
+installation and physical clearance still depend on the actual frame.

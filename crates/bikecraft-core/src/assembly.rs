@@ -702,7 +702,17 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let drivetrain = if let Some(d) = &assembly.drivetrain {
         ground["pedal_axle_height_mm"] =
             json!(ground["bb_height_mm"].as_f64().unwrap() - d.crank_length_mm);
-        drivetrain::resolve(d, &geometry, &spec, resources)?
+        let (rear_brake_kind, rear_brake_mount) = assembly
+            .brakes
+            .as_ref()
+            .map_or((None, None), |b| b.rear_summary());
+        let fit_ctx = drivetrain::DriveFitContext {
+            rear_hub_old_mm: Some(assembly.wheels.rear.hub_old_mm),
+            rear_axle_diameter_mm: Some(assembly.wheels.rear.axle_diameter_mm),
+            rear_brake_kind,
+            rear_brake_mount,
+        };
+        drivetrain::resolve(d, &geometry, &spec, resources, Some(&fit_ctx))?
     } else {
         Value::Null
     };

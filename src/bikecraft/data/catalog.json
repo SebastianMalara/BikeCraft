@@ -534,6 +534,69 @@
       "redistribution": "Published facts only, with attribution",
       "filename": "fsa_handlebar_dimension_chart_4.pdf",
       "sha256": "f732ed59bc080c9b413386905c7cea6b62bd6dc2258459f2e841b7b37a3509fa"
+    },
+    {
+      "id": "classified-powershift-manual-q3-2025",
+      "title": "Classified Powershift hub User Manual (EN, Q3 2025)",
+      "url": "https://cdn.shopify.com/s/files/1/0872/5843/1785/files/Manual_Classified_Powershift_Hub_ENG_Q3_2025.pdf?v=1758724159",
+      "filename": "Manual_Classified_Powershift_Hub_ENG_Q3_2025.pdf",
+      "sha256": "ff253350dd1d0544603a345223b36bc0a52afb2e170f54b63c76389f526d4a32",
+      "catalog_year": 2025,
+      "page_numbering": "Printed pages 6, 8, 13–20, 27–30, 36–37 (PDF pages 6, 8, 13–20, 27–30, 36–37 of 68)",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-hub-selection",
+      "title": "Classified Help Center — Selecting the correct Powershift Hub (updated 2026-02-16)",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/33839899826333-Selecting-the-correct-Powershift-Hub",
+      "catalog_year": 2026,
+      "page_numbering": "Unpaginated official Help Center article; sections 'Rear Hub Spacing: 142 mm vs 148 mm' and 'Driver interface'",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-cassettes",
+      "title": "Classified Help Center — Which cassettes does Classified offer? (updated 2026-02-25)",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14346410222749-Which-cassettes-does-Classified-offer",
+      "catalog_year": 2026,
+      "page_numbering": "Unpaginated official Help Center article; section 'Cassette specifications table'",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-weights",
+      "title": "Classified Help Center — Classified Powershift component weights (updated 2026-02-12)",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14344388368157-Classified-Powershift-component-weights",
+      "catalog_year": 2026,
+      "page_numbering": "Unpaginated official Help Center article; section 'Hub & cassette weights table'",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-bike-checklist",
+      "title": "Classified Help Center — Bike compatibility checklist (updated 2026-02-12)",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278023305501-Bike-compatibility-checklist",
+      "catalog_year": 2026,
+      "page_numbering": "Unpaginated official Help Center article; sections 'Road & Gravel (142 mm)' and 'MTB (148 mm)'",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-spares",
+      "title": "Classified Help Center — Overview of the different components and spare parts",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278279249181-Overview-of-the-different-components-and-spare-parts",
+      "page_numbering": "Unpaginated; edition not stated. 7.2, Powershift hub 148 cassette interface (CD33, legacy)",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-lockrings",
+      "title": "Classified Help Center — Cassette - Powershift hub - lockring compatibility matrix",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/25166607498909-Cassette-Powershift-hub-lockring-compatibility-matrix",
+      "page_numbering": "Unpaginated; edition not stated. Cassette, centering ring and lockring matrix",
+      "reviewed_on": "2026-12-04"
+    },
+    {
+      "id": "classified-hc-sprocket-sizing",
+      "title": "Classified Help Center — Chainring and sprocket sizes for the 9-spline hub",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278144344605-Chainring-and-sprocket-sizes-for-the-9-spline-hub",
+      "page_numbering": "Unpaginated; edition not stated. Recommended minimum front tooth count by rear sprocket and hub spacing",
+      "reviewed_on": "2026-12-04"
     }
   ],
   "tubes": [
@@ -5420,6 +5483,1838 @@
           "component-134-sram-zipp-zr1"
         ]
       }
+    },
+    {
+      "id": "classified-powershift-hub-142-cd27",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 142 CD27",
+      "model": "Powershift Hub",
+      "variant": "12 × 142 mm · CD27 (10T/11T)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 142.0,
+        "axle_diameter": 12.0
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified CD27",
+        "compatible_cassettes": "Classified proprietary 10T and 11T cassettes only",
+        "axle_standard": "12x142 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "min_chainring_teeth": "44",
+        "max_cassette_teeth": "40",
+        "max_cassette_teeth_ebike": "34"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified CD27",
+          "brake_compatibility": "disc_only",
+          "min_chainring_teeth": 44,
+          "ebike_supported": true,
+          "compatible_cassette_drivers": [
+            "Classified CD27"
+          ],
+          "max_cassette_teeth": 40,
+          "max_cassette_teeth_ebike": 34,
+          "max_motor_torque_nm": 70.0
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.min_chainring_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth_ebike": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "sku": [
+          "classified-hc-hub-selection"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 142 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Minimum front chainring 44T per Manual Q3 2025 pp. 6 & 20. Non-electric max 11–40T cassette; e-bike max 11–34T cassette and max 70 Nm mid-drive motor (Manual Q3 2025, pp. 6, 20).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g)."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown.",
+        "Published mass for the 142 mm Powershift hub is blank in Classified's component weights table (classified-hc-weights) and left absent.",
+        "Classified Help Center article 15278023305501 lists 42T minimum front chainring (and article 14361025251997 lists 40T) vs 44T in Manual Q3 2025 pp. 6 & 20; the stricter manual value (44T) is recorded."
+      ],
+      "sku": "HUB-C142-D27-A-00"
+    },
+    {
+      "id": "classified-powershift-hub-142-cd33",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 142 CD33 (Legacy)",
+      "model": "Powershift Hub",
+      "variant": "12 × 142 mm · CD33 (11T only, legacy)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 142.0,
+        "axle_diameter": 12.0
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified CD33",
+        "compatible_cassettes": "Classified proprietary 11T cassettes only (10T cassettes incompatible)",
+        "axle_standard": "12x142 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "min_chainring_teeth": "44",
+        "max_cassette_teeth": "40",
+        "max_cassette_teeth_ebike": "34"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified CD33",
+          "brake_compatibility": "disc_only",
+          "min_chainring_teeth": 44,
+          "ebike_supported": true,
+          "compatible_cassette_drivers": [
+            "Classified CD33"
+          ],
+          "max_cassette_teeth": 40,
+          "max_cassette_teeth_ebike": 34,
+          "max_motor_torque_nm": 70.0
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.min_chainring_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth_ebike": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "sku": [
+          "classified-hc-hub-selection"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 142 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Minimum front chainring 44T per Manual Q3 2025 pp. 6 & 20. Non-electric max 11–40T cassette; e-bike max 11–34T cassette and max 70 Nm mid-drive motor (Manual Q3 2025, pp. 6, 20).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g)."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown.",
+        "Legacy 33 mm driver interface discontinued and superseded by CD27; accepts 11T Classified cassettes only (classified-hc-hub-selection).",
+        "Published mass for the 142 mm Powershift hub is blank in Classified's component weights table and left absent."
+      ],
+      "sku": "HUB-C142-A00-A-00"
+    },
+    {
+      "id": "classified-powershift-hub-142-9spline",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 142 9-Spline",
+      "model": "Powershift Hub",
+      "variant": "12 × 142 mm · 9-spline (belt / single-speed)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist",
+        "classified-hc-sprocket-sizing"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 142.0,
+        "axle_diameter": 12.0,
+        "beltline_min": 53.2,
+        "beltline_max": 56.2
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified 9-spline",
+        "compatible_cassettes": "Third-party 9-spline belt or single-speed sprockets up to 34T; standard cassettes incompatible",
+        "axle_standard": "12x142 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "max_rear_sprocket_teeth": "34",
+        "beltline_steps_mm": "53.2–56.2 (0.5 mm spacer steps)"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified 9-spline",
+          "brake_compatibility": "disc_only",
+          "single_sprocket_pair": true,
+          "max_rear_sprocket_teeth": 34
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "dimensions_mm.beltline_min": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "dimensions_mm.beltline_max": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_rear_sprocket_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.beltline_steps_mm": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "sku": [
+          "classified-hc-hub-selection"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 142 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g).",
+        "See the Classified 9-spline tooth-count table for recommended front sprocket sizes by rear tooth count. The cassette minimum chainring limit is not applied to single sprockets."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown.",
+        "Standard multi-speed cassettes cannot be fitted to the 9-spline interface (Manual Q3 2025, p. 14).",
+        "Published mass for the 142 mm Powershift hub is blank in Classified's component weights table and left absent."
+      ],
+      "sku": "HUB-B142-A00-A-00"
+    },
+    {
+      "id": "classified-powershift-hub-148-cd27",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 148 Boost CD27",
+      "model": "Powershift Hub",
+      "variant": "12 × 148 mm Boost · CD27 (10T/11T)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist",
+        "classified-hc-weights"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 148.0,
+        "axle_diameter": 12.0
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified CD27",
+        "compatible_cassettes": "Classified proprietary 10T and 11T cassettes only",
+        "axle_standard": "12x148 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "min_chainring_teeth": "30",
+        "max_cassette_teeth": "40"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified CD27",
+          "brake_compatibility": "disc_only",
+          "min_chainring_teeth": 30,
+          "ebike_supported": false,
+          "compatible_cassette_drivers": [
+            "Classified CD27"
+          ],
+          "max_cassette_teeth": 40
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.min_chainring_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "sku": [
+          "classified-hc-hub-selection"
+        ],
+        "mass_g": [
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 148 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Minimum front chainring 30T per Manual Q3 2025 pp. 6 & 20. Max 40T large cog (11–40T / 10–40T); NOT suitable for electric bicycles (Manual Q3 2025, pp. 6, 20).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g)."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown."
+      ],
+      "sku": "HUB-C148-D27-A-00",
+      "mass_g": 489,
+      "mass_conditions": "Published for PS-Hub 148 mm; not broken down by driver variant."
+    },
+    {
+      "id": "classified-powershift-hub-148-cd33",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 148 Boost CD33 (Legacy)",
+      "model": "Powershift Hub",
+      "variant": "12 × 148 mm Boost · CD33 (11T only, legacy)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist",
+        "classified-hc-weights",
+        "classified-hc-spares"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 148.0,
+        "axle_diameter": 12.0
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified CD33",
+        "compatible_cassettes": "Classified proprietary 11T cassettes only (10T cassettes incompatible)",
+        "axle_standard": "12x148 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "min_chainring_teeth": "30",
+        "max_cassette_teeth": "40"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified CD33",
+          "brake_compatibility": "disc_only",
+          "min_chainring_teeth": 30,
+          "ebike_supported": false,
+          "compatible_cassette_drivers": [
+            "Classified CD33"
+          ],
+          "max_cassette_teeth": 40
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.min_chainring_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_cassette_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-weights"
+        ],
+        "sku": [
+          "classified-hc-spares"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 148 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Minimum front chainring 30T per Manual Q3 2025 pp. 6 & 20. Max 11–40T cassette; NOT suitable for electric bicycles (Manual Q3 2025, pp. 6, 20).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g)."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown.",
+        "Legacy 33 mm driver interface superseded by CD27; accepts 11T Classified cassettes only (Manual Q3 2025, p. 15)."
+      ],
+      "mass_g": 489,
+      "mass_conditions": "Published for PS-Hub 148 mm; not broken down by driver variant.",
+      "sku": "HUB-C148-A00-A-00"
+    },
+    {
+      "id": "classified-powershift-hub-148-9spline",
+      "kind": "internal_drive",
+      "brand": "Classified",
+      "name": "Classified Powershift Hub 148 Boost 9-Spline",
+      "model": "Powershift Hub",
+      "variant": "12 × 148 mm Boost · 9-spline (belt / single-speed)",
+      "source_ids": [
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-hub-selection",
+        "classified-hc-bike-checklist",
+        "classified-hc-weights",
+        "classified-hc-sprocket-sizing"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 148.0,
+        "axle_diameter": 12.0,
+        "beltline_min": 56.2,
+        "beltline_max": 59.2
+      },
+      "interfaces": {
+        "position": "rear",
+        "drive_system": "classified_powershift",
+        "internal_gear_location": "rear_hub",
+        "internal_ratios": "1.0,0.686",
+        "internal_ratio_labels": "direct:1.0,underdrive:0.686",
+        "driver_interface": "Classified 9-spline",
+        "compatible_cassettes": "Third-party 9-spline belt or single-speed sprockets up to 34T; standard cassettes incompatible",
+        "axle_standard": "12x148 mm Classified Smart Thru-Axle",
+        "rotor_mount": "CENTER LOCK",
+        "brake_compatibility": "disc_only",
+        "torque_support": "internal_torque_support / flat_mount / post_mount",
+        "max_rear_sprocket_teeth": "34",
+        "beltline_steps_mm": "56.2–59.2 (0.5 mm spacer steps)"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "system_type": "hub",
+        "ratio_convention": "output_over_input",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          0.686
+        ],
+        "fit": {
+          "rear_dropout": [
+            "closed_thru"
+          ],
+          "rear_axle": [
+            "thru_bolt"
+          ],
+          "rear_torque_reaction": [
+            "classified_its",
+            "classified_flat_mount",
+            "classified_post_mount"
+          ],
+          "driver_interface": "Classified 9-spline",
+          "brake_compatibility": "disc_only",
+          "single_sprocket_pair": true,
+          "max_rear_sprocket_teeth": 34
+        }
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "drivetrain": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.position": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_gear_location": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratios": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.internal_ratio_labels": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.compatible_cassettes": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-hub-selection"
+        ],
+        "interfaces.axle_standard": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.rotor_mount": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.brake_compatibility": [
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-bike-checklist"
+        ],
+        "interfaces.torque_support": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "dimensions_mm.beltline_min": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "dimensions_mm.beltline_max": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.max_rear_sprocket_teeth": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.beltline_steps_mm": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "sku": [
+          "classified-hc-hub-selection"
+        ],
+        "mass_g": [
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Frame rear O.L.D. must be 148 mm with 12 mm thru-axle and disc brakes (Flat Mount, Post Mount, or internal torque support); rim brakes not supported (Manual Q3 2025, pp. 6, 13–15).",
+        "Torque reaction requires approved internal torque support or external Flat Mount / Post Mount torque arm (20 g).",
+        "See the Classified 9-spline tooth-count table for recommended front sprocket sizes by rear tooth count. The cassette minimum chainring limit is not applied to single sprockets."
+      ],
+      "notes": [
+        "Two-speed wireless internal planetary rear hub: 1:1 direct drive and 0.686 reduction ratio (Manual Q3 2025, p. 19).",
+        "Requires proprietary Classified 12 mm Smart Thru-Axle (96 g) and Classified hubshell (100 g); 142 mm and 148 mm hubs are not interchangeable (Manual Q3 2025, pp. 13–15).",
+        "Hub flange PCD, flange offsets, and spoke hole drillings for bare hubshells are not published in the manual and remain unknown.",
+        "Standard multi-speed cassettes cannot be fitted to the 9-spline interface (Manual Q3 2025, p. 15)."
+      ],
+      "sku": "HUB-B148-A00-A-00",
+      "mass_g": 489,
+      "mass_conditions": "Published for PS-Hub 148 mm; not broken down by driver variant."
+    },
+    {
+      "id": "classified-cassette-11s-11-30",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 11-speed 11–30T",
+      "model": "Powershift Cassette",
+      "variant": "11s · 11–30T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,17,19,21,23,26,30",
+        "speeds": "11",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "398%",
+        "ebike_compatible_142": "yes"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          21,
+          23,
+          26,
+          30
+        ]
+      },
+      "mass_g": 178,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-11s-11-34",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 11-speed 11–34T",
+      "model": "Powershift Cassette",
+      "variant": "11s · 11–34T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,17,19,21,24,28,34",
+        "speeds": "11",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "451%",
+        "ebike_compatible_142": "yes"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          21,
+          24,
+          28,
+          34
+        ]
+      },
+      "mass_g": 205,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-11-30",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 11–30T",
+      "model": "Powershift Cassette",
+      "variant": "12s · 11–30T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,16,18,20,22,24,27,30",
+        "speeds": "12",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "398%",
+        "ebike_compatible_142": "yes"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          20,
+          22,
+          24,
+          27,
+          30
+        ]
+      },
+      "mass_g": 190,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-11-34",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 11–34T",
+      "model": "Powershift Cassette",
+      "variant": "12s · 11–34T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,17,19,21,24,27,30,34",
+        "speeds": "12",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "451%",
+        "ebike_compatible_142": "yes"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          21,
+          24,
+          27,
+          30,
+          34
+        ]
+      },
+      "mass_g": 230,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-11-34-shimano",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 11–34T Shimano",
+      "model": "Powershift Cassette",
+      "variant": "12s · 11–34T (Shimano)",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,17,19,21,24,27,30,34",
+        "speeds": "12",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "451%",
+        "ebike_compatible_142": "yes"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          21,
+          24,
+          27,
+          30,
+          34
+        ]
+      },
+      "mass_g": 179,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-11-40",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 11–40T",
+      "model": "Powershift Cassette",
+      "variant": "12s · 11–40T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,17,19,22,25,29,34,40",
+        "speeds": "12",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "530%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          22,
+          25,
+          29,
+          34,
+          40
+        ]
+      },
+      "mass_g": 248,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-10-36",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 10–36T",
+      "model": "Powershift Cassette",
+      "variant": "12s · 10–36T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "10,11,12,13,14,16,18,21,24,28,32,36",
+        "speeds": "12",
+        "freehub": "Classified CD27",
+        "driver_interface": "Classified CD27",
+        "total_gear_range_with_powershift": "525%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27"
+        ],
+        "cassette_teeth": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          16,
+          18,
+          21,
+          24,
+          28,
+          32,
+          36
+        ]
+      },
+      "mass_g": 243,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Requires CD27 driver interface; incompatible with legacy CD33 hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-10-40",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 10–40T",
+      "model": "Powershift Cassette",
+      "variant": "12s · 10–40T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "10,12,14,16,18,20,22,25,28,32,36,40",
+        "speeds": "12",
+        "freehub": "Classified CD27",
+        "driver_interface": "Classified CD27",
+        "total_gear_range_with_powershift": "583%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27"
+        ],
+        "cassette_teeth": [
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          25,
+          28,
+          32,
+          36,
+          40
+        ]
+      },
+      "mass_g": 275,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Requires CD27 driver interface; incompatible with legacy CD33 hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-12s-10-40-288g",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 12-speed 10–40T (288 g variant)",
+      "model": "Powershift Cassette",
+      "variant": "12s · 10–40T · 288 g with spacer",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "10,12,14,16,18,20,22,25,28,32,36,40",
+        "speeds": "12",
+        "freehub": "Classified CD27",
+        "driver_interface": "Classified CD27",
+        "total_gear_range_with_powershift": "583%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27"
+        ],
+        "cassette_teeth": [
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          25,
+          28,
+          32,
+          36,
+          40
+        ]
+      },
+      "mass_g": 288,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Requires CD27 driver interface; incompatible with legacy CD33 hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown.",
+        "Official table lists two 12-speed 10–40 rows with identical teeth and different weights; it does not identify the 288 g row as T-Type."
+      ]
+    },
+    {
+      "id": "classified-cassette-13s-11-36",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 13-speed 11–36T",
+      "model": "Powershift Cassette",
+      "variant": "13s · 11–36T",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "11,12,13,14,15,16,18,20,22,25,28,32,36",
+        "speeds": "13",
+        "freehub": "Classified CD27 / Classified CD33",
+        "driver_interface": "Classified CD27 / Classified CD33",
+        "total_gear_range_with_powershift": "477%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27",
+          "Classified CD33"
+        ],
+        "cassette_teeth": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          20,
+          22,
+          25,
+          28,
+          32,
+          36
+        ]
+      },
+      "mass_g": 242,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Compatible with CD27 and legacy CD33 Classified Powershift cassette hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
+    },
+    {
+      "id": "classified-cassette-13s-10-40-t-type",
+      "kind": "cassette",
+      "brand": "Classified",
+      "name": "Classified Powershift Cassette 13-speed 10–40T T-Type",
+      "model": "Powershift Cassette",
+      "variant": "13s · 10–40T T-Type",
+      "source_ids": [
+        "classified-hc-cassettes",
+        "classified-hc-weights",
+        "classified-powershift-manual-q3-2025",
+        "classified-hc-lockrings"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "interfaces": {
+        "drive_system": "classified_powershift",
+        "sprocket_teeth": "10,11,12,13,14,16,18,20,23,26,30,35,40",
+        "speeds": "13",
+        "freehub": "Classified CD27",
+        "driver_interface": "Classified CD27",
+        "total_gear_range_with_powershift": "583%",
+        "ebike_compatible_142": "no"
+      },
+      "drivetrain": {
+        "family": "Classified Powershift",
+        "cassette_drivers": [
+          "Classified CD27"
+        ],
+        "cassette_teeth": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          16,
+          18,
+          20,
+          23,
+          26,
+          30,
+          35,
+          40
+        ]
+      },
+      "mass_g": 279,
+      "mass_conditions": "Includes cassette spacer per Classified component weights table",
+      "field_sources": {
+        "drivetrain": [
+          "classified-hc-cassettes",
+          "classified-powershift-manual-q3-2025",
+          "classified-hc-lockrings"
+        ],
+        "interfaces.drive_system": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.sprocket_teeth": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.speeds": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.freehub": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.driver_interface": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "interfaces.total_gear_range_with_powershift": [
+          "classified-hc-cassettes"
+        ],
+        "interfaces.ebike_compatible_142": [
+          "classified-powershift-manual-q3-2025"
+        ],
+        "mass_g": [
+          "classified-hc-cassettes",
+          "classified-hc-weights"
+        ]
+      },
+      "compatibility_conditions": [
+        "Proprietary one-piece steel cassette for Classified Powershift hubs only; incompatible with standard HG, XDR, Micro Spline, or N3W freehubs (Manual Q3 2025, pp. 14–16).",
+        "Requires CD27 driver interface; incompatible with legacy CD33 hubs (Manual Q3 2025, pp. 14–15).",
+        "Use the specified centering ring and lockring for the hub driver and cassette, per the Classified compatibility matrix."
+      ],
+      "notes": [
+        "Individual cog spacing, cog thickness, and exact cassette chainline are not published by Classified and remain unknown."
+      ]
     }
   ],
   "bent_stays": {

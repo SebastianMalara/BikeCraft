@@ -40,7 +40,16 @@ def resolve_assembly(document, *, geometry=None):
     front_end = resolve_front_end(document.front_end, geometry) if document.front_end is not None else None
     if front_end is not None:
         front_end['warnings'].append('Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use.')
-    drivetrain=resolve_drivetrain(document.drivetrain, geometry, spec) if document.drivetrain is not None else None
+    rear_brake = document.brakes.rear if document.brakes is not None else None
+    rear_brake_kind = ('rim' if getattr(rear_brake, 'kind', 'disc') == 'rim' else 'disc') if rear_brake is not None else None
+    rear_brake_mount = getattr(rear_brake, 'mount_family', None) if rear_brake_kind == 'disc' else None
+    drive_ctx = {
+        'rear_hub_old_mm': document.wheels.rear.hub_old_mm,
+        'rear_axle_diameter_mm': document.wheels.rear.axle_diameter_mm,
+        'rear_brake_kind': rear_brake_kind,
+        'rear_brake_mount': rear_brake_mount,
+    }
+    drivetrain=resolve_drivetrain(document.drivetrain, geometry, spec, context=drive_ctx) if document.drivetrain is not None else None
     if 'rear_triangle' in geometry:
         from .rear_clearance import analyze
         from .rear_triangle import interface_check

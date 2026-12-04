@@ -134,6 +134,22 @@ fn coerce_side(value: &mut Value) {
 }
 
 impl Brakes {
+    pub(crate) fn rear_summary(&self) -> (Option<&'static str>, Option<&'static str>) {
+        match &self.rear {
+            Some(Brake::Disc(disc)) => (
+                Some("disc"),
+                Some(match disc.mount_family {
+                    MountFamily::FlatMount => "flat_mount",
+                    MountFamily::FlatThru => "flat_thru",
+                    MountFamily::PostMount => "post_mount",
+                    MountFamily::IsMount => "is_mount",
+                }),
+            ),
+            Some(Brake::Tagged(TaggedBrake::Rim(_))) => (Some("rim"), None),
+            None => (None, None),
+        }
+    }
+
     pub(crate) fn coerce(value: &mut Value) {
         if let Some(sides) = value.as_object_mut() {
             for side in sides.values_mut() {
