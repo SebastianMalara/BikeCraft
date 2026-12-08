@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "name": "BikeCAD Pro 20.1 Italian single-model construction export",
+  "name": "Third-party CAD Italian single-model vertical export",
   "layout": "vertical",
   "delimiter": ",",
   "decimal_mark": ".",

@@ -10,8 +10,8 @@ ROOT = Path('examples/import-presets')
 
 
 def test_real_vertical_numeric_export_imports_with_provenance():
-    csv_text = (ROOT / 'bikecad-pro-20.1-it-numeric.csv').read_text()
-    preset = CSVImportPreset.model_validate_json((ROOT / 'bikecad-pro-20.1-it.json').read_text())
+    csv_text = (ROOT / 'vertical-export-it-numeric.csv').read_text()
+    preset = CSVImportPreset.model_validate_json((ROOT / 'vertical-export-it.json').read_text())
     result = import_with_preset(csv_text, preset)
     document = result['results'][0]['document']
     geometry = document['geometry']
@@ -29,8 +29,8 @@ def test_real_vertical_numeric_export_imports_with_provenance():
 
 
 def test_vertical_rejects_conflicts_units_and_invalid_selection():
-    csv_text = (ROOT / 'bikecad-pro-20.1-it-numeric.csv').read_text()
-    preset = CSVImportPreset.model_validate_json((ROOT / 'bikecad-pro-20.1-it.json').read_text())
+    csv_text = (ROOT / 'vertical-export-it-numeric.csv').read_text()
+    preset = CSVImportPreset.model_validate_json((ROOT / 'vertical-export-it.json').read_text())
     with pytest.raises(ValueError, match='Conflicting duplicate'):
         import_with_preset(csv_text.replace('sterzo,,73.0,° ,Determinante \n', 'sterzo,,72.0,° ,Determinante \n', 1), preset)
     with pytest.raises(ValueError, match='unit does not match'):

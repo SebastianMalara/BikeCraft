@@ -222,8 +222,8 @@ def test_real_vertical_csv_through_studio(studio):
     root = Path('examples/import-presets')
     _, initial = request(studio, 'GET', '/api/project')
     status, result = request(studio, 'POST', '/api/import-csv', {
-        'csv_text': (root / 'bikecad-pro-20.1-it-numeric.csv').read_text(),
-        'preset': json.loads((root / 'bikecad-pro-20.1-it.json').read_text()), 'row': 0,
+        'csv_text': (root / 'vertical-export-it-numeric.csv').read_text(),
+        'preset': json.loads((root / 'vertical-export-it.json').read_text()), 'row': 0,
     }, initial['token'])
     assert status == 200, result
     assert result['document']['geometry']['reach'] == 392

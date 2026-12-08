@@ -95,10 +95,10 @@ for (const side of ["front", "rear"]) {
   longtailAssembly.wheels[side].tire_height_mm = longtail.geometry[side + "_tire_height"];
 }
 const tabularPreset = example("import-presets/geometry-table-v1.json");
-const verticalPreset = example("import-presets/bikecad-pro-20.1-it.json");
+const verticalPreset = example("import-presets/vertical-export-it.json");
 const table = text("examples", "geometry-table.csv");
 const tableMulti = text("examples", "geometry-table-multi.csv");
-const vertical = text("examples", "import-presets", "bikecad-pro-20.1-it-numeric.csv");
+const vertical = text("examples", "import-presets", "vertical-export-it-numeric.csv");
 const bcad = text("tests", "fixtures", "core_contract", "v1", "bcad_geometry.bcad");
 const tandemStudy = example("tandem-study-document.json");
 const bakfietsStudy = example("bakfiets-study-document.json");

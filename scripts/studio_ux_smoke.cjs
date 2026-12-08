@@ -1490,8 +1490,8 @@ async function exerciseBcadImport(page) {
   await entry.press('Enter');
   assert.equal(await format.inputValue(),'csv');
   const root = path.join(__dirname,'../examples/import-presets');
-  await dialog.getByLabel('Tabella CSV').setInputFiles(path.join(root,'bikecad-pro-20.1-it-numeric.csv'));
-  await dialog.getByLabel('Preset di mappatura JSON').setInputFiles(path.join(root,'bikecad-pro-20.1-it.json'));
+  await dialog.getByLabel('Tabella CSV').setInputFiles(path.join(root,'vertical-export-it-numeric.csv'));
+  await dialog.getByLabel('Preset di mappatura JSON').setInputFiles(path.join(root,'vertical-export-it.json'));
   await verify.press('Enter');
   await title.waitFor();
   await dialog.getByText(/Modello 1/).waitFor();
@@ -1536,13 +1536,13 @@ async function exerciseImportEnglish(page) {
   await dialog.waitFor({state:'hidden'});
   await page.locator('#open-csv').press('Enter');
   const root = path.join(__dirname, '../examples/import-presets');
-  await dialog.getByLabel('CSV table').setInputFiles(path.join(root, 'bikecad-pro-20.1-it-numeric.csv'));
+  await dialog.getByLabel('CSV table').setInputFiles(path.join(root, 'vertical-export-it-numeric.csv'));
   const mapping = dialog.getByLabel('JSON mapping preset');
   await mapping.setInputFiles({name:'bad.json', mimeType:'application/json', buffer:Buffer.from('{')});
   await verify.press('Enter');
   await alert.getByText('The mapping preset must be a valid JSON file.').waitFor();
   assert.equal(await alert.evaluate(el => el === document.activeElement), true);
-  await mapping.setInputFiles(path.join(root, 'bikecad-pro-20.1-it.json'));
+  await mapping.setInputFiles(path.join(root, 'vertical-export-it.json'));
   await verify.press('Enter');
   await title.waitFor();
   await dialog.getByText(/Model 1/).waitFor();
