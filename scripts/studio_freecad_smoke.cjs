@@ -110,9 +110,11 @@ async function main() {
         await page.goto('chrome://settings/');
         await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function');
         await page.evaluate(() => new Promise(resolve => chrome.settingsPrivate.setDefaultZoom(2, resolve)));
+        await page.goto('about:blank');
       }
       await page.addInitScript(() => document.addEventListener('bikecraft:preview', () => {window.__freecadCount=(window.__freecadCount||0)+1;}));
-      const errors = []; page.on('pageerror',error=>errors.push(error.message));
+      const errors = [];
+      page.on('pageerror', error => errors.push({url:page.url(), error:error.stack || error.message}));
       if (process.env.BIKECRAFT_FREECAD_REAL !== '1') {
         await page.route(buildRoute, route => {
           const document = route.request().postDataJSON().document;
@@ -124,7 +126,9 @@ async function main() {
       }
       await page.goto(base); await page.waitForFunction(() => window.__freecadCount && !document.querySelector('#save').disabled);
       if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth,devicePixelRatio]),[720,2]);
-      await witness(page,mode); assert.deepEqual(errors,[]);
+      await witness(page,mode);
+      assert.deepEqual(errors,[],mode);
+      console.log(`FreeCAD Studio passed in ${mode}.`);
     } finally { await context.close(); if (browser) await browser.close(); if (profile) fs.rmSync(profile,{recursive:true,force:true}); }
   }
   console.log(`FreeCAD Studio ${process.env.BIKECRAFT_FREECAD_REAL === '1' ? 'real' : 'mocked'} passed on desktop, mobile and Chrome 200%.`);
