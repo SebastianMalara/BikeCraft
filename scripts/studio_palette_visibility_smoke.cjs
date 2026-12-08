@@ -40,8 +40,12 @@ async function desktop(page, shot) {
   assert.equal(await page.locator('#field-fork_offset').evaluate(el => el === document.activeElement), true);
   const right = fork.locator('.palette-resize[data-edge="e"]');
   for (let i = 0; i < 7; i++) await right.press('Shift+ArrowRight');
-  assert.equal(await fork.getAttribute('data-panel-layout'), 'wide');
-  await shot('06-explicit-wide-fork');
+  const viewport = page.viewportSize();
+  const resized = await fork.boundingBox();
+  assert.ok(resized.width > box.width);
+  assert.ok(resized.x >= 0 && resized.x + resized.width <= viewport.width + 1);
+  assert.equal(await fork.getAttribute('data-panel-layout'), viewport.width >= 900 ? 'wide' : 'tall');
+  await shot('06-resized-fork');
 }
 
 async function narrow(page, layout, shot) {
