@@ -2302,11 +2302,13 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
-    for selection in (['stem'], ['group:wheels', 'group:front'], []):
+    for label, selection in [('component-sheet-stem', ['stem']),
+                             ('component-sheet-groups', ['group:wheels', 'group:front']),
+                             ('component-sheet-empty-selection', [])]:
         payload = {'document':assembly, 'view':'side', 'settings':{'scale':12,'units':'in'}, 'components':selection}
-        sheets.append({'label':'component-sheet-' + '-'.join(selection), 'payload':payload, 'native':native_execute({
-            'contract_version':1,'operation':'studio.sheet','payload':payload,
-        })})
+        native = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
+        assert native['ok'] == bool(selection), native
+        sheets.append({'label':label,'payload':payload,'native':native})
     payload = {'document':painted, 'view':'top', 'centerlines':True}
     with_axes = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
     assert with_axes['ok'] and 'data-tube-centerline' in with_axes['result']['svg']
@@ -2326,7 +2328,7 @@ def main():
         for caption in captions:
             assert caption in sheet['result']['svg'], caption
         assert sheet['result']['sheet'] == {**english_sheet['result']['sheet'], 'language':language}
-    pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
+    pdf_cases = [case for case in sheets if case['label'] not in {'fixed-scale-overflow', 'component-sheet-empty-selection'}]
     pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
     assert pdf_result['ok'], pdf_result
