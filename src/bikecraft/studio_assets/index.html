@@ -777,7 +777,8 @@
       </div>
       <details id="build-body-exports" class="advanced-controls" hidden>
         <summary data-l10n="componentExport.bodies">Individual STEP bodies</summary>
-        <label data-l10n="componentExport.body"><select id="build-body"></select> Built body</label>
+        <label for="build-body" data-l10n="componentExport.body">Built body</label>
+        <select id="build-body"></select>
         <button id="build-body-download" type="button" data-l10n="componentExport.step">Download body STEP</button>
         <p id="build-body-status" role="status"></p>
       </details>
@@ -2686,7 +2687,7 @@
     <p id="drawing-export-help"><span data-l10n="export.help">Salva la vista attiva.</span> <span data-l10n="export.sheetLead">Per un foglio con scala e cartiglio della stessa vista, apri</span> <button id="export-open-sheet" class="inline-link" type="button" aria-haspopup="dialog" data-l10n="drawing.sheet">Tavola in scala</button></p>
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <div data-component-export hidden>
-      <label class="choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+      <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
       <fieldset data-export-parts hidden>
         <legend data-l10n="componentExport.choose">Components to export</legend>
         <div class="drawing-part-groups"></div>
@@ -2776,7 +2777,7 @@
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <form id="sheet-form">
       <div data-component-export hidden>
-        <label class="choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+        <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
         <fieldset data-export-parts hidden>
           <legend data-l10n="componentExport.choose">Components to export</legend>
           <div class="drawing-part-groups"></div>

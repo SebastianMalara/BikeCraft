@@ -101,7 +101,10 @@ async function exerciseComponentExports(browser, {url, artifacts, online, observ
       assert.match(multi, /data-wheel="wheel.front"/);
       assert.doesNotMatch(multi, /data-tube=|data-view-part="dimensions"/);
       await dialog.locator("[data-export-only]").focus();
-      await dialog.evaluate(element => { element.scrollTop = 0; });
+      await dialog.evaluate(element => {
+        element.scrollTop = 0;
+        element.querySelector(".drawing-part-groups").scrollTop = 0;
+      });
       await shot("selection");
       await dialog.locator("#drawing-export-dxf > summary").press("Enter");
       const dxf = (await downloaded(page, "#export-dxf")).bytes.toString();
