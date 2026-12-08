@@ -12576,7 +12576,7 @@ async function run() {
     const readAcceptedDrawing = () => page.locator('#drawing svg').evaluate(svg => {
       const copy = svg.cloneNode(true);
       // Dimension labels move around floating panels without changing the solved drawing.
-      copy.querySelector('[data-standard-dimension-layer]')?.remove();
+      copy.querySelectorAll('[data-standard-dimension-layer]').forEach(layer => layer.remove());
       return {
         markup: copy.outerHTML.replace(/ aria-disabled="[^"]*"/g, ''),
         preview: window.__lastPreview,
