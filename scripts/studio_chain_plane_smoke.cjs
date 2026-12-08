@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {chromium} = require("playwright");
+const {clearance} = require("./studio_overlay_layout_smoke.cjs");
 
 const url = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const output = process.env.BIKECRAFT_UX_ARTIFACTS || "/tmp/bikecraft-chain-plane";
@@ -38,7 +39,8 @@ async function exercise(browser,width,height) {
   };
   const open = doc => change(() => page.locator("#file").setInputFiles({
     name:"chain-plane.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(doc))}));
-  const member = page.locator(`#drawing [data-rear-part="${drive}"]`);
+  const memberSelector = `[data-rear-part="${drive}"]`;
+  const member = page.locator(`#drawing ${memberSelector}`);
   const bend = page.locator(`#drawing [data-drag="bend:${family}stay_drive:0"]`);
   const card = page.locator("#drawing-tube-card");
   const selectView = async id => {
@@ -219,9 +221,12 @@ async function exercise(browser,width,height) {
       else await page.mouse.move(x,y);
       await page.waitForFunction(([old,role])=>document.querySelector(`[data-stay-reading="${role}"]`).textContent!==old,[prior,drive]);
       if (touch) {
+        // Drawing overlays position themselves on the next animation frame.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const tip = await page.locator("#drawing-handle-values").boundingBox();
-        const stay = await member.boundingBox();
-        assert.ok(tip && (tip.y + tip.height < stay.y || tip.y > stay.y + stay.height));
+        assert.ok(tip && tip.x >= 0 && tip.y >= 0 && tip.x + tip.width <= width && tip.y + tip.height <= height,
+          JSON.stringify({tip,width,height}));
+        await clearance(page, memberSelector, {x,y}, "drawing-handle-values");
       }
       await shot("trascina-"+step);
     }

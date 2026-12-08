@@ -10,8 +10,8 @@ const members='[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy
   '[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"]';
 const parts=["stem","wheel.front","saddle"];
 
-async function clearance(page,selector,pointer) {
-  const conflicts=await page.evaluate(({selector,pointer})=>{
+async function clearance(page,selector,pointer,overlay) {
+  const conflicts=await page.evaluate(({selector,pointer,overlay})=>{
     const drawing=document.querySelector("#drawing");
     const svg=drawing.querySelector("svg");
     const view=svg.getBoundingClientRect();
@@ -28,6 +28,7 @@ async function clearance(page,selector,pointer) {
     const stage=drawing.closest(".drawing-stage").getBoundingClientRect();
     const bars=[...document.querySelectorAll(".topbar, main > .project, .inspector, .board-header")];
     return panels.flatMap(([id,box],i)=>{
+      if (overlay && id!==overlay) return [];
       const painted=shapes.flatMap(shape=>{
         const bounds=shape.getBoundingClientRect(), matrix=shape.getScreenCTM();
         if (!matrix || !shape.getClientRects().length) return [];
@@ -63,7 +64,7 @@ async function clearance(page,selector,pointer) {
           ? [[id,"pointer"]]:[],
       ];
     });
-  },{selector,pointer});
+  },{selector,pointer,overlay});
   assert.deepEqual(conflicts,[],selector);
 }
 
@@ -283,8 +284,10 @@ async function exercise(browser,width,height) {
   } finally {await ctx.close();}
 }
 
-(async()=>{
+if (require.main === module) (async()=>{
   const browser=await chromium.launch();
   try {for(const size of [[1366,768],[844,390]])await exercise(browser,...size);}
   finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+module.exports = {clearance};
