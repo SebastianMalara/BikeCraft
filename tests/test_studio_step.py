@@ -191,7 +191,9 @@ def test_generate_3d_dialog_uses_the_direct_step_route():
     for code in ('step_unavailable', 'step_unsupported', 'step_busy', 'core_mismatch'):
         assert code in script
     assert 'path === "/api/step-build"' in script  # Long export timeout.
-    assert 'non è ancora disponibile' not in html and 'senza FreeCAD' in html
+    step_help = re.search(r'data-l10n="build\.dialog\.step">([^<]+)</p>', html).group(1)
+    assert 'Crea direttamente uno STEP' in step_help and 'OCP' in step_help
+    assert 'FreeCAD' not in step_help and 'non è ancora disponibile' not in step_help
 
 
 def test_step_copy_is_current_in_every_locale():
