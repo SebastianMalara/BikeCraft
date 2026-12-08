@@ -52,10 +52,34 @@ async function exercise(browser, width, height, locale) {
     for (const item of items) {
       assert.ok(item.height >= (mobile ? 44 : 32) && item.height <= 48 && item.fits, context);
     }
-    assert.ok(Math.abs(box.height - contentHeight - paddingAndBorder) < 1 && !scrolls, context);
-    assert.ok(Math.abs(box.top - anchor.bottom - 4) < 1, context);
     assert.ok(box.left >= 7 && box.right <= width - 7 && box.bottom <= height - 7, context);
+    const naturalHeight = contentHeight + paddingAndBorder;
+    const spaceBelow = height - 8 - (anchor.bottom + 4);
+    const spaceAbove = anchor.top - 4 - 8;
+    const below = naturalHeight <= spaceBelow || spaceBelow >= spaceAbove;
+    const availableHeight = below ? spaceBelow : spaceAbove;
+    assert.ok(Math.abs(box.height - Math.min(naturalHeight, availableHeight)) < 1, context);
+    assert.equal(scrolls, naturalHeight > availableHeight + 1, context);
+    assert.ok(Math.abs(below ? box.top - anchor.bottom - 4 : anchor.top - box.bottom - 4) < 1, context);
     await capture('aperto');
+    if (scrolls) {
+      await trigger.focus();
+      const commands = await menu.locator('button:visible:enabled').all();
+      assert.ok(commands.length > 1, context);
+      for (const [index, command] of commands.entries()) {
+        await page.keyboard.press('Tab');
+        assert.ok(await command.evaluate(node => node === document.activeElement), context);
+        const reachable = await command.evaluate(node => {
+          const item = node.getBoundingClientRect();
+          const bounds = node.parentElement.getBoundingClientRect();
+          const center = item.top + item.height / 2;
+          return center > bounds.top && center < bounds.bottom;
+        });
+        assert.ok(reachable, context);
+        await capture(`comando-${index + 1}`);
+      }
+      assert.ok(await menu.evaluate(node => node.scrollTop > 0), context);
+    }
     await page.keyboard.press('Escape');
     await menu.waitFor({state: 'hidden'});
     assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
