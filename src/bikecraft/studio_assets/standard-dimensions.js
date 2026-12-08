@@ -198,9 +198,8 @@ function drawStandards(svg, rows, narrow, activeDrag) {
     if (background) background.after(lines);
     else svg.prepend(lines);
   }
-  const handle = svg.querySelector(":scope > [data-drag]");
-  if (handle) handle.before(hitAreas);
-  else svg.append(hitAreas);
+  // A line crossing a selectable part stays behind the part, just like its ink.
+  lines.after(hitAreas);
   svg.append(readings);
   const blockers = [...svg.querySelectorAll("[data-studio-shade], [data-drag], [data-annotation] text, [data-view-part=dimensions] text, [data-special-part=load-envelope]")]
     .filter(el => el.getClientRects().length)
