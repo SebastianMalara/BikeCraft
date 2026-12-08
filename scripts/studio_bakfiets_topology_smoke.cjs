@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..');
 const CARGO = ['Head_tube_PROXY', 'bakfiets_front_head', 'bakfiets_upper_boom', 'bakfiets_lower_boom'];
 const EXPECTED = {
   diamond: ['chain_drive', 'chain_left', 'down_tube', 'seat_drive', 'seat_left', 'seat_tube', 'top_tube'],
-  'step-through': ['chain_drive', 'chain_left', 'down_tube', 'seat_drive', 'seat_left', 'seat_tube'],
+  'step-through': ['chain_drive', 'chain_left', 'down_tube', 'seat_drive', 'seat_left', 'seat_tube', 'top_tube'],
   mixte: ['chain_drive', 'chain_left', 'down_tube', 'extra_tube_longherone-destro',
           'extra_tube_longherone-sinistro', 'seat_drive', 'seat_left', 'seat_tube'],
   branched: ['chain_drive', 'chain_left', 'extra_tube_montante-ramo',
