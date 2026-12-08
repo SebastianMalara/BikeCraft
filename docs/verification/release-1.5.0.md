@@ -62,6 +62,7 @@ OCP and FreeCAD support the frame and wheels from the Gates study. Their direct 
 The candidate and 1.4.0 made identical measurements on all 45 supported examples and studies. The numerical comparison covered 146,510 values with zero differences. Ten examples remained unavailable through the preview entry points used by the witness. The same three Albarda projects and all measured example documents remain byte-identical.
 
 The approved `269b75a0` cherry-pick landed as `af4e6d53`. It updates the example readme and renames the vertical CSV and mapping preset to `vertical-export-it-numeric.csv` and `vertical-export-it.json`. The CSV bytes and all mapping fields match the former files. The preset's descriptive name changes. Three Python vertical-import checks passed using the new paths.
+The existing Italian and English Studio import flows passed on both editions at 1366 × 768 and 844 × 390. The Italian flow checked recovery, save and reopen of the geometry import and previewed the renamed vertical CSV. The English flow checked malformed mapping recovery, the renamed preset and the vertical preview before canceling without changing the open project.
 
 ## Verification completed before shutdown
 
@@ -140,6 +141,7 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - All six fresh and 1.4.0-migrated multi-user scenarios passed on the exact native archive and the two OrbStack images. Twelve account checks covered both accounts in each scenario. In every migrated store the administrator could see the original revision and the second account could see none.
 - The packaged Online bundle and macOS archive each passed Studio at 1366 × 768 and 844 × 390. The packaged Self-hosted replay exported nine real OCP solids at both sizes. Chrome at actual 200% zoom passed six focused axe states in each edition with zero violations.
 - The exact full CAD driver collected 3,035 cases with FreeCAD, SolidCraft and OCP. It passed 3,025 cases and hit one stale assertion that expected a removed phrase in the direct STEP help. Smoke-only commit `7e5e9ad3` checks the current notice's direct OCP route and its dependency. The nine-test STEP module passed the replay. The combined result is 3,026 passes and nine skips. The exact macOS wheel supplied both skipped package-context witnesses, giving 3,028 passes and seven optional skips.
+- The complete pinned Python 3.11 collection passed 2,669 tests with 366 skips. Python 3.12 with Rust integration passed 2,826 tests with 209 skips. Both used the `d5d484f4` bundle and the corrected STEP test, with zero failures. The full CAD run supplied the separate opt-in CAD coverage.
 
 ## Acceptance witnesses by issue
 
