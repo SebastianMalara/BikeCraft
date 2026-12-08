@@ -11,7 +11,9 @@ const generic = "nominal/38x1/0.7/1x750";
 
 async function exercise(browser, width, height, zoomContext) {
   const scale = Math.max(1650 / width, 962 / height) + .01;
-  const context = zoomContext ?? await browser.newContext({viewport:{width,height}, deviceScaleFactor:scale, locale:"en-GB"});
+  const context = zoomContext ?? await browser.newContext({
+    viewport:{width,height}, deviceScaleFactor:scale, locale:"en-GB", hasTouch:width === 844,
+  });
   const page = context.pages()[0] ?? await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -216,7 +218,7 @@ async function exercise(browser, width, height, zoomContext) {
   }
   const browser = await chromium.launch();
   try {
-    for (const [width, height] of [[1366,768], [390,844], [720,500]]) await exercise(browser, width, height);
+    for (const [width, height] of [[1366,768], [844,390], [390,844], [720,500]]) await exercise(browser, width, height);
   } finally {
     await browser.close();
   }
