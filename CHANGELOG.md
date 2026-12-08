@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Documented the proposed advanced drivetrain lab (#183), starting with Alfine 11 and Growtac Equal.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.
