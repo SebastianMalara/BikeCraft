@@ -50,6 +50,8 @@ export function stayProfileControls(context, side, family) {
   for (const key of ["side", "plan", "tip"]) Object.assign(fields[key], {min:"2.01", max:"79.99", required:true});
   Object.assign(fields.taper, {min:"1", max:"2000", required:true});
   Object.assign(fields.clock, {min:"-90", max:"90", required:true});
+  // Required profile fields are inactive until a stay and a shape use them.
+  for (const field of Object.values(fields)) field.disabled = true;
   const help = document.createElement("p");
   help.className = "field-help";
   bindMessage(help, "rear.profile.help");
@@ -79,7 +81,10 @@ export function stayProfileControls(context, side, family) {
     const kind = shape.value;
     const visible = {side:kind === "oval" || kind === "taper", plan:kind === "oval" || kind === "taper",
       tip:kind === "taper", taper:kind === "taper", clock:kind === "oval" || kind === "taper"};
-    for (const [key, field] of Object.entries(fields)) field.parentElement.hidden = !visible[key];
+    for (const [key, field] of Object.entries(fields)) {
+      field.parentElement.hidden = !visible[key];
+      field.disabled = !visible[key];
+    }
     apply.disabled = !ready || locked() || kind === "custom";
   }
 
@@ -112,7 +117,10 @@ export function stayProfileControls(context, side, family) {
     if (!current) return;
     const stay = config();
     details.hidden = !stay;
-    if (!stay) return;
+    if (!stay) {
+      for (const field of Object.values(fields)) field.disabled = true;
+      return;
+    }
     describe(stay, current.rear_triangle?.stays?.[side.value]);
     const basis = JSON.stringify(stay.section ?? null) + stay.diameter_mm;
     let draft = drafts.get(side.value);

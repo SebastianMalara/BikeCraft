@@ -50,9 +50,25 @@ async function exercise(browser, width, height) {
   };
   const noHorizontalScroll = async label =>
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label);
+  const profileFields = page.locator("#chain-stay-profile input, #seat-stay-profile input");
+  const disabledProfileFields = () => profileFields.evaluateAll(nodes => nodes.filter(node => node.disabled).length);
 
   await page.goto(base);
   await ready();
+  // Projects without explicit stays must keep all unfilled draft controls out of validation.
+  await page.locator("#chain-stay-profile[hidden]").waitFor({state:"attached"});
+  await page.locator("#seat-stay-profile[hidden]").waitFor({state:"attached"});
+  assert.equal(await profileFields.count(), 10);
+  assert.equal(await disabledProfileFields(), 10, "A project without stays disables both sets of required profile inputs");
+  await open("geometry");
+  const reach = page.locator("#field-reach");
+  const requestedReach = Number(await reach.inputValue()) + 2;
+  await shot("geometry-without-stays");
+  await edit(async () => { await reach.fill(String(requestedReach)); await reach.press("Enter"); });
+  assert.ok(Math.abs((await page.evaluate(() => window.stayResult.ground_controls.reach)) - requestedReach) < 0.1);
+  await shot("geometry-edited-without-stays");
+  await close();
+
   await edit(() => page.locator("#file").setInputFiles(fixture));
   let {config, solved} = await stays();
   const roundBefore = JSON.stringify(solved.chain_left.sections.map(s => s.origin_mm));
@@ -108,7 +124,11 @@ async function exercise(browser, width, height) {
   const role = await page.locator("#chain-stay-side").inputValue();
   const other = role === "chain_left" ? "chain_drive" : "chain_left";
   await page.locator("#chain-stay-profile-shape").selectOption("oval");
-  assert.ok(await page.locator("#chain-stay-profile-tip").isHidden());
+  for (const key of ["tip", "taper"]) {
+    const field = page.locator("#chain-stay-profile-" + key);
+    assert.ok(await field.isHidden());
+    assert.ok(await field.isDisabled(), "Taper-only input is disabled for an oval");
+  }
   await page.locator("#chain-stay-profile-side").fill("26");
   await page.locator("#chain-stay-profile-plan").fill("18");
   await page.locator("#chain-stay-profile-clock").fill("10");
@@ -174,6 +194,7 @@ async function exercise(browser, width, height) {
   await edit(() => page.locator("#chain-stay-catalog-unlock").press("Enter"));
   await page.locator("#chain-stay-profile-shape").selectOption("round");
   assert.ok(await page.locator("#chain-stay-profile-side").isHidden());
+  assert.equal(await details.locator("input:disabled").count(), 5, "A round stay disables all profile dimensions");
   await edit(() => page.locator("#chain-stay-profile-apply").press("Enter"));
   ({config, solved} = await stays());
   assert.equal(config.chain_left.section, undefined);
@@ -203,6 +224,14 @@ async function exercise(browser, width, height) {
     await edit(() => seatPlan.press("Enter"));
     await shot("view-seat-plan");
   }
+  await edit(async () => {
+    await page.locator("#new").press("Enter");
+    await page.locator("#new-preset").selectOption("road");
+    await page.locator("#create-project").press("Enter");
+  });
+  await page.locator("#chain-stay-profile[hidden]").waitFor({state:"attached"});
+  await page.locator("#seat-stay-profile[hidden]").waitFor({state:"attached"});
+  assert.equal(await disabledProfileFields(), 10, "Switching back to a project without stays disables previously active fields");
   assert.deepEqual(errors, []);
   await page.close();
   console.log(`PASS stay sections ${width} × ${height}`);
