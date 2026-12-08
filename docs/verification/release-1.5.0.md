@@ -94,6 +94,11 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - The Self-hosted no-publish driver passed for macOS arm64, Linux arm64 and Linux amd64. Both OrbStack images exercised offline install, Studio, CLI, MCP, restart and restore. Each browser smoke reopened the edited project and verified a nine-solid OCP STEP result. The final images and the final macOS archive also passed both account modes tested with two accounts, from fresh data and from the archived 1.4.0 revision. Both optional wheel-context tests from the CAD suite passed on the final macOS wheel. The remaining seven skips cover six LinuxCNC cases and the independent DXF verification with ezdxf.
 - The exact artifact suite used Python 3.11.13 and 3.12.12, Rust 1.93.0, Node 22.23.4, Playwright 1.62.1 and OrbStack Docker 29.8.2. The CAD evidence uses FreeCAD 1.1.4, SolidCraft CLI 0.48.1 and OCP 8.0.1.1.0.
 - After the Mac restarted, both preview listeners were restored from the artifacts recorded in the [1.4.0 verification report](release-1.4.0.md). Both version endpoints returned 1.4.0 at `bbd29b62a04298ae04e7ceb16161ab03b585f426`. The 1.5.0 artifact checks use separate loopback ports.
+- The narrow Online artifact replay passed the complete Studio workflow at 844 × 390. The smoke closes the Project palette after reopening the archived revision, before starting another wizard. It observed 135 static GETs, no API requests and no external requests. The cable-routing replay passed in both editions after applying a drivetrain and opening its advanced settings before testing the shortcut.
+
+## Short landscape layout
+
+- The mounted-panels smoke measured only 19 CSS pixels of drawing on the first 844 × 390 Self-hosted visit. `d4a10b5b` compacts project and status chrome and shows the drawing before its secondary controls in short landscape windows. The language replay exercised the initial, dirty and wrapped-feedback states, and opened the camera, drawing parts, More and drawing export controls. Trial measurements ranged from 140 to 162 CSS pixels of drawing. The full browser driver and the Online and Self-hosted artifact rebuilds on this change are still open.
 
 ## Acceptance witnesses by issue
 
