@@ -12573,7 +12573,17 @@ async function run() {
 
     // Delay the worker reply until the user closes the field's section.
     await page.evaluate(() => { window.__holdCore = true; });
-    const previousDrawing = await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML);
+    const readAcceptedDrawing = () => page.locator('#drawing svg').evaluate(svg => {
+      const copy = svg.cloneNode(true);
+      // Dimension labels move around floating panels without changing the solved drawing.
+      copy.querySelector('[data-standard-dimension-layer]')?.remove();
+      return {
+        markup: copy.outerHTML.replace(/ aria-disabled="[^"]*"/g, ''),
+        preview: window.__lastPreview,
+        sequence: window.__previewSequence,
+      };
+    });
+    const previousDrawing = await readAcceptedDrawing();
     const stemLength = page.locator('#front-end-stem_length_mm');
     try {
       await stemLength.fill('1');
@@ -12585,7 +12595,7 @@ async function run() {
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
     await assertOpenPanel(page, 'panel-stem');
     assert.equal(await page.locator('#save').isDisabled(), true);
-    assert.equal((await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML)).replace(/ aria-disabled="[^"]*"/g, ''), previousDrawing.replace(/ aria-disabled="[^"]*"/g, ''));
+    assert.deepEqual(await readAcceptedDrawing(), previousDrawing);
     assert.equal(await page.locator('#drawing [data-drag][aria-disabled="false"]').count(), 0);
     await stemLength.fill('');
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
