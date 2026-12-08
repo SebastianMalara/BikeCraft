@@ -3,13 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {chromium} = require("playwright");
-const {studioEntryUrl} = require("./studio_smoke_input.cjs");
+const {addDefaultDrivetrain, studioEntryUrl} = require("./studio_smoke_input.cjs");
 const base = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 const old = require("../tests/fixtures/core_contract/v1/assembly_flat.json");
 
 async function exercise(browser, width, height) {
-  const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:Math.ceil(Math.max(1,1650/width,962/height)), bypassCSP:true});
+  const page = await browser.newPage({viewport:{width,height}, hasTouch:width === 844, deviceScaleFactor:Math.ceil(Math.max(1,1650/width,962/height)), bypassCSP:true});
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => document.addEventListener("bikecraft:preview", e => {window.cableProject = e.detail.document;}));
@@ -49,6 +49,11 @@ async function exercise(browser, width, height) {
     assert.equal(original.routes[0].routing,undefined);
     for (const source of ["tubes","brakes","drivetrain"]) {
       await press("#panel-"+source+" > summary","card-"+source);
+      if (source === "drivetrain") {
+        await addDefaultDrivetrain(page);
+        await page.waitForFunction(() => window.cableProject?.drivetrain);
+        await press("#drivetrain-advanced > summary", "drivetrain-advanced");
+      }
       const link = "#panel-"+source+" button[data-l10n='cables.routing.title']";
       assert.equal(await el(link).isVisible(),true);
       await press(link,"routing-from-"+source);
@@ -143,7 +148,7 @@ async function exercise(browser, width, height) {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
   try {
     const widths = process.argv.slice(2).map(Number);
-    for (const [w,h] of [[1650,962],[1366,768],[390,844]]) {
+    for (const [w,h] of [[1650,962],[1366,768],[844,390]]) {
       if (!widths.length || widths.includes(w)) await exercise(browser,w,h);
     }
   } finally {await browser.close();}
