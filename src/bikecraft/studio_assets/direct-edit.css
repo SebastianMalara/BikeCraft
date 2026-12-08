@@ -76,6 +76,9 @@
 #drawing-side-dimensions .part-dimension + .part-dimension { margin-inline-start:4px; }
 
 #drawing-view-tools[open] > .drawing-tool-content { z-index:16; }
+@media (761px <= width < 1200px) and (max-height: 500px) and (orientation: landscape) {
+  #drawing-view-tools[open] > .drawing-tool-content { z-index:60; }
+}
 .drawing-overlay-dock { display:flex; justify-content:flex-end; align-items:flex-start; flex-wrap:wrap; gap:5px; overflow-anchor:none; }
 .drawing-overlay-dock:not(:empty) { padding:5px; }
 .drawing-overlay-dock > :is(#drawing-tube-card,#drawing-side-dimensions,#drawing-handle-values) { position:static; }
