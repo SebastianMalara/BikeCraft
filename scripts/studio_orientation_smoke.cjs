@@ -46,7 +46,15 @@ async function run(browser, portrait, locale, startInLandscape = false) {
     const editedReach = Number(await reach.inputValue()) + 2;
     await reach.fill(String(editedReach));
     await reach.press("Enter");
-    await page.locator("#undo-edit:enabled").waitFor();
+    const undo = page.locator("#undo-edit");
+    const error = page.locator("#status.error");
+    await page.waitForFunction(() => !document.querySelector("#undo-edit").disabled ||
+      document.querySelector("#status").classList.contains("error"));
+    if (await error.isVisible()) {
+      await capture("geometry-error");
+      assert.fail(`${locale} ${portrait.width}px: ${await error.textContent()}`);
+    }
+    assert.ok(await undo.isEnabled());
     await capture("unsaved-geometry");
     await geometry.press("Escape");
     await page.locator("#open-preferences").press("Enter");
@@ -71,7 +79,7 @@ async function run(browser, portrait, locale, startInLandscape = false) {
     await geometry.press("Enter");
     await reach.waitFor();
     assert.equal(Number(await reach.inputValue()), editedReach);
-    assert.ok(await page.locator("#undo-edit").isEnabled());
+    assert.ok(await undo.isEnabled());
     await capture("unsaved-geometry-restored");
   } finally { await page.close(); }
 }

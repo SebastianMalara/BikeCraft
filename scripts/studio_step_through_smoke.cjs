@@ -61,11 +61,11 @@ async function exercise(page, scenario) {
   });
   await page.goto(url);
   if (scenario === 'portrait') {
-    const rotate = page.getByText(/rotate your device/i).first();
-    if (await rotate.isVisible()) {
-      await shot('rotate');
-      return 'rotate prompt';
-    }
+    const rotate = page.getByRole('dialog', {name:'Rotate your device'});
+    await rotate.waitFor();
+    assert.equal(await rotate.evaluate(dialog => dialog.matches(':modal')), true);
+    await shot('rotate');
+    return 'rotate prompt';
   }
   await shot('before');
   try {

@@ -206,7 +206,10 @@ async function exercise(page, label) {
   await next(page, 'review');
   assert.ok((await page.locator('#bike-wizard-summary').innerText()).includes('ANSUR II'), 'profile-estimated avatar shown as such');
   const city = await edit(page, () => page.locator('#bike-wizard-confirm').click());
-  assert.equal(city.frame.geometry.topology.omit_top_tube, true);
+  assert.equal(city.frame.geometry.topology.omit_top_tube, false);
+  assert.deepEqual(city.frame.geometry.topology.step_through,
+    {spacing_diameters: 1.5, head_offset_mm: 0, seat_offset_mm: 0});
+  assert.equal(await page.locator('#drawing [data-tube="top_tube"]').count(), 1);
   assert.deepEqual(city.rider.body_measurements, {protocol: 'bikecraft-body-v1', provenance: 'fitter', ...BODY});
   assert.equal(city.rider.posture_preference, 'upright');
   assert.equal(city.rider.avatar_basis, 'profile_estimated');
