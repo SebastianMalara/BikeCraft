@@ -21,7 +21,8 @@ async function measure(page) {
       const slot = summary.closest('.launcher-slot').getBoundingClientRect();
       const text = [...summary.children].find(child => child.matches('span') && getComputedStyle(child).display !== 'none' && child.getBoundingClientRect().width > 2);
       const box = text?.getBoundingClientRect();
-      return {visible: Boolean(box), inside: Boolean(box) && box.left >= slot.left - 1 && box.right <= slot.right + 1, height: box?.height ?? 0};
+      return {visible: Boolean(box), inside: Boolean(box) && box.left >= slot.left - 1 && box.right <= slot.right + 1,
+        height: box?.height ?? 0, name:summary.getAttribute('aria-label')?.trim()};
     });
     const svg = document.querySelector('#drawing svg');
     return {count: boxes.length, heights: [...new Set(boxes.map(box => Math.round(box.height)))], overlaps, captions,
@@ -72,6 +73,10 @@ async function setLargeText(page, value) {
         assert.equal(state.captions.length, 18);
         if (width === 1366) {
           assert.ok(state.captions.every(caption => caption.visible && caption.inside), `${locale} ${label} captions ${JSON.stringify(state.captions)}`);
+        } else if (width === 844) {
+          assert.ok(await page.locator('#inspector-launchers').isVisible());
+          assert.ok(state.captions.every(caption => caption.name && (!caption.visible || caption.inside)),
+            `${locale} ${label} landscape launchers ${JSON.stringify(state.captions)}`);
         } else {
           assert.ok(await page.locator('#panel-chooser').isVisible());
         }
