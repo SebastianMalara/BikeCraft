@@ -117,7 +117,8 @@ async function ux(page,label) {
  try {
   const result=await parity(browser);
   console.log('Brake geometry parity passed: '+JSON.stringify(result));
-  for(const [width,height] of [[1366,768],[390,844],[720,844]]){
+  const viewports=[[1366,768],[844,390],[390,844],[720,844]];
+  for(const [width,height] of viewports){
    const deviceScaleFactor=Math.ceil(Math.max(1650/width,962/height));
    const page=await browser.newPage({locale:'it-IT',viewport:{width,height},deviceScaleFactor});
    await ux(page,String(width));
@@ -130,7 +131,7 @@ async function ux(page,label) {
    try{const page=context.pages()[0];await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));await ux(page,'zoom200');zoom=await page.evaluate(()=>({width:innerWidth,dpr:devicePixelRatio}));assert.equal(zoom.width,720);assert.equal(zoom.dpr,2);}
    finally{await context.close();fs.rmSync(profile,{recursive:true,force:true});}
   }
-  fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({...result,ux_widths:[1366,390,720],zoom200:zoom},null,2));
-  console.log(JSON.stringify(result)+'; Studio keyboard, errors, undo/redo and save/reopen passed at 1366/390/720 px.');
+  fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({...result,ux_widths:viewports.map(([width])=>width),zoom200:zoom},null,2));
+  console.log(JSON.stringify(result)+'; Studio keyboard, errors, undo/redo and save/reopen passed at '+viewports.map(size=>size.join('×')).join(', ')+'.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
