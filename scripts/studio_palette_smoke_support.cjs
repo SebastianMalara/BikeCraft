@@ -48,11 +48,11 @@ async function shot(page, prefix, name) {
 }
 
 async function run(issue, exercise) {
-  async function check(page, layout, locale) {
+  async function check(page, layout, locale, variant = layout) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await load(page);
-    const prefix = [issue, layout, locale].join('-');
+    const prefix = [issue, variant, locale].join('-');
     await exercise(page, layout, name => shot(page, prefix, name));
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -89,11 +89,11 @@ async function run(issue, exercise) {
   try {
     for (const locale of locales) {
       for (const [layout, width, height, deviceScaleFactor] of [
-        ['desktop', 1366, 768, 2], ['mobile', 720, 500, 3],
+        ['desktop', 1366, 768, 2], ['mobile', 844, 390, 3], ['mobile', 720, 500, 3],
       ]) {
         const page = await browser.newPage({locale, viewport:{width, height}, deviceScaleFactor, hasTouch:layout === 'mobile'});
         try {
-          await check(page, layout, locale);
+          await check(page, layout, locale, `${layout}-${width}x${height}`);
         } finally {
           await page.close();
         }

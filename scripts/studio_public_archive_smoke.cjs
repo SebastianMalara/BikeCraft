@@ -59,8 +59,11 @@ async function main() {
       await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');
       await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));await exercise(page);
       assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);
-    } else for (const width of [1100,390]) {
-      const page=await browser.newPage({locale: 'it-IT', viewport:{width,height:844}});await exercise(page);await page.close();
+    } else for (const [width, height] of [[1366,768],[844,390],[1100,844],[390,844]]) {
+      const page = await browser.newPage({locale: 'it-IT', viewport:{width,height}, hasTouch:width === 844});
+      await exercise(page);
+      await page.close();
+      console.log(`Public archive checks passed at ${width}x${height}.`);
     }
     console.log('Public archive browser witness passed.');
   } finally {if(context)await context.close();if(browser)await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}

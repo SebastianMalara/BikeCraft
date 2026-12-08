@@ -89,9 +89,9 @@ async function main(){
   const context=zoom?await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:'chrome',viewport:null,args:['--window-size=1440,1000']}):null;
   try{
     if(zoom){const p=context.pages()[0];await p.goto('chrome://settings/');await p.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await p.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));await exercise(p);assert.deepEqual(await p.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);}
-    else for(const [width,height] of [[1366,768],[1100,844],[390,844]]) {
+    else for(const [width,height] of [[1366,768],[844,390],[1100,844],[390,844]]) {
       const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
-      const p = await browser.newPage({locale: 'it-IT', viewport:{width,height}, deviceScaleFactor});
+      const p = await browser.newPage({locale: 'it-IT', viewport:{width,height}, deviceScaleFactor, hasTouch:width === 844});
       await exercise(p);
       await p.close();
       console.log(`Archive management checks passed at ${width}x${height}.`);

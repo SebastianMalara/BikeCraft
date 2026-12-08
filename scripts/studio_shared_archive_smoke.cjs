@@ -77,8 +77,11 @@ async function main() {
       await exercise(page);
       assert.deepEqual(await page.evaluate(() => [innerWidth,devicePixelRatio]),[720,2]);
     } else {
-      for (const width of [1100,390]) {
-        const page=await browser.newPage({locale: 'it-IT', viewport:{width,height:844}}); await exercise(page); await page.close();
+      for (const [width, height] of [[1366,768],[844,390],[1100,844],[390,844]]) {
+        const page = await browser.newPage({locale: 'it-IT', viewport:{width,height}, hasTouch:width === 844});
+        await exercise(page);
+        await page.close();
+        console.log(`Shared archive checks passed at ${width}x${height}.`);
       }
     }
     console.log('Shared archive browser witness passed.');
