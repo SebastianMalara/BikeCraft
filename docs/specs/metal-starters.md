@@ -47,8 +47,38 @@ comparison and the intentional departures of the original designs.
 | Aluminium gravel | [Giant Revolt 1, 2026 UK, Geometry, short and long positions](https://www.giant-bicycles.com/gb/revolt-1?partnumber=9080014115) | The pilot's 1029–1069 mm wheelbase, 64–69 mm trail and 42 mm tyre overlap the chart's 1025–1071 mm, 65–75 mm and 42 mm. Its 437 mm rear centre stays fixed. The S fit is a little lower and shorter than the first charted size. |
 | Aluminium 29er trail hardtail | [Giant Fathom 29, 2025 Canada, Geometry and fork specification](https://www.giant-bicycles.com/ca/fathom-29-2025?partnumber=1043006124) | The pilot spans 417–467 mm reach with 114–118 mm trail at reference sag, compared with published S–L reach of 425–470 mm and 122 mm trail. The longer rear centre adds tyre room. Standover uses the pilot's explicit midpoint datum and may differ from the chart's standover datum. |
 | Aluminium city diamond | [Giant Escape Disc 2, 2025 US, Geometry](https://www.giant-bicycles.com/us/escape-disc-2-2025) | The pilot's 552–608 mm stack and 399–427 mm reach overlap 538–613 and 406–423 mm. The pilot has 62–68 mm nominal trail compared with 69–76 mm in the chart. The tall front fit and long rear centre give more room for upright fit and tyre clearance. |
-| Steel gravel and bikepacking | [Surly Straggler 700c, black, Frame Geometry](https://surlybikes.com/products/straggler-700c-black) and [Fairlight Frame Geometries, v3.0, 14 Aug 2025, Faran 2.5, p. 6](https://media.fairlightcycles.com/wp-content/uploads/2025/08/Fairlight-Frame-Geometries-2025.pdf#page=6) | The pilot's 562–623 mm stack and 373–401 mm reach sit within the Faran chart's combined fit envelope. Its 68–73 mm trail is near the higher-trail end of that chart. Its 450 mm rear centre adds room for a nominal 47 mm tyre and a luggage study compared with the Straggler's shown 425–430 mm rear centres. |
+| Steel gravel and bikepacking | [Surly Straggler 700c, black, Frame Geometry](https://surlybikes.com/products/straggler-700c-black) and [Fairlight Frame Geometries, v3.0, 14 Aug 2025, Secan 3.0, p. 6](https://media.fairlightcycles.com/wp-content/uploads/2025/08/Fairlight-Frame-Geometries-2025.pdf#page=6) | The pilot's 562–623 mm stack and 373–401 mm reach sit within the Secan chart's combined fit envelope. Its 68–73 mm trail is near the higher-trail end of that chart. Its 450 mm rear centre adds room for a nominal 47 mm tyre and a luggage study compared with the Straggler's shown 425–430 mm rear centres. |
 | Steel loaded touring | [Surly Disc Trucker 26″, Hi-Viz Black, Frame Geometry](https://surlybikes.com/products/disc-trucker-26-hi-viz-black) | The pilot overlaps the chart's 515–613 mm stack and 362–388 mm reach, with the largest pilot extending to 394 mm reach. The pilot uses 584 mm BSD, a 466 mm rear centre and 51–56 mm trail for the loaded fit study. The cited model's smaller wheels and 450 mm rear centre are independent references. |
+
+The secondary references help distinguish the intended fit from each
+comparator's specific setup.
+
+- **Road.** The endurance study has a similar stack and higher rear centre
+  than the secondary carbon chart. Its 52–56 mm trail is shorter than that
+  chart's 61–68 mm nominal range. [LightCarbon LCR018-D, Geometry](https://www.lightcarbon.com/lightcarbon-aero-endurance-disc-brake-road-carbon-frameset-with-integrated-handlebar_p268.html)
+- **Gravel.** The pilot overlaps the secondary chart's 543–627 mm stack
+  range and places its L size slightly beyond that chart's largest reach.
+  The pilot uses 42 mm tyres, below the chart's stated 50 mm nominal
+  622 BSD tyre capacity. [LightCarbon LCG071-PRO, Geometry and specification](https://www.lightcarbon.com/lightcarbon-new-gravel-frameset-with-integrated-handlebar_p170.html)
+- **Trail.** The pilot has a longer wheelbase, slacker head angles and higher
+  trail than the published XC hardtail. The two use similar nominal
+  tyre envelopes and the same rear OLD. [LightCarbon LCM914, Geometry and specification](https://www.lightcarbon.com/lightcarbon-29er-hardtail-frame-lcm914-full-hidden-internal-cable-routing_p216.html)
+- **City.** The step-through comparator has a similar wheelbase and 38 mm
+  tyre envelope. Its frame has shorter reach, and its dropped frame yields
+  a much lower standover than the authored diamond frame. [Liv Alight Disc 2 City, 2025 UK, p. 1](https://static.giant-bicycles.com/pdf/liv-alight-disc-2-city-en-gb-3816.pdf)
+- **Bikepacking.** The published 408 mm fork and higher 60 mm offset on the
+  all-road comparator produce lower trail than the bikepacking pilot.
+  The shared fit range still overlaps. [Fairlight Frame Geometries, v3.0, Faran 2.0 and 2.5, p. 7](https://media.fairlightcycles.com/wp-content/uploads/2025/08/Fairlight-Frame-Geometries-2025.pdf#page=7)
+- **Touring.** The pilot's 45 mm tyre lies within the chart's stated 38–47 mm
+  range for 584 BSD. The pilot has more trail than the chart's low-trail
+  front-load design. [Soma Grand Randonneur Disc V3, Technical Specs and FAQ](https://www.somafab.com/shop/soma-frameset-grand-randonneur-disc-moss-green-5688)
+
+For scale, the official aluminium catalog includes 35–38 mm top stock and
+40 mm-class down stock. The official steel catalog lists round down stock
+in 28.6 and 35 mm classes with butted walls. The pilot uses the existing
+BikeCraft nominal round stock with constant walls and generic lengths.
+[Dedacciai Aluminium, rev. 01/2017, PDF pp. 4–6](https://dedacciai.com/media/wysiwyg/download/cataluminum.pdf)
+· [Columbus Tube Specifications, round SL and Spirit/Life sections](https://www.columbus1919.com/pages/tube-specifications)
 
 Non-official design guidance from Sheldon Brown is used for interpreting the
 design tradeoffs and rider checks. See [Revisionist Theory of Bicycle
