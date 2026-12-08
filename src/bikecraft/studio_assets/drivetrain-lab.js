@@ -1,7 +1,7 @@
 import {bindAriaLabel, bindMessage, decimal, localizedOption, text} from "./i18n.js";
 
 const key = (name) => "drivetrainLab." + name;
-const mm = (value) => value == null ? "—" : decimal(value, 2);
+const mm = (value) => value == null ? "—" : decimal(Math.abs(value) < 0.005 ? 0 : value, 2);
 const editColumns = ["target_mm", "take_up_mm", "release_mm", "engagement_min_mm", "engagement_max_mm", "detent_deg"];
 const fields = [
   ["fixing_mm", 0.1, 1000], ["alignment_gear", 1, 11, 1], ["datum_gear", 1, 11, 1],
@@ -451,6 +451,7 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
     variants.clear();
     draft = report = undefined;
     scroll.clear();
+    body.scrollTop = 0;
     files.open = advanced.open = sourceDetails.open = plateInfo.open = false;
     inputPanel.hidden = diagramPanel.hidden = resultsPanel.hidden = false;
     setView("inputs");

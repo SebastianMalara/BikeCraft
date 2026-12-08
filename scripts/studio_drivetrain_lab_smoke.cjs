@@ -138,6 +138,11 @@ async function run(browser, width, height, phone) {
     const desktopProof = await audit(page, variant + "-results");
     if (phone) await dialog.locator(".lab-body").evaluate(body => { body.scrollTop = 42; });
     await screenshot("results");
+    if (!phone) {
+      await page.setViewportSize({width:1650,height:962});
+      await screenshot("travel-handover");
+      await page.setViewportSize({width,height});
+    }
     await view("inputs");
     await field("drum").selectOption("5");
     await field("plate").selectOption("002");
