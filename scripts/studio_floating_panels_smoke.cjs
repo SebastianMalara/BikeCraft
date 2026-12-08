@@ -87,11 +87,15 @@ async function desktop(page, width, height) {
     const dy = edge.includes('n') ? -24 : edge.includes('s') ? 24 : 0;
     await drag(page,middle(await handle(a,edge).boundingBox()),dx,dy);
     const box = await a.boundingBox();
+    const growLeft = dx < 0 ? Math.min(-dx, home.x - 8) : 0;
+    const growRight = dx > 0 ? Math.min(dx, width - 8 - home.x - home.width) : 0;
+    const growTop = dy < 0 ? Math.min(-dy, home.y - 8) : 0;
+    const growBottom = dy > 0 ? Math.min(dy, height - 8 - home.y - home.height) : 0;
     assert.ok(box.x >= 8 && box.x+box.width <= width-7 && box.y >= 8 && box.y+box.height <= height-7);
-    near(box.x,home.x + Math.min(0,dx));
-    near(box.y,home.y + Math.min(0,dy));
-    near(box.width,home.width + Math.abs(dx));
-    near(box.height,home.height + Math.abs(dy));
+    near(box.x,home.x - growLeft);
+    near(box.y,home.y - growTop);
+    near(box.width,home.width + growLeft + growRight);
+    near(box.height,home.height + growTop + growBottom);
     await unchanged();
     await shot(page,prefix+'-ridimensionata-'+edge);
   }
@@ -100,7 +104,10 @@ async function desktop(page, width, height) {
   await page.keyboard.press('Tab');
   assert.equal(await pin(a).evaluate(el => el === document.activeElement),true);
   await handle(a,'se').press('Shift+ArrowDown');
-  near((await a.boundingBox()).height,home.height+64);
+  const grownHeight = Math.min(home.height + 64, height - 8 - home.y);
+  near((await a.boundingBox()).height,grownHeight);
+  await handle(a,'se').press('Shift+ArrowUp');
+  near((await a.boundingBox()).height,grownHeight-64);
   await handle(a,'se').press('ArrowLeft');
   near((await a.boundingBox()).width,home.width-16);
   await drag(page,middle(await handle(a,'e').boundingBox()), 680 - (await a.boundingBox()).width,0);
@@ -229,12 +236,13 @@ async function migrate(browser, version, state, width, height) {
     await shot(page,`migrazione-${version}-${width}`);
   } finally {await page.close();}
 }
-async function touch(browser) {
-  const page = await browser.newPage({locale:'it-IT',viewport:{width:1366,height:768},hasTouch:true,deviceScaleFactor:2});
+async function touch(browser, width, height) {
+  const page = await browser.newPage({locale:'it-IT',viewport:{width,height},hasTouch:true,
+    deviceScaleFactor:Math.ceil(Math.max(1650/width,962/height))});
   try {
     await observe(page.context());
     await load(page);
-    const p = panel(page,'drivetrain');
+    const p = panel(page,'headset');
     await open(p);
     const before = await p.boundingBox();
     const {x,y} = middle(await handle(p,'se').boundingBox());
@@ -246,7 +254,7 @@ async function touch(browser) {
     const after = await p.boundingBox();
     near(after.width,before.width+30);
     near(after.height,before.height+30);
-    await shot(page,'1366x768-ridimensionata-tocco');
+    await shot(page,`${width}x${height}-ridimensionata-tocco`);
   } finally {await page.close();}
 }
 (async () => {
@@ -273,7 +281,7 @@ async function touch(browser) {
     const wide = {...old,positions:wheels,placed:{'panel-drivetrain':{x:16,y:450,layout:'wide',anchored:true}}};
     await migrate(browser,'1.0',old,1366,768);
     for (const [w,h] of [[1366,768],[1920,1080],[390,844]]) await migrate(browser,'1.1',wide,w,h);
-    await touch(browser);
+    for (const [w,h] of [[1366,768],[844,390]]) await touch(browser,w,h);
     console.log('PASS floating panels, drawing invariant, migration and touch:',reports.join(', '));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
