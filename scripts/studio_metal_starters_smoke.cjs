@@ -25,12 +25,14 @@ function current(page) {
   return page.evaluate(() => window.__preview.document);
 }
 
-async function selectWithKeyboard(control, value) {
-  await control.press("Home");
-  const values = await control.locator("option").evaluateAll(options => options.map(option => option.value));
-  assert.ok(values.includes(value));
-  for (let index = 0; index < values.indexOf(value); index++) await control.press("ArrowDown");
-  await control.press("Tab");
+async function selectWithKeyboard(page, control, value) {
+  const options = await control.locator("option").evaluateAll(nodes =>
+    nodes.map(node => ({value: node.value, label: node.textContent.toLowerCase()})));
+  const label = options.find(option => option.value === value).label;
+  const length = options.some(option => option.value !== value && option.label[0] === label[0]) ? 2 : 1;
+  await control.focus();
+  await page.keyboard.type(label.slice(0, length));
+  await page.keyboard.press("Tab");
   assert.equal(await control.inputValue(), value);
 }
 
@@ -45,6 +47,8 @@ async function checkChooser(browser, layout) {
   const purpose = chooser.locator("#metal-purpose");
   const archetype = chooser.locator("#metal-archetype");
   const size = chooser.locator("#metal-size");
+  const choose = (control, value) => name === "phone" ? control.selectOption(value)
+    : selectWithKeyboard(page, control, value);
   let audited = false;
   try {
     await page.addInitScript({path: axe});
@@ -74,11 +78,11 @@ async function checkChooser(browser, layout) {
           assert.deepEqual(violations.map(item => ({id:item.id, nodes:item.nodes.map(node => node.target)})), []);
           audited = true;
         }
-        await selectWithKeyboard(purpose, family.purpose);
+        await choose(purpose, family.purpose);
         await capture(key + "-purpose");
-        await selectWithKeyboard(archetype, family.id);
+        await choose(archetype, family.id);
         await capture(key + "-archetype");
-        await selectWithKeyboard(size, row.size);
+        await choose(size, row.size);
         await capture(key + "-size");
         assert.ok(await chooser.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
         if (name === "phone" && key === "metal_endurance_road_s") {

@@ -54,7 +54,8 @@ def test_metal_starter_geometry_and_evidence_round_trip(preset, family):
     assert 45 < ground['trail_mm'] < 125
     assert 700 < ground['standover_mm'] < 850
     if 'rear_triangle' in spec:
-        assembled = core.run('assembly.solve', {'document': document})
+        fitted = core.run('assembly.drivetrain', {'document': document})['document']
+        assembled = core.run('assembly.solve', {'document': fitted})
         rows = assembled['geometry']['rear_triangle']['clearance']['rows']
         gaps = [row['lower_mm'] for row in rows if row['target_id'] == 'rear_tire']
         assert len(gaps) == 4 and min(gaps) > 6
