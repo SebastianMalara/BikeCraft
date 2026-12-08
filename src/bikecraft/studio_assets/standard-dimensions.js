@@ -123,42 +123,59 @@ function sameReading(row, annotation) {
 }
 
 const offset = ([x, y], [dx, dy], amount) => [x + dx * amount, y + dy * amount];
+const gridStep = 22;
+const sheetStep = 30;
+const layoutLimit = 20;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const projectLayout = doc => (doc.frame ?? doc).dimension_layout ?? {};
 const midpoint = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-function dimensionLine(row, a, b, distance) {
+function dimensionAxis(row, a, b) {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = Math.hypot(dx, dy) || 1;
+  if (row.kind === "horizontal") return [0, 1];
+  if (row.kind === "vertical") return [1, 0];
   if (row.kind === "angle") {
-    const radius = 26;
-    const length = Math.hypot(dx, dy) || 1;
-    const tip = [a[0] + dx / length * radius, a[1] + dy / length * radius];
-    const start = [a[0] - radius, a[1]];
-    const sweep = dy < 0 ? 1 : 0;
-    return {path:`M ${start} A ${radius},${radius} 0 0 ${sweep} ${tip}`,
-      center:[a[0] + distance, a[1] - 22], connection:midpoint(start,tip)};
+    const bisector = [dx / length - 1, dy / length];
+    const radius = Math.hypot(...bisector) || 1;
+    return bisector.map(component => component / radius);
   }
-  let start, end, normal;
-  if (row.kind === "horizontal") {
-    const y = (distance < 0 ? Math.min(a[1], b[1]) : Math.max(a[1], b[1])) + distance;
-    start = [a[0], y];
-    end = [b[0], y];
-    normal = [0, 1];
-  } else if (row.kind === "vertical") {
-    const x = (distance < 0 ? Math.min(a[0], b[0]) : Math.max(a[0], b[0])) + distance;
-    start = [x, a[1]];
-    end = [x, b[1]];
-    normal = [1, 0];
-  } else {
-    const length = Math.hypot(dx, dy) || 1;
-    normal = [-dy / length, dx / length];
-    start = offset(a, normal, distance);
-    end = offset(b, normal, distance);
-  }
-  const tick = p => `M ${offset(p, normal, -3)} L ${offset(p, normal, 3)}`;
-  return {path:`M ${a} L ${start} L ${end} L ${b} ${tick(start)} ${tick(end)}`, center:midpoint(start,end), connection:midpoint(start,end)};
+  return [-dy / length, dx / length];
 }
 
-function drawStandards(svg, rows, narrow) {
+function laneDistance(row, a, b, lane) {
+  // Linear distances are relative to the midpoint. The automatic lanes
+  // start at the outermost anchor in the direction of their offset.
+  if (row.kind === "horizontal") return lane + Math.sign(lane) * Math.abs(b[1] - a[1]) / 2;
+  if (row.kind === "vertical") return lane + Math.sign(lane) * Math.abs(b[0] - a[0]) / 2;
+  return lane;
+}
+
+function dimensionLine(row, a, b, distance, axis, step = 0) {
+  const middle = midpoint(a, b);
+  if (row.kind === "angle") {
+    const radius = 26 + step * gridStep / 2;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const tip = offset(a, [(b[0] - a[0]) / length, (b[1] - a[1]) / length], radius);
+    const start = [a[0] - radius, a[1]];
+    const sweep = b[1] < a[1] ? 1 : 0;
+    const grip = `M ${start} A ${radius},${radius} 0 0 ${sweep} ${tip}`;
+    const connection = offset(a, axis, radius);
+    return {path:grip, grip, connection,
+      center:offset([a[0] + distance, a[1] - 22], axis, step * gridStep / 2)};
+  }
+  const actual = offset(middle, axis, distance);
+  const start = row.kind === "horizontal" ? [a[0], actual[1]] :
+    row.kind === "vertical" ? [actual[0], a[1]] : offset(a, axis, distance);
+  const end = row.kind === "horizontal" ? [b[0], actual[1]] :
+    row.kind === "vertical" ? [actual[0], b[1]] : offset(b, axis, distance);
+  const tick = p => `M ${offset(p, axis, -3)} L ${offset(p, axis, 3)}`;
+  return {path:`M ${a} L ${start} L ${end} L ${b} ${tick(start)} ${tick(end)}`,
+    grip:`M ${start} L ${end}`, center:actual, connection:actual};
+}
+
+function drawStandards(svg, rows, narrow, activeDrag) {
   const readingsById = new Map();
   const focused = document.activeElement?.dataset.standardDimension;
   svg.querySelectorAll("[data-standard-dimension-layer]").forEach(el => el.remove());
@@ -171,7 +188,8 @@ function drawStandards(svg, rows, narrow) {
   const point = ([x,y]) => [x * scale + matrix.e - canvas.left, y * scale + matrix.f - canvas.top];
   const transform = `translate(${(canvas.left - matrix.e) / scale} ${(canvas.top - matrix.f) / scale}) scale(${1 / scale})`;
   const layer = () => svgElement("g", {"data-standard-dimension-layer":"", "pointer-events":"none", transform});
-  const lines = layer(), readings = layer();
+  const lines = layer(), hitAreas = layer(), readings = layer();
+  hitAreas.setAttribute("aria-hidden", "true");
   lines.setAttribute("aria-hidden","true");
   const grid = svg.querySelector('rect[fill="url(#bike-grid)"]');
   if (grid) grid.after(lines);
@@ -180,6 +198,9 @@ function drawStandards(svg, rows, narrow) {
     if (background) background.after(lines);
     else svg.prepend(lines);
   }
+  const handle = svg.querySelector(":scope > [data-drag]");
+  if (handle) handle.before(hitAreas);
+  else svg.append(hitAreas);
   svg.append(readings);
   const blockers = [...svg.querySelectorAll("[data-studio-shade], [data-drag], [data-annotation] text, [data-view-part=dimensions] text, [data-special-part=load-envelope]")]
     .filter(el => el.getClientRects().length)
@@ -204,11 +225,32 @@ function drawStandards(svg, rows, narrow) {
     const boxAt = ([x, y]) => ({left:x - width / 2, right:x + width / 2, top:y - height / 2, bottom:y + height / 2});
     const a = point(row.a), b = point(row.b);
     const lane = row.lane * (narrow ? .45 : 1);
-    const distances = [lane, ...[22, -22, 44, -44, 66, -66, 88, -88].map(delta => lane + delta),
-      -lane, -lane + 22, -lane - 22];
-    let witness, box;
-    for (const distance of distances) {
-      witness = dimensionLine(row, a, b, distance);
+    const distances = [0, 1, -1, 2, -2, 3, -3, 4, -4].map(step => lane + step * gridStep);
+    distances.push(-lane, -lane + gridStep, -lane - gridStep);
+    const axis = dimensionAxis(row, a, b);
+    const base = laneDistance(row, a, b, lane);
+    const spacing = angle ? gridStep / 2 : gridStep;
+    const atStep = step => dimensionLine(row, a, b, angle ? lane : base + spacing * step, axis, step);
+    const requested = activeDrag?.id === row.id ? activeDrag.step : row.step;
+    let min = angle ? -1 : -layoutLimit, max = layoutLimit;
+    // Keep at least the center of the grip reachable while moving it.
+    const reachable = step => {
+      const [x, y] = atStep(step).connection;
+      return x >= 5 && x <= canvas.width - 5 && y >= 5 && y <= canvas.height - 5;
+    };
+    const visible = [];
+    for (let step = min; step <= max; step++) {
+      if (reachable(step)) visible.push(step);
+    }
+    if (visible.length) [min, max] = [visible[0], visible.at(-1)];
+    const pinned = Number.isInteger(requested);
+    const fixedStep = pinned ? clamp(requested, min, max) : 0;
+    const candidates = pinned ? [[fixedStep, atStep(fixedStep)]] : distances.map(distance => {
+      const actual = laneDistance(row, a, b, distance);
+      return [angle ? 0 : Math.round((actual - base) / spacing), dimensionLine(row, a, b, actual, axis)];
+    });
+    let witness, step, box;
+    for ([step, witness] of candidates) {
       for (const dx of [0, -35, 35, -75, 75]) {
         box = boxAt(offset(witness.center, [1, 0], dx));
         if (fit(box)) break;
@@ -217,11 +259,10 @@ function drawStandards(svg, rows, narrow) {
       if (box) break;
     }
     if (!box) {
-      // Offset a callout near its witness when the material occupies all the
-      // natural dimension lanes. The leader still connects it to the measure.
-      witness = dimensionLine(row, a, b, lane);
+      // Preserve the selected lane and put its value in the closest clear space.
+      step = fixedStep;
+      witness = atStep(step);
       const [x, y] = witness.center;
-      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
       const xs = new Set([x, width / 2 + 6, canvas.width - width / 2 - 6]);
       const ys = new Set([y, height / 2 + 6, canvas.height - height / 2 - 6]);
       for (const obstacle of blockers) {
@@ -241,6 +282,10 @@ function drawStandards(svg, rows, narrow) {
           box = candidate;
         }
       }
+      if (!box && pinned) {
+        box = boxAt([clamp(x, width / 2 + 5, canvas.width - width / 2 - 5),
+          clamp(y, height / 2 + 5, canvas.height - height / 2 - 5)]);
+      }
       if (!box) continue;
     }
     blockers.push({left:box.left - 4, right:box.right + 4, top:box.top - 4, bottom:box.bottom + 4});
@@ -250,14 +295,18 @@ function drawStandards(svg, rows, narrow) {
     const line = svgElement("path", {d:witness.path + leader, "data-standard-dimension-line":row.id});
     lines.append(line);
     const group = svgElement("g", {"data-standard-dimension":row.id, "data-value":row.value,
-      role:"img", tabindex:"0", "aria-label":description});
+      role:"slider", tabindex:"0", "aria-label":description, "aria-describedby":"dimension-layout-instructions",
+      "aria-valuemin":Math.min(min, step), "aria-valuemax":Math.max(max, step), "aria-valuenow":step,
+      ...(row.kind === "horizontal" ? {"aria-orientation":"vertical"} : {})});
+    const hit = svgElement("path", {d:witness.grip, "data-dimension-grip":row.id});
+    hitAreas.append(hit);
     const title = svgElement("title");
     title.textContent = description;
     const reading = svgElement("text", {x:box.left + width / 2, y:box.top + size.baseline});
     reading.textContent = label;
     group.append(title, svgElement("rect", {x:box.left, y:box.top, width, height, rx:4}), reading);
     readings.append(group);
-    readingsById.set(row.id, {group,line});
+    readingsById.set(row.id, {group,line,hit,axis,step,spacing,min,max});
   }
   readingsById.get(focused)?.group.focus({preventScroll:true});
   return readingsById;
@@ -294,7 +343,7 @@ function readingAnnotation(row, ground) {
   if (row.kind === "angle") {
     const [vertex, end, radius] = angleVertex[row.id];
     // The angle opens from the horizontal behind the vertex, as BikeCraft reads it.
-    return {id, kind:"angle", label, offset_mm:radius,
+    return {id, kind:"angle", label, offset_mm:Math.max(10, radius + (row.step ?? 0) * sheetStep),
       anchors:[pointAnchor([a[0] - 100, a[1]]), {kind:"datum", datum:vertex}, {kind:"datum", datum:end}]};
   }
   const kind = row.pair?.kind ?? row.kind;
@@ -310,6 +359,7 @@ function readingAnnotation(row, ground) {
   } else {
     offset = lane?.side ?? -row.lane;
   }
+  offset += (row.step ?? 0) * sheetStep * (kind === "vertical" ? 1 : -1);
   return {id, kind, label, anchors, offset_mm:round(Math.max(-2000, Math.min(2000, offset)))};
 }
 
@@ -323,20 +373,28 @@ export function withStandardAnnotations(document, rows, ground) {
   return {document:copy, codes:included.map(row => labels[row.id][0]), excluded:excluded.map(row => labels[row.id][0])};
 }
 
-export function bindStandardDimensions(drawing, toggle, entry, settings) {
+export function bindStandardDimensions(drawing, toggle, entry, settings, {apply, canEdit}) {
   let preferences;
   try { preferences = JSON.parse(localStorage.getItem(preference)); } catch {}
   const hidden = new Set(Array.isArray(preferences?.hidden) ? preferences.hidden : []);
   toggle.checked = preferences?.active !== false;
-  let scene, queued = false, readings = new Map();
+  let scene, queued = false, readings = new Map(), gesture, pending, restoreFocus;
+  const reset = settings.querySelector("#reset-dimension-layout");
+  const help = settings.querySelector("#dimension-layout-help");
+  // The slider description must stay available outside the settings dialog.
+  const instructions = help.cloneNode();
+  instructions.id = "dimension-layout-instructions";
+  instructions.hidden = true;
+  bindMessage(instructions, "drawing.layout.help");
+  drawing.after(instructions);
   const inputs = new Map(), table = new Map();
   const geometry = document.getElementById("standard-geometry-metrics");
   const phone = matchMedia("(max-width: 600px), (pointer: coarse) and (max-height: 600px)");
 
   function syncEmphasis() {
     const edit = document.activeElement?.closest("[data-standard-dimension-edit]")?.dataset.standardDimensionEdit;
-    for (const [id, {group,line}] of readings) {
-      const emphasized = id === edit || group.matches(":hover, :focus");
+    for (const [id, {group,line,hit}] of readings) {
+      const emphasized = id === edit || gesture?.id === id || group.matches(":hover, :focus") || hit.matches(":hover");
       group.toggleAttribute("data-emphasized", emphasized);
       line.toggleAttribute("data-emphasized", emphasized);
     }
@@ -356,6 +414,9 @@ export function bindStandardDimensions(drawing, toggle, entry, settings) {
     }
     const standard = drawing.dataset.projection === "side" ? [...byId.values()] : [];
     const frame = scene.document.frame ?? scene.document;
+    const layout = projectLayout(scene.document);
+    reset.disabled = Boolean(pending) || !Object.keys(layout).length;
+    for (const row of standard) row.step = layout[row.id];
     const annotationsVisible = svg.querySelector("[data-drawing-annotations]")?.getAttribute("display") !== "none";
     const custom = annotationsVisible ? (frame.drawing_annotations ?? []).filter(annotation =>
       scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved")) : [];
@@ -370,7 +431,11 @@ export function bindStandardDimensions(drawing, toggle, entry, settings) {
       drop.toggleAttribute("data-standard-replaced", toggle.checked ||
         (legacyDrop && custom.some(annotation => sameReading(legacyDrop, annotation))));
     }
-    readings = drawStandards(svg, rows, phone.matches);
+    readings = drawStandards(svg, rows, phone.matches, gesture?.step !== gesture?.start ? gesture : pending);
+    if (restoreFocus && document.activeElement === document.body) {
+      readings.get(restoreFocus)?.group.focus({preventScroll:true});
+    }
+    restoreFocus = undefined;
     syncEmphasis();
   }
   function schedule() {
@@ -410,8 +475,102 @@ export function bindStandardDimensions(drawing, toggle, entry, settings) {
       table.set(id, value);
     }
   }
+  function targetId(target) {
+    const {dataset} = target?.closest("[data-standard-dimension], [data-dimension-grip]") ?? {};
+    return dataset?.standardDimension ?? dataset?.dimensionGrip;
+  }
+
+  async function commit(layout, preview) {
+    pending = preview ?? {};
+    schedule();
+    const before = scene.document;
+    const document = structuredClone(before);
+    const frame = document.frame ?? document;
+    if (Object.keys(layout).length) frame.dimension_layout = layout;
+    else delete frame.dimension_layout;
+    try {
+      await apply(document, before);
+    } finally {
+      pending = undefined;
+      schedule();
+    }
+  }
+
+  function cancel() {
+    if (!gesture) return;
+    const {pointer} = gesture;
+    gesture = undefined;
+    delete drawing.dataset.dimensionDragging;
+    if (drawing.hasPointerCapture(pointer)) drawing.releasePointerCapture(pointer);
+    schedule();
+  }
+
+  drawing.addEventListener("pointerdown", event => {
+    if (gesture || pending || event.button !== 0 || !event.isPrimary || !canEdit()) return;
+    // Touch hit adjustment can send a press on a line to a nearby datum.
+    const exact = event.pointerType === "touch" && document.elementFromPoint(event.clientX, event.clientY);
+    const id = targetId(exact || event.target) ?? targetId(event.target);
+    const reading = readings.get(id);
+    if (!reading) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const {group, axis, step, spacing, min, max} = reading;
+    group.focus({preventScroll:true});
+    gesture = {id, pointer:event.pointerId, x:event.clientX, y:event.clientY, axis, spacing, min, max, start:step, step};
+    drawing.dataset.dimensionDragging = "";
+    drawing.setPointerCapture(event.pointerId);
+    syncEmphasis();
+  });
+  const updateDrag = event => {
+    const [x, y] = gesture.axis;
+    const travel = (event.clientX - gesture.x) * x + (event.clientY - gesture.y) * y;
+    const delta = Math.round(travel / gesture.spacing);
+    gesture.step = delta ? clamp(gesture.start + delta, gesture.min, gesture.max) : gesture.start;
+    schedule();
+  };
+  drawing.addEventListener("pointermove", event => {
+    if (gesture?.pointer === event.pointerId) updateDrag(event);
+  });
+  drawing.addEventListener("pointerup", event => {
+    if (gesture?.pointer !== event.pointerId) return;
+    updateDrag(event);
+    const {id, step, start} = gesture;
+    cancel();
+    if (step !== start && canEdit()) commit({...projectLayout(scene.document), [id]:step}, {id, step});
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) drawing.addEventListener(type, event => {
+    if (gesture?.pointer === event.pointerId) cancel();
+  });
+  drawing.addEventListener("touchstart", event => {
+    if (gesture && event.touches.length === 1) event.preventDefault();
+  }, {passive:false});
+  window.addEventListener("blur", cancel);
+  window.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !gesture) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cancel();
+  }, true);
+  const directions = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]};
+  drawing.addEventListener("keydown", event => {
+    const id = event.target.dataset.standardDimension;
+    const direction = directions[event.key];
+    if (!id || !direction || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (pending || gesture || !canEdit()) return;
+    const {axis, step, min, max} = readings.get(id);
+    const sign = Math.sign(axis[0] * direction[0] + axis[1] * direction[1] || direction[0] + direction[1]);
+    const next = clamp(step + sign, min, max);
+    if (next !== step) commit({...projectLayout(scene.document), [id]:next}, {id, step:next});
+  });
+  reset.addEventListener("click", async () => {
+    if (pending || !canEdit() || !Object.keys(projectLayout(scene.document)).length) return;
+    reset.nextElementSibling.focus();
+    await commit({});
+  });
+
   for (const type of ["pointerover", "pointerout"]) drawing.addEventListener(type, event => {
-    if (event.target.closest("[data-standard-dimension]")) syncEmphasis();
+    if (targetId(event.target)) syncEmphasis();
   });
   for (const type of ["focusin", "focusout"]) document.addEventListener(type, event => {
     if (event.target.closest("[data-standard-dimension], [data-standard-dimension-edit]")) requestAnimationFrame(syncEmphasis);
@@ -431,6 +590,7 @@ export function bindStandardDimensions(drawing, toggle, entry, settings) {
     const custom = (frame.drawing_annotations ?? []).filter(annotation =>
       scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved"));
     const rows = toggle.checked ? all.filter(row => !hidden.has(row.id) && !custom.some(annotation => sameReading(row, annotation))) : [];
+    for (const row of rows) row.step = projectLayout(scene.document)[row.id];
     return {active:toggle.checked, side:true, rows, ground:scene.metrics?.bb_height_mm,
       hidden:all.filter(row => toggle.checked && hidden.has(row.id)).map(row => labels[row.id][0])};
   }
@@ -447,5 +607,13 @@ export function bindStandardDimensions(drawing, toggle, entry, settings) {
       refresh();
     }
   }
-  return {render(result) { scene = result; schedule(); }, refresh:schedule, chosen, withChosenReadings};
+  return {
+    render(result, focused) {
+      if (scene?.document !== result.document) cancel();
+      scene = result;
+      restoreFocus = focused;
+      schedule();
+    },
+    refresh:schedule, chosen, withChosenReadings, cancel,
+  };
 }

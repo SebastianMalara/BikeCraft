@@ -918,7 +918,7 @@ async function exerciseSeating(page) {
   assert.ok(higher.seating.metrics.saddle_height_mm > attached.seating.metrics.saddle_height_mm);
 
   await openPanel(page, 'panel-project');
-  await sideSaddle.click();
+  await sideSaddle.locator('..').press('Enter');
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
   await assertOpenPanel(page, 'panel-seating');
   assert.ok(await page.locator('#seating-saddle_tilt_deg').isVisible());
@@ -1404,6 +1404,9 @@ async function exerciseAnalysisEnglish(page) {
   assert.equal(await entry.evaluate(button => document.activeElement === button),true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
 
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics summary').press('Enter');
   await page.locator('#view-more').press('Enter');
   await page.getByRole('button',{name:'Study lean clearance'}).press('Enter');
@@ -3221,6 +3224,9 @@ async function exerciseUci(page, capture = 'mobile') {
     return fs.readFile(await file.path());
   }
   const projectBefore = await save(page.locator('#save'));
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
   const dialog = page.getByRole('dialog',{name:'Controlli geometrici UCI'});
@@ -5664,6 +5670,9 @@ async function exerciseSpecialStudiesEnglish(page) {
 
 async function exerciseLean(page) {
   const ground = page.locator('#ground-metrics');
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Enter');
   const entry = page.locator('#open-lean');
   const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
@@ -6536,6 +6545,9 @@ async function exerciseHistoryAndGround(page) {
   assert.equal(await historyUndo.isDisabled(), true);
   const ground = page.locator('#ground-metrics');
   assert.equal(await ground.getAttribute('open'), null);
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Space');
   for (const [id, key, unit] of [
     ['trail', 'trail_mm', ' mm'], ['standover', 'standover_mm', ' mm'],
@@ -6549,6 +6561,9 @@ async function exerciseHistoryAndGround(page) {
   assert.match(await ground.innerText(), /tangente ai due pneumatici/);
   await ground.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-ground-reflow.png') });
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Enter');
 
   const first = await editAndReadPreview(page, () => reach.fill(String(previousReach + 2)));
@@ -6714,6 +6729,8 @@ async function exerciseBuildJobs(page, english = false) {
   await page.reload();
   await waitUntilReady(page);
   await review.waitFor();
+  assert.equal(await page.locator('#downloads').isVisible(), false);
+  await review.press('Enter');
   assert.match(await page.locator('#build-artifact-state').innerText(), label(/revisione precedente/, /earlier revision/));
   assert.equal(await page.getByRole('link', { name: label('File STEP', 'STEP file') }).getAttribute('href'), links.step);
   assert.equal(missingToken, false);
@@ -8064,6 +8081,9 @@ async function exerciseWorkshopEnglish(page) {
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);
 
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics > summary').press('Enter');
   const uciEntry = page.locator('#open-uci');
   await page.locator('#view-more').press('Enter');
@@ -12573,7 +12593,11 @@ async function run() {
 
     // Delay the worker reply until the user closes the field's section.
     await page.evaluate(() => { window.__holdCore = true; });
-    const previousDrawing = await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML);
+    const validGeometryDrawing = () => page.locator('#drawing svg').evaluate(svg => ({
+      viewBox: svg.getAttribute('viewBox'),
+      members: [...svg.querySelectorAll('[data-tube] polyline, [data-front-end] polyline')].map(line => line.getAttribute('points')),
+    }));
+    const previousDrawing = await validGeometryDrawing();
     const stemLength = page.locator('#front-end-stem_length_mm');
     try {
       await stemLength.fill('1');
@@ -12585,7 +12609,7 @@ async function run() {
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
     await assertOpenPanel(page, 'panel-stem');
     assert.equal(await page.locator('#save').isDisabled(), true);
-    assert.equal((await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML)).replace(/ aria-disabled="[^"]*"/g, ''), previousDrawing.replace(/ aria-disabled="[^"]*"/g, ''));
+    assert.deepEqual(await validGeometryDrawing(), previousDrawing);
     assert.equal(await page.locator('#drawing [data-drag][aria-disabled="false"]').count(), 0);
     await stemLength.fill('');
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();

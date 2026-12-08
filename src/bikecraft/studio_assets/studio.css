@@ -2590,6 +2590,24 @@ html:has(> #studio), #studio {
 @media (max-width: 760px) {
   #studio .board .drawing-tool-content { top: auto; bottom: 100%; }
 }
+#drawing [data-standard-dimension],
+#drawing [data-dimension-grip] {
+  cursor: grab;
+  touch-action: none;
+}
+#drawing [data-dimension-grip] {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10px;
+  pointer-events: stroke;
+}
+@media (pointer: coarse) {
+  #drawing [data-dimension-grip] { stroke-width: 16px; }
+}
+#drawing[data-dimension-dragging] { cursor: grabbing; }
+#drawing[data-dimension-dragging] :is([data-standard-dimension], [data-dimension-grip]) { cursor: grabbing; }
+#drawing [data-standard-dimension-line][data-emphasized] { stroke: var(--accent-strong); stroke-width: 2px; }
+
 #studio #geometry-recovery:not([hidden]) {
   position: relative;
   z-index: 85;
@@ -2671,6 +2689,7 @@ html:has(> #studio), #studio {
 @media (max-width: 760px) {
   #studio .inspector > .actions { width: 100%; justify-content: flex-start; }
   #studio .inspector > .actions > .panel-chooser { flex: 1 1 9rem; }
+  #studio .inspector-section[open][data-sheet-collapsed] > summary { padding-block: 4px; }
   #studio .inspector-section[open][data-sheet-collapsed] > .panel-tools {
     flex-wrap: nowrap;
     padding: 3px 8px;

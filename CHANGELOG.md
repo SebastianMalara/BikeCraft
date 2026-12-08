@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Studio fills the viewport in both editions. The Measurements and results bar starts collapsed and opens upward without scrolling the page.
+- Move standard side-view dimensions with a pointer, touch, or arrow keys. The project saves the lane adjustments and supports Undo and Reset dimension layout. Studio drawing and scaled-sheet exports use the saved layout when standard dimensions are included.
 
 ## 1.5.0
 
