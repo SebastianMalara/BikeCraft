@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Run against local Studio with Playwright and an explicit axe-core script.
+const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -10,7 +11,7 @@ const out = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const axePath = process.env.BIKECRAFT_AXE_PATH;
 const {cards, fixture} = require('./studio_mounted_panels_smoke.cjs');
 
-async function audit(page, surface, width, browser) {
+async function audit(page, surface, browser) {
   const report = await page.evaluate(() => axe.run(document, {
     runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']},
     resultTypes:['violations','incomplete','passes'],
@@ -18,7 +19,7 @@ async function audit(page, surface, width, browser) {
   const violations = report.violations.map(({id,impact,nodes}) => ({
     id, impact, nodes:nodes.map(({target,failureSummary})=>({target,failureSummary})),
   }));
-  return {surface,width,browser:browser.version(),tool:report.testEngine,violations,
+  return {surface,...page.viewportSize(),browser:browser.version(),tool:report.testEngine,violations,
     manual:report.incomplete.map(({id,nodes})=>({id,targets:nodes.map(({target})=>target)})),
     passedRules:report.passes.map(({id})=>id)};
 }
@@ -31,14 +32,26 @@ async function main() {
   const reports = [];
   const fixtureName = JSON.parse(await fs.readFile(fixture,"utf8")).frame.geometry.name;
   try {
-    for (const [width,height] of [[390,844],[1366,768]]) {
+    const portrait = await browser.newPage({locale:'it-IT', viewport:{width:390,height:844},
+      deviceScaleFactor:5, isMobile:true, hasTouch:true, bypassCSP:true});
+    await portrait.goto(base);
+    const rotate = portrait.getByRole('dialog', {name:'Ruota il dispositivo'});
+    await rotate.waitFor();
+    assert.ok(await rotate.evaluate(dialog => dialog.matches(':modal') && dialog.contains(document.activeElement)));
+    await portrait.addScriptTag({path:axePath});
+    reports.push(await audit(portrait,'rotate-device',browser));
+    await portrait.screenshot({path:path.join(out,'a11y-390-rotate-device.png')});
+    await portrait.close();
+
+    for (const [width,height,hasTouch] of [[390,844,false],[1366,768,false],[844,390,true]]) {
       // The local audit injects axe only into this disposable browser context.
-      const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},deviceScaleFactor:width === 390 ? 5 : 2,bypassCSP:true});
+      const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+      const page = await browser.newPage({locale:'it-IT', viewport:{width,height},deviceScaleFactor,hasTouch,bypassCSP:true});
       await page.goto(base);
       await page.waitForFunction(()=>!document.querySelector('#save').disabled);
       await page.addScriptTag({path:axePath});
       const record = async surface => {
-        reports.push(await audit(page,surface,width,browser));
+        reports.push(await audit(page,surface,browser));
         await page.screenshot({path:path.join(out,`a11y-${width}-${surface}.png`)});
       };
       const open = async (entry, dialog) => {
