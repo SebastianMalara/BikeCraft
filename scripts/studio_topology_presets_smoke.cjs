@@ -133,6 +133,7 @@ async function exercise(page,label) {
     await info.tap();await page.keyboard.press('Tab');await description.waitFor({state:'visible'});
     assert.equal(await info.getAttribute('aria-expanded'),'true');await capture(page,label,'touch');await info.tap();
   }
+  await closeAll(page);
   for(const locale of ['it','en','de','es','fr','pt']) {
     await language(page,locale);await open(page,'panel-topology');
     const heading=await page.locator('#topology-presets-heading').innerText();
