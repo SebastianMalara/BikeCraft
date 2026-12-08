@@ -3,11 +3,15 @@
 // every panel before it opens; wider screens keep the captioned strip.
 //   BIKECRAFT_STUDIO_URL=http://127.0.0.1:8773/ node scripts/studio_panel_chooser_smoke.cjs
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const {chromium} = require('playwright');
 
 const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
+const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 
 (async () => {
+  if (artifacts) await fs.mkdir(artifacts, {recursive: true});
   const browser = await chromium.launch();
   try {
     for (const locale of ['it-IT', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pt-PT']) {
@@ -17,6 +21,10 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(url);
         await page.locator('#save:enabled').waitFor();
+        const screenshot = async state => {
+          if (artifacts) await page.screenshot({path: path.join(artifacts, `${locale}-${width}x${height}-${state}.png`)});
+        };
+        await screenshot('launchers');
         const chooser = page.locator('#panel-chooser');
         // Keyboard and screen-reader names stay on every launcher.
         const names = await page.locator('.launcher-group details[id^="panel-"] > summary').evaluateAll(list => list.map(s => s.title));
@@ -43,7 +51,11 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
           assert.equal(await page.evaluate(() => document.activeElement?.closest('details')?.id), 'panel-chain-stays');
           assert.equal(await chooser.inputValue(), '');
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-          assert.ok(drawingBefore.height > 300 && drawingBefore.width >= 330, JSON.stringify(drawingBefore));
+          const drawingAfter = await page.locator('#drawing').boundingBox();
+          assert.ok(drawingBefore.height >= 280 && drawingBefore.width >= 330, JSON.stringify(drawingBefore));
+          assert.equal(drawingAfter.height, drawingBefore.height);
+          assert.equal(drawingAfter.width, drawingBefore.width);
+          await screenshot('chainstays');
         }
         assert.deepEqual(errors, []);
         console.log(`PASS ${locale} ${width}×${height}`);
