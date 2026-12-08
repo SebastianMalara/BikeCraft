@@ -235,6 +235,12 @@ async function exerciseLaunchers(page, label) {
 }
 
 // Genera 3D opens a dialog with three formats; SolidCraft is the existing build job.
+async function revealBuildResults(page) {
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#review-build').press('Enter');
+  }
+}
+
 async function startSolidCraft(page) {
   await page.locator('#build').press('Enter');
   await page.locator('#build-solidcraft').press('Enter');
@@ -5199,6 +5205,7 @@ async function exerciseTandemStudyDocument(page) {
   },{times:1});
   await dialog.locator('#tandem-build').press('Enter');
   await dialog.waitFor({state:'hidden'});
+  await revealBuildResults(page);
   await page.locator('#build-revision').filter({hasText:'Tandem'}).waitFor();
   assert.deepEqual(payload.document,expected.document);
   assert.deepEqual(payload.study.configuration,fixture.configuration);
@@ -5268,6 +5275,7 @@ async function exerciseBakfietsStudyDocument(page) {
   },{times:1});
   await dialog.locator('#bakfiets-build').press('Enter');
   await dialog.waitFor({state:'hidden'});
+  await revealBuildResults(page);
   await page.locator('#build-revision').filter({hasText:'Cargo a passo lungo'}).waitFor();
   assert.deepEqual(payload.document,expected.document);
   assert.deepEqual(payload.study.configuration,fixture.configuration);
@@ -5581,7 +5589,7 @@ async function exerciseSpecialCadJobs(page) {
       await assertNoHorizontalOverflow(page);
       await build.press('Enter');
       await dialog.waitFor({state:'hidden'});
-      await page.locator('#build-revision').filter({hasText:new RegExp(entryName + '.*' + count)}).waitFor();
+      await page.locator('#build-revision').filter({hasText:new RegExp(entryName + '.*' + count)}).waitFor({state:'attached'});
       assert.equal(await page.locator('#build-status').evaluate(node => node === document.activeElement),true);
       assert.equal(await page.locator('#step').getAttribute('href'),'/fake-study-step');
       const request = pending.at(-1);
@@ -6772,6 +6780,7 @@ async function exerciseCadPreview(page) {
   const entry = page.getByRole('button',{name:'Explore 3D model'});
   assert.equal(await entry.count(),0);
   await startSolidCraft(page);
+  await revealBuildResults(page);
   await entry.waitFor();
   assert.equal(meshRequests,0);
   await entry.press('Enter');
@@ -6878,6 +6887,7 @@ async function exerciseCadBodyMeasurement(page) {
   }));
   await page.route('**/download/body-test/mesh', route => route.fulfill({body:mesh}));
   await startSolidCraft(page);
+  await revealBuildResults(page);
   const entry = page.locator('#open-cad-preview');
   await entry.waitFor();
   await entry.press('Enter');
@@ -6981,6 +6991,7 @@ async function exerciseBuildUpdates(page, english = false) {
     ? label('Aggiorna con SolidCraft', 'Update with SolidCraft') : label('Genera con SolidCraft', 'Generate with SolidCraft') }).waitFor({ state: 'attached' });
   await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
   await startSolidCraft(page);
+  await revealBuildResults(page);
   await revision.filter({ hasText: /aaaaaaaaaaaa/ }).waitFor();
   assert.equal(starts[0].source_job_id, undefined);
   const edited = await editAndReadPreview(page, () => angle.fill(String(baseline + 0.25)));
@@ -7007,6 +7018,7 @@ async function exerciseBuildUpdates(page, english = false) {
   const retry = page.locator('#retry-build');
   await retry.waitFor();
   await retry.press('Enter');
+  await revealBuildResults(page);
   await page.locator('#build-update-summary').waitFor();
   assert.equal(await page.locator('#build-update-summary').textContent(), label('Parti CAD · 1 conservate · 1 aggiunte · 0 rimosse · 2 sostituite', 'CAD parts · 1 preserved · 1 added · 0 removed · 2 replaced'));
   assert.equal(await page.locator('#build-update-report').getAttribute('href'), updated.download.update_report);
@@ -7033,6 +7045,7 @@ async function exerciseBuildUpdates(page, english = false) {
   statuses.original = makeJob('original', 'a', { attempt: 2, download: { native: '/download/original/attempt-2/native' } });
   await page.reload();
   await waitUntilReady(page);
+  await revealBuildResults(page);
   await page.locator('#build-update-summary').waitFor();
   await page.locator('#build-source-artifacts summary').press('Space');
   assert.equal(await page.locator('#build-source-step').getAttribute('href'), updated.download.source_step);
@@ -7067,6 +7080,7 @@ async function exerciseBuildUpdates(page, english = false) {
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
   assert.equal(await page.locator('#retry-build').isVisible(), false);
   await page.locator('#fresh-build-recovery').press('Enter');
+  await revealBuildResults(page);
   await revision.filter({ hasText: /cccccccccccc/ }).waitFor();
   assert.equal(starts[5].source_job_id, undefined);
   assert.notEqual(starts[5].idempotency_key, starts[4].idempotency_key);

@@ -415,7 +415,8 @@ async function run(browser, width, height) {
     const reach = Number(await reading("reach").getAttribute("data-value"));
     await page.mouse.move(x,y);
     await page.mouse.down();
-    await page.mouse.move(x + 4,y - 2,{steps:3});
+    const scale = await handle.evaluate(el => el.getScreenCTM().a);
+    await page.mouse.move(x + 12 * scale,y - 6 * scale,{steps:3});
     await capture("trascinamento");
     await render(() => page.mouse.up());
     await page.waitForFunction(value => Number(document.querySelector('[data-standard-dimension=reach]')?.dataset.value) !== value &&
