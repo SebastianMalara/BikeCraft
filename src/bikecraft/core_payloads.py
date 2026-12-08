@@ -22,6 +22,19 @@ class DocumentPayload(ContractModel):
     document: dict[str, Any]
 
 
+class DrivetrainLabAnalyze(ContractModel):
+    study: dict[str, Any] | None = None
+    document: dict[str, Any] | None = None
+
+
+class DrivetrainLabExport(DrivetrainLabAnalyze):
+    format: Literal["study", "json", "csv"] = "json"
+
+
+class DrivetrainLabSave(DocumentPayload):
+    study: dict[str, Any]
+
+
 class UseVariantOptions(ContractModel):
     target: Literal['gravel', 'touring']
     gravel_tires: StrictBool = False
@@ -297,7 +310,8 @@ class ProjectFitApply(ProjectFit):
     target: StrictStr
 
 
-PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.use_variant': ProjectUseVariant, 'project.presets': ContractModel,
+PAYLOAD_MODELS = {'drivetrain.lab.analyze': DrivetrainLabAnalyze, 'drivetrain.lab.export': DrivetrainLabExport,
+             'project.drivetrain_lab.save': DrivetrainLabSave, 'project.new': ProjectNew, 'project.use_variant': ProjectUseVariant, 'project.presets': ContractModel,
              'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
              'project.crank_sweep': CrankSweepPayload, 'project.special_frame.catalog': ContractModel, 'project.special_frame.apply': SpecialFramePayload, 'project.special_frame.resolve': DocumentPayload, 'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.longtail.apply': LongtailApplyPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,

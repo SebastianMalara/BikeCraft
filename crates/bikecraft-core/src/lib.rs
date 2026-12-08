@@ -20,6 +20,7 @@ pub mod connectivity;
 mod crank_sweep;
 pub mod documents;
 mod drivetrain;
+mod drivetrain_lab;
 mod fenders;
 mod fit;
 mod fork_travel;
@@ -220,6 +221,9 @@ pub const OPERATIONS: &[&str] = &[
     "project.longtail.apply",
     "project.tandem",
     "project.power_unit",
+    "drivetrain.lab.analyze",
+    "drivetrain.lab.export",
+    "project.drivetrain_lab.save",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -320,6 +324,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "frame.solve" | "assembly.solve" | "frame.interfaces" => &["document", "space"],
         "project.connectivity" => &["kind", "document", "configuration", "handlebar_deg"],
         "document.compare" => &["before", "after"],
+        "drivetrain.lab.analyze" | "project.drivetrain_lab.save" => &["document", "study"],
+        "drivetrain.lab.export" => &["document", "study", "format"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
         "project.evidence" => &["document", "changes"],
@@ -476,6 +482,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 | "project.tandem"
                 | "project.bakfiets"
                 | "project.evidence"
+                | "drivetrain.lab.analyze"
+                | "drivetrain.lab.export"
         )
     {
         return Err(CoreError::validation("Use the applied special frame controls or its family study; ordinary frame tools would operate only on its reference frame"));
@@ -497,6 +505,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
+        "drivetrain.lab.analyze" => drivetrain_lab::analyze(p),
+        "drivetrain.lab.export" => drivetrain_lab::export(p),
+        "project.drivetrain_lab.save" => drivetrain_lab::save(p),
         "import.bikegeocalc" => bikegeocalc::import(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets(resources)?})),
         "project.use_variant" => assembly::use_variant(

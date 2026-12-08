@@ -49,6 +49,15 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    lab_input = {'hub':'s7001_belt', 'shifter':'equal', 'drum':'4',
+                 'overrides': {'fixing_mm':184, 'target_mm':[None] * 5 + [27.5] + [None] * 5}}
+    lab_assembly = json.loads((ROOT / 'examples/gravel-drivetrain.json').read_text())
+    add('drive-lab-reference', 'drivetrain.lab.analyze', {})
+    add('drive-lab-belt-scenario', 'drivetrain.lab.analyze', {'study':lab_input})
+    add('drive-lab-csv', 'drivetrain.lab.export', {'study':lab_input,'format':'csv'})
+    add('drive-lab-save', 'project.drivetrain_lab.save', {'document':lab_assembly,'study':lab_input})
+    add('drive-lab-old-assembly', 'document.normalize', {'document':lab_assembly})
+    add('drive-lab-invalid-target', 'drivetrain.lab.analyze', {'study':{'overrides':{'target_mm':[0]*11}}})
     bikegeocalc = ROOT / 'tests/fixtures/bikegeocalc'
     for bike in ('road', 'gravel', 'touring'):
         for kind, extension in [('file', 'json'), ('link', 'url')]:

@@ -264,6 +264,8 @@ struct Assembly {
     component_presets: std::collections::BTreeMap<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous_drivetrain: Option<PreviousDrivetrain>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    drivetrain_lab: Option<crate::drivetrain_lab::Study>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -344,6 +346,7 @@ impl Assembly {
             cargo: None,
             component_presets: Default::default(),
             previous_drivetrain: None,
+            drivetrain_lab: None,
         };
         assembly.validate()?;
         Ok(assembly)
@@ -356,6 +359,9 @@ impl Assembly {
             ));
         }
 
+        if let Some(study) = &self.drivetrain_lab {
+            study.validate()?;
+        }
         if let Some(rider) = &self.rider {
             rider.validate()?;
         }

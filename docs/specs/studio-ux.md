@@ -450,6 +450,19 @@ ruler and presets** for the fixed drag ruler, reset and presets.
 
 Lo smoke `scripts/studio_drivetrain_grid_smoke.cjs` verifica su desktop, 390 px con tocco reale e Chrome a zoom 200% l’aggiunta per trascinamento 50 poi 42, la scala fissa, modifica, rimozione, rifiuti, tastiera, pignoni, preset, annulla/ripristina, salvataggio/riapertura e un progetto con linee catena e bulloni personalizzati. Screen reader e dispositivi touch fisici restano non verificati. [Desktop](../images/drivetrain-grid-desktop.png) · [390 px](../images/drivetrain-grid-mobile.png) · [Preset a 390 px](../images/drivetrain-grid-presets-mobile.png) · [Zoom 200%](../images/drivetrain-grid-zoom200.png) · [Cassetta a 200%](../images/drivetrain-grid-cassette-zoom200.png).
 
+### Drivetrain lab
+
+Open **Drivetrain lab** from the drivetrain card or Go to a task. The
+Alfine 11 review in the setup wizard can suspend its draft, open the lab
+and return focus to **Explore in lab** on close. The lab accepts study
+edits before installation and saves them separately from installed parts.
+On desktop the inputs sit beside the cable plot and results. Below
+900 CSS px, Inputs, Cable travel and Results switch the same study body.
+Sources, individual positions and overrides remain reachable in
+disclosures. Closing with Escape returns focus to the launcher. Saving
+to an assembly creates one undoable edit. A bare frame or wizard draft
+can download the study for later reopening.
+
 ## Incremento trasmissione
 
 Il punto di ingresso è **Pedivelle e trasmissione → Corone e pacco pignoni**. La scheda contiene l’aggiunta, le griglie, le quote e le regolazioni di pedivelle, cadenza, pedali e deragliatori. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Le quote di studio degli elementi attivi e la tabella completa partono chiuse. La selezione dal disegno di una corona o di un pignone porta il focus sulla relativa barra.

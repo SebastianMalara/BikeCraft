@@ -114,6 +114,8 @@ ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
     "/rack.js": ("rack.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid.js": ("drivetrain-grid.js", "text/javascript; charset=utf-8"),
+    "/drivetrain-lab.js": ("drivetrain-lab.js", "text/javascript; charset=utf-8"),
+    "/drivetrain-lab-messages.js": ("drivetrain-lab-messages.js", "text/javascript; charset=utf-8"),
     "/drivetrain-wizard.js": ("drivetrain-wizard.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid-model.js": ("drivetrain-grid-model.js", "text/javascript; charset=utf-8"),
     "/cargo.js": ("cargo.js", "text/javascript; charset=utf-8"),
@@ -349,7 +351,14 @@ _ARCHIVE_ROUTES = {
     "/api/archive/get": ("get", {"revision"}, {"revision"}),
 }
 
+_DRIVETRAIN_LAB_ROUTES = {
+    "/api/drivetrain-lab/analyze": "drivetrain.lab.analyze",
+    "/api/drivetrain-lab/export": "drivetrain.lab.export",
+    "/api/drivetrain-lab/save": "project.drivetrain_lab.save",
+}
+
 _OPERATIONS = {
+    **{route: ("drivetrain_lab", "Drivetrain lab") for route in _DRIVETRAIN_LAB_ROUTES},
     "/api/project": ("project_load", "Open project"),
     "/api/new": ("project_new", "Create project"),
     "/api/project-wizard": ("project_wizard", "Project wizard"),
@@ -851,6 +860,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     if payload.keys() - allowed or required - payload.keys():
                         raise PublicInputError('Richiesta archivio non valida.')
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
+                    return
+                if self.path in _DRIVETRAIN_LAB_ROUTES:
+                    self.reply(200, native_runtime.run(_DRIVETRAIN_LAB_ROUTES[self.path], payload))
                     return
                 if self.path == "/api/power-unit-document":
                     from .power_unit_document import apply_battery_preset, apply_housing_preset, create_power_unit_document, load_power_unit_document

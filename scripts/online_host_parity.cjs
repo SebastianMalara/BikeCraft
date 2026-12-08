@@ -141,7 +141,14 @@ function bcadFile(entries) {
 // [label, path, payload, options]. A case is expected to succeed unless its
 // options say the host must refuse it: { refused: true } compares the status,
 // { message: true } also the error text (the messages Studio translates).
+const labStudy = {hub:"s7001_belt", shifter:"equal", drum:"4", overrides:{fixing_mm:184, note:"Documented correction"}};
 const cases = [
+  ["Alfine reference", "/api/drivetrain-lab/analyze", {}],
+  ["Alfine belt scenario", "/api/drivetrain-lab/analyze", {study:labStudy}],
+  ["Alfine plate refusal", "/api/drivetrain-lab/analyze", {study:{...labStudy,plate:"002"}}],
+  ["Alfine invalid target", "/api/drivetrain-lab/analyze", {study:{overrides:{target_mm:Array(11).fill(0)}}}, {message:true}],
+  ["Alfine save", "/api/drivetrain-lab/save", {document:assembly,study:labStudy}],
+  ["Alfine export", "/api/drivetrain-lab/export", {study:labStudy,format:"csv"}],
   ["new road", "/api/new", { preset: "road", name: "Parità", view: "side" }],
   ["new Gravel, lowered seatstays", "/api/new", { preset: "gravel", view: "side" }],
   ["lowered seatstay plane", "/api/preview", { document: frame, changes: { seat_stay_drop: 75 }, view: "seat_plan" }],

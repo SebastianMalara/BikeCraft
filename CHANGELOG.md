@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Documented the proposed advanced drivetrain lab (#183), starting with Alfine 11 and Growtac Equal.
+- Drivetrain lab (#183): compare the Alfine 11 cable sequence, Shimano, Jtek and Microshift controls, and Equal pulleys and stock click plates. Both editions keep sourced data separate from saved study overrides, with a provisional 7% margin for travel comparisons.
 
 ## 1.5.0
 
