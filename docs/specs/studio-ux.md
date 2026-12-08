@@ -458,6 +458,9 @@ and return focus to **Explore in lab** on close. The lab accepts study
 edits before installation and saves them separately from installed parts.
 On desktop the inputs sit beside the cable plot and results. Below
 900 CSS px, Inputs, Cable travel and Results switch the same study body.
+Equal travel and indexing each have a visible result. A short pulley
+travel fails and a sufficient pulley travel passes independently of
+missing detent or engagement data.
 Sources, individual positions and overrides remain reachable in
 disclosures. Closing with Escape returns focus to the launcher. Saving
 to an assembly creates one undoable edit. A bare frame or wizard draft

@@ -22,6 +22,7 @@ pub(crate) struct Study {
     drum: String,
     plate: Option<String>,
     lever_revision: Option<String>,
+    // Retain saved values for the future derailleur range study.
     personal_margin_percent: f64,
     overrides: Overrides,
 }
@@ -51,12 +52,14 @@ struct Overrides {
     target_mm: Positions,
     take_up_mm: Positions,
     release_mm: Positions,
+    detent_deg: Positions,
     engagement_min_mm: Positions,
     engagement_max_mm: Positions,
     fixing_mm: Option<f64>,
     alignment_gear: Option<u32>,
     datum_gear: Option<u32>,
     diameter_mm: Option<f64>,
+    effective_radius_mm: Option<f64>,
     travel_mm: Option<f64>,
     reserve_mm: Option<f64>,
     offset_mm: Option<f64>,
@@ -115,9 +118,9 @@ fn bounded(value: f64, lo: f64, hi: f64, field: &str) -> CoreResult<()> {
     }
 }
 
-fn ordered(values: Positions, field: &str) -> CoreResult<()> {
+fn ordered(values: Positions, min: f64, max: f64, field: &str) -> CoreResult<()> {
     for number in values.into_iter().flatten() {
-        bounded(number, -250., 250., field)?;
+        bounded(number, min, max, field)?;
     }
     let ordered: Vec<_> = values.into_iter().flatten().collect();
     if ordered.windows(2).any(|pair| pair[0] <= pair[1]) {
@@ -173,8 +176,9 @@ impl Study {
             ("take_up_mm", o.take_up_mm),
             ("release_mm", o.release_mm),
         ] {
-            ordered(values, &format!("overrides/{field}"))?;
+            ordered(values, -250., 250., &format!("overrides/{field}"))?;
         }
+        ordered(o.detent_deg, 0., 720., "overrides/detent_deg")?;
         for i in 0..GEARS {
             for number in [o.engagement_min_mm[i], o.engagement_max_mm[i]]
                 .into_iter()
@@ -198,6 +202,7 @@ impl Study {
         for (field, value, lo, hi) in [
             ("fixing_mm", o.fixing_mm, 0.1, 1000.),
             ("diameter_mm", o.diameter_mm, 0.1, 250.),
+            ("effective_radius_mm", o.effective_radius_mm, 0.1, 125.),
             ("travel_mm", o.travel_mm, 0.1, 500.),
             ("reserve_mm", o.reserve_mm, 0., 250.),
             ("offset_mm", o.offset_mm, -250., 250.),
@@ -246,41 +251,44 @@ fn check(status: &str, reason: &str) -> Value {
     json!({"status":status,"reason":reason})
 }
 
-fn travel(required: f64, available: f64, margin: f64, documented: Option<f64>) -> Value {
+fn travel(required: f64, available: f64) -> Value {
     let shortage = (required - available).max(0.);
-    let percent = 100. * shortage / available;
     let (status, reason) = if shortage <= EPS {
         ("green", "travel_within_range")
-    } else if documented.is_some_and(|limit| required <= limit + EPS) {
-        ("yellow", "documented_exception")
-    } else if documented.is_some() {
-        ("red", "exceeds_documented_exception")
-    } else if percent <= margin + EPS {
-        ("yellow", "scenario_margin")
     } else {
-        ("red", "exceeds_margin")
+        ("red", "travel_too_short")
     };
     json!({"status":status, "reason":reason, "required_mm":required, "available_mm":available,
-        "headroom_mm":available-required, "overshoot_percent":percent, "personal_margin_percent":margin})
+        "headroom_mm":available-required, "overshoot_percent":100. * shortage / available})
 }
 
-fn engagement(o: &Overrides) -> (Value, f64) {
+fn engagement(o: &Overrides, detents: Option<&Positions>) -> (Value, f64) {
     let mut lo = o.offset_mm.unwrap_or(0.);
     let mut hi = o.adjustment_max_mm.unwrap_or(lo);
     let initial = lo;
     let Some(uncertainty) = o.uncertainty_mm else {
         return (check("unknown", "missing_windows"), initial);
     };
+    // A modeled detent is a single position approached from either side.
+    // When measured sweeps are provided, they must fit the same adjustment.
     let mut complete = true;
     for i in 0..GEARS {
-        for positions in [&o.take_up_mm, &o.release_mm] {
-            match (positions[i], o.engagement_min_mm[i], o.engagement_max_mm[i]) {
-                (Some(actual), Some(min), Some(max)) => {
+        let direct = [o.take_up_mm[i], o.release_mm[i]];
+        let angle_position = detents.and_then(|positions| positions[i]);
+        let has_position = if detents.is_some() {
+            angle_position.is_some()
+        } else {
+            direct.iter().all(Option::is_some)
+        };
+        match (o.engagement_min_mm[i], o.engagement_max_mm[i]) {
+            (Some(min), Some(max)) => {
+                for actual in direct.into_iter().chain([angle_position]).flatten() {
                     lo = lo.max(min - actual + uncertainty);
                     hi = hi.min(max - actual - uncertainty);
                 }
-                _ => complete = false,
+                complete &= has_position;
             }
+            _ => complete = false,
         }
     }
     if lo > hi + EPS {
@@ -300,29 +308,42 @@ fn solve(study: &Study) -> CoreResult<Value> {
     let o = &study.overrides;
     let target = target_positions(o);
     let span = target[0].unwrap() - target[GEARS - 1].unwrap();
-    let required = span + o.reserve_mm.unwrap_or(0.);
-    let (engagement, offset) = engagement(o);
+    let equal = study.shifter == "equal";
+    let diameter = o
+        .diameter_mm
+        .unwrap_or(drum["diameter_mm"].as_f64().unwrap());
+    let limit = o.travel_mm.unwrap_or(drum["travel_mm"].as_f64().unwrap());
+    let effective_radius = o.effective_radius_mm.unwrap_or(diameter / 2.);
+    let detents = (equal && o.detent_deg.iter().any(Option::is_some)).then(|| {
+        o.detent_deg
+            .map(|angle| angle.map(|deg| effective_radius * deg.to_radians()))
+    });
+    let (mut indexing, offset) = engagement(o, detents.as_ref());
+    // Angles use the fully released pulley stop as their zero. A cable
+    // adjustment can align the hub but cannot move a detent past a lever stop.
+    if detents
+        .iter()
+        .flatten()
+        .flatten()
+        .any(|position| *position > limit + EPS)
+    {
+        indexing = check("red", "detent_beyond_stop");
+    }
     let rows: Vec<_> = (0..GEARS).map(|i| {
-        let residual = |values: &Positions| values[i].map(|s| s + offset - target[i].unwrap());
+        let residual = |position: Option<f64>| position.map(|s| s + offset - target[i].unwrap());
+        let detent_mm = detents.and_then(|positions| positions[i]);
         json!({"gear":i+1,"target_mm":target[i],"signed_step_mm":target.get(i+1).map(|next| next.unwrap() - target[i].unwrap()),
             "take_up_mm":o.take_up_mm[i],"release_mm":o.release_mm[i],
-            "take_up_error_mm":residual(&o.take_up_mm),"release_error_mm":residual(&o.release_mm),
+            "take_up_error_mm":residual(o.take_up_mm[i]),"release_error_mm":residual(o.release_mm[i]),
+            "detent_deg":if equal { o.detent_deg[i] } else { None },
+            "detent_mm":detent_mm,"detent_error_mm":residual(detent_mm),
             "engagement_min_mm":o.engagement_min_mm[i],"engagement_max_mm":o.engagement_max_mm[i]})
     }).collect();
     let drums: Vec<_> = evidence()["drums"].as_array().unwrap().iter().map(|row| {
         let selected = row["id"] == drum["id"];
-        let nominal = row["travel_mm"].as_f64().unwrap();
-        let limit = if selected { o.travel_mm.unwrap_or(nominal) } else { nominal };
-        // Any future exception must match the published setup and cite an actual case.
-        let exception = evidence()["documented_travel_exceptions"].as_array().unwrap().iter().find(|case|
-            case["hub"] == study.hub && case["drum"] == row["id"] && case["lever_revision"].as_str() == study.lever_revision.as_deref()
-                && case["plate"].as_str() == study.plate.as_deref() && o.travel_mm.is_none()
-                && o.target_mm.iter().all(Option::is_none) && o.diameter_mm.is_none());
-        let documented = exception.and_then(|case| case["maximum_required_mm"].as_f64());
         json!({"drum": row, "selected":selected,
-            "diameter_mm":if selected { o.diameter_mm.unwrap_or(row["diameter_mm"].as_f64().unwrap()) } else { row["diameter_mm"].as_f64().unwrap() },
-            "check": travel(required, limit, study.personal_margin_percent, documented),
-            "documented_exception":exception})
+            "diameter_mm":if selected { diameter } else { row["diameter_mm"].as_f64().unwrap() },
+            "check": travel(span, if selected { limit } else { row["travel_mm"].as_f64().unwrap() })})
     }).collect();
     let support = if shifter["hubs"]
         .as_array()
@@ -339,24 +360,18 @@ fn solve(study: &Study) -> CoreResult<Value> {
         .as_ref()
         .map(|id| lookup("plates", id, "plate"))
         .transpose()?;
-    let plate_check = if study.shifter != "equal" {
+    let plate_check = if !equal {
         None
     } else if plate.is_some() {
-        Some(check("red", "plate_outside_lineup"))
+        Some(check("unknown", "plate_outside_lineup"))
     } else {
         Some(check("unknown", "no_alfine_plate"))
     };
-    let selected = drums.iter().find(|row| row["selected"] == true).unwrap();
-    let combined = if engagement["status"] == "red" {
-        engagement.clone()
-    } else if plate_check.as_ref().is_some_and(|c| c["status"] == "red") {
-        plate_check.clone().unwrap()
-    } else if study.shifter == "equal" && selected["check"]["status"] != "green" {
-        selected["check"].clone()
-    } else if engagement["status"] == "green" {
-        check("green", "modeled_windows")
+    let selected_travel = travel(span, limit);
+    let combined = if equal && selected_travel["status"] == "red" {
+        selected_travel.clone()
     } else {
-        check("unknown", "missing_windows")
+        indexing.clone()
     };
     Ok(
         json!({"study":study, "engine_version":env!("CARGO_PKG_VERSION"), "hub":hub, "shifter":shifter,
@@ -364,8 +379,11 @@ fn solve(study: &Study) -> CoreResult<Value> {
         "fixing_mm":o.fixing_mm.or(hub["fixing_mm"].as_f64()),
         "alignment_gear":o.alignment_gear.or(hub["alignment_gear"].as_u64().map(|n| n as u32)),
         "datum_gear":o.datum_gear.or(hub["datum_gear"].as_u64().map(|n| n as u32)),
-        "rows":rows,"target_span_mm":span,"required_mm":required,"offset_mm":offset,
-        "support":support,"engagement":engagement,"plate":plate,"plate_check":plate_check,"drums":drums,
+        "rows":rows,"target_span_mm":span,"required_mm":span,"offset_mm":offset,
+        "effective_radius_mm":if equal { Some(effective_radius) } else { None },
+        "requested_reserve_met":o.reserve_mm.map(|reserve| limit - span + EPS >= reserve),
+        "selected_travel":selected_travel,
+        "support":support,"engagement":indexing,"plate":plate,"plate_check":plate_check,"drums":drums,
         "verdict":combined}),
     )
 }
@@ -441,6 +459,9 @@ pub(crate) fn export(payload: &Value) -> CoreResult<Value> {
                 "release_mm",
                 "take_up_error_mm",
                 "release_error_mm",
+                "detent_deg",
+                "detent_mm",
+                "detent_error_mm",
                 "engagement_min_mm",
                 "engagement_max_mm",
             ];
@@ -459,6 +480,7 @@ pub(crate) fn export(payload: &Value) -> CoreResult<Value> {
                     "target_mm",
                     "take_up_mm",
                     "release_mm",
+                    "detent_deg",
                     "engagement_min_mm",
                     "engagement_max_mm",
                 ]
@@ -500,14 +522,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn documented_exception_overrides_the_personal_margin() {
-        assert_eq!(
-            travel(54., 50., 7., Some(55.))["reason"],
-            "documented_exception"
-        );
-        assert_eq!(travel(54., 50., 20., Some(53.))["status"], "red");
-        assert_eq!(travel(53.5, 50., 7., None)["status"], "yellow");
-        assert_eq!(travel(53.50001, 50., 7., None)["status"], "red");
-        assert_eq!(travel(50., 50., 0., None)["status"], "green");
+    fn pulley_requires_the_full_sequence_and_accepts_unused_travel() {
+        assert_eq!(travel(52.9, 50.)["reason"], "travel_too_short");
+        assert_eq!(travel(52.9, 52.89999)["status"], "red");
+        assert_eq!(travel(52.9, 52.9)["status"], "green");
+        assert_eq!(travel(52.9, 55.)["status"], "green");
     }
 }

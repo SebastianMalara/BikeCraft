@@ -2,14 +2,14 @@ import {bindAriaLabel, bindMessage, decimal, localizedOption, text} from "./i18n
 
 const key = (name) => "drivetrainLab." + name;
 const mm = (value) => value == null ? "—" : decimal(value, 2);
-const editColumns = ["target_mm", "take_up_mm", "release_mm", "engagement_min_mm", "engagement_max_mm"];
+const editColumns = ["target_mm", "take_up_mm", "release_mm", "engagement_min_mm", "engagement_max_mm", "detent_deg"];
 const fields = [
   ["fixing_mm", 0.1, 1000], ["alignment_gear", 1, 11, 1], ["datum_gear", 1, 11, 1],
-  ["diameter_mm", 0.1, 250], ["travel_mm", 0.1, 500], ["reserve_mm", 0, 250],
+  ["diameter_mm", 0.1, 250], ["effective_radius_mm", 0.1, 125], ["travel_mm", 0.1, 500], ["reserve_mm", 0, 250],
   ["offset_mm", -250, 250], ["adjustment_max_mm", -250, 250], ["uncertainty_mm", 0, 250],
 ];
-const tableFields = ["gear", "target_mm", "signed_step_mm", "take_up_mm", "release_mm", "take_up_error_mm", "release_error_mm"];
-const tableLabels = ["gear", "target", "step", "take_up_mm", "release_mm", "pullError", "releaseError"];
+const tableFields = ["gear", "target_mm", "signed_step_mm", "take_up_mm", "release_mm", "take_up_error_mm", "release_error_mm", "detent_mm", "detent_error_mm"];
+const tableLabels = ["gear", "target", "step", "take_up_mm", "release_mm", "pullError", "releaseError", "detent_mm", "detentError"];
 
 function node(parent, tag, copy, attrs = {}) {
   const element = document.createElement(tag);
@@ -39,7 +39,7 @@ function plot(parent, rows, offset) {
     svg.append(child);
     return child;
   }
-  const values = rows.flatMap(row => [row.target_mm, row.take_up_mm, row.release_mm].filter(v => v != null));
+  const values = rows.flatMap(row => [row.target_mm, row.take_up_mm, row.release_mm, row.detent_mm].filter(v => v != null));
   const min = Math.min(0, ...values, ...values.map(value => value + offset));
   const max = Math.max(1, ...values, ...values.map(value => value + offset));
   const x = index => 40 + index * 43;
@@ -50,7 +50,7 @@ function plot(parent, rows, offset) {
     mark("text", {x:34,y:lineY+4,"text-anchor":"end"}).textContent = Math.round(value);
   }
   rows.forEach(({gear}, i) => { mark("text", {x:x(i),y:158,"text-anchor":"middle"}).textContent = gear; });
-  for (const [field, css] of [["target_mm","target"],["take_up_mm","pull"],["release_mm","release"]]) {
+  for (const [field, css] of [["target_mm","target"],["take_up_mm","pull"],["release_mm","release"],["detent_mm","detent"]]) {
     let path = "", connected = false;
     rows.forEach((row, i) => {
       if (row[field] == null) { connected = false; return; }
@@ -101,13 +101,15 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
   for (const [css, label] of [["target","target"],["pull","take_up_mm"],["release","release_mm"]]) {
     node(legend, "span", key(label), {class:css});
   }
+  const detentLegend = node(legend, "span", key("detent_mm"), {class:"detent", hidden:""});
   const summary = node(diagramPanel, "div", null, {class:"lab-summary"});
   const referenceNote = node(diagramPanel, "p", key("referenceHelp"), {class:"lab-note"});
   const resultsPanel = node(body, "section", null, {class:"lab-results","aria-labelledby":"lab-results-title"});
   node(resultsPanel, "h3", key("results"), {id:"lab-results-title"});
   const results = table(resultsPanel, tableLabels);
   bindAriaLabel(results.scroll, key("plot"));
-  const drumTable = table(resultsPanel, ["drum","pulleyLimit","currentGap","shortfallPercent","results"]);
+  for (const cell of [...results.scroll.querySelectorAll("th")].slice(-2)) cell.dataset.equalOnly = "";
+  const drumTable = table(resultsPanel, ["drum","pulleyLimit","currentGap","shortfallPercent","travelResult"]);
   bindAriaLabel(drumTable.scroll, key("drum"));
   const plateInfo = node(resultsPanel, "details");
   node(plateInfo, "summary", key("plateList"));
@@ -118,9 +120,11 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
   const advanced = node(inputPanel, "details");
   node(advanced, "summary", key("overrides"));
   node(advanced, "p", key("positionHelp"), {class:"lab-note"});
+  node(advanced, "p", key("detentHelp"), {class:"lab-note", "data-equal-only":""});
   const measurements = node(advanced, "div", null, {class:"lab-fields"});
   const positions = table(advanced, ["gear","target",...editColumns.slice(1)]);
   bindAriaLabel(positions.scroll, key("overrides"));
+  positions.scroll.querySelector("th:last-child").dataset.equalOnly = "";
   const noteLabel = node(advanced, "label", key("note"));
   const note = node(noteLabel, "textarea", null, {rows:"2",maxlength:"500"});
 
@@ -170,11 +174,12 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
         // stay attached to the combination that supplied them.
         const old = draft.overrides;
         const configOnly = new Set(["target_mm","engagement_min_mm","engagement_max_mm","fixing_mm","alignment_gear","datum_gear"]);
-        const drumOnly = new Set(["diameter_mm","travel_mm"]);
+        const drumOnly = new Set(["diameter_mm","effective_radius_mm","travel_mm"]);
         draft.overrides = structuredClone(saved ?? Object.fromEntries(Object.entries(old).map(([field,value]) => [
-          field, (name === "drum" && !drumOnly.has(field)) || (name !== "hub" && configOnly.has(field)) || (name !== "drum" && drumOnly.has(field))
+          field, (name === "drum" && !drumOnly.has(field) && !["take_up_mm","release_mm"].includes(field)) || (name !== "hub" && configOnly.has(field)) || (name !== "drum" && drumOnly.has(field))
             ? value : Array.isArray(value) ? value.map(() => null) : field === "note" ? "" : null,
         ])));
+        fillMeasurements();
       }
       payloadChanged();
       if (name === "shifter") syncEquipment();
@@ -184,10 +189,8 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
   const leverRevision = node(revisionLabel, "input", null, {maxlength:"4",pattern:"[0-9]{4}",inputmode:"numeric","data-lab-field":"lever_revision"});
   leverRevision.addEventListener("input", () => { draft.lever_revision = leverRevision.value || null; payloadChanged(); });
   const revisionHelp = node(inputPanel, "p", key("revisionHelp"), {class:"lab-note",hidden:""});
-  const marginLabel = node(mainFields, "label", key("margin"));
-  const margin = node(marginLabel, "input", null, {type:"number",min:"0",max:"100",step:"any",required:"","data-lab-field":"personal_margin_percent"});
-  margin.addEventListener("input", () => { draft.personal_margin_percent = margin.valueAsNumber; payloadChanged(); });
   node(inputPanel, "p", key("marginHelp"), {class:"lab-note"});
+  node(inputPanel, "p", key("frictionHelp"), {class:"lab-note", "data-equal-only":""});
   note.addEventListener("input", () => { draft.overrides.note = note.value; payloadChanged(); });
 
   function numeric(parent, name, minimum, maximum, step = "any", index) {
@@ -212,7 +215,9 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
     node(row, "th", null, {scope:"row"}).textContent = i + 1;
     for (const column of editColumns) {
       const cell = node(row, "td");
-      const item = numeric(cell, column, -250, 250, "any", i);
+      const angle = column === "detent_deg";
+      if (angle) cell.dataset.equalOnly = "";
+      const item = numeric(cell, column, angle ? 0 : -250, angle ? 720 : 250, "any", i);
       bindAriaLabel(item.input, key(column === "target_mm" ? "target" : column));
       item.input.setAttribute("aria-describedby", "lab-gear-" + i);
       if (column === "target_mm") {
@@ -225,8 +230,10 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
 
   function syncEquipment() {
     const equal = draft?.shifter === "equal";
-    for (const element of [selects.plate.parentElement, revisionLabel]) element.hidden = !equal;
-    for (const item of numericFields.filter(({name}) => ["diameter_mm","travel_mm"].includes(name))) {
+    for (const element of [selects.plate.parentElement, revisionLabel, ...dialog.querySelectorAll("[data-equal-only]")]) {
+      element.hidden = !equal;
+    }
+    for (const item of numericFields.filter(({name}) => ["diameter_mm","effective_radius_mm","travel_mm","reserve_mm"].includes(name))) {
       item.input.parentElement.hidden = !equal;
     }
     revisionHelp.hidden = !equal || draft.lever_revision !== "0101";
@@ -242,15 +249,17 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
       selects[name].replaceChildren(...options);
       selects[name].value = draft[name] ?? "";
     }
-    margin.value = draft.personal_margin_percent;
     leverRevision.value = draft.lever_revision ?? "";
+    fillMeasurements();
+    syncEquipment();
+  }
+  function fillMeasurements() {
     note.value = draft.overrides.note;
     for (const {input, mark, name, index} of numericFields) {
       const override = index === undefined ? draft.overrides[name] : draft.overrides[name][index];
       input.value = override ?? "";
       mark.hidden = override == null;
     }
-    syncEquipment();
   }
   function badge(parent, check) {
     const badge = node(parent, "span", key(check.reason), {class:"lab-verdict","data-status":check.status});
@@ -274,10 +283,16 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
     showStatus(report.verdict);
     chart.replaceChildren();
     plot(chart, report.rows, report.offset_mm);
+    detentLegend.hidden = !report.rows.some(row => row.detent_mm != null);
     summary.replaceChildren();
     if (report.baseline_changed) node(summary, "p", key("baselineChanged"));
     bindMessage(node(summary, "strong"), key("total"), () => ({value:mm(report.required_mm)}));
-    badge(summary, report.support);
+    if (draft.shifter === "equal") {
+      badge(summary, report.selected_travel);
+      if (report.requested_reserve_met === false) node(summary, "span", key("reserveShortfall"));
+    } else {
+      badge(summary, report.support);
+    }
     badge(summary, report.engagement);
     if (report.plate_check) badge(summary, report.plate_check);
     if (report.plate) {
@@ -299,6 +314,7 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
       node(tr, "th", null, {scope:"row"}).textContent = row.gear;
       for (const field of tableFields.slice(1)) {
         const cell = node(tr,"td");
+        if (field.startsWith("detent_")) cell.dataset.equalOnly = "";
         cell.textContent = mm(row[field]);
         if (draft.overrides[field]?.[row.gear-1] != null) node(cell,"small",key("override"),{class:"lab-override"});
       }
@@ -321,12 +337,13 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
       badge(node(tr,"td"),row.check);
     }
     const selected = report.drums.find(row => row.selected);
-    const defaults = {...report.hub, diameter_mm:selected.drum.diameter_mm, travel_mm:selected.drum.travel_mm};
+    const defaults = {...report.hub, diameter_mm:selected.drum.diameter_mm, travel_mm:selected.drum.travel_mm,
+      effective_radius_mm:selected.diameter_mm / 2};
     for (const {input, mark, name, index} of numericFields) {
       const base = index === undefined ? defaults[name] :
         name === "target_mm" ? report.source_data.reference.positions_mm[index] : null;
       input.placeholder = mm(base);
-      if (!mark.hidden && base != null) bindMessage(mark, key("original"), {value:mm(base)});
+      if (!mark.hidden && base != null) bindMessage(mark, key(name === "effective_radius_mm" ? "nominalRadius" : "original"), {value:mm(base)});
       else bindMessage(mark, key("override"));
     }
     syncEquipment();

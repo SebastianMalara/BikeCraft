@@ -60,7 +60,7 @@ async function run(browser, width, height, phone) {
     await tasks.press("Enter");
     await page.locator("#task-drivetrain-lab").press("Enter");
     await ready();
-    assert.match(await status.textContent(), /Engagement unverified/);
+    assert.match(await status.textContent(), /Indexing to verify/);
     await screenshot("initial");
     if (!phone) {
       for (const [locale, title] of Object.entries({
@@ -127,14 +127,26 @@ async function run(browser, width, height, phone) {
     await field("shifter").selectOption("equal");
     await field("drum").selectOption("4");
     await ready();
-    assert.equal(await status.getAttribute("data-status"), "yellow");
-    await field("personal_margin_percent").fill("5");
-    await ready();
     assert.equal(await status.getAttribute("data-status"), "red");
-    await field("personal_margin_percent").fill("7");
+    assert.match(await status.textContent(), /Travel too short for every gear/);
+    assert.equal(await field("personal_margin_percent").count(), 0);
+    assert.match(await dialog.locator(".lab-inputs").textContent(), /7% margin applies only to derailleur range/);
+    await view("results");
+    const pulleys = dialog.locator(".lab-results table").first();
+    assert.equal(await pulleys.locator("tbody tr").nth(3).locator(".lab-verdict").getAttribute("data-status"), "red");
+    assert.equal(await pulleys.locator("tbody tr").nth(4).locator(".lab-verdict").getAttribute("data-status"), "green");
+    const desktopProof = await audit(page, variant + "-results");
+    if (phone) await dialog.locator(".lab-body").evaluate(body => { body.scrollTop = 42; });
+    await screenshot("results");
+    await view("inputs");
+    await field("drum").selectOption("5");
     await field("plate").selectOption("002");
     await ready();
-    assert.match(await status.textContent(), /listed for a derailleur/);
+    assert.match(await status.textContent(), /Indexing to verify/);
+    await view("diagram");
+    assert.match(await dialog.locator(".lab-summary").textContent(), /listed for a derailleur/);
+    assert.match(await dialog.locator(".lab-summary").textContent(), /Sufficient cable travel/);
+    await view("inputs");
     await field("plate").selectOption("");
     await field("lever_revision").fill("0101");
     await ready();
@@ -144,9 +156,6 @@ async function run(browser, width, height, phone) {
     await view("results");
     assert.equal(await dialog.locator(".lab-results table").last().locator("tbody tr").count(),11);
     assert.match(await dialog.locator(".lab-results table").last().locator("tbody tr").nth(5).textContent(), /−6\.6|-6\.6/);
-    const desktopProof = await audit(page, variant + "-results");
-    if (phone) await dialog.locator(".lab-body").evaluate(body => { body.scrollTop = 42; });
-    await screenshot("results");
     await view("inputs");
     await dialog.locator(".lab-inputs details > summary").click();
     const gear6 = field("target_mm/5");
@@ -172,6 +181,22 @@ async function run(browser, width, height, phone) {
     await ready();
     assert.equal(await gear6.inputValue(), "27.5");
 
+    const indexedStudy = JSON.parse(await fs.readFile(portablePath,"utf8"));
+    const target = [52.9,47.8,42.6,37.8,32.5,27.5,21.1,15.8,11.1,5.9,0];
+    Object.assign(indexedStudy.overrides, {
+      detent_deg:target.map(value => (value + 0.5) * 180 / (12 * Math.PI)),
+      engagement_min_mm:target.map(value => value - 0.15),
+      engagement_max_mm:target.map(value => value + 0.15),
+      offset_mm:-0.5, uncertainty_mm:0.1,
+    });
+    await dialog.locator('input[type=file]').setInputFiles({
+      name:"detent-fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(indexedStudy)),
+    });
+    await ready();
+    assert.equal(await status.getAttribute("data-status"), "green");
+    await view("diagram");
+    await screenshot("indexed");
+    await view("inputs");
     if (phone) {
       await page.setViewportSize({width:390,height:844});
       await page.locator("#studio-rotate-device").waitFor();

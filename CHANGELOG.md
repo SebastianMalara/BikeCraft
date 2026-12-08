@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Drivetrain lab (#183): compare the Alfine 11 cable sequence, Shimano, Jtek and Microshift controls, and Equal pulleys and stock click plates. Both editions keep sourced data separate from saved study overrides, with a provisional 7% margin for travel comparisons.
+- Drivetrain lab (#183): compare the Alfine 11 cable sequence, Shimano, Jtek and Microshift controls, and Equal pulleys and stock click plates. Both editions keep sourced data separate from saved study overrides, and check full hub cable travel separately from click-plate indexing.
 
 ## 1.5.0
 

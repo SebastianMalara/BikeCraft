@@ -364,11 +364,22 @@ The original Alfine sequence is a separately sourced family reference.
 Numeric overrides retain their original reference, and the same
 adjustment offset is shared across available pull and release data.
 Both engagement windows and uncertainty are required for an affirmative
-modeled engagement result. The pulley check reports nominal headroom
-or the shortfall as a percentage of available travel. Up to 7% shortfall
-is yellow by default and needs verification. A cited exception, when
-applicable, takes precedence. Selecting a stock derailleur plate for
-Alfine is outside Growtac's listed configurations.
+modeled engagement result. The pulley check compares the total available stroke with the
+first-to-last gear cable span. Any shortfall fails and surplus travel
+is usable headroom. The optional desired reserve is informational.
+The 7% policy applies to derailleur range only. Existing studies
+retain their saved margin for that use.
+
+The Equal is friction-held and the click plate provides tactile gear
+positions. Enter `overrides.detent_deg` per gear as cumulative pulley
+rotation from the released stop. The solver converts each known angle
+to cable take-up using `effective_radius_mm` or half the nominal pulley
+diameter and the angle in radians. It checks lever stops and fits one
+offset for all available positions before comparing the uncertainty
+intervals with engagement windows. Validating supplied positions is
+separate from generating a plate. Incomplete indexing data returns
+“Indexing to verify”, even when the pulley has sufficient travel.
+A Growtac stock listing describes the published application separately.
 
 The Self-hosted MCP wrappers are `drivetrain_lab_analyze`,
 `drivetrain_lab_save` and `drivetrain_lab_export`. Save returns a new

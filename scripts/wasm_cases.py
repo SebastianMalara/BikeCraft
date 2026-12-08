@@ -54,6 +54,15 @@ def main():
     lab_assembly = json.loads((ROOT / 'examples/gravel-drivetrain.json').read_text())
     add('drive-lab-reference', 'drivetrain.lab.analyze', {})
     add('drive-lab-belt-scenario', 'drivetrain.lab.analyze', {'study':lab_input})
+    lab_target = [52.9,47.8,42.6,37.8,32.5,27.7,21.1,15.8,11.1,5.9,0]
+    lab_detents = {'shifter':'equal', 'drum':'5', 'overrides':{
+        'detent_deg':[(value + 0.5) * 180 / (12 * math.pi) for value in lab_target],
+        'engagement_min_mm':[value - 0.15 for value in lab_target],
+        'engagement_max_mm':[value + 0.15 for value in lab_target],
+        'uncertainty_mm':0.1, 'offset_mm':-0.5}}
+    add('drive-lab-detent-fit', 'drivetrain.lab.analyze', {'study':lab_detents})
+    add('drive-lab-detent-csv', 'drivetrain.lab.export', {'study':lab_detents,'format':'csv'})
+    add('drive-lab-travel-only', 'drivetrain.lab.analyze', {'study':{'shifter':'equal','drum':'5'}})
     add('drive-lab-csv', 'drivetrain.lab.export', {'study':lab_input,'format':'csv'})
     add('drive-lab-save', 'project.drivetrain_lab.save', {'document':lab_assembly,'study':lab_input})
     add('drive-lab-old-assembly', 'document.normalize', {'document':lab_assembly})

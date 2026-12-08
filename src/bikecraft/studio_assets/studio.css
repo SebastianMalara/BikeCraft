@@ -854,6 +854,8 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 .lab-grid-line { stroke:currentColor; opacity:.2; }
 .lab-plot .target { stroke:#25549a; }
 .lab-plot .pull { stroke:#176144; }
+.lab-plot .detent { stroke:#694080; stroke-dasharray:2 3; }
+.lab-legend .detent { color:#694080; }
 .lab-plot .release { stroke:#a44c30; stroke-dasharray:4 2; }
 .lab-legend .target { color:#25549a; }
 .lab-legend .pull { color:#176144; }
