@@ -2,7 +2,7 @@
 
 **The release gate is not green without reservations.** The browser-first driver and broader browser matrix are still open.
 
-This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `d5d484f4cc2b070a6386ec9a742e5d575c1164cf`. It includes the hidden stay profile fix and the CAD export text update after the earlier `e1ba0015` artifacts. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
+This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, project measurements and artifacts were checked against this baseline. The current candidate is `af4e6d53fee0faa81791b6552d9d1514fdd1040b`. It adds the approved example naming changes to the runtime previously built at `d5d484f4`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
 
 Browser captures and commands are indexed in the Ghostex evidence store under `bikecraft-1.5/integration-gate/index.md`. The corresponding bulk archive is named `ghostex-prove/bikecraft-1.5-gate`. Log and artifact names in this report are relative to that archive.
 
@@ -21,7 +21,7 @@ Browser captures and commands are indexed in the Ghostex evidence store under `b
 
 The drivetrain resolution in `c66e10b9` covered `assembly.rs`, `drivetrain.rs`, `drivetrain_catalog.rs`, `lib.rs`, both SQLite files, the catalog specification, `build_static_bundle.py`, `catalog.py`, `catalog_schema.py`, `catalog.json`, Python `drivetrain.py`, `server.py` and `studio.js`. The wizard resolution in `c62af491` covered `drivetrain-grid.js` and `studio.js`. The five translation conflicts in `328e8967` covered `messages.js` and the German, Spanish, French and Portuguese catalogs.
 
-Both SQLite snapshots passed SQLite integrity checks and matched the JSON projection for all 723 component rows and 197 tube rows. The merged catalog has 379 source records. The remaining-reference scan found zero competitor-name hits in the README, docs and Studio labels. Saved legacy format identifiers remain supported. `examples/` has an empty diff from 1.4.0.
+Both SQLite snapshots passed SQLite integrity checks and matched the JSON projection for all 723 component rows and 197 tube rows. The merged catalog has 379 source records. The remaining-reference scan found zero public competitor-name hits in the README, docs and Studio labels. Saved legacy format identifiers remain supported. `examples/` has an empty diff from the approved `269b75a0` tree.
 
 ## Fixes found during the gate
 
@@ -59,7 +59,9 @@ OCP and FreeCAD support the frame and wheels from the Gates study. Their direct 
 
 ## Legacy measurements
 
-The candidate and 1.4.0 made identical measurements on all 45 supported examples and studies. The numerical comparison covered 146,510 values with zero differences. Ten examples remained unavailable through the preview entry points used by the witness. The same three Albarda projects and the full `examples/` tree are present byte for byte.
+The candidate and 1.4.0 made identical measurements on all 45 supported examples and studies. The numerical comparison covered 146,510 values with zero differences. Ten examples remained unavailable through the preview entry points used by the witness. The same three Albarda projects and all measured example documents remain byte-identical.
+
+The approved `269b75a0` cherry-pick landed as `af4e6d53`. It updates the example readme and renames the vertical CSV and mapping preset to `vertical-export-it-numeric.csv` and `vertical-export-it.json`. The CSV bytes and all mapping fields match the former files. The preset's descriptive name changes. Three Python vertical-import checks passed using the new paths.
 
 ## Verification completed before shutdown
 
