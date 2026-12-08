@@ -2,7 +2,7 @@
 
 **The release gate is not green without reservations.** The browser-first driver and broader browser matrix are still open.
 
-This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `7dde1bf6bfbe204dfe333e1deddc4f04ccc5deee`, which follows the first artifact candidate `3f4c301b23234a1f1bcbd538dd37d78684dff951`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
+This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `fa5a847f593f6820e3f7a42cb563d321522c058a`. Earlier artifact candidates are `d4a10b5b`, `7dde1bf6` and `3f4c301b`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
 
 Browser captures and commands are indexed in the Ghostex evidence store under `bikecraft-1.5/integration-gate/index.md`. The corresponding bulk archive is named `ghostex-prove/bikecraft-1.5-gate`. Log and artifact names in this report are relative to that archive.
 
@@ -99,6 +99,9 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 ## Short landscape layout
 
 - The mounted-panels smoke measured only 19 CSS pixels of drawing on the first 844 × 390 Self-hosted visit. `d4a10b5b` compacts project and status chrome and shows the drawing before its secondary controls in short landscape windows. The language replay exercised the initial, dirty and wrapped-feedback states, and opened the camera, drawing parts, More and drawing export controls. Trial measurements ranged from 140 to 162 CSS pixels of drawing. The full browser driver and the Online and Self-hosted artifact rebuilds on this change are still open.
+- The Online build `12d663f545f5926096f0` identifies `d4a10b5bbf678092ce68403d96154e2c12a61291`. It contains 22,488,991 bytes excluding the manifest. Compared with the previous candidate it changes only `studio.css` among the 130 fingerprinted Studio files. All 18 Self-hosted header runs passed on the updated stylesheet, covering six languages on desktop, phone landscape and desktop-class portrait.
+- At 844 × 390, the pinned tube card intercepted the click on the camera flyout's zoom control. `fa5a847f` raises the open camera controls above the pinned card in short landscape windows. The Online browser replay passed the zoom click and all 25 selected-part clearance checks at that size. The resulting build `1e3bea06246d01574e31` reports 1.5.0 and adds 158 bytes. Only `direct-edit.css` differs among the 130 fingerprinted Studio files.
+- The updated mounted-panels smoke verifies that the complete gearing grid fits and that its settings button focuses the crank controls. It scrolls to the drawing component before testing the actual pointer hit. The updated Longtail smoke verifies that Power Unit belongs to the study group. The Online Longtail replay passed desktop, 844 × 390 and the reflow viewport.
 
 ## Acceptance witnesses by issue
 
