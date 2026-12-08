@@ -1,6 +1,6 @@
 # BikeCraft 1.5.0 release verification
 
-**The release gate is not green without reservations.** The final artifact replays, browser-first driver and broader browser matrix are still open.
+**The release gate is not green without reservations.** The browser-first driver and broader browser matrix are still open.
 
 This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `7dde1bf6bfbe204dfe333e1deddc4f04ccc5deee`, which follows the first artifact candidate `3f4c301b23234a1f1bcbd538dd37d78684dff951`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
 
@@ -87,3 +87,24 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - The broader axe audit passed 115 Online and 118 Self-hosted states with zero violations. It included 1366 × 768 and 844 × 390, narrow desktop and the portrait rotate dialog. Both editions exported the marked and cited Shimano Nexus and SRAM Automatix ratios through CSV and JSON at both landscape sizes. The eight catalog provenance workflows passed.
 - The full CAD run collected 3,035 cases with FreeCAD 1.1.4, SolidCraft CLI 0.48.1 and OCP 8.0.1.1.0 enabled. It passed 2,890 cases, skipped nine and reported 136 Rust fixture setup errors because those fixtures read the standard `target/release` location. Exposing the exact driver-built binary at that location and rerunning the affected modules passed all 136 cases. The combined XML reports 3,026 passes, nine skips and zero failures. The skips cover six optional LinuxCNC cases, one independent DXF verification and two wheel-context tests. The CAD code and cases are identical across the two product revisions.
 - Language switching failed after completing the drivetrain wizard in both editions. The hidden wizard heading retained a translation callback that accessed the discarded wizard draft. Product commit `7dde1bf6` captures the step and total while the draft is live. Both editions passed the focused Preferences replay after applying a drivetrain. Comparing the Online bundles showed that 129 fingerprinted files are byte-identical and only the wizard module changed. The new Online build is `9a9b3850b8ce2c3f7710`.
+
+## Final candidate artifacts
+
+- The Online no-deploy driver passed for `9a9b3850b8ce2c3f7710`, including 474 identical host answers and the Wrangler dry run. The same-origin cache and seven paired cold starts passed on that exact build. The bundle is 22,487,799 bytes against 20,143,329 bytes on 1.4.0, an 11.6% increase. Cold transfer was 5,303,296 bytes against 3,569,703, and the 1.5.0 reload transferred 1,729,665 bytes. Median first drawing was 393.4 ms against 302.8 ms during the final local measurement.
+- The Self-hosted no-publish driver passed for macOS arm64, Linux arm64 and Linux amd64. Both OrbStack images exercised offline install, Studio, CLI, MCP, restart and restore. Each browser smoke reopened the edited project and verified a nine-solid OCP STEP result. The final images and the final macOS archive also passed both account modes tested with two accounts, from fresh data and from the archived 1.4.0 revision. Both optional wheel-context tests from the CAD suite passed on the final macOS wheel. The remaining seven skips cover six LinuxCNC cases and the independent DXF verification with ezdxf.
+- The exact artifact suite used Python 3.11.13 and 3.12.12, Rust 1.93.0, Node 22.23.4, Playwright 1.62.1 and OrbStack Docker 29.8.2. The CAD evidence uses FreeCAD 1.1.4, SolidCraft CLI 0.48.1 and OCP 8.0.1.1.0.
+
+## Acceptance witnesses by issue
+
+| Issue | Both Studio editions | Additional evidence |
+| --- | --- | --- |
+| #166 | Applied the published Dedacciai oval and compared independent left and right sections, custom orientation, invalid draft recovery and save/reopen at both landscape sizes. | Matching real CAD solids and cavities. |
+| #167 | Applied a left chainstay dimple and a seatstay crimp, verified the edited outlines, rejection, undo and save/reopen at both landscape sizes. | Real CAD and independent STEP section measurements. |
+| #168 | Verified both installed sets, keyboard and drag targets, column selection, narrow presentation, touch and undo. | Chrome 200% panel replay. |
+| #169 | Verified the portrait pause and restored geometry and dialog focus across six phone languages, tablet and narrow desktop. | Focused Self-hosted recovery replay and axe audit. |
+| #170–#171 | Selected derailleur, internal-gear hub and Pinion records, reviewed fit and reopened the saved configuration. | Shared catalog, SQLite and host parity. |
+| #172–#174 | Verified Powershift cassette and 9-spline, Schlumpf and Gates variants, with compatibility, gearing or sizing and save/reopen. | Gates frame study and nominal SolidCraft assembly. |
+| #176 | Verified the grouped, localized dimension choices, overrides and drawing export. | Desktop, phone landscape and Chrome 200%. |
+| #177–#178 | Verified the avatar, side view and missing-component routes, height/sex autofill, marked estimates and retained manual overrides. | Shared native and WASM results and profile provenance. |
+| #179 | Verified the empty state, real catalog selections, compatibility review, apply, undo, cancel and reopen. | 28 workflows, plus the language-switch regression. |
+| #180 | Verified City’s twin defaults, the Step-through preset, edited joins and bridge, No top tube, undo and legacy reopening. | Matching views and CAD for the upper tube and bridge. |
