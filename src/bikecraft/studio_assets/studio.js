@@ -141,10 +141,15 @@ async function drawingRequest(operation, payload) {
   }
 }
 const makeRaster = (svg, settings) => drawingRequest("studio.raster", {svg, settings});
+const componentSelection = {only:false, chosen:new Set()};
+const componentRequest = (operation, payload) => core.request(++revision, {operation, payload});
 const drawingExport = bindDrawingExport({
   entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
   download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
-  makeDxf: (project, view) => drawingRequest("studio.dxf", {document:project, view, language:preferences.current().ui_language}),
+  componentSelection, componentRequest, massCsv,
+  makeDxf: (project, view, components) => drawingRequest("studio.dxf", {
+    document:project, view, components, language:preferences.current().ui_language,
+  }),
 });
 bindConstructionExport({
   dialog: $("#drawing-export-dialog"), current: () => documentState, download,
@@ -159,9 +164,12 @@ const drawingComparison = bindDrawingComparison({
 });
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
-  current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name, standards: exportStandards()}),
-  render: (document, view, settings) => core.request(++revision, {
-    operation: "studio.sheet", view, payload: {document, settings, centerlines:centerlines.checked, ui_language:preferences.current().ui_language},
+  componentSelection,
+  current: () => ({document:documentState, view:renderedView, name:lastResult.effective_geometry.name,
+    standards:exportStandards(), mass:massReport, svg:lastResult.svg}),
+  render: (document, view, settings, components) => core.request(++revision, {
+    operation: "studio.sheet", view, payload: {document, settings, components, centerlines:centerlines.checked,
+      ui_language:preferences.current().ui_language},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
   makeBatch: (entries, format) => core.request(++revision, {operation: "studio.batch", payload: {entries, format}}),
@@ -258,7 +266,7 @@ const buildStorageKey = "bikecraft:studio-builds:v1";
 const buildOptions = $("#build-options");
 const cadPreviewEntry = $("#open-cad-preview");
 bindCadPreview({
-  entry: cadPreviewEntry, dialog: $("#cad-preview-dialog"),
+  entry: cadPreviewEntry, dialog: $("#cad-preview-dialog"), download,
   current: () => completedBuild && {
     mesh: completedBuild.record.download.mesh,
     name: completedBuild.name,
@@ -6167,7 +6175,7 @@ function currentDrawingExport() {
   });
   return {plain:drawingExportVariant(original, false), standard,
     standards, standardDocument:standards.document,
-    document:documentState, view:renderedView, ratio:box[3] / box[2],
+    document:documentState, mass:massReport, svg:lastResult.svg, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
 const buildStates = new Set(["queued", "running", "cancelling", "complete", "failed", "cancelled", "interrupted"]);
@@ -6312,10 +6320,55 @@ function updateArtifactLink(id, href) {
   else link.removeAttribute("href");
 }
 
+const buildBodies = $("#build-body-exports");
+const buildBody = $("#build-body");
+const saveBody = $("#build-body-download");
+const bodyStatus = $("#build-body-status");
+let bodyRequest;
+
+saveBody.addEventListener("click", async () => {
+  const built = completedBuild;
+  const body = built?.record.body_downloads?.[Number(buildBody.value)];
+  if (!body || bodyRequest) return;
+  const request = new AbortController();
+  bodyRequest = request;
+  saveBody.disabled = true;
+  bindMessage(bodyStatus, "componentExport.preparing");
+  try {
+    const response = await fetch(body.url, {signal:request.signal});
+    if (!response.ok) throw new Error("Body unavailable");
+    const bytes = await response.blob();
+    if (completedBuild !== built || request.signal.aborted) return;
+    const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1];
+    download(bytes, "application/step", filename ?? "bikecraft-body.step");
+    bindMessage(bodyStatus);
+  } catch {
+    if (!request.signal.aborted) bindMessage(bodyStatus, "componentExport.bodyFailed");
+  } finally {
+    if (bodyRequest === request) {
+      bodyRequest = undefined;
+      saveBody.disabled = false;
+      if (document.activeElement === document.body && buildBodies.open) saveBody.focus();
+    }
+  }
+});
+
 function showBuildArtifacts(job, record) {
   cadPreviewEntry.hidden = !record.download.mesh;
   const origin = $("#build-source-artifacts");
-  if (record.job_id !== completedBuild?.id) origin.open = false;
+  if (record.job_id !== completedBuild?.id) {
+    origin.open = buildBodies.open = false;
+    bodyRequest?.abort();
+    bodyRequest = undefined;
+    saveBody.disabled = false;
+    bindMessage(bodyStatus);
+  }
+  const bodies = record.body_downloads ?? [];
+  buildBodies.hidden = !bodies.length;
+  const previousBody = buildBody.selectedOptions[0]?.textContent;
+  buildBody.replaceChildren(...bodies.map(({name}, index) => new Option(name, index)));
+  const selected = bodies.findIndex(({name}) => name === previousBody);
+  if (selected !== -1) buildBody.value = selected;
   origin.hidden = !record.download.source_native;
   completedBuild = {
     id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint,

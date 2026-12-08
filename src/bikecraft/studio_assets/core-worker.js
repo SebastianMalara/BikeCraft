@@ -113,6 +113,17 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
   if (operation === "studio.tube_editor") return unwrap(engine.tube_editor(JSON.stringify({...payload, view})));
   if (operation === "studio.side_dimension") return unwrap(engine.set_side_dimension(JSON.stringify({...payload, view})));
   if (operation === "studio.move_node") return unwrap(engine.move_node(JSON.stringify({...payload, view})));
+  if (operation === "studio.component_export") {
+    const selection = JSON.stringify(payload.components);
+    const report = unwrap(engine.component_inventory(JSON.stringify(payload.report), selection));
+    let svg;
+    try {
+      svg = unwrap(engine.component_drawing(payload.svg, selection));
+    } catch (error) {
+      if (!(error instanceof InputError)) throw error;
+    }
+    return {svg, report};
+  }
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
     const requestId = String(id);

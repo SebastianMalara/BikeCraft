@@ -218,12 +218,14 @@ function createRenderer(canvas) {
   };
 }
 
-export function bindCadPreview({entry, dialog, current}) {
+export function bindCadPreview({entry, dialog, current, download}) {
   const byId = id => dialog.querySelector("#cad-preview-" + id);
   const canvas = byId("canvas");
   const controls = byId("controls");
   const status = byId("status");
   const retry = byId("retry");
+  const save = byId("download");
+  let payload;
   const sectionPanel = byId("section");
   const sectionEnabled = byId("section-enabled");
   const sectionFields = byId("section-fields");
@@ -326,16 +328,17 @@ export function bindCadPreview({entry, dialog, current}) {
   async function load() {
     const request = new AbortController();
     controller = request;
-    canvas.hidden = controls.hidden = retry.hidden = sectionPanel.hidden = measurePanel.hidden = true;
+    payload = undefined;
+    save.hidden = canvas.hidden = controls.hidden = retry.hidden = sectionPanel.hidden = measurePanel.hidden = true;
     bindMessage(status, "cadPreview.loading");
     try {
       const url = new URL(source.mesh, location.href);
       if (url.origin !== location.origin) throw new Error("Invalid CAD mesh origin");
       const response = await fetch(url, {signal: request.signal});
       if (!response.ok) throw new Error("CAD mesh unavailable");
-      const data = await response.text();
+      const bytes = await response.arrayBuffer();
       if (controller !== request) return;
-      mesh = parseCadMesh(data);
+      mesh = parseCadMesh(new TextDecoder().decode(bytes));
       renderer ??= createRenderer(canvas);
       renderer.load(mesh);
       canvas.hidden = controls.hidden = sectionPanel.hidden = measurePanel.hidden = false;
@@ -344,6 +347,8 @@ export function bindCadPreview({entry, dialog, current}) {
       axisInput.value = "2";
       reset();
       setSectionAxis();
+      payload = bytes;
+      save.hidden = false;
       bindMessage(status, "cadPreview.ready");
     } catch {
       if (controller !== request) return;
@@ -360,6 +365,9 @@ export function bindCadPreview({entry, dialog, current}) {
     dialog.showModal();
     load();
   });
+  save.addEventListener("click", () => {
+    if (payload && dialog.open) download(payload, "model/obj", "bikecraft-preview-" + source.revision + ".obj");
+  });
   retry.addEventListener("click", () => {
     status.focus();
     load();
@@ -368,7 +376,8 @@ export function bindCadPreview({entry, dialog, current}) {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     controller?.abort();
-    controller = drag = mesh = undefined;
+    controller = drag = mesh = payload = undefined;
+    save.hidden = true;
     renderer?.clear();
   });
   byId("reset").addEventListener("click", reset);

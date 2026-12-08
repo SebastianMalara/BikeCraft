@@ -1761,3 +1761,29 @@ and front-cargo variants use their family-specific member and joint layouts.
 
 Run `scripts/studio_step_through_smoke.cjs` on both editions with
 `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_EDITION` and `BIKECRAFT_UX_ARTIFACTS`.
+
+### Component exports
+
+**Export drawing** defaults to the complete view. On an assembly, **Selected
+components only** opens the part and group checkboxes. With a selection,
+**Download component BOM (CSV)** uses the saved inventory rows and quantities.
+An overlapping group and individual choice produce one row per component.
+SVG and raster exports use the visible geometry and keep the view framing.
+A selection with no geometry in the active view leaves the BOM action available
+when the inventory has matching rows. The design, history, and visibility
+settings stay intact.
+
+**Scaled sheet** shares the selection and gives it the existing paper and scale
+controls. Scoped DXF and scaled sheets use the resolved view and exclude frame
+readings and annotations. DXF remains 1:1 in millimetres. Close either dialog to
+return focus to its entry point.
+
+In Self-hosted **3D results**, **Individual STEP bodies** lists names from the
+verified SolidCraft build shown in the results. Export a listed body as a
+standalone STEP in assembly coordinates. Inside **CAD preview**, **Download
+preview mesh (OBJ)** becomes available after the viewer has loaded that build's
+mesh. The download uses those same bytes. A failed preview keeps Retry available.
+
+Run `scripts/studio_ux_smoke.cjs --component-exports-only` for Self-hosted and add
+`--online` for Online. The smoke covers keyboard input, CSV and drawing contents,
+scale, focusable controls with axe, and the phone portrait orientation prompt.

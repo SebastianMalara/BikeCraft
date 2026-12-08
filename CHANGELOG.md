@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Component exports (#175): select mounted parts or whole component groups for an inventory CSV, a drawing or a scaled sheet. Self-hosted Studio also downloads individual STEP bodies from verified SolidCraft jobs and the exact OBJ mesh displayed in the CAD preview.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.
