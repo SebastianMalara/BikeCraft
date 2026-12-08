@@ -1,4 +1,4 @@
-# Novità di BikeCraft
+# BikeCraft changelog
 
 ## 1.5.0
 
@@ -10,19 +10,13 @@
 - Drivetrain catalog sources (#170, #171): added older Campagnolo and SRAM mechanical groups, Platform 13 variants, historical Shimano and Sturmey-Archer hubs, and SRAM Automatix coaster gearing. The catalog includes published frame-fit dimensions, chainlines, and partial Pinion specifications with their own citations.
 - Drivetrain provenance (#170, #171): additional historical gearing and fit data retain their third-party citations, with localized marks in Studio and assembly exports. Official values take precedence.
 - Classified Powershift (#172): sourced 142 and 148 mm hub variants, cassettes, two-mode gearing and rear interface checks are available through the shared drivetrain catalog. Projects retain hub, cassette and gear selections.
-
 - Schlumpf (#173): sourced Speed, Mountain and High-Speed Drive variants apply both ratios and check bottom bracket, mount and chainring fit.
-
-
 - Gates Carbon Drive (#174): sourced belt and sprocket options feed branded sizing, with mounting, belt opening, beltline, centre distance and tensioning checks. The generic sizing mode stays available.
-
 - Drivetrain setup (#179): the compact empty card opens a guided setup with a compatibility review. Change configuration starts from the installed setup, Restore previous configuration preserves other project edits, and selected ring and cog tooth counts remain directly editable.
-
 - Installed gearing (#168): every chainring and sprocket is visible and selectable in the drivetrain card. The two sets sit side by side when they both fit and stack at smaller widths. The tooth-count ruler remains available for drag editing and presets.
 - Rider side drawing from saved body measurements (#177): saving `bikecraft-body-v1` measurements now derives documented ANSUR II (NATICK/TR-15/007, December 2014) sagittal avatar segment estimates (`avatar_basis: "profile_estimated"`) and updates the side drawing and Rider posture panel immediately, while protecting directly entered and legacy joint-centre values from silent replacement (with an explicit opt-in action to apply profile estimates). When saddle, cockpit or drivetrain are missing, Studio names each missing component with direct routes to its controls, explains that the rider is side-view only (with a switch back from plan views), and offers one-click recovery when the Visible parts filter hides the rider. Also fixes double ground-pitch rotation of the side-view rider overlay.
 - Rider anthropometric prefill from height and M/F (#178): Rider profile and the bike wizard can prefill inseam, torso, arm and foot measurements from stature and the ANSUR II male/female reference group (`ansur2-height-quantile-p50-v1`, height-conditioned 50th percentile fitted by median regression, supported ranges 1491–1993 mm M and 1409–1829 mm F, full source/table citations in code, data and UI). Estimates are labelled distinctly from entered values, remain editable, preserve manual overrides on reopen and recalculation unless the builder chooses to replace them, and run identically in Online and Self-hosted editions.
 - Studio on phones and tablets (#169): a localized portrait prompt keeps the open project and returns to the current controls when the device rotates to landscape.
-
 - Drawing settings (#176): the side-view dimension choices have readable names and abbreviations, grouped by fit, frame and front end.
 - Step-through frames (#180): new frames use a low top tube parallel to the down tube at 1.5 top-tube diameters, measured centre to centre. Topology lets you change the spacing and both joins, add a bridge, or choose No top tube. Saved single-tube frames reopen with their original layout.
 
