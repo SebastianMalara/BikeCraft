@@ -130,6 +130,13 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - `d5d484f4` ports only the hidden-input handling from `05c4b025`. The #181 feature remains outside the release. All ten fields are disabled when stays are absent. Round and oval drafts disable dimensions they do not use. Required validation and edit recovery still apply to the visible dimensions. The Self-hosted replay passed at both landscape sizes, including a real geometry edit and the transition from a configured stay to a road project.
 - `7513df7c` closes the Topology palette before opening language preferences, so the pointer test reaches the intended button. `309578be` adds 844 × 390 with touch to the tube catalog workflow and keeps the desktop-class portrait and reflow cases.
 
+## Release artifacts on `d5d484f4`
+
+- The Online no-deploy command completed with the final privacy notice. Build `1d0332b363a239cc3a19` reports 1.5.0 and the full candidate SHA in `version.json`. The driver passed 41 checks with one conditional skip, the Studio, language, privacy and guide smokes, 474 matching host answers and a Wrangler dry run. The browser observed 135 static GETs, zero API requests and zero external requests. The notice covers the observed local storage keys and declares hosting logs disabled.
+- The candidate bundle is 22,488,525 bytes excluding its manifest, compared with 20,143,329 bytes on 1.4.0. The loopback cache witness measured 3,569,703 bytes on cold 1.4.0, 5,304,072 bytes on cold 1.5.0 and 1,729,665 bytes on the 1.5.0 reload. The obsolete fingerprint returned HTTP 404. The replacement assets declared a one-year immutable cache and both WASM hashes and MIME types passed. Seven alternating cold loads per version measured median first drawings of 297.9 ms and 405.3 ms.
+- The Self-hosted no-publish command completed for macOS arm64, Linux arm64 and Linux amd64. The three archives were 86,079,550, 84,828,605 and 90,519,984 bytes respectively. All 11 release files passed their checksum checks. Real OCP produced nine verified solids on each platform's single-user edit and reopen workflow. Both OrbStack images passed offline installation, CLI and MCP checks, restart and restore. The exact macOS wheel passed all nine asset and installed-package tests.
+- All six fresh and 1.4.0-migrated multi-user scenarios passed on the exact native archive and the two OrbStack images. Twelve account checks covered both accounts in each scenario. In every migrated store the administrator could see the original revision and the second account could see none.
+
 ## Acceptance witnesses by issue
 
 | Issue | Both Studio editions | Additional evidence |
