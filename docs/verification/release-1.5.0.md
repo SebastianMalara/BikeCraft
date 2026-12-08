@@ -2,7 +2,7 @@
 
 **The release gate is not green without reservations.** The browser-first driver and broader browser matrix are still open.
 
-This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `7e16e42460e60fe0d4a2283e65f32e6200dcf254`, which updates the CAD export text in the earlier `e1ba0015` artifacts. Previous artifact candidates include `fa5a847f`, `d4a10b5b`, `7dde1bf6` and `3f4c301b`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
+This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `d5d484f4cc2b070a6386ec9a742e5d575c1164cf`. It includes the hidden stay profile fix and the CAD export text update after the earlier `e1ba0015` artifacts. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
 
 Browser captures and commands are indexed in the Ghostex evidence store under `bikecraft-1.5/integration-gate/index.md`. The corresponding bulk archive is named `ghostex-prove/bikecraft-1.5-gate`. Log and artifact names in this report are relative to that archive.
 
@@ -18,6 +18,8 @@ Browser captures and commands are indexed in the Ghostex evidence store under `b
 | `1217accc` | `4317ba1e` | Kept both rider entries and the accumulated changelog. |
 | `2a2d9b16` | `328e8967` | Combined changelog entries and orientation and provenance labels in all translation catalogs. |
 | `abb68801` | `384316bb` | Retained the Drawing settings verification instructions and the Step-through editor contract in the Studio UX specification, along with both changelog entries. |
+
+The drivetrain resolution in `c66e10b9` covered `assembly.rs`, `drivetrain.rs`, `drivetrain_catalog.rs`, `lib.rs`, both SQLite files, the catalog specification, `build_static_bundle.py`, `catalog.py`, `catalog_schema.py`, `catalog.json`, Python `drivetrain.py`, `server.py` and `studio.js`. The wizard resolution in `c62af491` covered `drivetrain-grid.js` and `studio.js`. The five translation conflicts in `328e8967` covered `messages.js` and the German, Spanish, French and Portuguese catalogs.
 
 Both SQLite snapshots passed SQLite integrity checks and matched the JSON projection for all 723 component rows and 197 tube rows. The merged catalog has 379 source records. The remaining-reference scan found zero competitor-name hits in the README, docs and Studio labels. Saved legacy format identifiers remain supported. `examples/` has an empty diff from 1.4.0.
 
@@ -120,6 +122,13 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 
 - The browser-first driver passed the complete Studio UX, direct editing, Drawing settings, mounted controls, tandem geometry and the real SolidCraft export. It stopped when the FreeCAD smoke waited for a tapered oval bend to be rejected. FreeCAD now exports that geometry as a loft. Two focused native checks verified the plan and the generated solid against the calculated tube volume.
 - `7e16e424` updates the CAD export scope in all six Studio languages. The revised smoke verifies actual FCStd downloads for the constant and tapered bends, then checks the HTTP 422 refusal for a legacy chainstay yoke. It retains the previous file and checks recovery from unavailable FreeCAD and a delayed response for a previous revision. The first run verified both exports and the control flow at both landscape sizes and real 200% zoom. It recorded one page error without a stack at zoom. The focused real-zoom replay passed, and the full replay now records the origin and stack of page errors.
+- The complete re-run passed desktop, 844 × 390 and real 200% zoom with the actual FreeCAD backend. The browser error listener starts after leaving Chrome Settings and records the page and stack for each application error.
+
+## Stay profile validation follow-up
+
+- The reproduction from before `1b2f7f4c` found ten empty required inputs in the geometry form and a blocked reach edit. Both `e040cddf` and `7e16e424` already apply the reach edit because `1b2f7f4c` gives the drafts their own validation form. The hidden inputs in those candidates were still enabled. The new regression reported zero disabled inputs when it expected ten.
+- `d5d484f4` ports only the hidden-input handling from `05c4b025`. The #181 feature remains outside the release. All ten fields are disabled when stays are absent. Round and oval drafts disable dimensions they do not use. Required validation and edit recovery still apply to the visible dimensions. The Self-hosted replay passed at both landscape sizes, including a real geometry edit and the transition from a configured stay to a road project.
+- `7513df7c` closes the Topology palette before opening language preferences, so the pointer test reaches the intended button. `309578be` adds 844 × 390 with touch to the tube catalog workflow and keeps the desktop-class portrait and reflow cases.
 
 ## Acceptance witnesses by issue
 
