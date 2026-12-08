@@ -1496,6 +1496,7 @@ async function exerciseBcadImport(page) {
   await title.waitFor();
   await dialog.getByText(/Modello 1/).waitFor();
   assert.equal(await dialog.locator('#bcad-preview').isVisible(),false);
+  await page.screenshot({path:path.join(artifacts, `vertical-import-it-${page.viewportSize().width}.png`)});
   await title.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),reopened.document);
@@ -1548,6 +1549,7 @@ async function exerciseImportEnglish(page) {
   await dialog.getByText(/Model 1/).waitFor();
   await dialog.getByText(/vertical export contains one model/).waitFor();
   await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts, `vertical-import-en-${page.viewportSize().width}.png`)});
   await title.press('Escape');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original);
 }
@@ -12420,9 +12422,12 @@ async function run() {
         if (await notice.isVisible()) await notice.press('Enter');
       }
     }
-    if (process.argv.includes('--pointer-input-only')) {
-      const studies = [exerciseRearDerailleur, exerciseFrontDerailleur, exerciseRimBrakes, exerciseWorkshop];
-      for (const [width, height] of [[1366, 768], [390, 844]]) {
+    const importReview = process.argv.includes('--import-review-only');
+    if (importReview || process.argv.includes('--pointer-input-only')) {
+      const studies = importReview ? [exerciseBcadImport, exerciseImportEnglish]
+        : [exerciseRearDerailleur, exerciseFrontDerailleur, exerciseRimBrakes, exerciseWorkshop];
+      const viewports = importReview ? [[1366, 768], [844, 390]] : [[1366, 768], [390, 844]];
+      for (const [width, height] of viewports) {
         for (const exercise of studies) {
           const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
           const study = await browser.newPage({locale:'it-IT', viewport:{width,height}, deviceScaleFactor});
