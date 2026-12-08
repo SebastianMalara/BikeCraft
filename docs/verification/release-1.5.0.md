@@ -2,7 +2,7 @@
 
 **The release gate is not green without reservations.** The browser-first driver and broader browser matrix are still open.
 
-This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `e1ba00152e09c17f174bc6e2082567c998189f34`. Earlier artifact candidates are `fa5a847f`, `d4a10b5b`, `7dde1bf6` and `3f4c301b`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
+This is a local release candidate. The integration started at 1.4.0, `e49ce57e6ddffbc4f49bc776ec381e1b2c3d692f`. The catalog, examples and artifacts were checked against this baseline. The current product candidate is `7e16e42460e60fe0d4a2283e65f32e6200dcf254`, which updates the CAD export text in the earlier `e1ba0015` artifacts. Previous artifact candidates include `fa5a847f`, `d4a10b5b`, `7dde1bf6` and `3f4c301b`. The report commit can be read with `git log -1 --format=%H -- docs/verification/release-1.5.0.md`.
 
 Browser captures and commands are indexed in the Ghostex evidence store under `bikecraft-1.5/integration-gate/index.md`. The corresponding bulk archive is named `ghostex-prove/bikecraft-1.5-gate`. Log and artifact names in this report are relative to that archive.
 
@@ -115,6 +115,11 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - The Self-hosted no-publish driver completed with macOS arm64, Linux arm64 and Linux amd64 archives and both OrbStack images. The archive sizes were 86,080,120, 84,829,285 and 90,519,898 bytes respectively. All 11 release file checksums passed. Real OCP reopened nine STEP solids on each platform. Both Linux images passed restart and restore with the project revision. All six fresh and 1.4.0-migrated account scenarios passed across the archive and the two images, including administrator access to the migrated revision and its isolation from the second account.
 - The Python 3.11 run used the exact Online manifest throughout. It passed 2,669 tests with 366 skips and zero failures in 14 min 52 s. The browser-first Rust phase passed 145 tests, formatting and Clippy. The standalone Rust benchmark ran 100 iterations on each of six fixtures.
 - The Self-hosted command audit also passed 578 checks on this revision. Both editions passed the panel chooser smoke at 720 × 500, 844 × 390 and 1366 × 768 in all six languages. The updated smoke checks the existing 280 px minimum drawing height at the smallest size and verifies its bounds after the selection.
+
+## FreeCAD export follow-up
+
+- The browser-first driver passed the complete Studio UX, direct editing, Drawing settings, mounted controls, tandem geometry and the real SolidCraft export. It stopped when the FreeCAD smoke waited for a tapered oval bend to be rejected. FreeCAD now exports that geometry as a loft. Two focused native checks verified the plan and the generated solid against the calculated tube volume.
+- `7e16e424` updates the CAD export scope in all six Studio languages. The revised smoke verifies actual FCStd downloads for the constant and tapered bends, then checks the HTTP 422 refusal for a legacy chainstay yoke. It retains the previous file and checks recovery from unavailable FreeCAD and a delayed response for a previous revision. The first run verified both exports and the control flow at both landscape sizes and real 200% zoom. It recorded one page error without a stack at zoom. The focused real-zoom replay passed, and the full replay now records the origin and stack of page errors.
 
 ## Acceptance witnesses by issue
 
