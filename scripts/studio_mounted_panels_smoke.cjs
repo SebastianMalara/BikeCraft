@@ -87,8 +87,11 @@ async function exercise(browser, width, height, directory) {
     const layout = await front(id).getAttribute('data-panel-layout');
     const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork', 'drivetrain'].includes(id);
     assert.equal(layout, expectWide ? 'wide' : 'tall', id + ' layout');
-    const wideWidth = expectWide || (id === 'drivetrain' && width >= 900);
+    const wideWidth = expectWide || (id === 'drivetrain' && width >= 761);
     assert.ok(wideWidth ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
+    if (id === 'drivetrain' && width === 844) {
+      assert.ok(Math.abs(box.width - (width - 16)) < 1, 'Installed gearing uses the available landscape width');
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
   try {
