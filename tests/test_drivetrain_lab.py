@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from bikecraft import native_runtime
+from bikecraft import native_runtime, reference_engine
 from bikecraft.assembly import load_project
 from bikecraft.server import drivetrain_lab_analyze, drivetrain_lab_export, drivetrain_lab_save
 
@@ -122,6 +122,9 @@ def test_invalid_values_rejected_at_fields(overrides, field):
     with pytest.raises(native_runtime.NativeCoreError) as failure:
         study(overrides=overrides)
     assert failure.value.errors[0]["path"] == "/payload/study/" + field
+    request = {"contract_version":1, "operation":"drivetrain.lab.analyze",
+               "payload":{"study":{"overrides":overrides}}}
+    assert reference_engine.execute(request)["errors"] == failure.value.errors
 
 
 def test_unknown_study_version_rejected_without_migration():

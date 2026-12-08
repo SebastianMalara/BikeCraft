@@ -121,9 +121,6 @@ def _dispatch(operation, payload):
         if updated.accessories:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}
-    if operation in ('drivetrain.lab.analyze', 'drivetrain.lab.export', 'project.drivetrain_lab.save'):
-        from . import native_runtime
-        return native_runtime.run(operation, payload.model_dump(mode='json', exclude_unset=True))
     if operation.startswith('project.special_frame.') or operation in ('project.longtail.apply', 'project.use_variant', 'import.bikegeocalc'):
         from . import native_runtime
         return native_runtime.run(operation,payload.model_dump(mode='json',exclude_unset=True))
@@ -350,6 +347,10 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:
+        if parsed.operation in ('drivetrain.lab.analyze', 'drivetrain.lab.export', 'project.drivetrain_lab.save'):
+            from . import native_runtime
+            native = native_runtime.execute(parsed.model_dump(mode='json'))
+            return reply(result=native.get('result'), errors=native['errors'])
         return reply(result=_dispatch(parsed.operation, payload))
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':'/payload', 'message':error['msg']}
