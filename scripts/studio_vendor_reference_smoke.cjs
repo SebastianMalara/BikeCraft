@@ -10,8 +10,9 @@ const artifacts=process.env.BIKECRAFT_UX_ARTIFACTS;
 (async()=>{
   const zoom=process.env.BIKECRAFT_VENDOR_ZOOM==='1';
   const desktop1366=process.argv.includes('--desktop-1366');
+  const landscape=process.argv.includes('--landscape');
   const desktop=desktop1366||process.env.BIKECRAFT_VENDOR_VIEWPORT==='desktop';
-  const viewport=desktop1366?{width:1366,height:768}:desktop?{width:1440,height:1000}:{width:390,height:844};
+  const viewport=landscape?{width:844,height:390}:desktop1366?{width:1366,height:768}:desktop?{width:1440,height:1000}:{width:390,height:844};
   const profile=zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-vendor-')) : null;
   const browser=zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',headless:true,viewport:null,args:['--window-size=1440,1000']})
     : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
@@ -265,6 +266,6 @@ const artifacts=process.env.BIKECRAFT_UX_ARTIFACTS;
       assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await dialog.locator('#close-component-library').press('Enter');await dialog.waitFor({state:'hidden'});
     }
-    console.log(`Commercial reference browser witness passed (${zoom?'zoom 200%':desktop?'desktop '+viewport.width+' px':'390 px'}).`);
+    console.log(`Commercial reference browser witness passed (${zoom?'zoom 200%':`${viewport.width} × ${viewport.height}`}).`);
   }finally{await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});
