@@ -150,6 +150,9 @@ const cases = [
   ["rear brake and seatstay plane", "/api/preview", { document: {...require("../tests/fixtures/rear_clearance_assumed_29.json"), brakes:{rear:{}}}, view:"seat_plan" }],
   ["new blank, top view", "/api/new", { preset: "blank", view: "top" }],
   ["new unknown preset", "/api/new", { preset: "nope" }, { refused: true }],
+  ["dimension layout in an assembly", "/api/preview", {
+    document: {...assembly, frame:{...assembly.frame, dimension_layout:{reach:-3, wheelbase:2}}}, view:"side",
+  }],
   ["preview edit", "/api/preview", { document: frame, changes: { reach: 401.5, chainstay: 430 }, view: "side" }],
   ["preview invalid edit", "/api/preview", { document: frame, changes: { reach: -1 }, view: "side" }, { refused: true }],
   ["longtail: general valid edit", "/api/preview", { document: longtail, changes: { reach: 420, rear_tire_height: 42 } }],
