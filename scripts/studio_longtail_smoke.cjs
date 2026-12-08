@@ -68,7 +68,7 @@ async function exercise(page, label, files) {
       studyButtons: [...studies.querySelectorAll('button')].map(button => button.id)};
   });
   assert.deepEqual(order, {separate: true, presetsFirst: true, presetButtons: 4,
-    studyButtons: ['topology-study-tandem', 'topology-study-longjohn', 'topology-study-longtail']});
+    studyButtons: ['topology-study-tandem', 'topology-study-longjohn', 'topology-study-longtail', 'open-power-unit']});
   assert.match(await page.locator('#topology-studies').innerText(), /Non sono preset/);
 
   // Tandem and Long John: real dialogs in every edition; the "not in this edition" note stays hidden.
