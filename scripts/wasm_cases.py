@@ -2302,6 +2302,11 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
+    for selection in (['stem'], ['group:wheels', 'group:front'], []):
+        payload = {'document':assembly, 'view':'side', 'settings':{'scale':12,'units':'in'}, 'components':selection}
+        sheets.append({'label':'component-sheet-' + '-'.join(selection), 'payload':payload, 'native':native_execute({
+            'contract_version':1,'operation':'studio.sheet','payload':payload,
+        })})
     payload = {'document':painted, 'view':'top', 'centerlines':True}
     with_axes = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
     assert with_axes['ok'] and 'data-tube-centerline' in with_axes['result']['svg']

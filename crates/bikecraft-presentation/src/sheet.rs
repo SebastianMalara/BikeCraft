@@ -119,6 +119,8 @@ pub(crate) struct Settings {
     feedback_language: Language,
     #[serde(skip)]
     centerlines: bool,
+    #[serde(skip)]
+    components: Option<super::component_export::Selection>,
 }
 
 #[derive(Deserialize)]
@@ -259,7 +261,15 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .as_object()
         .ok_or_else(|| invalid("/payload", "Expected object"))?;
     if let Some(key) = p.keys().find(|key| {
-        !["document", "view", "settings", "ui_language", "centerlines"].contains(&key.as_str())
+        ![
+            "document",
+            "view",
+            "settings",
+            "ui_language",
+            "centerlines",
+            "components",
+        ]
+        .contains(&key.as_str())
     }) {
         return Err(invalid(
             &format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
@@ -280,6 +290,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         |value| read_settings(value, feedback),
     )?;
     settings.feedback_language = feedback;
+    settings.components = super::component_export::Selection::read(p.get("components"))?;
     settings.centerlines = p.get("centerlines").map_or(Ok(false), |value| {
         value
             .as_bool()
@@ -395,7 +406,11 @@ pub(crate) fn compose(
             units: settings.units,
             grid: settings.grid,
         };
-        let (drawing, annotations) = render(style)?;
+        let (mut drawing, mut annotations) = render(style)?;
+        if let Some(components) = &settings.components {
+            drawing.svg = components.drawing(&drawing.svg)?;
+            annotations = json!({"visible":[],"omitted":[]});
+        }
         let [w, h] = drawing.size.map(|size| size / f64::from(scale));
         if w <= available_w && h <= available_h {
             selected = Some((drawing, style, annotations, w, h));

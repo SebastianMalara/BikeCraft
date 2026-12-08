@@ -1586,19 +1586,27 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "seat_plan", "coc
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
                   title: str = "", subtitle: str = "", grid: bool = False,
                   font: Literal["sans", "mono"] = "sans", language: Literal["it", "en", "de", "es", "fr", "pt"] = "it",
-                  template: dict | None = None) -> dict:
+                  template: dict | None = None, components: list[str] | None = None) -> dict:
     """Render a physical SVG sheet with revision and a 50 mm ruler. A Studio sheet template supplies all layout settings."""
     settings = native_runtime.require_sheet_template(template) if template is not None else dict(
         paper=paper, orientation=orientation, scale=scale, units=units, title=title,
         subtitle=subtitle, grid=grid, font=font, language=language,
     )
-    return native_runtime.drawing_sheet(document, view, **settings)
+    return native_runtime.drawing_sheet(document, view, components=components, **settings)
 
 
 @mcp.tool()
-def drawing_dxf(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side") -> dict:
+def drawing_dxf(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
+                components: list[str] | None = None) -> dict:
     """Export the resolved view as metric 1:1 DXF linework with its project revision."""
-    return native_runtime.drawing_dxf(document, view)
+    return native_runtime.drawing_dxf(document, view, components=components)
+
+
+@mcp.tool()
+def component_bom(document: dict, components: list[str]) -> dict:
+    """Export only the selected assembly inventory rows as CSV. Use component IDs or group:<id>."""
+    return {"filename":"bikecraft-components.csv", "content_type":"text/csv",
+            "csv":native_runtime.component_bom(document, components)}
 
 
 @mcp.tool()
@@ -1674,9 +1682,9 @@ def rider_gif(document: dict, configuration: dict | None = None,
 def drawing_image(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,
-                  settings: dict | None = None) -> dict:
+                  settings: dict | None = None, components: list[str] | None = None) -> dict:
     """Export a drawing image in Base64. Use width_px for a whole view, or provide drawing_sheet settings (even {}) and optional dpi for a physical sheet."""
-    return native_runtime.drawing_image(document, view, format, width_px=width_px, dpi=dpi, settings=settings)
+    return native_runtime.drawing_image(document, view, format, width_px=width_px, dpi=dpi, settings=settings, components=components)
 
 
 @mcp.tool()
