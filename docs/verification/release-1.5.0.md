@@ -144,3 +144,7 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 | #177–#178 | Verified the avatar, side view and missing-component routes, height/sex autofill, marked estimates and retained manual overrides. | Shared native and WASM results and profile provenance. |
 | #179 | Verified the empty state, real catalog selections, compatibility review, apply, undo, cancel and reopen. | 28 workflows, plus the language-switch regression. |
 | #180 | Verified City’s twin defaults, the Step-through preset, edited joins and bridge, No top tube, undo and legacy reopening. | Matching views and CAD for the upper tube and bridge. |
+
+## Verification scope
+
+The Online network and cache witnesses use loopback and the generated bundle. Production Cloudflare routing, caching and logging were outside this gate. OrbStack ran the Linux images on macOS and the browser emulated the phone and tablet. Physical touch devices, separate Linux hardware, Windows and macOS Intel packages were outside this gate. The desktop CAD witnesses ran the actual FreeCAD, SolidCraft and OCP runtimes from the test drivers. The SolidCraft navigation smoke simulates launching the external editor.
