@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Metal starters (#182) add six editable aluminium and steel archetypes in sizes S, M and L to Studio's purpose, archetype and size chooser. Both editions use the same nominal wheel and fork dimensions and save the assumptions with the project. The CLI and MCP expose the same projects.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.

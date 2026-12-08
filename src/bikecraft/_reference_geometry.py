@@ -155,6 +155,9 @@ def solve(spec: FrameSpec):
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
+    if spec.source_id.startswith("metal_"):
+        result["warnings"][0] = "Tube assignments are nominal study stock."
+        result["warnings"][2] = "The nominal fork, headset and tyres set the ground reference for this study."
     from .geometry import seat_fit_datum
     fit_origin, fit_axis = seat_fit_datum(spec)
     result['seat_fit_datum'] = {'origin_mm':fit_origin, 'axis':fit_axis, 'basis':'seat_parameters'}

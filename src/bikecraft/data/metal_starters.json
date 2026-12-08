@@ -1,0 +1,655 @@
+{
+  "reference": "https://github.com/SebastianMalara/BikeCraft/blob/main/docs/specs/metal-starters.md",
+  "evidence": {
+    "stack": "Original size-specific fit target, measured from the bottom bracket to the head tube top.",
+    "reach": "Original size-specific fit target, measured from the bottom bracket to the head tube top.",
+    "head_angle": "Original steering target selected with fork offset and tyre radius for the intended trail.",
+    "head_length": "Derived from the fit target, fork, headset and bottom bracket drop to put the axles at level ride height.",
+    "seat_angle": "Original fit and standover target for this size. Seat angle follows the bottom bracket to seat tube top chord.",
+    "seat_length": "Original fit and standover target for this size. Seat angle follows the bottom bracket to seat tube top chord.",
+    "chainstay": "Original rear centre selected for the intended tyre section, handling and luggage space.",
+    "bb_drop": "Original bottom bracket drop selected to suit the nominal tyre radius and intended use.",
+    "front_bsd": "Standard bead seat diameter. The rim and tyre use the same nominal diameter.",
+    "rear_bsd": "Standard bead seat diameter. The rim and tyre use the same nominal diameter.",
+    "front_tire_height": "Nominal tyre envelope. Section height equals nominal width for this study.",
+    "rear_tire_height": "Nominal tyre envelope. Section height equals nominal width for this study.",
+    "rear_tire_width": "Nominal tyre envelope. Section height equals nominal width for this study.",
+    "lower_headset_stack": "Nominal straight 44 mm bore head tube with a generic semi-integrated headset envelope.",
+    "head_od": "Nominal straight 44 mm bore head tube with a generic semi-integrated headset envelope.",
+    "head_id": "Nominal straight 44 mm bore head tube with a generic semi-integrated headset envelope.",
+    "rear_old": "Nominal rear hub and bottom bracket shell envelope.",
+    "bb_width": "Nominal rear hub and bottom bracket shell envelope.",
+    "bb_od": "Nominal rear hub and bottom bracket shell envelope.",
+    "top_tube": "Nominal round study sections selected for this material archetype.",
+    "down_tube": "Nominal round study sections selected for this material archetype.",
+    "seat_od": "Nominal round study sections selected for this material archetype.",
+    "seat_wall": "Nominal round study sections selected for this material archetype.",
+    "seat_stay_drop": "Original drop from the top tube junction along the seat tube.",
+    "top_joint_inset": "Axial inset from head tube top to top tube joint. The trail frame lowers this joint for standover.",
+    "seat_joint_inset": "Axial inset from seat tube top to top tube joint. The trail frame lowers this joint for standover.",
+    "rear_triangle": "Original mirrored bends position the stays outside the nominal tyre envelope. Attachments and dropout envelope follow the nominal frame construction."
+  },
+  "families": [
+    {
+      "id": "endurance_road",
+      "purpose": "road",
+      "label": "Aluminium endurance road",
+      "description": "A higher road fit with nominal 32 mm tyres.",
+      "fork_note": "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord.",
+      "geometry": {
+        "chainstay": 421,
+        "bb_drop": 76,
+        "fork_length": 377,
+        "fork_offset": 51,
+        "lower_headset_stack": 8,
+        "front_bsd": 622,
+        "rear_bsd": 622,
+        "front_tire_height": 32,
+        "rear_tire_height": 32,
+        "rear_tire_width": 32,
+        "rear_old": 142,
+        "bb_width": 68,
+        "seat_od": 34.9,
+        "seat_wall": 1.5,
+        "top_tube": {
+          "code": "nominal/35x1x750"
+        },
+        "down_tube": {
+          "code": "nominal/38x1x750"
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_endurance_road_s",
+          "size": "S",
+          "label": "Aluminium endurance road S",
+          "geometry": {
+            "stack": 555,
+            "reach": 371,
+            "head_angle": 72.25,
+            "seat_angle": 74,
+            "seat_length": 470,
+            "head_length": 137.733
+          }
+        },
+        {
+          "id": "metal_endurance_road_m",
+          "size": "M",
+          "label": "Aluminium endurance road M",
+          "geometry": {
+            "stack": 581,
+            "reach": 385,
+            "head_angle": 72.75,
+            "seat_angle": 73.5,
+            "seat_length": 503,
+            "head_length": 163.086
+          }
+        },
+        {
+          "id": "metal_endurance_road_l",
+          "size": "L",
+          "label": "Aluminium endurance road L",
+          "geometry": {
+            "stack": 608,
+            "reach": 399,
+            "head_angle": 73,
+            "seat_angle": 73,
+            "seat_length": 539,
+            "head_length": 190.366
+          }
+        }
+      ]
+    },
+    {
+      "id": "aluminium_gravel",
+      "purpose": "mixed",
+      "label": "Aluminium gravel",
+      "description": "Mixed-surface fit with nominal 42 mm tyres.",
+      "fork_note": "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord.",
+      "geometry": {
+        "chainstay": 437,
+        "bb_drop": 77,
+        "fork_length": 401,
+        "fork_offset": 51,
+        "lower_headset_stack": 8,
+        "front_bsd": 622,
+        "rear_bsd": 622,
+        "front_tire_height": 42,
+        "rear_tire_height": 42,
+        "rear_tire_width": 42,
+        "rear_old": 142,
+        "bb_width": 68,
+        "seat_od": 34.9,
+        "seat_wall": 1.5,
+        "top_tube": {
+          "code": "nominal/35x1x750"
+        },
+        "down_tube": {
+          "code": "nominal/38x1x750"
+        },
+        "seat_stay_drop": 45,
+        "rear_triangle": {
+          "dropouts": {
+            "left_reference_y_mm": 71.0,
+            "drive_reference_y_mm": -71.0
+          },
+          "stays": {
+            "chain_left": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, 26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": 10,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "chain_drive": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, -26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": -10,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "seat_left": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, 17.45, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": 16,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            },
+            "seat_drive": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, -17.45, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": -16,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            }
+          }
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_aluminium_gravel_s",
+          "size": "S",
+          "label": "Aluminium gravel S",
+          "geometry": {
+            "stack": 560,
+            "reach": 377,
+            "head_angle": 70.75,
+            "seat_angle": 74.5,
+            "seat_length": 441,
+            "head_length": 123.671
+          }
+        },
+        {
+          "id": "metal_aluminium_gravel_m",
+          "size": "M",
+          "label": "Aluminium gravel M",
+          "geometry": {
+            "stack": 587,
+            "reach": 392,
+            "head_angle": 71.25,
+            "seat_angle": 74,
+            "seat_length": 473,
+            "head_length": 150.151
+          }
+        },
+        {
+          "id": "metal_aluminium_gravel_l",
+          "size": "L",
+          "label": "Aluminium gravel L",
+          "geometry": {
+            "stack": 615,
+            "reach": 405,
+            "head_angle": 71.5,
+            "seat_angle": 73.5,
+            "seat_length": 509,
+            "head_length": 178.638
+          }
+        }
+      ]
+    },
+    {
+      "id": "trail_hardtail",
+      "purpose": "trail",
+      "label": "Aluminium 29er trail hardtail",
+      "description": "A low top tube and a 120 mm fork at its reference sag.",
+      "fork_note": "Nominal 530 mm unsagged crown to axle, 120 mm travel, 25% sag (30 mm along the steering axis). The saved fork length is the effective distance at sag.",
+      "geometry": {
+        "chainstay": 447,
+        "bb_drop": 60,
+        "fork_length": 500.12,
+        "fork_offset": 46,
+        "lower_headset_stack": 8,
+        "front_bsd": 622,
+        "rear_bsd": 622,
+        "front_tire_height": 58,
+        "rear_tire_height": 58,
+        "rear_tire_width": 58,
+        "rear_old": 148,
+        "bb_width": 73,
+        "seat_od": 34.9,
+        "seat_wall": 1.5,
+        "top_tube": {
+          "code": "nominal/35x1x750"
+        },
+        "down_tube": {
+          "code": "nominal/38x1x750"
+        },
+        "top_joint_inset": 48,
+        "seat_joint_inset": 65,
+        "rear_triangle": {
+          "dropouts": {
+            "left_reference_y_mm": 74.0,
+            "drive_reference_y_mm": -74.0
+          },
+          "stays": {
+            "chain_left": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, 28.5, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": 20,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "chain_drive": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, -28.5, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": -20,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "seat_left": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, 17.45, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": 32,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            },
+            "seat_drive": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, -17.45, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": -32,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            }
+          }
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_trail_hardtail_s",
+          "size": "S",
+          "label": "Aluminium 29er trail hardtail S",
+          "geometry": {
+            "stack": 608,
+            "reach": 417,
+            "head_angle": 65.5,
+            "seat_angle": 76,
+            "seat_length": 377,
+            "head_length": 117.187
+          }
+        },
+        {
+          "id": "metal_trail_hardtail_m",
+          "size": "M",
+          "label": "Aluminium 29er trail hardtail M",
+          "geometry": {
+            "stack": 626,
+            "reach": 442,
+            "head_angle": 65.75,
+            "seat_angle": 75.5,
+            "seat_length": 413,
+            "head_length": 135.497
+          }
+        },
+        {
+          "id": "metal_trail_hardtail_l",
+          "size": "L",
+          "label": "Aluminium 29er trail hardtail L",
+          "geometry": {
+            "stack": 646,
+            "reach": 467,
+            "head_angle": 66,
+            "seat_angle": 75,
+            "seat_length": 451,
+            "head_length": 155.937
+          }
+        }
+      ]
+    },
+    {
+      "id": "city_diamond",
+      "purpose": "city",
+      "label": "Aluminium city diamond",
+      "description": "An upright diamond frame with nominal 38 mm tyres.",
+      "fork_note": "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord.",
+      "geometry": {
+        "chainstay": 447,
+        "bb_drop": 70,
+        "fork_length": 395,
+        "fork_offset": 49,
+        "lower_headset_stack": 8,
+        "front_bsd": 622,
+        "rear_bsd": 622,
+        "front_tire_height": 38,
+        "rear_tire_height": 38,
+        "rear_tire_width": 38,
+        "rear_old": 142,
+        "bb_width": 68,
+        "seat_od": 34.9,
+        "seat_wall": 1.5,
+        "top_tube": {
+          "code": "nominal/35x1x750"
+        },
+        "down_tube": {
+          "code": "nominal/38x1x750"
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_city_diamond_s",
+          "size": "S",
+          "label": "Aluminium city diamond S",
+          "geometry": {
+            "stack": 552,
+            "reach": 399,
+            "head_angle": 71,
+            "seat_angle": 74,
+            "seat_length": 427,
+            "head_length": 126.696
+          }
+        },
+        {
+          "id": "metal_city_diamond_m",
+          "size": "M",
+          "label": "Aluminium city diamond M",
+          "geometry": {
+            "stack": 580,
+            "reach": 413,
+            "head_angle": 71.5,
+            "seat_angle": 73.5,
+            "seat_length": 469,
+            "head_length": 154.237
+          }
+        },
+        {
+          "id": "metal_city_diamond_l",
+          "size": "L",
+          "label": "Aluminium city diamond L",
+          "geometry": {
+            "stack": 608,
+            "reach": 427,
+            "head_angle": 72,
+            "seat_angle": 73,
+            "seat_length": 511,
+            "head_length": 181.659
+          }
+        }
+      ]
+    },
+    {
+      "id": "steel_bikepacking",
+      "purpose": "mixed",
+      "label": "Steel gravel and bikepacking",
+      "description": "A longer rear centre with nominal 47 mm tyres.",
+      "fork_note": "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord.",
+      "geometry": {
+        "chainstay": 450,
+        "bb_drop": 76,
+        "fork_length": 412,
+        "fork_offset": 51,
+        "lower_headset_stack": 12,
+        "front_bsd": 622,
+        "rear_bsd": 622,
+        "front_tire_height": 47,
+        "rear_tire_height": 47,
+        "rear_tire_width": 47,
+        "rear_old": 142,
+        "bb_width": 68,
+        "seat_od": 28.6,
+        "seat_wall": 0.9,
+        "top_tube": {
+          "code": "nominal/28.6x0.9x650"
+        },
+        "down_tube": {
+          "code": "nominal/35x1x750"
+        },
+        "rear_triangle": {
+          "dropouts": {
+            "left_reference_y_mm": 71.0,
+            "drive_reference_y_mm": -71.0
+          },
+          "stays": {
+            "chain_left": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, 26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": 15,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "chain_drive": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, -26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": -15,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "seat_left": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, 14.3, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": 18,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            },
+            "seat_drive": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, -14.3, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": -18,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            }
+          }
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_steel_bikepacking_s",
+          "size": "S",
+          "label": "Steel gravel and bikepacking S",
+          "geometry": {
+            "stack": 562,
+            "reach": 373,
+            "head_angle": 70.5,
+            "seat_angle": 74,
+            "seat_length": 445,
+            "head_length": 112.801
+          }
+        },
+        {
+          "id": "metal_steel_bikepacking_m",
+          "size": "M",
+          "label": "Steel gravel and bikepacking M",
+          "geometry": {
+            "stack": 592,
+            "reach": 386,
+            "head_angle": 71,
+            "seat_angle": 73.5,
+            "seat_length": 482,
+            "head_length": 142.462
+          }
+        },
+        {
+          "id": "metal_steel_bikepacking_l",
+          "size": "L",
+          "label": "Steel gravel and bikepacking L",
+          "geometry": {
+            "stack": 623,
+            "reach": 401,
+            "head_angle": 71.25,
+            "seat_angle": 73,
+            "seat_length": 520,
+            "head_length": 174.137
+          }
+        }
+      ]
+    },
+    {
+      "id": "loaded_touring",
+      "purpose": "touring",
+      "label": "Steel loaded touring",
+      "description": "A long rear centre for a luggage clearance study.",
+      "fork_note": "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord.",
+      "geometry": {
+        "chainstay": 466,
+        "bb_drop": 67,
+        "fork_length": 406,
+        "fork_offset": 57,
+        "lower_headset_stack": 12,
+        "front_bsd": 584,
+        "rear_bsd": 584,
+        "front_tire_height": 45,
+        "rear_tire_height": 45,
+        "rear_tire_width": 45,
+        "rear_old": 142,
+        "bb_width": 68,
+        "seat_od": 28.6,
+        "seat_wall": 0.9,
+        "top_tube": {
+          "code": "nominal/28.6x0.9x650"
+        },
+        "down_tube": {
+          "code": "nominal/35x1x750"
+        }
+      },
+      "sizes": [
+        {
+          "id": "metal_loaded_touring_s",
+          "size": "S",
+          "label": "Steel loaded touring S",
+          "geometry": {
+            "stack": 549,
+            "reach": 367,
+            "head_angle": 71,
+            "seat_angle": 74,
+            "seat_length": 451,
+            "head_length": 115.421
+          }
+        },
+        {
+          "id": "metal_loaded_touring_m",
+          "size": "M",
+          "label": "Steel loaded touring M",
+          "geometry": {
+            "stack": 580,
+            "reach": 380,
+            "head_angle": 71.5,
+            "seat_angle": 73.5,
+            "seat_length": 491,
+            "head_length": 146.048
+          }
+        },
+        {
+          "id": "metal_loaded_touring_l",
+          "size": "L",
+          "label": "Steel loaded touring L",
+          "geometry": {
+            "stack": 612,
+            "reach": 394,
+            "head_angle": 71.75,
+            "seat_angle": 73,
+            "seat_length": 532,
+            "head_length": 178.683
+          }
+        }
+      ]
+    }
+  ]
+}

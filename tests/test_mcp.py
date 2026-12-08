@@ -106,7 +106,7 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert {'catalog_search','tube_cut','frame_solve','frame_draw','frame_plan','frame_build','catalog_export_database'}<=names
             assert {'project_presets','project_new','project_geometry'} <= names
             presets=decode_result(await s.call_tool('project_presets',{}))['presets']
-            assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb','minivelo_406','minivelo_451'}
+            assert {p['id'] for p in presets if 'archetype' not in p} == {'blank','road','gravel','rigid_mtb','minivelo_406','minivelo_451'}
             assert 'geometry_import_bcad' in names
             bcad = Path(__file__).parent / 'fixtures/core_contract/v1/bcad_geometry.bcad'
             imported = decode_result(await s.call_tool('geometry_import_bcad',{
