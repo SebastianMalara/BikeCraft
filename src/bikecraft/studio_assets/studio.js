@@ -718,7 +718,7 @@ const massInspector = inspectorPanels.get("panel-mass").content;
 const riderInspector = inspectorPanels.get("panel-rider").content;
 riderInspector.append($("#rider-panel"));
 const openRiderComponent = part => {
-  const target = {seating: "panel-seating", front_end: "panel-handlebar", drivetrain: "panel-drivetrain"}[part];
+  const target = {seating: "panel-seating", front_end: "panel-cockpit", drivetrain: "panel-drivetrain"}[part];
   if (target) openInspector(target);
 };
 const rider = bindRider({

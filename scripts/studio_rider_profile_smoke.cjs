@@ -112,14 +112,21 @@ async function exercise(page, label, files) {
   assert.match(bareGuide, /sella e reggisella/);
   assert.match(bareGuide, /forcella e cockpit/);
   assert.match(bareGuide, /trasmissione/);
-  assert.equal(await page.locator('#rider-profile-drawing-actions button[data-rider-route]').count(), 3);
   assert.equal(await riderSvgGeometry(page), null, 'bare frame draws no rider avatar');
   await checkpoint('bare-missing-parts');
-  // Clicking route button opens the missing component panel.
-  await page.locator('#rider-profile-drawing-actions button[data-rider-route="seating"]').click();
-  await page.locator('#panel-seating[open]').waitFor({state: 'visible'});
-  await checkpoint('seating-route');
-  await openRider(page);
+  // Both route lists open the matching component panel.
+  const targets = {seating: 'seating', front_end: 'cockpit', drivetrain: 'drivetrain'};
+  for (const [label, actions] of [['drawing', '#rider-profile-drawing-actions'], ['posture', '#rider-missing-actions']]) {
+    const buttons = page.locator(`${actions} button[data-rider-route]`);
+    await buttons.last().waitFor();
+    assert.equal(await buttons.count(), 3);
+    for (const [part, panel] of Object.entries(targets)) {
+      await page.locator(`${actions} button[data-rider-route="${part}"]`).click();
+      await page.locator(`#panel-${panel}.palette-front[open]`).waitFor();
+      await checkpoint(`${label}-${part}-route`);
+      await openRider(page);
+    }
+  }
 
   await field(page, 'inseam_mm').fill('842');
   await field(page, 'foot_mm').fill('271');
