@@ -315,6 +315,8 @@ async function main() {
 
     // Reuse the saved profile in a new project: the wizard must offer it, copy it,
     // and preserve it through confirmation and the JSON export.
+    await page.locator("#panel-project[open] > summary").press("Escape");
+    await page.locator("#panel-project[open]").waitFor({ state: "hidden" });
     await page.click("#open-bike-wizard");
     await page.waitForSelector("#bike-wizard[open]");
     await page.waitForSelector('input[name="bike-use"][value="road"]', { timeout: 30000 });
