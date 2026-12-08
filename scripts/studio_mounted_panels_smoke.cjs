@@ -121,9 +121,16 @@ async function exercise(browser, width, height, directory) {
     for (const [id, field, component] of cards) {
       await open(id);
       if (id === 'drivetrain' && width >= 1366) {
-        const fit = await front(id).locator('.section-content').evaluate(body => body.scrollHeight-body.clientHeight);
-        assert.equal(fit, 0);
+        const fit = await front(id).locator('.section-content').evaluate(body => {
+          const viewport = body.getBoundingClientRect();
+          const grid = body.querySelector('#drive-grid[open]').getBoundingClientRect();
+          return grid.top >= viewport.top && grid.bottom <= viewport.bottom;
+        });
+        assert.ok(fit, 'The complete installed gearing grid fits without scrolling');
         assert.deepEqual(await drawingState(), closedDrawing);
+        await page.locator('[data-drive-more]').press('Enter');
+        await page.locator('#drivetrain-crank_length_mm:focus').waitFor();
+        assert.equal(await page.locator('#drive-grid').evaluate(grid => grid.open), false);
       }
       await check(id, field);
       await close();
@@ -135,6 +142,7 @@ async function exercise(browser, width, height, directory) {
       await picture('task-' + id);
       await close();
       const geometry = `[data-drawing-component="${component}"]`;
+      await page.locator('#drawing ' + geometry).first().scrollIntoViewIfNeeded();
       const inspector = page.locator(`#drawing-tube-card[data-component="${component}"]`);
       const openPart = inspector.locator('.tube-actions > button[data-open-part]');
       if (id === 'wheels') {
