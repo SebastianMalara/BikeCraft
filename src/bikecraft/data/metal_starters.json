@@ -607,6 +607,72 @@
         },
         "down_tube": {
           "code": "nominal/35x1x750"
+        },
+        "rear_triangle": {
+          "dropouts": {
+            "left_reference_y_mm": 71.0,
+            "drive_reference_y_mm": -71.0
+          },
+          "stays": {
+            "chain_left": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, 26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": 10,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "chain_drive": {
+              "diameter_mm": 19,
+              "wall_mm": 0.9,
+              "start_offset_mm": [-15, -26.0, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.25,
+                  "offset_y_mm": -10,
+                  "radius_mm": 100
+                }
+              ]
+            },
+            "seat_left": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, 14.3, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": 15,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            },
+            "seat_drive": {
+              "diameter_mm": 16,
+              "wall_mm": 0.8,
+              "start_offset_mm": [0, -14.3, 0],
+              "end_offset_mm": [18, 0, 0],
+              "end_on_dropout": true,
+              "bends": [
+                {
+                  "fraction": 0.48,
+                  "offset_y_mm": -15,
+                  "radius_mm": 100
+                }
+              ],
+              "start_at_seat_stay_joint": true
+            }
+          }
         }
       },
       "sizes": [

@@ -53,7 +53,7 @@ comparison and the intentional departures of the original designs.
 The secondary references help distinguish the intended fit from each
 comparator's specific setup.
 
-- **Road.** The endurance study has a similar stack and higher rear centre
+- **Road.** The endurance study has a similar stack and longer rear centre
   than the secondary carbon chart. Its 52–56 mm trail is shorter than that
   chart's 61–68 mm nominal range. [LightCarbon LCR018-D, Geometry](https://www.lightcarbon.com/lightcarbon-aero-endurance-disc-brake-road-carbon-frameset-with-integrated-handlebar_p268.html)
 - **Gravel.** The pilot overlaps the secondary chart's 543–627 mm stack
@@ -135,11 +135,11 @@ Standover is the ground-to-top height at mid-chord on the top tube.
   tube. The sizes are study sections drawn from the existing round-stock
   system. Tubular stays use BikeCraft's editable nominal junctions and
   standard study sections, 19×0.9 mm chainstays and 16×0.8 mm seatstays.
-  Aluminium gravel lowers the seatstay junction by 45 mm. Gravel, trail
-  and bikepacking have mirrored stay bends with a 100 mm centreline radius.
-  Chainstay bends are at 25% of the chord from the BB, with 10, 20 and 15 mm
+  Aluminium gravel lowers the seatstay junction by 45 mm. Gravel, trail,
+  bikepacking and touring have mirrored stay bends with a 100 mm centreline radius.
+  Chainstay bends are at 25% of the chord from the BB, with 10, 20, 15 and 10 mm
   outward displacement respectively. Seatstay bends are at 48% from the seat
-  junction, with 16, 32 and 18 mm displacement respectively. These BikeCraft
+  junction, with 16, 32, 18 and 15 mm displacement respectively. These BikeCraft
   choices follow the nominal tyre crossings and provide extra clearance.
   Trail lowers the top tube by using 48 mm and 65 mm head and seat axial insets.
   The remaining junction, shell, wall and stay dimensions use the
