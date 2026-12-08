@@ -3,6 +3,7 @@ import hashlib
 import http.client
 import json
 import os
+import subprocess
 from pathlib import Path
 import threading
 import time
@@ -89,6 +90,28 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
             downloaded = response.read()
             assert response.status == 200
             assert hashlib.sha256(downloaded).hexdigest() == manifest['artifacts'][filename]['sha256']
+        if persistent:
+            bodies = result['body_downloads']
+            assert len(bodies) == result['body_count']
+            source = {body['name']:body for body in json.loads((folder/'measurements.json').read_text())['bodies']}
+            for name in ('BB_shell_PROXY', 'front_end_stem_extension'):
+                item = next(body for body in bodies if body['name'] == name)
+                connection.request('GET', item['url'])
+                response = connection.getresponse()
+                data = response.read()
+                assert response.status == 200 and response.getheader('Content-Type') == 'application/step', data[:200]
+                assert name.encode() in data
+                assert b'SI_UNIT(.MILLI.,.METRE.)' in data.upper()
+                path = tmp_path / (name + '.step')
+                path.write_bytes(data)
+                metric_path = tmp_path / (name + '.json')
+                subprocess.run([os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI', 'solidcraft-cli'), 'eval', str(path),
+                                '--json-out', str(metric_path)], check=True, capture_output=True)
+                imported, = json.loads(metric_path.read_text())['bodies']
+                assert imported['closed'] and imported['kernel']['shells'] == 1
+                assert imported['volume_mm3'] == pytest.approx(source[name]['volume_mm3'], rel=.001)
+                for bound in ('min', 'max'):
+                    assert imported['bbox'][bound] == pytest.approx(source[name]['bbox'][bound], abs=.1)
         connection.request('GET', '/api/project')
         assert json.loads(connection.getresponse().read())['document'] == initial['document']
     finally:

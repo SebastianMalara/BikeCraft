@@ -562,6 +562,11 @@ def _main():
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
     p.add_argument('spec',type=Path); p.add_argument('--key'); p.add_argument('--from-job',dest='source_job_id'); miter_options(p)
     p.add_argument('--study', type=Path, help='JSON CAD study options for a tandem or long-john frame')
+    p=sub.add_parser('job-bodies', help='List verified SolidCraft body names from a completed job')
+    p.add_argument('job_id')
+    p=sub.add_parser('job-body-step', help='Export one verified SolidCraft body as STEP to stdout')
+    p.add_argument('job_id')
+    p.add_argument('body')
     for name in ('job-status','job-cancel','job-retry'):
         p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
@@ -632,6 +637,13 @@ def _main():
 
     if args.command.startswith('job-'):
         jobs=BuildJobs()
+        if args.command == 'job-body-step':
+            _, data = jobs.body_step(args.job_id, args.body)
+            sys.stdout.buffer.write(data)
+            return
+        if args.command == 'job-bodies':
+            print(json.dumps(jobs.body_names(args.job_id), indent=2))
+            return
         if args.command=='job-start':
             study = json.loads(args.study.read_text()) if args.study else None
             result=jobs.start(json.loads(args.spec.read_text()),args.key,source_job_id=args.source_job_id,

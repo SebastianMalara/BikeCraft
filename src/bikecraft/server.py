@@ -298,6 +298,21 @@ def build_job_status(job_id: str) -> dict:
     return BuildJobs().status(job_id)
 
 @mcp.tool()
+def build_job_bodies(job_id: str) -> list[str]:
+    """List the verified SolidCraft body names in a completed job."""
+    return BuildJobs().body_names(job_id)
+
+
+@mcp.tool()
+def build_job_body_step(job_id: str, body: str) -> dict:
+    """Export one verified body from a completed SolidCraft job in assembly coordinates."""
+    import base64
+    filename, data = BuildJobs().body_step(job_id, body)
+    return {"filename":filename, "content_type":"application/step",
+            "content_base64":base64.b64encode(data).decode("ascii")}
+
+
+@mcp.tool()
 def build_job_cancel(job_id: str) -> dict:
     """Request cancellation; poll until the worker confirms its final state."""
     return BuildJobs().cancel(job_id)

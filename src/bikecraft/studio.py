@@ -30,11 +30,11 @@ from .projects import geometry_controls
 from .bcad import import_bcad, MAX_BYTES as MAX_BCAD_BYTES
 from .presets import CSVImportPreset, CSVInputError, import_with_preset
 from .diagnostics import PublicInputError, log_failure, redact
-from .solidcraft import build_assembly, build_frame, output_root
+from .solidcraft import BuildValidationError, build_assembly, build_frame, output_root
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime, wheel_integrity
-from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
+from .build_jobs import build_body_names, BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
@@ -468,8 +468,17 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     downloads = {kind: f'{prefix}/{kind}' for kind in kinds}
                     for kind, url in downloads.items():
                         artifacts[url] = (job['job_id'],kind,job['attempt'],job['manifest_sha256'])
-                    job_downloads[key] = downloads
-            data['download'] = job_downloads[key]
+                    try:
+                        names = build_body_names(Path(job['result']['directory'])/'validation.json')
+                    except (OSError, ValueError, KeyError, TypeError):
+                        names = []
+                    bodies = []
+                    for index, name in enumerate(names):
+                        url = f'{prefix}/body-{index}'
+                        artifacts[url] = (job['job_id'], ('body', name), job['attempt'], job['manifest_sha256'])
+                        bodies.append({'name':name, 'url':url})
+                    job_downloads[key] = (downloads, bodies)
+            data['download'], data['body_downloads'] = job_downloads[key]
             data['body_count'] = job['result']['body_count']
             # status() already checked the manifest hash. Runtime compatibility
             # is rechecked when an update is actually requested.
@@ -694,6 +703,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 try:
                     target = artifacts[self.path]
                     if isinstance(target, tuple):
+                        if isinstance(target[1], tuple):
+                            with self.cad_slot(mesh_lock) as admitted:
+                                if not admitted:
+                                    self.reply(503, {"error":"SolidCraft is busy."})
+                                    return
+                                filename, data = jobs.body_step(target[0], target[1][1], *target[2:])
+                            self.send_data(200, data, "application/step", filename=filename)
+                            return
                         if target[1] == 'mesh':
                             with self.cad_slot(mesh_lock) as admitted:
                                 if not admitted:
@@ -729,6 +746,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     self.send_data(200, data, "application/octet-stream", filename=path.name)
                 except JobNotFound:
                     self.reply(404, {"error":"Artefatto non disponibile."})
+                except BuildValidationError:
+                    self.reply(503, {"error":"SolidCraft could not export the selected body."})
                 except MeshUnavailable:
                     self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D non disponibile. Verifica SolidCraft e riprova."})
                 except OSError:
