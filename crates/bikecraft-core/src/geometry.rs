@@ -332,7 +332,7 @@ fn solve_with_seat_policy(
                 .iter()
                 .map(|v| json!([v["s_mm"], v["section"]["wall_mm"]]))
                 .collect();
-            let stock = json!({"code":"CUSTOM","family":"user-defined","od":custom["stations"][0]["section"]["height_mm"],"length":override_tube.stock_length_mm,"source_id":custom["source"]});
+            let stock = json!({"code":"CUSTOM","family":"user-defined","od":custom["stations"][0]["section"]["height_mm"],"length":if override_tube.on_centreline() { custom["path"]["length_mm"].clone() } else { json!(override_tube.stock_length_mm) },"source_id":custom["source"]});
             tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":custom["volume_mm3"],"trim_start":custom["trim_start_mm"],"trim_end":custom["trim_end_mm"]}));
             tubing.insert(name.into(), custom);
         } else {

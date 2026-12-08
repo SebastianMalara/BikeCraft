@@ -1733,6 +1733,30 @@ def main():
                                 bends=[{'fraction':0.5, 'offset_mm':50, 'radius_mm':27.7}])
     add('tubing-exact-rounded-radius', 'project.geometry',
         {'document':road, 'changes':{'tube_overrides':{'seat_tube':rounded_bend}}})
+    # Authored sections at the tube's nodes (#181): every preset with an extra
+    # station, a shape change through a bend, material, and the refusals.
+    def node(at, kind, width, height, wall, corner=0):
+        return {'at':at, 'kind':kind, 'width_mm':width, 'height_mm':height, 'wall_mm':wall, 'corner_radius_mm':corner}
+    authored = {
+        'top_tube': {'source':'study', 'roll_deg':10, 'material':'titanium', 'centreline_stations':[
+            node(0, 'round', 31.8, 31.8, .9), node(.25, 'rectangular', 32, 32, .8, 5),
+            node(.5, 'oval', 36, 28, .7), node(.8, 'aero', 30, 44, .9), node(1, 'aero', 30, 44, 1)]},
+        'down_tube': {'source':'study', 'material':'aluminium', 'centreline_stations':[
+            node(0, 'round', 38, 38, 1.2), node(.5, 'oval', 40, 34, 1), node(1, 'aero', 32, 50, 1)],
+            'bends':[{'fraction':.5, 'offset_mm':14, 'radius_mm':300}]},
+    }
+    authored_document = copy.deepcopy(road)
+    authored_document['geometry']['tube_overrides'] = authored
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('authored-sections-' + op, op, {'document':authored_document})
+    add('authored-sections-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':authored}})
+    for label, stations in [
+            ('bore', [node(0, 'round', 32, 32, 1), node(.5, 'aero', 32, 48, 16), node(1, 'round', 32, 32, 1)]),
+            ('abrupt', [node(0, 'round', 32, 32, 1), node(.49, 'rectangular', 40, 40, 1, 4),
+                        node(.5, 'oval', 50, 30, 1), node(1, 'round', 32, 32, 1)]),
+            ('nodes', [node(0, 'round', 32, 32, 1), node(.4, 'round', 32, 32, 1), node(1, 'round', 32, 32, 1)])]:
+        add('authored-sections-refused-' + label, 'project.geometry', {'document':road, 'changes':{
+            'tube_overrides':{'top_tube':{'source':'study', 'centreline_stations':stations}}}})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     for label, code in [('reynolds', 'BX2110L'), ('dedacciai', 'MTO349T103'),
                         ('nominal-plain', 'nominal/28.6x0.9x650'),

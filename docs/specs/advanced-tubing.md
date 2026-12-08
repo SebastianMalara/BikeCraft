@@ -26,6 +26,91 @@ Pre-bent rear stays can also carry signed plan and elevation headings from
 the supplier. They use independent circular fillet planes through consecutive
 tangents. [Pair-axis conversion and partial trims](rear-triangle.md#catalogue-bent-stays).
 
+## Authored sections at the tube's nodes (#181)
+
+The top, down and seat tube profiles can be authored at the tube's own nodes
+instead of on the stock. Stays keep their own sections and pressings
+([#166 and #167](rear-triangle.md#non-round-stay-sections)).
+
+**Presets and orientation.** Each station chooses one preset. Sizes are
+outer sizes in millimetres in the section's local axes: `u` across and `v`
+up, turned together by `roll_deg`. The editor and the inspector draw both
+axes.
+
+| Preset | Stored as | Parameters |
+| --- | --- | --- |
+| Round | `round`, width = height | diameter, wall |
+| Square | `rectangular`, width = height | side, wall, corner radius |
+| Rectangular | `rectangular` | width (`u`), height (`v`), wall, corner radius |
+| Oval | `oval` | width (`u`), height (`v`), wall |
+| Teardrop (study aero) | `aero` | rear diameter (`u`), chord along `+v` from the tail to the tip, wall |
+
+**Stations.** `centreline_stations` places each station at `at`, a fraction of
+the developed centreline, including bends:
+
+- `at` runs from the start node (0) to the end node (1), with the middle node at 0.5. The tube's endpoints are named in the editor; the down tube, for instance, runs from the bottom bracket to the lower head tube joint.
+- The three nodes are required. Up to 13 further stations can be added, moved and removed, which makes 3 to 16 stations in strictly increasing order.
+- A profile uses either centreline stations or stock stations (`stations` with `stock_length_mm`, `trim_start_mm` and `reverse`), never both.
+- Stock profiles written before #181 keep their stock reference and open unchanged.
+- The workshop cut list gives a centreline profile as `CUSTOM` stock at its developed length, with no trim.
+
+**Join and transitions.** The core reports `join.mode`. It is `sweep` when every
+station has the same section, and `loft` otherwise. `join.transitions`
+describes each pair of consecutive stations, with its node-relative and stock
+positions and its kind:
+
+- `constant`: the same section.
+- `taper`: the same preset, with sizes and wall interpolated linearly.
+- `blend`: two different presets. Each station's outer and inner outlines become 128-point radial polygons at the same angles, and the outline varies linearly point by point between the two stations. On a straight that is a ruled surface.
+
+A tube that changes preset anywhere resolves every plane as `blend`, so the
+2D views, the drawings, the Studio 3D model and every CAD backend read the
+same polygons.
+
+**How the wall is measured.** The wall is a nominal thickness per station:
+
+- Round, oval and rectangular: the inner outline is the outer one less the wall on each side. Width and height lose two walls; a corner radius loses one wall, never going below zero.
+- Teardrop: the inner outline is the outer one scaled about the centre of the rear circle by (r − wall) / r. The wall is nominal at the rear and grows towards the tip.
+- The thickness measured normal to the outline can be smaller than the nominal wall on ovals and on shape transitions. For blend planes the core reports `minimum_wall_sampled_mm`: the smallest vertex-to-edge distance between the outer and inner polygons. For the whole tube it reports `minimum_section_wall_sampled_mm`.
+
+**Refusals.** Studio shows each reason next to the stations, in the user's
+language:
+
+- `Invalid tube section at station n: …`, for one of these causes:
+  - a wall that leaves no bore, with the largest wall the section allows;
+  - a chord no longer than the rear diameter plus 0.1 mm;
+  - a corner radius too large for the side;
+  - a size outside 0 to 200 mm.
+- `The shape change between stations n and n+1 moves the outline … mm over … mm; place them at least … mm apart`. Between two different presets, no outline point may move further than the axial distance between the stations (a slope of 1).
+- A teardrop whose bore no longer surrounds the tube axis cannot be blended into another shape.
+- The node and order rule, and a material outside the list below.
+
+**Material.** `material` is a simple property of the tube: `steel`,
+`aluminium`, `titanium` or `carbon` (a generic composite). It gives an
+indicative density (7.85, 2.70, 4.51 and 1.55 g/cm³) and an estimated mass,
+`estimated_mass_g`, equal to volume times density. No laminate is computed.
+
+**Volume.** The core integrates the section area along the developed
+centreline with Simpson windows, adding the bend correction for an
+off-centre centroid:
+
+- Each window is integrated on the path segment that holds its midpoint.
+- The Rust core and the Python reference agree to 1e-9.
+- Before #181 the ends of a window next to a bend took the bend's curvature correction. A teardrop on a bend, whose centroid is off the axis, came out about 5e-5 too large in volume. Round, oval and rectangular sections were unaffected.
+
+**CAD.** All backends build the resolved planes; none substitutes a round
+tube:
+
+- SolidCraft lofts closed line polygons. A two-section SolidCraft loft would pair the outlines by its own matching, so each shape change gets 8 to 48 exact interpolated planes, paired by index.
+- OCP STEP and FreeCAD loft a straight shape change between its two end planes only, because the intermediate planes lie on that ruled surface. They loft a shape change on a bend smoothly through its sampled planes, within the 0.1 % volume tolerance (1.4e-5 on the test fixture).
+- A section a backend cannot describe is refused explicitly.
+
+Tests: `tests/test_tubing_domain.py`, `tests/test_advanced_tubing_acceptance.py`
+and `tests/test_tubing_cad.py`. The CAD tests reopen the STEP files and cut
+them at every defined station and midway along the straights, checking the
+outer and inner distances along ±u and ±v (orientation, wall and cavity).
+The Studio smoke is `scripts/studio_tube_sections_smoke.cjs`.
+
 ## Controlli continui sul profilo
 
 `continuous_envelope` riguarda la geometria analitica dei tre tubi principali. Restituisce `separated` quando il percorso è piano, tutti i tratti guida avanzano lungo la corda e il raggio supera l’inviluppo esterno. In assenza di queste premesse restituisce `inconclusive` con il motivo. Il controllo conservativo già esistente sui campioni continua a proteggere il percorso verso il CAD.

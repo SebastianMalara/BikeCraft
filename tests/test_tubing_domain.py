@@ -376,3 +376,146 @@ def test_tapered_wall_bound_matches_native_for_trimmed_reversed_frame(kind, dime
     assert bound > previous_bound
     if kind == 'round':
         assert bound == pytest.approx(1)
+
+
+# --- Authored sections at the tube's nodes (#181) ---------------------------
+
+def cs(at, kind, w, h, wall, r=0):
+    return {'at': at, 'kind': kind, 'width_mm': w, 'height_mm': h, 'wall_mm': wall, 'corner_radius_mm': r}
+
+
+AUTHORED = {
+    # Straight: every preset in one tube, an extra station, varying wall.
+    'straight': {'source': 'study', 'roll_deg': 10, 'material': 'titanium', 'centreline_stations': [
+        cs(0, 'round', 31.8, 31.8, .9), cs(.25, 'rectangular', 32, 32, .8, 5), cs(.4, 'rectangular', 34, 28, .8, 5),
+        cs(.5, 'oval', 36, 28, .7), cs(.8, 'aero', 30, 44, .9), cs(1, 'aero', 30, 44, 1)]},
+    # A shape change through a bend.
+    'bent': {'source': 'study', 'material': 'aluminium', 'centreline_stations': [
+        cs(0, 'round', 38, 38, 1.2), cs(.5, 'oval', 40, 34, 1), cs(1, 'aero', 32, 50, 1)],
+        'bends': [{'fraction': .5, 'offset_mm': 14, 'radius_mm': 300}]},
+    # One preset, tapered wall: swept along one shape.
+    'swept': {'source': 'study', 'centreline_stations': [
+        cs(0, 'oval', 40, 30, 1), cs(.5, 'oval', 40, 30, 1), cs(1, 'oval', 40, 30, 1)]},
+}
+
+
+def authored_frame(case, role='down_tube'):
+    spec = FrameSpec(tube_overrides={role: AUTHORED[case]})
+    document = from_geometry(spec).model_dump(mode='json')
+    return spec, document
+
+
+@pytest.mark.parametrize('case', sorted(AUTHORED))
+def test_authored_sections_native_matches_reference(case):
+    spec, document = authored_frame(case)
+    a = json.loads(json.dumps(solve(spec)))['tubing']['down_tube']
+    b = run('frame.solve', {'document': document})['tubing']['down_tube']
+    assert b['path']['length_mm'] == pytest.approx(a['path']['length_mm'], abs=1e-8)
+    assert b['volume_mm3'] == pytest.approx(a['volume_mm3'], rel=1e-9)
+    assert b['join'] == a['join']
+    assert b.get('material') == a.get('material') == AUTHORED[case].get('material')
+    assert (b.get('estimated_mass_g') is None) == (a.get('estimated_mass_g') is None) == ('material' not in AUTHORED[case])
+    if 'material' in AUTHORED[case]:
+        assert b['estimated_mass_g'] == pytest.approx(a['estimated_mass_g'], rel=1e-9)
+    assert b.get('minimum_section_wall_sampled_mm') == pytest.approx(a.get('minimum_section_wall_sampled_mm'), abs=1e-9)
+    assert len(b['sections']) == len(a['sections'])
+    for x, y in zip(a['sections'], b['sections']):
+        assert y['s_mm'] == pytest.approx(x['s_mm'], abs=1e-9)
+        assert y['section']['kind'] == x['section']['kind']
+        if x['section']['kind'] == 'blend':
+            for key in ('outer', 'inner'):
+                flat = lambda points: [c for point in points for c in point]
+                assert flat(y['section'][key]) == pytest.approx(flat(x['section'][key]), abs=1e-9)
+    # Stations sit at the declared fractions of the developed centreline, named by node.
+    stations = AUTHORED[case]['centreline_stations']
+    assert [s['node'] for s in b['stations']] == [
+        {0: 'start', .5: 'middle', 1: 'end'}.get(s['at'], 'station') for s in stations]
+    assert [s['s_mm'] for s in b['stations']] == pytest.approx([s['at'] * b['path']['length_mm'] for s in stations])
+    assert b['station_reference'] == 'centreline'
+
+
+def test_authored_join_reports_sweep_taper_and_blend_with_presets():
+    straight = run('frame.solve', {'document': authored_frame('straight')[1]})['tubing']['down_tube']
+    assert straight['join']['mode'] == 'loft'
+    assert [(t['from_shape'], t['to_shape'], t['kind']) for t in straight['join']['transitions']] == [
+        ('round', 'square', 'blend'), ('square', 'rectangular', 'taper'), ('rectangular', 'oval', 'blend'),
+        ('oval', 'aero', 'blend'), ('aero', 'aero', 'taper')]
+    assert all(plane['section']['kind'] == 'blend' for plane in straight['sections'])
+    # The wall is nominal per station: the inner outline is the outer one less the wall on each side.
+    start = straight['stations'][0]['section']
+    assert max(math.hypot(*p) for p in start['outer']) == pytest.approx(15.9, abs=1e-9)
+    assert max(math.hypot(*p) for p in start['inner']) == pytest.approx(15.0, abs=1e-9)
+    assert straight['estimated_mass_g'] == pytest.approx(straight['volume_mm3'] * 4.51e-3, rel=1e-12)
+    swept = run('frame.solve', {'document': authored_frame('swept')[1]})['tubing']['down_tube']
+    assert swept['join'] == {'mode': 'sweep', 'transitions': [
+        {**t, 'kind': 'constant'} for t in swept['join']['transitions']]}
+    assert {plane['section']['kind'] for plane in swept['sections']} == {'oval'}
+    assert swept.get('material') is None
+
+
+@pytest.mark.parametrize('stations,message', [
+    ([cs(0, 'round', 32, 32, 1), cs(.4, 'round', 32, 32, 1), cs(1, 'round', 32, 32, 1)],
+     'Centreline stations need the start, middle and end nodes, in increasing order, and at most 13 more'),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'round', 32, 32, 1), cs(.3, 'round', 32, 32, 1), cs(1, 'round', 32, 32, 1)],
+     'Centreline stations need the start, middle and end nodes'),
+    ([cs(0, 'round', 32, 32, 1)] + [cs(i / 20, 'round', 32, 32, 1) for i in range(1, 20) if i != 10] +
+     [cs(.5, 'round', 32, 32, 1), cs(1, 'round', 32, 32, 1)], None),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'aero', 32, 48, 16), cs(1, 'round', 32, 32, 1)],
+     'Invalid tube section at station 2: a 16 mm wall leaves no bore in a 32 mm section; keep it under 16 mm'),
+    ([cs(0, 'round', 32, 32, 16), cs(.5, 'round', 32, 32, 1), cs(1, 'round', 32, 32, 1)],
+     'Invalid tube section at station 1: a 16 mm wall leaves no bore'),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'aero', 32, 32, 1), cs(1, 'round', 32, 32, 1)],
+     'Invalid tube section at station 2: the chord must exceed the rear diameter by more than 0.1 mm'),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'rectangular', 32, 32, 1, 17), cs(1, 'round', 32, 32, 1)],
+     'Invalid tube section at station 2: the corner radius must stay under 16 mm'),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'oval', 250, 32, 1), cs(1, 'round', 32, 32, 1)],
+     'Invalid tube section at station 2: sizes must be positive and at most 200 mm'),
+    ([cs(0, 'round', 32, 32, 1), cs(.49, 'rectangular', 40, 40, 1, 4), cs(.5, 'oval', 50, 30, 1), cs(1, 'round', 32, 32, 1)],
+     'The shape change between stations 2 and 3 moves the outline 8.7 mm over 5.3 mm; place them at least 8.7 mm apart'),
+    ([cs(0, 'round', 32, 32, 1), cs(.5, 'aero', 20, 40, 9), cs(1, 'round', 32, 32, 1)],
+     "An aero section's bore no longer surrounds the tube axis; reduce its wall or its chord"),
+])
+def test_authored_sections_refuse_with_actionable_reasons(stations, message):
+    base = from_geometry(FrameSpec()).model_dump(mode='json')
+    changes = {'tube_overrides': {'top_tube': {'source': 'study', 'centreline_stations': stations}}}
+    with pytest.raises(NativeCoreError) as native:
+        run('project.geometry', {'document': base, 'changes': changes})
+    if message is None:  # More than 16 stations.
+        message = 'Centreline stations need the start, middle and end nodes'
+    assert message in str(native.value)
+    # The reference twin refuses the same profiles; Studio shows the native wording.
+    with pytest.raises(ValueError):
+        solve(FrameSpec(tube_overrides=changes['tube_overrides']))
+
+
+def test_authored_profile_material_round_trip_and_legacy_unchanged():
+    base = from_geometry(FrameSpec()).model_dump(mode='json')
+    authored = AUTHORED['straight']
+    edited = run('project.geometry', {'document': base, 'changes': {'tube_overrides': {'down_tube': authored}}})
+    stored = edited['document']['geometry']['tube_overrides']['down_tube']
+    assert stored == {**authored, 'bends': [], 'reverse': False, 'trim_start_mm': 0}
+    reopened = run('project.geometry', {'document': json.loads(json.dumps(edited['document'])), 'changes': {}})
+    assert reopened['document'] == edited['document']
+    with pytest.raises(NativeCoreError, match='expected one of `steel`, `aluminium`, `titanium`, `carbon`'):
+        run('project.geometry', {'document': base, 'changes': {'tube_overrides': {
+            'down_tube': {**authored, 'material': 'bamboo'}}}})
+    with pytest.raises(NativeCoreError, match='either stock stations or centreline stations'):
+        run('project.geometry', {'document': base, 'changes': {'tube_overrides': {
+            'down_tube': {**authored, 'stations': stock()['stations'], 'stock_length_mm': 1200}}}})
+    # A stock profile written before #181 keeps its fields and reads as a stock reference.
+    legacy = stock('oval')
+    old = run('project.geometry', {'document': base, 'changes': {'tube_overrides': {'seat_tube': legacy}}})
+    saved = old['document']['geometry']['tube_overrides']['seat_tube']
+    assert not {'centreline_stations', 'material'} & set(saved)
+    assert [s['s_mm'] for s in saved['stations']] == [0, 600, 1200] and saved['stock_length_mm'] == 1200
+    tube = run('frame.solve', {'document': old['document']})['tubing']['seat_tube']
+    assert tube['station_reference'] == 'stock' and all('node' not in s for s in tube['stations'])
+
+
+def test_workshop_lists_centreline_tube_at_its_developed_length():
+    _, document = authored_frame('bent')
+    workshop = run('frame.workshop', {'document': document})
+    down = next(m for m in workshop['cutlist']['members'] if m['id'] == 'down_tube')
+    assert down['stock']['code'] == 'CUSTOM'
+    assert down['stock']['length_mm'] == pytest.approx(down['developed_length_mm'], abs=1e-9)
+    assert down['stock']['trim_start_mm'] == down['stock']['trim_end_mm'] == 0

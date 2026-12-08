@@ -113,6 +113,7 @@ const outlines = {
   oval:"M102 76 a45 34 0 1 0 90 0 a45 34 0 1 0 -90 0 Z M109 76 a38 27 0 1 0 76 0 a38 27 0 1 0 -76 0 Z",
   rectangular:"M113 42 H181 Q192 42 192 53 V99 Q192 110 181 110 H113 Q102 110 102 99 V53 Q102 42 113 42 Z M114 49 H180 Q185 49 185 54 V98 Q185 103 180 103 H114 Q109 103 109 98 V54 Q109 49 114 49 Z",
   aero:"M147 42 Q183 60 183 84 Q183 110 147 110 Q111 110 111 84 Q111 60 147 42 Z M147 50 Q176 67 176 84 Q176 103 147 103 Q118 103 118 84 Q118 67 147 50 Z",
+  square:"M120 38 H174 Q185 38 185 49 V103 Q185 114 174 114 H120 Q109 114 109 103 V49 Q109 38 120 38 Z M121 45 H173 Q178 45 178 50 V102 Q178 107 173 107 H121 Q116 107 116 102 V50 Q116 45 121 45 Z",
 };
 
 // Each station owns its inputs for the lifetime of the draft, including added and removed rows.
@@ -135,22 +136,24 @@ function profileSections(mount) {
         field("wall_mm", "M147 103 V110 l-15 17", 124, 130),
         field("corner_radius_mm", "M185 46 l16 -16", 206, 23),
       ];
-      if (grid.querySelector('[data-tube-value="s_mm"]')) {
-        fields.unshift(field("s_mm", "M24 102 H54 M24 98 v8 M54 98 v8", 39, 102));
+      // A station's position: on the stock (mm) or along the tube from its start node (%, #181).
+      const position = grid.querySelector('[data-tube-value="s_mm"], [data-tube-value="at_pct"]');
+      if (position) {
+        fields.unshift(field(position.dataset.tubeValue, "M24 102 H54 M24 98 v8 M54 98 v8", 39, 102));
       }
       const sync = mount(grid.id, {mount:"#" + grid.id, description:"tube.section", fields,
         parts:[outlines[kind], ...(fields.length === 5 ? ["M24 67 H76 V82 H24 Z M52 63 H56 V86 H52 Z"] : [])]});
       chart = {sync, svg:grid.querySelector(".component-diagram")};
       charts.set(width, chart);
     }
-    for (const [key, message] of [["width_mm", {round:"tube.diameter", aero:"tube.rearDiameter"}[kind] ?? "tube.width"],
+    for (const [key, message] of [["width_mm", {round:"tube.diameter", aero:"tube.rearDiameter", square:"tube.authored.side"}[kind] ?? "tube.width"],
       ["height_mm", kind === "aero" ? "tube.chord" : "tube.height"]]) {
       const input = grid.querySelector('[data-tube-value="' + key + '"]');
       input.dataset.measureLabel = message;
       bindAriaLabel(input, message);
       bindMessage(input.parentElement, "diagram.label", () => ({label:text(message).replace(/\s*\(mm\)$/, "")}));
     }
-    const left = {round:113, aero:111}[kind] ?? 102;
+    const left = {round:113, aero:111, square:109}[kind] ?? 102;
     const right = 294 - left;
     chart.svg.querySelector(".diagram-part").setAttribute("d", outlines[kind]);
     chart.svg.querySelector('[data-for="' + width.id + '"] path').setAttribute("d",

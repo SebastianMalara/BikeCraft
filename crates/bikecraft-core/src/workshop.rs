@@ -385,7 +385,12 @@ fn custom_stock(spec: &FrameSpec, role: &str, tube: &Value) -> Stock {
     Stock {
         code: Some("CUSTOM".into()),
         source: Some(override_.source.clone()),
-        length_mm: Some(override_.stock_length_mm),
+        // Centreline stations (#181) describe the tube itself: no longer stock.
+        length_mm: if override_.on_centreline() {
+            tube["path"]["length_mm"].as_f64()
+        } else {
+            Some(override_.stock_length_mm)
+        },
         trim_start_mm: tube["trim_start_mm"].as_f64(),
         trim_end_mm: tube["trim_end_mm"].as_f64(),
         reversed: Some(override_.reverse),

@@ -175,3 +175,125 @@ async def test_tapered_round_rims_on_native_and_step(tmp_path, reverse):
                 measured = await call('measure',{'items':[{'type':'edge','body':'top_tube','index':edge['index'],'point':edge['mid']}]})
                 assert measured['items'][0]['round'] == 'circle'
                 assert measured['radius'] == pytest.approx(radius,abs=.001)
+
+
+# --- Authored sections (#181) -----------------------------------------------
+
+def _cs(at, kind, w, h, wall, r=0):
+    return dict(at=at, kind=kind, width_mm=w, height_mm=h, wall_mm=wall, corner_radius_mm=r)
+
+
+AUTHORED = {
+    # Straight: round, square, rectangle, oval and teardrop with varying wall.
+    'top_tube': {'source': 'BikeCraft #181 fixture', 'roll_deg': 10, 'material': 'titanium', 'centreline_stations': [
+        _cs(0, 'round', 31.8, 31.8, .9), _cs(.2, 'rectangular', 32, 32, .8, 5), _cs(.35, 'rectangular', 34, 28, .8, 5),
+        _cs(.5, 'oval', 36, 28, .7), _cs(.8, 'aero', 30, 44, .9), _cs(1, 'aero', 30, 44, 1)]},
+    # A shape change running through a bend.
+    'down_tube': {'source': 'BikeCraft #181 fixture', 'material': 'aluminium', 'centreline_stations': [
+        _cs(0, 'round', 38, 38, 1.2), _cs(.5, 'oval', 40, 34, 1), _cs(1, 'aero', 32, 50, 1)],
+        'bends': [{'fraction': .5, 'offset_mm': 14, 'radius_mm': 300}]},
+    # Stock reference, reversed and trimmed: round into teardrop.
+    'seat_tube': {'source': 'BikeCraft #181 fixture', 'stock_length_mm': 640, 'trim_start_mm': 20, 'reverse': True,
+                  'stations': [dict(s_mm=0, kind='round', width_mm=31.8, height_mm=31.8, wall_mm=1, corner_radius_mm=0),
+                               dict(s_mm=300, kind='aero', width_mm=30, height_mm=44, wall_mm=.9, corner_radius_mm=0),
+                               dict(s_mm=640, kind='aero', width_mm=30, height_mm=44, wall_mm=1, corner_radius_mm=0)]},
+}
+
+
+def _authored_document():
+    # The advanced-tubing example has tubular stays, which every CAD backend exports.
+    from bikecraft.native_runtime import run
+    base = json.loads((Path(__file__).parents[1] / 'examples/advanced-tubing.json').read_text())
+    return run('project.geometry', {'document': base, 'changes': {'tube_overrides': copy.deepcopy(AUTHORED)}})['document']
+
+
+def test_shape_change_lofts_draw_core_polygons_on_dense_exact_planes():
+    from bikecraft.native_runtime import run
+    from bikecraft.section_loft import pieces
+    tube = run('frame.solve', {'document': _authored_document()})['tubing']['top_tube']
+    commands = loft_commands('top_tube', tube)
+    lines = [step['params'] for step in commands if step['command'] == 'sketch.line']
+    # Every section is the core's 128-point polygon, outer then inner, closed.
+    assert all(line['closed'] and len(line['points']) == 128 for line in lines)
+    assert [line['ids'][0] for line in lines[:2]] == ['outer_0', 'inner_0']
+    first = next(p for p in tube['sections'] if p['s_mm'] == 0)['section']
+    assert lines[0]['points'] == first['outer'] and lines[1]['points'] == first['inner']
+    lofts = [step['params'] for step in commands if step['command'] == 'solid.loft']
+    assert lofts[0]['operation'] == 'new' and all(loft['operation'] == 'join' for loft in lofts[1:])
+    assert all(a['sections'][-1] == b['sections'][0] for a, b in zip(lofts, lofts[1:]))
+    # SolidCraft pairs two outlines by its own matching, so each shape change
+    # gets at least 8 exact interpolated planes and pairs them by index.
+    changes = [t for t in tube['join']['transitions'] if t['from_shape'] != t['to_shape']]
+    assert len(changes) == 4 and sum(len(loft['sections']) >= 8 for loft in lofts) >= len(changes)
+    sketches = sum(step['command'] == 'sketch.create' for step in commands)
+    assert sketches == len(lines) // 2 > len(tube['sections'])
+    # OCP and FreeCAD loft each straight shape change between its end planes only.
+    assert all(piece.get('linear') for piece in pieces(tube))
+
+
+def test_linear_pieces_are_limited_to_ruled_shape_changes():
+    from bikecraft.native_runtime import run
+    from bikecraft.section_loft import plan_body
+    from bikecraft.step_ocp import UnsupportedStepData, _validate_section_loft
+    tubing = run('frame.solve', {'document': _authored_document()})['tubing']
+    down = plan_body('down_tube', tubing['down_tube'], {'min': [0, 0, 0], 'max': [1, 1, 1]})
+    assert [(p['mode'], bool(p.get('linear'))) for p in down['pieces']] == [
+        ('ruled', True), ('smooth', False), ('smooth', False), ('ruled', True)]
+    tampered = copy.deepcopy(down)
+    tampered['pieces'][1]['linear'] = True
+    tampered['bbox_mm'] = [[-1e4] * 3, [1e4] * 3]
+    with pytest.raises(UnsupportedStepData, match='only a ruled shape change is lofted between its end planes'):
+        _validate_section_loft('down_tube', 'down_tube', tampered)
+
+
+requires_ocp = pytest.mark.skipif(__import__('importlib').util.find_spec('OCP') is None,
+                                  reason='Requires the optional OCP dependency')
+
+
+@requires_ocp
+def test_ocp_step_reopens_authored_sections_at_defined_and_intermediate_stations(tmp_path):
+    from bikecraft import step_ocp
+    from section_slices import check_tubes
+    document = _authored_document()
+    target = tmp_path / 'authored.step'
+    report = step_ocp.export_step(document, target)
+    assert report['validated_bodies'] == report['solid_count'] and report['body_kinds']['section_loft'] >= 3
+    _assert_reopened(check_tubes(document, target, AUTHORED))
+
+
+def _assert_reopened(measured):
+    for role, row in measured.items():
+        # The bent shape change is a smooth loft through sampled planes.
+        assert row['volume_rel_error'] < (1e-4 if row['smooth'] else 1e-8), (role, row)
+        # Outer and inner distances along +-u and +-v: orientation, wall and cavity.
+        assert row['section_max_error_mm'] < .01, (role, row)
+        assert row['slices'] >= 2 * row['stations'] - 1, (role, row)
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD')
+@requires_ocp
+def test_freecad_step_reopens_authored_sections(tmp_path):
+    from bikecraft import freecad_export
+    from section_slices import check_tubes
+    document = _authored_document()
+    target = tmp_path / 'authored-freecad.step'
+    freecad_export.build_freecad_step(document, target)
+    _assert_reopened(check_tubes(document, target, AUTHORED))
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_SOLIDCRAFT_INTEGRATION') != '1'
+                    and os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires local SolidCraft')
+async def test_solidcraft_builds_authored_sections_and_reopens_one_shell(tmp_path):
+    result = await build_frame(FrameSpec(tube_overrides=copy.deepcopy(AUTHORED)), root=tmp_path)
+    folder = Path(result['directory'])
+    checks = json.loads((folder / 'validation.json').read_text())
+    rows = {c['body']: c for c in checks['tube_checks']}
+    for role in ('top_tube', 'down_tube'):
+        assert rows[role]['passed'] and rows[role]['relative_error'] < 1e-6, rows[role]
+    seat = next(c for name, c in rows.items() if name.startswith('seat_tube'))
+    assert seat['passed'] and seat['relative_error'] < 1e-6, seat
+    for stage in ('native_roundtrip', 'step_roundtrip'):
+        for check in checks[stage]['body_checks']:
+            if check['body'] in rows:
+                assert check['passed'] and check['closed'] and check['shells'] == 1, (stage, check)

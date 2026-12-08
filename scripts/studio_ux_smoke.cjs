@@ -10572,6 +10572,9 @@ async function exerciseTubeProfiles(page) {
   await initial.getByRole('spinbutton', {name:'Parete (mm)', exact:true}).fill('1.2');
   await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-editor-mobile.png') });
   await dialog.locator('#tube-stock-details summary').press('Enter');
+  // New profiles start at the tube's nodes (#181); this one is measured on the stock.
+  assert.equal(await dialog.getByLabel('Riferimento delle stazioni').inputValue(), 'nodes');
+  await dialog.getByLabel('Riferimento delle stazioni').selectOption('stock');
   await dialog.getByRole('spinbutton', {name:'Taglio dal lato di partenza (mm)', exact:true}).fill('20');
   await dialog.getByRole('spinbutton', {name:'Rotazione della sezione (°)', exact:true}).fill('30');
   await dialog.getByLabel('Inverti il grezzo').check();
@@ -10597,7 +10600,9 @@ async function exerciseTubeProfiles(page) {
   assert.equal(await page.locator('#drawing [data-tube="top_tube"] path').count(), 1);
   await page.locator('#tube-section-inspector summary').press('Space');
   await page.locator('#tube-section-station').selectOption('2');
-  assert.equal(await page.locator('#tube-section-diagram path').getAttribute('fill-rule'), 'evenodd');
+  // One even-odd shape is the wall around its bore; the dimensions, axes and inner outline follow it (#181).
+  assert.equal(await page.locator('#tube-section-diagram path[fill-rule="evenodd"]').count(), 1);
+  assert.equal(await page.locator('#tube-section-diagram path').first().getAttribute('fill-rule'), 'evenodd');
   assert.match(await page.locator('#tube-section-stock').textContent(), /Scarto iniziale 20 mm/);
   assert.equal(top.continuous_envelope.status,'separated');
   assert.match(await page.locator('#tube-envelope-status').textContent(), /Modello analitico senza auto-intersezioni/);

@@ -227,6 +227,11 @@
                 <select id="tube-section-station"></select>
                 <svg id="tube-section-diagram" role="img" aria-label="Sezione esterna e interna negli assi locali del tubo" data-l10n-aria-label="tube.sectionPlot"></svg>
                 <p id="tube-section-size"></p>
+                <h4 id="tube-long-title" data-l10n="tube.authored.longTitle">Sezione longitudinale</h4>
+                <svg id="tube-long-section" class="tube-long-section" role="img" aria-labelledby="tube-long-caption"></svg>
+                <p id="tube-long-caption" class="field-help"></p>
+                <p id="tube-join-report"></p>
+                <p id="tube-material-report" hidden></p>
                 <p id="tube-section-wall" hidden></p>
                 <p id="tube-section-stock"></p>
                 <p id="tube-wall-bound" hidden></p>
@@ -3349,16 +3354,24 @@
         <p id="tube-aero-note" hidden data-l10n="tube.aeroNote">Profilo generico a goccia. La corda dal naso alla coda deve superare il diametro posteriore di oltre 0,1 mm.</p>
         <p id="tube-first-section-note" hidden data-l10n="tube.firstNote">Dimensioni alla stazione iniziale del grezzo.</p>
         <div id="tube-first-section" class="input-grid tube-edit-grid"></div>
+        <label class="editor-label" for="tube-material" data-l10n="tube.authored.material">Materiale</label>
+        <select id="tube-material" aria-describedby="tube-material-help"></select>
+        <p id="tube-material-help" class="field-help" data-l10n="tube.authored.materialHelp">Proprietà semplice del tubo: dà una massa stimata con una densità indicativa. Nessun calcolo di laminato.</p>
         <details id="tube-stock-details" class="advanced-controls">
           <summary data-l10n="tube.stock">Grezzo, stazioni e taglio</summary>
-          <p data-l10n="tube.stockHelp">Misure sul grezzo prima del taglio. Le sezioni iniziale e finale corrispondono a 0 e alla lunghezza del grezzo.</p>
+          <label class="editor-label" for="tube-reference" data-l10n="tube.authored.reference">Riferimento delle stazioni</label>
+          <select id="tube-reference" aria-describedby="tube-reference-help">
+            <option value="nodes" data-l10n="tube.authored.referenceNodes">Lungo il tubo, dai nodi</option>
+            <option value="stock" data-l10n="tube.authored.referenceStock">Sul grezzo, prima del taglio</option>
+          </select>
+          <p id="tube-reference-help" class="field-help"></p>
           <div class="input-grid tube-edit-grid">
-            <label data-l10n="tube.stockLength">Lunghezza del grezzo (mm)<input id="tube-stock-length" type="number" min="0" max="5000" step="any" required></label>
-            <label data-l10n="tube.trim">Taglio dal lato di partenza (mm)<input id="tube-trim-start" type="number" min="0" max="5000" step="any" required></label>
+            <label data-l10n="tube.stockLength" data-stock-only>Lunghezza del grezzo (mm)<input id="tube-stock-length" type="number" min="0" max="5000" step="any" required></label>
+            <label data-l10n="tube.trim" data-stock-only>Taglio dal lato di partenza (mm)<input id="tube-trim-start" type="number" min="0" max="5000" step="any" required></label>
             <label data-l10n="tube.roll">Rotazione della sezione (°)<input id="tube-roll" type="number" min="-180" max="180" step="any" required></label>
             <label data-l10n="tube.source">Fonte delle quote<input id="tube-source" type="text" required></label>
           </div>
-          <label data-l10n="tube.reverse" class="tube-checkbox"><input id="tube-reverse" type="checkbox"> Inverti il grezzo</label>
+          <label data-l10n="tube.reverse" class="tube-checkbox" data-stock-only><input id="tube-reverse" type="checkbox"> Inverti il grezzo</label>
           <label data-l10n="tube.uniform" class="tube-checkbox"><input id="tube-uniform" type="checkbox"> Sezione e parete costanti</label>
           <div id="tube-variable-stations">
             <div id="tube-station-rows"></div>
@@ -3371,6 +3384,15 @@
           <div id="tube-bend-rows"></div>
           <button id="add-tube-bend" type="button" data-l10n="tube.addBend">Aggiungi piega</button>
         </details>
+        <section id="tube-join-preview" class="tube-join-preview" aria-labelledby="tube-join-title">
+          <h3 id="tube-join-title" data-l10n="tube.authored.joinTitle">Giunzione e sezione longitudinale</h3>
+          <p id="tube-join-summary" aria-live="polite"></p>
+          <ol id="tube-join-transitions"></ol>
+          <svg id="tube-preview-long" class="tube-long-section" role="img" aria-labelledby="tube-preview-long-caption" hidden></svg>
+          <p id="tube-preview-long-caption" class="field-help" hidden></p>
+          <p id="tube-preview-error" class="dialog-error" hidden></p>
+          <p id="tube-wall-help" class="field-help" data-l10n="tube.authored.wallHelp">La parete è lo spessore nominale: il contorno interno è quello esterno ridotto della parete su ogni lato (larghezza e altezza meno due pareti, raggio d'angolo meno una parete); nella goccia è il contorno esterno scalato attorno al centro del cerchio posteriore, quindi la parete cresce verso la punta. Su ovali e transizioni di forma lo spessore reale normale al contorno può essere minore: l'ispettore riporta il minimo campionato.</p>
+        </section>
         <p id="tube-editor-error" class="dialog-error" role="alert" hidden></p>
         <div class="actions">
           <button id="reset-tube-profile" type="button" hidden data-l10n="tube.resetStandard">Usa profilo standard</button>

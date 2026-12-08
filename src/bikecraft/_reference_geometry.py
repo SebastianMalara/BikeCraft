@@ -37,7 +37,7 @@ def solve(spec: FrameSpec):
             profile=[[x['s_mm'],x['section']['wall_mm']] for x in custom['stations']]
             volume=custom['volume_mm3']
             stock_info={'code':'CUSTOM','family':'user-defined','od':custom['stations'][0]['section']['height_mm'],
-                        'length':spec.tube_overrides[name].stock_length_mm,'source_id':custom['source']}
+                        'length':custom['path']['length_mm'] if spec.tube_overrides[name].on_centreline() else spec.tube_overrides[name].stock_length_mm,'source_id':custom['source']}
             trim_start,trim_end=custom['trim_start_mm'],custom['trim_end_mm']
         else:
             stock=get_tube(assignment.code)

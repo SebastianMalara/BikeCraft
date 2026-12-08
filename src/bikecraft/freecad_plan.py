@@ -103,8 +103,12 @@ class _NotExact(PublicInputError):
 def _exact_custom_tube(name, tube, stock):
     path, stations = tube['path'], tube['stations']
     trim = tube['trim_start_mm']
-    material_positions = [stock['stock_length_mm'] - station['s_mm'] if stock['reverse'] else station['s_mm']
-                          for station in stock['stations']]
+    if stock.get('centreline_stations'):
+        # Stations placed along the tube itself (#181): an uncut stock as long as the tube.
+        material_positions = [station['at'] * path['length_mm'] for station in stock['centreline_stations']]
+    else:
+        material_positions = [stock['stock_length_mm'] - station['s_mm'] if stock.get('reverse') else station['s_mm']
+                              for station in stock['stations']]
     interior_count = sum(trim < position < trim + path['length_mm'] for position in material_positions)
     if tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count:
         raise PublicInputError(_FRAME_SCOPE)

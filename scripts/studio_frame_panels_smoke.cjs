@@ -132,7 +132,8 @@ async function exercise(browser, width, height) {
       await page.locator("#add-tube-station").press("Enter");
       const station = page.locator("#tube-station-rows fieldset").first();
       await editorMark(station, "tube-station");
-      assert.equal(await station.locator('[data-tube-value="s_mm"]').evaluate(n => n === document.activeElement), true);
+      // New profiles place stations along the tube from its start node (#181).
+      assert.equal(await station.locator('[data-tube-value="at_pct"]').evaluate(n => n === document.activeElement), true);
       await page.locator("#cancel-tube-edit").press("Enter");
       await page.locator("#seat-sleeve-entry > summary").press("Enter");
       await page.locator("#seat-sleeve-edit").press("Enter");

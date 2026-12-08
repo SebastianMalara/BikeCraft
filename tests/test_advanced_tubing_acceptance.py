@@ -572,3 +572,93 @@ def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
     assert varying['minimum_section_wall_exact_mm'] is None
     assert varying['minimum_lateral_wall_mm'] is None
     assert all('minimum_wall_exact_mm' in station['section'] for station in varying['stations'])
+
+
+# --- Authored sections (#181) -----------------------------------------------
+
+def _fine_teardrop(profile, count=400000):
+    """The analytic teardrop as a dense polygon: arc, then the two tangents to the tip."""
+    (cx, cy), (sx, sy) = profile['center'], profile['start']
+    radius, start = math.hypot(sx - cx, sy - cy), math.atan2(sy - cy, sx - cx)
+    sweep = math.radians(profile['sweep_deg'])
+    arc = [(cx + radius * math.cos(start + sweep * i / count), cy + radius * math.sin(start + sweep * i / count))
+           for i in range(count + 1)]
+    return arc + [tuple(profile['tip'])]
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_curved_teardrop_volume_matches_pappus(reverse):
+    """Each Simpson window integrates on the segment holding its midpoint: a
+    teardrop's off-axis centroid on a bend used to take the neighbouring
+    segment's curvature correction at the window ends (about 5e-5 too large)."""
+    from bikecraft.native_runtime import run
+    from bikecraft.models import FrameSpec
+    from bikecraft.section_loft import area_centroid, pieces
+    from bikecraft.specifications import from_geometry
+    custom = {'stock_length_mm': 900, 'trim_start_mm': 20, 'reverse': reverse, 'roll_deg': 25, 'source': 'witness',
+              'stations': [dict(s_mm=s, kind='aero', width_mm=32, height_mm=50, wall_mm=1) for s in (0, 900)],
+              'bends': [dict(fraction=.35, offset_mm=18, radius_mm=150), dict(fraction=.7, offset_mm=-12, radius_mm=120)]}
+    spec = FrameSpec(tube_overrides={'down_tube': custom})
+    document = from_geometry(spec).model_dump(mode='json')
+    for tube in (run('frame.solve', {'document': document})['tubing']['down_tube'],
+                 resolve_tube(TubeOverride.model_validate(custom), *_down_ends(spec))):
+        plane = tube['sections'][0]
+        outer, inner = (area_centroid(_fine_teardrop(plane['section']['analytic_profile'][key])) for key in ('outer', 'inner'))
+        area = outer[0] - inner[0]
+        centroid = [(outer[0] * o - inner[0] * i) / area for o, i in zip(outer[1], inner[1])]
+        expected = 0.
+        for piece in pieces(tube):
+            first, last = tube['sections'][piece['first']], tube['sections'][piece['last']]
+            if piece['mode'] == 'ruled':
+                expected += area * (last['s_mm'] - first['s_mm'])
+                continue
+            assert piece['mode'] == 'revolve'
+            world = [o + centroid[0] * u + centroid[1] * v
+                     for o, u, v in zip(first['origin_mm'], first['axis_u'], first['axis_v'])]
+            q = [w - c for w, c in zip(world, piece['center_mm'])]
+            axial = sum(a * b for a, b in zip(q, piece['normal']))
+            expected += area * math.sqrt(sum(x * x for x in q) - axial * axial) * piece['angle_rad']
+        assert len([p for p in pieces(tube) if p['mode'] == 'revolve']) == 2
+        assert tube['volume_mm3'] == pytest.approx(expected, rel=2e-9)
+
+
+def _down_ends(spec):
+    from bikecraft.geometry import solve
+    solved = solve(spec)
+    return solved['tubing']['down_tube']['path']['points'][0], solved['tubing']['down_tube']['path']['points'][-1]
+
+
+def test_straight_shape_change_volume_matches_ruled_simpson_and_side_drawing():
+    """A straight run of mixed presets: the ruled loft between station polygons
+    is the solid, so Simpson on the point-wise mean polygon is exact."""
+    from bikecraft.drawing import draw_frame
+    from bikecraft.geometry import solve
+    from bikecraft.models import FrameSpec
+    from bikecraft.section_loft import plan_body, sampled_volume
+    def cs(at, kind, w, h, wall, r=0):
+        return dict(at=at, kind=kind, width_mm=w, height_mm=h, wall_mm=wall, corner_radius_mm=r)
+    custom = {'source': 'witness', 'roll_deg': 15, 'centreline_stations': [
+        cs(0, 'round', 38, 38, 1.2), cs(.3, 'rectangular', 36, 36, 1, 6), cs(.5, 'oval', 44, 30, .9),
+        cs(.75, 'aero', 30, 48, 1), cs(1, 'round', 34, 34, 1.4)]}
+    spec = FrameSpec(tube_overrides={'down_tube': custom})
+    solved = solve(spec)
+    tube = solved['tubing']['down_tube']
+    body = plan_body('down_tube', tube, {'min': [0, 0, 0], 'max': [1, 1, 1]})
+    assert {piece['mode'] for piece in body['pieces']} == {'ruled'}
+    assert all(piece.get('linear') for piece in body['pieces'])
+    assert sampled_volume(body) == pytest.approx(tube['volume_mm3'], rel=1e-12)
+    # The side view projects the same outline planes.
+    svg = draw_frame(spec, 'side', geometry=solved)
+    group = svg.split('<g data-tube="down_tube">', 1)[1].split('</g>', 1)[0]
+    pairs = __import__('re').findall(r'(-?[\d.]+),(-?[\d.]+)', group.split('d="', 1)[1].split('"', 1)[0])
+    xs, ys = [float(x) for x, _ in pairs], [float(y) for _, y in pairs]
+    from bikecraft._reference_geometry import ground_scene
+    keys = ('wheels', 'front_end', 'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo')
+    grounded = ground_scene(solved, dict.fromkeys(keys), pitch=None)[0]['tubing']['down_tube']
+    projected = [(o[0] + u * a[0] + v * b[0], -(o[2] + u * a[2] + v * b[2]))
+                 for plane in grounded['sections'] for o, a, b in [(plane['origin_mm'], plane['axis_u'], plane['axis_v'])]
+                 for u, v in plane['section']['outer']]
+    assert min(xs) == pytest.approx(min(p[0] for p in projected), abs=.001)
+    assert max(xs) == pytest.approx(max(p[0] for p in projected), abs=.001)
+    assert min(ys) == pytest.approx(min(p[1] for p in projected), abs=.001)
+    assert max(ys) == pytest.approx(max(p[1] for p in projected), abs=.001)
