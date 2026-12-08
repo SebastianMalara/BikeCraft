@@ -143,6 +143,12 @@ The Python 3.12 full run, final browser-first rerun, final Online and Self-hoste
 - The exact full CAD driver collected 3,035 cases with FreeCAD, SolidCraft and OCP. It passed 3,025 cases and hit one stale assertion that expected a removed phrase in the direct STEP help. Smoke-only commit `7e5e9ad3` checks the current notice's direct OCP route and its dependency. The nine-test STEP module passed the replay. The combined result is 3,026 passes and nine skips. The exact macOS wheel supplied both skipped package-context witnesses, giving 3,028 passes and seven optional skips.
 - The complete pinned Python 3.11 collection passed 2,669 tests with 366 skips. Python 3.12 with Rust integration passed 2,826 tests with 209 skips. Both used the `d5d484f4` bundle and the corrected STEP test, with zero failures. The full CAD run supplied the separate opt-in CAD coverage.
 
+## Approved candidate artifacts on `af4e6d53`
+
+- The Online build `eae58e6214853b78117d` reports 1.5.0 at the approved candidate commit. The no-deploy command passed 41 checks with one conditional skip, all four browser proofs, 474 host parity answers and the Wrangler dry run. The parity run loaded the renamed vertical CSV and mapping preset and exercised both the successful import and invalid input cases. The full Studio UX smoke passed on each edition with the approved paths.
+- All 130 fingerprinted Online Studio files and all 154 installed macOS Studio assets are byte-identical to their `d5d484f4` counterparts. The final Online bundle still contains 22,488,525 bytes excluding its manifest. The same-origin cache run repeated the transfer and stale fingerprint results. The final seven paired cold loads measured 287.2 ms for 1.4.0 and 386.9 ms for 1.5.0 to first drawing.
+- The final Self-hosted no-publish rebuild passed on macOS arm64, Docker arm64 and Docker amd64. The three archives were 86,079,543, 84,828,605 and 90,519,984 bytes respectively. All 11 checksums passed. The two Linux images repeated the authenticated single-user, CLI, MCP, restart and restore checks. The final archives and images passed all six fresh or 1.4.0-migrated multi-user scenarios with two accounts each.
+
 ## Acceptance witnesses by issue
 
 | Issue | Both Studio editions | Additional evidence |
