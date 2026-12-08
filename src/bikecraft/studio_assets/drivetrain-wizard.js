@@ -314,11 +314,17 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     }
   }
 
+  function bindStepHeading(stage) {
+    const current = step + 1;
+    const total = steps().length;
+    const title = stage === "review" ? "wizard.review" : "driveWizard." + stage;
+    bindMessage(heading, "driveWizard.step", () => ({current, total, title:text(title)}));
+  }
+
   function render(focus = true) {
     const stage = steps()[step];
     fields.replaceChildren();
-    bindMessage(heading, "driveWizard.step", () =>
-      ({current:step + 1, total:steps().length, title:text(stage === "review" ? "wizard.review" : "driveWizard." + stage)}));
+    bindStepHeading(stage);
     say(null);
     showError();
     if (stage === "type") {
@@ -328,8 +334,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       input.addEventListener("change", () => {
         draft.type = input.value;
         if (!draft.configs.has(draft.type)) draft.configs.set(draft.type, initialConfig(draft.source));
-        bindMessage(heading, heading.dataset.l10n, () =>
-          ({current:1, total:steps().length, title:text("driveWizard.type")}));
+        bindStepHeading(stage);
       });
     }
     if (stage === "front") {

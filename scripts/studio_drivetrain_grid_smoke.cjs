@@ -157,6 +157,13 @@ async function catalogWitness(page) {
   assert.ok(await apply.isDisabled());
   await shot('incompatible-derailleur');
   await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('it');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  assert.equal(await page.locator('html').getAttribute('lang'), 'it');
+  await setStudioLanguage(page, 'en');
   assert.ok(!(await page.evaluate(() => window.__grid.document)).drivetrain);
 
   await page.locator('#attach-drivetrain').press('Enter');

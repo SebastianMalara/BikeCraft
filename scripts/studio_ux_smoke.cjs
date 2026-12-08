@@ -12378,6 +12378,7 @@ async function run() {
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-connectivity-only') ? exerciseTandemConnectivity
       : process.argv.includes('--tandem-only') ? exerciseTandem
+      : process.argv.includes('--drive-english-only') ? exerciseDriveEnglish
       : process.argv.includes('--power-unit-only') ? exercisePowerUnit
       : process.argv.includes('--power-unit-document-only') ? exercisePowerUnitStudyDocument
       : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument
