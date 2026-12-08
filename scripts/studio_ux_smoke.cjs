@@ -322,10 +322,12 @@ async function exercisePanelBounds(page, label) {
     await closeOpenPanels(page);
     await page.locator(`#${id} > summary`).click();
     await page.waitForFunction((panel) => document.getElementById(panel).open, id);
-    const m = await page.evaluate((panelId) => {
+    const m = await page.evaluate(async (panelId) => {
       const panel = document.getElementById(panelId);
       const content = panel.querySelector(':scope > .section-content');
       content.scrollTop = content.scrollHeight;
+      // Wait for the palette ResizeObserver to place the expanded panel before measuring it.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const box = panel.getBoundingClientRect();
       const contentBox = content.getBoundingClientRect();
       const header = panel.querySelector(':scope > summary').getBoundingClientRect();
