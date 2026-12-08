@@ -508,7 +508,7 @@ export function bindStandardDimensions(drawing, toggle, entry, settings, {apply,
     if (gesture || pending || event.button !== 0 || !event.isPrimary || !canEdit()) return;
     // Touch hit adjustment can send a press on a line to a nearby datum.
     const exact = event.pointerType === "touch" && document.elementFromPoint(event.clientX, event.clientY);
-    const id = targetId(exact || event.target) ?? targetId(event.target);
+    const id = targetId(exact || event.target);
     const reading = readings.get(id);
     if (!reading) return;
     event.preventDefault();
