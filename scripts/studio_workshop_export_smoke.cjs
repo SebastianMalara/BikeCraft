@@ -28,7 +28,7 @@ const root = path.resolve(__dirname, '..');
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/');
 const edition = process.env.BIKECRAFT_EDITION === 'online' ? 'online' : 'selfhost';
 const artifacts = process.env.BIKECRAFT_SMOKE_ARTIFACTS || path.join(root, 'build', 'workshop-export');
-const viewports = [{width:1366, height:768}, {width:390, height:844}];
+const viewports = [{width:1366, height:768}, {width:844, height:390}, {width:390, height:844}];
 const REQUIRED = ['WB', 'Stack', 'Reach', 'HA', 'SA'];
 
 function pdfText(file) {

@@ -106,7 +106,7 @@ async function studies(browser){
 (async()=>{const browser=await chromium.launch();try{
   if(process.argv.includes('--studies')){await studies(browser);return;}
   const locales=['it','en','de','es','fr','pt'];let index=0;
-  for(const [width,height,wizard] of [[1740,1020,false],[1366,768,true],[390,844,false]]){
+  for(const [width,height,wizard] of [[1740,1020,false],[1366,768,true],[844,390,false],[390,844,false]]){
     for(const family of ['tandem','longtail']) await exercise(browser,family,width,height,wizard,locales[index++]);
   }
 }finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

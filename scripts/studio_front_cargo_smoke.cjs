@@ -161,7 +161,7 @@ async function checkLanguages(browser) {
   const browser=await chromium.launch();
   try {
     if(process.argv.includes('--languages')){await checkLanguages(browser);return;}
-    for(const size of [[1740,1020,1],[1366,768,1.5],[390,844,4.25]]){
+    for(const size of [[1740,1020,1],[1366,768,1.5],[844,390,3],[390,844,4.25]]){
       if(process.env.BIKECRAFT_CARGO_WIDTH && size[0]!==Number(process.env.BIKECRAFT_CARGO_WIDTH)) continue;
       for(const family of ['long_john','wheel_deck']){
         await exercise(browser,family,size,size[0]===1366);

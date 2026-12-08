@@ -43,7 +43,7 @@ async function setLargeText(page, value) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [width, height] of [[1366, 768], [390, 844]]) for (const locale of ['en-US', 'it-IT', 'de-DE']) {
+    for (const [width, height] of [[1366, 768], [844, 390], [390, 844]]) for (const locale of ['en-US', 'it-IT', 'de-DE']) {
       const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
       const page = await browser.newPage({locale, viewport: {width, height}, deviceScaleFactor});
       const shot = state => artifacts && page.screenshot({path:path.join(artifacts, `labels-${locale}-${width}-${state}.png`)});

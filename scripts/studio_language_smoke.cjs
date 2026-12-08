@@ -285,7 +285,7 @@ async function checkCaptions(page, code) {
     const {context, page, external, errors} = await visit(browser, {locale: 'en-GB'});
     const online = await page.locator('.static-demo-privacy-link').count() > 0;
     const diagnostics = new Map();
-    for (const [width,height] of [[1366,768], [390,844]]) {
+    for (const [width,height] of [[1366,768], [844,390], [390,844]]) {
       await page.setViewportSize({width,height});
       for (const code of ['it', 'en', 'fr', 'es', 'pt', 'de']) {
         await page.locator('#open-preferences').click();

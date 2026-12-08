@@ -8,7 +8,7 @@ const {chromium} = require("playwright");
 const {setStudioLanguage} = require("./studio_smoke_input.cjs");
 const base = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
-const sizes = (process.env.BIKECRAFT_SMOKE_SIZES || "1366x768,390x844").split(",").map(size => size.split("x").map(Number));
+const sizes = (process.env.BIKECRAFT_SMOKE_SIZES || "1366x768,844x390,390x844").split(",").map(size => size.split("x").map(Number));
 
 async function exercise(browser, width, height) {
   const page = await browser.newPage({viewport:{width, height}, deviceScaleFactor:Math.ceil(Math.max(1, 1650/width, 962/height)), bypassCSP:true});

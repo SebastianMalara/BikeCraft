@@ -10,7 +10,7 @@ const {chromium} = require("playwright");
 
 const url = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773/";
 const out = process.env.BIKECRAFT_UX_ARTIFACTS;
-const sizes = [[683, 384], [960, 540], [720, 450], [640, 360], [1366, 768], [390, 844]];
+const sizes = [[683, 384], [960, 540], [720, 450], [640, 360], [1366, 768], [844, 390], [390, 844]];
 
 (async () => {
   if (out) await fs.mkdir(out, {recursive:true});

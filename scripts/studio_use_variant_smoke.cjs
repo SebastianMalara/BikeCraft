@@ -272,7 +272,7 @@ async function main() {
   }
   const browser = await chromium.launch({channel:'chrome'});
   try {
-    for (const [width, height] of [[1366,768], [390,844]]) {
+    for (const [width, height] of [[1366,768], [844,390], [390,844]]) {
       const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:width < 400 ? 5 : 2});
       await observe(page);
       await page.goto(url);

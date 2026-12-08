@@ -96,7 +96,7 @@ async function run() {
   const browser = await chromium.launch({headless:true, ...(process.env.BIKECRAFT_BROWSER_CHANNEL ? {channel:process.env.BIKECRAFT_BROWSER_CHANNEL} : {})});
   const log = [], errors = [];
   try {
-    for (const viewport of [{width:1366,height:768}, {width:390,height:844}, {width:720,height:500}]) {
+    for (const viewport of [{width:1366,height:768}, {width:844,height:390}, {width:390,height:844}, {width:720,height:500}]) {
       const page = await browser.newPage({viewport, locale:'it-IT', acceptDownloads:true});
       page.setDefaultTimeout(120000);
       page.on('pageerror', e => errors.push(e.message));
@@ -160,7 +160,7 @@ async function run() {
       await page.close();
     }
     assert.deepEqual(errors,[]);
-    console.log('OK tandem wizard: four variants save/reopen, shifted stations, invalid recovery and unsupported guards at 1366, 390 and 720 px');
+    console.log('OK tandem wizard: four variants save/reopen, shifted stations, invalid recovery and unsupported guards at 1366, 844, 390 and 720 px');
   } finally {
     await fs.writeFile(path.join(out,'browser-results.json'),JSON.stringify({log,errors},null,2));
     await browser.close();

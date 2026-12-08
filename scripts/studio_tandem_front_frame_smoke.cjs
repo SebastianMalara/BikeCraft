@@ -2,7 +2,7 @@
 // Browser witness for the tandem "Telaio anteriore nominale" disclosure.
 // Needs a running local Studio whose WASM core includes the front_frame graph,
 // Playwright in NODE_PATH and BIKECRAFT_STUDIO_URL (default http://127.0.0.1:8773).
-//   node scripts/studio_tandem_front_frame_smoke.cjs            # 1366 px and 390 px
+//   node scripts/studio_tandem_front_frame_smoke.cjs            # 1366 × 768, 844 × 390 and desktop-class 390 × 844
 //   node scripts/studio_tandem_front_frame_smoke.cjs --zoom200  # real Chrome 200%
 // The DOM-stand-in check is scripts/test_tandem_front_frame_ui.cjs and is NOT browser proof.
 const assert = require('node:assert/strict');
@@ -143,7 +143,7 @@ async function main() {
   }
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [layout, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844]]) {
+    for (const [layout, width, height] of [['desktop', 1366, 768], ['landscape', 844, 390], ['mobile', 390, 844]]) {
       const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}});
       page.on('pageerror', error => errors.push(error.message));
       await observe(page);

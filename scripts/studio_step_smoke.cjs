@@ -125,7 +125,8 @@ async function main() {
   const executablePath = process.env.BIKECRAFT_BROWSER_EXECUTABLE || undefined;
   const browser = await chromium.launch({executablePath});
   try {
-    const viewports = {desktop: {width: 1366, height: 768}, mobile: {width: 390, height: 844},
+    const viewports = {desktop: {width: 1366, height: 768}, landscape: {width: 844, height: 390},
+                       mobile: {width: 390, height: 844},
                        reflow: {width: 720, height: 500}};
     for (const [mode, viewport] of Object.entries(viewports)) {
       const deviceScaleFactor = Math.ceil(Math.max(1650 / viewport.width, 962 / viewport.height));

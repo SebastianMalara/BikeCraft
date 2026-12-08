@@ -171,7 +171,7 @@ if(require.main===module)(async()=>{
   }finally{await context.close();await fs.rm(profile,{recursive:true,force:true});}return;
  }
  const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
- try{for(const [label,width,height] of [['desktop',1366,768],['mobile',390,844],['reflow',720,500]]){
+ try{for(const [label,width,height] of [['desktop',1366,768],['landscape',844,390],['mobile',390,844],['reflow',720,500]]){
   const page=await browser.newPage({locale:'it-IT',viewport:{width,height},acceptDownloads:true});
   try{await exercise(page,label);console.log('PASS longtail wizard '+label);}finally{await page.close();}
  }}finally{await browser.close();}

@@ -238,6 +238,6 @@ async function exercise(browser, width, height) {
   await fs.mkdir(artifacts, {recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser, width, height);
+    for (const [width,height] of [[1366,768],[844,390],[390,844],[1650,962]]) await exercise(browser, width, height);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

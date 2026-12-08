@@ -64,7 +64,7 @@ async function exercise(page) {
 (async () => {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [width, height] of [[1366,768], [720,844], [390,844]]) {
+    for (const [width, height] of [[1366,768], [844,390], [720,844], [390,844]]) {
       const page = await browser.newPage({viewport:{width,height}});
       await exercise(page);
       await page.close();

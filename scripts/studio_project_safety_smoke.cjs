@@ -29,7 +29,7 @@ const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:
 const online = process.env.BIKECRAFT_EDITION === 'online';
 const edition = online ? 'online' : 'selfhost';
 const artifacts = process.env.BIKECRAFT_SMOKE_ARTIFACTS || path.join(root, 'build', 'project-safety');
-const viewports = [{width:1366, height:768}, {width:390, height:844}];
+const viewports = [{width:1366, height:768}, {width:844, height:390}, {width:390, height:844}];
 const BCAD = path.join(root, 'tests', 'fixtures', 'core_contract', 'v1', 'bcad_geometry.bcad');
 const OTHER = path.join(root, 'tests', 'fixtures', 'core_contract', 'v1', 'gravel.json');
 const RECOVERY_KEY = 'bikecraft:studio-recovery:v1';
