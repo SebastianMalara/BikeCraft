@@ -69,6 +69,17 @@ async function exercise(page,label) {
       await page.locator('#'+id).locator('..').locator('.slot-label').press('Enter');
     await page.waitForFunction(id=>document.getElementById(id).classList.contains('palette-front'),id);
   };
+  const saveAfterWheelEdit = async () => {
+    // At 844 × 390 the floating wheel palette can cover the Save button.
+    const wheels = page.locator('#panel-wheels');
+    await wheels.locator(':scope > summary').press('Escape');
+    assert.equal(await wheels.evaluate(panel => panel.open), false);
+    const [download] = await Promise.all([
+      page.waitForEvent('download', {timeout:15000}),
+      page.locator('#save').click({timeout:10000}),
+    ]);
+    return download;
+  };
   const reject=async(id,value,panel)=>{
     await openPanel(panel);
     const before=await read();
@@ -97,7 +108,7 @@ async function exercise(page,label) {
   document=(await read()).document;
   assert.equal(document.geometry.rear_tire_height,42);
   assert.equal(document.geometry.longtail.deck_length_mm,900);
-  const [editedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+  const editedDownload = await saveAfterWheelEdit();
   const editedFile=path.join(artifacts,'longtail-edited-'+label+'.json');await editedDownload.saveAs(editedFile);
   const editedCount=(await read()).sequence;
   await page.locator('#file').setInputFiles(path.resolve(editedFile));
@@ -148,7 +159,7 @@ async function exercise(page,label) {
   const mountedEdit=(await read()).document;
   assert.equal(mountedEdit.wheels.rear.tire_height_mm,42);
   assert.deepEqual(mountedEdit.frame,mounted.frame,'Mounted wheel edit keeps base frame declaration');
-  const [mountedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+  const mountedDownload = await saveAfterWheelEdit();
   const mountedFile=path.join(artifacts,'longtail-mounted-'+label+'.json');await mountedDownload.saveAs(mountedFile);
   const mountedSaved=(await read()).sequence;
   await page.locator('#file').setInputFiles(path.resolve(mountedFile));
