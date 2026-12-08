@@ -4748,9 +4748,10 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   const entry = page.locator('#open-power-unit');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   async function open() {
-    if (await page.locator('#panel-topology').getAttribute('open') === null) await openPanel(page,'panel-topology','Enter');
-    const group = page.getByText('Motore e gearbox',{exact:true});
-    if (!await entry.isVisible()) await group.press('Enter');
+    if (!await page.locator('#panel-topology[open].palette-front').count()) await openPanel(page,'panel-topology','Enter');
+    await expand(page, '#frame-topology-advanced');
+    await expand(page, 'details:has(> #open-power-unit)');
+    await page.locator('#open-power-unit:visible:enabled').waitFor();
     await entry.press('Enter');
     await dialog.locator('#power-unit-plot').waitFor();
   }
