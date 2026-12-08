@@ -15,7 +15,7 @@ const pageErrors = [];
 const width = Number(process.env.BIKECRAFT_TEST_WIDTH || 0);
 
 async function newPage(browser, viewport) {
-  if (width) viewport = {width, height:width === 390 ? 844 : 768};
+  if (width) viewport = {width, height:width === 844 ? 390 : width === 390 ? 844 : 768};
   const deviceScaleFactor = Math.max(1650 / viewport.width, 962 / viewport.height) + 0.01;
   const page = await browser.newPage({locale: 'it-IT', viewport, deviceScaleFactor});
   page.on('pageerror', (error) => pageErrors.push(error.message));
