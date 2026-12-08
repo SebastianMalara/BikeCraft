@@ -47,6 +47,11 @@ async function members(dialog) {
 }
 
 async function wizard(page, variant) {
+  const topology = page.locator('#panel-topology[open]');
+  if (await topology.count()) {
+    await topology.locator('> summary').press('Escape');
+    await topology.waitFor({state:'hidden'});
+  }
   await page.locator('#open-bike-wizard').click();
   await page.locator('#bike-wizard-use').waitFor({state:'visible'});
   await page.locator('input[name="bike-use"][value="long_john"]').check();
