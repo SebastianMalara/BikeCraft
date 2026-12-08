@@ -1050,6 +1050,7 @@ export const spanish = {
   "drawing.centerlines": "Ejes de los tubos",
   "drawing.standardDimensions": "Cotas estándar",
   "drawing.settings": "Ajustes del dibujo",
+  "drawing.details": "Medidas y resultados",
   "drawing.settings.fit": "Posición",
   "drawing.settings.frame": "Cuadro",
   "drawing.settings.frontEnd": "Tren delantero",

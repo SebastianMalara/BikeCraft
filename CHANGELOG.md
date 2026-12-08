@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Studio fills the viewport in both editions. The Measurements and results bar starts collapsed and opens upward without scrolling the page.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.

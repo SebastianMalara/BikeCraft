@@ -1105,12 +1105,27 @@ new ResizeObserver(() => {
   drawingStage.style.setProperty("--gesture-space", (gestureNote.offsetHeight + 6) + "px");
 }).observe(gestureNote);
 const drawingToolButtons = $(".drawing-tool-buttons");
-drawingToolButtons.addEventListener("toggle", event => {
-  const tool = event.target;
-  if (tool.parentElement === drawingToolButtons && tool.open && matchMedia("(max-width: 760px)").matches) {
-    tool.querySelector(".drawing-tool-content").scrollIntoView({block: "nearest"});
-  }
-}, true);
+const detailsToggle = $("#drawing-details-toggle");
+const drawingDetails = $("#drawing-details-content");
+function setDrawingDetails(open) {
+  if (!open && drawingDetails.contains(document.activeElement)) detailsToggle.focus();
+  detailsToggle.setAttribute("aria-expanded", String(open));
+  drawingDetails.hidden = !open;
+}
+detailsToggle.addEventListener("click", () => setDrawingDetails(drawingDetails.hidden));
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey ||
+      event.ctrlKey || event.metaKey || event.code !== "KeyD" || $("dialog:modal") ||
+      event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  setDrawingDetails(drawingDetails.hidden);
+  detailsToggle.focus({preventScroll:true});
+});
+$("#review-build").addEventListener("click", event => {
+  event.preventDefault();
+  setDrawingDetails(true);
+  $("#downloads").focus();
+});
 drawingToolButtons.addEventListener("keydown", event => {
   const tool = event.target.closest(".drawing-tool-buttons > details[open]");
   if (event.key !== "Escape" || !tool || event.defaultPrevented) return;

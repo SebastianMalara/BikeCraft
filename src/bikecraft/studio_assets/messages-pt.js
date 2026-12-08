@@ -1050,6 +1050,7 @@ export const portuguese = {
   "drawing.centerlines": "Eixos dos tubos",
   "drawing.standardDimensions": "Cotas padrão",
   "drawing.settings": "Definições do desenho",
+  "drawing.details": "Cotas e resultados",
   "drawing.settings.fit": "Posição",
   "drawing.settings.frame": "Quadro",
   "drawing.settings.frontEnd": "Frente da bicicleta",

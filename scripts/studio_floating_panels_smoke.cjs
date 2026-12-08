@@ -88,10 +88,10 @@ async function desktop(page, width, height) {
     await drag(page,middle(await handle(a,edge).boundingBox()),dx,dy);
     const box = await a.boundingBox();
     assert.ok(box.x >= 8 && box.x+box.width <= width-7 && box.y >= 8 && box.y+box.height <= height-7);
-    near(box.x,home.x + Math.min(0,dx));
-    near(box.y,home.y + Math.min(0,dy));
-    near(box.width,home.width + Math.abs(dx));
-    near(box.height,home.height + Math.abs(dy));
+    near(box.x, Math.max(8, home.x + Math.min(0, dx)));
+    near(box.y, Math.max(8, home.y + Math.min(0, dy)));
+    near(box.width, Math.min(home.width + Math.abs(dx), dx < 0 ? home.x + home.width - 8 : width - home.x - 8));
+    near(box.height, Math.min(home.height + Math.abs(dy), dy < 0 ? home.y + home.height - 8 : height - home.y - 8));
     await unchanged();
     await shot(page,prefix+'-ridimensionata-'+edge);
   }
@@ -100,7 +100,7 @@ async function desktop(page, width, height) {
   await page.keyboard.press('Tab');
   assert.equal(await pin(a).evaluate(el => el === document.activeElement),true);
   await handle(a,'se').press('Shift+ArrowDown');
-  near((await a.boundingBox()).height,home.height+64);
+  near((await a.boundingBox()).height,Math.min(home.height+64, height-home.y-8));
   await handle(a,'se').press('ArrowLeft');
   near((await a.boundingBox()).width,home.width-16);
   await drag(page,middle(await handle(a,'e').boundingBox()), 680 - (await a.boundingBox()).width,0);
@@ -198,7 +198,7 @@ async function desktop(page, width, height) {
 }
 async function mobile(page) {
   const initial = await drawing(page);
-  near(initial.svg.height,0.35*844);
+  assert.ok(initial.svg.height > 200 && initial.rect.y + initial.rect.height < 844);
   for (const id of ['drivetrain','headset']) {
     const p = panel(page,id);
     await open(p);
@@ -234,7 +234,7 @@ async function touch(browser) {
   try {
     await observe(page.context());
     await load(page);
-    const p = panel(page,'drivetrain');
+    const p = panel(page,'stem');
     await open(p);
     const before = await p.boundingBox();
     const {x,y} = middle(await handle(p,'se').boundingBox());

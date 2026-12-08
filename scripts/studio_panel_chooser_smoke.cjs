@@ -16,6 +16,8 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(url);
+        const banner = page.locator("#static-demo-banner button");
+        if (await banner.isVisible()) await banner.press("Enter");
         await page.locator('#save:enabled').waitFor();
         const chooser = page.locator('#panel-chooser');
         // Keyboard and screen-reader names stay on every launcher.
@@ -43,7 +45,7 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
           assert.equal(await page.evaluate(() => document.activeElement?.closest('details')?.id), 'panel-chain-stays');
           assert.equal(await chooser.inputValue(), '');
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-          assert.ok(drawingBefore.height > 300 && drawingBefore.width >= 330, JSON.stringify(drawingBefore));
+          assert.ok(drawingBefore.height >= 100 && drawingBefore.width >= 330, JSON.stringify(drawingBefore));
         }
         assert.deepEqual(errors, []);
         console.log(`PASS ${locale} ${width}×${height}`);

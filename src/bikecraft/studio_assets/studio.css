@@ -2500,3 +2500,195 @@ button.inline-link:disabled { color: var(--muted); text-decoration: none; cursor
 /* Each cable line's routing is chosen in its row (#122). */
 select.cable-routing-choice { width: auto; max-width: 100%; padding: 4px 6px; }
 #cable-routing-help { color: var(--muted); font-size: 12.5px; margin: 4px 0 8px; }
+
+/* The Studio chrome and drawing share the viewport. Only panel content scrolls. */
+html:has(> #studio), #studio {
+  overflow: clip;
+  overscroll-behavior: none;
+}
+#studio {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--surface);
+}
+#studio > .topbar { padding-inline: 8px; }
+#studio > main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+#studio .project { padding-inline: 8px; }
+#studio .workspace {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+}
+#studio .workspace > :is(.inspector, .board), #studio #downloads {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+#studio .board {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  min-width: 0;
+}
+#studio .drawing-stage { flex: 1 1 0; min-height: 0; }
+#studio .drawing-stage > #drawing {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+  inset: var(--gesture-space, 24px) 0 0;
+  height: auto;
+}
+#studio #drawing:focus-visible { outline-offset: -2px; }
+.drawing-details {
+  display: flex;
+  flex-direction: column-reverse;
+  reading-flow: normal;
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+#drawing-details-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding-inline: 12px;
+}
+#drawing-details-toggle:focus-visible, #drawing-details-content:focus-visible { outline-offset: -2px; }
+.drawing-details-arrow {
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+[aria-expanded="true"] > .drawing-details-arrow { transform: translateY(-2px) rotate(135deg); }
+#drawing-details-content {
+  max-height: 32dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 760px), (pointer: coarse) and (max-height: 600px) {
+  #drawing-details-toggle { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  #studio .board .drawing-tool-content { top: auto; bottom: 100%; }
+}
+#studio #geometry-recovery:not([hidden]) {
+  position: relative;
+  z-index: 85;
+  margin: 0;
+  max-height: 26dvh;
+  overflow: auto;
+}
+
+@media (max-width: 760px), (max-width: 1199px) and (max-height: 600px) {
+  #studio > .topbar { padding-block: 4px; }
+  #studio .project {
+    display: grid;
+    grid-template: "heading feedback guide" auto "actions actions guide" auto / auto minmax(0, 1fr) auto;
+    gap: 2px 6px;
+    margin-bottom: 0;
+  }
+  #studio .project-heading { grid-area: heading; }
+  #studio .project > .project-feedback { grid-area: feedback; }
+  #studio .project > .actions {
+    grid-area: actions;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: 2px;
+  }
+  #studio .project > .actions > button { flex: none; white-space: nowrap; padding-inline: 6px; }
+  #studio #project-guide { grid-area: guide; }
+  #studio .workspace > .inspector { gap: 2px 6px; padding-block: 2px; }
+  #studio .launcher-grid { display: flex; flex-wrap: nowrap; gap: 4px; }
+  #studio .launcher-group { min-width: 0; }
+  #studio .launcher-group-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #studio .board-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) auto minmax(0, 1fr);
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  #studio .board-header :is(.tabs, .board-actions) {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: 2px;
+  }
+  #studio .board-header :is(.tabs, .board-actions) > button { flex: none; white-space: nowrap; }
+  #studio .board-header .drawing-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #studio #view-more {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--surface);
+  }
+  #studio .drawing-tool-content { max-height: 40dvh; }
+}
+@media (max-width: 1199px) and (max-height: 600px) {
+  #studio .drawing-details { position: relative; }
+  #studio #drawing-details-content {
+    position: absolute;
+    inset: auto 0 100%;
+    z-index: 10;
+    max-height: min(29dvh, 105px);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}
+@media (min-width: 761px) and (max-width: 1199px) and (max-height: 600px) {
+  #studio .inspector > .actions, #studio .inspector > .actions > .actions {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  #studio .inspector > .actions { width: 100%; justify-content: flex-start; }
+  #studio .inspector > .actions > .panel-chooser { flex: 1 1 9rem; }
+  #studio .inspector-section[open][data-sheet-collapsed] > .panel-tools {
+    flex-wrap: nowrap;
+    padding: 3px 8px;
+  }
+  #studio .inspector-section[data-sheet-collapsed] .panel-switcher { min-width: 0; flex: 1; }
+  #studio .inspector-section[data-sheet-collapsed] .palette-peek { flex-shrink: 0; }
+}
+#studio .static-demo-banner {
+  flex: none;
+  margin: 0;
+  border-radius: 0;
+  max-height: min(27dvh, 170px);
+  overflow: auto;
+}
+
+@media (max-width: 540px) {
+  #studio .project {
+    grid-template: "heading guide" auto "feedback guide" auto "actions actions" auto / minmax(0, 1fr) 44px;
+  }
+  #studio .launcher-grid { display: grid; }
+}

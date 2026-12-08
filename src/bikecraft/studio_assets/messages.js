@@ -1040,6 +1040,7 @@ export const messages = {
   "drawing.centerlines": {"it": "Mezzerie dei tubi", "en": "Tube centerlines"},
   "drawing.standardDimensions": {"it": "Quote standard", "en": "Standard dimensions"},
   "drawing.settings": {"it": "Impostazioni disegno", "en": "Drawing settings"},
+  "drawing.details": {"it": "Quote e risultati", "en": "Measurements and results"},
   "drawing.settings.fit": {"it": "Posizione", "en": "Fit"},
   "drawing.settings.frame": {"it": "Telaio", "en": "Frame"},
   "drawing.settings.frontEnd": {"it": "Avantreno", "en": "Front end"},

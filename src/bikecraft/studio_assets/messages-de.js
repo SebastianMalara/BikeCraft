@@ -1050,6 +1050,7 @@ export const german = {
   "drawing.centerlines": "Rohrmittellinien",
   "drawing.standardDimensions": "Standardmaße",
   "drawing.settings": "Zeichnungseinstellungen",
+  "drawing.details": "Maße und Ergebnisse",
   "drawing.settings.fit": "Sitzposition",
   "drawing.settings.frame": "Rahmen",
   "drawing.settings.frontEnd": "Vorderbau",

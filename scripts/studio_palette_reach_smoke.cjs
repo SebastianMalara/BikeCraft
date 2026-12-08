@@ -23,6 +23,8 @@ const sizes = [[683, 384], [960, 540], [720, 450], [640, 360], [1366, 768], [390
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.goto(url);
+      const banner = page.locator("#static-demo-banner button");
+      if (await banner.isVisible()) await banner.press("Enter");
       await page.locator("#save:enabled").waitFor();
       const ids = await page.evaluate(() => [...document.querySelectorAll(".inspector-section")].map(panel => panel.id));
       assert.ok(ids.length >= 18, "every palette is listed");

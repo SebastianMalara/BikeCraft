@@ -1050,6 +1050,7 @@ export const french = {
   "drawing.centerlines": "Axes des tubes",
   "drawing.standardDimensions": "Cotes standard",
   "drawing.settings": "Paramètres du dessin",
+  "drawing.details": "Cotes et résultats",
   "drawing.settings.fit": "Position",
   "drawing.settings.frame": "Cadre",
   "drawing.settings.frontEnd": "Train avant",

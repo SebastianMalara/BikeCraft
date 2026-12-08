@@ -1761,3 +1761,13 @@ and front-cargo variants use their family-specific member and joint layouts.
 
 Run `scripts/studio_step_through_smoke.cjs` on both editions with
 `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_EDITION` and `BIKECRAFT_UX_ARTIFACTS`.
+
+### Full-window drawing and dimension layout
+
+Studio uses the browser viewport and scrolls inside open panels. The
+**Measurements and results** bar starts collapsed every time Studio loads.
+Click or tap the bar, press Enter or Space on it, or use Alt+Shift+D to
+toggle it. On short viewports, the contents open over the lower drawing to keep its scale.
+Build status and recovery remain by the project controls, and
+**Review results** opens the bar and focuses the 3D results. Mobile portrait
+still requires rotation to landscape.

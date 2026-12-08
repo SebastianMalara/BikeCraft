@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./direct-edit.css">
   <script src="/studio.js" type="module"></script>
 </head>
-<body>
+<body id="studio">
   <dialog id="studio-rotate-device" aria-labelledby="studio-rotate-title" aria-describedby="studio-rotate-help">
     <h1 id="studio-rotate-title" tabindex="-1" autofocus data-l10n="orientation.title">Ruota il dispositivo</h1>
     <p id="studio-rotate-help" data-l10n="orientation.help">Usa BikeCraft Studio in orizzontale.</p>
@@ -722,69 +722,78 @@
           </p>
           <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
         </div>
-        <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
-          <label><input type="checkbox" id="plane-stays-per-side"> <span data-l10n="rear.perSide">Foderi diversi per lato</span></label>
-          <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
-          <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
-          <div id="chain-plane-readings"></div>
-        </section>
-        <div class="board-caption">
-          <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+        <div class="drawing-details">
+          <button id="drawing-details-toggle" type="button" aria-expanded="false" aria-controls="drawing-details-content"
+              aria-keyshortcuts="Alt+Shift+D">
+            <span data-l10n="drawing.details">Quote e risultati</span>
+            <span class="drawing-details-arrow" aria-hidden="true"></span>
+          </button>
+          <div id="drawing-details-content" role="region" aria-labelledby="drawing-details-toggle" tabindex="0" hidden>
+            <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
+              <label><input type="checkbox" id="plane-stays-per-side"> <span data-l10n="rear.perSide">Foderi diversi per lato</span></label>
+              <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
+              <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
+              <div id="chain-plane-readings"></div>
+            </section>
+            <div class="board-caption">
+              <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+            </div>
+            <dl class="metrics">
+              <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
+              <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
+              <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
+              <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
+              <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
+              <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
+            </dl>
+            <details id="ground-metrics" class="board-metrics-detail">
+              <summary data-l10n="metrics.ground">Quote a terra</summary>
+              <dl class="metrics">
+                <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
+                <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
+                <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
+                <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
+                <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
+              </dl>
+              <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
+              <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+            </details>
+            <details class="board-metrics-detail">
+              <summary data-l10n="drawing.standardDimensions">Quote standard</summary>
+              <p id="standard-geometry-reference" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</p>
+              <p data-l10n="drawing.standardDimensions.units">Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.</p>
+              <dl id="standard-geometry-metrics" class="metrics"></dl>
+            </details>
+            <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
+              <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>
+              <p id="build-revision"></p>
+              <p id="build-artifact-state"></p>
+              <p id="build-update-source" hidden></p>
+              <p id="build-update-summary" hidden></p>
+              <div class="actions">
+                <button id="open-cad-preview" type="button" hidden data-l10n="cadPreview.open">Esplora il modello 3D</button>
+                <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
+                <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
+                <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
+                <a id="build-manifest" class="button-link" hidden data-l10n="build.report.manifest">Manifest</a>
+                <a id="build-mass-report" class="button-link" hidden data-l10n="build.report.mass">Rapporto masse</a>
+                <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
+                <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
+              </div>
+              <details id="build-source-artifacts" class="advanced-controls" hidden>
+                <summary data-l10n="build.source.files">File della revisione di origine</summary>
+                <div class="actions">
+                  <a id="build-source-native" class="button-link" hidden data-l10n="build.source.native">SolidCraft di origine</a>
+                  <a id="build-source-step" class="button-link" hidden data-l10n="build.source.step">STEP di origine</a>
+                  <a id="build-source-manifest" class="button-link" hidden data-l10n="build.source.manifest">Manifest di origine</a>
+                </div>
+              </details>
+              <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
+            </section>
+          </div>
         </div>
-        <dl class="metrics">
-          <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
-          <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
-          <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
-          <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
-          <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
-          <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
-        </dl>
-        <details id="ground-metrics" class="board-metrics-detail">
-          <summary data-l10n="metrics.ground">Quote a terra</summary>
-          <dl class="metrics">
-            <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
-            <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
-            <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
-            <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
-            <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
-          </dl>
-          <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
-          <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
-        </details>
-        <details class="board-metrics-detail">
-          <summary data-l10n="drawing.standardDimensions">Quote standard</summary>
-          <p id="standard-geometry-reference" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</p>
-          <p data-l10n="drawing.standardDimensions.units">Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.</p>
-          <dl id="standard-geometry-metrics" class="metrics"></dl>
-        </details>
       </section>
     </div>
-    <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
-      <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>
-      <p id="build-revision"></p>
-      <p id="build-artifact-state"></p>
-      <p id="build-update-source" hidden></p>
-      <p id="build-update-summary" hidden></p>
-      <div class="actions">
-        <button id="open-cad-preview" type="button" hidden data-l10n="cadPreview.open">Esplora il modello 3D</button>
-        <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
-        <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
-        <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
-        <a id="build-manifest" class="button-link" hidden data-l10n="build.report.manifest">Manifest</a>
-        <a id="build-mass-report" class="button-link" hidden data-l10n="build.report.mass">Rapporto masse</a>
-        <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
-        <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
-      </div>
-      <details id="build-source-artifacts" class="advanced-controls" hidden>
-        <summary data-l10n="build.source.files">File della revisione di origine</summary>
-        <div class="actions">
-          <a id="build-source-native" class="button-link" hidden data-l10n="build.source.native">SolidCraft di origine</a>
-          <a id="build-source-step" class="button-link" hidden data-l10n="build.source.step">STEP di origine</a>
-          <a id="build-source-manifest" class="button-link" hidden data-l10n="build.source.manifest">Manifest di origine</a>
-        </div>
-      </details>
-      <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
-    </section>
   </main>
   <form id="step-through-layout" hidden>
     <fieldset>
