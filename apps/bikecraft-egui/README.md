@@ -130,6 +130,23 @@ Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|li
 `BIKECRAFT_PANEL=<command id>`, `BIKECRAFT_SCALE=1.25`, `BIKECRAFT_SIZE=1366x768`,
 `BIKECRAFT_DIR=<default folder for dialogs>`; in the browser `?theme=dark&lang=en`.
 
+## Measurements (U1, 2026-12-09, Apple Silicon)
+
+| What | Value |
+| --- | --- |
+| Clean release build of `BikeCraft.app` (fresh target, `build-app.sh`) | 2 min 25 s (U0: 1 min 41 s for the binary) |
+| `BikeCraft.app` | 23.7 MB (stripped arm64 binary, 123 KB icon) |
+| wasm, U0 (no wasm-opt) | 15.39 MB raw, 4.81 MB gzip, 3.37 MB brotli |
+| wasm, U1 before (no wasm-opt, full DejaVu) | 17.52 MB, 5.36 MB gzip, 3.75 MB brotli |
+| wasm, U1 with `wasm-opt -Oz` | 14.53 MB, 4.99 MB gzip, 3.62 MB brotli |
+| wasm, U1 with `wasm-opt -Oz` and the DejaVu subset | 14.02 MB, 4.74 MB gzip, 3.42 MB brotli |
+| First frame of Start, local server | 176 ms (init 83 ms) before and after |
+| First frame of Start, 20 Mbit/s and 40 ms simulated | 1 804 ms before, 1 687 ms after (U0: init done at 1 553 ms; U0 had no first-frame mark) |
+
+Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
+runs, brotli served by a local static server. U1 grows by the six message tables
+(about 0.5 MB gzip); wasm-opt and the font subset take back more than that.
+
 ## Ergonomic checks (`app/tests/ergonomics.rs`)
 
 - Eight window sizes (1024 × 768 to 2560 × 1440) × UI scale 100/125/150 % × the three
