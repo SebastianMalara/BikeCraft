@@ -128,8 +128,22 @@ pub struct Drawing {
     pub convert_micros: u128,
 }
 
+/// One catalogue tube, for the top- and down-tube pickers.
+#[derive(Clone, Debug)]
+pub struct CatalogTube {
+    pub code: String,
+    pub family: String,
+    pub od: f64,
+    pub supplier: String,
+}
+
+/// Studio's `referenceFields`: the readings the frame/ground reference switches.
+pub const REFERENCE_FIELDS: &[&str] =
+    &["reach", "stack", "head_angle", "seat_angle", "bb_drop", "effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal"];
+
 pub struct Engine {
     resources: Resources,
+    tubes: Vec<CatalogTube>,
     options: usvg::Options<'static>,
 }
 
@@ -137,11 +151,34 @@ impl Engine {
     pub fn new() -> Result<Self, String> {
         let catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
         let resources = Resources::from_catalog(&catalog).map_err(|e| e.to_string())?;
+        let supplier = |id: &Value| -> String {
+            catalog["sources"]
+                .as_array()
+                .and_then(|s| s.iter().find(|x| x["id"] == *id))
+                .and_then(|x| x["tube_supplier"].as_str())
+                .unwrap_or("")
+                .to_string()
+        };
+        let tubes = catalog["tubes"]
+            .as_array()
+            .map(|t| {
+                t.iter()
+                    .filter_map(|x| {
+                        Some(CatalogTube {
+                            code: x["code"].as_str()?.to_string(),
+                            family: x["family"].as_str().unwrap_or("").to_string(),
+                            od: x["od"].as_f64().unwrap_or(0.0),
+                            supplier: supplier(&x["source_id"]),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut db = usvg::fontdb::Database::new();
         db.load_font_data(FONT.to_vec());
         db.set_sans_serif_family("DejaVu Sans");
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
-        Ok(Self { resources, options })
+        Ok(Self { resources, tubes, options })
     }
 
     pub fn sample_document() -> Value {
@@ -251,41 +288,118 @@ impl Engine {
     /// The value a reading or field shows: the posed (ground) reading when the
     /// solver has one, as Studio's default "Ground" reference, else the frame value.
     pub fn shown_value(drawing: &Drawing, key: &str) -> Option<f64> {
-        drawing.scene["ground_controls"][key].as_f64().or_else(|| drawing.geometry[key].as_f64())
+        Self::field_value(drawing, key, false)
     }
 
-    /// Set geometry values as Studio's geometry panel does (`project.geometry`):
-    /// a posed reading becomes a ground target solved through the frame's drivers;
-    /// an active control is passed as a solver value; anything else is a change.
+    /// A geometry field as Studio's panel shows it (`geometryBasis`,
+    /// `geometryReading`): with `frame` set, the [`REFERENCE_FIELDS`] read on the
+    /// frame axes; other posed readings stay on the ground; the rest are the
+    /// solver's controls or the solved geometry.
+    pub fn field_value(drawing: &Drawing, key: &str, frame: bool) -> Option<f64> {
+        let s = &drawing.scene;
+        let ground = s["ground_controls"][key].as_f64().filter(|v| v.is_finite());
+        if ground.is_some() && !(frame && REFERENCE_FIELDS.contains(&key)) {
+            return ground;
+        }
+        s["controls"][key]
+            .as_f64()
+            .or_else(|| s["effective_geometry"][key].as_f64())
+            .or_else(|| drawing.geometry[key].as_f64())
+            .filter(|v| v.is_finite())
+    }
+
+    /// Set geometry values as Studio's geometry panel does (`project.geometry`),
+    /// in the ground basis (see [`Engine::set_fields`]).
     pub fn set_values(&self, document: &Value, scene: &Value, changes: &[(&str, f64)]) -> Result<Value, String> {
+        let changes: Vec<(&str, Value)> = changes.iter().map(|(k, v)| (*k, json!(v))).collect();
+        self.set_fields(document, scene, &changes, false)
+    }
+
+    /// Set geometry fields as Studio's `previewPayload` does. A number with a
+    /// posed reading becomes a ground target solved through the frame's drivers
+    /// (unless `frame` is set and it is a [`REFERENCE_FIELDS`] key); an active
+    /// control is passed as a solver value; anything else (numbers, codes,
+    /// objects such as a topology or a sleeve, `null` to remove) is a change.
+    pub fn set_fields(&self, document: &Value, scene: &Value, changes: &[(&str, Value)], frame: bool) -> Result<Value, String> {
         let current = geometry(document);
         let active = active_controls(scene);
         let mut values = active_values(scene);
         let mut edits = serde_json::Map::new();
         let mut targets = serde_json::Map::new();
-        for &(key, value) in changes {
-            if !value.is_finite() {
+        for (key, value) in changes {
+            let key = *key;
+            let Some(number) = value.as_f64() else {
+                edits.insert(key.to_owned(), value.clone());
+                continue;
+            };
+            if !number.is_finite() {
                 return Err(format!("{key}: not a number"));
             }
-            if scene["ground_controls"][key].is_number() {
-                targets.insert(key.to_owned(), json!(value));
+            let posed = scene["ground_controls"][key].is_number() && !(frame && REFERENCE_FIELDS.contains(&key));
+            if posed {
+                targets.insert(key.to_owned(), json!(number));
                 if !active.contains(&key) {
                     edits.insert(key.to_owned(), current[key].clone());
                 }
             } else if active.contains(&key) {
-                values[key] = json!(value);
+                values[key] = json!(number);
             } else {
-                edits.insert(key.to_owned(), json!(value));
+                edits.insert(key.to_owned(), json!(number));
             }
         }
-        let mut payload = json!({"changes": edits, "mode": scene["constraints"]["mode"], "values": values});
+        let mut payload = json!({"changes": edits});
+        if scene["constraints"]["frame_locked"] != true {
+            payload["mode"] = scene["constraints"]["mode"].clone();
+            payload["values"] = values;
+        }
         let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
         if !targets.is_empty() || locked {
             payload["ground_targets"] = Value::Object(targets);
         }
         let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| e.message.clone())?;
-        let solved = bikecraft_presentation::preview(&next, "side", &self.resources).map_err(|e| e.message.clone())?;
+        self.settle(&next)
+    }
+
+    /// Change the solver constraints (`mode`, `rear_mode`, `bb_mode`,
+    /// `frame_locked`, `locked_fields`), as Studio's `editConstraints`.
+    pub fn set_constraints(&self, document: &Value, constraints: Value) -> Result<Value, String> {
+        let next = bikecraft_core::assembly::apply_geometry(document, &json!({"constraints": constraints}), &self.resources)
+            .map_err(|e| e.message.clone())?;
+        self.settle(&next)
+    }
+
+    /// Run a core operation through the versioned contract and return the
+    /// document of its result (the modules behind some operations are private).
+    pub fn operation(&self, operation: &str, payload: Value) -> Result<Value, String> {
+        let response =
+            bikecraft_core::execute(&json!({"contract_version": 1, "operation": operation, "payload": payload}), &self.resources);
+        if response["ok"] != true {
+            let e = &response["errors"][0];
+            return Err(e["message"].as_str().or(e["code"].as_str()).unwrap_or("error").to_string());
+        }
+        self.settle(&response["result"]["document"])
+    }
+
+    /// A stay edit through Studio's drawing card (`studio.tube_bend`): `edit`
+    /// holds one of `set_section`, `set_per_side`, … for `member`.
+    pub fn stay_edit(&self, document: &Value, scene: &Value, member: &str, edit: Value) -> Result<Value, String> {
+        let mut input = json!({"document": document, "view": "side", "member": member, "values": active_values(scene)});
+        for (k, v) in edit.as_object().into_iter().flatten() {
+            input[k] = v.clone();
+        }
+        let next = bikecraft_presentation::tube_bend::change(&input, &self.resources).map_err(|e| e.message.clone())?;
+        Ok(next["document"].clone())
+    }
+
+    /// The document as the solver normalises it (what Studio keeps after an edit).
+    fn settle(&self, document: &Value) -> Result<Value, String> {
+        let solved = bikecraft_presentation::preview(document, "side", &self.resources).map_err(|e| e.message.clone())?;
         Ok(solved["document"].clone())
+    }
+
+    /// The catalogue's tubes: (code, family, outside diameter, supplier).
+    pub fn tubes(&self) -> &[CatalogTube] {
+        &self.tubes
     }
 
     /// Set one standard reading to `value` (mm or degrees), the way the drawing
@@ -432,6 +546,9 @@ fn scene(preview: &Value) -> Value {
         "constraints",
         "editable_parts",
         "reference_frame_controls",
+        "tube_details",
+        "tubing",
+        "rear_triangle",
     ] {
         out.insert(key.to_owned(), preview[key].clone());
     }

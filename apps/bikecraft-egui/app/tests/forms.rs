@@ -1,0 +1,353 @@
+//! U2c on the real app frame, headless: the Telaio and Tubi panels build on every
+//! openable example and draw; each panel's edit goes through the engine as one
+//! undo step; Studio's range checks refuse a value before solving; Dimensioni
+//! principali reads and edits in the ground or the frame reference.
+
+use std::path::PathBuf;
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::engine::{self, Engine};
+use bikecraft_egui::forms::{self, Behaviour, Kind};
+use bikecraft_egui::settings::Settings;
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::Value;
+
+type State = Option<BikeCraftApp>;
+
+fn harness() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    h
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().expect("app")
+}
+
+fn with_sample() -> Harness<'static, State> {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h
+}
+
+fn examples() -> Vec<PathBuf> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    out.sort();
+    out
+}
+
+/// Type `text` into field `key` of the open form panel.
+fn set(a: &mut BikeCraftApp, key: &str, text: &str) {
+    let form = a.form().expect("form panel");
+    let i = form.fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("no field {key}"));
+    a.panel_mut().unwrap().draft[i] = text.to_owned();
+}
+
+fn steps(a: &BikeCraftApp) -> usize {
+    a.doc().history.steps().len()
+}
+
+fn geo(a: &BikeCraftApp) -> Value {
+    engine::geometry(&a.doc().document).clone()
+}
+
+/// Apply the panel and check it made exactly one new undo step.
+fn apply_one(a: &mut BikeCraftApp) {
+    let before = steps(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before + 1, "one undo step");
+}
+
+#[test]
+fn every_panel_builds_on_every_openable_example() {
+    let mut h = harness();
+    let mut opened = 0;
+    for path in examples() {
+        let Ok(document) = serde_json::from_slice::<Value>(&std::fs::read(&path).unwrap()) else { continue };
+        let a = app(&mut h);
+        if !a.load(document, None, "opened", true) {
+            continue;
+        }
+        opened += 1;
+        for cmd in forms::COMMANDS {
+            a.open_command(cmd);
+            let form = a.form().unwrap_or_else(|| panic!("{}: {cmd} has no form", path.display()));
+            assert!(!form.fields.is_empty() || !form.notes.is_empty(), "{}: {cmd} empty", path.display());
+            // Every number shown parses back, and letters are unique.
+            let units = a.settings.units;
+            let mut letters = Vec::new();
+            for f in &form.fields {
+                if let Kind::Number { unit, .. } = f.kind {
+                    if !f.value.is_empty() {
+                        assert!(forms::parse(units, unit, &f.value).is_some(), "{}: {cmd}.{} = {:?}", path.display(), f.key, f.value);
+                    }
+                }
+                if let Some(l) = f.letter {
+                    assert!(!letters.contains(&l), "{cmd}: letter {l} twice");
+                    letters.push(l);
+                }
+            }
+            // Nothing typed: nothing pending, and Apply changes nothing.
+            assert!(!a.panel_pending(), "{}: {cmd} pending when opened", path.display());
+            let before = steps(a);
+            assert!(a.apply_panel());
+            assert_eq!(steps(a), before, "{}: {cmd} applied without changes", path.display());
+        }
+        a.close_panel();
+        let last = a.docs.len() - 1;
+        a.close_doc(last);
+    }
+    assert!(opened >= 20, "only {opened} examples opened");
+}
+
+#[test]
+fn every_panel_draws() {
+    let mut h = with_sample();
+    for cmd in forms::COMMANDS {
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        assert_eq!(app(&mut h).panel().unwrap().cmd, *cmd);
+    }
+}
+
+#[test]
+fn rear_sections_and_sleeves_edit_as_one_step() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("rear");
+    set(a, "bb_width", "73");
+    apply_one(a);
+    assert_eq!(geo(a)["bb_width"], 73.0);
+    // The step is named after the panel.
+    let last = a.doc().history.steps().last().unwrap().clone();
+    assert_eq!(last.kind, "rear");
+
+    a.open_command("sections");
+    set(a, "seat_od", "31.8");
+    apply_one(a);
+    assert_eq!(geo(a)["seat_od"], 31.8);
+
+    a.open_command("sleeves");
+    set(a, "seat_sleeve.on", "true");
+    set(a, "seat_sleeve.length_mm", "80");
+    apply_one(a);
+    assert_eq!(geo(a)["seat_sleeve"]["length_mm"], 80.0);
+    set(a, "seat_sleeve.on", "false");
+    apply_one(a);
+    assert!(geo(a)["seat_sleeve"].is_null());
+    // Undo walks back over all of them.
+    a.go_to(0);
+    assert_ne!(geo(a)["bb_width"], 73.0);
+}
+
+#[test]
+fn range_checks_refuse_before_solving() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("sections");
+    set(a, "seat_od", "60");
+    let before = steps(a);
+    assert!(!a.apply_panel());
+    let err = a.panel().unwrap().error.clone().unwrap();
+    assert!(err.contains("20") && err.contains("50"), "{err}");
+    assert_eq!(steps(a), before);
+    a.open_command("rear");
+    // Pending changes ask before switching: discard them.
+    a.close_panel();
+    a.open_command("rear");
+    set(a, "bb_drop", "abc");
+    assert!(!a.apply_panel());
+}
+
+#[test]
+fn tube_profile_catalogue_and_stays() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    set(a, "kind", "oval");
+    set(a, "width_mm", "40");
+    set(a, "height_mm", "30");
+    apply_one(a);
+    let o = &geo(a)["tube_overrides"]["down_tube"];
+    assert_eq!(o["stations"][0]["kind"], "oval");
+    assert_eq!(o["stations"][0]["width_mm"], 40.0);
+    a.form_action("reset");
+    assert!(geo(a)["tube_overrides"]["down_tube"].is_null());
+
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let Kind::Choice(codes) = &form.field("top_tube").unwrap().kind else { panic!() };
+    let current = form.field("top_tube").unwrap().value.clone();
+    let other = codes.iter().find(|(c, _)| *c != current).expect("another tube").0.clone();
+    set(a, "top_tube", &other);
+    apply_one(a);
+    assert_eq!(geo(a)["top_tube"]["code"], other.as_str());
+
+    // The sample's schematic yoke has no stays to edit: switch to two tubular stays first.
+    a.open_command("seatstays");
+    assert!(!a.form().unwrap().field("diameter_mm").unwrap().enabled);
+    a.open_command("rear");
+    set(a, "chainstay_layout", "tubular");
+    apply_one(a);
+    a.open_command("seatstays");
+    let d = a.form().unwrap().field("diameter_mm").unwrap().value.clone();
+    let next = format!("{:.1}", d.parse::<f64>().unwrap() + 2.0);
+    set(a, "diameter_mm", &next);
+    apply_one(a);
+    let shown = a.form().unwrap().field("diameter_mm").unwrap().value.clone();
+    assert_eq!(shown, next);
+
+    a.open_command("chainstays");
+    let before = steps(a);
+    a.form_instant("per_side", "true");
+    assert_eq!(steps(a), before + 1);
+    assert_eq!(geo(a)["rear_triangle"]["chain_stays_per_side"], true);
+}
+
+#[test]
+fn topology_extra_tubes_and_rear_triangle() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("add_tube");
+    a.form_action("add");
+    assert_eq!(geo(a)["topology"]["extra_tubes"].as_array().map(Vec::len), Some(1));
+    set(a, "x0.diameter_mm", "25.4");
+    apply_one(a);
+    assert_eq!(geo(a)["topology"]["extra_tubes"][0]["diameter_mm"], 25.4);
+    a.form_action("remove:0");
+    assert!(geo(a)["topology"].is_null() || geo(a)["topology"]["extra_tubes"].is_null());
+
+    a.open_command("topology");
+    set(a, "preset", "step-through");
+    apply_one(a);
+    assert!(geo(a)["topology"]["step_through"].is_object());
+    assert!(a.form().unwrap().field("step.head_offset_mm").is_some());
+
+    a.open_command("rear_triangle");
+    if geo(a)["rear_triangle"]["dropouts"].is_null() {
+        let before = steps(a);
+        a.form_action("seed");
+        assert_eq!(steps(a), before + 1);
+    }
+    set(a, "plate_thickness_mm", "6");
+    apply_one(a);
+    assert_eq!(geo(a)["rear_triangle"]["dropouts"]["plate_thickness_mm"], 6.0);
+}
+
+#[test]
+fn modes_locks_and_sources() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("solve_modes");
+    a.form_instant("mode", "effective_top_tube_stack");
+    assert_eq!(a.doc().drawing.scene["constraints"]["mode"], "effective_top_tube_stack");
+    assert!(engine::active_controls(&a.doc().drawing.scene).contains(&"effective_top_tube"));
+
+    a.open_command("lock");
+    a.form_instant("lock:stack", "true");
+    assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"], serde_json::json!(["stack"]));
+    a.form_instant("frame_locked", "true");
+    a.open_command("rear");
+    let form = a.form().unwrap();
+    assert!(form.fields.iter().filter(|f| f.behaviour == Behaviour::Draft && matches!(f.kind, Kind::Number { .. })).all(|f| !f.enabled));
+
+    a.open_command("sources");
+    let form = a.form().unwrap();
+    assert!(form.field("field").is_some(), "the sample has evidence");
+    // Studio's rule: a measured value needs its reference; locking the frame leaves the sources open.
+    set(a, "basis", "measured");
+    set(a, "note", "tape");
+    assert!(!a.apply_panel());
+    set(a, "reference", "Workshop sheet 12");
+    apply_one(a);
+    let field = a.panel().unwrap().sel.get("field").cloned().unwrap_or_else(|| a.form().unwrap().field("field").unwrap().value.clone());
+    let doc = &a.doc().document;
+    let e = &doc.get("frame").unwrap_or(doc)["evidence"][field.as_str()];
+    assert_eq!(e["basis"], "measured");
+    assert_eq!(e["reference"], "Workshop sheet 12");
+}
+
+#[test]
+fn primary_dimensions_switch_between_ground_and_frame() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("primary");
+    let d = &a.doc().drawing;
+    let (ground, frame) = (Engine::field_value(d, "reach", false).unwrap(), Engine::field_value(d, "reach", true).unwrap());
+    assert!((ground - frame).abs() > 0.05, "the sample's frame and ground reach differ");
+    let shown = a.panel().unwrap().draft[0].clone();
+    assert_eq!(shown, a.settings.units.format(ground));
+    a.set_reference(true);
+    assert_eq!(a.panel().unwrap().draft[0], a.settings.units.format(frame));
+    // In the frame basis, the typed reach is the frame's own.
+    a.panel_mut().unwrap().draft[0] = format!("{:.1}", frame + 5.0);
+    apply_one(a);
+    let after = Engine::field_value(&a.doc().drawing, "reach", true).unwrap();
+    assert!((after - (frame + 5.0)).abs() < 0.06, "frame reach {after}");
+    // A project load goes back to the ground, as Studio does.
+    a.open_sample();
+    assert!(!a.reference_frame);
+}
+
+/// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni
+/// principali on the frame reference) and a Tubi panel (Profilo tubo) in light and
+/// dark (needs a GPU adapter).
+#[test]
+fn u2c_screenshots() {
+    use bikecraft_egui::settings::ThemeMode;
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for dark in [false, true] {
+        let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+        let name = if dark { "dark" } else { "light" };
+        let settings = Settings { theme, ..Settings::default() };
+        let mut h =
+            Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, app: &mut State| {
+                    let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+                    app.ui(ui);
+                },
+                None,
+            );
+        h.step();
+        app(&mut h).open_sample();
+        app(&mut h).doc_mut().views = [None; 2];
+        let mut shots = Vec::new();
+        for (cmd, file) in [("rear", "telaio-carro"), ("primary", "telaio-dimensioni-telaio"), ("profile", "tubi-profilo")] {
+            let a = app(&mut h);
+            a.open_command(cmd);
+            if cmd == "primary" {
+                a.set_reference(true);
+            }
+            if cmd == "profile" {
+                a.form_select("member", "down_tube".into());
+            }
+            settle(&mut h);
+            settle(&mut h);
+            shots.push((format!("{dir}/u2c-{file}-{name}.png"), h.render().expect("render")));
+        }
+        for (path, img) in shots {
+            img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        }
+    }
+}

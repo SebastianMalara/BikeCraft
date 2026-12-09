@@ -22,7 +22,13 @@ pub fn paint_card(ui: &Ui, rect: Rect, t: &Tokens) {
 
 /// A quiet square icon button (no frame until hovered).
 pub fn icon_button_at(ui: &Ui, rect: Rect, icon: &str, tooltip: &str, ink: Color32, hover: Color32) -> Response {
-    let resp = ui.interact(rect, ui.scope_id().with(("icon-button", icon, tooltip)), Sense::click());
+    icon_button_id(ui, ui.scope_id().with(("icon-button", icon, tooltip)), rect, icon, tooltip, ink, hover)
+}
+
+/// [`icon_button_at`] with its own id, for repeated buttons with the same icon and tooltip
+/// (one per row of a list).
+pub fn icon_button_id(ui: &Ui, id: egui::Id, rect: Rect, icon: &str, tooltip: &str, ink: Color32, hover: Color32) -> Response {
+    let resp = ui.interact(rect, id, Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tooltip));
     let resp = resp.on_hover_text(tooltip).on_hover_cursor(CursorIcon::PointingHand);
     if resp.hovered() || resp.is_pointer_button_down_on() {

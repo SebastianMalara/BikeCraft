@@ -154,6 +154,26 @@ fn panels_float_over_a_full_canvas() {
     }
 }
 
+/// The Telaio and Tubi panels (U2c) keep the same rules at every size: opening one
+/// never covers a reading or leaves the window, whatever its height.
+#[test]
+fn every_form_panel_keeps_the_rules() {
+    for &(w, h) in SIZES {
+        for scale in [1.0, 1.5] {
+            let settings = Settings { ui_scale: scale, theme: ThemeMode::Light, ..Settings::default() };
+            let mut hs = harness(Vec2::new(w, h), settings, false);
+            open_project(&mut hs, 0, false);
+            for cmd in bikecraft_egui::forms::COMMANDS {
+                hs.state_mut().as_mut().unwrap().open_command(cmd);
+                settle(&mut hs);
+                let app = hs.state().as_ref().unwrap();
+                assert_eq!(app.panel().map(|p| p.cmd), Some(*cmd));
+                check_frame(app, &format!("{w}x{h} @{scale} {cmd}"), false);
+            }
+        }
+    }
+}
+
 #[test]
 fn panel_preferences_are_remembered_per_workspace_and_size() {
     let mut hs = harness(Vec2::new(1920.0, 1080.0), Settings::default(), false);

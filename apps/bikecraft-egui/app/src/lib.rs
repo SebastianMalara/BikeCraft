@@ -6,6 +6,7 @@ pub mod chrome;
 pub mod commands;
 pub mod dims;
 pub mod engine;
+pub mod forms;
 pub mod home;
 pub mod i18n;
 pub mod io;

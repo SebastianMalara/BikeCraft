@@ -35,7 +35,12 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "params" => ("params_change", "ruler"),
         "dimension" => ("dim_change", "move-horizontal"),
         "node" => ("node_move", "circle-dot"),
-        other => return (other.to_string(), "ruler"),
+        // A panel edit: the command's own name and icon.
+        other => match commands::find(other) {
+            Some(c) if step.detail.is_empty() => return (c.label(lang).to_string(), c.icon),
+            Some(c) => return (format!("{} {}", c.label(lang), step.detail), c.icon),
+            None => return (other.to_string(), "ruler"),
+        },
     };
     let label = lang.t(key);
     if step.detail.is_empty() {
@@ -73,6 +78,7 @@ pub struct ImportReview {
 }
 
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
+#[derive(Default)]
 pub struct ParamPanel {
     pub cmd: &'static str,
     /// The reading a "dimension" panel edits (a [`crate::dims::LABELS`] id).
@@ -82,6 +88,8 @@ pub struct ParamPanel {
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
+    /// Selector values of a [`crate::forms`] panel (which tube, which side).
+    pub sel: std::collections::BTreeMap<String, String>,
 }
 
 /// One field of the primary-dimensions form: schematic letter, geometry key, angle?
@@ -287,6 +295,9 @@ pub struct BikeCraftApp {
     pub pending_cmd: Option<&'static str>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
+    /// Dimensioni principali and the Riferimenti panel read the frame axes instead
+    /// of the ground (Studio's reference select; back to the ground on load).
+    pub reference_frame: bool,
     pub view3d: bool,
     pub settings_open: bool,
     pub settings_page: settings::Page,
@@ -420,6 +431,7 @@ impl BikeCraftApp {
             drag: None,
             pending_cmd: None,
             pending_reading: None,
+            reference_frame: false,
             view3d: false,
             settings_open: false,
             settings_page: settings::Page::General,
@@ -622,6 +634,7 @@ impl BikeCraftApp {
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
         self.drag = None;
+        self.reference_frame = false;
         self.generation += 1;
         self.screen = Screen::Work;
         self.workspace = 0;
@@ -746,9 +759,16 @@ impl BikeCraftApp {
     }
 
     /// A field's value as shown: the posed (ground) reading, as Studio's default
-    /// reference and the drawing's readings, or the frame value without one.
+    /// reference and the drawing's readings, or the frame value without one; with
+    /// the frame reference, the reference fields on the frame axes.
     pub fn field_text(&self, f: &Field) -> String {
-        self.value_text(f.key, Engine::shown_value(&self.doc().drawing, f.key).unwrap_or(f64::NAN))
+        self.value_text(f.key, Engine::field_value(&self.doc().drawing, f.key, self.reference_frame).unwrap_or(f64::NAN))
+    }
+
+    /// The form of a [`crate::forms`] panel as it stands.
+    pub fn form(&self) -> Option<crate::forms::Form> {
+        let p = self.panel().filter(|p| crate::forms::has_form(p.cmd))?;
+        Some(crate::forms::build(self, p.cmd, &p.sel))
     }
 
     /// The current value of standard reading `id` on the drawing.
@@ -762,7 +782,8 @@ impl BikeCraftApp {
             Some(ParamPanel { cmd: "dimension", target: Some(id), .. }) => {
                 vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
             }
-            _ => Vec::new(),
+            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| f.value).collect()).unwrap_or_default(),
+            None => Vec::new(),
         }
     }
 
@@ -796,7 +817,7 @@ impl BikeCraftApp {
             self.pending_reading = Some(id);
             return;
         }
-        self.doc_mut().panel = Some(ParamPanel { cmd: "dimension", target: Some(id), draft: Vec::new(), error: None, focus: Some(0) });
+        self.doc_mut().panel = Some(ParamPanel { cmd: "dimension", target: Some(id), focus: Some(0), ..Default::default() });
         self.reset_draft();
         self.set_params_collapsed(false);
     }
@@ -827,7 +848,7 @@ impl BikeCraftApp {
             self.pending_cmd = Some(cmd);
             return;
         }
-        self.doc_mut().panel = Some(ParamPanel { cmd, target: None, draft: Vec::new(), error: None, focus: None });
+        self.doc_mut().panel = Some(ParamPanel { cmd, ..Default::default() });
         self.reset_draft();
         self.set_params_collapsed(false);
     }
@@ -853,6 +874,9 @@ impl BikeCraftApp {
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             return self.apply_reading(id);
         }
+        if crate::forms::has_form(p.cmd) {
+            return self.apply_form();
+        }
         if p.cmd != "primary" {
             return true;
         }
@@ -875,7 +899,8 @@ impl BikeCraftApp {
             return true;
         }
         let d = self.doc();
-        match self.engine.set_values(&d.document, &d.drawing.scene, &changes) {
+        let values: Vec<(&str, Value)> = changes.iter().map(|(k, v)| (*k, serde_json::json!(v))).collect();
+        match self.engine.set_fields(&d.document, &d.drawing.scene, &values, self.reference_frame) {
             Ok(next) => {
                 let detail: Vec<&str> =
                     changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
@@ -889,6 +914,71 @@ impl BikeCraftApp {
                 false
             }
         }
+    }
+
+    fn set_panel_error(&mut self, e: Option<String>) {
+        if let Some(p) = self.panel_mut() {
+            p.error = e;
+        }
+    }
+
+    /// Apply the draft of a [`crate::forms`] panel as one undo step.
+    fn apply_form(&mut self) -> bool {
+        let Some(p) = self.panel() else { return false };
+        let (cmd, sel, draft) = (p.cmd, p.sel.clone(), p.draft.clone());
+        let form = crate::forms::build(self, cmd, &sel);
+        if draft.len() != form.fields.len() {
+            self.reset_draft();
+            return true;
+        }
+        match crate::forms::apply(self, cmd, &form, &draft, &sel) {
+            Ok(Some((next, detail))) => {
+                self.commit(next, cmd, &detail);
+                true
+            }
+            Ok(None) => true,
+            Err(e) => {
+                self.set_panel_error(Some(e));
+                false
+            }
+        }
+    }
+
+    /// A selector of a form panel changed: show the form for the new choice.
+    pub fn form_select(&mut self, key: &str, value: String) {
+        if let Some(p) = self.panel_mut() {
+            p.sel.insert(key.to_owned(), value);
+        }
+        self.reset_draft();
+    }
+
+    /// An instant field of a form panel (mode, lock, reference) changed.
+    pub fn form_instant(&mut self, key: &str, value: &str) {
+        let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        match crate::forms::instant(self, cmd, key, value) {
+            Ok(Some((next, detail))) => self.commit(next, cmd, &detail),
+            Ok(None) => self.reset_draft(),
+            Err(e) => {
+                self.reset_draft();
+                self.set_panel_error(Some(e));
+            }
+        }
+    }
+
+    /// A button of a form panel.
+    pub fn form_action(&mut self, key: &str) {
+        let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        match crate::forms::action(self, cmd, key) {
+            Ok(Some((next, _))) => self.commit(next, cmd, ""),
+            Ok(None) => {}
+            Err(e) => self.set_panel_error(Some(e)),
+        }
+    }
+
+    /// Switch Dimensioni principali between the ground and the frame reference.
+    pub fn set_reference(&mut self, frame: bool) {
+        self.reference_frame = frame;
+        self.reset_draft();
     }
 
     fn apply_reading(&mut self, id: &'static str) -> bool {

@@ -200,7 +200,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("seatstays", "spline", Progetto, "tubi", "carro", "U2"),
     rib!("chainstays", "spline", Progetto, "tubi", "carro", "U2"),
     rib!("rear_triangle", "triangle", Progetto, "tubi", "carro", "U2"),
-    rib!("material", "layers", Progetto, "tubi", "materiale", "U2"),
+    rib!("material", "layers", Progetto, "tubi", "materiale", "U3"),
     rib!("miters", "scissors", Progetto, "tubi", "officina", "U4"),
     rib!("routing", "spline", Progetto, "tubi", "officina", "U3"),
     rib!("fork", "spline", Progetto, "componenti", "avantreno", "U3"),

@@ -9,8 +9,8 @@ U0 was the skeleton (shell, panel rules, one real view); U1 adds document tabs,
 the command table, six languages, canvas navigation, the packaged macOS app and
 the measured web build. U2a moves files, imports and undo onto `bikecraft-host`;
 U2b adds the project tree, Studio's standard dimension readings on the drawing
-and direct editing. The Telaio and Tubi panels (U2c) and most other commands
-still open a stub panel that names the phase bringing their interface.
+and direct editing; U2c the Telaio and Tubi panels. The other commands still open
+a stub panel that names the phase bringing their interface.
 
 ## Layout
 
@@ -21,7 +21,8 @@ still open a stub panel that names the phase bringing their interface.
 | `app/src/commands.rs` | The command table: every command once (id, label key, icon, environment, tab, group, shortcut, enabled state); ribbon, search, menus, shortcuts and Settings › Shortcuts read it |
 | `app/assets/i18n/` | `shell.json` (the app's own keys, six languages) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
 | `app/src/dims.rs` | Studio's standard readings (`standard-dimensions.js`): the 16 readings, their witness lines and the label placement |
-| `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
+| `app/src/forms.rs` | The Telaio and Tubi panels: each command's fields built from the solved project, and how a panel's values become one engine edit |
+| `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
 | `web/`, `build-web.sh` | The WebAssembly build |
 
@@ -101,7 +102,7 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   countdown ring, × closes).
 - **Six languages** (it, en, de, es, fr, pt): the language button in the app bar,
   Settings › General and View › Language. Studio's tables (4 780 keys each) are
-  ported unchanged; the shell's own keys (332 in U2) are in `shell.json`, checked in tests
+  ported unchanged; the shell's own keys (333 in U2) are in `shell.json`, checked in tests
   for every language and placeholder. Starter projects take their localised names
   (Road, Straße, Route…).
 - **Canvas navigation**: the wheel zooms around the pointer (or pans, Settings ›
@@ -162,6 +163,39 @@ U2b (tree, drawing, direct edit):
   highlights the tube and opens its dimension), Components (U3). Clicking a tube
   on the drawing selects it too.
 
+U2c (Telaio and Tubi panels, `forms.rs`):
+
+- **Fifteen panels** replace their stubs. Telaio: Carro posteriore, Riferimenti,
+  Topologie, Aggiungi tubo, Blocca telaio, Modi di calcolo, Importa geometria,
+  Fonti delle quote. Tubi: Tubi da catalogo, Profilo e curve, Sezioni, Manicotti,
+  Foderi verticali, Foderi orizzontali, Carro (forcellini). Labels, choices and
+  messages are Studio's own keys.
+- **Same edits as Studio**: geometry fields go through `project.geometry` (posed
+  readings as ground targets on the drivers, active controls as solver values,
+  the rest as changes); modes and locks through its constraints; topology presets
+  through `project.special_frame.apply`; sources through `project.evidence`; stay
+  sections and per-side stays through the drawing card's `tube_bend` edit; the
+  dropouts' seed through `project.rear_triangle`; tube profiles as Studio's
+  `tube_overrides`. Every Apply, choice, lock or button is one undo step named
+  after the panel.
+- **Studio's checks first**: the ranges of `geometry-limits.js` (open or closed,
+  Studio's message) are refused before solving; a measured, imported or catalogue
+  source needs its reference; while the frame is locked its fields are read-only
+  (the reference, the lock and the sources stay open).
+- **Fields**: only the active driver of a paired set (chainstay or horizontal
+  rear, BB drop or height) is typed, the others are shown as results, as in
+  Studio. Selectors (which tube, which side, which field) rebuild the panel;
+  modes, locks, per-side stays and the reference act at once; the rest is applied
+  with Apply, Done or Enter.
+- **Lettered schematic of the real frame**: panels that edit geometry show a small
+  side view drawn from the solved frame's ground points (wheels, ground line,
+  members as built, missing tubes left out), the members they edit in the accent,
+  and the letters of their fields; a letter focuses its field.
+- **Ground or frame reference** in Dimensioni principali (and in Riferimenti):
+  reach, stack, angles and the other reference fields read and edit on the ground
+  (default) or on the frame's own axes; it goes back to the ground when a project
+  opens, as in Studio. The project tree follows it.
+
 ## Build, run, test
 
 ```sh
@@ -196,6 +230,7 @@ Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|li
 U2 (2026-12-09): wasm with `wasm-opt -Oz` 14.13 MB raw, 4.79 MB gzip, 3.45 MB
 brotli (+0.11 MB raw over U1 for `bikecraft-host`, the readings and the tree).
 Dragging the head node solves in about 3 ms (release, native).
+U2c: 14.28 MB raw, 4.85 MB gzip, 3.49 MB brotli (+0.15 MB raw for the panels).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables
@@ -217,10 +252,15 @@ runs, brotli served by a local static server. U1 grows by the six message tables
 - Preferences: a re-docked, widened panel survives save/load, is kept per
   workspace and size class, and comes back after a resize to another class.
 - One parameter panel at a time, and the Apply/Discard question on pending changes.
+- Every Telaio and Tubi panel at every window size, at 100 and 150 %: the same
+  rules hold with the panel open (it scrolls when it does not fit).
 - `drawing.rs`: all 16 readings on the sample at 1366 × 768, the eye toggles,
   scrubbing (one step, undo, the solver limit), clicking a reading, dragging a node,
   selecting a tube. `project.rs`: open, edit, undo/redo, save and reopen, refused
-  files, `.bcad` and bikegeocalc reviews.
+  files, `.bcad` and bikegeocalc reviews. `forms.rs`: every panel builds on every
+  openable example (numbers parse back, letters unique, nothing pending, an empty
+  Apply adds no step) and draws; one edit per panel is one undo step; range checks;
+  ground and frame reference.
 
 ## Deviations from the plan, with reasons
 
@@ -241,7 +281,18 @@ U2:
 - **Component nodes** (fork, headset, wheels) are not shown as handles yet; they
   come with their panels in U3.
 - **The primary panel shows posed values** (Studio's default "Ground" reference),
-  where U1 showed frame values; the frame/ground switch comes with the Telaio panel.
+  where U1 showed frame values; U2c adds the ground/frame switch.
+- **Materiale** moves to U3: Studio has no material panel yet (#181 is not merged)
+  and its sections are read-only there.
+- **Profilo e curve** edits one uniform section per tube (two stations) and up to
+  three bends; Studio's station-by-station editor and its bend diagram come later.
+  The panel offers the top, down and seat tube, as Studio's tube editor does.
+- **Aggiungi tubo** edits extra tubes (hosts, positions, diameter, wall); joints
+  between them stay as the file has them.
+- **Stays of a schematic yoke**: the core refuses stay sections on a legacy yoke;
+  the panel says to choose two tubular stays first instead of failing on Apply.
+- **Reading eyes in the tree** got their own ids: they shared one (same icon and
+  tooltip), which egui flags as an id clash; the tests now catch it.
 
 U1:
 

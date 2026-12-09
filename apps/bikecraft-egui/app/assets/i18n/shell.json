@@ -2199,6 +2199,14 @@
   "fr": "Projets de départ",
   "pt": "Projetos iniciais"
  },
+ "stays_tubular": {
+  "it": "Con lo yoke schematico i foderi non hanno una sezione propria: scegli «Due foderi tubolari» in Carro e movimento per modificarli.",
+  "en": "With the schematic yoke the stays have no section of their own: choose “Two tubular stays” in Rear triangle and bottom bracket to edit them.",
+  "de": "Mit dem schematischen Joch haben die Streben keinen eigenen Querschnitt: Wähle „Zwei Rohrstreben“ unter Hinterbau und Tretlager, um sie zu bearbeiten.",
+  "es": "Con el yugo esquemático las vainas no tienen sección propia: elige «Dos vainas tubulares» en Triángulo trasero y pedalier para editarlas.",
+  "fr": "Avec la chape schématique, les bases n’ont pas de section propre : choisissez « Deux bases tubulaires » dans Triangle arrière et boîtier pour les modifier.",
+  "pt": "Com o garfo esquemático as escoras não têm secção própria: escolha «Duas escoras tubulares» em Triângulo traseiro e movimento pedaleiro para as editar."
+ },
  "stub_body": {
   "it": "Questo comando è uno scheletro: la sua interfaccia arriva nella fase indicata.",
   "en": "This command is a skeleton: its interface comes in the phase shown.",
