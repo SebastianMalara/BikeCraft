@@ -19,6 +19,12 @@ const keys = Object.keys(codes);
 const settings = page => page.locator("#drawing-settings");
 const settingsEntry = page => page.locator("#open-drawing-settings");
 
+async function readyToDraw(page) {
+  await page.locator("#save:enabled").waitFor();
+  const notice = page.locator("#static-demo-banner button");
+  if (await notice.isVisible()) await notice.press("Enter");
+}
+
 async function checkSettings(page, title, groups) {
   const panel = page.getByRole("dialog", {name: title});
   await panel.waitFor();
@@ -76,7 +82,7 @@ async function run(browser, width, height) {
   const line = id => page.locator(`#drawing [data-standard-dimension-line="${id}"]`);
   const option = id => page.locator(`[data-standard-dimension-option="${id}"]`);
   const expected = phone ? ["stack","reach","bb_drop","wheelbase","seat_angle","head_angle"] : keys;
-  const ready = () => page.locator("#save:enabled").waitFor();
+  const ready = () => readyToDraw(page);
   const revision = () => page.evaluate(() => window.drawingRevision);
   async function render(action) {
     const before = await revision();
@@ -198,8 +204,6 @@ async function run(browser, width, height) {
   try {
     await page.goto(url);
     await ready();
-    const notice = page.locator("#static-demo-banner button");
-    if (await notice.isVisible()) await notice.press("Enter");
     await checkReadings(expected);
     assert.equal(await standards.isChecked(), true);
     assert.equal(await centerlines.isChecked(), true);
@@ -464,7 +468,7 @@ async function main() {
     const zoom = await metrics();
     assert.equal(zoom.dpr, initial.dpr * 2);
     assert.ok(Math.abs(initial.width / 2 - zoom.width) < 2);
-    await page.locator("#save:enabled").waitFor();
+    await readyToDraw(page);
     assert.equal(await page.locator("#studio-rotate-device").isVisible(), false);
     await capture("studio");
     await page.locator("#drawing-parts > summary").press("Enter");
