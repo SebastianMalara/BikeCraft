@@ -245,6 +245,10 @@ pub struct Doc {
     /// The project-tree groups the user collapsed in this tab (keys from `tree.rs`);
     /// every group starts expanded.
     pub tree_closed: BTreeSet<String>,
+    /// The Disegno canvas's state for this tab (U4 P1, `sheet.rs`).
+    pub sheet: crate::sheet::State,
+    /// The 3D view's state for this tab (U4 P5, `model3d.rs`).
+    pub model: crate::model3d::State,
 }
 
 impl Doc {
@@ -305,6 +309,8 @@ pub struct BikeCraftApp {
     /// of the ground (Studio's reference select; back to the ground on load).
     pub reference_frame: bool,
     pub view3d: bool,
+    /// eframe's wgpu device and queue, for the 3D view (U4 P5); `None` in tests.
+    pub wgpu: Option<eframe::egui_wgpu::RenderState>,
     pub settings_open: bool,
     pub settings_page: settings::Page,
     pub search: String,
@@ -443,6 +449,7 @@ impl BikeCraftApp {
             pending_reading: None,
             reference_frame: false,
             view3d: false,
+            wgpu: None,
             settings_open: false,
             settings_page: settings::Page::General,
             search: String::new(),
@@ -663,6 +670,8 @@ impl BikeCraftApp {
             panel: None,
             selected: None,
             tree_closed: BTreeSet::new(),
+            sheet: Default::default(),
+            model: Default::default(),
         };
         self.next_id += 1;
         self.docs.push(doc);

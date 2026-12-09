@@ -107,11 +107,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     }
     match (ws.id, app.view3d) {
         ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free, &covered),
-        ("progetto", true) | ("3d", _) => {
-            paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
-            app.probe.sheet = Some(placeholder(ui, &t, fit_area, "box", lang.t("preview_3d"), lang.t("preview_3d_body")))
-        }
-        _ => sheet_view(app, ui, work, fit_area, &covered),
+        // The U4 canvases: the 3D view (also Progetto's 2D/3D switch, Q92) and the sheet.
+        ("progetto", true) | ("3d", _) => crate::model3d::show(app, ui, work, fit_area, &covered),
+        _ => crate::sheet::show(app, ui, work, fit_area, &covered),
     }
     if ws.id == "progetto" {
         view_bar_ui(app, ui, view_bar);
@@ -131,7 +129,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     crate::bottom::bottom_bar(app, ui, bar, open_h);
 }
 
-fn paint_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color32) {
+pub(crate) fn paint_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color32) {
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(rect.left_top(), top);
     mesh.colored_vertex(rect.right_top(), top);
@@ -142,7 +140,7 @@ fn paint_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color32) {
     ui.painter().add(egui::Shape::mesh(mesh));
 }
 
-fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &str) -> Rect {
+pub(crate) fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &str) -> Rect {
     let card = Rect::from_center_size(area.center(), vec2(area.width().min(420.0), 150.0));
     widgets::paint_card(ui, card, t);
     icons::paint(ui, Rect::from_center_size(pos2(card.center().x, card.top() + 34.0), vec2(30.0, 30.0)), icon, t.accent);
@@ -156,40 +154,6 @@ fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &
     let g = ui.painter().layout(body.to_owned(), theme::font(size::FONT_BODY), t.text_dim, card.width() - 40.0);
     ui.painter().galley(pos2(card.center().x - g.size().x / 2.0, card.top() + 84.0), g, t.text_dim);
     card
-}
-
-/// Disegno placeholder: an A3 sheet with a title block and the side view in it, on
-/// the desk. The paper keeps its place when panels open (§3.7); Fit view re-centres it.
-fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, covered: &[Rect]) {
-    let t = app.tokens;
-    paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
-    const A3: [f32; 4] = [0.0, 0.0, 420.0, 297.0];
-    let _ = navigate(app, ui, work, covered, 1);
-    let xf = *app.doc_mut().views[1].get_or_insert_with(|| ViewXf::fit(A3, fit_area, work));
-    let paper = xf.to_screen(work, A3);
-    let d = t.drawing;
-    let painter = ui.painter().with_clip_rect(work);
-    painter.add(theme::card_shadow(&t).as_shape(paper, CornerRadius::same(2)));
-    painter.rect(paper, CornerRadius::same(2), d.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
-    let s = paper.width() / 420.0;
-    let frame = paper.shrink(10.0 * s);
-    painter.rect_stroke(frame, CornerRadius::ZERO, Stroke::new(1.0, d.frame_muted), StrokeKind::Inside);
-    let block = Rect::from_min_max(pos2(frame.right() - 180.0 * s, frame.bottom() - 36.0 * s), frame.max);
-    painter.rect_stroke(block, CornerRadius::ZERO, Stroke::new(1.0, d.frame_muted), StrokeKind::Inside);
-    painter.text(
-        block.left_center() + vec2(6.0 * s, 0.0),
-        Align2::LEFT_CENTER,
-        app.doc_name(),
-        theme::font_semibold((9.0 * s).max(8.0)),
-        d.frame,
-    );
-    let view = Rect::from_min_max(frame.min + vec2(12.0 * s, 12.0 * s), pos2(frame.right() - 12.0 * s, block.top() - 6.0 * s));
-    let vb = app.doc().drawing.view_box;
-    let sheet = panels::fit_drawing(view, vb[2], vb[3]);
-    paint_raster(app, ui, sheet.intersect(work), sheet, vb);
-    let note = Rect::from_min_size(pos2(paper.left(), paper.bottom() + 8.0), vec2(paper.width(), 18.0));
-    painter.text(note.center_top(), Align2::CENTER_TOP, app.lang().t("sheet_body"), theme::font(size::FONT_CAPTION), t.text_dim);
-    app.probe.sheet = Some(paper);
 }
 
 /// Does this wheel event come from a mouse wheel (zoom) rather than a trackpad (pan)?
@@ -212,7 +176,7 @@ fn is_wheel(unit: egui::MouseWheelUnit, delta: egui::Vec2, source: egui::MouseWh
 /// `view` is the document view to move: 0 Progetto, 1 Disegno. Over `covered`
 /// (panels, view bar, bottom bar) and over any window, menu or popup above the
 /// canvas the wheel and drags are left to them.
-fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) -> egui::Response {
+pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) -> egui::Response {
     let resp = ui.interact(work, Id::NULL.with("canvas"), Sense::click_and_drag());
     let typing = ui.ctx().egui_wants_keyboard_input();
     let space = !typing && ui.input(|i| i.key_down(egui::Key::Space));
@@ -278,7 +242,7 @@ fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view:
 
 /// Rasterise the drawing so that the drawing box `vb` lands on `target`, painting
 /// only the part inside `clip` (a texture of the clipped size, in device pixels).
-fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [f32; 4]) {
+pub(crate) fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [f32; 4]) {
     if clip.width() < 1.0 || clip.height() < 1.0 {
         return;
     }

@@ -423,6 +423,20 @@ impl Engine {
         self.settle(&response["result"]["document"])
     }
 
+    /// Run a core operation and return its whole `result` (reports, tables,
+    /// templates, exports), not only a document: for the U4 outputs (`frame.workshop`,
+    /// `frame.miter`, `frame.miter_cnc`, `project.frame_bag_template`, …). Errors carry
+    /// the core's message, or its code when it has none.
+    pub fn query(&self, operation: &str, payload: Value) -> Result<Value, String> {
+        let mut response =
+            bikecraft_core::execute(&json!({"contract_version": 1, "operation": operation, "payload": payload}), &self.resources);
+        if response["ok"] != true {
+            let e = &response["errors"][0];
+            return Err(e["message"].as_str().or(e["code"].as_str()).unwrap_or("error").to_string());
+        }
+        Ok(response["result"].take())
+    }
+
     /// A stay edit through Studio's drawing card (`studio.tube_bend`): `edit`
     /// holds one of `set_section`, `set_per_side`, … for `member`.
     pub fn stay_edit(&self, document: &Value, scene: &Value, member: &str, edit: Value) -> Result<Value, String> {
@@ -786,14 +800,10 @@ mod tests {
     #[test]
     fn the_font_subset_covers_every_text() {
         let face = ttf_parser::Face::parse(FONT, 0).unwrap();
+        // Every shell table in `i18n::SHELL_FILES` (all six languages on native),
+        // so a package's new file is covered without editing this test.
+        let shell = crate::i18n::SHELL.iter().map(|(_, text)| *text);
         let texts = [
-            include_str!("../assets/i18n/shell.json"),
-            include_str!("../assets/i18n/shell-telaio.json"),
-            include_str!("../assets/i18n/shell-componenti.json"),
-            include_str!("../assets/i18n/shell-trasmissione.json"),
-            include_str!("../assets/i18n/shell-ciclista.json"),
-            include_str!("../assets/i18n/shell-studi.json"),
-            include_str!("../assets/i18n/shell-vista.json"),
             include_str!("../assets/i18n/studio.it.json"),
             include_str!("../assets/i18n/studio.en.json"),
             include_str!("../assets/i18n/studio.de.json"),
@@ -805,7 +815,7 @@ mod tests {
             "⌘⇧⌃⌥⌫⏎↔→←↑↓▸▾▴▲▼°±×⌀…–—•✓",
         ];
         let missing: std::collections::BTreeSet<char> =
-            texts.iter().flat_map(|t| t.chars()).filter(|c| !c.is_control() && face.glyph_index(*c).is_none()).collect();
+            texts.into_iter().chain(shell).flat_map(|t| t.chars()).filter(|c| !c.is_control() && face.glyph_index(*c).is_none()).collect();
         assert!(missing.is_empty(), "missing from DejaVuSans-subset.ttf: {missing:?}");
     }
 

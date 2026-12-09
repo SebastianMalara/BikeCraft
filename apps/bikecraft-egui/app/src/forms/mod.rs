@@ -31,6 +31,17 @@ pub mod trasmissione;
 pub mod tubi;
 pub mod verifiche;
 
+// U4: the Disegno and 3D workspaces (`docs/u4-split-plan.md`). Their panels are in
+// [`OUTPUT`], their tree hooks in [`output_tree_groups`]; the Progetto lists above
+// and below stay as they are, so Progetto packages (K1) and U4 never edit the same line.
+pub mod confronta;
+pub mod esporta;
+pub mod genera;
+pub mod modello;
+pub mod officina;
+pub mod quote;
+pub mod tavola;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
     Mm,
@@ -334,14 +345,23 @@ pub fn no_action(_: &mut BikeCraftApp, _: &str) -> Outcome {
 pub const REGISTRY: &[&[Panel]] =
     &[telaio::PANELS, tubi::PANELS, componenti::PANELS, trasmissione::PANELS, ciclista::PANELS, verifiche::PANELS, studi::PANELS];
 
+/// The Disegno and 3D panels (U4), one table per package. A panel's command may
+/// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
+pub const OUTPUT: &[&[Panel]] =
+    &[tavola::PANELS, quote::PANELS, confronta::PANELS, officina::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
+
+fn all_panels() -> impl Iterator<Item = &'static Panel> {
+    REGISTRY.iter().chain(OUTPUT.iter()).flat_map(|t| t.iter())
+}
+
 pub fn panel(cmd: &str) -> Option<&'static Panel> {
-    REGISTRY.iter().flat_map(|t| t.iter()).find(|p| p.cmd == cmd)
+    all_panels().find(|p| p.cmd == cmd)
 }
 
 /// The commands with a real panel (the primary dimensions and the one-reading
 /// panel have their own forms in `form_ui`).
 pub fn commands() -> Vec<&'static str> {
-    REGISTRY.iter().flat_map(|t| t.iter()).map(|p| p.cmd).collect()
+    all_panels().map(|p| p.cmd).collect()
 }
 
 pub fn has_form(cmd: &str) -> bool {
@@ -370,6 +390,19 @@ pub fn tree_groups(app: &BikeCraftApp) -> Vec<TreeGroup> {
         .iter()
         .flat_map(|f| f(app))
         .collect()
+}
+
+/// The tree groups of the Disegno (sheets and their content) or 3D (bodies)
+/// workspace, from the U4 modules; empty for Progetto, whose tree is
+/// [`tree_groups`]. While a workspace has none, `tree.rs` shows its placeholder rows.
+pub fn output_tree_groups(app: &BikeCraftApp, env: crate::commands::Env) -> Vec<TreeGroup> {
+    use crate::commands::Env;
+    let hooks: &[fn(&BikeCraftApp) -> Vec<TreeGroup>] = match env {
+        Env::Disegno => &[tavola::tree, quote::tree, confronta::tree, officina::tree, esporta::tree],
+        Env::Model => &[modello::tree, genera::tree],
+        Env::Progetto | Env::App => &[],
+    };
+    hooks.iter().flat_map(|f| f(app)).collect()
 }
 
 /// The form of `cmd` for the active project; `sel` holds the selector values.
