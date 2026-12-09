@@ -299,6 +299,7 @@ After merging v1.6.0 (U3 step 0.1): 15.64 MB raw, 4.97 MB gzip, 3.57 MB brotli
 (+1.36 MB raw, +0.08 MB brotli: the 1.6 core and catalogue, 117 more Studio messages).
 U3 with P2–P6 and Beam merged: 16.46 MB raw, 5.29 MB gzip, 3.78 MB brotli
 U3 complete (P1–P6, Beam, follow-ups): 16.67 MB raw, 5.36 MB gzip, 3.82 MB brotli
+U3 with on-demand web languages (it/en embedded): 15.22 MB raw, 4.99 MB gzip, 3.59 MB brotli
 (+0.82 MB raw, +0.21 MB brotli over the 1.6 merge).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
