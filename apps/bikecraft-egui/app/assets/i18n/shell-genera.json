@@ -1,1 +1,26 @@
-{}
+{
+  "appearance_hex_help": {
+    "it": "Usa il formato #RRGGBB. Lascia vuoto per usare il colore base o quello predefinito.",
+    "en": "Use #RRGGBB. Leave blank to use the base or default colour.",
+    "de": "Format: #RRGGBB. Leer lassen für die Grund- oder Standardfarbe.",
+    "es": "Usa el formato #RRGGBB. Deja el campo vacío para usar el color base o el predeterminado.",
+    "fr": "Utilisez le format #RRGGBB. Laissez vide pour utiliser la couleur de base ou par défaut.",
+    "pt": "Use o formato #RRGGBB. Deixe em branco para usar a cor base ou a predefinida."
+  },
+  "appearance_hex_format": {
+    "it": "Formato: #RRGGBB",
+    "en": "Format: #RRGGBB",
+    "de": "Format: #RRGGBB",
+    "es": "Formato: #RRGGBB",
+    "fr": "Format : #RRGGBB",
+    "pt": "Formato: #RRGGBB"
+  },
+  "appearance_include_decal": {
+    "it": "Includi decal",
+    "en": "Include decal",
+    "de": "Dekor hinzufügen",
+    "es": "Incluir calcomanía",
+    "fr": "Inclure le marquage",
+    "pt": "Incluir decalque"
+  }
+}
