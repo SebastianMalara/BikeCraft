@@ -65,6 +65,7 @@ const rows = {
   total: ["Required: {value} mm", "Richiesti: {value} mm", "Benötigt: {value} mm", "Necesarios: {value} mm", "Requis : {value} mm", "Necessários: {value} mm"],
   altOffset: ["Common offset: {value} mm", "Offset comune: {value} mm", "Gemeinsamer Versatz: {value} mm", "Desfase común: {value} mm", "Décalage commun : {value} mm", "Desvio comum: {value} mm"],
   plot: ["Cable positions by gear", "Posizioni del cavo per marcia", "Seilpositionen je Gang", "Posiciones del cable por marcha", "Positions de câble par vitesse", "Posições do cabo por mudança"],
+  positionTable: ["Cable travel and errors by gear", "Corsa del cavo ed errori per marcia", "Seilweg und Fehler je Gang", "Recorrido del cable y errores por marcha", "Course du câble et écarts par vitesse", "Curso do cabo e erros por mudança"],
   plateList: ["Stock plate listings", "Piastrine di serie", "Serien-Klickplatten", "Placas de serie", "Plaquettes de série", "Placas de série"],
   listed2026: ["Listed for 2026", "Indicata per il 2026", "Für 2026 gelistet", "Indicada para 2026", "Annoncée pour 2026", "Indicada para 2026"],
   save: ["Save to project", "Salva nel progetto", "Im Projekt speichern", "Guardar en el proyecto", "Enregistrer dans le projet", "Guardar no projeto"],

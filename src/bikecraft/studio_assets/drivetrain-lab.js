@@ -107,7 +107,7 @@ export function bindDrivetrainLab({entry, task, current, request, commit, downlo
   const resultsPanel = node(body, "section", null, {class:"lab-results","aria-labelledby":"lab-results-title"});
   node(resultsPanel, "h3", key("results"), {id:"lab-results-title"});
   const results = table(resultsPanel, tableLabels);
-  bindAriaLabel(results.scroll, key("plot"));
+  bindAriaLabel(results.scroll, key("positionTable"));
   for (const cell of [...results.scroll.querySelectorAll("th")].slice(-2)) cell.dataset.equalOnly = "";
   const drumTable = table(resultsPanel, ["drum","pulleyLimit","currentGap","shortfallPercent","travelResult"]);
   bindAriaLabel(drumTable.scroll, key("drum"));
