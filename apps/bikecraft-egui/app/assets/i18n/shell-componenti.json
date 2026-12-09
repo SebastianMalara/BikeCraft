@@ -1,1 +1,426 @@
-{}
+{
+  "componenti.add": {
+    "de": "Hinzufügen",
+    "en": "Add",
+    "es": "Añadir",
+    "fr": "Ajouter",
+    "it": "Aggiungi",
+    "pt": "Adicionar"
+  },
+  "componenti.after": {
+    "de": "Nachher",
+    "en": "After",
+    "es": "Después",
+    "fr": "Après",
+    "it": "Dopo",
+    "pt": "Depois"
+  },
+  "componenti.bb": {
+    "de": "Tretlager",
+    "en": "Bottom bracket",
+    "es": "Pedalier",
+    "fr": "Boîtier de pédalier",
+    "it": "Movimento centrale",
+    "pt": "Movimento pedaleiro"
+  },
+  "componenti.before": {
+    "de": "Vorher",
+    "en": "Before",
+    "es": "Antes",
+    "fr": "Avant",
+    "it": "Prima",
+    "pt": "Antes"
+  },
+  "componenti.cargo": {
+    "de": "Gepäck",
+    "en": "Cargo",
+    "es": "Carga",
+    "fr": "Charge",
+    "it": "Carico",
+    "pt": "Carga"
+  },
+  "componenti.clearOutline": {
+    "de": "Automatischen Umriss verwenden",
+    "en": "Use automatic outline",
+    "es": "Usar contorno automático",
+    "fr": "Utiliser le contour automatique",
+    "it": "Torna alla sagoma automatica",
+    "pt": "Usar contorno automático"
+  },
+  "componenti.clearance": {
+    "de": "Freiraum",
+    "en": "Clearance",
+    "es": "Holgura",
+    "fr": "Dégagement",
+    "it": "Luce",
+    "pt": "Folga"
+  },
+  "componenti.dimension": {
+    "de": "Maß",
+    "en": "Dimension",
+    "es": "Cota",
+    "fr": "Cote",
+    "it": "Quota",
+    "pt": "Cota"
+  },
+  "componenti.facing": {
+    "de": "Ausrichtung",
+    "en": "Orientation",
+    "es": "Orientación",
+    "fr": "Orientation",
+    "it": "Orientamento",
+    "pt": "Orientação"
+  },
+  "componenti.flatMount": {
+    "de": "Flat mount",
+    "en": "Flat mount",
+    "es": "Flat mount",
+    "fr": "Flat mount",
+    "it": "Flat mount",
+    "pt": "Flat mount"
+  },
+  "componenti.flatThru": {
+    "de": "Flat thru-bolt",
+    "en": "Flat thru-bolt",
+    "es": "Flat thru-bolt",
+    "fr": "Flat thru-bolt",
+    "it": "Flat thru-bolt",
+    "pt": "Flat thru-bolt"
+  },
+  "componenti.front": {
+    "de": "Vorne",
+    "en": "Front",
+    "es": "Delantera",
+    "fr": "Avant",
+    "it": "Anteriore",
+    "pt": "Dianteira"
+  },
+  "componenti.frontAxle": {
+    "de": "Vorderachse",
+    "en": "Front axle",
+    "es": "Eje delantero",
+    "fr": "Axe avant",
+    "it": "Asse anteriore",
+    "pt": "Eixo dianteiro"
+  },
+  "componenti.headTop": {
+    "de": "Oberes Steuerrohrende",
+    "en": "Top of head tube",
+    "es": "Parte superior de la dirección",
+    "fr": "Sommet du tube de direction",
+    "it": "Sommità dello sterzo",
+    "pt": "Topo do tubo de direção"
+  },
+  "componenti.invalidLibrary": {
+    "de": "Ungültiges Bibliotheks-JSON.",
+    "en": "Invalid library JSON.",
+    "es": "El JSON de la biblioteca no es válido.",
+    "fr": "JSON de bibliothèque invalide.",
+    "it": "JSON della libreria non valido.",
+    "pt": "JSON da biblioteca inválido."
+  },
+  "componenti.invalidRevision": {
+    "de": "Gib eine ganze Revisionsnummer größer als null ein.",
+    "en": "Enter a whole revision number greater than zero.",
+    "es": "Introduce un número de revisión entero mayor que cero.",
+    "fr": "Saisissez une révision entière supérieure à zéro.",
+    "it": "Inserisci una revisione intera maggiore di zero.",
+    "pt": "Introduza uma revisão inteira maior que zero."
+  },
+  "componenti.isMount": {
+    "de": "International Standard",
+    "en": "International Standard",
+    "es": "International Standard",
+    "fr": "International Standard",
+    "it": "International Standard",
+    "pt": "International Standard"
+  },
+  "componenti.libraryJson": {
+    "de": "Bibliotheks-JSON",
+    "en": "Library JSON",
+    "es": "JSON de la biblioteca",
+    "fr": "JSON de la bibliothèque",
+    "it": "Libreria JSON",
+    "pt": "JSON da biblioteca"
+  },
+  "componenti.mode": {
+    "de": "Vorgang",
+    "en": "Operation",
+    "es": "Operación",
+    "fr": "Opération",
+    "it": "Operazione",
+    "pt": "Operação"
+  },
+  "componenti.mount": {
+    "de": "Halterung",
+    "en": "Mount",
+    "es": "Soporte",
+    "fr": "Fixation",
+    "it": "Attacco",
+    "pt": "Fixação"
+  },
+  "componenti.mountLimit": {
+    "de": "Alle 24 Halterungen sind belegt.",
+    "en": "All 24 mounts are in use.",
+    "es": "Los 24 soportes están en uso.",
+    "fr": "Les 24 fixations sont utilisées.",
+    "it": "Sono già presenti 24 attacchi.",
+    "pt": "Os 24 suportes estão em uso."
+  },
+  "componenti.no": {
+    "de": "Nein",
+    "en": "No",
+    "es": "No",
+    "fr": "Non",
+    "it": "No",
+    "pt": "Não"
+  },
+  "componenti.noChainline": {
+    "de": "Es gibt keinen Platz für eine weitere Kettenlinie.",
+    "en": "There is no space for an additional chainline.",
+    "es": "No hay espacio para otra línea de cadena.",
+    "fr": "Il n’y a pas de place pour une ligne de chaîne supplémentaire.",
+    "it": "Non c’è spazio per una nuova linea catena.",
+    "pt": "Não há espaço para outra linha de corrente."
+  },
+  "componenti.offset": {
+    "de": "Versatz",
+    "en": "Offset",
+    "es": "Desplazamiento",
+    "fr": "Décalage",
+    "it": "Scostamento",
+    "pt": "Deslocamento"
+  },
+  "componenti.opposed": {
+    "de": "Entgegengesetzt",
+    "en": "Opposed",
+    "es": "Opuesto",
+    "fr": "Opposée",
+    "it": "Opposto",
+    "pt": "Oposta"
+  },
+  "componenti.place": {
+    "de": "Ausrichtung berechnen",
+    "en": "Calculate placement",
+    "es": "Calcular colocación",
+    "fr": "Calculer le placement",
+    "it": "Calcola allineamento",
+    "pt": "Calcular posicionamento"
+  },
+  "componenti.placement": {
+    "de": "Starre Ausrichtung",
+    "en": "Rigid placement",
+    "es": "Colocación rígida",
+    "fr": "Placement rigide",
+    "it": "Allineamento rigido",
+    "pt": "Posicionamento rígido"
+  },
+  "componenti.placementHelp": {
+    "de": "Berechne die Transformation zwischen zwei Bezugspunkten auf den Zeichnungsachsen.",
+    "en": "Calculate the transform between two datums on the drawing axes.",
+    "es": "Calcula la transformación entre dos referencias en los ejes del dibujo.",
+    "fr": "Calculez la transformation entre deux repères sur les axes du dessin.",
+    "it": "Calcola la trasformazione tra due punti di riferimento sugli assi del disegno.",
+    "pt": "Calcule a transformação entre duas referências nos eixos do desenho."
+  },
+  "componenti.postMount": {
+    "de": "Post mount",
+    "en": "Post mount",
+    "es": "Post mount",
+    "fr": "Post mount",
+    "it": "Post mount",
+    "pt": "Post mount"
+  },
+  "componenti.rear": {
+    "de": "Hinten",
+    "en": "Rear",
+    "es": "Trasera",
+    "fr": "Arrière",
+    "it": "Posteriore",
+    "pt": "Traseira"
+  },
+  "componenti.rearAxle": {
+    "de": "Hinterachse",
+    "en": "Rear axle",
+    "es": "Eje trasero",
+    "fr": "Axe arrière",
+    "it": "Asse posteriore",
+    "pt": "Eixo traseiro"
+  },
+  "componenti.reference": {
+    "de": "Referenz",
+    "en": "Reference",
+    "es": "Referencia",
+    "fr": "Référence",
+    "it": "Riferimento",
+    "pt": "Referência"
+  },
+  "componenti.remove": {
+    "de": "Entfernen",
+    "en": "Remove",
+    "es": "Quitar",
+    "fr": "Retirer",
+    "it": "Rimuovi",
+    "pt": "Remover"
+  },
+  "componenti.revisionExists": {
+    "de": "Diese Revision hat bereits andere Daten.",
+    "en": "This revision already exists with different data.",
+    "es": "Esta revisión ya existe con datos diferentes.",
+    "fr": "Cette révision existe déjà avec des données différentes.",
+    "it": "Questa revisione esiste già con dati diversi.",
+    "pt": "Esta revisão já existe com dados diferentes."
+  },
+  "componenti.roll": {
+    "de": "Drehung",
+    "en": "Roll",
+    "es": "Rotación",
+    "fr": "Rotation",
+    "it": "Rotazione",
+    "pt": "Rotação"
+  },
+  "componenti.same": {
+    "de": "Gleich",
+    "en": "Same",
+    "es": "Igual",
+    "fr": "Identique",
+    "it": "Concorde",
+    "pt": "Igual"
+  },
+  "componenti.seatTop": {
+    "de": "Oberes Sitzrohrende",
+    "en": "Top of seat tube",
+    "es": "Parte superior del tubo del sillín",
+    "fr": "Sommet du tube de selle",
+    "it": "Sommità del piantone",
+    "pt": "Topo do tubo do selim"
+  },
+  "componenti.side": {
+    "de": "Position",
+    "en": "Position",
+    "es": "Posición",
+    "fr": "Position",
+    "it": "Posizione",
+    "pt": "Posição"
+  },
+  "componenti.sourceDatum": {
+    "de": "Quellbezug",
+    "en": "Source datum",
+    "es": "Referencia de origen",
+    "fr": "Repère source",
+    "it": "Riferimento di origine",
+    "pt": "Referência de origem"
+  },
+  "componenti.sources": {
+    "de": "Quellen",
+    "en": "Sources",
+    "es": "Fuentes",
+    "fr": "Sources",
+    "it": "Fonti",
+    "pt": "Fontes"
+  },
+  "componenti.special": {
+    "de": "Verwende für diesen Rahmen die Befehle für Sonderrahmen.",
+    "en": "Use the special frame commands for this frame.",
+    "es": "Usa los comandos de cuadros especiales para este cuadro.",
+    "fr": "Utilisez les commandes de cadres spéciaux pour ce cadre.",
+    "it": "Per questo telaio usa i comandi dei telai speciali.",
+    "pt": "Use os comandos de quadros especiais para este quadro."
+  },
+  "componenti.status": {
+    "de": "Status",
+    "en": "Status",
+    "es": "Estado",
+    "fr": "État",
+    "it": "Stato",
+    "pt": "Estado"
+  },
+  "componenti.storageError": {
+    "de": "Persönliche Bibliothek: {detail}",
+    "en": "Personal library: {detail}",
+    "es": "Biblioteca personal: {detail}",
+    "fr": "Bibliothèque personnelle : {detail}",
+    "it": "Libreria personale: {detail}",
+    "pt": "Biblioteca pessoal: {detail}"
+  },
+  "componenti.targetDatum": {
+    "de": "Zielbezug",
+    "en": "Target datum",
+    "es": "Referencia de destino",
+    "fr": "Repère cible",
+    "it": "Riferimento di arrivo",
+    "pt": "Referência de destino"
+  },
+  "componenti.transferHint": {
+    "de": "Kopiere das JSON zum Exportieren oder füge eine Bibliothek zum Importieren ein.",
+    "en": "Copy the JSON to export it, or paste a library to import.",
+    "es": "Copia el JSON para exportarlo o pega una biblioteca para importarla.",
+    "fr": "Copiez le JSON pour l’exporter ou collez une bibliothèque à importer.",
+    "it": "Copia il JSON per esportare, oppure incolla una libreria da importare.",
+    "pt": "Copie o JSON para exportar ou cole uma biblioteca para importar."
+  },
+  "componenti.transform": {
+    "de": "Transformationsmatrix",
+    "en": "Transformation matrix",
+    "es": "Matriz de transformación",
+    "fr": "Matrice de transformation",
+    "it": "Matrice di trasformazione",
+    "pt": "Matriz de transformação"
+  },
+  "componenti.value": {
+    "de": "Wert",
+    "en": "Value",
+    "es": "Valor",
+    "fr": "Valeur",
+    "it": "Valore",
+    "pt": "Valor"
+  },
+  "componenti.vertexRequired": {
+    "de": "Gib für jeden Eckpunkt beide Koordinaten ein.",
+    "en": "Enter both coordinates for each vertex.",
+    "es": "Introduce ambas coordenadas de cada vértice.",
+    "fr": "Saisissez les deux coordonnées de chaque sommet.",
+    "it": "Inserisci entrambe le coordinate di ogni vertice.",
+    "pt": "Introduza ambas as coordenadas de cada vértice."
+  },
+  "componenti.vertices": {
+    "de": "Anzahl der Eckpunkte",
+    "en": "Vertex count",
+    "es": "Número de vértices",
+    "fr": "Nombre de sommets",
+    "it": "Numero di vertici",
+    "pt": "Número de vértices"
+  },
+  "componenti.x": {
+    "de": "X",
+    "en": "X",
+    "es": "X",
+    "fr": "X",
+    "it": "X",
+    "pt": "X"
+  },
+  "componenti.y": {
+    "de": "Y",
+    "en": "Y",
+    "es": "Y",
+    "fr": "Y",
+    "it": "Y",
+    "pt": "Y"
+  },
+  "componenti.yes": {
+    "de": "Ja",
+    "en": "Yes",
+    "es": "Sí",
+    "fr": "Oui",
+    "it": "Sì",
+    "pt": "Sim"
+  },
+  "componenti.z": {
+    "de": "Z",
+    "en": "Z",
+    "es": "Z",
+    "fr": "Z",
+    "it": "Z",
+    "pt": "Z"
+  }
+}
