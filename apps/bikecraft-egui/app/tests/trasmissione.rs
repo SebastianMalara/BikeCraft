@@ -1,0 +1,349 @@
+//! Studio drivetrain parity through the app's public panel entry points.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::forms::{self, Kind};
+use bikecraft_egui::settings::{Settings, ThemeMode};
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+const GRAVEL: &str = include_str!("../../../../examples/gravel-drivetrain.json");
+type State = Option<BikeCraftApp>;
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().expect("app")
+}
+
+fn harness() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).build_ui_state(
+        |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false)).ui(ui),
+        None,
+    );
+    h.step();
+    load(app(&mut h));
+    h
+}
+
+fn load(app: &mut BikeCraftApp) {
+    assert!(app.load(serde_json::from_str(GRAVEL).unwrap(), None, "opened", true));
+    app.tabs[0] = 3;
+    app.doc_mut().views = [None; 2];
+}
+
+fn set(app: &mut BikeCraftApp, key: &str, value: &str) {
+    let index = app.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("missing {key}"));
+    app.panel_mut().unwrap().draft[index] = value.into();
+}
+
+fn assert_no_error(app: &BikeCraftApp) {
+    assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
+}
+
+fn studio(app: &BikeCraftApp, op: &str, payload: Value) -> Value {
+    let reply = bikecraft_core::execute(&json!({"contract_version":1,"operation":op,"payload":payload}), app.engine.resources());
+    assert_eq!(reply["ok"], true, "{reply}");
+    reply["result"].clone()
+}
+
+fn compare_edit(app: &mut BikeCraftApp, expected: &Value, edit: impl FnOnce(&mut BikeCraftApp)) {
+    let before = bikecraft_host::project::save(&app.doc().document);
+    let steps = app.doc().history.steps().len();
+    edit(app);
+    assert_no_error(app);
+    assert_eq!(app.doc().history.steps().len(), steps + 1);
+    let after = bikecraft_host::project::save(&app.doc().document);
+    assert_eq!(&app.doc().document, expected);
+    app.go_to(steps - 1);
+    assert_eq!(bikecraft_host::project::save(&app.doc().document), before);
+    app.go_to(steps);
+    assert_eq!(bikecraft_host::project::save(&app.doc().document), after);
+}
+
+fn compare_geometry(app: &mut BikeCraftApp, changes: Value) {
+    let expected = studio(
+        app,
+        "project.geometry",
+        json!({
+            "document":app.doc().document, "changes":{}, "wheel_changes":{},
+            "drivetrain_changes":changes, "view":"side"
+        }),
+    )["document"]
+        .clone();
+    compare_edit(app, &expected, |app| assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error));
+}
+
+fn observed_table(app: &BikeCraftApp) -> Vec<Vec<String>> {
+    app.form()
+        .unwrap()
+        .fields
+        .into_iter()
+        .find_map(|f| match f.kind {
+            Kind::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn chainring_grid_matches_studio_and_changes_the_gear_table() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("gear_table");
+    let before = observed_table(app);
+    app.open_command("chainrings");
+    set(app, "teeth", "42");
+    // drivetrain-grid-model.js: moveElement(gravel.drivetrain, "chainrings", 0, 42).
+    let expected = studio(
+        app,
+        "assembly.drivetrain",
+        json!({
+            "document":app.doc().document,
+            "changes":{"chainrings":[{"teeth":42,"chainline_mm":47.5,"thickness_mm":3},
+                {"teeth":24,"chainline_mm":42.5,"thickness_mm":3}],"selected_chainring":0},
+        }),
+    )["document"]
+        .clone();
+    compare_edit(app, &expected, |app| assert!(app.apply_panel()));
+    app.open_command("gear_table");
+    assert_ne!(observed_table(app), before);
+    let groups = forms::trasmissione::tree(app);
+    assert_eq!(groups[0].rows.len(), 5);
+    assert_eq!(groups[0].rows[0].cmd, "chainrings");
+    assert_eq!(groups[0].rows[0].sel[1], ("row".into(), "0".into()));
+}
+
+#[test]
+fn dimensions_match_studio_for_cranks_pedals_chainline_chain_and_derailleurs() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("cranks");
+    set(app, "cadence_rpm", "100");
+    compare_geometry(app, json!({"cadence_rpm":100}));
+
+    app.open_command("pedals");
+    set(app, "pedal_width_mm", "105");
+    compare_geometry(app, json!({"pedal_width_mm":105}));
+
+    app.open_command("chainline");
+    let shown = app.form().unwrap().field("chainrings").unwrap().value.clone();
+    let expected = app.doc().drawing.scene["drivetrain"]["metrics"]["front_chainline_selected_mm"].as_f64().unwrap();
+    assert_eq!(forms::parse(app.settings.units, forms::Unit::Mm, &shown), Some(expected));
+    let mut rings = app.doc().drawing.scene["drivetrain"]["parameters"]["chainrings"].clone();
+    rings[0]["chainline_mm"] = json!(48);
+    set(app, "chainrings", "48");
+    compare_geometry(app, json!({"chainrings":rings}));
+
+    app.open_command("chain");
+    set(app, "extra_pairs", "2");
+    let mut sizing = app.doc().drawing.scene["drivetrain"]["parameters"]["sizing"].clone();
+    if sizing.is_null() {
+        sizing = json!({"mode":"derailleur","belt_pitch_mm":11,"belt_teeth":[]});
+    }
+    sizing["extra_pairs"] = json!(2);
+    compare_geometry(app, json!({"sizing":sizing}));
+
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    set(app, "family", "study");
+    set(app, "pitch_gap_mm", "9");
+    compare_geometry(
+        app,
+        json!({"rear_derailleur":{"pitch_gap_mm":9,"cage_length_mm":75,"cage_angle_deg":35,
+        "guide_angle_deg":20,"guide_teeth":11,"tension_teeth":11}}),
+    );
+}
+
+#[test]
+fn core_errors_leave_the_document_and_history_unchanged() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("cranks");
+    set(app, "crank_length_mm", "-10");
+    let before = app.doc().document.clone();
+    let steps = app.doc().history.steps().len();
+    assert!(!app.apply_panel());
+    assert!(app.panel().unwrap().error.as_ref().is_some_and(|s| !s.is_empty()));
+    assert_eq!(app.doc().document, before);
+    assert_eq!(app.doc().history.steps().len(), steps);
+}
+
+#[test]
+fn wizard_reviews_the_studio_candidate_then_installs_once() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let current = &app.doc().document;
+    let changes = json!({
+        "crank_length_mm": 172.5,
+        "chainrings":[{"teeth":46,"chainline_mm":47.5,"thickness_mm":3},{"teeth":30,"chainline_mm":42.5,"thickness_mm":3}],
+        "selected_chainring":0
+    });
+    let changes = if current["drivetrain"]["sizing"].is_object() {
+        let mut changes = changes;
+        changes["sizing"] = current["drivetrain"]["sizing"].clone();
+        changes
+    } else {
+        changes
+    };
+    let mut expected = studio(app, "assembly.drivetrain", json!({"document":current,"changes":changes}))["document"].clone();
+    expected["previous_drivetrain"] = json!({"drivetrain":current["drivetrain"]});
+    let before = current.clone();
+    app.open_command("drive_wizard");
+    assert!(app.form().unwrap().window);
+    app.form_action("next");
+    set(app, "frontTeeth", "46 / 30");
+    set(app, "length", "172.5");
+    for _ in 0..3 {
+        app.form_action("next");
+        assert_no_error(app);
+    }
+    assert_eq!(app.doc().document, before);
+    assert!(app.form().unwrap().field("install").is_some());
+    compare_edit(app, &expected, |app| app.form_action("install"));
+    app.form_action("restore");
+    assert_no_error(app);
+    assert_eq!(app.doc().document["drivetrain"], before["drivetrain"]);
+}
+
+#[test]
+fn compatibility_displays_known_catalog_mismatches() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let bad = incompatible(app);
+    assert!(app.load(bad, None, "opened", true));
+    app.open_command("drive_compat");
+    let error = app.lang().t("driveWizard.verdict.error");
+    let table = observed_table(app);
+    for label in ["driveWizard.mount", "driveWizard.rearSpeeds"] {
+        assert!(table.iter().any(|r| r[1] == app.lang().t(label) && r[4] == error), "{table:?}");
+    }
+}
+
+fn incompatible(app: &BikeCraftApp) -> Value {
+    let mut bad = studio(
+        app,
+        "component.catalog_apply",
+        json!({"document":app.doc().document,
+        "slot":"rear_derailleur","snapshot":{"id":"shimano-rd-r9250"}}),
+    )["document"]
+        .clone();
+    bad["drivetrain"]["catalog"]["rear_derailleur_mount"] = json!("full_mount_udh");
+    bad
+}
+
+#[test]
+fn lab_shows_v16_numbers_and_saves_overrides_as_one_edit() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let report = studio(app, "drivetrain.lab.analyze", json!({"document":app.doc().document}));
+    app.open_command("drive_lab");
+    assert!(app.form().unwrap().window);
+    app.form_instant("view", "results");
+    let table = observed_table(app);
+    assert_eq!(table.len(), 11);
+    for (number, row) in table.iter().enumerate() {
+        let expected = report["rows"][number]["target_mm"].as_f64().unwrap();
+        assert_eq!(row[1], format!("{expected:.2}"));
+    }
+    app.form_instant("view", "overrides");
+    set(app, "note", "Measured from the cable datum");
+    let mut study = report["study"].clone();
+    study["overrides"]["note"] = json!("Measured from the cable datum");
+    let expected = studio(app, "project.drivetrain_lab.save", json!({"document":app.doc().document,"study":study}))["document"].clone();
+    compare_edit(app, &expected, |app| app.form_action("save"));
+    app.form_instant("view", "overrides");
+    set(app, "alignment_gear", "12");
+    let before = app.doc().document.clone();
+    app.form_action("save");
+    assert!(app.panel().unwrap().error.is_some());
+    assert_eq!(app.doc().document, before);
+}
+
+#[test]
+fn p3_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (theme, name) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+        let settings = Settings { theme, ..Settings::default() };
+        let mut h =
+            Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, app: &mut State| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+                },
+                None,
+            );
+        h.step();
+        load(app(&mut h));
+        let a = app(&mut h);
+        let bad = incompatible(a);
+        assert!(a.load(bad, None, "opened", true));
+        a.doc_mut().views = [None; 2];
+        let mut shots = Vec::new();
+        for panel in forms::trasmissione::PANELS {
+            let cmd = panel.cmd;
+            let a = app(&mut h);
+            a.open_command(cmd);
+            if cmd == "drive_lab" {
+                a.form_instant("view", "results");
+            }
+            for _ in 0..6 {
+                h.step();
+            }
+            shots.push((format!("{dir}/{cmd}-{name}.png"), h.render().expect("render")));
+        }
+        for (path, image) in shots {
+            image.save(path).unwrap();
+        }
+    }
+}
+
+#[test]
+fn lab_reproduces_the_core_on_every_openable_example() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    let mut count = 0;
+    for entry in path.read_dir().unwrap().flatten() {
+        if entry.path().extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        let doc = serde_json::from_slice::<Value>(&std::fs::read(entry.path()).unwrap()).unwrap();
+        if !app.load(doc, None, "opened", true) {
+            continue;
+        }
+        count += 1;
+        app.open_command("drive_lab");
+        app.form_instant("view", "results");
+        assert_no_error(app);
+        let report = studio(app, "drivetrain.lab.analyze", json!({"document":app.doc().document}));
+        let table = observed_table(app);
+        assert_eq!(table.len(), report["rows"].as_array().unwrap().len());
+        for (i, row) in table.iter().enumerate() {
+            assert_eq!(row[1], format!("{:.2}", report["rows"][i]["target_mm"].as_f64().unwrap()));
+        }
+        app.close_panel();
+        app.close_doc(app.active);
+    }
+    assert!(count >= 20, "Only {count} examples opened");
+}
+
+#[test]
+fn wizard_belt_aligns_the_new_pair_before_review() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("drive_wizard");
+    set(app, "type", "belt");
+    for _ in 0..4 {
+        app.form_action("next");
+        assert_no_error(app);
+    }
+    assert!(app.form().unwrap().field("install").is_some());
+    app.form_action("install");
+    assert_no_error(app);
+    let drivetrain = &app.doc().document["drivetrain"];
+    assert_eq!(drivetrain["chainrings"].as_array().unwrap().len(), 1);
+    assert_eq!(drivetrain["cassette"].as_array().unwrap().len(), 1);
+    assert_eq!(drivetrain["sizing"]["mode"], "belt");
+    assert_eq!(drivetrain["chainrings"][0]["teeth"], 40);
+    assert_eq!(drivetrain["chainrings"][0]["chainline_mm"], drivetrain["cassette"][0]["chainline_mm"]);
+    assert_eq!(app.doc().history.steps().len(), 2);
+}
