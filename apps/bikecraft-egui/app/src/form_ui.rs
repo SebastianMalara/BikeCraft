@@ -64,7 +64,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
     let cmd = commands::find(cmd_id);
     let (title, icon) = match target {
-        Some(id) => (lang.t(crate::dims::message(id)), "pencil-ruler"),
+        Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
         None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
     };
     let form = app.form();
@@ -323,13 +323,19 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     let units = app.settings.units;
     let editable = Engine::editable(&app.doc().drawing.scene, &app.doc().document, id);
     let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
-    let unit = if crate::dims::is_angle(id) { "°" } else { units.suffix() };
+    let unit = if bikecraft_presentation::standard_dimensions::is_angle(id) { "°" } else { units.suffix() };
     let field = Id::NULL.with(("reading-field", id));
     if app.panel_mut().and_then(|p| p.focus.take()).is_some() {
         ui.memory_mut(|m| m.request_focus(field));
     }
     let mut draft = app.panel().and_then(|p| p.draft.first().cloned()).unwrap_or_default();
-    let row = widgets::Row { letter: None, label: lang.t(crate::dims::message(id)), unit, label_width: label_w, invalid: false };
+    let row = widgets::Row {
+        letter: None,
+        label: lang.t(bikecraft_presentation::standard_dimensions::message(id)),
+        unit,
+        label_width: label_w,
+        invalid: false,
+    };
     let mut commit = false;
     if editable {
         let out = widgets::number_row(ui, field, row, &mut draft);

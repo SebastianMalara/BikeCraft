@@ -16,11 +16,11 @@ use crate::{
     interfaces::vector,
     CoreError, CoreResult, Resources,
 };
+pub use bikecraft_cad::mesh::{write_obj, BodyMesh, PreviewMesh};
 use bikecraft_cad::{
     section_envelope, section_loft, Curve, Datum, MajorAxis, PathSegment, SectionKind, Station,
     SweepSegment, Vector,
 };
-pub use bikecraft_cad::mesh::{write_obj, BodyMesh, PreviewMesh};
 pub use bikecraft_cad::{Body, Plan, Shape};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -140,7 +140,11 @@ pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult
 }
 
 /// Resolve a saved project directly to the typed, upload-ready preview mesh.
-pub fn preview_mesh(document: &Value, space: Space, resources: &Resources) -> CoreResult<PreviewMesh> {
+pub fn preview_mesh(
+    document: &Value,
+    space: Space,
+    resources: &Resources,
+) -> CoreResult<PreviewMesh> {
     let plan = plan(document, space, resources)?;
     bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)
 }

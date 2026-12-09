@@ -5,7 +5,6 @@ pub mod app;
 pub mod bottom;
 pub mod chrome;
 pub mod commands;
-pub mod dims;
 pub mod engine;
 pub mod form_ui;
 pub mod forms;

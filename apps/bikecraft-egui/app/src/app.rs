@@ -35,6 +35,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "imported" => ("imported", "file-input"),
         "params" => ("params_change", "ruler"),
         "dimension" => ("dim_change", "move-horizontal"),
+        "dimension_layout" => ("dim_layout", "pencil-ruler"),
         "node" => ("node_move", "circle-dot"),
         // A panel edit: the command's own name and icon.
         other => match commands::find(other) {
@@ -82,7 +83,7 @@ pub struct ImportReview {
 #[derive(Default)]
 pub struct ParamPanel {
     pub cmd: &'static str,
-    /// The reading a "dimension" panel edits (a [`crate::dims::LABELS`] id).
+    /// The reading a "dimension" panel edits (a `standard_dimensions::LABELS` id).
     pub target: Option<&'static str>,
     /// Typed text per field of the primary-dimensions form, in display units.
     pub draft: Vec<String>,
@@ -121,6 +122,9 @@ pub const PRIMARY: &[Field] = &[
 pub enum DragTarget {
     /// Scrub a standard reading (its id).
     Reading(&'static str),
+    /// Move a standard reading to another lane by its dimension line (Studio's
+    /// grip): steps of `spacing` points along `axis`, within `min..=max`.
+    Lane { id: &'static str, axis: [f64; 2], spacing: f64, min: i64, max: i64 },
     /// Move a drawing node (its id).
     Node(String),
 }
@@ -212,6 +216,8 @@ pub struct Probe {
     pub canvas: Option<Rect>,
     /// Placed standard readings: id and label box.
     pub readings: Vec<(&'static str, Rect)>,
+    /// Their dimension lines (Studio's grips), dragged to change lane.
+    pub grips: Vec<(&'static str, Vec<Pos2>)>,
     /// Shown readings that found no room on the uncovered canvas.
     pub unplaced: Vec<&'static str>,
     /// Screen boxes of the drawing's drag handles (its nodes).
@@ -816,7 +822,7 @@ impl BikeCraftApp {
 
     /// The current value of standard reading `id` on the drawing.
     pub fn reading_value(&self, id: &str) -> Option<f64> {
-        crate::dims::readings(&self.doc().drawing.scene).into_iter().find(|r| r.id == id).map(|r| r.value)
+        bikecraft_presentation::standard_dimensions::readings(&self.doc().drawing.scene).into_iter().find(|r| r.id == id).map(|r| r.value)
     }
 
     fn panel_texts(&self) -> Vec<String> {
@@ -1032,6 +1038,18 @@ impl BikeCraftApp {
         }
     }
 
+    /// Studio's "Reset layout" of the standard readings (`reset_layout`): every
+    /// reading back to its automatic lane, one undo step; nothing when none moved.
+    pub fn reset_reading_layout(&mut self) {
+        let doc = &self.doc().document;
+        if bikecraft_presentation::standard_dimensions::layout(doc).is_empty() {
+            return;
+        }
+        let next = bikecraft_presentation::standard_dimensions::reset_layout(doc);
+        let label = self.lang().t("readings_reset").to_string();
+        self.commit(next, "dimension_layout", &label);
+    }
+
     /// Switch Dimensioni principali between the ground and the frame reference.
     pub fn set_reference(&mut self, frame: bool) {
         self.reference_frame = frame;
@@ -1045,7 +1063,7 @@ impl BikeCraftApp {
         if shown.as_deref() == Some(text.as_str()) {
             return true;
         }
-        let name = lang.t(crate::dims::message(id));
+        let name = lang.t(bikecraft_presentation::standard_dimensions::message(id));
         let Ok(v) = text.replace(',', ".").parse::<f64>() else {
             let msg = lang.f("field_invalid", &[("field", name), ("text", &text)]);
             if let Some(p) = self.panel_mut() {
@@ -1053,11 +1071,11 @@ impl BikeCraftApp {
             }
             return false;
         };
-        let value = if crate::dims::is_angle(id) { v } else { self.settings.units.parse(v) };
+        let value = if bikecraft_presentation::standard_dimensions::is_angle(id) { v } else { self.settings.units.parse(v) };
         let d = self.doc();
         match self.engine.set_reading(&d.document, &d.drawing.scene, id, value) {
             Ok(next) => {
-                let detail = format!("{} {}", crate::dims::code(id), self.value_text(id, value));
+                let detail = format!("{} {}", bikecraft_presentation::standard_dimensions::code(id), self.value_text(id, value));
                 self.commit(next, "dimension", &detail);
                 true
             }

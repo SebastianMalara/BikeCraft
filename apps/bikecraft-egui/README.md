@@ -20,7 +20,6 @@ a stub panel that names the phase bringing their interface.
 | `app/` (`bikecraft-egui`, binary `bikecraft`) | Start page, Progetto · Disegno · 3D, parameter panel, side drawing, history, Settings, native dialogs (`rfd`) and macOS menus (`muda`) |
 | `app/src/commands.rs` | The command table: every command once (id, label key, icon, environment, tab, group, shortcut, enabled state); ribbon, search, menus, shortcuts and Settings › Shortcuts read it |
 | `app/assets/i18n/` | `shell.json` (the app's own keys, six languages), one `shell-<group>.json` per U3 package (merged at load; a key lives in one file only) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
-| `app/src/dims.rs` | Studio's standard readings (`standard-dimensions.js`): the 16 readings, their witness lines and the label placement |
 | `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
 | `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
 | `app/src/sheet.rs`, `model3d.rs` | The Disegno and 3D canvases (U4; placeholders until their packages land) |
@@ -154,10 +153,14 @@ U2a (files, imports, undo through `bikecraft-host`):
 
 U2b (tree, drawing, direct edit):
 
-- **Standard readings** on the side drawing, ported from Studio: WB, Stack, Reach,
-  BBD, FC, CS, ETT, TT, ST, HT, LHS, A-C, Rake, Trail, SA, HA, with the same lanes,
-  kinds and collision search (lane, then ±22/44/66/88, then the other side, five
-  sideways shifts, then a callout with a leader). They show the posed (ground)
+- **Standard readings** on the side drawing, from
+  `bikecraft_presentation::standard_dimensions` (Studio's
+  `standard-dimensions.js`, shared with the exports): WB, Stack, Reach, BBD, FC,
+  CS, ETT, TT, ST, HT, LHS, A-C, Rake, Trail, SA, HA, with the same lanes, kinds,
+  collision search, decimal mark per language, angle labels on the arc and the
+  document's pinned lanes (`dimension_layout`). Dragging a reading's dimension
+  line moves it to another lane within its reachable steps (one undo step); the
+  tree's reset button next to the dimensions' eye puts every reading back. They show the posed (ground)
   values, as Studio's default reference. Labels are placed only on the canvas no
   panel covers, clear of the tubes, the node handles and each other; a reading
   with no room is left out (the tree says so). Colours come from the drawing

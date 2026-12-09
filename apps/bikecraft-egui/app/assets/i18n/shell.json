@@ -2694,5 +2694,29 @@
   "es": "Reducir zoom",
   "fr": "Réduire le zoom",
   "pt": "Reduzir"
+ },
+ "dim_layout": {
+  "it": "Quota spostata",
+  "en": "Dimension moved",
+  "de": "Maß verschoben",
+  "es": "Cota movida",
+  "fr": "Cote déplacée",
+  "pt": "Cota movida"
+ },
+ "readings_reset": {
+  "it": "Ripristina la posizione delle quote",
+  "en": "Reset the dimensions' layout",
+  "de": "Lage der Maße zurücksetzen",
+  "es": "Restablecer la posición de las cotas",
+  "fr": "Réinitialiser la position des cotes",
+  "pt": "Repor a posição das cotas"
+ },
+ "reading_line_hint": {
+  "it": "Trascina la linea di quota per spostarla",
+  "en": "Drag the dimension line to move it",
+  "de": "Maßlinie ziehen, um sie zu verschieben",
+  "es": "Arrastra la línea de cota para moverla",
+  "fr": "Faites glisser la ligne de cote pour la déplacer",
+  "pt": "Arraste a linha de cota para a mover"
  }
 }

@@ -111,13 +111,29 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     if widgets::icon_button_at(ui, eye, if on { "eye" } else { "eye-off" }, tip, t.icon, t.hover).clicked() {
         app.settings.readings = !on;
     }
+    // Studio's "Reset layout" of the readings: back to their automatic lanes, one undo step.
+    let moved = !bikecraft_presentation::standard_dimensions::layout(&app.doc().document).is_empty();
+    if moved {
+        let reset = Rect::from_center_size(pos2(header.right() - 42.0, header.center().y), vec2(24.0, 24.0));
+        if widgets::icon_button_at(ui, reset, "undo-2", lang.t("readings_reset"), t.icon, t.hover).clicked() {
+            app.reset_reading_layout();
+        }
+    }
     let editing = app.panel().and_then(|p| p.target);
     let placed: Vec<&str> = app.probe.readings.iter().map(|(id, _)| *id).collect();
-    for row in crate::dims::readings(&app.doc().drawing.scene).into_iter().filter(|_| open) {
+    for row in bikecraft_presentation::standard_dimensions::readings(&app.doc().drawing.scene).into_iter().filter(|_| open) {
         let hidden = app.settings.hidden_readings.iter().any(|h| h == row.id);
-        let unit = if crate::dims::is_angle(row.id) { "°".to_string() } else { format!(" {}", units.suffix()) };
+        let unit =
+            if bikecraft_presentation::standard_dimensions::is_angle(row.id) { "°".to_string() } else { format!(" {}", units.suffix()) };
         let value = format!("{}{unit}", app.value_text(row.id, row.value));
-        let resp = tree_row(ui, t, Some(crate::dims::code(row.id)), lang.t(crate::dims::message(row.id)), &value, editing == Some(row.id));
+        let resp = tree_row(
+            ui,
+            t,
+            Some(bikecraft_presentation::standard_dimensions::code(row.id)),
+            lang.t(bikecraft_presentation::standard_dimensions::message(row.id)),
+            &value,
+            editing == Some(row.id),
+        );
         let eye = Rect::from_center_size(pos2(resp.rect.left() + 12.0, resp.rect.center().y), vec2(20.0, 20.0));
         let shown = on && !hidden;
         let tip = if !shown {
