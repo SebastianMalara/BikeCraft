@@ -193,3 +193,19 @@ fn vista_screenshots() {
         atlas.render().unwrap().save(dir.join(format!("icons-{name}.png"))).unwrap();
     }
 }
+
+/// The engine keeps the rider layer: the paths of presentation's `draw_rider`
+/// groups are tagged, so Show rider hides exactly them (not paths of the same colour).
+#[test]
+fn the_rider_outline_is_tagged_by_its_svg_group() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    h.step();
+    let a = app(&mut h);
+    let doc: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/gravel-mass.json")).unwrap();
+    assert!(a.load(doc, None, "opened", true));
+    assert!(!a.doc().drawing.prims.iter().any(|p| p.rider), "no rider, no rider paths");
+    open_rider(a);
+    let prims = &a.doc().drawing.prims;
+    let rider = prims.iter().filter(|p| p.rider).count();
+    assert!(rider > 0 && rider < prims.len(), "{rider} rider paths of {}", prims.len());
+}

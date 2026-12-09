@@ -23,6 +23,10 @@ pub const FONT: &[u8] = include_bytes!("../assets/fonts/DejaVuSans-subset.ttf");
 /// The core's own dimensions group; the first one is the BB drop.
 const LEGACY_GROUP: &str = "<g data-view-part=\"dimensions\">";
 const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
+/// The rider's group in the side SVG (presentation's `draw_rider`). usvg drops
+/// `data-*` attributes, so each rider group gets an id that marks its paths.
+const RIDER_GROUP: &str = "<g data-rider=";
+const RIDER_ID: &str = "bikecraft-rider";
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
 /// Reference frame used by every prototype.
 pub const SAMPLE_DOCUMENT: &str = include_str!("../../../../examples/albarda-m.json");
@@ -70,6 +74,8 @@ pub struct Prim {
     /// Part of the core's own BB-drop dimension, which the standard readings
     /// replace while they are shown (Studio's `data-standard-replaced`).
     pub legacy: bool,
+    /// Part of the rider outline (`data-rider`), hidden while Show rider is off.
+    pub rider: bool,
 }
 
 /// A draggable node of the drawing (`drawing_nodes`): position in drawing units
@@ -200,10 +206,18 @@ impl Engine {
         let t = now();
         let svg = preview["svg"].as_str().ok_or("preview without svg")?;
         // Studio hides the first dimensions group (the BB drop) under its readings.
-        let marked = svg.replacen(LEGACY_GROUP, &format!("<g id=\"{LEGACY_ID}\" {}", &LEGACY_GROUP[3..]), 1);
+        let legacy = svg.replacen(LEGACY_GROUP, &format!("<g id=\"{LEGACY_ID}\" {}", &LEGACY_GROUP[3..]), 1);
+        // One id per rider group (a tandem draws two riders), so ids stay unique.
+        let mut marked = String::with_capacity(legacy.len() + 64);
+        for (i, part) in legacy.split(RIDER_GROUP).enumerate() {
+            if i > 0 {
+                marked.push_str(&format!("<g id=\"{RIDER_ID}-{i}\" data-rider="));
+            }
+            marked.push_str(part);
+        }
         let tree = usvg::Tree::from_str(&marked, &self.options).map_err(|e| e.to_string())?;
         let mut prims = Vec::new();
-        collect(tree.root(), false, &mut prims);
+        collect(tree.root(), false, false, &mut prims);
         let view_box = view_box(svg).ok_or("svg without viewBox")?;
         // usvg maps the view box to (0, 0); move paths back to drawing units so
         // they share coordinates with the engine's structured data.
@@ -646,12 +660,13 @@ fn color(c: usvg::Color, opacity: f32) -> Rgba {
     Rgba { r: c.red as f32 / 255.0, g: c.green as f32 / 255.0, b: c.blue as f32 / 255.0, a: opacity }
 }
 
-fn collect(group: &usvg::Group, legacy: bool, out: &mut Vec<Prim>) {
+fn collect(group: &usvg::Group, legacy: bool, rider: bool, out: &mut Vec<Prim>) {
     let legacy = legacy || group.id() == LEGACY_ID;
+    let rider = rider || group.id().starts_with(RIDER_ID);
     for node in group.children() {
         match node {
-            usvg::Node::Group(g) => collect(g, legacy, out),
-            usvg::Node::Text(t) => collect(t.flattened(), legacy, out),
+            usvg::Node::Group(g) => collect(g, legacy, rider, out),
+            usvg::Node::Text(t) => collect(t.flattened(), legacy, rider, out),
             usvg::Node::Path(p) => {
                 if !p.is_visible() {
                     continue;
@@ -679,7 +694,7 @@ fn collect(group: &usvg::Group, legacy: bool, out: &mut Vec<Prim>) {
                 if fill.is_none() && stroke.is_none() {
                     continue;
                 }
-                out.push(Prim { segs: segments(p.data(), p.abs_transform()), fill, even_odd, stroke, legacy });
+                out.push(Prim { segs: segments(p.data(), p.abs_transform()), fill, even_odd, stroke, legacy, rider });
             }
             usvg::Node::Image(_) => {}
         }

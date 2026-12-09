@@ -12,7 +12,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 
 use crate::app::{mac, BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP};
 use crate::commands::{self, WORKSPACES};
-use crate::engine::{Drawing, Engine, Node, Rgba};
+use crate::engine::{Drawing, Engine, Node};
 use crate::raster;
 use crate::settings::WheelMode;
 
@@ -329,14 +329,9 @@ fn rider_visible(app: &BikeCraftApp) -> bool {
 }
 
 fn drawing_without_rider(drawing: &Drawing) -> Vec<raster::Prepared> {
-    // The engine flattens SVG groups. These are the two paint colours used by
-    // presentation's `draw_rider` for the near and far sides of Studio's avatar.
-    fn rider_ink(c: Rgba) -> bool {
-        let rgb = [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8);
-        matches!(rgb, [0x6a, 0x51, 0x64] | [0x94, 0x7f, 0x8f])
-    }
+    // The engine marks the paths of presentation's `draw_rider` groups.
     let mut drawing = drawing.clone();
-    drawing.prims.retain(|p| !p.fill.is_some_and(rider_ink) && !p.stroke.as_ref().is_some_and(|s| rider_ink(s.color)));
+    drawing.prims.retain(|p| !p.rider);
     raster::prepare(&drawing)
 }
 
