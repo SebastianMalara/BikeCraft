@@ -198,6 +198,8 @@ async function run(browser, width, height) {
   try {
     await page.goto(url);
     await ready();
+    const notice = page.locator("#static-demo-banner button");
+    if (await notice.isVisible()) await notice.press("Enter");
     await checkReadings(expected);
     assert.equal(await standards.isChecked(), true);
     assert.equal(await centerlines.isChecked(), true);

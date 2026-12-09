@@ -3657,6 +3657,7 @@ async function exerciseStudioTranslated(page, language) {
 async function exerciseStudioEnglish(page) {
   const missing = await page.evaluate(async url => {
     const {messages} = await import(new URL('messages.js', url));
+    const {drivetrainLabMessages} = await import(new URL('drivetrain-lab-messages.js', url));
     const {german} = await import(new URL('messages-de.js', url));
     const {spanish} = await import(new URL('messages-es.js', url));
     const {french} = await import(new URL('messages-fr.js', url));
@@ -3664,9 +3665,10 @@ async function exerciseStudioEnglish(page) {
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
     const catalogs = {de:german, es:spanish, fr:french, pt:portuguese};
-    const errors = Object.entries(messages).flatMap(([id, source]) => languages
+    const completeCatalog = {...messages, ...drivetrainLabMessages};
+    const errors = Object.entries(completeCatalog).flatMap(([id, source]) => languages
       .filter(language => {
-        const translation = catalogs[language]?.[id] ?? source[language];
+        const translation = drivetrainLabMessages[id]?.[language] ?? catalogs[language]?.[id] ?? source[language];
         return !translation?.trim() || !source.it?.trim() ||
           placeholders(source.it) !== placeholders(translation);
       })
@@ -3677,7 +3679,7 @@ async function exerciseStudioEnglish(page) {
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
       for (const node of document.querySelectorAll('['+attribute+']')) {
         const id = node.getAttribute(attribute);
-        if (!Object.hasOwn(messages,id)) errors.push(id);
+        if (!Object.hasOwn(completeCatalog,id)) errors.push(id);
       }
     }
     return errors;
