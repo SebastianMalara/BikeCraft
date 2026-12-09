@@ -307,12 +307,8 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
                         &[(WheelMode::Zoom, lang.t("wheel_zoom").into()), (WheelMode::Pan, lang.t("wheel_pan").into())],
                     );
                 });
-                widgets::setting_row(body_ui, lang.t("pan_how"), None, |ui| {
-                    ui.label(RichText::new(lang.t("pan_how_body")).size(size::FONT_BODY).color(t.text_dim));
-                });
-                widgets::setting_row(body_ui, lang.t("zoom_how"), None, |ui| {
-                    ui.label(RichText::new(lang.t("zoom_how_body")).size(size::FONT_BODY).color(t.text_dim));
-                });
+                widgets::note_row(body_ui, lang.t("pan_how"), lang.t("pan_how_body"));
+                widgets::note_row(body_ui, lang.t("zoom_how"), lang.t("zoom_how_body"));
             }
             Page::Shortcuts => {
                 widgets::section(body_ui, lang.t("shortcuts"));

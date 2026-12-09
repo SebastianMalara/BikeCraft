@@ -222,11 +222,23 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
 }
 
 /// A settings row: label on the left, control on the right (SolidCraft's prefs rows).
+/// A heading with a paragraph under it, full width (help text in Settings).
+pub fn note_row(ui: &mut Ui, label: &str, body: &str) {
+    let t = theme::tokens(ui.ctx());
+    ui.add_space(6.0);
+    ui.label(RichText::new(label).font(theme::font_medium(size::FONT_LABEL)));
+    ui.label(RichText::new(body).size(size::FONT_BODY).color(t.text_dim));
+    ui.add_space(4.0);
+}
+
 pub fn setting_row(ui: &mut Ui, label: &str, hint: Option<&str>, add: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
+    let text_w = ui.available_width() * 0.55;
     ui.horizontal(|ui| {
         ui.set_min_height(36.0);
         ui.vertical(|ui| {
+            // The label and its hint wrap in the left part, so a long hint never runs under the control.
+            ui.set_max_width(text_w);
             ui.add_space(2.0);
             ui.label(RichText::new(label).font(theme::font_medium(size::FONT_LABEL)));
             if let Some(h) = hint {
