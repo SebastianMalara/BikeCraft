@@ -208,9 +208,10 @@ pub struct Raster {
 /// A point picked on the sheet ([`BikeCraftApp::request_pick`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pick {
-    /// A point in drawing millimetres (the side view's SVG coordinates, y down).
+    /// A point in model millimetres: `[x_mm, z_mm]`, z up (Studio's
+    /// `annotations.js` `pickView` point anchor).
     Point([f64; 2]),
-    /// The frame or component node clicked near (Studio's datums), by id.
+    /// The side view's datum clicked within 16 points (Studio's datum anchor).
     Datum(String),
 }
 
@@ -238,8 +239,6 @@ pub struct Probe {
     pub doc_tabs: Vec<Rect>,
     /// The open form window (studies, wizard, lab, catalog).
     pub window: Option<Rect>,
-    /// Disegno: where the side view sits on the paper (its view box on screen).
-    pub sheet_view: Option<Rect>,
 }
 
 /// One open project: its document, file, history, drawing, view and panel.
@@ -1052,7 +1051,7 @@ impl BikeCraftApp {
     /// Ask for a point on the sheet for the open panel (Studio's `annotations.js`
     /// `pickView`). The Disegno canvas shows a crosshair; when the user clicks the
     /// drawing, the panel's action `key` runs again and [`Self::take_pick`] returns
-    /// the point; Esc or closing the panel cancels. One key for both steps:
+    /// the point ([`crate::sheet::pick_point`]); Esc or closing the panel cancels. One key for both steps:
     /// `let Some(pick) = app.take_pick() else { app.request_pick(KEY); return Ok(None) };`
     pub fn request_pick(&mut self, key: &'static str) {
         self.pick_request = Some(key);
@@ -1651,6 +1650,12 @@ impl BikeCraftApp {
         match self.screen {
             Screen::Home => crate::home::show(self, ui, below),
             Screen::Work => crate::workspace::show(self, ui, below),
+        }
+        // A separate sheet window (U4 P1) stays live while another workspace or
+        // Home shows; the Disegno canvas registers it itself.
+        #[cfg(not(target_family = "wasm"))]
+        if !(self.screen == Screen::Work && WORKSPACES[self.workspace].id == "disegno") {
+            crate::sheet::show_detached(self, ui.ctx());
         }
         if self.settings_open {
             let note = {

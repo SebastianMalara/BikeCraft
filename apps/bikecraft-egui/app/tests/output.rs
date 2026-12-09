@@ -59,40 +59,31 @@ fn a_click_on_the_sheet_answers_a_pick_with_a_point_or_a_datum() {
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(a.pick_request(), Some("probe"));
-    let view = a.probe.sheet_view.expect("side view on the sheet");
-    let vb = a.doc().drawing.view_box;
-    let covered = a.probe.layout.unwrap().panels();
-    let to_screen =
-        |xy: [f32; 2]| pos2(view.left() + (xy[0] - vb[0]) / vb[2] * view.width(), view.top() + (xy[1] - vb[1]) / vb[3] * view.height());
-    let nodes: Vec<(String, Pos2)> = a.doc().drawing.nodes.iter().map(|n| (n.id.clone(), to_screen(n.xy))).collect();
-    // A point far from every node: drawing millimetres.
-    let at = (0..40)
+    let paper = a.probe.sheet.expect("paper on the canvas");
+    let grid: Vec<Pos2> = (1..60)
         .flat_map(|i| {
-            (0..20)
-                .map(move |j| pos2(view.left() + 4.0 + i as f32 * view.width() / 40.0, view.top() + 4.0 + j as f32 * view.height() / 20.0))
+            (1..40).map(move |j| pos2(paper.left() + paper.width() * i as f32 / 60.0, paper.top() + paper.height() * j as f32 / 40.0))
         })
-        .find(|p| nodes.iter().all(|(_, n)| n.distance(*p) > 30.0) && !covered.iter().any(|r| r.expand(4.0).contains(*p)))
-        .expect("an empty spot");
+        .collect();
+    let pick = |a: &BikeCraftApp, p: Pos2, datum: bool| bikecraft_egui::sheet::pick_point(a, p, datum);
+    // A point on the drawing away from every datum: model millimetres.
+    let at = *grid.iter().find(|p| pick(a, **p, true).is_none() && pick(a, **p, false).is_some()).expect("a free spot on the drawing");
+    let want = pick(a, at, false).unwrap();
+    let view_before = a.doc().views[1];
     click(&mut h, at);
     let a = app(&mut h);
     assert_eq!(a.pick_request(), None, "answered");
-    let Some(Pick::Point([x, y])) = a.last_pick.clone() else { panic!("point expected, got {:?}", a.last_pick) };
-    let want = [vb[0] + (at.x - view.left()) / view.width() * vb[2], vb[1] + (at.y - view.top()) / view.height() * vb[3]];
-    assert!((x - want[0] as f64).abs() < 0.01 && (y - want[1] as f64).abs() < 0.01, "{x},{y} vs {want:?}");
+    assert_eq!(a.last_pick, Some(Pick::Point([want["x_mm"].as_f64().unwrap(), want["z_mm"].as_f64().unwrap()])));
     assert!(a.panel().is_some(), "the panel stays open");
-    let view_before = a.doc().views[1];
+    assert_eq!(a.doc().views[1], view_before, "picking never moves the sheet");
 
-    // Near a node: that datum.
-    let (id, at) = nodes
-        .iter()
-        .find(|(_, p)| view.contains(*p) && !covered.iter().any(|r| r.expand(12.0).contains(*p)))
-        .cloned()
-        .expect("a free node");
+    // Near a datum: that datum.
+    let at = *grid.iter().find(|p| pick(a, **p, true).is_some()).expect("a datum on the sheet");
+    let want = pick(a, at, true).unwrap();
     app(&mut h).request_pick("probe");
     settle(&mut h);
-    click(&mut h, at + egui::vec2(3.0, -2.0));
-    assert_eq!(app(&mut h).last_pick, Some(Pick::Datum(id)));
-    assert_eq!(app(&mut h).doc().views[1], view_before, "picking never moves the sheet");
+    click(&mut h, at);
+    assert_eq!(app(&mut h).last_pick, Some(Pick::Datum(want["datum"].as_str().unwrap().to_string())));
 
     // Without a pick request a click picks nothing.
     app(&mut h).last_pick = None;
