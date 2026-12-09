@@ -1,25 +1,18 @@
 # BikeCraft changelog
 
-## Unreleased
+## 1.6.0
 
 - Studio fills the viewport in both editions. The Measurements and results bar starts collapsed and opens upward without scrolling the page.
 - Move standard side-view dimensions with a pointer, touch, or arrow keys. The project saves the lane adjustments and supports Undo and Reset dimension layout. Studio drawing and scaled-sheet exports use the saved layout when standard dimensions are included.
-
 - Authored tube sections (#181): the top, down and seat tube profiles are now authored at the tube's own nodes. Studio's profile editor sets the shape and sizes at the start, middle and end nodes and at up to 13 more stations, which can be added, moved and removed along the developed centreline. The shape presets are round, square, rectangular, oval and teardrop, and each illustrates its parameters and the section axes. Consecutive stations of different shapes are joined by a ruled point-by-point loft; one section along the whole tube is a sweep. The editor previews the join, its transitions and a longitudinal section with the inner profile, and explains each refusal: a wall that closes the bore, a shape change too abrupt for the distance between its stations, or a teardrop bore that leaves the axis. A material (steel, aluminium, titanium or generic carbon) is saved per tube and gives an estimated mass. The inspector shows a dimensioned cross-section at each station, the longitudinal section, the join, the material and the sampled minimum wall. Views, drawings, the cut list, SolidCraft, OCP STEP and FreeCAD all use the same resolved sections. Profiles measured on the stock remain available and open unchanged.
 - Curved teardrop volume: a teardrop tube on a bend reported a volume about 0.005 % too large, because the integration windows next to a bend took the bend's correction for the off-axis centroid. Each window now uses the segment that holds its midpoint. Round, oval and rectangular tubes are unchanged.
 - OCP STEP and FreeCAD loft a straight shape change between its end planes only, which keeps exports of authored tubes within the FreeCAD time limit.
-
-## Unreleased
-
 - Component exports (#175): select mounted parts or whole component groups for an inventory CSV, a drawing or a scaled sheet. Self-hosted Studio also downloads individual STEP bodies from verified SolidCraft jobs and the exact OBJ mesh displayed in the CAD preview.
-
-## Unreleased
-
 - Metal starters (#182) add six editable aluminium and steel archetypes in sizes S, M and L to Studio's purpose, archetype and size chooser. Both editions use the same nominal wheel and fork dimensions and save the assumptions with the project. The CLI and MCP expose the same projects.
-
-## Unreleased
-
 - Drivetrain lab (#183): compare the Alfine 11 cable sequence, Shimano, Jtek and Microshift controls, and Equal pulleys and stock click plates. Both editions keep sourced data separate from saved study overrides, and check full hub cable travel separately from click-plate indexing.
+- Studio import uses neutral .bcad file labels in all six languages.
+- The drivetrain wizard shows catalog specifications, filters for compatibility, and lists the required values, component limits, and verdicts. Fit findings remain advisory when applying a configuration.
+- The drivetrain catalog includes 353 cassettes and 402 chainring sets. The wizard groups both by speed count.
 
 ## 1.5.0
 
