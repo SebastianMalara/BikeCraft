@@ -794,7 +794,11 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       busy = false;
       if (done) {
         dialog.close("apply");
-        focusGrid();
+        if (fitIssues.hidden) focusGrid();
+        else {
+          fitBadge.focus({preventScroll:true});
+          fitBadge.scrollIntoView({block:"center"});
+        }
       } else {
         updateButtons();
         next.focus();

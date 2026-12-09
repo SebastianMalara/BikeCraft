@@ -147,6 +147,10 @@ async function smoke(page, name) {
     await advance();
     await dialog.waitFor({state:"hidden"});
     assert.match(await summary.textContent(), /Avviso/);
+    assert.ok(await summary.evaluate(node => {
+      const {x, y, width, height} = node.getBoundingClientRect();
+      return document.activeElement === node && node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }), "The fit badge should be in view and focused after Apply");
     await shot("10-margin-applied");
     assert.deepEqual(errors, []);
     console.log(`${name}: ${filtered.length} filtered rear derailleurs, ${expanded.length} expanded, applied, undo/redo and reopened`);
