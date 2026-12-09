@@ -1,1 +1,42 @@
-{}
+{
+  "tavola.active": {
+    "it": "Attiva",
+    "en": "Active",
+    "de": "Aktiv",
+    "es": "Activa",
+    "fr": "Active",
+    "pt": "Ativa"
+  },
+  "tavola.importedPage": {
+    "it": "Pagina importata",
+    "en": "Imported page",
+    "de": "Importierte Seite",
+    "es": "Página importada",
+    "fr": "Page importée",
+    "pt": "Página importada"
+  },
+  "tavola.project": {
+    "it": "Progetto",
+    "en": "Project",
+    "de": "Projekt",
+    "es": "Proyecto",
+    "fr": "Projet",
+    "pt": "Projeto"
+  },
+  "tavola.renderError": {
+    "it": "Impossibile visualizzare la tavola.",
+    "en": "Could not display the sheet.",
+    "de": "Das Zeichnungsblatt konnte nicht angezeigt werden.",
+    "es": "No se pudo mostrar la hoja.",
+    "fr": "Impossible d’afficher le plan.",
+    "pt": "Não foi possível mostrar a folha."
+  },
+  "tavola.viewUnavailable": {
+    "it": "{view} non disponibile per questo progetto.",
+    "en": "{view} is unavailable for this project.",
+    "de": "{view} ist für dieses Projekt nicht verfügbar.",
+    "es": "{view} no está disponible para este proyecto.",
+    "fr": "{view} indisponible pour ce projet.",
+    "pt": "{view} indisponível neste projeto."
+  }
+}
