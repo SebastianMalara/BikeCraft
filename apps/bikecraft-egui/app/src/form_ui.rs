@@ -13,6 +13,10 @@ use crate::engine::Engine;
 use crate::forms::{Behaviour, Kind};
 use crate::workspace::{panel_header, resize_handle};
 
+/// An action a window uses as its Apply button when its edits are local to the
+/// window (for example, recalculating a study).
+pub(crate) const WINDOW_APPLY: &str = "window.apply";
+
 /// Panel body heights used to size the parameter panel before drawing it.
 const SCHEMATIC_HEIGHT: f32 = 120.0;
 const ROW_STEP: f32 = 34.0;
@@ -52,6 +56,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         Some(id) => (lang.t(crate::dims::message(id)), "pencil-ruler"),
         None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
     };
+    let form = app.form();
+    if let Some(form) = form.as_ref().filter(|form| form.window) {
+        window(app, ui, title, icon, form);
+        return;
+    }
     widgets::paint_card(ui, rect, &t);
     panel_header(ui, &t, rect, icon, title);
 
@@ -127,8 +136,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(id) = target {
             reading_form(app, ui, id, mode == ParamsMode::Sheet);
-        } else if crate::forms::has_form(cmd_id) {
-            form_panel(app, ui, mode == ParamsMode::Sheet, body.height());
+        } else if let Some(form) = &form {
+            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height());
         } else {
             let phase = cmd.map_or("", |c| c.phase());
             ui.add_space(6.0);
@@ -158,6 +167,90 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();
+    }
+}
+
+fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate::forms::Form) {
+    let ctx = ui.ctx();
+    let id = Id::new(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
+    let area = egui::Modal::default_area(id).fade_in(false);
+    // The shell consumes Esc first. An active editor normally just loses
+    // focus there, so also honor the original event for the study window.
+    let esc = ctx.input(|i| {
+        i.raw.events.iter().any(|e| {
+            matches!(e, egui::Event::Key {
+            key: egui::Key::Escape, pressed: true, modifiers, ..
+        } if modifiers.is_none())
+        })
+    });
+    if esc
+        && ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == area.layer()))
+        && !app.settings_open
+        && !app.about_open
+        && app.link_dialog.is_none()
+        && app.import_review.is_none()
+        && app.prompt.is_none()
+        && app.pending_cmd.is_none()
+    {
+        app.close_panel();
+        return;
+    }
+    let screen = ctx.content_rect();
+    let width = 720.0_f32.min(screen.width() * 0.85);
+    let height = (panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT).min(screen.height() * 0.85);
+    let size = vec2(width, height);
+    let t = app.tokens;
+    let lang = app.lang();
+    egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
+        // Allocate first so the fixed-size card and the modal's hit region agree.
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        widgets::paint_card(ui, rect, &t);
+        ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
+        panel_header(ui, &t, rect, icon, title);
+        let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
+        if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
+            app.close_panel();
+            return;
+        }
+        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+        ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+        let mut body = Rect::from_min_max(
+            pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
+            pos2(rect.right() - 12.0, foot.top() - 6.0),
+        );
+        if let Some(error) = app.panel().and_then(|p| p.error.as_ref()) {
+            let galley = ui.painter().layout(error.clone(), theme::font(size::FONT_SMALL), t.error, body.width());
+            let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
+            ui.painter().with_clip_rect(status).galley(status.min, galley, t.error);
+            let response = ui.interact(status, ui.id().with("window-error"), Sense::hover());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, error));
+            response.on_hover_text(error);
+            body.min.y = status.bottom() + 6.0;
+        }
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+        child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
+        egui::ScrollArea::vertical().id_salt("window-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+            form_panel(app, ui, form, false, body.height());
+        });
+        let mut footer = ui.new_child(
+            egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
+        );
+        footer.spacing_mut().item_spacing.x = 6.0;
+        let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending();
+        if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
+            apply_form_panel(app, form);
+        }
+        if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+            app.close_panel();
+        }
+    });
+}
+
+fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {
+    if form.window && form.field(WINDOW_APPLY).is_some() {
+        app.form_action(WINDOW_APPLY);
+    } else {
+        app.apply_panel();
     }
 }
 
@@ -274,9 +367,8 @@ enum FormEvent {
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
-fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
+fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32) {
     let t = app.tokens;
-    let Some(form) = app.form() else { return };
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
         app.reset_draft();
@@ -292,7 +384,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         let w = ui.available_width();
         let h = SCHEMATIC_HEIGHT.min(w * 0.5).max(96.0);
         let (sch, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-        if let Some(i) = form_schematic(ui, &t, sch, &app.doc().drawing.scene, &form) {
+        if let Some(i) = form_schematic(ui, &t, sch, &app.doc().drawing.scene, form) {
             focus = Some(i);
         }
         ui.add_space(4.0);
@@ -301,6 +393,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let lettered = form.fields.iter().any(|f| f.letter.is_some());
     let mut events = Vec::new();
     for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
+        if form.window && f.key == WINDOW_APPLY {
+            continue;
+        }
         let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
         if focus == Some(i) {
@@ -395,8 +490,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     if let Some(p) = app.panel_mut() {
         p.draft = draft;
     }
-    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
-        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+    if !form.window {
+        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
+            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+        }
     }
     for note in &form.notes {
         ui.add_space(6.0);
@@ -407,9 +504,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             FormEvent::Select(k, v) => app.form_select(&k, v),
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
             FormEvent::Action(k) => app.form_action(&k),
-            FormEvent::Apply => {
-                app.apply_panel();
-            }
+            FormEvent::Apply => apply_form_panel(app, form),
         }
     }
 }
@@ -449,6 +544,9 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
 fn form_height(form: &crate::forms::Form) -> f32 {
     let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
     for f in &form.fields {
+        if form.window && f.key == WINDOW_APPLY {
+            continue;
+        }
         h += match f.kind {
             Kind::Heading => 30.0,
             Kind::Info => 22.0,
