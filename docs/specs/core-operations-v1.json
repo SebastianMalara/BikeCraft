@@ -15,6 +15,18 @@
   },
   "operations": [
     {
+      "id": "drivetrain.picker",
+      "boundary": "core-target",
+      "required_payload_fields": ["slot", "selection", "candidates"],
+      "optional_payload_fields": [],
+      "result": "One set of advisory compatibility checks per candidate in input order",
+      "fixtures": ["assembly_flat.json"],
+      "independent_proof": "The specified rear derailleur accepts a 36T largest sprocket, warns at 37T and reports an error at 40T. Every configuration can be saved and reopened with its fit results.",
+      "proof_suite": "tests/test_drivetrain_catalog.py",
+      "tests": ["test_picker_and_saved_fit_agree_without_blocking", "test_chain_family_check_survives_apply_and_reopen"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "drivetrain.lab.analyze",
       "proof_suite": "tests/test_drivetrain_lab.py",
       "boundary": "core-target",
@@ -22,7 +34,8 @@
       "optional_payload_fields": ["document", "study"],
       "result": "Alfine cable positions, separate support/engagement/travel verdicts, study inputs and their source snapshot",
       "fixtures": [],
-      "independent_proof": "Alfine 11 sequence, growtac reference margins and missing indexed positions are verified against documented values."
+      "independent_proof": "Alfine 11 sequence, Growtac reference margins and missing indexed positions are verified against documented values.",
+      "tests": ["test_alfine_sequence_exposes_source_and_unknown_engagement", "test_equal_travel_is_a_hard_minimum_with_no_percentage_allowance", "test_equal_detents_use_radius_and_windows_with_unused_travel"]
     },
     {
       "id": "drivetrain.lab.export",
@@ -32,7 +45,8 @@
       "optional_payload_fields": ["document", "study", "format"],
       "result": "JSON study or report, or per-gear CSV, with media type and filename",
       "fixtures": [],
-      "independent_proof": "Reopen the exported study and compare every analyzed result."
+      "independent_proof": "Reopen the exported study and compare every analyzed result.",
+      "tests": ["test_exports_are_reopenable_and_keep_sources"]
     },
     {
       "id": "project.drivetrain_lab.save",
@@ -42,7 +56,8 @@
       "optional_payload_fields": [],
       "result": "Updated assembly with a validated study and unchanged installed drivetrain",
       "fixtures": [],
-      "independent_proof": "Round-trip through assembly and project normalization, retaining the study and installed components."
+      "independent_proof": "Round-trip through assembly and project normalization, retaining the study and installed components.",
+      "tests": ["test_project_migrations_retains_override_and_leaves_installed_parts", "test_unknown_study_version_rejected_without_migration"]
     },
     {
       "id": "project.special_frame.catalog",

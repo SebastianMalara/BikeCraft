@@ -49,6 +49,17 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    picker_rings = [{'teeth': 40, 'chainline_mm': 47.5}, {'teeth': 24, 'chainline_mm': 42.5}]
+    for largest in (36, 37, 40):
+        picker_cogs = [
+            {'teeth': teeth, 'chainline_mm': 53.5 + 3.95 * index}
+            for index, teeth in enumerate((11, 13, 15, 17, 19, 21, 24, 28, 32, largest))
+        ]
+        add(f'drivetrain-picker-{largest}', 'drivetrain.picker', {
+            'slot': 'rear_derailleur',
+            'selection': {'chainrings': picker_rings, 'cassette': picker_cogs},
+            'candidates': [{'id': 'shimano-rd-rx400'}, {'id': 'shimano-rd-m5130-gs'}],
+        })
     lab_input = {'hub':'s7001_belt', 'shifter':'equal', 'drum':'4',
                  'overrides': {'fixing_mm':184, 'target_mm':[None] * 5 + [27.5] + [None] * 5}}
     lab_assembly = json.loads((ROOT / 'examples/gravel-drivetrain.json').read_text())
