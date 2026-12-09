@@ -2,10 +2,12 @@
 //! (WebAssembly); see `docs/planning/ui-solidcraft-style.md`.
 
 pub mod app;
+pub mod bottom;
 pub mod chrome;
 pub mod commands;
 pub mod dims;
 pub mod engine;
+pub mod form_ui;
 pub mod forms;
 pub mod home;
 pub mod i18n;
@@ -14,6 +16,7 @@ pub mod io;
 pub mod menu;
 pub mod raster;
 pub mod settings;
+pub mod tree;
 pub mod workspace;
 
 pub use app::BikeCraftApp;

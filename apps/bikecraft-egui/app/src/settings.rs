@@ -92,6 +92,9 @@ pub struct Settings {
     pub readings: bool,
     /// Readings the user hid, by id.
     pub hidden_readings: Vec<String>,
+    /// View switches the panel modules keep (U3: "show_rider", …), by name; absent
+    /// means the module's default. Modules add names here instead of new fields.
+    pub flags: std::collections::BTreeMap<String, bool>,
 }
 
 impl Default for Settings {
@@ -108,6 +111,7 @@ impl Default for Settings {
             wheel: WheelMode::Zoom,
             readings: true,
             hidden_readings: Vec::new(),
+            flags: Default::default(),
         }
     }
 }

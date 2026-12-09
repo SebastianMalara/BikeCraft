@@ -79,6 +79,9 @@ pub struct Node {
     pub id: String,
     pub xy: [f32; 2],
     pub drivers: Vec<String>,
+    /// The component a component node belongs to (`fork`, `headset`, `front_wheel`…);
+    /// `None` for frame nodes.
+    pub component: Option<String>,
 }
 
 /// An editable part with a side axis (`editable_parts`): the tube's end points in
@@ -117,8 +120,11 @@ pub struct Drawing {
     /// The drag handles the core draws (head tube top, rear axle): centre and radius
     /// in drawing units. Overlays such as the dimension pill keep clear of them.
     pub handles: Vec<([f32; 2], f32)>,
-    /// Frame nodes the user can drag (component nodes belong to U3 panels).
+    /// Frame nodes the user can drag.
     pub nodes: Vec<Node>,
+    /// Component nodes (fork, headset, wheels…) as the core lists them; U3 P6
+    /// draws and drags them.
+    pub component_nodes: Vec<Node>,
     /// Frame tubes with a side axis, for selection and to keep readings off them.
     pub parts: Vec<Part>,
     /// The solved preview without its SVG: ground readings, controls,
@@ -248,7 +254,8 @@ impl Engine {
                 .map(|f| f.iter().map(|x| x["message"].as_str().unwrap_or("").to_string()).collect())
                 .unwrap_or_default(),
             handles: handles(svg),
-            nodes: nodes(&preview),
+            nodes: nodes(&preview, false),
+            component_nodes: nodes(&preview, true),
             parts: parts(&preview),
             scene: scene(&preview),
             solve_micros,
@@ -321,6 +328,22 @@ impl Engine {
     /// control is passed as a solver value; anything else (numbers, codes,
     /// objects such as a topology or a sleeve, `null` to remove) is a change.
     pub fn set_fields(&self, document: &Value, scene: &Value, changes: &[(&str, Value)], frame: bool) -> Result<Value, String> {
+        self.geometry_edit(document, scene, changes, frame, serde_json::Map::new())
+    }
+
+    /// [`Engine::set_fields`] plus Studio's other `previewPayload` keys in `extra`
+    /// (`wheel_changes`, `front_end_changes`, `seating_changes`,
+    /// `drivetrain_changes`, `brake_changes`, `mass_properties_changes`, …), all in
+    /// one `project.geometry` edit, as Studio sends them. `ground_targets` in
+    /// `extra` add to the targets the geometry changes make.
+    pub fn geometry_edit(
+        &self,
+        document: &Value,
+        scene: &Value,
+        changes: &[(&str, Value)],
+        frame: bool,
+        mut extra: serde_json::Map<String, Value>,
+    ) -> Result<Value, String> {
         let current = geometry(document);
         let active = active_controls(scene);
         let mut values = active_values(scene);
@@ -352,9 +375,15 @@ impl Engine {
             payload["mode"] = scene["constraints"]["mode"].clone();
             payload["values"] = values;
         }
+        if let Some(Value::Object(more)) = extra.remove("ground_targets") {
+            targets.extend(more);
+        }
         let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
         if !targets.is_empty() || locked {
             payload["ground_targets"] = Value::Object(targets);
+        }
+        for (k, v) in extra {
+            payload[k] = v;
         }
         let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| e.message.clone())?;
         self.settle(&next)
@@ -504,15 +533,17 @@ fn xy(v: &Value) -> Option<[f32; 2]> {
     Some([a.first()?.as_f64()? as f32, a.get(1)?.as_f64()? as f32])
 }
 
-fn nodes(preview: &Value) -> Vec<Node> {
+/// The drawing nodes: the frame's (`components` false) or the components'.
+fn nodes(preview: &Value, components: bool) -> Vec<Node> {
     let Some(all) = preview["drawing_nodes"].as_object() else { return Vec::new() };
     all.iter()
-        .filter(|(_, n)| n.get("component").is_none())
+        .filter(|(_, n)| n.get("component").is_some() == components)
         .filter_map(|(id, n)| {
             Some(Node {
                 id: id.clone(),
                 xy: xy(&n["xy"])?,
-                drivers: n["drivers"].as_array()?.iter().filter_map(|d| d.as_str().map(str::to_owned)).collect(),
+                drivers: n["drivers"].as_array().into_iter().flatten().filter_map(|d| d.as_str().map(str::to_owned)).collect(),
+                component: n["component"].as_str().map(str::to_owned),
             })
         })
         .collect()
@@ -534,25 +565,14 @@ fn parts(preview: &Value) -> Vec<Part> {
         .collect()
 }
 
-/// What the interface keeps of a preview besides the drawing.
+/// What the interface keeps of a preview besides the drawing: everything but the
+/// SVG, the document (kept by the app) and the node table (parsed into
+/// [`Drawing::nodes`]), so U3 panels read components, drivetrain, rider, mass and
+/// review results here without touching this file.
 fn scene(preview: &Value) -> Value {
-    let mut out = serde_json::Map::new();
-    for key in [
-        "ground_controls",
-        "ground_points",
-        "effective_geometry",
-        "metrics",
-        "controls",
-        "constraints",
-        "editable_parts",
-        "reference_frame_controls",
-        "tube_details",
-        "tubing",
-        "rear_triangle",
-    ] {
-        out.insert(key.to_owned(), preview[key].clone());
-    }
-    Value::Object(out)
+    let Some(all) = preview.as_object() else { return Value::Null };
+    let skip = ["svg", "document", "drawing_nodes"];
+    Value::Object(all.iter().filter(|(k, _)| !skip.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect())
 }
 
 /// Studio's `modeOptions` + rear + BB mode (`activeControls`): the values the
@@ -719,6 +739,12 @@ mod tests {
         let face = ttf_parser::Face::parse(FONT, 0).unwrap();
         let texts = [
             include_str!("../assets/i18n/shell.json"),
+            include_str!("../assets/i18n/shell-telaio.json"),
+            include_str!("../assets/i18n/shell-componenti.json"),
+            include_str!("../assets/i18n/shell-trasmissione.json"),
+            include_str!("../assets/i18n/shell-ciclista.json"),
+            include_str!("../assets/i18n/shell-studi.json"),
+            include_str!("../assets/i18n/shell-vista.json"),
             include_str!("../assets/i18n/studio.it.json"),
             include_str!("../assets/i18n/studio.en.json"),
             include_str!("../assets/i18n/studio.de.json"),

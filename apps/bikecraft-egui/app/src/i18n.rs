@@ -3,7 +3,8 @@
 //! Two tables, both plain JSON embedded in the binary:
 //! - `assets/i18n/shell.json`: the egui shell's own keys (`key -> {it, en, de, es, fr, pt}`),
 //!   including the command, tab and group labels of the command table (`cmd.*`, `tab.*`,
-//!   `group.*`);
+//!   `group.*`), plus one `shell-<group>.json` per U3 package ([`SHELL`]), same shape, so
+//!   packages add keys without touching each other's files (a key lives in one file only);
 //! - `assets/i18n/studio.<lang>.json`: Studio's message tables (`messages*.js`), ported by
 //!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`. U1 uses a few of
 //!   them (starter names); the rest are loaded for the phases that bring their panels.
@@ -27,7 +28,30 @@ pub enum Lang {
     Pt,
 }
 
-const SHELL: &str = include_str!("../assets/i18n/shell.json");
+/// The shell tables: (file, text). One per U3 package besides the shared one.
+pub const SHELL: &[(&str, &str)] = &[
+    ("shell.json", include_str!("../assets/i18n/shell.json")),
+    ("shell-telaio.json", include_str!("../assets/i18n/shell-telaio.json")),
+    ("shell-componenti.json", include_str!("../assets/i18n/shell-componenti.json")),
+    ("shell-trasmissione.json", include_str!("../assets/i18n/shell-trasmissione.json")),
+    ("shell-ciclista.json", include_str!("../assets/i18n/shell-ciclista.json")),
+    ("shell-studi.json", include_str!("../assets/i18n/shell-studi.json")),
+    ("shell-vista.json", include_str!("../assets/i18n/shell-vista.json")),
+];
+
+type Raw = HashMap<String, HashMap<String, String>>;
+
+/// Every shell table merged; panics (in tests, first use) when a key is in two files.
+fn shell_raw() -> Raw {
+    let mut all = Raw::new();
+    for (file, text) in SHELL {
+        let part: Raw = serde_json::from_str(text).unwrap_or_else(|e| panic!("{file}: {e}"));
+        for (k, v) in part {
+            assert!(all.insert(k.clone(), v).is_none(), "{file}: key {k} is already in another shell table");
+        }
+    }
+    all
+}
 const STUDIO: [&str; 6] = [
     include_str!("../assets/i18n/studio.it.json"),
     include_str!("../assets/i18n/studio.en.json"),
@@ -47,7 +71,7 @@ fn leak(s: String) -> &'static str {
 fn shell(lang: Lang) -> &'static Table {
     static TABLES: OnceLock<[Table; 6]> = OnceLock::new();
     &TABLES.get_or_init(|| {
-        let raw: HashMap<String, HashMap<String, String>> = serde_json::from_str(SHELL).expect("shell.json");
+        let raw = shell_raw();
         let mut out: [Table; 6] = Default::default();
         for (key, texts) in raw {
             let key = leak(key);
@@ -157,7 +181,7 @@ mod tests {
 
     #[test]
     fn every_language_has_every_shell_key_with_its_placeholders() {
-        let raw: HashMap<String, HashMap<String, String>> = serde_json::from_str(SHELL).unwrap();
+        let raw = shell_raw();
         for (key, texts) in &raw {
             let want = placeholders(&texts["it"]);
             assert_eq!(placeholders(&texts["en"]), want, "{key}: en placeholders");

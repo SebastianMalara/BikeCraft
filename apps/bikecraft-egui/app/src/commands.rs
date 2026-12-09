@@ -213,6 +213,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("brakes", "circle-dot", Progetto, "componenti", "ruote_freni", "U3"),
     rib!("bottles", "box", Progetto, "componenti", "accessori", "U3"),
     rib!("fenders", "spline", Progetto, "componenti", "accessori", "U3"),
+    rib!("pump", "box", Progetto, "componenti", "accessori", "U3"),
     rib!("rack", "table", Progetto, "componenti", "accessori", "U3"),
     rib!("bags", "box", Progetto, "componenti", "accessori", "U3"),
     rib!("from_catalog", "book-open", Progetto, "componenti", "catalogo", "U3"),
@@ -223,6 +224,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("chain", "spline", Progetto, "trasmissione", "trasmissione", "U3"),
     rib!("chainline", "move-horizontal", Progetto, "trasmissione", "trasmissione", "U3"),
     rib!("derailleurs", "cog", Progetto, "trasmissione", "trasmissione", "U3"),
+    rib!("pedals", "cog", Progetto, "trasmissione", "trasmissione", "U3"),
     rib!("drive_lab", "flask-conical", Progetto, "trasmissione", "laboratorio", "U3"),
     rib!("gear_table", "table", Progetto, "trasmissione", "laboratorio", "U3"),
     rib!("drive_compat", "shield-check", Progetto, "trasmissione", "verifica", "U3"),
@@ -339,9 +341,11 @@ impl Command {
         lang.t(self.label)
     }
 
-    /// The plan phase of a stub panel ("" when the command is live).
+    /// The plan phase of a stub panel ("" when the command is live: it has a
+    /// panel in [`crate::forms::REGISTRY`], or it is the primary dimensions).
     pub fn phase(&self) -> &'static str {
         match self.run {
+            Run::Panel { .. } if crate::forms::has_form(self.id) => "",
             Run::Panel { phase } => phase,
             Run::Action(_) => "",
         }
@@ -470,7 +474,8 @@ mod tests {
         assert_eq!(g.iter().map(|(id, _)| *id).collect::<Vec<_>>(), ["geometria", "forma", "vincoli", "dati"]);
         assert_eq!(g[0].1[0].id, "primary");
         assert_eq!(find("primary").unwrap().phase(), "");
-        assert_eq!(find("rear").unwrap().phase(), "U2");
+        assert_eq!(find("rear").unwrap().phase(), "", "a registered panel is live");
+        assert_eq!(find("special").unwrap().phase(), "U3");
     }
 
     #[test]

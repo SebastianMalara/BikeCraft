@@ -623,6 +623,14 @@
   "fr": "Bibliothèque de pièces",
   "pt": "Biblioteca de peças"
  },
+ "cmd.pedals": {
+  "it": "Pedali",
+  "en": "Pedals",
+  "de": "Pedale",
+  "es": "Pedales",
+  "fr": "Pédales",
+  "pt": "Pedais"
+ },
  "cmd.posture": {
   "it": "Postura e pedalata",
   "en": "Posture and pedalling",
@@ -662,6 +670,14 @@
   "es": "Comprobaciones del proyecto",
   "fr": "Contrôles du projet",
   "pt": "Verificações do projeto"
+ },
+ "cmd.pump": {
+  "it": "Pompa",
+  "en": "Pump",
+  "de": "Pumpe",
+  "es": "Bomba",
+  "fr": "Pompe",
+  "pt": "Bomba"
  },
  "cmd.rack": {
   "it": "Portapacchi",

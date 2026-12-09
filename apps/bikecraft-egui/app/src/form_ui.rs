@@ -1,0 +1,644 @@
+//! The parameter panel (§3.4, §3.7 rule 7): its frame (header, docking, footer),
+//! the primary-dimensions form, the one-reading form and the renderer of every
+//! [`crate::forms`] panel, with the lettered schematic of the real frame.
+
+use bikecraft_ui_kit::panels::{self, Edge, ParamsMode};
+use bikecraft_ui_kit::theme::{self, size, Tokens};
+use bikecraft_ui_kit::widgets;
+use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+
+use crate::app::{BikeCraftApp, PRIMARY};
+use crate::commands;
+use crate::engine::Engine;
+use crate::forms::{Behaviour, Kind};
+use crate::workspace::{panel_header, resize_handle};
+
+/// Panel body heights used to size the parameter panel before drawing it.
+const SCHEMATIC_HEIGHT: f32 = 120.0;
+const ROW_STEP: f32 = 34.0;
+/// The reference caption and its ground/frame switch on top of Dimensioni principali.
+const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
+
+/// The height the open panel asks for (the §3.7 layout caps it and the body scrolls).
+pub fn content_height(app: &BikeCraftApp) -> f32 {
+    match app.panel() {
+        Some(p) if p.cmd == "primary" => {
+            panels::HEADER_HEIGHT
+                + 12.0
+                + SCHEMATIC_HEIGHT
+                + 10.0
+                + REFERENCE_HEIGHT
+                + PRIMARY.len() as f32 * ROW_STEP
+                + 34.0
+                + 4.0 * 22.0
+                + 20.0
+                + panels::FOOTER_HEIGHT
+        }
+        Some(p) if p.cmd == "dimension" => panels::HEADER_HEIGHT + 10.0 + ROW_STEP + 56.0 + panels::FOOTER_HEIGHT,
+        Some(_) => match app.form() {
+            Some(form) => panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT,
+            None => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
+        },
+        None => 0.0,
+    }
+}
+
+pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode, edge: Edge, work: Rect) {
+    let t = app.tokens;
+    let lang = app.lang();
+    let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
+    let cmd = commands::find(cmd_id);
+    let (title, icon) = match target {
+        Some(id) => (lang.t(crate::dims::message(id)), "pencil-ruler"),
+        None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
+    };
+    widgets::paint_card(ui, rect, &t);
+    panel_header(ui, &t, rect, icon, title);
+
+    // Header: drag to dock on the other edge (rule 6), collapse, close.
+    let head = Rect::from_min_max(rect.min, pos2(rect.right() - 68.0, rect.top() + panels::HEADER_HEIGHT));
+    let drag = ui.interact(head, Id::NULL.with("params-header"), Sense::drag());
+    if mode == ParamsMode::Floating || mode == ParamsMode::Collapsed {
+        if drag.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::Grab);
+        }
+        if drag.dragged() {
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
+                let target = panels::dock_edge(work, p.x);
+                let ghost_x =
+                    if target == Edge::Left { work.left() + panels::EDGE_GAP } else { work.right() - panels::EDGE_GAP - rect.width() };
+                let ghost = Rect::from_min_size(pos2(ghost_x, rect.top()), rect.size());
+                ui.painter().rect_stroke(ghost, CornerRadius::same(size::RADIUS_LG), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+            }
+        }
+        if drag.drag_stopped() {
+            if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
+                let target = panels::dock_edge(work, p.x);
+                if target != edge {
+                    let mut prefs = app.prefs();
+                    prefs.params_edge = target;
+                    app.set_prefs(prefs);
+                }
+            }
+        }
+    }
+    let collapsed = mode == ParamsMode::Collapsed;
+    let cb = Rect::from_min_size(pos2(rect.right() - 66.0, rect.top() + 6.0), vec2(28.0, 28.0));
+    if mode != ParamsMode::Sheet
+        && widgets::icon_button_at(
+            ui,
+            cb,
+            if collapsed { "chevron-down" } else { "chevron-left" },
+            &format!("{} (⌘E)", lang.t(if collapsed { "expand" } else { "collapse" })),
+            t.icon,
+            t.hover,
+        )
+        .clicked()
+    {
+        let mut p = app.prefs();
+        p.params_collapsed = !collapsed;
+        app.set_prefs(p);
+    }
+    let xb = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
+    if widgets::icon_button_at(ui, xb, "x", lang.t("close"), t.icon, t.hover).clicked() {
+        app.close_panel();
+        return;
+    }
+    if collapsed {
+        return;
+    }
+    if mode == ParamsMode::Floating {
+        resize_handle(app, ui, rect, false);
+    }
+
+    // Footer, always visible.
+    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+    ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+    let body = Rect::from_min_max(
+        pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
+        pos2(rect.right() - 12.0, foot.top() - 6.0),
+    );
+    let is_primary = cmd_id == "primary";
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+    child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
+    egui::ScrollArea::vertical().id_salt("params-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+        if is_primary {
+            primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
+        } else if let Some(id) = target {
+            reading_form(app, ui, id, mode == ParamsMode::Sheet);
+        } else if crate::forms::has_form(cmd_id) {
+            form_panel(app, ui, mode == ParamsMode::Sheet, body.height());
+        } else {
+            let phase = cmd.map_or("", |c| c.phase());
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("{} {phase}", lang.t("phase")))
+                        .font(theme::font_semibold(size::FONT_SMALL))
+                        .color(t.accent)
+                        .background_color(t.accent_soft),
+                );
+            });
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
+        }
+    });
+    let mut f = ui.new_child(
+        egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    f.spacing_mut().item_spacing.x = 6.0;
+    let pending = app.panel_pending();
+    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, true).clicked() && app.apply_panel() {
+        app.close_panel();
+        return;
+    }
+    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending).clicked() {
+        app.apply_panel();
+    }
+    if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+        app.close_panel();
+    }
+}
+
+fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
+    let t = app.tokens;
+    let lang = app.lang();
+    // Studio's reference select: the ground (default) or the frame axes.
+    let mut frame = app.reference_frame;
+    ui.label(egui::RichText::new(lang.t("geometry.reference.entry")).size(size::FONT_SMALL).color(t.text_dim));
+    let options = [(false, lang.t("geometry.reference.ground").to_string()), (true, lang.t("geometry.reference.frame").to_string())];
+    widgets::segmented(ui, Id::NULL.with("primary-reference"), &mut frame, &options);
+    if frame != app.reference_frame {
+        app.set_reference(frame);
+    }
+    ui.add_space(6.0);
+    let body_h = body_h - REFERENCE_HEIGHT;
+    // Lettered schematic: clicking a letter focuses its field. When the panel is too
+    // short for the schematic and every field, the fields win (the letters stay on them).
+    let sch_w = ui.available_width();
+    let sch_h = SCHEMATIC_HEIGHT.min(sch_w * 0.55).max(96.0);
+    if body_h >= sch_h + 20.0 + PRIMARY.len() as f32 * ROW_STEP {
+        let (sch, _) = ui.allocate_exact_size(vec2(sch_w, sch_h), Sense::hover());
+        if let Some(i) = schematic(ui, &t, sch) {
+            if let Some(p) = app.panel_mut() {
+                p.focus = Some(i);
+            }
+        }
+        ui.label(egui::RichText::new(lang.t("letter_hint")).size(size::FONT_SMALL).color(t.text_dim));
+        ui.add_space(4.0);
+    }
+    let focus = app.panel_mut().and_then(|p| p.focus.take());
+    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    let units = app.settings.units;
+    let mut commit = false;
+    let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    for (i, f) in PRIMARY.iter().enumerate() {
+        let id = Id::NULL.with(("primary-field", f.key));
+        if focus == Some(i) {
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        let Some(text) = draft.get_mut(i) else { continue };
+        let unit = if f.angle { "°" } else { units.suffix() };
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
+        let out = widgets::number_row(ui, id, row, text);
+        if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            commit = true;
+        }
+        ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+    }
+    if let Some(p) = app.panel_mut() {
+        p.draft = draft;
+    }
+    if commit {
+        app.apply_panel();
+    }
+    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
+        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+    }
+    widgets::section(ui, lang.t("results"));
+    let drawing = &app.doc().drawing;
+    let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+    let len = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{} {}", units.format(v), units.suffix()));
+    let tt = drawing.parts.iter().find(|p| p.id == "top_tube").and_then(|p| p.length);
+    widgets::value_row(ui, lang.t("top_tube"), &len(tt), 140.0);
+    widgets::value_row(ui, lang.t("wheelbase"), &len(m("wheelbase_mm")), 140.0);
+    widgets::value_row(ui, lang.t("trail"), &len(m("trail_mm")), 140.0);
+    widgets::value_row(ui, lang.t("bb_height"), &len(m("bb_height_mm")), 140.0);
+}
+
+/// The one-field panel a reading opens (clicking it on the drawing or in the tree).
+fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: bool) {
+    let t = app.tokens;
+    let lang = app.lang();
+    let units = app.settings.units;
+    let editable = Engine::editable(&app.doc().drawing.scene, &app.doc().document, id);
+    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    let unit = if crate::dims::is_angle(id) { "°" } else { units.suffix() };
+    let field = Id::NULL.with(("reading-field", id));
+    if app.panel_mut().and_then(|p| p.focus.take()).is_some() {
+        ui.memory_mut(|m| m.request_focus(field));
+    }
+    let mut draft = app.panel().and_then(|p| p.draft.first().cloned()).unwrap_or_default();
+    let row = widgets::Row { letter: None, label: lang.t(crate::dims::message(id)), unit, label_width: label_w, invalid: false };
+    let mut commit = false;
+    if editable {
+        let out = widgets::number_row(ui, field, row, &mut draft);
+        commit = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    } else {
+        widgets::value_row(ui, row.label, &format!("{draft} {unit}"), label_w);
+    }
+    if let Some(p) = app.panel_mut() {
+        if let Some(d) = p.draft.first_mut() {
+            *d = draft;
+        }
+    }
+    if commit {
+        app.apply_panel();
+    }
+    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
+        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+    }
+    ui.add_space(6.0);
+    let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
+    ui.label(egui::RichText::new(hint).size(size::FONT_SMALL).color(t.text_dim));
+}
+
+/// What a form row asks for once the frame is drawn (the app is borrowed while drawing).
+enum FormEvent {
+    Select(String, String),
+    Instant(String, String),
+    Action(String),
+    Apply,
+}
+
+/// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
+/// (when the form has one), its rows, notes and error.
+fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
+    let t = app.tokens;
+    let Some(form) = app.form() else { return };
+    let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    if draft.len() != form.fields.len() {
+        app.reset_draft();
+        draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+        if draft.len() != form.fields.len() {
+            return;
+        }
+    }
+    let units = app.settings.units;
+    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    let mut focus = app.panel_mut().and_then(|p| p.focus.take());
+    if form.schematic && body_h > 300.0 {
+        let w = ui.available_width();
+        let h = SCHEMATIC_HEIGHT.min(w * 0.5).max(96.0);
+        let (sch, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+        if let Some(i) = form_schematic(ui, &t, sch, &app.doc().drawing.scene, &form) {
+            focus = Some(i);
+        }
+        ui.add_space(4.0);
+    }
+    // Rows without a letter keep their controls in line with the lettered ones.
+    let lettered = form.fields.iter().any(|f| f.letter.is_some());
+    let mut events = Vec::new();
+    for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
+        let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
+        let id = Id::NULL.with(("form-field", &f.key));
+        if focus == Some(i) {
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        let letter = f.letter.map(|l| l.to_string());
+        ui.add_enabled_ui(f.enabled, |ui| match &f.kind {
+            Kind::Heading => widgets::section(ui, &f.label),
+            Kind::Info => {
+                // A read-only row: the label takes all the room its value leaves.
+                let value_w = ui.painter().layout_no_wrap(f.value.clone(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
+                let room = (ui.available_width() - value_w - 10.0).max(label_w);
+                let label = widgets::elide(ui, &f.label, theme::font(size::FONT_BODY), room);
+                widgets::value_row(ui, &label, &f.value, room);
+            }
+            Kind::Number { unit, .. } => {
+                let invalid = !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                let row = widgets::Row {
+                    letter: letter.as_deref(),
+                    label: &f.label,
+                    unit: crate::forms::unit_text(units, *unit),
+                    label_width: label_w,
+                    invalid,
+                };
+                let out = widgets::number_row(ui, id, row, text);
+                if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    events.push(FormEvent::Apply);
+                }
+                ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+            }
+            Kind::Choice(options) => {
+                let mut chosen = text.clone();
+                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                    let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
+                    // The chosen text is shortened so the box never runs past the panel.
+                    let sp = ui.spacing();
+                    let room = ui.available_width() - sp.icon_width - sp.icon_spacing - 2.0 * sp.button_padding.x - 2.0;
+                    let shown = widgets::elide(ui, &full, egui::TextStyle::Button.resolve(ui.style()), room);
+                    let combo = egui::ComboBox::from_id_salt(id).selected_text(shown.clone()).width(ui.available_width() - 2.0);
+                    let out = combo.show_ui(ui, |ui| {
+                        for (v, l) in options {
+                            ui.selectable_value(&mut chosen, v.clone(), l);
+                        }
+                    });
+                    if shown != full {
+                        out.response.on_hover_text(full);
+                    }
+                });
+                if chosen != *text {
+                    match f.behaviour {
+                        Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), chosen)),
+                        Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), chosen)),
+                        Behaviour::Draft => *text = chosen,
+                    }
+                }
+            }
+            Kind::Check => {
+                let mut on = text == "true";
+                let before = on;
+                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.checkbox(&mut on, "");
+                    });
+                });
+                if on != before {
+                    let v = on.to_string();
+                    match f.behaviour {
+                        Behaviour::Draft => *text = v,
+                        _ => events.push(FormEvent::Instant(f.key.clone(), v)),
+                    }
+                }
+            }
+            Kind::Text => {
+                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width()));
+                });
+            }
+            Kind::Table { columns, rows } => form_table(ui, columns, rows),
+            Kind::Button => {
+                ui.add_space(4.0);
+                if widgets::button(ui, &f.label, widgets::Kind::Secondary, f.enabled).clicked() {
+                    events.push(FormEvent::Action(f.key.clone()));
+                }
+                ui.add_space(4.0);
+            }
+        });
+        if let Some(h) = &f.hint {
+            ui.label(egui::RichText::new(h).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(4.0);
+        }
+    }
+    if let Some(p) = app.panel_mut() {
+        p.draft = draft;
+    }
+    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
+        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+    }
+    for note in &form.notes {
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim));
+    }
+    for e in events {
+        match e {
+            FormEvent::Select(k, v) => app.form_select(&k, v),
+            FormEvent::Instant(k, v) => app.form_instant(&k, &v),
+            FormEvent::Action(k) => app.form_action(&k),
+            FormEvent::Apply => {
+                app.apply_panel();
+            }
+        }
+    }
+}
+
+/// A read-only results table: the first column left, the others right-aligned,
+/// in a horizontal scroll when it is wider than the panel.
+fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
+    let t = theme::tokens(ui.ctx());
+    egui::ScrollArea::horizontal().id_salt(ui.next_auto_id()).auto_shrink([false, true]).show(ui, |ui| {
+        egui::Grid::new(ui.next_auto_id()).striped(true).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+            for (i, c) in columns.iter().enumerate() {
+                let text = egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim);
+                if i == 0 {
+                    ui.label(text);
+                } else {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text));
+                }
+            }
+            ui.end_row();
+            for row in rows {
+                for (i, cell) in row.iter().enumerate() {
+                    let text = egui::RichText::new(cell).size(size::FONT_BODY);
+                    if i == 0 {
+                        ui.label(text);
+                    } else {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text));
+                    }
+                }
+                ui.end_row();
+            }
+        });
+    });
+    ui.add_space(6.0);
+}
+
+/// The height a form panel's body asks for (the panel scrolls past what fits).
+fn form_height(form: &crate::forms::Form) -> f32 {
+    let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
+    for f in &form.fields {
+        h += match f.kind {
+            Kind::Heading => 30.0,
+            Kind::Info => 22.0,
+            Kind::Button => size::CONTROL_HEIGHT + 8.0,
+            Kind::Table { ref rows, .. } => 22.0 * (rows.len() + 1) as f32 + 10.0,
+            _ => ROW_STEP,
+        };
+        if f.hint.is_some() {
+            h += 36.0;
+        }
+    }
+    h + form.notes.len() as f32 * 44.0
+}
+
+/// A label–control row of the form panels: optional letter, label column, control.
+fn form_row(ui: &mut Ui, id: Id, label_w: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
+    let t = theme::tokens(ui.ctx());
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), size::ROW_HEIGHT), Sense::hover());
+    let mut x = row.left();
+    if let Some(l) = letter {
+        let badge = Rect::from_center_size(pos2(x + 9.0, row.center().y), vec2(18.0, 18.0));
+        ui.painter().rect_filled(badge, CornerRadius::same(9), t.accent_soft);
+        ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
+        x += 24.0;
+    }
+    let control_left = (x + label_w + 6.0).min(row.right() - 96.0);
+    let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(control_left - 6.0, row.bottom()));
+    let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
+    let resp = ui.interact(label_rect, id.with("label"), Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+    if shown != label {
+        resp.on_hover_text(label);
+    }
+    ui.painter().text(label_rect.left_center(), Align2::LEFT_CENTER, shown, theme::font(size::FONT_LABEL), t.text);
+    let control = Rect::from_min_max(pos2(control_left, row.top() + 1.0), pos2(row.right(), row.bottom() - 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(control).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    add(&mut child);
+    ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+}
+
+/// The panel's schematic of the real frame: ground points of the solved frame,
+/// the form's members in the accent and its letters; returns the clicked field.
+fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form) -> Option<usize> {
+    let p = ui.painter();
+    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let gp = &scene["ground_points"];
+    let pt = |k: &str| -> Option<[f32; 2]> { Some([gp[k][0].as_f64()? as f32, gp[k][2].as_f64()? as f32]) };
+    let (Some(rear), Some(bb)) = (pt("rear_axle"), pt("bb")) else { return None };
+    let front = pt("front_axle");
+    let height =
+        scene["ground_controls"]["bb_height"].as_f64().or_else(|| scene["metrics"]["bb_height_mm"].as_f64()).unwrap_or(270.0) as f32;
+    let radius = (rear[1] + height).clamp(150.0, 450.0);
+    // Bounds of the wheels and the frame, fitted with a margin; y up in the model.
+    let mut lo = [rear[0] - radius, -height];
+    let mut hi = [front.map_or(bb[0], |f| f[0]) + radius, rear[1] + radius];
+    for k in ["head_top", "seat_top", "head_bottom"] {
+        if let Some(q) = pt(k) {
+            lo = [lo[0].min(q[0]), lo[1].min(q[1])];
+            hi = [hi[0].max(q[0]), hi[1].max(q[1])];
+        }
+    }
+    let inner = rect.shrink(10.0);
+    let s = (inner.width() / (hi[0] - lo[0])).min(inner.height() / (hi[1] - lo[1]));
+    let o = inner.center() - vec2((lo[0] + hi[0]) * 0.5 * s, -(lo[1] + hi[1]) * 0.5 * s);
+    let at = |q: [f32; 2]| pos2(o.x + q[0] * s, o.y - q[1] * s);
+    let ground = Stroke::new(1.0, t.drawing.dimension);
+    p.line_segment([at([lo[0], -height]), at([hi[0], -height])], ground);
+    for c in [Some(rear), front].into_iter().flatten() {
+        p.circle_stroke(at(c), radius * s, Stroke::new(1.2, t.drawing.wheel));
+    }
+    let topo = &scene["effective_geometry"]["topology"];
+    let mut members = vec![
+        ("rear_axle", "bb"),
+        ("bb", "seat_top"),
+        ("head_top", "head_bottom"),
+        ("rear_axle", "seat_stay_joint"),
+        ("head_bottom", "fork_crown"),
+        ("fork_crown", "front_axle"),
+    ];
+    if topo["omit_top_tube"] != true {
+        members.push(("seat_top", "head_top"));
+    }
+    if topo["omit_down_tube"] != true {
+        members.push(("bb", "head_bottom"));
+    }
+    for (a, b) in &members {
+        if let (Some(qa), Some(qb)) = (pt(a), pt(b)) {
+            p.line_segment([at(qa), at(qb)], Stroke::new(2.0, t.drawing.frame));
+        }
+    }
+    for (a, b) in &form.highlight {
+        if let (Some(qa), Some(qb)) = (pt(a), pt(b)) {
+            p.line_segment([at(qa), at(qb)], Stroke::new(3.2, t.accent));
+        }
+    }
+    let mut placed: Vec<egui::Pos2> = Vec::new();
+    let mut clicked = None;
+    for (i, f) in form.fields.iter().enumerate() {
+        let (Some(letter), Some(anchor)) = (f.letter, f.anchor) else { continue };
+        let c = match anchor {
+            crate::forms::Anchor::Point(k) => pt(k).map(at),
+            crate::forms::Anchor::Between(a, b) => pt(a).zip(pt(b)).map(|(qa, qb)| at([(qa[0] + qb[0]) * 0.5, (qa[1] + qb[1]) * 0.5])),
+        };
+        let Some(mut c) = c else { continue };
+        c.y -= 12.0;
+        while placed.iter().any(|q| q.distance(c) < 18.0) {
+            c.x += 18.0;
+        }
+        c = c.clamp(rect.min + vec2(9.0, 9.0), rect.max - vec2(9.0, 9.0));
+        placed.push(c);
+        let r = Rect::from_center_size(c, vec2(16.0, 16.0));
+        let label = letter.to_string();
+        let resp = ui.interact(r, Id::NULL.with(("form-letter", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+        p.circle_filled(c, 8.0, if resp.hovered() { t.drawing.handle } else { t.accent_soft });
+        p.text(
+            c,
+            Align2::CENTER_CENTER,
+            &label,
+            theme::font_semibold(10.5),
+            if resp.hovered() { t.drawing.handle_ink } else { t.drawing.handle },
+        );
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
+/// A small lettered side schematic (wheels, frame, A–F); returns the clicked letter's index.
+fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
+    let p = ui.painter();
+    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    // Unit drawing coordinates: 0..100 x 0..55, y down.
+    let s = (rect.width() / 100.0).min(rect.height() / 55.0);
+    let o = rect.center() - vec2(50.0 * s, 27.5 * s);
+    let at = |x: f32, y: f32| o + vec2(x * s, y * s);
+    let ink = t.drawing.frame;
+    let dim = t.drawing.wheel;
+    let w = 1.4;
+    let rear = at(18.0, 38.0);
+    let front = at(82.0, 38.0);
+    let bb = at(42.0, 41.0);
+    let seat_top = at(36.0, 14.0);
+    let head_top = at(64.0, 13.0);
+    let head_bottom = at(66.5, 22.0);
+    for c in [rear, front] {
+        p.circle_stroke(c, 15.0 * s, Stroke::new(w, dim));
+    }
+    for (a, b) in [
+        (rear, bb),
+        (bb, seat_top),
+        (seat_top, head_top),
+        (head_top, head_bottom),
+        (head_bottom, bb),
+        (rear, seat_top),
+        (head_bottom, front),
+    ] {
+        p.line_segment([a, b], Stroke::new(w * 1.4, ink));
+    }
+    // Dimension guides.
+    let guide = Stroke::new(1.0, t.drawing.dimension);
+    p.line_segment([at(42.0, 8.0), at(64.0, 8.0)], guide); // A reach
+    p.line_segment([at(70.0, 13.0), at(70.0, 41.0)], guide); // B stack
+    p.line_segment([at(18.0, 47.0), at(42.0, 47.0)], guide); // E chainstay
+    p.line_segment([at(46.0, 38.0), at(46.0, 41.0)], guide); // F drop
+    let letters = [
+        ("A", at(53.0, 5.0)),
+        ("B", at(74.0, 27.0)),
+        ("C", at(60.0, 21.0)),
+        ("D", at(33.0, 25.0)),
+        ("E", at(30.0, 51.0)),
+        ("F", at(50.0, 39.5)),
+    ];
+    let mut clicked = None;
+    for (i, (l, c)) in letters.iter().enumerate() {
+        let r = Rect::from_center_size(*c, vec2(16.0, 16.0));
+        let resp = ui.interact(r, Id::NULL.with(("schematic-letter", *l)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *l));
+        p.circle_filled(*c, 8.0, if resp.hovered() { t.drawing.handle } else { t.accent_soft });
+        p.text(
+            *c,
+            Align2::CENTER_CENTER,
+            *l,
+            theme::font_semibold(10.5),
+            if resp.hovered() { t.drawing.handle_ink } else { t.drawing.handle },
+        );
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}

@@ -19,9 +19,10 @@ a stub panel that names the phase bringing their interface.
 | `kit/` (`bikecraft-ui-kit`) | Tokens (light and dark, accent presets), IBM Plex Sans, icons (Lucide, ISC), the two-level ribbon with SolidCraft's overflow rule, the floating-panel rules (`panels.rs`), widgets, bottom bar, start page parts |
 | `app/` (`bikecraft-egui`, binary `bikecraft`) | Start page, Progetto · Disegno · 3D, parameter panel, side drawing, history, Settings, native dialogs (`rfd`) and macOS menus (`muda`) |
 | `app/src/commands.rs` | The command table: every command once (id, label key, icon, environment, tab, group, shortcut, enabled state); ribbon, search, menus, shortcuts and Settings › Shortcuts read it |
-| `app/assets/i18n/` | `shell.json` (the app's own keys, six languages) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
+| `app/assets/i18n/` | `shell.json` (the app's own keys, six languages), one `shell-<group>.json` per U3 package (merged at load; a key lives in one file only) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
 | `app/src/dims.rs` | Studio's standard readings (`standard-dimensions.js`): the 16 readings, their witness lines and the label placement |
-| `app/src/forms.rs` | The Telaio and Tubi panels: each command's fields built from the solved project, and how a panel's values become one engine edit |
+| `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
+| `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
 | `web/`, `build-web.sh` | The WebAssembly build |

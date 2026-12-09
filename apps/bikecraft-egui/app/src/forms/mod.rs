@@ -1,0 +1,510 @@
+//! The parameter panels built from the solved project (U2c, U3): each command's
+//! fields as Studio's panels show them, and how a panel's typed values become one
+//! engine edit (one undo step).
+//!
+//! A panel is a [`Form`]: a list of [`Field`]s with their shown values. The
+//! panel's draft (`ParamPanel::draft`) holds one text per field; a field whose
+//! text differs from its shown value is pending. Selector fields (which tube,
+//! which side) rebuild the form; instant fields (modes, locks, the reference)
+//! act as soon as they change, as in Studio. Fields with a schematic anchor get
+//! a letter, drawn on the panel's schematic of the real frame.
+//!
+//! Each ribbon group has its own module with a [`Panel`] table (`PANELS`) and a
+//! tree hook (`tree`); [`REGISTRY`] lists the tables. A command with an entry
+//! has a real panel; any other keeps the phase stub. Adding a panel touches only
+//! its group's module (and its group's `assets/i18n/shell-<group>.json`).
+
+use std::collections::BTreeMap;
+
+use serde_json::{json, Value};
+
+use crate::app::BikeCraftApp;
+use crate::engine::{self, Engine};
+use crate::i18n::Lang;
+use crate::settings::Units;
+
+pub mod ciclista;
+pub mod componenti;
+pub mod studi;
+pub mod telaio;
+pub mod trasmissione;
+pub mod tubi;
+pub mod verifiche;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    Mm,
+    Deg,
+    /// A fraction 0–1 typed as a percentage.
+    Pct,
+    Plain,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    Heading,
+    Number {
+        unit: Unit,
+        min: Option<f64>,
+        max: Option<f64>,
+    },
+    /// (value, label) pairs.
+    Choice(Vec<(String, String)>),
+    Check,
+    Text,
+    /// A read-only value.
+    Info,
+    /// A button that runs the panel's action.
+    Button,
+    /// A read-only table of results (`value` unused): column titles, then rows.
+    Table {
+        columns: Vec<String>,
+        rows: Vec<Vec<String>>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behaviour {
+    /// Typed into the draft, applied with Apply or Done.
+    Draft,
+    /// Picks what the form shows (a member, a side); rebuilds the form.
+    Selector,
+    /// Acts at once (a mode, a lock, the reference).
+    Instant,
+}
+
+/// Where a field's letter sits on the schematic: a ground point of the frame,
+/// or the middle of two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Anchor {
+    Point(&'static str),
+    Between(&'static str, &'static str),
+}
+
+#[derive(Clone, Debug)]
+pub struct Field {
+    pub key: String,
+    pub label: String,
+    pub kind: Kind,
+    /// The shown value as text: a formatted number, a choice value, "true"/"false".
+    pub value: String,
+    pub enabled: bool,
+    pub behaviour: Behaviour,
+    pub anchor: Option<Anchor>,
+    pub letter: Option<char>,
+    pub hint: Option<String>,
+}
+
+impl Field {
+    pub fn new(key: impl Into<String>, label: impl Into<String>, kind: Kind, value: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            label: clean(&label.into()),
+            kind,
+            value: value.into(),
+            enabled: true,
+            behaviour: Behaviour::Draft,
+            anchor: None,
+            letter: None,
+            hint: None,
+        }
+    }
+    pub fn at(mut self, a: Anchor) -> Self {
+        self.anchor = Some(a);
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
+    pub fn behaviour(mut self, b: Behaviour) -> Self {
+        self.behaviour = b;
+        self
+    }
+    pub fn hint(mut self, h: impl Into<String>) -> Self {
+        self.hint = Some(h.into());
+        self
+    }
+    pub fn unit(&self) -> Option<Unit> {
+        match self.kind {
+            Kind::Number { unit, .. } => Some(unit),
+            _ => None,
+        }
+    }
+}
+
+/// Studio labels sometimes carry their unit ("Lunghezza (mm)"); the field's unit
+/// column already shows it.
+fn clean(label: &str) -> String {
+    for unit in [" (mm)", " (°)", " (%)"] {
+        if let Some(stripped) = label.strip_suffix(unit) {
+            return stripped.to_string();
+        }
+    }
+    label.to_string()
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Form {
+    pub fields: Vec<Field>,
+    pub notes: Vec<String>,
+    /// Members drawn in the accent on the schematic.
+    pub highlight: Vec<(&'static str, &'static str)>,
+    /// Draw the lettered schematic on top.
+    pub schematic: bool,
+    /// Open as a window (studies, wizards, labs; UI plan §3.4) instead of the
+    /// parameter panel. Rendered in the panel until the window host lands (U3 P5).
+    pub window: bool,
+}
+
+impl Form {
+    pub fn push(&mut self, f: Field) {
+        self.fields.push(f);
+    }
+    pub fn heading(&mut self, label: &str) {
+        self.push(Field::new(format!("#{}", self.fields.len()), label, Kind::Heading, ""));
+    }
+    pub fn info(&mut self, key: &str, label: &str, value: String) {
+        self.push(Field::new(key, label, Kind::Info, value));
+    }
+    pub fn field(&self, key: &str) -> Option<&Field> {
+        self.fields.iter().find(|f| f.key == key)
+    }
+    /// Give letters A, B, C… to the anchored fields, in order.
+    fn letter(mut self) -> Self {
+        let mut next = b'A';
+        for f in &mut self.fields {
+            if f.anchor.is_some() && next <= b'Z' {
+                f.letter = Some(next as char);
+                next += 1;
+            }
+        }
+        self
+    }
+}
+
+// ----- formatting -----------------------------------------------------------------
+
+pub fn format(units: Units, unit: Unit, v: f64) -> String {
+    if !v.is_finite() {
+        return String::new();
+    }
+    match unit {
+        Unit::Mm => units.format(v),
+        Unit::Deg => format!("{v:.1}"),
+        Unit::Pct => format!("{:.1}", v * 100.0),
+        Unit::Plain => {
+            let s = format!("{v:.3}");
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        }
+    }
+}
+
+pub fn unit_text(units: Units, unit: Unit) -> &'static str {
+    match unit {
+        Unit::Mm => units.suffix(),
+        Unit::Deg => "°",
+        Unit::Pct => "%",
+        Unit::Plain => "",
+    }
+}
+
+/// Parse typed text back to model units; `None` when it is not a number.
+pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
+    let v: f64 = text.trim().replace(',', ".").parse().ok()?;
+    v.is_finite().then(|| match unit {
+        Unit::Mm => units.parse(v),
+        Unit::Pct => v / 100.0,
+        _ => v,
+    })
+}
+
+// ----- building ------------------------------------------------------------------------
+
+pub struct Ctx<'a> {
+    pub lang: Lang,
+    pub units: Units,
+    pub app: &'a BikeCraftApp,
+    pub sel: &'a BTreeMap<String, String>,
+}
+
+impl Ctx<'_> {
+    pub fn t(&self, key: &str) -> String {
+        self.lang.t(key).to_string()
+    }
+    pub fn scene(&self) -> &Value {
+        &self.app.doc().drawing.scene
+    }
+    pub fn geometry(&self) -> &Value {
+        engine::geometry(&self.app.doc().document)
+    }
+    pub fn frame(&self) -> bool {
+        self.app.reference_frame
+    }
+    pub fn value(&self, key: &str) -> Option<f64> {
+        Engine::field_value(&self.app.doc().drawing, key, self.frame())
+    }
+    pub fn num(&self, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
+        let (min, max) = limits(key);
+        Field::new(key, self.t(label), Kind::Number { unit, min, max }, v.map_or(String::new(), |v| format(self.units, unit, v)))
+    }
+    pub fn geo(&self, key: &str, unit: Unit) -> Field {
+        self.num(key, &format!("geometry.field.{key}"), unit, self.value(key))
+    }
+    pub fn choice(&self, key: &str, label: &str, options: Vec<(String, String)>, value: &str) -> Field {
+        Field::new(key, self.t(label), Kind::Choice(options), value)
+    }
+    pub fn check(&self, key: &str, label: &str, on: bool) -> Field {
+        Field::new(key, self.t(label), Kind::Check, if on { "true" } else { "false" })
+    }
+    pub fn sel(&self, key: &str, default: &str) -> String {
+        self.sel.get(key).cloned().unwrap_or_else(|| default.to_string())
+    }
+    pub fn active(&self) -> Vec<&'static str> {
+        engine::active_controls(self.scene())
+    }
+    pub fn locked(&self) -> bool {
+        self.scene()["constraints"]["frame_locked"] == true
+    }
+    pub fn mm(&self, v: Option<f64>) -> String {
+        v.filter(|v| v.is_finite()).map_or("—".into(), |v| format!("{} {}", self.units.format(v), self.units.suffix()))
+    }
+}
+
+/// Studio's range checks before solving (`geometry-limits.js`): (min, max), open.
+pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
+    let r = match key {
+        "reach" => (100.0, 700.0),
+        "stack" => (200.0, 1000.0),
+        "head_angle" | "seat_angle" => (45.0, 90.0),
+        "head_length" => (30.0, 400.0),
+        "seat_length" => (200.0, 800.0),
+        "chainstay" => (200.0, 700.0),
+        "bb_drop" => (-100.0, 150.0),
+        "rear_old" => (50.0, 250.0),
+        "bb_width" => (30.0, 150.0),
+        "bb_od" => (20.0, 80.0),
+        "head_od" | "head_upper_od" => (30.0, 90.0),
+        "head_id" => (20.0, 80.0),
+        "seat_od" => (20.0, 50.0),
+        "seat_wall" => (0.0, 5.0),
+        "seat_bend_height" => (20.0, 300.0),
+        _ => return (None, None),
+    };
+    (Some(r.0), Some(r.1))
+}
+
+// ----- registry ----------------------------------------------------------------------------
+
+/// A panel's result: the new document, or `None` when nothing changed (or the
+/// field only changed the view, or the button opened something else).
+pub type Outcome = Result<Option<Value>, String>;
+
+/// One command's panel.
+pub struct Panel {
+    pub cmd: &'static str,
+    /// Its geometry fields freeze while the frame is locked (Telaio and Tubi).
+    pub frame_lock: bool,
+    pub build: fn(&Ctx) -> Form,
+    /// Apply the typed values (called only when some differ from the shown ones).
+    pub apply: fn(&Draft) -> Outcome,
+    /// An instant field changed: (key, new value).
+    pub instant: fn(&mut BikeCraftApp, &str, &str) -> Outcome,
+    /// A button was pressed: its key.
+    pub action: fn(&mut BikeCraftApp, &str) -> Outcome,
+}
+
+/// Defaults for panels without instant fields or buttons.
+pub fn no_instant(_: &mut BikeCraftApp, _: &str, _: &str) -> Outcome {
+    Ok(None)
+}
+pub fn no_action(_: &mut BikeCraftApp, _: &str) -> Outcome {
+    Ok(None)
+}
+
+/// Every group's panels. Package owners edit only their own module's table.
+pub const REGISTRY: &[&[Panel]] =
+    &[telaio::PANELS, tubi::PANELS, componenti::PANELS, trasmissione::PANELS, ciclista::PANELS, verifiche::PANELS, studi::PANELS];
+
+pub fn panel(cmd: &str) -> Option<&'static Panel> {
+    REGISTRY.iter().flat_map(|t| t.iter()).find(|p| p.cmd == cmd)
+}
+
+/// The commands with a real panel (the primary dimensions and the one-reading
+/// panel have their own forms in `form_ui`).
+pub fn commands() -> Vec<&'static str> {
+    REGISTRY.iter().flat_map(|t| t.iter()).map(|p| p.cmd).collect()
+}
+
+pub fn has_form(cmd: &str) -> bool {
+    panel(cmd).is_some()
+}
+
+/// A group of rows a module adds to the project tree (U3: Components, Drivetrain,
+/// Rider…); clicking a row opens `cmd`.
+pub struct TreeGroup {
+    pub icon: &'static str,
+    pub label: String,
+    pub rows: Vec<TreeRow>,
+}
+
+pub struct TreeRow {
+    pub label: String,
+    pub value: String,
+    pub cmd: &'static str,
+    /// Selector values to open the panel with (which wheel, which side).
+    pub sel: Vec<(String, String)>,
+}
+
+/// The tree groups every module adds, in ribbon order.
+pub fn tree_groups(app: &BikeCraftApp) -> Vec<TreeGroup> {
+    [telaio::tree, tubi::tree, componenti::tree, trasmissione::tree, ciclista::tree, verifiche::tree, studi::tree]
+        .iter()
+        .flat_map(|f| f(app))
+        .collect()
+}
+
+/// The form of `cmd` for the active project; `sel` holds the selector values.
+pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> Form {
+    let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
+    let Some(p) = panel(cmd) else { return Form::default() };
+    let mut form = (p.build)(&c).letter();
+    // Locking the frame freezes its geometry; the reference, the lock itself and
+    // the sources stay open, as in Studio.
+    if p.frame_lock && c.locked() {
+        for f in &mut form.fields {
+            if f.behaviour == Behaviour::Draft && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. }) {
+                f.enabled = false;
+            }
+        }
+        form.notes.insert(0, c.t("drawing.sideLocked"));
+    }
+    form
+}
+
+// ----- applying ----------------------------------------------------------------------------
+
+/// What a panel's Apply turns into: a new document and the history detail.
+pub type Applied = Option<(Value, String)>;
+
+/// The typed values that differ from the shown ones, parsed and range-checked.
+fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Result<Vec<(&'a Field, Value)>, String> {
+    let lang = app.lang();
+    let units = app.settings.units;
+    let mut out = Vec::new();
+    for (f, text) in form.fields.iter().zip(draft) {
+        if f.behaviour != Behaviour::Draft || !f.enabled || text.trim() == f.value.trim() {
+            continue;
+        }
+        let value = match &f.kind {
+            Kind::Number { unit, min, max } => {
+                if text.trim().is_empty() {
+                    Value::Null
+                } else {
+                    let v =
+                        parse(units, *unit, text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]))?;
+                    if let (Some(lo), Some(hi)) = (min, max) {
+                        let closed = f.key == "bb_drop";
+                        let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
+                        if !inside {
+                            let u = unit_text(units, *unit);
+                            let (a, b) = (format!("{}{u}", format(units, *unit, *lo)), format!("{}{u}", format(units, *unit, *hi)));
+                            let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
+                            return Err(lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)]));
+                        }
+                    }
+                    json!(v)
+                }
+            }
+            Kind::Check => json!(text == "true"),
+            Kind::Choice(_) | Kind::Text => json!(text.trim()),
+            _ => continue,
+        };
+        out.push((f, value));
+    }
+    Ok(out)
+}
+
+/// A panel's typed values, handed to its `apply`.
+pub struct Draft<'a> {
+    pub app: &'a BikeCraftApp,
+    pub cmd: &'a str,
+    pub form: &'a Form,
+    pub draft: &'a [String],
+    pub sel: &'a BTreeMap<String, String>,
+    /// The changed fields with their parsed values (never empty).
+    pub edits: Vec<(&'a Field, Value)>,
+}
+
+impl Draft<'_> {
+    pub fn doc(&self) -> &Value {
+        &self.app.doc().document
+    }
+    pub fn scene(&self) -> &Value {
+        &self.app.doc().drawing.scene
+    }
+    pub fn engine(&self) -> &Engine {
+        &self.app.engine
+    }
+    pub fn geometry(&self) -> &Value {
+        engine::geometry(self.doc())
+    }
+    /// The parsed value of a changed field.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.edits.iter().find(|(f, _)| f.key == key).map(|(_, v)| v)
+    }
+    /// The typed text of a field, changed or not (for edits that rewrite a whole object).
+    pub fn text(&self, key: &str) -> Option<String> {
+        self.form.fields.iter().position(|f| f.key == key).map(|i| self.draft[i].trim().to_string())
+    }
+    /// The typed number of a field, changed or not, in model units.
+    pub fn num(&self, key: &str, unit: Unit) -> Option<f64> {
+        self.text(key).and_then(|t| parse(self.app.settings.units, unit, &t))
+    }
+    pub fn sel(&self, key: &str, default: &str) -> String {
+        self.sel.get(key).cloned().unwrap_or_else(|| default.to_string())
+    }
+    /// The changes as (key, value) pairs.
+    pub fn pairs(&self) -> Vec<(&str, Value)> {
+        self.edits.iter().map(|(f, v)| (f.key.as_str(), v.clone())).collect()
+    }
+    /// Whether any changed field's key starts with `prefix`.
+    pub fn touched(&self, prefix: &str) -> bool {
+        self.edits.iter().any(|(f, _)| f.key.starts_with(prefix))
+    }
+}
+
+fn letters(fields: &[(&Field, Value)]) -> String {
+    fields.iter().map(|(f, _)| f.letter.map_or_else(|| f.label.clone(), |l| l.to_string())).collect::<Vec<_>>().join(" ")
+}
+
+/// Apply the draft of panel `cmd`. `Ok(None)`: nothing to change.
+pub fn apply(app: &BikeCraftApp, cmd: &str, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Applied, String> {
+    let Some(p) = panel(cmd) else { return Ok(None) };
+    let edits = changed(app, form, draft)?;
+    if edits.is_empty() {
+        return Ok(None);
+    }
+    let detail = letters(&edits);
+    let d = Draft { app, cmd, form, draft, sel, edits };
+    Ok((p.apply)(&d)?.map(|next| (next, detail)))
+}
+
+/// An instant field changed to `value`: the new document (and the history
+/// detail), or `None` when it only changed the view (the reference).
+pub fn instant(app: &mut BikeCraftApp, cmd: &str, key: &str, value: &str) -> Result<Applied, String> {
+    if key == "reference" {
+        app.reference_frame = value == "frame";
+        return Ok(None);
+    }
+    let Some(p) = panel(cmd) else { return Ok(None) };
+    let detail = key.rsplit_once(':').map_or(key, |(_, k)| k).to_string();
+    Ok((p.instant)(app, key, value)?.map(|next| (next, detail)))
+}
+
+/// A button in panel `cmd`: the new document and its history detail, or `None`
+/// when the button opened something else (an import).
+pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, String> {
+    let Some(p) = panel(cmd) else { return Ok(None) };
+    Ok((p.action)(app, key)?.map(|next| (next, String::new())))
+}

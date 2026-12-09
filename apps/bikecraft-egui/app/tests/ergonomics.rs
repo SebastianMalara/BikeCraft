@@ -163,7 +163,7 @@ fn every_form_panel_keeps_the_rules() {
             let settings = Settings { ui_scale: scale, theme: ThemeMode::Light, ..Settings::default() };
             let mut hs = harness(Vec2::new(w, h), settings, false);
             open_project(&mut hs, 0, false);
-            for cmd in bikecraft_egui::forms::COMMANDS {
+            for cmd in &bikecraft_egui::forms::commands() {
                 hs.state_mut().as_mut().unwrap().open_command(cmd);
                 settle(&mut hs);
                 let app = hs.state().as_ref().unwrap();

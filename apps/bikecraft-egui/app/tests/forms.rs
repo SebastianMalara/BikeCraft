@@ -88,7 +88,7 @@ fn every_panel_builds_on_every_openable_example() {
             continue;
         }
         opened += 1;
-        for cmd in forms::COMMANDS {
+        for cmd in &forms::commands() {
             a.open_command(cmd);
             let form = a.form().unwrap_or_else(|| panic!("{}: {cmd} has no form", path.display()));
             assert!(!form.fields.is_empty() || !form.notes.is_empty(), "{}: {cmd} empty", path.display());
@@ -122,7 +122,7 @@ fn every_panel_builds_on_every_openable_example() {
 #[test]
 fn every_panel_draws() {
     let mut h = with_sample();
-    for cmd in forms::COMMANDS {
+    for cmd in &forms::commands() {
         app(&mut h).open_command(cmd);
         settle(&mut h);
         assert_eq!(app(&mut h).panel().unwrap().cmd, *cmd);
