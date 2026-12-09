@@ -2118,12 +2118,15 @@ async function exerciseCables(page) {
   const withPort = await editAndReadPreview(page, () => saveGuide.press('Enter'));
   assert.equal(withPort.document.cables.guides[1].kind, 'port');
   await guideDialog.waitFor({state:'hidden'});
+  await closeOpenPanels(page);
   await page.locator('circle[data-cable-guide="guida-2"]').click();
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
   await guideDialog.waitFor();
   await kind.press('Escape');
   await guideDialog.waitFor({state:'hidden'});
 
+  await openPanel(page, 'panel-accessories', 'Enter');
+  await expand(page, '#cable-panel');
   await routeEntry.press('Enter');
   await routeDialog.getByLabel('Funzione').selectOption('rear_brake');
   const points = routeDialog.locator('#cable-waypoints > li');
