@@ -11,7 +11,7 @@ use egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Ui};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands::WORKSPACES;
-use crate::workspace::{panel_header, part_label, part_reading, resize_handle};
+use crate::workspace::{header_drag, panel_header, part_label, part_reading, resize_handle, Moving};
 
 pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMode, forced: bool) {
     let t = app.tokens;
@@ -44,6 +44,9 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
         _ => ("box", lang.t("bodies")),
     };
     panel_header(ui, &t, rect, icon, title);
+    // The header moves the panel (§3.7 rule 6); the collapse button stays clickable.
+    let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
+    header_drag(app, ui, head, rect, Moving::Tree);
     let collapse = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
     if widgets::icon_button_at(ui, collapse, "chevrons-left", &format!("{} (⌘B)", lang.t("collapse")), t.icon, t.hover).clicked() {
         let mut p = app.prefs();

@@ -172,8 +172,15 @@ pub enum Out {
 }
 
 /// The Settings window: page list on the left, rows on the right, footer.
-/// Width 720 (560–960), at most 85 % of the window, centred (§3.7).
-pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str) -> Vec<Out> {
+/// Width 720 (560–960), at most 85 % of the window, centred; moved by its
+/// header and resized by its side edges, remembered in `win` (§3.7).
+pub fn window(
+    ui: &mut Ui,
+    s: &mut Settings,
+    page: &mut Page,
+    layout_note: &str,
+    win: &mut bikecraft_ui_kit::panels::PanelPrefs,
+) -> Vec<Out> {
     let lang = s.lang;
     let t = theme::tokens(ui.ctx());
     let mut out = Vec::new();
@@ -183,10 +190,7 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
         let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click());
         ui.painter().rect_filled(r, 0.0, egui::Color32::from_black_alpha(if t.dark { 120 } else { 70 }));
     });
-    // 720 by default, never over 85 % of the window, never under 560 unless the window is narrower.
-    let w = 720.0f32.min(screen.width() * 0.85).max(560.0f32.min(screen.width() - 16.0));
-    let h = (screen.height() * 0.85).min(600.0);
-    let rect = Rect::from_center_size(screen.center(), vec2(w, h));
+    let rect = bikecraft_ui_kit::panels::window_rect(screen, win, 600.0);
     egui::Area::new(egui::Id::NULL.with("settings-window")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         ui.set_min_size(rect.size());
         ui.set_max_size(rect.size());
@@ -206,6 +210,8 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
             t.text,
         );
         p.hline(rect.x_range(), head.bottom(), Stroke::new(1.0, t.border));
+        let grab = Rect::from_min_max(head.min, pos2(head.right() - 44.0, head.bottom()));
+        crate::workspace::window_moves(ui, &t, "settings", grab, rect, win);
         let close = Rect::from_center_size(pos2(head.right() - 24.0, head.center().y), vec2(28.0, 28.0));
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
             out.push(Out::Close);

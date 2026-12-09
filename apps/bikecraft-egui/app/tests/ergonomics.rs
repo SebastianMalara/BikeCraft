@@ -5,6 +5,8 @@
 //!   the drawing sheet or a standard reading, readings stay clear of the drag handles
 //!   and of each other, and every panel stays in the window;
 //! - panel preferences survive a save/load of the settings (per workspace and size class);
+//! - panels move by their header, snap to their edge, resize by their inner edge and
+//!   stay on screen after a window resize; windows move and resize the same way;
 //! - with `BIKECRAFT_SHOTS=<dir>`, screenshots of Home and Progetto in light and dark at
 //!   the plan's six sizes and at 125 % and 150 % are written there (needs a GPU adapter).
 
@@ -12,7 +14,7 @@ use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::engine::Engine;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_ui_kit::panels::{self, SizeClass};
-use egui::Vec2;
+use egui::{pos2, vec2, Event, Modifiers, PointerButton, Pos2, Rect, Vec2};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 
@@ -542,4 +544,197 @@ fn timed_walk_throughs() {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(format!("{dir}/walkthroughs.txt"), report.join("\n") + "\n");
     }
+}
+
+/// Press at `a`, move to `b` in steps, release: a real pointer drag.
+fn drag(h: &mut Harness<'static, State>, a: Pos2, b: Pos2) {
+    h.event(Event::PointerMoved(a));
+    h.step();
+    h.event(Event::PointerButton { pos: a, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    for i in 1..=8 {
+        h.event(Event::PointerMoved(a + (b - a) * (i as f32 / 8.0)));
+        h.step();
+    }
+    h.event(Event::PointerButton { pos: b, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    h.event(Event::PointerGone);
+    settle(h);
+}
+
+fn layout_of(h: &Harness<'static, State>) -> panels::Layout {
+    h.state().as_ref().unwrap().probe.layout.unwrap()
+}
+
+/// §3.7 rules 4–6 with the pointer: the parameter panel and the tree move by their
+/// header (and snap flush within 24 pt), widen by their inner edge, swap sides when
+/// dropped past the middle, never move the view, and come back after a restart.
+#[test]
+fn panels_move_by_their_header_and_resize_by_their_edge() {
+    let shots = std::env::var("BIKECRAFT_SHOTS").ok();
+    let mut hs = harness(Vec2::new(1920.0, 1080.0), Settings::default(), shots.is_some());
+    open_project(&mut hs, 0, true);
+    let view = hs.state().as_ref().unwrap().probe.sheet.unwrap();
+    let same_view = |hs: &Harness<'static, State>, what: &str| {
+        assert_eq!(hs.state().as_ref().unwrap().probe.sheet.unwrap(), view, "{what} moved the view");
+    };
+    let l0 = layout_of(&hs);
+    let inner = l0.work.shrink(panels::EDGE_GAP);
+    let (p0, t0) = (l0.params.unwrap(), l0.tree.unwrap());
+    assert_eq!(p0.right(), inner.right());
+
+    // The parameter panel follows its header.
+    let grab = pos2(p0.left() + 60.0, p0.top() + 20.0);
+    drag(&mut hs, grab, grab + vec2(-150.0, 80.0));
+    let p = layout_of(&hs).params.unwrap();
+    assert_eq!((p.right(), p.top(), p.width()), (inner.right() - 150.0, inner.top() + 80.0, p0.width()), "moved panel {p:?}");
+    same_view(&hs, "moving the parameter panel");
+    check_frame(hs.state().as_ref().unwrap(), "params moved", false);
+    if let Some(dir) = &shots {
+        std::fs::create_dir_all(dir).unwrap();
+        hs.render().expect("render").save(format!("{dir}/panel-moved.png")).unwrap();
+    }
+
+    // Dropped within 24 pt of its edge (and of the top), it snaps flush.
+    let grab = pos2(p.left() + 60.0, p.top() + 20.0);
+    drag(&mut hs, grab, grab + vec2(140.0, -70.0));
+    let p = layout_of(&hs).params.unwrap();
+    assert_eq!((p.right(), p.top()), (inner.right(), inner.top()), "snapped panel {p:?}");
+
+    // The tree moves too, along its edge.
+    let grab = pos2(t0.left() + 60.0, t0.top() + 20.0);
+    drag(&mut hs, grab, grab + vec2(100.0, 40.0));
+    let l = layout_of(&hs);
+    let t = l.tree.unwrap();
+    assert_eq!((t.left(), t.top(), t.height()), (inner.left() + 100.0, t0.top(), t0.height()), "moved tree {t:?}");
+    assert_eq!(l.free.left(), t.right() + panels::EDGE_GAP);
+
+    // Widen both by their inner edge; the outer edge stays.
+    drag(&mut hs, pos2(p.left(), p.center().y), pos2(p.left() - 60.0, p.center().y));
+    let p = layout_of(&hs).params.unwrap();
+    assert_eq!((p.width(), p.right()), (340.0, inner.right()), "widened panel {p:?}");
+    drag(&mut hs, pos2(t.right(), t.center().y + 40.0), pos2(t.right() + 40.0, t.center().y + 40.0));
+    let t = layout_of(&hs).tree.unwrap();
+    assert_eq!((t.width(), t.left()), (280.0, inner.left() + 100.0), "widened tree {t:?}");
+    // Never past the limits.
+    drag(&mut hs, pos2(p.left(), p.center().y), pos2(p.left() - 400.0, p.center().y));
+    assert_eq!(layout_of(&hs).params.unwrap().width(), panels::PARAMS.max);
+    same_view(&hs, "widening the panels");
+    check_frame(hs.state().as_ref().unwrap(), "panels widened", false);
+    if let Some(dir) = &shots {
+        hs.render().expect("render").save(format!("{dir}/panel-widened.png")).unwrap();
+    }
+
+    // Dropped past the middle, the parameter panel takes the left edge, the tree the right,
+    // and the moves share the room rule 3 leaves.
+    let p = layout_of(&hs).params.unwrap();
+    let grab = pos2(p.left() + 60.0, p.top() + 20.0);
+    drag(&mut hs, grab, pos2(400.0, grab.y));
+    let l = layout_of(&hs);
+    assert_eq!(l.params_edge, panels::Edge::Left);
+    assert!(l.tree.unwrap().left() > l.free.right() && l.params.unwrap().right() < l.free.left(), "{l:?}");
+    assert!(l.tree_inset + l.params_inset <= l.slack + 0.01);
+    same_view(&hs, "re-docking the parameter panel");
+    let app = hs.state().as_ref().unwrap();
+    check_frame(app, "params re-docked", false);
+
+    // Remembered after a restart (settings saved and loaded like eframe does).
+    let json = serde_json::to_string(&app.settings).unwrap();
+    let back: Settings = serde_json::from_str(&json).unwrap();
+    let mut again = harness(Vec2::new(1920.0, 1080.0), back, false);
+    open_project(&mut again, 0, true);
+    let l2 = layout_of(&again);
+    assert_eq!((l2.params, l2.tree, l2.params_edge), (l.params, l.tree, l.params_edge), "layout after restart");
+
+    // Reset layout (Settings → Layout) puts everything back.
+    again.state_mut().as_mut().unwrap().settings.layout.reset();
+    settle(&mut again);
+    let l3 = layout_of(&again);
+    assert_eq!((l3.params, l3.tree), (l0.params, l0.tree), "layout after reset");
+}
+
+/// Rule 6 after a window resize: moved panels are clamped back on screen and
+/// keep rule 3; growing the window back restores the remembered place.
+#[test]
+fn moved_panels_stay_on_screen_after_a_window_resize() {
+    let mut hs = harness(Vec2::new(1790.0, 1000.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    {
+        let app = hs.state_mut().as_mut().unwrap();
+        assert_eq!(app.class, SizeClass::Regular);
+        let mut p = app.prefs();
+        p.tree_inset = 100.0;
+        p.params_inset = 150.0;
+        p.params_drop = 300.0;
+        app.set_prefs(p);
+    }
+    settle(&mut hs);
+    let wide = layout_of(&hs);
+    assert_eq!((wide.tree_inset, wide.params_inset), (100.0, 150.0));
+    check_frame(hs.state().as_ref().unwrap(), "moved at 1790x1000", false);
+    // Same size class, much less room: still on screen, rule 3 kept.
+    for size in [Vec2::new(1280.0, 720.0), Vec2::new(1300.0, 560.0)] {
+        hs.set_size(size);
+        settle(&mut hs);
+        let app = hs.state().as_ref().unwrap();
+        assert_eq!(app.class, SizeClass::Regular);
+        let l = app.probe.layout.unwrap();
+        assert!(l.tree_inset + l.params_inset <= l.slack + 0.01, "{l:?}");
+        assert!(l.tree_inset < 100.0 && l.params_inset < 150.0);
+        assert!(l.params.unwrap().bottom() <= l.work.bottom() - panels::EDGE_GAP + 0.01);
+        check_frame(app, &format!("moved, then {size:?}"), false);
+        // The remembered place is kept for when there is room again.
+        assert_eq!(app.prefs().params_inset, 150.0);
+    }
+    hs.set_size(Vec2::new(1790.0, 1000.0));
+    settle(&mut hs);
+    assert_eq!(layout_of(&hs).params, wide.params);
+}
+
+/// Windows (here a study window and Settings) move by their header and resize by
+/// their side edges within 560–960, always on screen, remembered with the panels.
+#[test]
+fn windows_move_and_resize_on_screen() {
+    let mut hs = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    open_project(&mut hs, 0, false);
+    hs.state_mut().as_mut().unwrap().open_command("beam");
+    settle(&mut hs);
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(1440.0, 900.0));
+    let window = |hs: &Harness<'static, State>| hs.state().as_ref().unwrap().probe.window.expect("window open");
+    let w0 = window(&hs);
+    // Area positions are rounded to whole pixels.
+    let near = |a: Pos2, b: Pos2| (a - b).length() <= 1.0;
+    assert_eq!(w0.width(), panels::WINDOW.default);
+    assert!(near(w0.center(), screen.center()), "{w0:?}");
+    let grab = pos2(w0.left() + 100.0, w0.top() + 20.0);
+    drag(&mut hs, grab, grab + vec2(200.0, 60.0));
+    let w = window(&hs);
+    assert!(near(w.center(), w0.center() + vec2(200.0, 60.0)), "moved window {w:?}");
+    // Its right edge widens it; the left edge stays.
+    drag(&mut hs, pos2(w.right() - 2.0, w.center().y), pos2(w.right() + 98.0, w.center().y));
+    let w2 = window(&hs);
+    assert!(w2.width() == 820.0 && (w2.left() - w.left()).abs() <= 1.0, "widened window {w2:?}");
+    // Thrown far away, it stays whole on screen.
+    let grab = pos2(w2.left() + 100.0, w2.top() + 20.0);
+    drag(&mut hs, grab, grab + vec2(3000.0, 3000.0));
+    let w3 = window(&hs);
+    assert!(screen.shrink(panels::EDGE_GAP - 0.01).contains_rect(w3), "{w3:?}");
+    assert!(hs.state().as_ref().unwrap().panel().is_some(), "dragging never closes the window");
+
+    // Settings uses the same remembered place and moves the same way.
+    {
+        let app = hs.state_mut().as_mut().unwrap();
+        app.close_panel();
+        app.settings_open = true;
+    }
+    settle(&mut hs);
+    let prefs = hs.state().as_ref().unwrap().prefs();
+    let s0 = panels::window_rect(screen, &prefs, 600.0);
+    assert_eq!(s0.width(), 820.0);
+    let grab = pos2(s0.left() + 100.0, s0.top() + 20.0);
+    drag(&mut hs, grab, grab - vec2(500.0, 300.0));
+    let prefs = hs.state().as_ref().unwrap().prefs();
+    let s1 = panels::window_rect(screen, &prefs, 600.0);
+    assert!(s1.center().x < s0.center().x - 400.0 && s1.top() < s0.top(), "settings window {s0:?} -> {s1:?}");
+    assert!(screen.contains_rect(s1));
+    assert!(hs.state().as_ref().unwrap().settings_open);
 }

@@ -2032,12 +2032,20 @@
   "pt": "Repor disposição"
  },
  "reset_layout_hint": {
-  "it": "Larghezze, lato e pannelli compressi tornano ai valori iniziali in tutti gli ambienti",
-  "en": "Widths, docking side and collapsed panels go back to the defaults in every workspace",
-  "de": "Breiten, Andockseite und eingeklappte Panels kehren in allen Arbeitsbereichen zu den Standardwerten zurück",
-  "es": "Anchos, lado de anclaje y paneles contraídos vuelven a los valores predeterminados en todos los espacios de trabajo",
-  "fr": "Les largeurs, le côté d’ancrage et les panneaux réduits reviennent aux valeurs par défaut dans tous les espaces de travail",
-  "pt": "Larguras, lado de ancoragem e painéis recolhidos voltam aos valores predefinidos em todos os espaços de trabalho"
+  "it": "Larghezze, posizioni, lato e pannelli compressi, e le finestre, tornano ai valori iniziali in tutti gli ambienti",
+  "en": "Widths, positions, docking side, collapsed panels and windows go back to the defaults in every workspace",
+  "de": "Breiten, Positionen, Andockseite, eingeklappte Panels und Fenster kehren in allen Arbeitsbereichen zu den Standardwerten zurück",
+  "es": "Anchos, posiciones, lado de anclaje, paneles contraídos y ventanas vuelven a los valores predeterminados en todos los espacios de trabajo",
+  "fr": "Les largeurs, les positions, le côté d’ancrage, les panneaux réduits et les fenêtres reviennent aux valeurs par défaut dans tous les espaces de travail",
+  "pt": "Larguras, posições, lado de ancoragem, painéis recolhidos e janelas voltam aos valores predefinidos em todos os espaços de trabalho"
+ },
+ "resize_panel": {
+  "it": "Ridimensiona il pannello",
+  "en": "Resize panel",
+  "de": "Panelgröße ändern",
+  "es": "Cambiar el tamaño del panel",
+  "fr": "Redimensionner le panneau",
+  "pt": "Redimensionar o painel"
  },
  "restore_defaults": {
   "it": "Ripristina predefiniti",

@@ -122,10 +122,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         crate::tree::tree_panel(app, ui, tree, layout.tree_mode, layout.forced_rail);
     }
     if let Some(p) = layout.params {
-        crate::form_ui::params_panel(app, ui, p, layout.params_mode, layout.params_edge, panel_area);
+        crate::form_ui::params_panel(app, ui, p, layout.params_mode);
     } else if windowed {
-        // The window centres itself in the screen; the rect is not used.
-        crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode, layout.params_edge, panel_area);
+        // The window places itself on the screen; the rect is not used.
+        crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode);
     }
 
     crate::bottom::bottom_bar(app, ui, bar, open_h);
@@ -907,14 +907,18 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
 }
 
 /// Drag the inner edge of a panel to change its width (kept within its limits).
+/// A short grip on the edge shows where (§3.7 rule 6); it lights up on hover.
 pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: bool) {
     let prefs = app.prefs();
     let params_on_right = prefs.params_edge == Edge::Right;
     let inner_left = if tree { params_on_right } else { !params_on_right };
     let x = if inner_left { rect.right() } else { rect.left() };
-    let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(8.0, rect.height() - 24.0));
+    let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 24.0));
     let resp = ui.interact(handle, Id::NULL.with(("panel-resize", tree)), Sense::drag());
-    if resp.hovered() || resp.dragged() {
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, app.lang().t("resize_panel")));
+    let live = resp.hovered() || resp.dragged();
+    grip(ui, &app.tokens, x, rect.center().y, live);
+    if live {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         ui.painter().vline(x, handle.y_range(), Stroke::new(2.0, app.tokens.accent.gamma_multiply(0.6)));
     }
@@ -927,6 +931,110 @@ pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: b
             p.params_width = panels::PARAMS.clamp(p.params_width + dx);
         }
         app.set_prefs(p);
+    }
+}
+
+/// The resize grip: a short pill centred on an edge.
+fn grip(ui: &Ui, t: &Tokens, x: f32, y: f32, live: bool) {
+    let pill = Rect::from_center_size(pos2(x, y), vec2(4.0, 32.0));
+    let fill = if live { t.accent } else { t.control_border };
+    ui.painter().rect(pill, CornerRadius::same(2), fill, Stroke::new(1.0, t.panel), StrokeKind::Outside);
+}
+
+/// The panel a header drag moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Moving {
+    Tree,
+    Params,
+}
+
+/// Move a panel by its header (§3.7 rule 6). The panel follows the pointer,
+/// docks to the edge nearer its centre (the tree and the parameter panel always
+/// take opposite edges), snaps flush within [`panels::SNAP`] and keeps to the
+/// room rule 3 leaves, so it can never end up off-screen. Only the remembered
+/// layout changes, never the view (rule 2).
+pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rect, which: Moving) {
+    let id = Id::NULL.with(("panel-move", which));
+    let resp = ui.interact(head, id, Sense::drag());
+    if resp.drag_started() {
+        let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(rect.min);
+        ui.ctx().data_mut(|d| d.insert_temp(id, origin - rect.min));
+    }
+    if !resp.dragged() {
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::Grab);
+        }
+        return;
+    }
+    ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    let (Some(layout), Some(pointer)) = (app.probe.layout, resp.interact_pointer_pos()) else { return };
+    let grab: egui::Vec2 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
+    let min = pointer - grab;
+    let inner = layout.work.shrink(panels::EDGE_GAP);
+    let w = rect.width();
+    let edge = panels::dock_edge(layout.work, min.x + w / 2.0);
+    let inset = match edge {
+        Edge::Left => min.x - inner.left(),
+        Edge::Right => inner.right() - (min.x + w),
+    };
+    let floating = layout.params_mode == panels::ParamsMode::Floating;
+    let before = app.prefs();
+    let mut p = before;
+    match which {
+        Moving::Tree => {
+            let room = layout.slack - if floating { layout.params_inset } else { 0.0 };
+            p.tree_inset = panels::snap(inset.min(room));
+            p.params_edge = edge.other();
+        }
+        Moving::Params => {
+            let room = if floating { layout.slack - layout.tree_inset } else { inner.width() - w };
+            p.params_inset = panels::snap(inset.min(room));
+            p.params_edge = edge;
+            if floating {
+                p.params_drop = panels::snap((min.y - inner.top()).min(inner.height() - rect.height()));
+            }
+        }
+    }
+    if p != before {
+        app.set_prefs(p);
+    }
+}
+
+/// Move a window by its header and resize it by its side edges (§3.7): the
+/// width stays within [`panels::WINDOW`], the window on screen. Updates `prefs`
+/// (the caller stores them); the new place shows from the next frame.
+pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rect, prefs: &mut panels::PanelPrefs) {
+    let screen = ui.ctx().content_rect();
+    let mut p = *prefs;
+    let mv = ui.interact(head, Id::NULL.with(("window-move", key)), Sense::drag());
+    if mv.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        let d = mv.drag_delta();
+        p.window_offset = [p.window_offset[0] + d.x, p.window_offset[1] + d.y];
+    } else if mv.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+    }
+    for (side, x) in [(-1.0_f32, rect.left()), (1.0, rect.right())] {
+        let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 2.0 * panels::HEADER_HEIGHT));
+        let resp = ui.interact(handle, Id::NULL.with(("window-resize", key, side as i8)), Sense::drag());
+        let live = resp.hovered() || resp.dragged();
+        grip(ui, t, x, rect.center().y, live);
+        if live {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+        }
+        if resp.dragged() {
+            // The other edge stays where it is.
+            let width = panels::WINDOW.clamp(rect.width() + side * resp.drag_delta().x);
+            let grown = width - rect.width();
+            p.window_width = width;
+            p.window_offset[0] += side * grown / 2.0;
+        }
+    }
+    if p != *prefs {
+        let placed = panels::window_rect(screen, &p, rect.height());
+        p.window_width = panels::WINDOW.clamp(p.window_width);
+        p.window_offset = (placed.center() - screen.center()).into();
+        *prefs = p;
     }
 }
 

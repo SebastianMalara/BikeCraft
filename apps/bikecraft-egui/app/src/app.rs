@@ -221,6 +221,8 @@ pub struct Probe {
     pub view_bar: Option<Rect>,
     /// The document tabs in the app bar.
     pub doc_tabs: Vec<Rect>,
+    /// The open form window (studies, wizard, lab, catalog).
+    pub window: Option<Rect>,
 }
 
 /// One open project: its document, file, history, drawing, view and panel.
@@ -1577,7 +1579,13 @@ impl BikeCraftApp {
                 )
             };
             let mut page = self.settings_page;
-            for out in settings::window(ui, &mut self.settings, &mut page, &note) {
+            let before = self.prefs();
+            let mut win = before;
+            let outs = settings::window(ui, &mut self.settings, &mut page, &note, &mut win);
+            if win != before {
+                self.set_prefs(win);
+            }
+            for out in outs {
                 match out {
                     settings::Out::Close => self.settings_open = false,
                     settings::Out::ResetLayout => self.settings.layout.reset(),

@@ -53,9 +53,15 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   (248–360), 8 pt from the edges; at least 55 % of the work-area width stays uncovered
   (narrow to minimum widths, then tree to a 48 pt rail, then the parameter panel
   docks as a sheet); collapse (⌘B tree, ⌘E parameters, Esc closes); resize by the
-  inner edge; drag the header to dock on the other side; width, side and collapsed
-  state remembered per workspace and size class (compact < 1280 pt, regular, wide ≥
-  1800 pt); Settings → Layout → Reset layout. One parameter panel at a time:
+  inner edge (a grip shows where); move by the header: the panel follows the
+  pointer, snaps flush to its edge within 24 pt, takes the other side when dropped
+  past the middle and only uses the room the 55 % rule leaves, so it is clamped back
+  on screen after a window resize. Windows (studies, wizard, Settings) move by their
+  header and resize by their side edges (560–960 pt, at most 85 %), always on
+  screen. Width, side, collapsed state and moved positions are remembered per
+  workspace and size class (compact < 1280 pt, regular, wide ≥ 1800 pt) in the
+  settings file on native and in browser storage on Online; Settings → Layout →
+  Reset layout. One parameter panel at a time:
   opening another command with typed changes asks Apply / Discard / Cancel.
 - **Progetto**: the core's side drawing (fitted into the uncovered area with a 24 pt
   margin when the view is fitted), the draggable top-tube dimension (a value the

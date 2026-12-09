@@ -14,8 +14,14 @@
 //!    panel docks as a sheet under the ribbon. Never two panels side by side.
 //! 3. The parameter panel fits its content up to [`PARAMS_MAX_HEIGHT_SHARE`] of
 //!    the work-area height (its body scrolls, the footer stays visible).
-//! 4. Width, collapsed state and docking edge are remembered per workspace and
-//!    per window size class ([`SizeClass`], [`LayoutMemory`]).
+//! 4. Width, collapsed state, docking edge and a user-moved position are
+//!    remembered per workspace and per window size class ([`SizeClass`],
+//!    [`LayoutMemory`]).
+//! 5. Panels move by their header: a moved panel keeps an inset from its edge
+//!    (and the parameter panel a drop from the top); within [`SNAP`] of the edge
+//!    it snaps back flush. The inset only uses the room rule 2 leaves, so after a
+//!    window resize the panel is clamped back on screen, never outside it.
+//!    Windows ([`window_rect`]) move and resize the same way, kept on screen.
 //!
 //! The drawing is then fitted inside [`Layout::free`] with a [`DRAWING_MARGIN`],
 //! so no panel can cover the frame or the dimension being edited.
@@ -44,6 +50,12 @@ impl Limits {
 
 pub const TREE: Limits = Limits { default: 240.0, min: 200.0, max: 320.0 };
 pub const PARAMS: Limits = Limits { default: 280.0, min: 248.0, max: 360.0 };
+/// Windows (wizard, studies, compare, archive, Settings).
+pub const WINDOW: Limits = Limits { default: 720.0, min: 560.0, max: 960.0 };
+/// Windows never take more than this share of the screen.
+pub const WINDOW_MAX_SHARE: f32 = 0.85;
+/// A panel dropped this close to its edge snaps flush to it (rule 6).
+pub const SNAP: f32 = 24.0;
 /// Distance of every panel from the work-area edges.
 pub const EDGE_GAP: f32 = 8.0;
 /// The tree collapsed to icons.
@@ -120,6 +132,16 @@ pub struct PanelPrefs {
     pub params_collapsed: bool,
     /// Edge of the parameter panel; the tree takes the other one.
     pub params_edge: Edge,
+    /// Distance the user moved the tree in from its edge (0 = flush).
+    pub tree_inset: f32,
+    /// Distance the user moved the parameter panel in from its edge.
+    pub params_inset: f32,
+    /// Distance the user moved the parameter panel down from the top.
+    pub params_drop: f32,
+    /// Width of the windows.
+    pub window_width: f32,
+    /// Offset of the windows from the screen centre.
+    pub window_offset: [f32; 2],
 }
 
 impl Default for PanelPrefs {
@@ -130,7 +152,29 @@ impl Default for PanelPrefs {
             params_width: PARAMS.default,
             params_collapsed: false,
             params_edge: Edge::Right,
+            tree_inset: 0.0,
+            params_inset: 0.0,
+            params_drop: 0.0,
+            window_width: WINDOW.default,
+            window_offset: [0.0, 0.0],
         }
+    }
+}
+
+impl PanelPrefs {
+    /// Only the panel positions back to their defaults (sizes and states kept).
+    pub fn without_moves(self) -> Self {
+        let d = Self::default();
+        Self { tree_inset: d.tree_inset, params_inset: d.params_inset, params_drop: d.params_drop, window_offset: d.window_offset, ..self }
+    }
+}
+
+/// An inset within [`SNAP`] of the edge snaps flush; never negative.
+pub fn snap(inset: f32) -> f32 {
+    if !inset.is_finite() || inset <= SNAP {
+        0.0
+    } else {
+        inset
     }
 }
 
@@ -195,6 +239,11 @@ pub struct Layout {
     pub params_mode: ParamsMode,
     pub params: Option<Rect>,
     pub params_edge: Edge,
+    /// The insets actually used (the remembered ones, clamped to the room left).
+    pub tree_inset: f32,
+    pub params_inset: f32,
+    /// How far panels may move in from their edges together without breaking rule 2.
+    pub slack: f32,
     /// Where the drawing may go (it is fitted inside with [`DRAWING_MARGIN`]).
     pub free: Rect,
     /// Rule 2 changed what the user chose (narrowed, rail, sheet).
@@ -271,14 +320,38 @@ pub fn layout(req: &Request) -> Layout {
         forced_sheet = true;
     }
 
+    // Moved panels: the insets share the room rule 2 leaves (a collapsed header
+    // moves too; the icon rail and the sheet stay docked). Clamped every frame, so a
+    // smaller window brings a moved panel back on screen.
+    let slack = (free_w(tree_mode, tree_w, params_mode, params_w) - need).max(0.0);
+    let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+    let mut tree_inset = if tree_mode != TreeMode::Full { 0.0 } else { clean(req.prefs.tree_inset) };
+    let mut params_inset =
+        if matches!(params_mode, ParamsMode::Floating | ParamsMode::Collapsed) { clean(req.prefs.params_inset) } else { 0.0 };
+    // A collapsed header takes no width beside the drawing: its inset costs no room.
+    let params_costs = params_mode == ParamsMode::Floating;
+    let used = tree_inset + if params_costs { params_inset } else { 0.0 };
+    if used > slack {
+        let k = slack / used;
+        tree_inset *= k;
+        if params_costs {
+            params_inset *= k;
+        }
+    }
     let params_edge = req.prefs.params_edge;
     let tree_edge = params_edge.other();
     let inner = work.shrink(EDGE_GAP);
     let tree = tree_width(tree_mode, tree_w).map(|tw| match tree_edge {
-        Edge::Left => Rect::from_min_max(inner.min, pos2(inner.left() + tw, inner.bottom())),
-        Edge::Right => Rect::from_min_max(pos2(inner.right() - tw, inner.top()), inner.max),
+        Edge::Left => {
+            Rect::from_min_max(pos2(inner.left() + tree_inset, inner.top()), pos2(inner.left() + tree_inset + tw, inner.bottom()))
+        }
+        Edge::Right => {
+            Rect::from_min_max(pos2(inner.right() - tree_inset - tw, inner.top()), pos2(inner.right() - tree_inset, inner.bottom()))
+        }
     });
-    let tree_side = side(tree_width(tree_mode, tree_w));
+    let tree_side = side(tree_width(tree_mode, tree_w)) + if tree.is_some() { tree_inset } else { 0.0 };
+    // A collapsed header may still move along the top, up to the tree.
+    params_inset = params_inset.min((work.width() - tree_side - 2.0 * EDGE_GAP - params_w).max(0.0));
 
     let min_params = HEADER_HEIGHT + FOOTER_HEIGHT + 56.0;
     let params = match params_mode {
@@ -294,9 +367,12 @@ pub fn layout(req: &Request) -> Layout {
             let cap = if work.height() < SHORT_WORK_HEIGHT { inner.height() } else { PARAMS_MAX_HEIGHT_SHARE * work.height() };
             req.params_content.max(min_params).min(cap).min(inner.height())
         };
+        // A collapsed header stays at the top: lower, it would push the drawing down.
+        let drop = if params_mode == ParamsMode::Floating { clean(req.prefs.params_drop).min((inner.height() - h).max(0.0)) } else { 0.0 };
+        let top = inner.top() + drop;
         match params_edge {
-            Edge::Right => Rect::from_min_size(pos2(inner.right() - pw, inner.top()), egui::vec2(pw, h)),
-            Edge::Left => Rect::from_min_size(inner.min, egui::vec2(pw, h)),
+            Edge::Right => Rect::from_min_size(pos2(inner.right() - params_inset - pw, top), egui::vec2(pw, h)),
+            Edge::Left => Rect::from_min_size(pos2(inner.left() + params_inset, top), egui::vec2(pw, h)),
         }
     })
     .or_else(|| {
@@ -312,14 +388,15 @@ pub fn layout(req: &Request) -> Layout {
     });
 
     // The free area: between the sides, below a collapsed header or the sheet.
+    let params_take = side(params_width(params_mode, params_w)) + if params_costs { params_inset } else { 0.0 };
     let left_take = match (tree_edge, tree.is_some()) {
         (Edge::Left, true) => tree_side,
         _ => 0.0,
-    } + if params_edge == Edge::Left { side(params_width(params_mode, params_w)) } else { 0.0 };
+    } + if params_edge == Edge::Left { params_take } else { 0.0 };
     let right_take = match (tree_edge, tree.is_some()) {
         (Edge::Right, true) => tree_side,
         _ => 0.0,
-    } + if params_edge == Edge::Right { side(params_width(params_mode, params_w)) } else { 0.0 };
+    } + if params_edge == Edge::Right { params_take } else { 0.0 };
     let mut free = Rect::from_min_max(pos2(work.left() + left_take, work.top()), pos2(work.right() - right_take, work.bottom()));
     if matches!(params_mode, ParamsMode::Collapsed | ParamsMode::Sheet) {
         if let Some(p) = params {
@@ -330,7 +407,34 @@ pub fn layout(req: &Request) -> Layout {
     if free.width() < 0.0 {
         free.max.x = free.min.x;
     }
-    Layout { work, tree_mode, tree, params_mode, params, params_edge, free, narrowed, forced_rail, forced_sheet }
+    Layout {
+        work,
+        tree_mode,
+        tree,
+        params_mode,
+        params,
+        params_edge,
+        tree_inset,
+        params_inset,
+        slack,
+        free,
+        narrowed,
+        forced_rail,
+        forced_sheet,
+    }
+}
+
+/// Where a window goes: its remembered width (within [`WINDOW`] and at most
+/// [`WINDOW_MAX_SHARE`] of the screen) and offset from the centre, clamped so
+/// the whole window stays on `screen` [`EDGE_GAP`] from its edges.
+pub fn window_rect(screen: Rect, prefs: &PanelPrefs, height: f32) -> Rect {
+    let width = WINDOW.clamp(prefs.window_width).min(WINDOW_MAX_SHARE * screen.width()).max(0.0);
+    let height = height.min(WINDOW_MAX_SHARE * screen.height()).max(0.0);
+    let room = screen.shrink(EDGE_GAP);
+    let max_dx = ((room.width() - width) / 2.0).max(0.0);
+    let max_dy = ((room.height() - height) / 2.0).max(0.0);
+    let [dx, dy] = prefs.window_offset.map(|v| if v.is_finite() { v } else { 0.0 });
+    Rect::from_center_size(screen.center() + egui::vec2(dx.clamp(-max_dx, max_dx), dy.clamp(-max_dy, max_dy)), egui::vec2(width, height))
 }
 
 /// Fit a drawing of aspect `w / h` into `area`, centred: the protected drawing area.
@@ -405,19 +509,92 @@ mod tests {
     #[test]
     fn rules_hold_for_every_width_and_prefs() {
         for w in (480..=3000).step_by(16) {
-            for (tw, pw, edge, tc, pc) in [
-                (240.0, 280.0, Edge::Right, false, false),
-                (320.0, 360.0, Edge::Left, false, false),
-                (999.0, 999.0, Edge::Right, false, true),
-                (200.0, 248.0, Edge::Left, true, false),
+            for (tw, pw, edge, tc, pc, inset) in [
+                (240.0, 280.0, Edge::Right, false, false, 0.0),
+                (320.0, 360.0, Edge::Left, false, false, 0.0),
+                (999.0, 999.0, Edge::Right, false, true, 0.0),
+                (200.0, 248.0, Edge::Left, true, false, 0.0),
+                (240.0, 280.0, Edge::Right, false, false, 400.0),
+                (320.0, 248.0, Edge::Left, false, true, 5000.0),
+                (200.0, 360.0, Edge::Right, true, false, f32::NAN),
             ] {
                 let mut r = req(w as f32, 700.0);
-                r.prefs = PanelPrefs { tree_width: tw, params_width: pw, params_edge: edge, tree_collapsed: tc, params_collapsed: pc };
+                r.prefs = PanelPrefs {
+                    tree_width: tw,
+                    params_width: pw,
+                    params_edge: edge,
+                    tree_collapsed: tc,
+                    params_collapsed: pc,
+                    tree_inset: inset,
+                    params_inset: inset,
+                    params_drop: inset,
+                    ..Default::default()
+                };
                 check(&layout(&r));
                 r.params_open = false;
                 check(&layout(&r));
             }
         }
+    }
+
+    #[test]
+    fn moved_panels_keep_their_place_and_come_back_on_screen() {
+        let mut r = req(1920.0, 820.0);
+        r.prefs.tree_inset = 60.0;
+        r.prefs.params_inset = 100.0;
+        r.prefs.params_drop = 50.0;
+        let l = layout(&r);
+        let inner = l.work.shrink(EDGE_GAP);
+        assert_eq!(l.tree.unwrap().left(), inner.left() + 60.0);
+        assert_eq!(l.params.unwrap().right(), inner.right() - 100.0);
+        assert_eq!(l.params.unwrap().top(), inner.top() + 50.0);
+        assert_eq!(l.free.left(), l.tree.unwrap().right() + EDGE_GAP);
+        assert_eq!(l.free.right(), l.params.unwrap().left() - EDGE_GAP);
+        check(&l);
+        // A smaller window: the same remembered insets are clamped to the room left.
+        r.work = work(1280.0, 500.0);
+        let l = layout(&r);
+        assert!(l.tree_inset + l.params_inset <= l.slack + 1e-3);
+        assert!(l.params.unwrap().bottom() <= l.work.bottom() - EDGE_GAP + 1e-3);
+        check(&l);
+        // A tablet: the rail stays docked, the panel uses what room is left.
+        r.work = work(1024.0, 500.0);
+        let l = layout(&r);
+        assert_eq!(l.tree_inset, 0.0);
+        assert!(l.params_inset <= l.slack + 1e-3);
+        check(&l);
+        // No room at all (sheet): everything flush.
+        r.work = work(560.0, 500.0);
+        let l = layout(&r);
+        assert_eq!((l.tree_inset, l.params_inset), (0.0, 0.0));
+        check(&l);
+    }
+
+    #[test]
+    fn snapping_and_windows() {
+        assert_eq!(snap(23.0), 0.0);
+        assert_eq!(snap(-5.0), 0.0);
+        assert_eq!(snap(f32::NAN), 0.0);
+        assert_eq!(snap(30.0), 30.0);
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(1440.0, 900.0));
+        let d = PanelPrefs::default();
+        let r = window_rect(screen, &d, 500.0);
+        assert_eq!(r.center(), screen.center());
+        assert_eq!(r.width(), 720.0);
+        // Width within its limits, offset clamped on screen.
+        let p = PanelPrefs { window_width: 2000.0, window_offset: [5000.0, -5000.0], ..d };
+        let r = window_rect(screen, &p, 500.0);
+        assert_eq!(r.width(), WINDOW.max);
+        assert!(screen.shrink(EDGE_GAP - 0.01).contains_rect(r), "{r:?}");
+        assert_eq!(r.right(), screen.right() - EDGE_GAP);
+        assert_eq!(r.top(), screen.top() + EDGE_GAP);
+        // A small screen: at most 85 % of it, still on screen.
+        let small = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(600.0, 400.0));
+        let r = window_rect(small, &p, 900.0);
+        assert!(r.width() <= 0.85 * 600.0 + 0.01 && r.height() <= 0.85 * 400.0 + 0.01);
+        assert!(small.contains_rect(r));
+        assert_eq!(PanelPrefs { params_width: 300.0, ..p }.without_moves().window_offset, [0.0, 0.0]);
+        assert_eq!(PanelPrefs { params_width: 300.0, ..p }.without_moves().params_width, 300.0);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! the primary-dimensions form, the one-reading form and the renderer of every
 //! [`crate::forms`] panel, with the lettered schematic of the real frame.
 
-use bikecraft_ui_kit::panels::{self, Edge, ParamsMode};
+use bikecraft_ui_kit::panels::{self, ParamsMode};
 use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::widgets;
 use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -11,7 +11,7 @@ use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
 use crate::forms::{Behaviour, Kind};
-use crate::workspace::{panel_header, resize_handle};
+use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
 
 /// An action a window uses as its Apply button when its edits are local to the
 /// window (for example, recalculating a study).
@@ -58,7 +58,7 @@ fn content_height(app: &BikeCraftApp) -> f32 {
     }
 }
 
-pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode, edge: Edge, work: Rect) {
+pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode) {
     let t = app.tokens;
     let lang = app.lang();
     let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
@@ -75,33 +75,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     widgets::paint_card(ui, rect, &t);
     panel_header(ui, &t, rect, icon, title);
 
-    // Header: drag to dock on the other edge (rule 6), collapse, close.
+    // Header: drag to move or dock on the other edge (rule 6), collapse, close.
     let head = Rect::from_min_max(rect.min, pos2(rect.right() - 68.0, rect.top() + panels::HEADER_HEIGHT));
-    let drag = ui.interact(head, Id::NULL.with("params-header"), Sense::drag());
     if mode == ParamsMode::Floating || mode == ParamsMode::Collapsed {
-        if drag.hovered() {
-            ui.ctx().set_cursor_icon(CursorIcon::Grab);
-        }
-        if drag.dragged() {
-            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-            if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
-                let target = panels::dock_edge(work, p.x);
-                let ghost_x =
-                    if target == Edge::Left { work.left() + panels::EDGE_GAP } else { work.right() - panels::EDGE_GAP - rect.width() };
-                let ghost = Rect::from_min_size(pos2(ghost_x, rect.top()), rect.size());
-                ui.painter().rect_stroke(ghost, CornerRadius::same(size::RADIUS_LG), Stroke::new(2.0, t.accent), StrokeKind::Inside);
-            }
-        }
-        if drag.drag_stopped() {
-            if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
-                let target = panels::dock_edge(work, p.x);
-                if target != edge {
-                    let mut prefs = app.prefs();
-                    prefs.params_edge = target;
-                    app.set_prefs(prefs);
-                }
-            }
-        }
+        header_drag(app, ui, head, rect, Moving::Params);
     }
     let collapsed = mode == ParamsMode::Collapsed;
     let cb = Rect::from_min_size(pos2(rect.right() - 66.0, rect.top() + 6.0), vec2(28.0, 28.0));
@@ -206,18 +183,26 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
         app.close_panel();
         return;
     }
+    // Remembered width and place (§3.7), clamped on screen.
     let screen = ctx.content_rect();
-    let width = 720.0_f32.min(screen.width() * 0.85);
-    let height = (panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT).min(screen.height() * 0.85);
-    let size = vec2(width, height);
+    let mut prefs = app.prefs();
+    let placed = panels::window_rect(screen, &prefs, panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT);
+    let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
+    let size = placed.size();
     let t = app.tokens;
     let lang = app.lang();
     egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
         // Allocate first so the fixed-size card and the modal's hit region agree.
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
         panel_header(ui, &t, rect, icon, title);
+        let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
+        window_moves(ui, &t, "form", head, rect, &mut prefs);
+        if prefs != app.prefs() {
+            app.set_prefs(prefs);
+        }
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
             app.close_panel();
