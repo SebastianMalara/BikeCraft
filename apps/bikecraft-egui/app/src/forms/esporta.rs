@@ -24,7 +24,7 @@ pub const PANELS: &[Panel] = &[
 ];
 
 const fn panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
-    Panel { cmd, frame_lock: false, build, apply: no_apply, instant: instant, action }
+    Panel { cmd, frame_lock: false, build, apply: no_apply, instant, action }
 }
 
 fn no_apply(_: &Draft) -> Outcome {
