@@ -1148,7 +1148,7 @@
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     translate();
     banner.append(close, title, detail, document.createElement("br"), privacy);
-    document.querySelector(".board-caption").after(banner);
+    document.querySelector("#studio > main").before(banner);
   }
 
   if (document.readyState === "loading") {
