@@ -7852,8 +7852,11 @@ async function exerciseRearAuxiliary(page) {
   await separate.press('Space');
   assert.equal(await rear.isChecked(),false);
 
+  const partsToggle = parts.locator(':scope > summary');
+  await partsToggle.press('Enter');
   await openPanel(page,'panel-drivetrain','Enter');
   await editAndReadPreview(page, () => mountDrivetrain(page));
+  await partsToggle.press('Enter');
   assert.equal(await chainline.evaluate(el=>el.open),false);
   const active = page.locator('#drawing [data-plan-chainline="active"]');
   const mean = page.locator('#drawing [data-plan-chainline="mean"]');
