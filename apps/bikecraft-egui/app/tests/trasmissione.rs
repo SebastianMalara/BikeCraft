@@ -65,7 +65,7 @@ fn compare_geometry(app: &mut BikeCraftApp, changes: Value) {
         "project.geometry",
         json!({
             "document":app.doc().document, "changes":{}, "wheel_changes":{},
-            "drivetrain_changes":changes, "view":"side"
+            "drivetrain_changes":changes
         }),
     )["document"]
         .clone();

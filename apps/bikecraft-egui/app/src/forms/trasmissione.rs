@@ -85,7 +85,7 @@ fn solve(engine: &Engine, op: &str, payload: Value) -> Result<Value, String> {
 fn geometry_changes(d: &Draft, changes: Value) -> Outcome {
     let mut payload = json!({
         "document":d.doc(), "changes":{}, "wheel_changes":{},
-        "drivetrain_changes":changes, "view":"side",
+        "drivetrain_changes":changes,
     });
     if d.doc()["front_end"].is_object() {
         payload["front_end_changes"] = json!({});
@@ -1886,7 +1886,7 @@ fn wizard_result(app: &BikeCraftApp, answers: &BTreeMap<String, String>) -> Resu
     }
     if !same {
         replace_bindings(&mut doc, &Value::Null);
-    } else if let Some(presets) = doc["component_presets"].as_object_mut() {
+    } else if let Some(presets) = doc.get_mut("component_presets").and_then(Value::as_object_mut) {
         for slot in ["crankset", "cassette"] {
             if get(slot).is_empty() {
                 presets.remove(slot);
