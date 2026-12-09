@@ -24,6 +24,7 @@ a stub panel that names the phase bringing their interface.
 | `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
 | `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
+| `app/tests/componenti.rs`, `trasmissione.rs`, `ciclista.rs`, `verifiche.rs`, `studi.rs`, `beam.rs`, `vista.rs` | The U3 packages' checks: Studio payload parity, one undo step per edit, core errors, windows, screenshots |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
 | `web/`, `build-web.sh` | The WebAssembly build |
 
@@ -197,6 +198,39 @@ U2c (Telaio and Tubi panels, `forms.rs`):
   (default) or on the frame's own axes; it goes back to the ground when a project
   opens, as in Studio. The project tree follows it.
 
+## U3 (in progress, `docs/u3-split-plan.md`)
+
+Merged so far on this branch: package 0 (the per-tab panel registry), v1.6.0,
+P2 Componenti (front end, seating, wheels, brakes, accessories, catalog and parts
+library), P3 Trasmissione (wizard, chainrings, cranks, chain, chainline,
+derailleurs, pedals, lab, gear table, compatibility), P4 Ciclista and Verifiche,
+P5 Studi with the window host, the Rust port of the Beam study, and P6 (component
+handles and rider outline on the drawing, history and measurements in the bottom
+bar, 52 BikeCraft icons). P1 (Telaio and Tubi completion) is still open.
+
+Shared pieces added while merging (package 0 follow-ups):
+
+- **Project tree**: every group header (triangle or text) collapses and expands
+  its group; the state is kept per project tab.
+- **Windows**: a form with `window: true` (studies, wizard, lab, catalog, parts
+  library, check reports) opens as a centred §3.7 window and takes no side-panel
+  room, so Fit view and the dimension labels use the whole work area.
+- **Panel files**: `BikeCraftApp::pick_panel_file(key)` opens the native dialog or
+  the browser's file chooser; the picked JSON comes back to the panel's action
+  `key` through `take_panel_file()`. `io::export_file(name, bytes)` saves a file
+  that is not the project (native dialog, or a browser download).
+- **Rider layer**: the SVG import tags the paths of presentation's rider groups
+  (`Prim::rider`), so Show rider hides exactly the rider, not other paths of the
+  same colour.
+- **Charts**: `Kind::Plot` draws read-only line series (axis titles, ranges,
+  legend, the nearest point's values on hover).
+- **Beam** (`beam-study.js`): the window opens a beam JSON document
+  (`beam.document.load`) or creates one from the project (`beam.document.create`),
+  lists the modeled bodies, the rear-axle datum and the plate connections, saves
+  the document, and compiles the SolidCraft plan (`beam.compile`) to a file. The
+  project and its history never change. Studio's self-hosted page builds the CAD
+  through a local SolidCraft service; here the plan is opened in SolidCraft.
+
 ## Build, run, test
 
 ```sh
@@ -234,6 +268,8 @@ Dragging the head node solves in about 3 ms (release, native).
 U2c: 14.28 MB raw, 4.85 MB gzip, 3.49 MB brotli (+0.15 MB raw for the panels).
 After merging v1.6.0 (U3 step 0.1): 15.64 MB raw, 4.97 MB gzip, 3.57 MB brotli
 (+1.36 MB raw, +0.08 MB brotli: the 1.6 core and catalogue, 117 more Studio messages).
+U3 with P2–P6 and Beam merged: 16.46 MB raw, 5.29 MB gzip, 3.78 MB brotli
+(+0.82 MB raw, +0.21 MB brotli over the 1.6 merge).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables
