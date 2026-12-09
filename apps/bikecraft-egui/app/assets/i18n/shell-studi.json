@@ -31,13 +31,37 @@
     "fr": "État",
     "pt": "Estado"
   },
-  "study.beamUnavailable": {
-    "it": "Lo studio a trave richiede il servizio di calcolo dell’edizione Self-hosted di Studio.",
-    "en": "Beam studies require the solver service in Self-hosted Studio.",
-    "de": "Trägerstudien erfordern den Berechnungsdienst der selbst gehosteten Studio-Ausgabe.",
-    "es": "Los estudios de viga requieren el servicio de cálculo de Studio en su edición autoalojada.",
-    "fr": "Les études de poutre nécessitent le service de calcul de Studio en édition auto-hébergée.",
-    "pt": "Os estudos de viga requerem o serviço de cálculo da edição autoalojada do Studio."
+  "study.beamCreate": {
+    "it": "Crea studio beam dal progetto",
+    "en": "Create beam study from the project",
+    "de": "Beam-Studie aus dem Projekt erstellen",
+    "es": "Crear estudio beam desde el proyecto",
+    "fr": "Créer une étude beam depuis le projet",
+    "pt": "Criar estudo beam a partir do projeto"
+  },
+  "study.beamSaveStudy": {
+    "it": "Salva documento beam JSON",
+    "en": "Save beam JSON document",
+    "de": "Beam-JSON-Dokument speichern",
+    "es": "Guardar documento beam JSON",
+    "fr": "Enregistrer le document beam JSON",
+    "pt": "Guardar documento beam JSON"
+  },
+  "study.beamSavePlan": {
+    "it": "Salva piano SolidCraft",
+    "en": "Save SolidCraft plan",
+    "de": "SolidCraft-Plan speichern",
+    "es": "Guardar plan de SolidCraft",
+    "fr": "Enregistrer le plan SolidCraft",
+    "pt": "Guardar plano do SolidCraft"
+  },
+  "study.beamPlanReady": {
+    "it": "Piano SolidCraft pronto: {count} comandi per {bodies} corpi. Aprilo in SolidCraft per generare il CAD.",
+    "en": "SolidCraft plan ready: {count} commands for {bodies} bodies. Open it in SolidCraft to generate the CAD.",
+    "de": "SolidCraft-Plan bereit: {count} Befehle für {bodies} Körper. Öffne ihn in SolidCraft, um das CAD zu erzeugen.",
+    "es": "Plan de SolidCraft listo: {count} comandos para {bodies} cuerpos. Ábrelo en SolidCraft para generar el CAD.",
+    "fr": "Plan SolidCraft prêt : {count} commandes pour {bodies} corps. Ouvrez-le dans SolidCraft pour générer la CAO.",
+    "pt": "Plano do SolidCraft pronto: {count} comandos para {bodies} corpos. Abra-o no SolidCraft para gerar o CAD."
   },
   "study.longtailFrameOnly": {
     "it": "Per applicare la configurazione, apri un documento telaio ordinario.",

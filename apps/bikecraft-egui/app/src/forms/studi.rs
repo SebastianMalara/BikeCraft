@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use serde_json::{json, Map, Value};
 
-use super::{no_action, no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::{app::BikeCraftApp, engine, form_ui::WINDOW_APPLY};
 
 const APPLY_PROJECT: &str = "apply_project";
@@ -87,7 +87,7 @@ pub const PANELS: &[Panel] = &[
     study_panel("longtail", |c| build(c, Study::Longtail)),
     study_panel("tandem", |c| build(c, Study::Tandem)),
     study_panel("power_unit", |c| build(c, Study::Power)),
-    Panel { cmd: "beam", frame_lock: false, build: beam, apply: |_| Ok(None), instant: no_instant, action: no_action },
+    Panel { cmd: "beam", frame_lock: false, build: beam, apply: |_| Ok(None), instant: no_instant, action: beam_action },
 ];
 
 const fn study_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
@@ -98,10 +98,179 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
     Vec::new()
 }
 
+// ----- Beam (beam-study.js) -----------------------------------------------------
+//
+// A separate study: the opened (or created) beam document belongs to the window,
+// never to the project, and the project's history does not change. Studio's
+// self-hosted page asks a local SolidCraft service to build the CAD; here the core
+// compiles the same SolidCraft plan (`beam.compile`) and the plan is saved as a
+// file to open in SolidCraft.
+
+/// The window's study, its resolved beam and the compiled plan's counts (JSON in
+/// the panel's selector values).
+const BEAM_STUDY: &str = "beam.study";
+const BEAM_RESULT: &str = "beam.result";
+const BEAM_PLAN: &str = "beam.plan";
+/// Open a beam JSON document (the file chooser, then the same action with the file).
+pub const BEAM_OPEN: &str = "beam_open";
+const BEAM_CREATE: &str = "beam_create";
+const BEAM_SAVE_STUDY: &str = "beam_save_study";
+const BEAM_SAVE_PLAN: &str = "beam_save_plan";
+/// Studio's limit for an opened beam document.
+const BEAM_MAX_BYTES: usize = 512_000;
+
+/// Studio's `number(x, 2)`: two decimals at most, the language's decimal mark.
+fn beam_number(lang: crate::i18n::Lang, v: &Value) -> String {
+    let s = format!("{:.2}", v.as_f64().unwrap_or(0.0));
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if lang == crate::i18n::Lang::En {
+        s.to_owned()
+    } else {
+        s.replace('.', ",")
+    }
+}
+
 fn beam(ctx: &Ctx) -> Form {
-    // beam-study.js uses the self-hosted /api/beam-document solver. The
-    // standalone native/wasm core has no equivalent operation.
-    Form { window: true, notes: vec![ctx.t("study.beamUnavailable")], ..Form::default() }
+    let mut form = Form { window: true, ..Form::default() };
+    let lang = ctx.lang;
+    form.notes.push(ctx.t("beam.help"));
+    form.push(Field::new(BEAM_OPEN, ctx.t("beam.open"), Kind::Button, ""));
+    form.push(Field::new(BEAM_CREATE, ctx.t("study.beamCreate"), Kind::Button, ""));
+    let held = |key: &str| ctx.sel.get(key).and_then(|s| serde_json::from_str::<Value>(s).ok());
+    let (Some(study), Some(beam)) = (held(BEAM_STUDY), held(BEAM_RESULT)) else { return form };
+    let name = study["reference_assembly"]["frame"]["geometry"]["name"].as_str().unwrap_or("");
+    form.info("beam.status", &ctx.t("study.state"), lang.f("beam.loaded", &[("name", name)]));
+    let rear = beam["rear_support"].is_object().then_some(&beam["rear_support"]);
+    form.notes.push(ctx.t(if rear.is_some() { "beam.rearScope" } else { "beam.scope" }));
+    // The modeled bodies, named as beam-study.js render() names them.
+    let members = beam["members"].as_array().cloned().unwrap_or_default();
+    let rows = beam["modeled_bodies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|id| {
+            let text = match id {
+                "Head_tube_PROXY" => ctx.t("beam.head"),
+                "BB_shell_PROXY" => ctx.t("beam.bb"),
+                "rear_dropout_left" => ctx.t("beam.rearPlateLeft"),
+                "rear_dropout_drive" => ctx.t("beam.rearPlateDrive"),
+                "beam_rear_axle" => {
+                    let axle = rear.map_or(&Value::Null, |r| &r["axle"]);
+                    lang.f(
+                        "beam.rearAxleBody",
+                        &[("diameter", &beam_number(lang, &axle["diameter_mm"])), ("length", &beam_number(lang, &axle["length_mm"]))],
+                    )
+                }
+                _ => members
+                    .iter()
+                    .find(|m| m["id"].as_str().is_some_and(|m| format!("extra_tube_{}", m.replace('-', "_")) == id))
+                    .map_or_else(
+                        || id.to_owned(),
+                        |m| {
+                            lang.f(
+                                "beam.member",
+                                &[
+                                    ("id", m["id"].as_str().unwrap_or("")),
+                                    ("diameter", &beam_number(lang, &m["diameter_mm"])),
+                                    ("wall", &beam_number(lang, &m["wall_mm"])),
+                                ],
+                            )
+                        },
+                    ),
+            };
+            vec![text]
+        })
+        .collect();
+    form.push(Field::new("beam.bodies", ctx.t("beam.inventory"), Kind::Table { columns: vec![ctx.t("beam.inventory")], rows }, ""));
+    let datum = &beam["rear_axle_datum_mm"];
+    let coordinates = lang.f(
+        "beam.coordinates",
+        &[("x", &beam_number(lang, &datum[0])), ("y", &beam_number(lang, &datum[1])), ("z", &beam_number(lang, &datum[2]))],
+    );
+    form.info("beam.axle", &ctx.t(if rear.is_some() { "beam.rearAxle" } else { "beam.axle" }), coordinates);
+    form.notes.push(ctx.t(if rear.is_some() { "beam.rearAxleHelp" } else { "beam.axleHelp" }));
+    if let Some(rear) = rear {
+        let rows = rear["connections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|c| {
+                let endpoint = ctx.t(&format!("beam.endpoint.{}", c["endpoint"].as_str().unwrap_or("")));
+                let side = ctx.t(&format!("beam.side.{}", c["side"].as_str().unwrap_or("")));
+                vec![lang.f("beam.rearConnection", &[("id", c["member"].as_str().unwrap_or("")), ("endpoint", &endpoint), ("side", &side)])]
+            })
+            .collect();
+        let columns = vec![ctx.t("beam.rearConnections")];
+        form.push(Field::new("beam.connections", ctx.t("beam.rearConnections"), Kind::Table { columns, rows }, ""));
+        form.notes.push(ctx.t("beam.rearConnectionsHelp"));
+    }
+    form.push(Field::new(BEAM_SAVE_STUDY, ctx.t("study.beamSaveStudy"), Kind::Button, ""));
+    form.push(Field::new(BEAM_SAVE_PLAN, ctx.t("study.beamSavePlan"), Kind::Button, ""));
+    if let Some(plan) = held(BEAM_PLAN) {
+        let count = plan["commands"].to_string();
+        let bodies = plan["bodies"].to_string();
+        form.notes.push(lang.f("study.beamPlanReady", &[("count", &count), ("bodies", &bodies)]));
+    }
+    form
+}
+
+/// Hold a loaded `{study, beam}` in the window (a new study drops an older plan).
+fn beam_hold(app: &mut BikeCraftApp, loaded: &Value) {
+    if let Some(panel) = app.panel_mut() {
+        panel.sel.insert(BEAM_STUDY.into(), loaded["study"].to_string());
+        panel.sel.insert(BEAM_RESULT.into(), loaded["beam"].to_string());
+        panel.sel.remove(BEAM_PLAN);
+        panel.error = None;
+    }
+}
+
+fn beam_study(app: &BikeCraftApp) -> Option<Value> {
+    app.panel().and_then(|p| p.sel.get(BEAM_STUDY)).and_then(|s| serde_json::from_str(s).ok())
+}
+
+/// The Beam window's buttons. None of them edits the project.
+fn beam_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let invalid = |app: &BikeCraftApp| app.lang().t("beam.invalid").to_owned();
+    match key {
+        BEAM_OPEN => {
+            let Some((_, bytes)) = app.take_panel_file() else {
+                app.pick_panel_file(BEAM_OPEN);
+                return Ok(None);
+            };
+            if bytes.len() > BEAM_MAX_BYTES {
+                return Err(invalid(app));
+            }
+            let study: Value = serde_json::from_slice(&bytes).map_err(|_| invalid(app))?;
+            let loaded = report(app, "beam.document.load", json!({"study": study})).map_err(|_| invalid(app))?;
+            beam_hold(app, &loaded);
+        }
+        BEAM_CREATE => {
+            let study = report(app, "beam.document.create", json!({"document": app.doc().document}))?;
+            let loaded = report(app, "beam.document.load", json!({"study": study}))?;
+            beam_hold(app, &loaded);
+        }
+        BEAM_SAVE_STUDY => {
+            let study = beam_study(app).ok_or_else(|| invalid(app))?;
+            let bytes = serde_json::to_vec_pretty(&study).map_err(|e| e.to_string())?;
+            crate::io::export_file("beam-study.json", &bytes)?;
+        }
+        BEAM_SAVE_PLAN => {
+            let study = beam_study(app).ok_or_else(|| invalid(app))?;
+            let plan = report(app, "beam.compile", json!({"study": study}))?;
+            let bytes = serde_json::to_vec_pretty(&plan).map_err(|e| e.to_string())?;
+            crate::io::export_file("beam-study-solidcraft-plan.json", &bytes)?;
+            let counts = json!({
+                "commands": plan["commands"].as_array().map_or(0, Vec::len),
+                "bodies": plan["beam"]["modeled_bodies"].as_array().map_or(0, Vec::len),
+            });
+            if let Some(panel) = app.panel_mut() {
+                panel.sel.insert(BEAM_PLAN.into(), counts.to_string());
+            }
+        }
+        _ => {}
+    }
+    Ok(None)
 }
 
 fn longtail_preset() -> &'static (Value, Value) {
