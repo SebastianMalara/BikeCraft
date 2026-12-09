@@ -1,0 +1,298 @@
+//! Draft and travel state for one study window. The shell owns placement,
+//! document selection, persistence and history. Mount the body in its scroll
+//! area and the actions in its fixed footer.
+
+mod drawing;
+mod editor;
+mod plots;
+mod presets;
+
+pub use presets::Preset;
+
+use bikecraft_core::kinematics::{Diagnostic, InstantCentre, Pose, Study, Sweep};
+use bikecraft_ui_kit::{theme, widgets};
+use egui::{Response, Slider, Ui};
+use serde_json::Value;
+
+pub const TITLE: &str = "cmd.kinematics";
+type Text<'a> = dyn Fn(&str) -> &'static str + 'a;
+const SAMPLES: usize = 101;
+
+/// Per-window controller. Construct from the active document whenever a
+/// study opens. After undo/redo or a document switch, reopen against the
+/// current saved study.
+pub struct StudyWindow {
+    baseline: Value,
+    attached: bool,
+    edited: bool,
+    draft: Study,
+    preset: Option<Preset>,
+    solution: Result<Sweep, String>,
+    index: usize,
+    apply_error: Option<String>,
+}
+
+impl StudyWindow {
+    pub fn new(attached: Option<Study>) -> Self {
+        let was_attached = attached.is_some();
+        let draft = attached.unwrap_or_else(|| Preset::Direct.study());
+        let baseline = as_value(&draft);
+        let preset = Preset::ALL.into_iter().find(|preset| as_value(&preset.study()) == baseline);
+        let solution = solve(&draft);
+        Self { baseline, attached: was_attached, edited: false, draft, preset, solution, index: 0, apply_error: None }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn selection(&self) -> (usize, &Pose) {
+        (self.index, &self.solution.as_ref().unwrap().poses[self.index])
+    }
+
+    /// Whether the editor differs from its opening or last applied state.
+    /// Use this to guard dismissal, including when a draft fails validation.
+    pub fn has_edits(&self) -> bool {
+        self.edited
+    }
+
+    /// The draft the shell may submit with `project.kinematics.apply` in
+    /// response to a footer click. Unchanged attached studies are already saved.
+    pub fn pending_study(&self) -> Option<&Study> {
+        (self.solution.is_ok() && (!self.attached || self.has_edits())).then_some(&self.draft)
+    }
+
+    /// Call after the shell successfully applied the draft to its document.
+    pub fn applied(&mut self) {
+        self.baseline = as_value(&self.draft);
+        self.attached = true;
+        self.edited = false;
+        self.apply_error = None;
+    }
+
+    /// Retain the draft and display the shell's transaction error.
+    pub fn apply_failed(&mut self, error: String) {
+        self.apply_error = Some(error);
+    }
+
+    pub fn body(&mut self, ui: &mut Ui, tr: &Text, tyre_radius_mm: Option<f64>) {
+        ui.horizontal_wrapped(|ui| {
+            let label = ui.label(tr("kinematics.preset"));
+            let selected = self.preset;
+            egui::ComboBox::from_id_salt("study-preset")
+                .selected_text(tr(selected.map_or("kinematics.custom", Preset::label)))
+                .show_ui(ui, |ui| {
+                    for preset in Preset::ALL {
+                        if ui.selectable_label(Some(preset) == selected, tr(preset.label())).clicked() && Some(preset) != selected {
+                            self.draft = preset.study();
+                            self.preset = Some(preset);
+                            self.index = 0;
+                            self.resolve();
+                        }
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+        });
+        if let Some(error) = &self.apply_error {
+            ui.colored_label(theme::tokens(ui.ctx()).error, error);
+        }
+        ui.add_space(6.0);
+        let width = ui.available_width();
+        let wide = width >= 660.0;
+        if let Ok(sweep) = &self.solution {
+            let index = self.slider(ui, sweep, tr);
+            if index != self.index {
+                self.index = index;
+                ui.ctx().request_repaint();
+            }
+        }
+        ui.add_space(6.0);
+
+        let mut drawing_rect = None;
+        let mut changed = false;
+        if wide {
+            ui.horizontal_top(|ui| {
+                let left = width - 280.0 - 12.0;
+                ui.spacing_mut().item_spacing.x = 12.0;
+                ui.allocate_ui_with_layout(egui::vec2(left, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.set_width(left);
+                    drawing_rect = self.drawing_space(ui, tr, 286.0);
+                });
+                ui.allocate_ui_with_layout(egui::vec2(280.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.set_width(280.0);
+                    changed = editor::show(ui, &mut self.draft, tr);
+                });
+            });
+        } else {
+            drawing_rect = self.drawing_space(ui, tr, 230.0);
+        }
+
+        // Resolve editor changes before painting, so selection, data and cursors
+        // always come from the same sweep.
+        if changed {
+            self.preset = None;
+            self.resolve();
+            ui.ctx().request_repaint();
+        }
+        if let (Ok(sweep), Some(rect)) = (&self.solution, drawing_rect) {
+            let panels = plots::allocate(ui, tr, sweep, self.draft.drive.is_some());
+            for panel in &panels {
+                if let Some(index) = panel.scrub(sweep) {
+                    self.index = index;
+                    ui.ctx().request_repaint();
+                }
+            }
+            let pose = &sweep.poses[self.index];
+            drawing::paint(ui, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
+            for panel in &panels {
+                panel.paint(ui, sweep, self.index, tr);
+            }
+            readings(ui, pose, sweep, self.draft.drive.is_some(), tr);
+        }
+        if !wide && editor::show(ui, &mut self.draft, tr) {
+            self.preset = None;
+            self.resolve();
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Show the fixed footer. A true return is an explicit, validated Apply
+    /// request. Use `pending_study` to build the operation payload.
+    pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> bool {
+        let enabled = has_project && self.pending_study().is_some();
+        let button = widgets::button(ui, tr("kinematics.apply"), widgets::Kind::Primary, enabled);
+        if !has_project {
+            button.on_disabled_hover_text(tr("kinematics.needs_project"));
+            false
+        } else {
+            button.clicked()
+        }
+    }
+
+    fn resolve(&mut self) {
+        self.solution = solve(&self.draft);
+        self.edited = as_value(&self.draft) != self.baseline;
+        self.apply_error = None;
+    }
+
+    fn drawing_space(&self, ui: &mut Ui, tr: &Text, height: f32) -> Option<egui::Rect> {
+        ui.strong(tr("kinematics.schematic"));
+        match &self.solution {
+            Ok(_) => Some(ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover()).0),
+            Err(error) => {
+                ui.colored_label(theme::tokens(ui.ctx()).error, tr("kinematics.invalid")).on_hover_text(error);
+                ui.label(error);
+                None
+            }
+        }
+    }
+
+    fn slider(&self, ui: &mut Ui, sweep: &Sweep, tr: &Text) -> usize {
+        let wheel = sweep.sampled_wheel_travel_increasing;
+        let label = ui.strong(tr(if wheel { "kinematics.wheel_travel" } else { "kinematics.sweep_position" }));
+        let values = |pose: &Pose| if wheel { pose.axle_shift_mm.z } else { 100.0 * pose.fraction };
+        let mut position = values(&sweep.poses[self.index]);
+        let last = sweep.poses.len() - 1;
+        let range = values(&sweep.poses[0])..=values(&sweep.poses[last]);
+        let mut index = self.index;
+        ui.horizontal(|ui| {
+            let measurement_width = 88.0;
+            ui.spacing_mut().slider_width = (ui.available_width() - measurement_width).max(0.0);
+            let slider = ui.add(Slider::new(&mut position, range).show_value(false).smart_aim(false)).labelled_by(label.id);
+            index = slider_index(ui, &slider, sweep, index, position, values);
+            ui.label(format!("{:.1} {}", values(&sweep.poses[index]), if wheel { "mm" } else { "%" }));
+        });
+        if !wheel {
+            ui.small(tr("kinematics.ambiguous"));
+        }
+        index
+    }
+}
+
+// Use the native slider for pointer and assistive actions. Keyboard arrows
+// walk the discrete solved poses, regardless of spacing on the wheel-mm axis.
+fn slider_index(ui: &Ui, slider: &Response, sweep: &Sweep, index: usize, position: f64, axis: impl Fn(&Pose) -> f64) -> usize {
+    if slider.has_focus() {
+        let (home, end, back, forward) = ui.input(|input| {
+            use egui::Key::*;
+            (
+                input.key_pressed(Home),
+                input.key_pressed(End),
+                input.key_pressed(ArrowLeft) || input.key_pressed(ArrowDown),
+                input.key_pressed(ArrowRight) || input.key_pressed(ArrowUp),
+            )
+        });
+        let last = sweep.poses.len() - 1;
+        match (home, end, back, forward) {
+            (true, _, _, _) => return 0,
+            (_, true, _, _) => return last,
+            (_, _, true, false) => return index.saturating_sub(1),
+            (_, _, false, true) => return (index + 1).min(last),
+            _ => {}
+        }
+    }
+    if slider.changed() {
+        sweep
+            .poses
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| (axis(a) - position).abs().total_cmp(&(axis(b) - position).abs()))
+            .map_or(index, |(i, _)| i)
+    } else {
+        index
+    }
+}
+
+fn solve(study: &Study) -> Result<Sweep, String> {
+    study.solve(SAMPLES).map_err(|error| error.message)
+}
+
+fn as_value(study: &Study) -> Value {
+    serde_json::to_value(study).expect("serializable K1 study")
+}
+
+fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, tr: &Text) {
+    let metric = |ui: &mut Ui, key: &str, value: Option<f64>, unit: &str| {
+        ui.vertical(|ui| {
+            ui.small(tr(key));
+            ui.strong(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}")));
+        });
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 20.0;
+        metric(ui, "kinematics.wheel_travel", Some(pose.axle_shift_mm.z), " mm");
+        metric(ui, "kinematics.shift", Some(pose.axle_shift_mm.x), " mm");
+        metric(ui, "kinematics.compression", Some(pose.compression_mm), " mm");
+        metric(ui, "kinematics.leverage", pose.leverage_ratio, "×");
+        metric(ui, "kinematics.progression", sweep.progression_percent, "%");
+        if has_drive {
+            metric(ui, "kinematics.bb_to_axle", Some(pose.bb_to_axle_mm), " mm");
+            metric(ui, "kinematics.route_length", pose.drive.as_ref().map(|route| route.length_mm), " mm");
+            metric(ui, "kinematics.route_growth", pose.drive.as_ref().and_then(|route| route.growth_mm), " mm");
+        }
+    });
+    let centre = match pose.instant_centre {
+        InstantCentre::AtInfinity { .. } => Some("kinematics.ic_infinity"),
+        InstantCentre::Stationary => Some("kinematics.ic_stationary"),
+        InstantCentre::Finite { .. } => None,
+    };
+    if let Some(key) = centre {
+        ui.small(tr(key));
+    }
+    for diagnostic in &pose.diagnostics {
+        ui.colored_label(theme::tokens(ui.ctx()).warning, tr(diagnostic_key(*diagnostic)));
+    }
+}
+
+fn diagnostic_key(diagnostic: Diagnostic) -> &'static str {
+    match diagnostic {
+        Diagnostic::WheelReversal => "kinematics.diagnostic.wheel_reversal",
+        Diagnostic::StationaryWheel => "kinematics.diagnostic.stationary_wheel",
+        Diagnostic::ShockReversal => "kinematics.diagnostic.shock_reversal",
+        Diagnostic::StationaryShock => "kinematics.diagnostic.stationary_shock",
+        Diagnostic::CoincidentShockEyes => "kinematics.diagnostic.coincident_shock",
+        Diagnostic::Overstroke => "kinematics.diagnostic.overstroke",
+        Diagnostic::OverlappingPitchCircles => "kinematics.diagnostic.overlap",
+        Diagnostic::ObstructedDriveSpan => "kinematics.diagnostic.obstruction",
+        Diagnostic::UnsupportedIdlerWrap => "kinematics.diagnostic.wrap",
+        Diagnostic::MissingDriveReference => "kinematics.diagnostic.drive_reference",
+    }
+}
