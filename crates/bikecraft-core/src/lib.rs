@@ -136,7 +136,10 @@ impl Resources {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|record| record["drivetrain"].is_object() || matches!(record["kind"].as_str(), Some("cassette" | "crankset")))
+            .filter(|record| {
+                record["drivetrain"].is_object()
+                    || matches!(record["kind"].as_str(), Some("cassette" | "crankset"))
+            })
             .filter_map(|record| {
                 let id = record["id"].as_str()?.to_owned();
                 let mut record = record.clone();

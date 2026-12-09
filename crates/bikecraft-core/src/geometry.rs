@@ -524,7 +524,8 @@ fn solve_with_seat_policy(
     let mut warnings = vec!["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."];
     if spec.source_id.starts_with("metal_") {
         warnings[0] = "Tube assignments are nominal study stock.";
-        warnings[2] = "The nominal fork, headset and tyres set the ground reference for this study.";
+        warnings[2] =
+            "The nominal fork, headset and tyres set the ground reference for this study.";
     }
     let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":warnings});
     if !spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
