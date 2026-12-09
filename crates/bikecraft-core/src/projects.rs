@@ -1,5 +1,47 @@
 use crate::{documents, geometry, models, CoreError, CoreResult, Resources};
+use serde::Deserialize;
 use serde_json::{json, Value};
+use std::sync::LazyLock;
+
+#[derive(Deserialize)]
+struct MetalCatalog {
+    reference: String,
+    evidence: serde_json::Map<String, Value>,
+    families: Vec<MetalFamily>,
+}
+
+#[derive(Deserialize)]
+struct MetalFamily {
+    id: String,
+    purpose: String,
+    label: String,
+    description: String,
+    fork_note: String,
+    geometry: serde_json::Map<String, Value>,
+    sizes: Vec<MetalSize>,
+}
+
+#[derive(Deserialize)]
+struct MetalSize {
+    id: String,
+    size: String,
+    label: String,
+    geometry: serde_json::Map<String, Value>,
+}
+
+static METAL: LazyLock<MetalCatalog> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/metal_starters.json"
+    ))
+    .expect("packaged metal starter projects")
+});
+
+fn metal_starters() -> impl Iterator<Item = (&'static MetalFamily, &'static MetalSize)> {
+    METAL
+        .families
+        .iter()
+        .flat_map(|family| family.sizes.iter().map(move |size| (family, size)))
+}
 
 fn err(s: &str) -> CoreError {
     CoreError::geometry(s)
@@ -57,7 +99,18 @@ pub fn presets(resources: &Resources) -> CoreResult<Value> {
     for id in ["minivelo_406", "minivelo_451"] {
         new(id, None, resources)?;
     }
-    Ok(Value::Array(presets_data().iter().map(|(id,label,description,_)|json!({"id":id,"label":label,"description":description})).collect()))
+    let mut presets: Vec<_> = presets_data()
+        .iter()
+        .map(|(id, label, description, _)| json!({"id":id,"label":label,"description":description}))
+        .collect();
+    presets.extend(metal_starters().map(|(family, size)| {
+        json!({
+            "id": size.id, "label": size.label, "description": family.description,
+            "purpose": family.purpose, "archetype": family.id, "archetype_label": family.label,
+            "size": size.size
+        })
+    }));
+    Ok(Value::Array(presets))
 }
 pub(crate) fn minivelo_clearance_mm() -> f64 {
     let data: Value = serde_json::from_str(include_str!(
@@ -115,7 +168,12 @@ pub fn starter_title(preset: &str, language: &str) -> CoreResult<&'static str> {
         ],
         "minivelo_406" => ["Minivelo 406"; 6],
         "minivelo_451" => ["Minivelo 451"; 6],
-        _ => return Err(err("Unknown project preset")),
+        _ => {
+            return metal_starters()
+                .find(|(_, size)| size.id == preset)
+                .map(|(_, size)| size.label.as_str())
+                .ok_or_else(|| err("Unknown project preset"))
+        }
     };
     Ok(titles[index])
 }
@@ -130,16 +188,28 @@ pub fn new_in(
     language: &str,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    let (_, _, _, mut g) = presets_data()
-        .into_iter()
-        .find(|x| x.0 == preset)
-        .ok_or_else(|| err("Unknown project preset"))?;
     let label = starter_title(preset, language)?;
     if name.is_some_and(|n| n.trim().is_empty()) {
         return Err(err("Project name must be nonblank text"));
     }
+    let metal = metal_starters().find(|(_, size)| size.id == preset);
+    let mut g = if let Some((family, size)) = metal {
+        let mut dims = family.geometry.clone();
+        dims.extend(size.geometry.clone());
+        Value::Object(dims)
+    } else {
+        presets_data()
+            .into_iter()
+            .find(|x| x.0 == preset)
+            .ok_or_else(|| err("Unknown project preset"))?
+            .3
+    };
     g["name"] = json!(name.map(str::trim).unwrap_or(label));
-    g["source_id"] = json!("user-project");
+    g["source_id"] = json!(if metal.is_some() {
+        preset
+    } else {
+        "user-project"
+    });
     g["chainstay_layout"] = json!("tubular");
     g["seat_bend_offset"] = json!(0);
     let spec = models::frame_spec(&g)?;
@@ -168,6 +238,28 @@ pub fn new_in(
         json!({"basis":if name.is_some(){"declared"}else{"assumed"},"reference":null,"note":""});
     d["evidence"]["source_id"] =
         json!({"basis":"declared","reference":null,"note":"Created as a new project."});
+    if let Some((family, _)) = metal {
+        for (field, entry) in d["evidence"]
+            .as_object_mut()
+            .expect("project field evidence")
+        {
+            if field == "name" {
+                continue;
+            }
+            let note = match field.as_str() {
+                "fork_length" | "fork_offset" => family.fork_note.as_str(),
+                "source_id" => family.description.as_str(),
+                _ => METAL.evidence.get(field).and_then(Value::as_str).unwrap_or(
+                    "Nominal study dimension using the default editable frame construction.",
+                ),
+            };
+            if field == "seat_joint_inset" {
+                entry["basis"] = json!("assumed");
+            }
+            entry["reference"] = json!(METAL.reference);
+            entry["note"] = json!(note);
+        }
+    }
     if preset.starts_with("minivelo_") {
         check_minivelo_default(&d, resources)?;
     }

@@ -192,6 +192,12 @@ const newDialog = $("#new-project");
 const newForm = $("#new-project-form");
 const newName = $("#new-name");
 const newPreset = $("#new-preset");
+const metalControls = $("#metal-starter-controls");
+const metalPurpose = $("#metal-purpose");
+const metalArchetype = $("#metal-archetype");
+const metalSize = $("#metal-size");
+const metalStarters = [];
+const metalChoice = "metal-starters";
 const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"]);
 const groups = [
   ...primary.sections,
@@ -5681,7 +5687,38 @@ sharedOpen.addEventListener("click", async () => {
 function showPresetDescription() {
   const option = newPreset.selectedOptions[0];
   $("#preset-description").textContent = localizedPresets.has(option?.value)
-    ? text("preset." + option.value + "Help") : option?.dataset.description ?? "";
+    ? text("preset." + option.value + "Help")
+    : option?.value === metalChoice ? text("starter.help") : option?.dataset.description ?? "";
+}
+
+function metalOptions(select, key, values) {
+  const previous = select.value;
+  select.replaceChildren(...[...new Set(values)].map(value => localizedOption(`starter.${key}.${value}`, value)));
+  if (values.includes(previous)) select.value = previous;
+}
+
+function refreshMetalChoices() {
+  const archetypes = metalStarters.filter(row => row.purpose === metalPurpose.value);
+  metalOptions(metalArchetype, "archetype", archetypes.map(row => row.archetype));
+  const sizes = archetypes.filter(row => row.archetype === metalArchetype.value);
+  metalOptions(metalSize, "size", sizes.map(row => row.size));
+  refreshMetalName();
+}
+
+function refreshMetalName() {
+  newName.placeholder = metalControls.hidden ? ""
+    : `${text("starter.archetype." + metalArchetype.value)} ${metalSize.value}`;
+}
+
+function chooseNewPreset() {
+  const metal = newPreset.value === metalChoice;
+  if (metal && newName.value === text("project.newDefault")) newName.value = "";
+  if (!metal && !newName.value) newName.value = text("project.newDefault");
+  metalControls.hidden = !metal;
+  newName.required = !metal;
+  $("#start-project-wizard").hidden = metal;
+  refreshMetalName();
+  showPresetDescription();
 }
 
 function newProjectError(message = "") {
@@ -5693,7 +5730,8 @@ function newProjectError(message = "") {
 bindProjectWizard({
   entry: $("#start-project-wizard"), initialDialog: newDialog, dialog: $("#project-wizard"),
   request: payload => api('/api/project-wizard', {...payload, language: preferences.current().ui_language}),
-  presets: () => [...newPreset.options], current: () => documentState, isDirty: () => dirty,
+  presets: () => [...newPreset.options].filter(option => option.value !== metalChoice),
+  current: () => documentState, isDirty: () => dirty,
   returnFocus: () => $("#new").focus(), download,
   replace: (document, dialog, reportError) => replaceProject(
     (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
@@ -5745,14 +5783,18 @@ const useVariant = bindUseVariant({
 $("#new").addEventListener("click", () => {
   newForm.reset();
   newName.value = text("project.newDefault");
-  showPresetDescription();
+  if (metalStarters.length) refreshMetalChoices();
+  chooseNewPreset();
   newProjectError();
   $("#discard-notice").hidden = !dirty;
   bindMessage($("#create-project"), dirty ? "project.discardCreate" : "project.create");
   newDialog.showModal();
   newName.select();
 });
-newPreset.addEventListener("change", showPresetDescription);
+newPreset.addEventListener("change", chooseNewPreset);
+metalPurpose.addEventListener("change", refreshMetalChoices);
+metalArchetype.addEventListener("change", refreshMetalChoices);
+metalSize.addEventListener("change", refreshMetalName);
 $("#cancel-new").addEventListener("click", () => newDialog.close());
 newDialog.addEventListener("cancel", (event) => {
   if (replacing) event.preventDefault();
@@ -5760,14 +5802,16 @@ newDialog.addEventListener("cancel", (event) => {
 newForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (replacing) return;
-  const name = newName.value.trim();
+  const metal = newPreset.value === metalChoice;
+  const name = newName.value.trim() || (metal ? newName.placeholder : "");
   if (!name) {
     newProjectError(text("project.nameRequired"));
     newName.focus();
     return;
   }
-  const preset = newPreset.value;
-  const controls = [newName, newPreset, $("#cancel-new"), $("#create-project")];
+  const preset = metal ? metalStarters.find(row =>
+    row.archetype === metalArchetype.value && row.size === metalSize.value).id : newPreset.value;
+  const controls = [newName, newPreset, metalPurpose, metalArchetype, metalSize, $("#cancel-new"), $("#create-project")];
   for (const control of controls) control.disabled = true;
   newForm.setAttribute("aria-busy", "true");
   newProjectError();
@@ -6975,6 +7019,10 @@ const drawingHandles = bindDrawingHandles({
 
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
+    if (preset.archetype) {
+      metalStarters.push(preset);
+      continue;
+    }
     const option = new Option(preset.label, preset.id);
     const importOption = new Option(preset.label, preset.id, preset.id === "road", preset.id === "road");
     option.dataset.description = preset.description;
@@ -6984,6 +7032,10 @@ function loadProjectOptions(bootstrap) {
     }
     newPreset.add(option);
     bcadPreset.add(importOption);
+  }
+  if (metalStarters.length) {
+    newPreset.add(localizedOption("starter.metal", metalChoice));
+    metalOptions(metalPurpose, "purpose", metalStarters.map(row => row.purpose));
   }
   const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
   bentStayCatalog = bootstrap.bent_stays?.records ?? [];

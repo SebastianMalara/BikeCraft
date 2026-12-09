@@ -33,6 +33,7 @@ function argument(name, fallback) {
 const bundle = resolve(argument("bundle", join(root, "dist", "bikecraft-static")));
 const [width, height] = argument("viewport", "1366x768").split("x").map(Number);
 const python = process.env.BIKECRAFT_PYTHON || "python3";
+const metalStarters = require("../src/bikecraft/data/metal_starters.json").families.flatMap(family => family.sizes);
 const example = (name) => JSON.parse(readFileSync(join(root, "examples", name), "utf8"));
 const text = (...parts) => readFileSync(join(root, ...parts), "utf8");
 
@@ -683,6 +684,12 @@ async function main() {
       await compare("special malformed refusal", "/api/special-frame",payload,{message:true});
 
     for (const [label, path, payload, options] of cases) await compare(label, path, payload, options);
+    for (const {id: preset} of metalStarters) {
+      const created = await compare(preset, "/api/new", {preset, view: "side"});
+      const saved = JSON.parse(JSON.stringify(created.body.document));
+      const reopened = await compare(preset + " save/reopen", "/api/preview", {document: saved, view: "side"});
+      assert.deepEqual(reopened.body.document, saved);
+    }
     for (const [label, steps] of wizards) {
       let draft;
       for (const [index, step] of steps.entries()) {

@@ -1496,6 +1496,22 @@ Un ciclo viene respinto mantenendo aperto il dialogo per correggerlo. Provati
 apertura e salvataggio, recupero, tastiera, desktop, 390/720 px e zoom Chrome
 al 200%; screen reader non verificato.
 
+### Metal starter chooser
+
+A rider comparing frame fit opens **New project**, chooses **Metal starters**
+under **Starting geometry**, then picks **Purpose**, **Archetype**, and
+**Size**. Native selects keep their labels and keyboard order. A purpose change
+updates the archetypes and preserves the size. The name field keeps a custom
+name and shows the localized archetype and size as its default. Create opens
+the editable frame and its nominal fork and wheels. Cancel closes the dialog
+and leaves the current project in place. A failed creation keeps the selections
+and exposes the error in the dialog.
+
+The size choices, fit datums and evidence are described in [Metal starter
+projects](metal-starters.md). Run `scripts/studio_metal_starters_smoke.cjs` on
+both editions for selection, accessibility and JSON round trips. The existing
+phone rotation dialog pauses selection while the device is portrait.
+
 ### Nuovo progetto guidato
 
 Il pulsante **Procedura guidata** nel dialogo **Nuovo progetto** lascia

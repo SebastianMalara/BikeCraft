@@ -13,6 +13,10 @@
 
 - Component exports (#175): select mounted parts or whole component groups for an inventory CSV, a drawing or a scaled sheet. Self-hosted Studio also downloads individual STEP bodies from verified SolidCraft jobs and the exact OBJ mesh displayed in the CAD preview.
 
+## Unreleased
+
+- Metal starters (#182) add six editable aluminium and steel archetypes in sizes S, M and L to Studio's purpose, archetype and size chooser. Both editions use the same nominal wheel and fork dimensions and save the assumptions with the project. The CLI and MCP expose the same projects.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.

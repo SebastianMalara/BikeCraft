@@ -2036,6 +2036,14 @@
       <input id="new-name" name="name" type="text" value="Nuovo telaio" required autofocus>
       <label class="editor-label" for="new-preset" data-l10n="project.initialGeometry">Geometria iniziale</label>
       <select id="new-preset" name="preset" aria-describedby="preset-description"></select>
+      <div id="metal-starter-controls" hidden>
+        <label class="editor-label" for="metal-purpose" data-l10n="starter.purpose">Destinazione d’uso</label>
+        <select id="metal-purpose"></select>
+        <label class="editor-label" for="metal-archetype" data-l10n="starter.archetype">Tipo di telaio</label>
+        <select id="metal-archetype"></select>
+        <label class="editor-label" for="metal-size" data-l10n="starter.size">Taglia</label>
+        <select id="metal-size"></select>
+      </div>
       <p id="preset-description"></p>
       <p id="discard-notice" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
       <p id="new-project-error" role="alert" hidden></p>

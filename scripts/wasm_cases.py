@@ -346,6 +346,16 @@ def main():
         add(f'minivelo-{wheel}-mounted-pedal-overlap', 'project.crank_sweep', {'document':mounted, 'min_clearance_mm':0})
         add(f'minivelo-{wheel}-reject-sweep-floor', 'project.crank_sweep', {'document':mini, 'min_clearance_mm':True})
     add('presets', 'project.presets', {})
+    metal_catalog = json.loads((ROOT / 'src/bikecraft/data/metal_starters.json').read_text())
+    for family in metal_catalog['families']:
+        for size in family['sizes']:
+            preset = size['id']
+            creation = {'preset': preset}
+            document = native_execute({'contract_version': 1, 'operation': 'project.new',
+                                       'payload': creation})['result']['document']
+            add(preset, 'project.new', creation)
+            add(preset + '-solve', 'frame.solve', {'document': document})
+            add(preset + '-reopen', 'document.normalize', {'document': document})
     add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
         'reach':{'basis':'measured','reference':'Bench fixture'},
         'stack':{'basis':'catalog','reference':'Catalog fixture','note':'Illustrative only'}}})

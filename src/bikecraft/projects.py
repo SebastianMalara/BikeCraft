@@ -43,6 +43,10 @@ for _wheel in (406, 451):
     _id = f'minivelo_{_wheel}'
     _PRESETS[_id] = (f'Minivelo {_wheel}', f'Minivelo rigido {_wheel} con geometria e luce pedali dedicate.', _MINIVELO['presets'][_id])
 
+_METAL = json.loads(files('bikecraft').joinpath('data/metal_starters.json').read_text())
+_METAL_STARTERS = {size['id']: (family, size)
+                   for family in _METAL['families'] for size in family['sizes']}
+
 
 STARTER_LANGUAGES = ('it', 'en', 'de', 'fr', 'es', 'pt')
 # The title given to a project the user has not named, in the interface
@@ -61,6 +65,8 @@ _STARTER_TITLES = {
 def starter_title(preset, language='en'):
     if language not in STARTER_LANGUAGES:
         raise ValueError('Language must be it, en, de, fr, es or pt')
+    if preset in _METAL_STARTERS:
+        return _METAL_STARTERS[preset][1]['label']
     if preset not in _STARTER_TITLES:
         raise ValueError(f'Unknown project preset: {preset}')
     return _STARTER_TITLES[preset][STARTER_LANGUAGES.index(language)]
@@ -69,19 +75,31 @@ def starter_title(preset, language='en'):
 def list_project_presets():
     for preset in ('minivelo_406', 'minivelo_451'):
         create_project(preset)
-    return [{'id': key, 'label': label, 'description': description}
-            for key, (label, description, _) in _PRESETS.items()]
+    return [
+        {'id': key, 'label': label, 'description': description}
+        for key, (label, description, _) in _PRESETS.items()
+    ] + [
+        {'id': key, 'label': size['label'], 'description': family['description'],
+         'purpose': family['purpose'], 'archetype': family['id'],
+         'archetype_label': family['label'], 'size': size['size']}
+        for key, (family, size) in _METAL_STARTERS.items()
+    ]
 
 
 def create_project(preset='blank', name=None, language=None) -> SpecDocument:
-    if not isinstance(preset, str) or preset not in _PRESETS:
+    if not isinstance(preset, str) or (preset not in _PRESETS and preset not in _METAL_STARTERS):
         raise ValueError(f'Unknown project preset: {preset}')
-    _, _, dimensions = _PRESETS[preset]
+    metal = _METAL_STARTERS.get(preset)
+    if metal:
+        family, size = metal
+        dimensions = {**family['geometry'], **size['geometry']}
+    else:
+        _, _, dimensions = _PRESETS[preset]
     label = starter_title(preset, 'en' if language is None else language)
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise ValueError('Project name must be nonblank text')
     geometry = FrameSpec.model_validate({**dimensions, 'name': name.strip() if name is not None else label,
-                                         'source_id': 'user-project', 'chainstay_layout': 'tubular',
+                                         'source_id': preset if metal else 'user-project', 'chainstay_layout': 'tubular',
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
@@ -90,6 +108,19 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
         evidence.pop('seat_stay_drop', None)
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
+    if metal:
+        evidence['seat_joint_inset'] = FieldEvidence(basis='assumed')
+        for field, entry in evidence.items():
+            if field == 'name':
+                continue
+            entry.reference = _METAL['reference']
+            if field in ('fork_length', 'fork_offset'):
+                entry.note = family['fork_note']
+            elif field == 'source_id':
+                entry.note = family['description']
+            else:
+                entry.note = _METAL['evidence'].get(
+                    field, 'Nominal study dimension using the default editable frame construction.')
     solve(geometry)
     document = from_geometry(geometry, evidence=evidence)
     if preset.startswith('minivelo_'):
