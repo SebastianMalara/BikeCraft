@@ -3,7 +3,8 @@
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::{Settings, ThemeMode};
-use egui::Vec2;
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 
@@ -110,6 +111,198 @@ fn chainring_grid_matches_studio_and_changes_the_gear_table() {
     assert_eq!(groups[0].rows.len(), 5);
     assert_eq!(groups[0].rows[0].cmd, "chainrings");
     assert_eq!(groups[0].rows[0].sel[1], ("row".into(), "0".into()));
+}
+
+fn cog_label(h: &mut Harness<'static, State>, count: u64) -> String {
+    app(h).lang().f("driveGrid.cog.chip", &[("count", &count.to_string())])
+}
+
+fn settle_grid(h: &mut Harness<'static, State>) {
+    h.run_steps(4);
+}
+
+fn pointer(h: &mut Harness<'static, State>, pos: Pos2, pressed: bool) {
+    h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+    h.step();
+}
+
+fn drag_cog(h: &mut Harness<'static, State>, n: u64, delta: Vec2) {
+    let label = cog_label(h, n);
+    let at = h.get_by_label(&label).rect().center();
+    let before = app(h).doc().history.revision().to_owned();
+    h.event(Event::PointerMoved(at));
+    h.step();
+    pointer(h, at, true);
+    for step in 1..=4 {
+        h.event(Event::PointerMoved(at + delta * (step as f32 / 4.0)));
+        h.step();
+        assert_eq!(app(h).doc().history.revision(), before, "preview step {step}");
+    }
+    pointer(h, at + delta, false);
+    settle_grid(h);
+}
+
+#[test]
+fn grid_drags_move_and_remove_one_undo_step_each_with_studio_payloads() {
+    let mut h = harness();
+    app(&mut h).open_command("chainrings");
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    let doc = a.doc().document.clone();
+    let original = &doc["drivetrain"]["cassette"].as_array().unwrap();
+
+    // Studio's moveElement(drive, "cassette", 4, 22): the active cog moves
+    // past 21T and takes a new chainline between the 21T and 24T cogs.
+    let mut moved = original.to_vec();
+    moved.remove(4);
+    moved.insert(5, json!({"teeth":22,"chainline_mm":36,"thickness_mm":2}));
+    let expected = studio(
+        a,
+        "assembly.drivetrain",
+        json!({
+            "document":doc, "changes":{"cassette":moved, "selected_cog":5}
+        }),
+    )["document"]
+        .clone();
+    let steps = a.doc().history.steps().len();
+    drag_cog(&mut h, 19, Vec2::new(72.0, 0.0));
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document, expected);
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    a.go_to(steps - 1);
+    assert_eq!(a.doc().document, doc);
+    a.go_to(steps);
+    assert_eq!(a.doc().document, expected);
+    a.go_to(steps - 1);
+    settle_grid(&mut h);
+
+    // Studio's removeElement(drive, "cassette", 4) selects the next cog.
+    let a = app(&mut h);
+    let mut removed = original.to_vec();
+    removed.remove(4);
+    let expected = studio(
+        a,
+        "assembly.drivetrain",
+        json!({
+            "document":doc, "changes":{"cassette":removed, "selected_cog":4}
+        }),
+    )["document"]
+        .clone();
+    drag_cog(&mut h, 19, Vec2::new(0.0, 125.0));
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document, expected);
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    a.go_to(steps - 1);
+    assert_eq!(a.doc().document, doc);
+    a.go_to(steps);
+    assert_eq!(a.doc().document, expected);
+}
+
+#[test]
+fn grid_keyboard_move_and_remove_keep_focus_and_announce() {
+    let mut h = harness();
+    app(&mut h).open_command("chainrings");
+    settle_grid(&mut h);
+    let label = cog_label(&mut h, 19);
+    h.get_by_label(&label).focus();
+    h.step();
+    h.key_press(Key::ArrowRight);
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document["drivetrain"]["cassette"][4]["teeth"], 20);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    let moved = a.lang().f("driveGrid.cog.moved", &[("from", "19"), ("count", "20")]);
+    assert!(h.query_all_by_label(&moved).next().is_some());
+    h.key_press(Key::Delete);
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle_grid(&mut h);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 20);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    settle_grid(&mut h);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
+}
+
+#[test]
+fn grid_add_uses_nearest_free_tooth_and_presets_stay_editable() {
+    let mut h = harness();
+    app(&mut h).open_command("chainrings");
+    settle_grid(&mut h);
+    let lang = app(&mut h).lang();
+    let source = format!("+ {}", lang.t("driveGrid.cog.source"));
+    h.get_by_label(&source).click();
+    settle_grid(&mut h);
+    assert_eq!(app(&mut h).doc().history.steps().len(), 1);
+    let free = lang.f("driveGrid.free", &[("count", "12")]);
+    assert!(h.query_all_by_label(&free).next().is_some(), "11 teeth is occupied, so 12 is offered");
+    h.get_by_label(lang.t("driveGrid.place")).click();
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document["drivetrain"]["cassette"][1]["teeth"], 12);
+    assert_eq!(a.doc().history.steps().len(), 2);
+
+    h.get_by_label(lang.t("driveGrid.ring.presets")).click();
+    settle_grid(&mut h);
+    h.get_by_label(lang.t("driveGrid.ring.preset.road2x")).click();
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document["drivetrain"]["chainrings"][0]["teeth"], 50);
+    assert_eq!(a.doc().document["drivetrain"]["chainrings"][1]["teeth"], 34);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    let label = lang.f("driveGrid.ring.chip", &[("count", "34")]);
+    h.get_by_label(&label).click();
+    settle_grid(&mut h);
+    let a = app(&mut h);
+    assert_no_error(a);
+    assert_eq!(a.doc().document["drivetrain"]["selected_chainring"], 1);
+    assert_eq!(a.doc().history.steps().len(), 4);
+}
+
+#[test]
+fn grid_works_on_every_openable_example_with_drivetrain() {
+    let mut h = harness();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    let mut count = 0;
+    for entry in path.read_dir().unwrap().flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        let doc = serde_json::from_slice::<Value>(&std::fs::read(&path).unwrap()).unwrap();
+        let a = app(&mut h);
+        if !doc["drivetrain"].is_object() || !a.load(doc, None, "opened", true) {
+            continue;
+        }
+        count += 1;
+        a.open_command("chainrings");
+        let d = a.doc();
+        let part = &d.document["drivetrain"];
+        let active = part["selected_cog"].as_u64().unwrap() as usize;
+        let n = part["cassette"][active]["teeth"].as_u64().unwrap();
+        let steps = d.history.steps().len();
+        let target = (n + 1..=100).find(|n| !part["cassette"].as_array().unwrap().iter().any(|r| r["teeth"] == *n)).unwrap();
+        settle_grid(&mut h);
+        let ring = app(&mut h).lang().t("driveGrid.ring.title");
+        assert!(h.query_all_by_label(ring).next().is_some(), "{path:?}");
+        drag_cog(&mut h, n, Vec2::new((target - n) as f32 * 24.0, 0.0));
+        let a = app(&mut h);
+        assert_no_error(a);
+        assert_eq!(a.doc().history.steps().len(), steps + 1, "{path:?}");
+        assert!(a.doc().document["drivetrain"]["cassette"].as_array().unwrap().iter().any(|r| r["teeth"] == target), "{path:?}");
+        a.go_to(steps - 1);
+        a.close_panel();
+        a.close_doc(a.active);
+    }
+    assert_eq!(count, 3);
 }
 
 #[test]

@@ -388,6 +388,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             return;
         }
     }
+    let mut events = Vec::new();
+    if form.field(crate::forms::trasmissione::GRID_FIELD).is_some() {
+        if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {
+            events.push(FormEvent::Action(action));
+        }
+    }
     let units = app.settings.units;
     let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
     let mut focus = app.panel_mut().and_then(|p| p.focus.take());
@@ -402,9 +408,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     // Rows without a letter keep their controls in line with the lettered ones.
     let lettered = form.fields.iter().any(|f| f.letter.is_some());
-    let mut events = Vec::new();
     for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
         if form.window && f.key == WINDOW_APPLY {
+            continue;
+        }
+        if f.key == crate::forms::trasmissione::GRID_FIELD {
             continue;
         }
         let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
@@ -699,6 +707,10 @@ fn form_height(form: &crate::forms::Form) -> f32 {
     let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
     for f in &form.fields {
         if form.window && f.key == WINDOW_APPLY {
+            continue;
+        }
+        if f.key == crate::forms::trasmissione::GRID_FIELD {
+            h += crate::forms::trasmissione::GRID_HEIGHT;
             continue;
         }
         h += match f.kind {

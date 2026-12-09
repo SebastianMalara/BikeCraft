@@ -7,6 +7,10 @@ use serde_json::{json, Map, Value};
 use super::{no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::{app::BikeCraftApp, engine::Engine};
 
+#[path = "../widgets/drive_grid.rs"]
+mod drive_grid;
+use drive_grid::{Edit, Grid, MAX_TEETH, MIN_TEETH};
+
 #[rustfmt::skip]
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "drive_wizard", frame_lock: false, build: wizard, apply: apply_wizard, instant: wizard_instant, action: wizard_action },
@@ -216,21 +220,26 @@ fn teeth_key(s: &str) -> Option<u64> {
 }
 
 impl GearPart {
-    fn sorted(self, rows: &mut [Value]) {
-        rows.sort_by(|a, b| if self.key == RINGS.key { teeth(b).cmp(&teeth(a)) } else { teeth(a).cmp(&teeth(b)) });
+    fn tooth_order(self, count: u64) -> u64 {
+        if self.key == RINGS.key {
+            u64::MAX - count
+        } else {
+            count
+        }
     }
 
-    fn result(self, mut rows: Vec<Value>, selected: u64, previous_index: usize) -> Value {
-        self.sorted(&mut rows);
-        let selected =
-            rows.iter().position(|row| teeth(row) == selected).unwrap_or_else(|| previous_index.min(rows.len().saturating_sub(1)));
-        json!({self.key:rows, self.selection:selected})
+    // Studio's finish follows the selected row identity through a stable sort.
+    fn finish(self, rows: Vec<Value>, selected_index: usize) -> Value {
+        let mut ordered: Vec<_> = rows.into_iter().enumerate().collect();
+        ordered.sort_by_key(|(_, row)| self.tooth_order(teeth(row)));
+        let selected = ordered.iter().position(|(i, _)| *i == selected_index).unwrap_or(0);
+        json!({self.key:ordered.into_iter().map(|(_, row)| row).collect::<Vec<_>>(), self.selection:selected})
     }
 
     // drivetrain-grid-model.js: placeChainline; preserve the physical ordering
     // where it fits, then search the same half-millimetre offsets for any free slot.
     fn place(self, rows: &[Value], count: u64, thickness: f64, preferred: Option<f64>) -> Option<f64> {
-        let below = rows.iter().filter(|r| teeth(r) < count).max_by_key(|r| teeth(r));
+        let below = rows.iter().filter(|r| teeth(r) < count).min_by_key(|r| std::cmp::Reverse(teeth(r)));
         let above = rows.iter().filter(|r| teeth(r) > count).min_by_key(|r| teeth(r));
         let line = |r: &Value| r["chainline_mm"].as_f64().unwrap_or_default();
         let lower = below.map(line);
@@ -257,20 +266,41 @@ impl GearPart {
     }
 
     fn preset(self, app: &BikeCraftApp, drive: &Value, counts: &[u64], clear: bool) -> Result<Value, String> {
-        let mut current = if clear { Vec::new() } else { array(&drive[self.key]).to_vec() };
-        let active = teeth(&drive[self.key][index(&drive[self.selection])]);
-        self.sorted(&mut current);
-        let rank = current.iter().position(|row| teeth(row) == active).unwrap_or(0);
-        if counts.is_empty() || counts.len() > self.limit || counts.iter().any(|n| !(8..=100).contains(n)) {
+        let mut current: Vec<_> = if clear { Vec::new() } else { array(&drive[self.key]).iter().cloned().enumerate().collect() };
+        current.sort_by_key(|(_, row)| self.tooth_order(teeth(row)));
+        let active = index(&drive[self.selection]);
+        let rank = current.iter().position(|(i, _)| *i == active).unwrap_or(0);
+        if counts.is_empty() || counts.len() > self.limit || counts.iter().any(|n| !(MIN_TEETH..=MAX_TEETH).contains(n)) {
             return Err(gear_error(app, "driveGrid.range", 0));
         }
         let mut wanted = counts.to_vec();
-        wanted.sort_by_key(|n| if self.key == RINGS.key { 100 - n } else { *n });
-        let mut next: Vec<_> = current.into_iter().zip(&wanted).map(|(r, &n)| retarget(drive, r, n)).collect();
+        wanted.sort_by_key(|n| self.tooth_order(*n));
+        let mut next: Vec<_> = current.into_iter().zip(&wanted).map(|((_, row), &n)| retarget(drive, row, n)).collect();
         for &n in wanted.iter().skip(next.len()) {
             next.push(self.new_row(app, &next, n)?);
         }
-        Ok(self.result(next, 0, rank))
+        let selected = rank.min(next.len() - 1);
+        Ok(self.finish(next, selected))
+    }
+
+    // drivetrain-grid-model.js: moveElement preserves row data while finding
+    // a free chainline. Explicit chainline edits leave placement to the core.
+    fn moved_row(self, app: &BikeCraftApp, drive: &Value, list: &[Value], i: usize, n: u64, place: bool) -> Result<Value, String> {
+        let row = &list[i];
+        if teeth(row) == n {
+            return Ok(row.clone());
+        }
+        let others: Vec<_> = list.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| r.clone()).collect();
+        if others.iter().any(|r| teeth(r) == n) {
+            return Err(gear_error(app, "driveGrid.occupied", n));
+        }
+        let mut next = retarget(drive, row.clone(), n);
+        if place {
+            next["chainline_mm"] = json!(self
+                .place(&others, n, next["thickness_mm"].as_f64().unwrap_or(self.thickness), next["chainline_mm"].as_f64())
+                .ok_or_else(|| app.lang().t("quickDrive.noSpace").to_string())?);
+        }
+        Ok(next)
     }
 
     fn new_row(self, app: &BikeCraftApp, rows: &[Value], n: u64) -> Result<Value, String> {
@@ -296,51 +326,80 @@ fn gear_rows(c: &Ctx, p: GearPart) -> Vec<(String, String)> {
         .collect()
 }
 
+pub(crate) const GRID_FIELD: &str = "drivetrain_grid";
+pub(crate) const GRID_HEIGHT: f32 = 340.0;
+
 fn gears(c: &Ctx) -> Form {
-    let mut f = schematic();
-    if !installed(c, &mut f) {
+    if !drive(c).is_object() {
+        let mut f = Form::default();
+        installed(c, &mut f);
         return f;
     }
+    let mut f = Form { window: true, schematic: true, ..Form::default() };
+    f.push(Field::new(GRID_FIELD, "", Kind::Heading, ""));
+    f.heading(&c.t("driveGrid.dimensions"));
     let p = gear_part(c);
-    let drivetrain = drive(c);
-    let present = array(&drivetrain[p.key]);
-    let cleared = c.sel.contains_key(&format!("cleared/{}", p.key));
     f.push(
         c.choice("part", "p3.part", options(c, &[(RINGS.key, "drive.chainrings"), (COGS.key, "drive.cassette")]), p.key)
             .behaviour(Behaviour::Instant),
     );
-    if cleared {
-        f.notes.push(c.t(&format!("driveGrid.{}.clearedNote", p.grid)));
-        f.push(button(c, "undo_clear", "driveGrid.undoReset"));
-    } else {
-        gear_dimensions(c, &mut f, p);
-        if present.len() > 1 {
-            f.push(button(c, "remove", "driveGrid.remove"));
-        }
-        f.push(button(c, "clear", &format!("driveGrid.{}.reset", p.grid)));
-    }
-    let free = (8..=100).filter(|n| cleared || !present.iter().any(|r| teeth(r) == *n));
-    f.push(
-        c.choice(
-            "add_teeth",
-            &format!("driveGrid.{}.placeLabel", p.grid),
-            free.map(|n| (n.to_string(), n.to_string())).collect(),
-            &c.sel("add_teeth", ""),
-        )
-        .behaviour(Behaviour::Selector),
-    );
-    f.push(button(c, "add", "driveGrid.place").enabled(cleared || present.len() < p.limit));
-    f.push(
-        c.choice(
-            "preset",
-            &format!("driveGrid.{}.presets", p.grid),
-            p.presets.iter().map(|(id, _)| (id.to_string(), c.t(&format!("driveGrid.{}.preset.{id}", p.grid)))).collect(),
-            &c.sel("preset", ""),
-        )
-        .behaviour(Behaviour::Selector),
-    );
-    f.push(button(c, "apply_preset", "p3.apply_preset"));
+    gear_dimensions(c, &mut f, p);
     f
+}
+
+fn grid_cleared(app: &BikeCraftApp, p: GearPart) -> bool {
+    app.panel()
+        .and_then(|panel| panel.sel.get(&format!("cleared/{}", p.key)))
+        .is_some_and(|revision| revision == app.doc().history.revision())
+}
+
+pub(crate) fn draw_grid(app: &BikeCraftApp, ui: &mut egui::Ui) -> Option<String> {
+    let doc = app.doc();
+    let drive = &doc.document["drivetrain"];
+    let lang = app.lang();
+    let revision = doc.history.revision();
+    let id = egui::Id::unique(("drive-grid", doc.id));
+    ui.label(egui::RichText::new(lang.t("p3.grid_hint")).color(app.tokens.text_dim));
+    let mut action = None;
+    for (p, home, placeholder) in [(RINGS, 38, 50), (COGS, 9, 11)] {
+        let counts: Vec<_> = array(&drive[p.key]).iter().map(teeth).collect();
+        let grid = Grid {
+            id: id.with(p.key),
+            revision,
+            lang,
+            name: p.grid,
+            counts: &counts,
+            selected: index(&drive[p.selection]),
+            cleared: grid_cleared(app, p),
+            limit: p.limit,
+            home,
+            placeholder,
+            presets: p.presets,
+        };
+        if let Some(edit) = grid.show(ui) {
+            action = Some(format!("grid/{}/{}", p.key, edit.encode()));
+        }
+    }
+
+    let ring = &drive[RINGS.key][index(&drive[RINGS.selection])];
+    let cog = &drive[COGS.key][index(&drive[COGS.selection])];
+    let metric = &doc.drawing.scene["drivetrain"]["metrics"]["selected"]["ratio"];
+    if !grid_cleared(app, RINGS) && !grid_cleared(app, COGS) && !ring.is_null() && !cog.is_null() {
+        let mut ratio = format!("{:.2}", metric.as_f64().unwrap_or_else(|| teeth(ring) as f64 / teeth(cog) as f64));
+        if lang != crate::i18n::Lang::En {
+            ratio = ratio.replace('.', ",");
+        }
+        let internal = drive["catalog"]["internal_drive"].is_object() || drive["hub_drive"].is_object() || drive["crank_drive"].is_object();
+        let text = if internal {
+            format!("{} · {ratio}", lang.t("drive.ratio"))
+        } else {
+            lang.f("quickDrive.ratio", &[("front", &value(&ring["teeth"])), ("rear", &value(&cog["teeth"])), ("ratio", &ratio)])
+        };
+        ui.strong(text);
+    }
+    let status = app.panel().filter(|p| p.sel.get("grid_revision").is_some_and(|r| r == revision)).and_then(|p| p.sel.get("grid_status"));
+    drive_grid::status(ui, status.map(String::as_str), app.panel().and_then(|p| p.error.as_deref()));
+    action
 }
 
 fn gear_dimensions(c: &Ctx, f: &mut Form, p: GearPart) {
@@ -414,33 +473,19 @@ fn apply_gears(d: &Draft) -> Outcome {
         .num("teeth", Unit::Plain)
         .filter(|n| n.fract() == 0.0 && (8.0..=100.0).contains(n))
         .ok_or_else(|| gear_error(d.app, "driveGrid.range", 0))? as u64;
-    let old = teeth(row);
-    let mut next = retarget(drive, row.clone(), n);
-    if old != n {
-        let others: Vec<_> = list.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| r.clone()).collect();
-        if others.iter().any(|r| teeth(r) == n) {
-            return Err(gear_error(d.app, "driveGrid.occupied", n));
-        }
-        if d.get("chainline_mm").is_none() {
-            next["chainline_mm"] = json!(p
-                .place(&others, n, next["thickness_mm"].as_f64().unwrap_or(p.thickness), next["chainline_mm"].as_f64())
-                .ok_or_else(|| d.app.lang().t("drive.noSpace").to_string())?);
-        }
-    }
-    let active = index(&drive[p.selection]);
-    let selected = if i == active { n } else { teeth(&list[active]) };
-    list[i] = next;
-    // drivetrain-grid-model.js: moveElement, committed by Studio's bindDrivetrainGrid.
-    drive_edit(d.app, d.doc(), p.result(list, selected, active)).map(Some)
+    list[i] = p.moved_row(d.app, drive, &list, i, n, d.get("chainline_mm").is_none())?;
+    drive_edit(d.app, d.doc(), p.finish(list, index(&drive[p.selection]))).map(Some)
 }
 
+// studio.js: bindDrivetrainGrid's commit callback calls commitProjectEdit
+// with "assembly.drivetrain" and these changes against the saved document.
 fn drive_edit(app: &BikeCraftApp, doc: &Value, changes: Value) -> Result<Value, String> {
     app.engine.operation("assembly.drivetrain", json!({"document":doc,"changes":changes}))
 }
 
 fn active_gear(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     if let Some(panel) = app.panel_mut().filter(|_| key == "part") {
-        panel.sel.retain(|key, _| key.starts_with("cleared/"));
+        panel.sel.remove("row");
         panel.sel.insert("part".into(), value.into());
     }
     Ok(None)
@@ -450,68 +495,132 @@ fn gear_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == "attach" {
         return attach(app, key);
     }
-    let Some(panel) = app.panel() else { return Ok(None) };
-    let p = part(panel.sel.get("part").map_or(RINGS.key, String::as_str));
-    let clear_key = format!("cleared/{}", p.key);
-    let cleared = panel.sel.contains_key(&clear_key);
-    if matches!(key, "clear" | "undo_clear") {
+    if key == "make_active" {
+        let p = part(app.panel().and_then(|p| p.sel.get("part")).map_or(RINGS.key, String::as_str));
+        let drive = &app.doc().document["drivetrain"];
+        return grid_edit(app, p, Edit::Select(selected_row(app, p, drive)));
+    }
+    let Some((part_key, encoded)) = key.strip_prefix("grid/").and_then(|key| key.split_once('/')) else { return Ok(None) };
+    let Some(edit) = Edit::decode(encoded) else { return Ok(None) };
+    grid_edit(app, part(part_key), edit)
+}
+
+fn grid_status(app: &mut BikeCraftApp, revision: String, status: String) {
+    if let Some(panel) = app.panel_mut() {
+        panel.sel.insert("grid_revision".into(), revision);
+        panel.sel.insert("grid_status".into(), status);
+    }
+}
+
+fn grid_edit(app: &mut BikeCraftApp, p: GearPart, edit: Edit) -> Outcome {
+    if matches!(edit, Edit::Undo | Edit::Redo) {
+        let history = &app.doc().history;
+        let target = match edit {
+            Edit::Undo if history.can_undo() => history.current() - 1,
+            Edit::Redo if history.can_redo() => history.current() + 1,
+            _ => return Ok(None),
+        };
         if let Some(panel) = app.panel_mut() {
-            panel.sel.remove("add_teeth");
-            if key == "clear" {
-                panel.sel.insert(clear_key, "true".into());
-            } else {
-                panel.sel.remove(&clear_key);
+            panel.sel.retain(|key, _| !key.starts_with("grid_") && !key.starts_with("cleared/"));
+        }
+        app.go_to(target);
+        return Ok(None);
+    }
+    let cleared = grid_cleared(app, p);
+    let lang = app.lang();
+    let label = |suffix: &str| format!("driveGrid.{}.{suffix}", p.grid);
+    let clear_key = format!("cleared/{}", p.key);
+    if matches!(edit, Edit::Clear | Edit::UndoClear | Edit::Cancel) {
+        let revision = app.doc().history.revision().to_owned();
+        if let Some(panel) = app.panel_mut() {
+            match edit {
+                Edit::Clear => {
+                    panel.sel.insert(clear_key, revision.clone());
+                }
+                Edit::UndoClear => {
+                    panel.sel.remove(&clear_key);
+                }
+                _ => {}
             }
         }
+        let message = match edit {
+            Edit::Clear => label("cleared"),
+            Edit::UndoClear => "driveGrid.clearedUndone".into(),
+            _ => "driveGrid.cancelled".into(),
+        };
+        grid_status(app, revision, lang.t(&message).into());
         app.reset_draft();
         return Ok(None);
     }
 
-    let drive = &app.doc().drawing.scene["drivetrain"]["parameters"];
+    let doc = &app.doc().document;
+    let drive = &doc["drivetrain"];
     let active = index(&drive[p.selection]);
-    let i = selected_row(app, p, drive);
     let mut list = array(&drive[p.key]).to_vec();
-    if list.is_empty() {
-        return Ok(None);
-    }
-    let mut selected = teeth(&list[active]);
-    let change = match key {
-        "make_active" if i != active => json!({p.selection:i}),
-        "remove" if list.len() > 1 => {
-            list.remove(i);
+    let with_count = |suffix, count: u64| lang.f(&label(suffix), &[("count", &count.to_string())]);
+    let validate = |n| {
+        if (MIN_TEETH..=MAX_TEETH).contains(&n) {
+            Ok(())
+        } else {
+            Err(gear_error(app, "driveGrid.range", n))
+        }
+    };
+    let (change, message) = match edit {
+        Edit::Select(i) if !cleared && i < list.len() => {
             if i == active {
-                selected = teeth(&list[i.min(list.len() - 1)]);
-            }
-            p.result(list, selected, active)
-        }
-        "add" => {
-            let n = panel.sel.get("add_teeth").and_then(|s| teeth_key(s)).ok_or_else(|| gear_error(app, "driveGrid.range", 0))?;
-            if cleared {
-                p.preset(app, drive, &[n], true)?
-            } else {
-                if list.len() >= p.limit {
-                    return Ok(None);
-                }
-                if list.iter().any(|r| teeth(r) == n) {
-                    return Err(gear_error(app, "driveGrid.occupied", n));
-                }
-                list.push(p.new_row(app, &list, n)?);
-                p.result(list, selected, active)
-            }
-        }
-        "apply_preset" => {
-            let Some((_, counts)) = p.presets.iter().find(|(id, _)| panel.sel.get("preset").is_some_and(|s| s == id)) else {
+                grid_status(app, app.doc().history.revision().into(), with_count("selected", teeth(&list[i])));
+                app.reset_draft();
                 return Ok(None);
-            };
-            p.preset(app, drive, counts, cleared)?
+            }
+            (json!({p.selection:i}), with_count("selected", teeth(&list[i])))
+        }
+        Edit::Move(i, n) if !cleared && i < list.len() => {
+            validate(n)?;
+            let previous = teeth(&list[i]);
+            if n == previous {
+                return Ok(None);
+            }
+            list[i] = p.moved_row(app, drive, &list, i, n, true)?;
+            (p.finish(list, active), lang.f(&label("moved"), &[("from", &previous.to_string()), ("count", &n.to_string())]))
+        }
+        Edit::Remove(i) if !cleared && i < list.len() => {
+            if list.len() <= 1 {
+                return Err(lang.t(&label("minimum")).into());
+            }
+            let removed = teeth(&list.remove(i));
+            let kept = if i < active { active - 1 } else { active.min(list.len() - 1) };
+            (p.finish(list, kept), with_count("removed", removed))
+        }
+        Edit::Add(n) => {
+            validate(n)?;
+            if cleared {
+                list.clear();
+            }
+            if list.len() >= p.limit {
+                return Err(lang.f(&label("limit"), &[("max", &p.limit.to_string())]));
+            }
+            if list.iter().any(|r| teeth(r) == n) {
+                return Err(gear_error(app, "driveGrid.occupied", n));
+            }
+            list.push(p.new_row(app, &list, n)?);
+            (p.finish(list, if cleared { 0 } else { active }), with_count("added", n))
+        }
+        Edit::Preset(i) if i < p.presets.len() => {
+            let (id, counts) = p.presets[i];
+            (
+                p.preset(app, drive, counts, cleared)?,
+                lang.f("driveGrid.presetApplied", &[("preset", lang.t(&label(&format!("preset.{id}"))))]),
+            )
         }
         _ => return Ok(None),
     };
-    let next = drive_edit(app, &app.doc().document, change)?;
+    let next = drive_edit(app, doc, change)?;
+    grid_status(app, bikecraft_host::json::revision(&next), message);
     if let Some(panel) = app.panel_mut() {
-        panel.sel.remove("row");
-        panel.sel.remove("add_teeth");
-        panel.sel.remove(&clear_key);
+        if part(panel.sel.get("part").map_or(RINGS.key, String::as_str)).key == p.key {
+            panel.sel.remove("row");
+        }
+        panel.sel.retain(|key, _| !key.starts_with("cleared/"));
     }
     Ok(Some(next))
 }

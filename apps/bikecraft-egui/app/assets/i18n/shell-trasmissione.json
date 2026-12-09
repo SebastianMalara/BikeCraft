@@ -631,6 +631,14 @@
     "fr": "Incertitude de position (mm)",
     "pt": "Incerteza da posição (mm)"
   },
+  "p3.grid_hint": {
+    "en": "Drag to move or off the ruler to remove. Use arrows, ⇧ for five teeth, Delete, or Enter to activate.",
+    "it": "Trascina per spostare o fuori dal righello per rimuovere. Usa le frecce, ⇧ per cinque denti, Canc o Invio per attivare.",
+    "de": "Zum Verschieben ziehen, zum Entfernen vom Raster wegziehen. Pfeiltasten, ⇧ für fünf Zähne, Entf oder Eingabe zum Aktivieren.",
+    "es": "Arrastra para mover o fuera de la regla para quitar. Usa las flechas, ⇧ para cinco dientes, Supr o Intro para activar.",
+    "fr": "Glissez pour déplacer ou hors de la règle pour retirer. Flèches, ⇧ pour cinq dents, Suppr ou Entrée pour activer.",
+    "pt": "Arraste para mover ou para fora da régua para remover. Use as setas, ⇧ para cinco dentes, Delete ou Enter para ativar."
+  },
   "p3.apply_preset": {
     "en": "Apply preset",
     "it": "Applica preset",
