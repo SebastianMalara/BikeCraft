@@ -4303,6 +4303,8 @@ export const portuguese = {
   "driveWizard.rearCog": "Carreto traseiro",
   "driveWizard.fit": "Interfaces do quadro",
   "driveWizard.manual": "Configuração manual",
+  "driveWizard.speedGroup": "{speeds} velocidades",
+  "driveWizard.otherGroup": "Outros",
   "driveWizard.gear": "Mudança interna",
   "driveWizard.mount": "Fixação neste quadro",
   "driveWizard.unknown": "Desconhecido",

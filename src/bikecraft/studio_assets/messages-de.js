@@ -4303,6 +4303,8 @@ export const german = {
   "driveWizard.rearCog": "Hinteres Ritzel",
   "driveWizard.fit": "Rahmenschnittstellen",
   "driveWizard.manual": "Manuelle Einrichtung",
+  "driveWizard.speedGroup": "{speeds}-fach",
+  "driveWizard.otherGroup": "Sonstige",
   "driveWizard.gear": "Interner Gang",
   "driveWizard.mount": "Aufnahme an diesem Rahmen",
   "driveWizard.unknown": "Unbekannt",
