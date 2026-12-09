@@ -10587,6 +10587,21 @@ async function exerciseSeatSleeve(page, capture = false) {
   assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 0);
 }
 
+function readAcceptedDrawing(page) {
+  return page.locator('#drawing svg').evaluate(svg => {
+    const copy = svg.cloneNode(true);
+    // Dimension labels move around floating panels without changing the solved drawing.
+    copy.querySelectorAll('[data-standard-dimension-layer]').forEach(layer => layer.remove());
+    // The headset hit target keeps a constant screen size as the view rescales.
+    copy.querySelector('[data-headset-target]')?.removeAttribute('transform');
+    return {
+      markup: copy.outerHTML.replace(/ aria-disabled="[^"]*"/g, ''),
+      preview: window.__lastPreview,
+      sequence: window.__previewSequence,
+    };
+  });
+}
+
 async function exerciseTubeProfiles(page) {
   await editAndReadPreview(page, async () => {
     await page.locator('#new').press('Enter');
@@ -10673,11 +10688,11 @@ async function exerciseTubeProfiles(page) {
   assert.equal(await initial.getByRole('spinbutton', {name:'Diametro posteriore (mm)', exact:true}).inputValue(), '40');
   assert.equal(await initial.getByRole('spinbutton', {name:'Corda (mm)', exact:true}).inputValue(), '30');
   assert.equal(await dialog.locator('#tube-aero-note').isVisible(), true);
-  const ovalDrawing = await page.locator('#drawing svg').innerHTML();
+  const ovalDrawing = await readAcceptedDrawing(page);
   await apply.press('Enter');
   await dialog.getByRole('alert').filter({ hasText: 'la corda deve superare' }).waitFor();
   assert.equal(await initial.getByRole('spinbutton', {name:'Corda (mm)', exact:true}).inputValue(), '30');
-  assert.equal(await page.locator('#drawing svg').innerHTML(), ovalDrawing);
+  assert.deepEqual(await readAcceptedDrawing(page), ovalDrawing);
   await page.keyboard.press('Escape');
 
   await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline:not([data-tube-centerline])'), 'polyline');
@@ -10694,10 +10709,10 @@ async function exerciseTubeProfiles(page) {
   await first.getByRole('spinbutton', {name:'Raggio (mm)', exact:true}).fill('1');
   await first.getByRole('spinbutton', {name:'Scostamento (mm)', exact:true}).fill('15');
   await second.getByRole('spinbutton', {name:'Scostamento (mm)', exact:true}).fill('-18');
-  const validBefore = await page.locator('#drawing svg').innerHTML();
+  const validBefore = await readAcceptedDrawing(page);
   await apply.press('Enter');
   await dialog.locator('#tube-editor-error').waitFor();
-  assert.equal(await page.locator('#drawing svg').innerHTML(), validBefore);
+  assert.deepEqual(await readAcceptedDrawing(page), validBefore);
   assert.equal(await second.getByRole('spinbutton', {name:'Scostamento (mm)', exact:true}).inputValue(), '-18');
   await first.getByRole('spinbutton', {name:'Raggio (mm)', exact:true}).fill('45');
   const curved = await editAndReadPreview(page, () => apply.press('Enter'));
@@ -12626,19 +12641,7 @@ async function run() {
 
     // Delay the worker reply until the user closes the field's section.
     await page.evaluate(() => { window.__holdCore = true; });
-    const readAcceptedDrawing = () => page.locator('#drawing svg').evaluate(svg => {
-      const copy = svg.cloneNode(true);
-      // Dimension labels move around floating panels without changing the solved drawing.
-      copy.querySelectorAll('[data-standard-dimension-layer]').forEach(layer => layer.remove());
-      // The headset hit target keeps a constant screen size as the view rescales.
-      copy.querySelector('[data-headset-target]')?.removeAttribute('transform');
-      return {
-        markup: copy.outerHTML.replace(/ aria-disabled="[^"]*"/g, ''),
-        preview: window.__lastPreview,
-        sequence: window.__previewSequence,
-      };
-    });
-    const previousDrawing = await readAcceptedDrawing();
+    const previousDrawing = await readAcceptedDrawing(page);
     const stemLength = page.locator('#front-end-stem_length_mm');
     try {
       await stemLength.fill('1');
@@ -12650,7 +12653,7 @@ async function run() {
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
     await assertOpenPanel(page, 'panel-stem');
     assert.equal(await page.locator('#save').isDisabled(), true);
-    assert.deepEqual(await readAcceptedDrawing(), previousDrawing);
+    assert.deepEqual(await readAcceptedDrawing(page), previousDrawing);
     assert.equal(await page.locator('#drawing [data-drag][aria-disabled="false"]').count(), 0);
     await stemLength.fill('');
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();

@@ -142,6 +142,8 @@ async function exerciseComponentExports(browser, {url, artifacts, online, observ
             && document.querySelector("#build-artifact-state").dataset.stale === "false");
         }, undefined, {timeout:300000});
         assert.equal(await page.locator("#build-status.error").count(), 0, await page.locator("#build-status").innerText());
+        await page.locator("#review-build").press("Enter");
+        await page.locator("#downloads").waitFor();
       }
       if (!online) {
         // Keep the 3D browser witness small enough for the preview mesh timeout
