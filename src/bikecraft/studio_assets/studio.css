@@ -927,6 +927,9 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
   #panel-drivetrain[open]:has(#drive-grid:not([hidden])) {
     width: var(--palette-width, calc(100vw - 16px));
   }
+  #panel-drivetrain[open]:has(#drive-grid:not([hidden])) > .section-content {
+    padding-inline: 10px;
+  }
 }
 .drive-bar .drive-source { margin-block: 4px; }
 .drive-bar .drive-track { margin-top: 2px; }
@@ -2628,6 +2631,7 @@ html:has(> #studio), #studio {
   background: var(--surface);
 }
 #studio > .topbar { padding-inline: 8px; }
+#studio > #rider-panel { display: none; }
 #studio > main {
   display: flex;
   flex-direction: column;
@@ -2656,6 +2660,7 @@ html:has(> #studio), #studio {
   flex-direction: column;
   overflow: visible;
   min-width: 0;
+  position: static;
 }
 #studio .drawing-stage { flex: 1 1 0; min-height: 0; }
 #studio .drawing-stage > #drawing {
