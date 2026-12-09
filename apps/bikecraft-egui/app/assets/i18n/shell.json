@@ -1695,6 +1695,22 @@
   "fr": "Navigation",
   "pt": "Navegação"
  },
+ "pick_point": {
+  "it": "Clicca un punto del disegno (Esc annulla)",
+  "en": "Click a point on the drawing (Esc cancels)",
+  "de": "Klicke auf einen Punkt der Zeichnung (Esc bricht ab)",
+  "es": "Haz clic en un punto del dibujo (Esc cancela)",
+  "fr": "Cliquez sur un point du dessin (Échap annule)",
+  "pt": "Clique num ponto do desenho (Esc cancela)"
+ },
+ "native_only": {
+  "it": "solo nell'app nativa",
+  "en": "native app only",
+  "de": "nur in der nativen App",
+  "es": "solo en la app nativa",
+  "fr": "uniquement dans l’application native",
+  "pt": "apenas na app nativa"
+ },
  "new": {
   "it": "Nuovo",
   "en": "New",

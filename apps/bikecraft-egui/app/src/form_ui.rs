@@ -485,6 +485,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Table { columns, rows } => form_table(ui, columns, rows),
             Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
+            Kind::Svg { svg, height } => form_svg(ui, app.engine.svg_options(), &f.label, svg, *height),
             Kind::Button => {
                 ui.add_space(4.0);
                 if widgets::button(ui, &f.label, widgets::Kind::Secondary, f.enabled).clicked() {
@@ -614,6 +615,33 @@ fn short(v: f64) -> String {
 /// A read-only line chart in the panel's width: a framed plot, one line per
 /// series in its own colour, the ranges at the axis ends with the axis titles,
 /// the series names below, and the nearest point's values on hover.
+/// A read-only SVG preview on light paper, across the panel width (Kind::Svg).
+fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32) {
+    let t = theme::tokens(ui.ctx());
+    if !title.is_empty() {
+        ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
+    }
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(24.0)), Sense::hover());
+    let p = ui.painter();
+    p.rect(rect, CornerRadius::same(size::RADIUS_MD), crate::preview::PAPER, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let inner = rect.shrink(4.0);
+    let ppp = ui.ctx().pixels_per_point();
+    let (w, h) = ((inner.width() * ppp).round() as u32, (inner.height() * ppp).round() as u32);
+    match crate::preview::svg_texture(ui.ctx(), options, svg, w, h) {
+        Ok(tex) => {
+            let size = tex.resolution_vec2() / ppp;
+            let img = Rect::from_center_size(inner.center(), size);
+            p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, title));
+        }
+        Err(e) => {
+            p.text(inner.center(), Align2::CENTER_CENTER, &e, theme::font(size::FONT_SMALL), t.error);
+            resp.on_hover_text(e);
+        }
+    }
+    ui.add_space(6.0);
+}
+
 fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
     let t = theme::tokens(ui.ctx());
     let colours = [t.accent, t.warning, t.success, t.error, t.text_dim];
@@ -710,6 +738,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             Kind::Button => size::CONTROL_HEIGHT + 8.0,
             Kind::Table { ref rows, .. } => 22.0 * (rows.len() + 1) as f32 + 10.0,
             Kind::Plot { .. } => PLOT_HEIGHT + 2.0 * 22.0 + 6.0,
+            Kind::Svg { height, .. } => height + 22.0 + 10.0,
             _ => ROW_STEP,
         };
         if f.hint.is_some() {

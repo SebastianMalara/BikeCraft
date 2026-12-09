@@ -205,6 +205,15 @@ pub struct Raster {
     pub key: (u64, u32, u32, u32, [u32; 4], bool),
 }
 
+/// A point picked on the sheet ([`BikeCraftApp::request_pick`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pick {
+    /// A point in drawing millimetres (the side view's SVG coordinates, y down).
+    Point([f64; 2]),
+    /// The frame or component node clicked near (Studio's datums), by id.
+    Datum(String),
+}
+
 /// Geometry of the last frame, for tests and the ergonomic checks.
 #[derive(Clone, Debug, Default)]
 pub struct Probe {
@@ -229,6 +238,8 @@ pub struct Probe {
     pub doc_tabs: Vec<Rect>,
     /// The open form window (studies, wizard, lab, catalog).
     pub window: Option<Rect>,
+    /// Disegno: where the side view sits on the paper (its view box on screen).
+    pub sheet_view: Option<Rect>,
 }
 
 /// One open project: its document, file, history, drawing, view and panel.
@@ -337,6 +348,12 @@ pub struct BikeCraftApp {
     rx: Receiver<Msg>,
     /// The file a panel asked for ([`Self::pick_panel_file`]), while its action runs.
     panel_file: Option<(String, Vec<u8>)>,
+    /// The panel action waiting for a point on the sheet ([`Self::request_pick`]).
+    pick_request: Option<&'static str>,
+    /// The point the user picked, while that action runs.
+    pick: Option<Pick>,
+    /// The last point picked (kept after its action ran; the pick tests read it).
+    pub last_pick: Option<Pick>,
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
     /// The fetched-table revision already drawn.
@@ -472,6 +489,9 @@ impl BikeCraftApp {
             tx,
             rx,
             panel_file: None,
+            pick_request: None,
+            pick: None,
+            last_pick: None,
             applied_style: None,
             applied_lang: lang,
             applied_i18n: i18n::revision(),
@@ -1029,6 +1049,42 @@ impl BikeCraftApp {
         self.panel_file.take()
     }
 
+    /// Ask for a point on the sheet for the open panel (Studio's `annotations.js`
+    /// `pickView`). The Disegno canvas shows a crosshair; when the user clicks the
+    /// drawing, the panel's action `key` runs again and [`Self::take_pick`] returns
+    /// the point; Esc or closing the panel cancels. One key for both steps:
+    /// `let Some(pick) = app.take_pick() else { app.request_pick(KEY); return Ok(None) };`
+    pub fn request_pick(&mut self, key: &'static str) {
+        self.pick_request = Some(key);
+        self.pick = None;
+    }
+
+    /// The action waiting for a pick, if any (the canvas shows the crosshair).
+    pub fn pick_request(&self) -> Option<&'static str> {
+        self.pick_request.filter(|_| self.panel().is_some())
+    }
+
+    /// Answer a pick (the Disegno canvas): the waiting action runs with it.
+    pub fn answer_pick(&mut self, pick: Pick) {
+        let Some(key) = self.pick_request.take() else { return };
+        self.last_pick = Some(pick.clone());
+        self.pick = Some(pick);
+        if self.panel().is_some() {
+            self.form_action(key);
+            self.pick = None;
+        }
+    }
+
+    pub fn cancel_pick(&mut self) {
+        self.pick_request = None;
+        self.pick = None;
+    }
+
+    /// The picked point, while the action that asked for it runs (`None` otherwise).
+    pub fn take_pick(&mut self) -> Option<Pick> {
+        self.pick.take()
+    }
+
     pub fn form_action(&mut self, key: &str) {
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
         match crate::forms::action(self, cmd, key) {
@@ -1150,6 +1206,7 @@ impl BikeCraftApp {
             When::CanUndo => self.has_doc() && self.doc().history.can_undo(),
             When::CanRedo => self.has_doc() && self.doc().history.can_redo(),
             When::SeveralDocuments => self.docs.len() > 1,
+            When::Native => !commands::WEB && self.has_doc(),
         }
     }
 
@@ -1531,6 +1588,9 @@ impl BikeCraftApp {
                 self.link_dialog = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
+            } else if self.pick_request().is_some() {
+                // Esc first cancels a point pick, the panel stays.
+                self.cancel_pick();
             } else if typing {
                 ctx.memory_mut(|m| {
                     if let Some(id) = m.focused() {

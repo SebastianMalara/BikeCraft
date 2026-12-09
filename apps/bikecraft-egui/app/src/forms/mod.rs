@@ -80,6 +80,14 @@ pub enum Kind {
         y: String,
         series: Vec<(String, Vec<[f64; 2]>)>,
     },
+    /// A read-only SVG preview (`value` unused; the label is its title): the SVG
+    /// text and the height it takes in points, drawn across the panel width on
+    /// light paper in both themes ([`crate::preview`]). Comparison, templates,
+    /// export previews.
+    Svg {
+        svg: String,
+        height: f32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -414,7 +422,9 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     // the sources stay open, as in Studio.
     if p.frame_lock && c.locked() {
         for f in &mut form.fields {
-            if f.behaviour == Behaviour::Draft && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. }) {
+            if f.behaviour == Behaviour::Draft
+                && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. } | Kind::Svg { .. })
+            {
                 f.enabled = false;
             }
         }

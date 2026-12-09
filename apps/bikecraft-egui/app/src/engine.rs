@@ -514,6 +514,11 @@ impl Engine {
         bikecraft_presentation::preview(document, "side", &self.resources).map(|_| ()).map_err(|e| e.message.clone())
     }
 
+    /// The SVG options with the app's drawing font, for previews ([`crate::preview`]).
+    pub fn svg_options(&self) -> &usvg::Options<'static> {
+        &self.options
+    }
+
     /// The core's resources (catalog), for `bikecraft-host` calls.
     pub fn resources(&self) -> &Resources {
         &self.resources

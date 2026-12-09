@@ -14,6 +14,7 @@ pub mod io;
 #[cfg(target_os = "macos")]
 pub mod menu;
 pub mod model3d;
+pub mod preview;
 pub mod raster;
 pub mod settings;
 pub mod sheet;

@@ -55,6 +55,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                     if !c.phase().is_empty() {
                         tooltip = format!("{tooltip} · {} {}", lang.t("phase"), c.phase());
                     }
+                    if c.when == commands::When::Native && commands::WEB {
+                        tooltip = format!("{tooltip} · {}", lang.t("native_only"));
+                    }
                     ribbon::Button { id: c.id, label, icon: c.icon, enabled: app.enabled(c.when), tooltip }
                 })
                 .collect(),

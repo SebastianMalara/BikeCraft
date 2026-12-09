@@ -471,6 +471,7 @@ dependencies = [
  "js-sys",
  "muda",
  "pollster 0.4.0",
+ "resvg",
  "rfd",
  "ron",
  "serde",
@@ -481,6 +482,8 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
