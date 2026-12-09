@@ -1,0 +1,394 @@
+//! P2 edits use Studio's core payloads and the real parameter panel's history.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::engine;
+use bikecraft_egui::forms::{self, componenti, Kind};
+use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::settings::{Settings, ThemeMode};
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Map, Value};
+
+type State = Option<BikeCraftApp>;
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().unwrap()
+}
+
+fn harness(theme: ThemeMode, scale: f32, render: bool) -> Harness<'static, State> {
+    let settings = Settings { theme, ui_scale: scale, lang: Lang::En, ..Settings::default() };
+    let builder = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12);
+    let mut h = if render { builder.wgpu() } else { builder }.build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let document = serde_json::from_str(include_str!("../../../../examples/gravel-mass.json")).unwrap();
+    assert!(app(&mut h).load(document, None, "opened", true));
+    h
+}
+
+fn set(a: &mut BikeCraftApp, key: &str, value: &str) {
+    let index = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("missing field {key}"));
+    a.panel_mut().unwrap().draft[index] = value.into();
+}
+
+fn core(a: &BikeCraftApp, operation: &str, payload: Value) -> Value {
+    let result = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), a.engine.resources());
+    assert_eq!(result["ok"], true, "{operation}: {}", result["errors"]);
+    result["result"].clone()
+}
+
+fn solved(a: &BikeCraftApp, operation: &str, mut payload: Value) -> Value {
+    payload["document"] = a.doc().document.clone();
+    let value = core(a, operation, payload);
+    bikecraft_presentation::preview(&value["document"], "side", a.engine.resources()).unwrap()["document"].clone()
+}
+
+fn assert_undo(a: &mut BikeCraftApp, expected: &Value, edit: impl FnOnce(&mut BikeCraftApp)) {
+    let before = bikecraft_host::project::save(&a.doc().document);
+    let steps = a.doc().history.steps().len();
+    let index = a.doc().history.current();
+    edit(a);
+    assert_eq!(a.doc().history.steps().len(), steps + 1, "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document, *expected);
+    let after = bikecraft_host::project::save(&a.doc().document);
+    a.go_to(index);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), before);
+    a.go_to(index + 1);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), after);
+}
+
+fn choose(a: &mut BikeCraftApp, key: &str, value: &str) {
+    a.form_select(key, value.into());
+}
+
+fn assert_apply(a: &mut BikeCraftApp, expected: &Value) {
+    assert_undo(a, expected, |a| assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error));
+}
+
+fn add_brake(a: &mut BikeCraftApp, side: &str) {
+    a.open_command("brakes");
+    choose(a, "side", side);
+    a.form_action("add");
+    assert!(a.doc().document["brakes"][side].is_object(), "{:?}", a.panel().unwrap().error);
+}
+
+#[test]
+fn mounted_panels_match_studio_and_round_trip_history() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    add_brake(a, "rear");
+    let cases = [
+        ("fork", "fork_blade_diameter_mm", "28", json!({"front_end_changes":{"fork_blade_diameter_mm":28.0}})),
+        ("headset", "spacer_stack_mm", "18", json!({"front_end_changes":{"spacer_stack_mm":18.0}})),
+        ("stem", "stem_length_mm", "102", json!({"front_end_changes":{"stem_length_mm":102.0}})),
+        ("handlebar", "drop_width_mm", "435", json!({"front_end_changes":{"drop_width_mm":435.0}})),
+        ("saddle", "saddle_tilt_deg", "2", json!({"seating_changes":{"saddle_tilt_deg":2.0}})),
+        ("seatpost", "post_setback_mm", "18", json!({"seating_changes":{"post_setback_mm":18.0}})),
+        ("brakes", "rotor_diameter_mm", "180", json!({"brake_changes":{"rear":{"rotor_diameter_mm":180.0}}})),
+        ("wheels", "tire_width_mm", "45", json!({"wheel_changes":{"rear":{"tire_width_mm":45.0}}})),
+    ];
+    for (command, key, text, mut payload) in cases {
+        a.open_command(command);
+        if matches!(command, "wheels" | "brakes") {
+            choose(a, "side", "rear");
+        }
+        let scene = &a.doc().drawing.scene;
+        payload["changes"] = json!({});
+        // Studio solves active controls on a wheel edit. Other component-only
+        // changes send no mode in the ordinary reach/stack example.
+        if command == "wheels" {
+            payload["mode"] = scene["constraints"]["mode"].clone();
+            let controls =
+                engine::active_controls(scene).into_iter().map(|k| (k.into(), scene["controls"][k].clone())).collect::<Map<_, _>>();
+            payload["values"] = json!(controls);
+        } else {
+            payload["wheel_changes"] = json!({});
+        }
+        let expected = solved(a, "project.geometry", payload);
+        set(a, key, text);
+        assert_apply(a, &expected);
+    }
+}
+
+#[test]
+fn accessories_use_studio_payloads() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    for (cmd, key, text, op, payload) in [
+        (
+            "bottles",
+            "distance_mm",
+            "145",
+            "assembly.accessories",
+            json!({"mounts":[{"id":"attacco-1","tube":"down_tube",
+            "equipment":"bottle","count":2,"reference":"start","distance_mm":145.0,"clock_deg":90,"spacing_mm":64,"boss_diameter_mm":10,
+            "boss_height_mm":6,"bottle_diameter_mm":74,"bottle_height_mm":190,"bottle_offset_mm":-20}]}),
+        ),
+        (
+            "fenders",
+            "inner_width_mm",
+            "65",
+            "assembly.fenders",
+            json!({"changes":{"front":{"gap_mm":10,"inner_width_mm":65.0,
+            "start_deg":35,"sweep_deg":150,"lip_depth_mm":12,"thickness_mm":1.5,"fixed_inner_radius_mm":null,"stay":null}}}),
+        ),
+        (
+            "pump",
+            "extended_length_mm",
+            "370",
+            "assembly.pump",
+            json!({"changes":{"tube":"top_tube","reference":"start",
+            "distance_mm":40,"offset_mm":6,"extended_length_mm":370.0,"compression_mm":10,"travel_mm":30,"barrel_diameter_mm":26,
+            "clock_deg":-90,"tilt_deg":0,"head_roll_deg":0,"head_at_anchor":true}}),
+        ),
+        (
+            "rack",
+            "deck_width_mm",
+            "140",
+            "assembly.rack",
+            json!({"changes":{"deck_height_mm":380,"deck_offset_mm":-55,
+            "deck_length_mm":300,"deck_width_mm":140.0,"lower_reference":"dropout","lower_radius_mm":16,"lower_angle_deg":135,
+            "lower_outboard_mm":4,"upper_fraction":0.32,"upper_outboard_mm":5,"rod_diameter_mm":10,"deck_thickness_mm":6,"deck_pitch_deg":0}}),
+        ),
+        (
+            "bags",
+            "width_mm",
+            "70",
+            "assembly.cargo",
+            json!({"changes":{"frame_bag":{"width_mm":70.0,"gap_mm":12,"offset_x_mm":0,
+            "offset_z_mm":0,"outline_mm":null,"area_percent":null}}}),
+        ),
+    ] {
+        a.open_command(cmd);
+        let expected = solved(a, op, payload);
+        set(a, key, text);
+        assert_apply(a, &expected);
+    }
+    a.open_command("bags");
+    choose(a, "cargo", "pannier_right");
+    let expected = solved(
+        a,
+        "assembly.cargo",
+        json!({"changes":{"pannier_right":{"length_mm":250.0,"width_mm":110,
+        "height_mm":300,"offset_mm":-15,"drop_mm":25,"rail_gap_mm":12}}}),
+    );
+    set(a, "length_mm", "250");
+    assert_apply(a, &expected);
+    let group = componenti::tree(a).pop().unwrap();
+    let target: Vec<_> = group.rows.iter().map(|r| (r.cmd, r.sel.first().map(|(k, v)| (k.as_str(), v.as_str())))).collect();
+    for row in [
+        ("fork", None),
+        ("stem", None),
+        ("headset", None),
+        ("handlebar", None),
+        ("saddle", None),
+        ("seatpost", None),
+        ("wheels", Some(("side", "front"))),
+        ("wheels", Some(("side", "rear"))),
+        ("fenders", Some(("side", "front"))),
+        ("bottles", Some(("mount", "attacco-1"))),
+        ("pump", None),
+        ("rack", None),
+        ("bags", Some(("cargo", "frame_bag"))),
+        ("bags", Some(("cargo", "pannier_right"))),
+    ] {
+        assert!(target.contains(&row), "{row:?}");
+    }
+    assert_eq!(target.len(), 14);
+}
+
+#[test]
+fn core_errors_leave_document_unchanged() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("pump");
+    let before = a.doc().document.clone();
+    let history = a.doc().history.steps().len();
+    set(a, "compression_mm", "50");
+    assert!(!a.apply_panel());
+    assert!(a.panel().unwrap().error.as_deref().is_some_and(|e| e.contains("Pump compression")));
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.steps().len(), history);
+    set(a, "compression_mm", "15");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(a.panel().unwrap().error.is_none());
+}
+
+fn options(a: &BikeCraftApp, key: &str) -> Vec<(String, String)> {
+    let form = a.form().unwrap();
+    let Kind::Choice(options) = &form.field(key).unwrap().kind else { panic!("{key}: expected choice") };
+    options.clone()
+}
+
+fn catalog_selection(a: &mut BikeCraftApp) -> String {
+    a.open_command("from_catalog");
+    choose(a, "slot", "stem");
+    choose(a, "brand", "Ritchey");
+    options(a, "catalog_part")
+        .into_iter()
+        .find(|(id, name)| !id.is_empty() && name.contains("WCS C220 84D") && name.contains("90 mm") && name.contains("1-1/8"))
+        .expect("Ritchey stem")
+        .0
+}
+
+#[test]
+fn catalog_applies_and_restores_the_studio_snapshot() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let part = catalog_selection(a);
+    choose(a, "catalog_part", &part);
+    assert!(a.form().unwrap().window);
+    let registry = core(a, "component.library", json!({}));
+    // Studio's fromLibrary binds the cited Ritchey preset with its unchanged
+    // model parameters. Use the resulting snapshot to check the exact core path.
+    let presets = registry["presets"].as_array().unwrap();
+    let expected_preset = presets.iter().find(|v| v["id"] == "ritchey-31055427036").unwrap();
+    let before = bikecraft_host::project::save(&a.doc().document);
+    let index = a.doc().history.current();
+    a.form_action("catalog_apply");
+    assert_eq!(a.doc().history.current(), index + 1, "{:?}", a.panel().unwrap().error);
+    let snapshot = a.doc().document["component_presets"]["stem"].clone();
+    assert_eq!(snapshot["parameters"], expected_preset["parameters"]);
+    assert_eq!(snapshot["id"], expected_preset["id"]);
+    let after = bikecraft_host::project::save(&a.doc().document);
+    a.go_to(index);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), before);
+    let expected = solved(a, "component.catalog_apply", json!({"slot":"stem","snapshot":snapshot}));
+    assert_eq!(bikecraft_host::project::save(&expected), after);
+    a.go_to(index + 1);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), after);
+    a.open_command("stem");
+    set(a, "stem_length_mm", "105");
+    assert!(a.apply_panel());
+    let form = a.form().unwrap();
+    assert!(matches!(form.field("binding").unwrap().kind, Kind::Table { .. }));
+    a.open_command("from_catalog");
+    choose(a, "slot", "stem");
+    assert!(a.form().unwrap().field("catalog_restore").is_some());
+    let expected = solved(a, "component.catalog_apply", json!({"slot":"stem","snapshot":snapshot}));
+    assert_undo(a, &expected, |a| a.form_action("catalog_restore"));
+}
+
+#[test]
+fn library_applies_and_extracts_a_part() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("parts_library");
+    assert!(a.form().unwrap().window);
+    choose(a, "family", "stem");
+    let registry = core(a, "component.library", json!({}));
+    let preset = registry["presets"].as_array().unwrap().iter().find(|p| p["family"] == "stem").unwrap();
+    let preset_key = format!("{}:{}", preset["id"].as_str().unwrap(), preset["revision"]);
+    choose(a, "preset", &preset_key);
+    let expected = solved(a, "component.apply", json!({"slot":"stem","preset":preset}));
+    a.form_action("library_review");
+    assert!(a.form().unwrap().field("library_apply").is_some(), "{:?}", a.panel().unwrap().error);
+    assert_undo(a, &expected, |a| a.form_action("library_apply"));
+
+    choose(a, "library_mode", "placement");
+    set(a, "roll_deg", "30");
+    set(a, "offset_mm", "5");
+    let at = a.doc().history.current();
+    a.form_action("library_place");
+    assert!(a.form().unwrap().field("placement_matrix").is_some(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), at);
+
+    // Check extraction through the actual library form in an isolated data
+    // directory. The regular workspace gate also verifies the core result.
+    let extracted = core(
+        a,
+        "component.extract",
+        json!({"document":a.doc().document,"slot":"stem","id":"p2-test-stem","name":"P2 test stem","revision":1}),
+    );
+    assert_eq!(extracted["preset"]["parameters"], preset["parameters"]);
+    if std::env::var_os("BIKECRAFT_LIBRARY_TEST").is_some() {
+        choose(a, "library_mode", "extract");
+        set(a, "name", "P2 test stem");
+        set(a, "id", "p2-test-stem");
+        a.form_action("library_extract");
+        assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+        assert!(options(a, "preset").iter().any(|(id, _)| id == "p2-test-stem:1"));
+        assert_eq!(a.doc().history.current(), at);
+    }
+}
+
+fn prepare_showcase(a: &mut BikeCraftApp) {
+    add_brake(a, "front");
+    for cmd in ["bottles", "fenders", "pump", "rack", "bags"] {
+        a.open_command(cmd);
+        a.form_action("add");
+        assert!(a.panel().unwrap().error.is_none(), "{cmd}: {:?}", a.panel().unwrap().error);
+    }
+    a.close_panel();
+    a.tabs[0] =
+        bikecraft_egui::commands::tabs(bikecraft_egui::commands::Env::Progetto).iter().position(|tab| *tab == "componenti").unwrap();
+    a.doc_mut().views = [None; 2];
+}
+
+fn show(a: &mut BikeCraftApp, cmd: &'static str) {
+    a.open_command(cmd);
+    match cmd {
+        "from_catalog" => {
+            let part = catalog_selection(a);
+            choose(a, "catalog_part", &part);
+        }
+        "parts_library" => {
+            choose(a, "family", "stem");
+            let first = options(a, "preset").into_iter().find(|(id, _)| !id.is_empty()).unwrap().0;
+            choose(a, "preset", &first);
+            a.form_action("library_review");
+        }
+        "bottles" => choose(a, "mount", "attacco-1"),
+        _ => {}
+    }
+}
+
+#[test]
+fn all_component_panels_draw_in_both_themes_and_scales() {
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        for scale in [1.0, 1.5] {
+            let mut h = harness(theme, scale, false);
+            prepare_showcase(app(&mut h));
+            for panel in componenti::PANELS {
+                show(app(&mut h), panel.cmd);
+                for _ in 0..3 {
+                    h.step();
+                }
+                let a = app(&mut h);
+                let layout = a.probe.layout.unwrap();
+                assert!(layout.free_share() >= 0.55 - 1e-4, "{} {scale}", panel.cmd);
+                if let Some(panel_rect) = layout.params {
+                    assert!((248.0..=360.0).contains(&panel_rect.width()), "{} {scale}", panel.cmd);
+                    assert!(layout.work.contains_rect(panel_rect), "{} {scale}", panel.cmd);
+                    assert!(a.probe.readings.iter().all(|(_, reading)| !reading.intersects(panel_rect)), "{} {scale}", panel.cmd);
+                } else {
+                    assert!(a.form().unwrap().window, "{} has no visible panel at {scale}", panel.cmd);
+                }
+                assert!(forms::has_form(panel.cmd));
+            }
+        }
+    }
+}
+
+#[test]
+fn component_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (theme, name) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+        let mut h = harness(theme, 1.0, true);
+        prepare_showcase(app(&mut h));
+        for panel in componenti::PANELS {
+            show(app(&mut h), panel.cmd);
+            for _ in 0..5 {
+                h.step();
+            }
+            let shot = h.render().expect("render");
+            shot.save(format!("{dir}/{}-{name}.png", panel.cmd)).unwrap();
+        }
+    }
+}
