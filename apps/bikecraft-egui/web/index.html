@@ -16,8 +16,9 @@
 <canvas id="bikecraft_canvas"></canvas>
 <script type="module">
   import init from "./bikecraft.js";
+  // The app removes the loader when its first frame is drawn (window.bikecraftFirstFrame).
   await init();
-  document.getElementById("loading")?.remove();
+  window.bikecraftInit = performance.now();
 </script>
 </body>
 </html>

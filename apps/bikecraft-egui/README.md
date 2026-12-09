@@ -1,12 +1,14 @@
-# BikeCraft egui app (U0 skeleton)
+# BikeCraft egui app (U1 shell)
 
 The new BikeCraft interface in egui, one UI for the native app and Online
 (WebAssembly), in the visual style of SolidCraft. Plan:
 `docs/planning/ui-solidcraft-style.md` (decisions Q83–Q92, panel rules §3.7);
 technical base: `docs/planning/full-rust-native.md` and `prototypes/egui`.
 
-U0 is a skeleton: the shell, the panel rules and one real view. Most commands
-open a stub panel that names the phase bringing their interface.
+U0 was the skeleton (shell, panel rules, one real view); U1 adds document tabs,
+the command table, six languages, canvas navigation, the packaged macOS app and
+the measured web build. Most commands still open a stub panel that names the
+phase bringing their interface.
 
 ## Layout
 
@@ -14,8 +16,11 @@ open a stub panel that names the phase bringing their interface.
 | --- | --- |
 | `kit/` (`bikecraft-ui-kit`) | Tokens (light and dark, accent presets), IBM Plex Sans, icons (Lucide, ISC), the two-level ribbon with SolidCraft's overflow rule, the floating-panel rules (`panels.rs`), widgets, bottom bar, start page parts |
 | `app/` (`bikecraft-egui`, binary `bikecraft`) | Start page, Progetto · Disegno · 3D, parameter panel, side drawing, history, Settings, native dialogs (`rfd`) and macOS menus (`muda`) |
-| `app/tests/ergonomics.rs` | egui_kittest checks on the real frame (see below) and the screenshot run |
-| `web/`, `build-web.sh` | The WebAssembly smoke build |
+| `app/src/commands.rs` | The command table: every command once (id, label key, icon, environment, tab, group, shortcut, enabled state); ribbon, search, menus, shortcuts and Settings › Shortcuts read it |
+| `app/assets/i18n/` | `shell.json` (the app's own keys, six languages) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
+| `app/tests/ergonomics.rs`, `app/tests/shell.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
+| `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
+| `web/`, `build-web.sh` | The WebAssembly build |
 
 Own `[workspace]`, `Cargo.lock` and toolchain (Rust 1.100.0, egui/eframe 0.38.0), so
 the product workspace at the repository root and its CI are untouched. The engine
@@ -66,20 +71,62 @@ comes from the shared crates `bikecraft-core` and `bikecraft-presentation`.
 - **Files**: Open, Save, Save as through native dialogs; macOS menu bar with File,
   Edit, View and the app menu.
 
+## What U1 adds
+
+- **Document tabs** in the app bar: Start, one tab per open project (name, a dot
+  when changed, × on hover or when selected, middle click closes), » lists the tabs
+  that do not fit, + opens Start. ⌃Tab / ⌃⇧Tab switch, ⌘W closes. Each project keeps
+  its own history, drawing, view and open panel. Closing a changed project asks
+  Save / Don't save / Cancel; quitting with changed projects asks too (window close
+  button, ⌘Q, the app menu). Opening a file that is already open switches to it.
+- **Command table** (`commands.rs`): 23 app commands and 101 ribbon commands, each
+  once. The ribbon tabs and groups, the command search, the macOS menus and their
+  accelerators, the keyboard shortcuts, the quick actions in the app bar and
+  Settings › Shortcuts are all built from it; enabled states come from the table
+  (needs a project, can undo, can redo, several projects).
+- **Command search** (S or the field in the app bar): commands, ribbon tabs and
+  Settings pages; matches in the current language, in English and on the command
+  id, accents ignored; arrows and Enter; shows where a command lives and its
+  shortcut; commands that need a project are listed but disabled.
+- **Settings** persist across restarts: on macOS in
+  `~/Library/Application Support/BikeCraft/app.ron`, in the browser in
+  `localStorage` (both through eframe storage, written when a value changes).
+  Theme light / dark / follow system. New pages: Navigation (what the wheel does)
+  and Shortcuts. Toasts for created, opened, saved and errors (4 s, errors 8 s,
+  countdown ring, × closes).
+- **Six languages** (it, en, de, es, fr, pt): the language button in the app bar,
+  Settings › General and View › Language. Studio's tables (4 780 keys each) are
+  ported unchanged; the shell's own 323 keys are in `shell.json`, checked in tests
+  for every language and placeholder. Starter projects take their localised names
+  (Road, Straße, Route…).
+- **Canvas navigation**: the wheel zooms around the pointer (or pans, Settings ›
+  Navigation); trackpad two-finger scroll pans and pinch zooms around the pointer;
+  middle-button drag and Space + drag pan; ⌘+ / ⌘− zoom around the centre of the
+  uncovered area; ⌘0 fits. Gestures over a panel, the view bar or a popup never
+  reach the canvas. The view stays where it is when panels change.
+- **Dimension pill at 150 %**: the pill no longer covers the head-tube handle; it
+  moves sideways, then up, to the first place clear of both drag handles (checked
+  for every size and scale in `ergonomics.rs`).
+- **macOS app**: `packaging/macos/build-app.sh` builds `BikeCraft.app` (bundle name,
+  menu title and Dock name BikeCraft, placeholder icon), unsigned;
+  `--universal` builds arm64 + x86_64.
+- **Web build**: `build-web.sh` runs `wasm-opt -Oz` and writes `.gz` / `.br` copies.
+
 ## Build, run, test
 
 ```sh
-export CARGO_TARGET_DIR=/Volumes/Workspace/Archivio/ghostex-prove/egui-u0/target
+export CARGO_TARGET_DIR=/Volumes/Workspace/Archivio/ghostex-prove/egui-u1/target
 cd apps/bikecraft-egui
 cargo run --release                      # native window, 1650 x 962
 cargo test                               # kit + app + ergonomic checks
 cargo clippy --all-targets
-BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics   # also writes screenshots
-PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # web smoke -> $CARGO_TARGET_DIR/web-dist
+BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell   # also writes screenshots
+packaging/macos/build-app.sh             # -> $CARGO_TARGET_DIR/macos/BikeCraft.app
+PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DIR/web-dist
 ```
 
 Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|light`,
-`BIKECRAFT_LANG=it|en`, `BIKECRAFT_SCREEN=work`, `BIKECRAFT_WORKSPACE=0|1|2`,
+`BIKECRAFT_LANG=it|en|de|es|fr|pt`, `BIKECRAFT_SCREEN=work`, `BIKECRAFT_WORKSPACE=0|1|2`,
 `BIKECRAFT_PANEL=<command id>`, `BIKECRAFT_SCALE=1.25`, `BIKECRAFT_SIZE=1366x768`,
 `BIKECRAFT_DIR=<default folder for dialogs>`; in the browser `?theme=dark&lang=en`.
 
@@ -98,6 +145,24 @@ Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|li
 - One parameter panel at a time, and the Apply/Discard question on pending changes.
 
 ## Deviations from the plan, with reasons
+
+U1:
+
+- **Start without a project**: the app opens on Start with no project tab; U0
+  opened a sample. A tab now always stands for a real project.
+- **Untouched projects close without asking**: a new or just-opened project that was
+  not changed closes silently; the question comes only for real changes.
+- **Wheel in the browser**: browsers do not say whether a scroll comes from a mouse
+  wheel or a trackpad. Line-based or large notched deltas count as a wheel, small
+  pixel deltas as a trackpad; Settings › Navigation lets the wheel pan instead,
+  for mice that send pixel deltas.
+- **No leave-page question on the web**: closing the browser tab does not yet ask
+  about unsaved projects (needs a `beforeunload` hook; U2 with web saving).
+- **Ad-hoc signature**: the bundle is not signed with an identity; `codesign -s -`
+  only restores the linker's ad-hoc signature after `strip`, without which Apple
+  Silicon refuses to start the binary.
+
+U0:
 
 - **Panel height on short work areas**: below 640 pt of work-area height the parameter
   panel may use the whole height instead of 70 %, and the schematic gives way to the

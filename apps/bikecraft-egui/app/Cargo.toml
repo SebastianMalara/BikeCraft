@@ -42,3 +42,5 @@ js-sys = "0.3"
 egui_kittest.workspace = true
 # The format eframe stores settings in (settings_survive_a_restart).
 ron = "0.12"
+# Reads the font subset's character map (the_font_subset_covers_every_text).
+ttf-parser = "0.25"

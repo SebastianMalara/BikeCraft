@@ -15,8 +15,10 @@ use bikecraft_core::Resources;
 use serde_json::{json, Value};
 use usvg::tiny_skia_path::{PathSegment, Transform};
 
-/// DejaVu Sans: the drawing's text face, also the UI's fallback for symbols.
-pub const FONT: &[u8] = include_bytes!("../../../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf");
+/// DejaVu Sans: the drawing's text face, also the UI's fallback for symbols. A subset
+/// (`tools/subset-dejavu.sh`, 244 KB instead of 757 KB) of the PDF exporter's copy;
+/// a test checks it still covers every character the app's texts use.
+pub const FONT: &[u8] = include_bytes!("../assets/fonts/DejaVuSans-subset.ttf");
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
 /// Reference frame used by every prototype.
 pub const SAMPLE_DOCUMENT: &str = include_str!("../../../../examples/albarda-m.json");
@@ -380,6 +382,26 @@ fn elapsed_micros(t: f64) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_font_subset_covers_every_text() {
+        let face = ttf_parser::Face::parse(FONT, 0).unwrap();
+        let texts = [
+            include_str!("../assets/i18n/shell.json"),
+            include_str!("../assets/i18n/studio.it.json"),
+            include_str!("../assets/i18n/studio.en.json"),
+            include_str!("../assets/i18n/studio.de.json"),
+            include_str!("../assets/i18n/studio.es.json"),
+            include_str!("../assets/i18n/studio.fr.json"),
+            include_str!("../assets/i18n/studio.pt.json"),
+            CATALOG,
+            SAMPLE_DOCUMENT,
+            "⌘⇧⌃⌥⌫⏎↔→←↑↓▸▾▴▲▼°±×⌀…–—•✓",
+        ];
+        let missing: std::collections::BTreeSet<char> =
+            texts.iter().flat_map(|t| t.chars()).filter(|c| !c.is_control() && face.glyph_index(*c).is_none()).collect();
+        assert!(missing.is_empty(), "missing from DejaVuSans-subset.ttf: {missing:?}");
+    }
 
     #[test]
     fn side_view_converts_and_scrubs() {

@@ -21,7 +21,9 @@ The egui app (apps/bikecraft-egui) adapts parts of SolidCraft,
 https://github.com/tangency-labs/solidcraft, commit
 2d0d3d4b5f709086ff4c8095a037c50bc3634f92: design tokens, the egui style
 mapping, the ribbon overflow rule and the look of its start page, form
-fields, history bar and cards (crates/theme, crates/ui-kit). Copyright (c)
+fields, history bar and cards (crates/theme, crates/ui-kit), the document
+tab layout of its app bar (app_bar.rs) and its toast column with the
+countdown ring (toast.rs). Copyright (c)
 2026 SolidCraft contributors, MIT OR Apache-2.0. The adapted files say so in
 their headers and were changed. SolidCraft's name, logo, app icon and
 interface icon artwork (its brand licence) are not used.
