@@ -23,6 +23,7 @@ a stub panel that names the phase bringing their interface.
 | `app/src/dims.rs` | Studio's standard readings (`standard-dimensions.js`): the 16 readings, their witness lines and the label placement |
 | `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
 | `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
+| `app/src/sheet.rs`, `model3d.rs` | The Disegno and 3D canvases (U4; placeholders until their packages land) |
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `app/tests/componenti.rs`, `trasmissione.rs`, `ciclista.rs`, `verifiche.rs`, `studi.rs`, `beam.rs`, `vista.rs` | The U3 packages' checks: Studio payload parity, one undo step per edit, core errors, windows, screenshots |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
@@ -257,6 +258,18 @@ Shared pieces added while merging (package 0 follow-ups):
   box) takes eframe's CSS size x DPR path. `tools/dpr-check.cjs` checks DPR 1 and 2
   (backing store, same layout, more detail than an enlarged DPR 1 frame) with the
   emulation's box hidden.
+
+## U4 (`docs/u4-split-plan.md`)
+
+Package 0 is on this branch: a second panel table (`forms::OUTPUT`) with one
+module per U4 package (`tavola`, `quote`, `confronta`, `officina`, `esporta`,
+`modello`, `genera`), their tree hooks (`forms::output_tree_groups`), the Disegno
+and 3D canvases in `sheet.rs` and `model3d.rs` with per-tab state (`Doc::sheet`,
+`Doc::model`), eframe's wgpu state for the 3D view (`BikeCraftApp::wgpu`),
+`Engine::query` for core results that are not documents, the
+`bikecraft-sheet-pdf` encoders, and one empty `shell-<group>.json` per package.
+Progetto's tables are untouched, so the kinematics tab (K1) shares the registry
+without conflicts (the plan's "Sharing the registry with K1").
 
 ## Build, run, test
 

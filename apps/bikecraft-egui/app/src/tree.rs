@@ -18,6 +18,7 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
     let lang = app.lang();
     widgets::paint_card(ui, rect, &t);
     let ws = WORKSPACES[app.workspace].id;
+    let ws_env = WORKSPACES[app.workspace].env;
     if mode == TreeMode::Rail {
         let expand = Rect::from_min_size(rect.min + vec2(8.0, 8.0), vec2(32.0, 32.0));
         if widgets::icon_button_at(ui, expand, "chevrons-right", &format!("{} (⌘B)", lang.t("expand")), t.icon, t.hover).clicked() {
@@ -55,12 +56,15 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
         pos2(rect.left() + 6.0, rect.top() + panels::HEADER_HEIGHT + 6.0),
         pos2(rect.right() - 6.0, rect.bottom() - 6.0),
     );
+    let output = crate::forms::output_tree_groups(app, ws_env);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(body);
     egui::ScrollArea::vertical().id_salt("tree-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
         match ws {
             "progetto" => project_tree(app, ui, &t),
+            // The U4 workspaces: their modules' groups, else the placeholder rows.
+            _ if !output.is_empty() => module_groups(app, ui, &t, output),
             "disegno" => {
                 if group(app, ui, &t, "disegno:sheet1", "layout-template", lang.t("sheet1")).1 {
                     tree_row(ui, &t, None, lang.t("side_view"), "1:5", false);
@@ -152,29 +156,8 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         }
     }
     // The groups the panel modules add; a row opens its panel.
-    let current = app.panel().map(|p| (p.cmd, p.sel.clone()));
-    let mut open = None;
-    for (g, group) in crate::forms::tree_groups(app).into_iter().enumerate() {
-        // Keyed by its label: a language switch re-expands a collapsed module group.
-        if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label).1 {
-            continue;
-        }
-        for (r, row) in group.rows.into_iter().enumerate() {
-            let selected = current.as_ref().is_some_and(|(cmd, sel)| *cmd == row.cmd && row.sel.iter().all(|(k, v)| sel.get(k) == Some(v)));
-            let resp = ui.push_id(("tree-module-row", g, r), |ui| tree_row(ui, t, None, &row.label, &row.value, selected)).inner;
-            if resp.clicked() {
-                open = Some(row);
-            }
-        }
-    }
-    if let Some(row) = open {
-        app.open_command(row.cmd);
-        if app.panel().is_some_and(|p| p.cmd == row.cmd) {
-            for (k, v) in row.sel {
-                app.form_select(&k, v);
-            }
-        }
-    }
+    let groups = crate::forms::tree_groups(app);
+    module_groups(app, ui, t, groups);
     // Until a components group exists, a placeholder header (collapsible too).
     if crate::forms::componenti::tree(app).is_empty() && group(app, ui, t, "components", "cog", lang.t("components")).1 {
         let phase = format!("{} U3", lang.t("phase"));
@@ -231,4 +214,32 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
     ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, label, theme::font(size::FONT_BODY), t.text);
     ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_BODY), t.text_dim);
     resp
+}
+
+/// The groups the panel modules add (Progetto's, or a U4 workspace's); clicking a
+/// row opens its panel with the row's selector values.
+fn module_groups(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, groups: Vec<crate::forms::TreeGroup>) {
+    let current = app.panel().map(|p| (p.cmd, p.sel.clone()));
+    let mut open = None;
+    for (g, group) in groups.into_iter().enumerate() {
+        // Keyed by its label: a language switch re-expands a collapsed module group.
+        if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label).1 {
+            continue;
+        }
+        for (r, row) in group.rows.into_iter().enumerate() {
+            let selected = current.as_ref().is_some_and(|(cmd, sel)| *cmd == row.cmd && row.sel.iter().all(|(k, v)| sel.get(k) == Some(v)));
+            let resp = ui.push_id(("tree-module-row", g, r), |ui| tree_row(ui, t, None, &row.label, &row.value, selected)).inner;
+            if resp.clicked() {
+                open = Some(row);
+            }
+        }
+    }
+    if let Some(row) = open {
+        app.open_command(row.cmd);
+        if app.panel().is_some_and(|p| p.cmd == row.cmd) {
+            for (k, v) in row.sel {
+                app.form_select(&k, v);
+            }
+        }
+    }
 }

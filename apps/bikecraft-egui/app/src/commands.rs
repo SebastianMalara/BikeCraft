@@ -274,8 +274,8 @@ pub const COMMANDS: &[Command] = &[
     rib!("export_pdf", "file-down", Disegno, "esporta", "disegno", "U4"),
     rib!("export_csv", "table", Disegno, "esporta", "dati", "U4"),
     rib!("export_components", "box", Disegno, "esporta", "dati", "U4"),
-    // 3D (§3.3).
     rib!("export_bom", "list-tree", Disegno, "esporta", "dati", "U4"),
+    // 3D (§3.3).
     rib!("generate_step", "box", Model, "genera", "genera", "U4"),
     rib!("open_solidcraft", "file-up", Model, "genera", "genera", "U4"),
     rib!("open_freecad", "file-up", Model, "genera", "genera", "U4"),

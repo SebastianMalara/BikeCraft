@@ -14,12 +14,16 @@ pub mod i18n;
 pub mod io;
 #[cfg(target_os = "macos")]
 pub mod menu;
+pub mod model3d;
 pub mod raster;
 pub mod settings;
+pub mod sheet;
 pub mod tree;
 pub mod workspace;
 
 pub use app::BikeCraftApp;
+/// The export encoders (PDF, PNG/JPG, DXF, zip, GIF) the U4 packages use.
+pub use bikecraft_sheet_pdf as sheet_pdf;
 
 /// The eframe wrapper: loads [`settings::Settings`] from eframe's storage (a `ron`
 /// file on native, `localStorage` in the browser) and writes them back as soon as
@@ -34,7 +38,10 @@ impl EframeApp {
         let settings: settings::Settings = cc.storage.and_then(|s| eframe::get_value(s, settings::STORAGE_KEY)).unwrap_or_default();
         let stored = settings.clone();
         // Environment overrides (theme, lang, scale) differ from `stored` and get written.
-        Self { app: BikeCraftApp::new(&cc.egui_ctx, settings, native_menu), stored }
+        let mut app = BikeCraftApp::new(&cc.egui_ctx, settings, native_menu);
+        // The 3D view (U4 P5) may render with wgpu; tests run without it.
+        app.wgpu = cc.wgpu_render_state.clone();
+        Self { app, stored }
     }
 }
 

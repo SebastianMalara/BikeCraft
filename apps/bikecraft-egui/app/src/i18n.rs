@@ -60,6 +60,13 @@ shell_files!(
     "shell-ciclista.json",
     "shell-studi.json",
     "shell-vista.json",
+    // U4 (docs/u4-split-plan.md), one per package.
+    "shell-tavola.json",
+    "shell-quote.json",
+    "shell-officina.json",
+    "shell-esporta.json",
+    "shell-modello.json",
+    "shell-genera.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

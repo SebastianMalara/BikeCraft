@@ -19,6 +19,8 @@ bikecraft-ui-kit = { path = "../kit" }
 bikecraft-core = { path = "../../../crates/bikecraft-core" }
 bikecraft-presentation = { path = "../../../crates/bikecraft-presentation" }
 bikecraft-host = { path = "../../../crates/bikecraft-host" }
+# PDF, PNG/JPG, DXF, zip and GIF encoders for the U4 exports (Studio's studio.pdf, …).
+bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf" }
 egui.workspace = true
 eframe.workspace = true
 serde.workspace = true
