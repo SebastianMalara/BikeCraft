@@ -13,7 +13,16 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
         .expect("validated request payload")
         .keys()
     {
-        if !["document", "view", "chainline", "language"].contains(&key.as_str()) {
+        if ![
+            "document",
+            "view",
+            "chainline",
+            "language",
+            "components",
+            "bom_components",
+        ]
+        .contains(&key.as_str())
+        {
             return Err(CoreError::new(
                 "validation_error",
                 format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
@@ -41,13 +50,26 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
             ))
         }
     };
-    bikecraft_presentation::preview_in_language(
+    let mut result = bikecraft_presentation::preview_in_language(
         document,
         view,
         resources,
         payload.get("language"),
         chainline,
-    )
+    )?;
+    if let Some(components) = payload.get("components") {
+        result["svg"] = json!(bikecraft_presentation::component_export::filter_svg(
+            result["svg"].as_str().expect("generated SVG"),
+            components,
+        )?);
+    }
+    if let Some(components) = payload.get("bom_components") {
+        result["mass_properties"] = bikecraft_presentation::component_export::filter_inventory(
+            &result["mass_properties"],
+            components,
+        )?;
+    }
+    Ok(result)
 }
 
 fn dxf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {

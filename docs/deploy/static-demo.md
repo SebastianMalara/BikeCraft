@@ -25,7 +25,7 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
 - Export del disegno e delle tavole prodotti dal browser (SVG, PDF, DXF,
   immagini), component library e preferenze locali.
 - Guida utente in sei lingue, accessibile dal **?** nella barra del progetto.
-- Import BCAD e CSV: file letti nel browser, quote calcolate dal motore.
+- Import `.bcad` e CSV: file letti nel browser, quote calcolate dal motore.
 - Studi tandem, long john, longtail e motore/batteria (Topologia → Studi di
   telai speciali, Trasmissione): calcolo nel motore WebAssembly, disegno
   2D, salvataggio e riapertura del documento dello studio. Studio beam:
@@ -139,7 +139,7 @@ NODE_PATH=/percorso/node_modules node scripts/static_language_smoke.cjs \
 
 La prova avvia solo il server statico incluso, crea una bici con misure body e
 postura dal wizard, esporta e riapre il JSON, archivia una revisione, riusa il
-profilo in un nuovo progetto, importa BCAD e CSV, modifica e riapre una quota,
+profilo in un nuovo progetto, importa `.bcad` e CSV, modifica e riapre una quota,
 salva e riapre uno studio tandem, verifica il MIME del WASM, l'assenza dei
 controlli 3D e che nessuna richiesta `/api/` arrivi al server
 ([online.md](online.md#verifica)). La prova lingua copre prima visita `en/fr/de/es/pt`,

@@ -80,9 +80,15 @@ phase tooltip, and two new commands (Pump and Pedals, below) appear with a
   table lacked, Pump (Accessori) and Pedals (Trasmissione), with their labels.
   No package needs to edit `commands.rs` for a new command.
 
-## Step 0.1: sync with `origin/main` (needs the coordinator's OK)
+## Step 0.1: sync with `origin/main` (done, merge commit "Merge origin/main (v1.6.0)")
 
-This branch is 70 commits behind `origin/main`, which holds v1.6.0.
+`origin/main` (v1.6.0 plus 4 commits, `9fe4ed4f`) is merged into this branch,
+with no conflicts. The Studio messages are re-ported (4 897 keys, 117 new,
+none removed); tests, clippy, the host round-trip and the web build pass; the
+wasm is 15.64 MB raw, 3.57 MB brotli (+0.08 MB brotli). The notes below say
+why the sync was needed.
+
+The branch was 70 commits behind `origin/main`, which holds v1.6.0.
 
 v1.6 changes inputs that U3 parity depends on:
 - the per-node sections and material in `tubing.rs` and Studio's

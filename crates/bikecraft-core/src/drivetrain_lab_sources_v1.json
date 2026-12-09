@@ -1,0 +1,468 @@
+{
+  "evidence_version": 1,
+  "sources": {
+    "shimano_old": {
+      "publisher": "Shimano",
+      "document": "2012–2013 Specifications v1.8",
+      "year": "2012",
+      "section": "PDF p. 210",
+      "url": "https://productinfo.shimano.com/pdfs/product/archive/2012-2013_Specifications_v018_public_en.pdf#page=210",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "shimano_old_setup": {
+      "publisher": "Shimano",
+      "document": "SL-S700 installation SI-6TV0A-001",
+      "year": "2010",
+      "section": "p. 1, cable installation and cassette joint adjustment",
+      "url": "https://bikeshed.johnhoogstrate.nl/bicycle/drivetrain/shimano_alfine_inter_11/sl-s700-installation.pdf#page=1",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "shimano_setup": {
+      "publisher": "Shimano",
+      "document": "ALFINE/NEXUS Dealer’s Manual DM-CASG004-04",
+      "year": null,
+      "section": "pp. 23–25, 28",
+      "url": "https://si.shimano.com/en/pdfs/dm/CASG004/DM-CASG004-04-ENG.pdf#page=24",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "shimano_joint": {
+      "publisher": "Shimano",
+      "document": "Mechanical internal geared hub / SM (CJ) compatibility",
+      "year": null,
+      "section": "C-647",
+      "url": "https://productinfo.shimano.com/en/compatibility/C-647",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "shimano_shifter": {
+      "publisher": "Shimano",
+      "document": "2025–2026 Line-up Chart v3.2",
+      "year": "2026",
+      "section": "PDF p. 123",
+      "url": "https://productinfo.shimano.com/pdfs/product/thisyear/2025-2026_Line-up_chart_v032_en.pdf#page=123",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "allen": {
+      "publisher": "John Allen / SheldonBrown.com",
+      "document": "Internal-Gear Hub Cable Pull Crib Sheet",
+      "year": "2014",
+      "section": "Cable pull by number of speeds, Shimano 11-speed Alfine IG 1–3 and 4–10",
+      "url": "https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html",
+      "official": false,
+      "reviewed_on": "2026-12-08"
+    },
+    "dance": {
+      "publisher": "Bruce Dance / SheldonBrown.com",
+      "document": "The Shimano Alfine 11-Speed Internal-Gear Hub",
+      "year": null,
+      "section": "Shifting, about 6.4 mm for 6→7",
+      "url": "https://sheldonbrown.com/alfine-11.html#shifting",
+      "official": false,
+      "reviewed_on": "2026-12-08"
+    },
+    "hoogstrate": {
+      "publisher": "John Hoogstrate",
+      "document": "Shimano Alfine Inter 11",
+      "year": null,
+      "section": "Gear ratios, repeats the Sheldon Brown table",
+      "url": "https://bikeshed.johnhoogstrate.nl/bicycle/drivetrain/shimano_alfine_inter_11/",
+      "official": false,
+      "reviewed_on": "2026-12-08"
+    },
+    "jtek": {
+      "publisher": "Jtek Engineering",
+      "document": "Jtek Bar End Shifter for Internal Hubs",
+      "year": null,
+      "section": "Model list and ramped profile indexing",
+      "url": "https://www.jtekengineering.com/products/jtek-bar-end-shifter-internal-hub/",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "sjs": {
+      "publisher": "SJS Cycles",
+      "document": "Jtek 11 Speed Bar End Shifter for Shimano Alfine SG-S700 Internal Hub",
+      "year": null,
+      "section": "Details, reports unequal travel matching the Rapidfire shifter",
+      "url": "https://www.sjscycles.co.uk/gear-shifters/jtek-11-speed-bar-end-shifter-for-shimano-alfine-sgs700-internal-hub/?geoc=US",
+      "official": false,
+      "reviewed_on": "2026-12-08"
+    },
+    "microshift": {
+      "publisher": "Microshift",
+      "document": "2025 Catalogue",
+      "year": "2025",
+      "section": "PDF p. 31, SB-N110 and SB-N110(S)",
+      "url": "https://www.microshift.com/wp-content/uploads/2024/09/Microshift-2025-Catalog-20240911.pdf#page=31",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "growtac_manual": {
+      "publisher": "Growtac",
+      "document": "EQUAL Control Lever User’s Manual v2_202503",
+      "year": "2025",
+      "section": "p. 1, §6-2-3",
+      "url": "https://growtac.com/wp/wp-content/uploads/user_manual_CRLV_v2_en-1.pdf#page=1",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    },
+    "growtac_lineup": {
+      "publisher": "Growtac",
+      "document": "Click Plate",
+      "year": null,
+      "section": "Product Lineup, Future Product Lineup, FAQ",
+      "url": "https://growtac.com/eng/products/equal-control-lever-list/click-plate/",
+      "official": true,
+      "reviewed_on": "2026-12-08"
+    }
+  },
+  "hubs": [
+    {
+      "id": "s700",
+      "label": "Shimano SG-S700 · CJ-S700",
+      "catalog_id": "shimano-sg-s700",
+      "joint": "chain",
+      "source_ids": [
+        "shimano_old",
+        "shimano_old_setup"
+      ],
+      "setup_source": "shimano_old_setup",
+      "fixing_mm": 184,
+      "alignment_gear": 6,
+      "datum_gear": 11
+    },
+    {
+      "id": "s7001_chain",
+      "label": "Shimano SG-S7001-11 · CJ-S700",
+      "catalog_id": "shimano-sg-s7001-11",
+      "joint": "chain",
+      "source_ids": [
+        "shimano_joint",
+        "shimano_setup"
+      ],
+      "setup_source": "shimano_setup",
+      "fixing_mm": 184,
+      "alignment_gear": 6,
+      "datum_gear": 11
+    },
+    {
+      "id": "s7001_belt",
+      "label": "Shimano SG-S7001-11 · CJ-S700-BD",
+      "catalog_id": "shimano-sg-s7001-11",
+      "joint": "belt",
+      "source_ids": [
+        "shimano_joint",
+        "shimano_setup"
+      ],
+      "setup_source": null,
+      "fixing_mm": null,
+      "alignment_gear": null,
+      "datum_gear": null
+    }
+  ],
+  "shifters": [
+    {
+      "id": "sl_s700",
+      "label": "Shimano SL-S700 Rapidfire Plus",
+      "hubs": [
+        "s700",
+        "s7001_chain",
+        "s7001_belt"
+      ],
+      "source_ids": [
+        "shimano_shifter",
+        "shimano_old"
+      ]
+    },
+    {
+      "id": "jtek",
+      "label": "Jtek Alfine 11 bar-end",
+      "hubs": [
+        "s700"
+      ],
+      "source_ids": [
+        "jtek",
+        "sjs"
+      ]
+    },
+    {
+      "id": "sb_n110",
+      "label": "Microshift SB-N110",
+      "hubs": [
+        "s700",
+        "s7001_chain",
+        "s7001_belt"
+      ],
+      "source_ids": [
+        "microshift"
+      ]
+    },
+    {
+      "id": "sb_n110_short",
+      "label": "Microshift SB-N110(S)",
+      "hubs": [
+        "s700",
+        "s7001_chain",
+        "s7001_belt"
+      ],
+      "source_ids": [
+        "microshift"
+      ]
+    },
+    {
+      "id": "equal",
+      "label": "Growtac Equal",
+      "hubs": [],
+      "source_ids": [
+        "growtac_lineup",
+        "growtac_manual"
+      ]
+    },
+    {
+      "id": "custom",
+      "label": null,
+      "hubs": [],
+      "source_ids": []
+    }
+  ],
+  "drums": [
+    {
+      "id": "1",
+      "diameter_mm": 17,
+      "travel_mm": 37,
+      "source_ids": [
+        "growtac_manual"
+      ]
+    },
+    {
+      "id": "2",
+      "diameter_mm": 18.5,
+      "travel_mm": 41,
+      "source_ids": [
+        "growtac_manual"
+      ]
+    },
+    {
+      "id": "3",
+      "diameter_mm": 20,
+      "travel_mm": 46,
+      "source_ids": [
+        "growtac_manual"
+      ]
+    },
+    {
+      "id": "4",
+      "diameter_mm": 22,
+      "travel_mm": 50,
+      "source_ids": [
+        "growtac_manual"
+      ]
+    },
+    {
+      "id": "5",
+      "diameter_mm": 24,
+      "travel_mm": 55,
+      "source_ids": [
+        "growtac_manual"
+      ]
+    }
+  ],
+  "plates": [
+    {
+      "id": "001",
+      "diameter_mm": 18.5,
+      "cassette_speeds": 11,
+      "models": [
+        "RD-5800",
+        "RD-6800",
+        "RD-9000",
+        "RD-U5000"
+      ],
+      "series": "Shimano Road 11",
+      "listed_for_2026": false,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "002",
+      "diameter_mm": 18.5,
+      "cassette_speeds": 11,
+      "models": [
+        "RD-R7000",
+        "RD-R8000",
+        "RD-R9100",
+        "RD-RX800",
+        "RD-RX810",
+        "RD-RX812"
+      ],
+      "series": "Shimano Road 11",
+      "listed_for_2026": false,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "003",
+      "diameter_mm": 17,
+      "cassette_speeds": 12,
+      "models": [
+        "RD-5800-GS",
+        "RD-6800-GS",
+        "RD-U5000"
+      ],
+      "series": "Shimano Road 11",
+      "listed_for_2026": false,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "004",
+      "diameter_mm": 17,
+      "cassette_speeds": 12,
+      "models": [
+        "RD-R7000",
+        "RD-R8000",
+        "RD-R9100",
+        "RD-RX800",
+        "RD-RX810"
+      ],
+      "series": "Shimano Road 11",
+      "listed_for_2026": false,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "005",
+      "diameter_mm": 17,
+      "cassette_speeds": 12,
+      "models": [
+        "RD-R7100",
+        "RD-RX820",
+        "RD-RX822"
+      ],
+      "series": "Shimano Road 12",
+      "listed_for_2026": false,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "010",
+      "diameter_mm": 18.5,
+      "cassette_speeds": 10,
+      "models": [
+        "RD-7800",
+        "RD-7900",
+        "RD-6600",
+        "RD-6700",
+        "RD-5600",
+        "RD-5700",
+        "RD-5701",
+        "RD-R3000"
+      ],
+      "series": "Shimano Road 10",
+      "listed_for_2026": true,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "013",
+      "diameter_mm": 24,
+      "cassette_speeds": 11,
+      "models": [
+        "RD-M9000",
+        "RD-M8000",
+        "RD-M7000",
+        "RD-M5100",
+        "RD-M5120",
+        "RD-M4120"
+      ],
+      "series": "Shimano MTB 11",
+      "listed_for_2026": true,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "014",
+      "diameter_mm": 24,
+      "cassette_speeds": 10,
+      "models": [
+        "RD-M985",
+        "RD-M980",
+        "RD-M786",
+        "RD-M781",
+        "RD-M780",
+        "RD-M675",
+        "RD-M670",
+        "RD-M663",
+        "RD-M640",
+        "RD-M615",
+        "RD-M610",
+        "RD-M5120-SGS",
+        "RD-M6000",
+        "RD-M820"
+      ],
+      "series": "Shimano MTB 10",
+      "listed_for_2026": true,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    },
+    {
+      "id": "015",
+      "diameter_mm": 18.5,
+      "cassette_speeds": 9,
+      "models": [
+        "RD-7700",
+        "RD-6500",
+        "RD-5500",
+        "RD-4500",
+        "RD-R3000",
+        "RD-3500",
+        "RD-3400",
+        "RD-M952",
+        "RD-M972",
+        "RD-M750",
+        "RD-M772",
+        "RD-M4000",
+        "RD-M3000",
+        "RD-M2000"
+      ],
+      "series": "Shimano Road / MTB 9",
+      "listed_for_2026": true,
+      "source_ids": [
+        "growtac_lineup"
+      ]
+    }
+  ],
+  "reference": {
+    "source_ids": [
+      "allen",
+      "dance",
+      "hoogstrate"
+    ],
+    "active_source": "allen",
+    "positions_mm": [
+      52.9,
+      47.8,
+      42.6,
+      37.8,
+      32.5,
+      27.7,
+      21.1,
+      15.8,
+      11.1,
+      5.9,
+      0
+    ],
+    "alternative_release_6_to_7_mm": 6.4
+  }
+}

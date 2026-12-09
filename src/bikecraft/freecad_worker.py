@@ -111,7 +111,8 @@ def _section_loft(body):
                 surface = _outline_wire(chain[0], key).revolve(V(*piece['center_mm']), V(*piece['normal']),
                                                                math.degrees(piece['angle_rad']))
             else:
-                surface = Part.makeLoft([_outline_wire(plane, key) for plane in chain], False,
+                lofted = (chain[0], chain[-1]) if piece.get('linear') else chain
+                surface = Part.makeLoft([_outline_wire(plane, key) for plane in lofted], False,
                                         piece['mode'] == 'ruled')
             faces.extend(surface.Faces)
     faces += [end_face(planes[0]), end_face(planes[-1])]

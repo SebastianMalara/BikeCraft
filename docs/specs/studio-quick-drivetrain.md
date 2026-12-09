@@ -10,3 +10,20 @@ Esc chiude la scheda e riporta il focus alla barra.
 
 [Contratto delle griglie](drivetrain-assembly.md#griglie-di-corone-e-pignoni) ·
 [Smoke tastiera, tocco e salvataggio](../../scripts/studio_drivetrain_grid_smoke.cjs)
+
+
+### Catalog compatibility in the setup wizard
+
+Studio submits the draft tooth counts, chainlines and selected catalog IDs to
+`drivetrain.picker` in the shared Rust core. By default the picker lists parts
+that pass the available constraints, with a known speed count for derailleurs
+and chains. An unlisted specification stays unknown. The compatibility
+toggle adds out-of-spec and unverified options with their limiting check.
+The current selection stays visible when the toggle is closed.
+
+The review shows the required and component values with each verdict.
+Positive derailleur tooth limits use the provisional 7% band from #183 for
+warnings. Exact sizes, mount and indexing families, and 1×-only limits use
+the published constraint. Apply saves the chosen IDs even when fit checks
+report warnings or errors. The drivetrain panel recomputes its fit badge
+and details from the project on reopening or undo/redo.

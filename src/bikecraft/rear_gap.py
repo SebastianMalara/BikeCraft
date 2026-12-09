@@ -76,10 +76,11 @@ def _legacy_segments(spec):
 def _outline(spec):
     custom=spec.tube_overrides.get('seat_tube')
     if custom:
-        first=custom.stations[0]
-        if first.kind!='round': raise ValueError(PROFILE)
         angle=math.radians(spec.seat_angle);end=[-spec.seat_length*math.cos(angle),0.,spec.seat_length*math.sin(angle)]
         _,segments,length=_path([0.,0.,0.],end,custom.bends)
+        custom=custom.effective(length)
+        first=custom.stations[0]
+        if first.kind!='round' or custom.mixed(): raise ValueError(PROFILE)
         start=custom.trim_start_mm; stop=start+length
         if stop>custom.stock_length_mm+1e-8: raise ValueError('Tube stock is too short for the curved cut')
         a,b=(custom.stock_length_mm-stop,custom.stock_length_mm-start) if custom.reverse else (start,stop)

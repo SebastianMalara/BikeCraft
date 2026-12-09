@@ -66,6 +66,98 @@ record has no discrete ratios, `metrics.selected` is null,
 is `unknown`. Existing projects without a catalog binding use the existing
 external-pair gearing and document format.
 
+## Cassettes and chainring sets
+
+The catalog lists 8- to 13-speed cassettes and chainring sets for road,
+gravel and MTB, as published by each maker. Every record has a
+`drivetrain` block. All of these records are `metadata_only` with
+`geometry_quality: metadata`. They supply tooth counts and interfaces for
+gearing, not cog or ring geometry.
+
+A `cassette` record has:
+
+- `interfaces.sprocket_teeth`, the full cog sequence from smallest to
+  largest, repeated in `drivetrain.cassette_teeth`.
+- `interfaces.speeds` and `drivetrain.rear_speeds`. These always equal the
+  number of cogs.
+- `interfaces.freehub`, the driver standard as printed, for example
+  `SRAM XDR`, `Shimano Micro Spline`, `Campagnolo N3W` or `Shimano HG L2
+  (Linkglide)`.
+- `interfaces.chain` and `interfaces.shift_system`, the chain and the
+  ecosystem or cable pull, where published.
+- `drivetrain.family`, the ecosystem name, or `<brand> <n>-speed` when the
+  maker gives none.
+- `drivetrain.product_line`.
+- Official `mass_g` with `mass_conditions`, where published.
+
+`variant` starts with the range (`11–34T`). It adds a driver or
+mid-sequence suffix only when two records would otherwise read the same.
+
+A chainring set is a `crankset` record with:
+
+- `interfaces.chainring_combination`, rings from largest to smallest
+  (`50-34T`).
+- `interfaces.front_difference_teeth`, on multi-ring sets only.
+- `interfaces.chainring_mount`, the BCD or direct-mount standard as printed.
+- `interfaces.speeds` and `interfaces.chain`.
+- `drivetrain.front_speeds`, which equals the number of rings, and
+  `drivetrain.rear_speeds`.
+
+Each crankset model and ring combination is one record. Crank lengths stay
+options of the model.
+
+Each field cites the page or product sheet it was read from. Every new
+source is an official manufacturer document; no value in this set uses
+`unofficial_values`. Some official pages are only reachable as Web Archive
+snapshots (e*thirteen, Box Components, TRP), and the snapshot URL is cited.
+One Campagnolo 2017 catalogue is the manufacturer's PDF hosted by an
+authorised distributor. Shimano rows come from the 2026–2027
+Specifications Handbook v3.0, cited by PDF page.
+
+### Cassette and chainring coverage matrix
+
+| Maker | 8s | 9s | 10s | 11s | 12s | 13s | Chainring sets |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Box Components | 2 | 6 |  |  |  |  |  |
+| Campagnolo |  |  | 7 | 6 | 7 | 16 | 56 |
+| Classified |  |  |  | 2 | 7 | 2 |  |
+| e*thirteen |  |  |  | 2 | 7 |  |  |
+| Garbaruk |  |  |  | 6 | 9 | 1 |  |
+| microSHIFT | 14 | 11 | 18 | 16 |  |  | 8 |
+| Rotor |  |  |  |  |  | 4 | 18 |
+| Shimano | 20 | 22 | 21 | 28 | 20 |  | 239 |
+| SRAM | 2 | 8 | 24 | 17 | 23 | 2 | 68 |
+| SunRace | 2 | 6 | 1 | 5 | 6 |  |  |
+| TRP |  |  |  |  | 1 |  | 8 |
+
+FSA has two chainring sets without a `drivetrain` block; they are not
+counted in the matrix.
+
+Studio's drivetrain wizard sorts these records by speeds, then by range.
+It groups them under a localized speed heading.
+
+### Cassette and chainring gaps
+
+A model is left out when its maker publishes only the range, or when the
+printed sequence cannot be checked. The open gaps:
+
+- SRAM PG-990 11–32 prints a sequence that skips 13 and 16 (11, 12, 14,
+  15, 18 …).
+- SRAM XG-1080 and XG-1099 11–36 print 21, 26, 28 at the top. No second
+  official source confirms these sequences, so they are left out.
+- Campagnolo Ekar 10–44 (non-GT): the sources disagree, so only the Ekar
+  GT 10–44 is listed.
+- SunRace: many models publish only the range.
+- Rotor 12-speed: range only. TRP VISTAR: range only.
+- Praxis cassettes are not listed.
+- microSHIFT has no 12-speed cassette.
+- Chainrings from Wolf Tooth, FSA, Absolute Black and Race Face are not yet
+  listed.
+- Shimano FC-M8000-B1, FC-M640 and FC-M645: their handbook cells are not
+  read.
+- Campagnolo prints no numeric bolt circle for most Ultra-Torque and
+  Power-Torque cranksets, so their mount field is left empty.
+
 ## Derailleurs
 
 Search kinds `front_derailleur` and `rear_derailleur`. Bind
@@ -347,3 +439,45 @@ At 128T the pitch length follows the technical manual and MY27 module.
 For a combined catalog after integrating parallel work, regenerate both
 SQLite files from the merged JSON with `bikecraft export-db <new-path>`.
 The CLI deliberately refuses to overwrite an existing destination.
+
+## Single-cable drivetrain lab
+
+The post-1.5.0 lab stores an optional `drivetrain_lab` study on an
+assembly v1, or downloads it as `bikecraft-drivetrain-lab-v1` for a bare
+frame or a portable comparison. One study is active per project. It
+keeps the hub/joint, selected control and Equal hardware, personal
+margin and explicit overrides. Saving records the installed hub and
+drive type as a baseline for review on reopen. A project copy can omit
+the lab for earlier readers. Study saves leave installed parts unchanged.
+
+`drivetrain.lab.analyze` supplies the exact equipment selection, linked
+provenance and the evidence snapshot selected by `evidence_version`.
+The original Alfine sequence is a separately sourced family reference.
+Numeric overrides retain their original reference, and the same
+adjustment offset is shared across available pull and release data.
+Both engagement windows and uncertainty are required for an affirmative
+modeled engagement result. The pulley check compares the total available stroke with the
+first-to-last gear cable span. Any shortfall fails and surplus travel
+is usable headroom. The optional desired reserve is informational.
+The 7% policy applies to derailleur range only. Existing studies
+retain their saved margin for that use.
+
+The Equal is friction-held and the click plate provides tactile gear
+positions. Enter `overrides.detent_deg` per gear as cumulative pulley
+rotation from the released stop. The solver converts each known angle
+to cable take-up using `effective_radius_mm` or half the nominal pulley
+diameter and the angle in radians. It checks lever stops and fits one
+offset for all available positions before comparing the uncertainty
+intervals with engagement windows. Validating supplied positions is
+separate from generating a plate. Incomplete indexing data returns
+“Indexing to verify”, even when the pulley has sufficient travel.
+A Growtac stock listing describes the published application separately.
+
+The Self-hosted MCP wrappers are `drivetrain_lab_analyze`,
+`drivetrain_lab_save` and `drivetrain_lab_export`. Save returns a new
+assembly without writing a file. Export returns portable study JSON,
+a report with source details, or per-gear CSV. The two Studio editions
+use those same Rust operations. The source snapshot is local to the
+engine and the calculations do not make network requests.
+
+[Implementation sequence and decisions](../planning/epic-183-drivetrain-lab.md)

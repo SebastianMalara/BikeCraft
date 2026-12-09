@@ -263,7 +263,7 @@ Prove eseguite: inserimento, inclinazione negativa, compressione completa, cache
 
 Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è annunciato nello stato del progetto; in caso di errore l’azione **Riprova** resta raggiungibile con tastiera e in una finestra stretta. L’ultima geometria valida e le modifiche inserite sono conservate. Il riavvio ripete la richiesta interrotta, mentre le risposte superate non cambiano il disegno. I file JSON non validi sono rifiutati senza sostituire il progetto aperto. Non c’è un ripiego silenzioso sul motore server.
 
-Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e BCAD e la generazione CAD richiedono il servizio locale. La suite standard automatizzata copre desktop, 390 CSS px, tastiera e reflow a 720 × 500.
+Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e `.bcad` e la generazione CAD richiedono il servizio locale. La suite standard automatizzata copre desktop, 390 CSS px, tastiera e reflow a 720 × 500.
 
 Con Studio in esecuzione, una prova automatizzata separata usa Chrome
 con interfaccia grafica e un profilo temporaneo. Richiede Chrome
@@ -450,6 +450,22 @@ ruler and presets** for the fixed drag ruler, reset and presets.
 
 Lo smoke `scripts/studio_drivetrain_grid_smoke.cjs` verifica su desktop, 390 px con tocco reale e Chrome a zoom 200% l’aggiunta per trascinamento 50 poi 42, la scala fissa, modifica, rimozione, rifiuti, tastiera, pignoni, preset, annulla/ripristina, salvataggio/riapertura e un progetto con linee catena e bulloni personalizzati. Screen reader e dispositivi touch fisici restano non verificati. [Desktop](../images/drivetrain-grid-desktop.png) · [390 px](../images/drivetrain-grid-mobile.png) · [Preset a 390 px](../images/drivetrain-grid-presets-mobile.png) · [Zoom 200%](../images/drivetrain-grid-zoom200.png) · [Cassetta a 200%](../images/drivetrain-grid-cassette-zoom200.png).
 
+### Drivetrain lab
+
+Open **Drivetrain lab** from the drivetrain card or Go to a task. The
+Alfine 11 review in the setup wizard can suspend its draft, open the lab
+and return focus to **Explore in lab** on close. The lab accepts study
+edits before installation and saves them separately from installed parts.
+On desktop the inputs sit beside the cable plot and results. Below
+900 CSS px, Inputs, Cable travel and Results switch the same study body.
+Equal travel and indexing each have a visible result. A short pulley
+travel fails and a sufficient pulley travel passes independently of
+missing detent or engagement data.
+Sources, individual positions and overrides remain reachable in
+disclosures. Closing with Escape returns focus to the launcher. Saving
+to an assembly creates one undoable edit. A bare frame or wizard draft
+can download the study for later reopening.
+
 ## Incremento trasmissione
 
 Il punto di ingresso è **Pedivelle e trasmissione → Corone e pacco pignoni**. La scheda contiene l’aggiunta, le griglie, le quote e le regolazioni di pedivelle, cadenza, pedali e deragliatori. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Le quote di studio degli elementi attivi e la tabella completa partono chiuse. La selezione dal disegno di una corona o di un pignone porta il focus sulla relativa barra.
@@ -605,7 +621,7 @@ In **Borse e carichi → Borse laterali**, ogni lato ha un editor con tre dimens
 
 A 390 px sono stati verificati correzione di un campo avanzato, copia fra lati, selezione in pianta, esito della scarpa prima e dopo la configurazione, annullamento e riapertura JSON. A zoom reale 200% in Chrome sono stati verificati apertura, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Pianta](../images/panniers-studio.png) · [Editor mobile](../images/pannier-mobile.png) · [Zoom 200%](../images/pannier-zoom200.png) · [Contratto](cargo-envelopes.md)
 
-## Importazione BCAD
+## Importazione `.bcad`
 
 In **Importa → File .bcad**, si sceglie il file e il preset per le quote mancanti. L’anteprima mostra il disegno e le quote riconosciute. Le quote ereditate o ricalcolate sono in un dettaglio richiudibile. Un file rifiutato può essere sostituito nella stessa finestra. Il progetto corrente resta aperto durante la verifica e viene sostituito solo dopo conferma.
 
@@ -1061,7 +1077,7 @@ zoom reale del 200%. La verifica con screen reader resta da fare.
 
 ### Lingua di importazione, generazione 3D e dime
 
-La revisione CSV e BCAD localizza le quote associate, gli avvisi riconosciuti e le indicazioni di recupero. I titoli della revisione preservano i nomi del file e del progetto. La generazione 3D localizza avanzamento, ripresa e risultati precedenti. La prova dei job simula le risposte del server e controlla identificativi, contenuto inviato e download.
+La revisione CSV e `.bcad` localizza le quote associate, gli avvisi riconosciuti e le indicazioni di recupero. I titoli della revisione preservano i nomi del file e del progetto. La generazione 3D localizza avanzamento, ripresa e risultati precedenti. La prova dei job simula le risposte del server e controlla identificativi, contenuto inviato e download.
 
 Studio genera l’anteprima e le istruzioni di stampa delle dime SVG e PDF nella lingua dell’interfaccia. Il core accetta il campo facoltativo `template_language` in `frame.miter` e usa l’italiano quando il campo manca. Le prove verificano tracciati, riferimento da 100 mm, allineamento delle pagine e DXF identico. Resta da misurare una stampa fisica.
 
@@ -1496,6 +1512,22 @@ Un ciclo viene respinto mantenendo aperto il dialogo per correggerlo. Provati
 apertura e salvataggio, recupero, tastiera, desktop, 390/720 px e zoom Chrome
 al 200%; screen reader non verificato.
 
+### Metal starter chooser
+
+A rider comparing frame fit opens **New project**, chooses **Metal starters**
+under **Starting geometry**, then picks **Purpose**, **Archetype**, and
+**Size**. Native selects keep their labels and keyboard order. A purpose change
+updates the archetypes and preserves the size. The name field keeps a custom
+name and shows the localized archetype and size as its default. Create opens
+the editable frame and its nominal fork and wheels. Cancel closes the dialog
+and leaves the current project in place. A failed creation keeps the selections
+and exposes the error in the dialog.
+
+The size choices, fit datums and evidence are described in [Metal starter
+projects](metal-starters.md). Run `scripts/studio_metal_starters_smoke.cjs` on
+both editions for selection, accessibility and JSON round trips. The existing
+phone rotation dialog pauses selection while the device is portrait.
+
 ### Nuovo progetto guidato
 
 Il pulsante **Procedura guidata** nel dialogo **Nuovo progetto** lascia
@@ -1761,3 +1793,60 @@ and front-cargo variants use their family-specific member and joint layouts.
 
 Run `scripts/studio_step_through_smoke.cjs` on both editions with
 `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_EDITION` and `BIKECRAFT_UX_ARTIFACTS`.
+
+### Full-window drawing and dimension layout
+
+Studio uses the browser viewport and scrolls inside open panels. The
+**Measurements and results** bar starts collapsed every time Studio loads.
+Click or tap the bar, press Enter or Space on it, or use Alt+Shift+D to
+toggle it. On short viewports, the contents open over the lower drawing to keep its scale.
+Build status and recovery remain by the project controls, and
+**Review results** opens the bar and focuses the 3D results. Mobile portrait
+still requires rotation to landscape.
+
+To make crowded standard side-view dimensions readable, drag the dimension
+line or focus its value and use an arrow key. The line moves along its normal;
+angle arcs move radially. The drag snaps to the stacking grid, while labels
+can use a leader to reach clear space. Escape or a two-finger gesture cancels
+the drag. Custom entries in **Dimensions and notes** keep their existing
+placement controls. **Drawing settings** includes **Reset dimension layout**.
+Each completed move or reset is one project edit that Undo can restore.
+
+The optional frame-level `dimension_layout` object stores signed integer
+lane offsets by standard dimension ID. An absent or empty object uses the
+automatic layout; older readers apply their existing unknown-field rules.
+Studio drawing SVG and raster exports use the on-screen lanes. Scaled SVG
+and PDF sheets and the Studio drawing DXF apply the same step count to their
+paper/model lanes in 30 mm increments. Visibility and ground/frame reference
+settings continue to determine which readings are drawn. Presentation-only
+offsets do not drive the geometry or change the values.
+
+Run `scripts/studio_fullwindow_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL` to verify the viewport, disclosure, drag, exports,
+persistence, and accessibility.
+
+### Component exports
+
+**Export drawing** defaults to the complete view. On an assembly, **Selected
+components only** opens the part and group checkboxes. With a selection,
+**Download component BOM (CSV)** uses the saved inventory rows and quantities.
+An overlapping group and individual choice produce one row per component.
+SVG and raster exports use the visible geometry and keep the view framing.
+A selection with no geometry in the active view leaves the BOM action available
+when the inventory has matching rows. The design, history, and visibility
+settings stay intact.
+
+**Scaled sheet** shares the selection and gives it the existing paper and scale
+controls. Scoped DXF and scaled sheets use the resolved view and exclude frame
+readings and annotations. DXF remains 1:1 in millimetres. Close either dialog to
+return focus to its entry point.
+
+In Self-hosted **3D results**, **Individual STEP bodies** lists names from the
+verified SolidCraft build shown in the results. Export a listed body as a
+standalone STEP in assembly coordinates. Inside **CAD preview**, **Download
+preview mesh (OBJ)** becomes available after the viewer has loaded that build's
+mesh. The download uses those same bytes. A failed preview keeps Retry available.
+
+Run `scripts/studio_ux_smoke.cjs --component-exports-only` for Self-hosted and add
+`--online` for Online. The smoke covers keyboard input, CSV and drawing contents,
+scale, focusable controls with axe, and the phone portrait orientation prompt.

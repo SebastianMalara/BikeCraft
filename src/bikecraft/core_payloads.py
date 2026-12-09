@@ -22,6 +22,19 @@ class DocumentPayload(ContractModel):
     document: dict[str, Any]
 
 
+class DrivetrainLabAnalyze(ContractModel):
+    study: dict[str, Any] | None = None
+    document: dict[str, Any] | None = None
+
+
+class DrivetrainLabExport(DrivetrainLabAnalyze):
+    format: Literal["study", "json", "csv"] = "json"
+
+
+class DrivetrainLabSave(DocumentPayload):
+    study: dict[str, Any]
+
+
 class UseVariantOptions(ContractModel):
     target: Literal['gravel', 'touring']
     gravel_tires: StrictBool = False
@@ -114,6 +127,35 @@ class CatalogComponentApplyPayload(DocumentPayload):
     slot: StrictStr
     snapshot: dict[str, Any]
     gear_rows: list[dict[str, Any]] | None = None
+
+
+class DrivetrainPickerGear(ContractModel):
+    teeth: int = Field(strict=True, ge=0, le=2**32-1)
+    chainline_mm: float
+
+
+class DrivetrainPickerSelection(ContractModel):
+    chainrings: list[DrivetrainPickerGear]
+    cassette: list[DrivetrainPickerGear]
+    crankset_id: StrictStr | None = None
+    chain_id: StrictStr | None = None
+    cassette_id: StrictStr | None = None
+    front_derailleur_id: StrictStr | None = None
+    rear_derailleur_id: StrictStr | None = None
+    front_derailleur_mount: StrictStr | None = None
+    rear_derailleur_mount: StrictStr | None = None
+    front_clamp_diameter_mm: float | None = None
+
+
+class DrivetrainPickerCandidate(ContractModel):
+    id: StrictStr
+    gears: list[DrivetrainPickerGear] | None = None
+
+
+class DrivetrainPickerPayload(ContractModel):
+    selection: DrivetrainPickerSelection
+    slot: Literal['chain', 'crankset', 'cassette', 'front_derailleur', 'rear_derailleur']
+    candidates: list[DrivetrainPickerCandidate]
 
 
 class AssemblyOptionalEquipment(DocumentPayload):
@@ -297,7 +339,8 @@ class ProjectFitApply(ProjectFit):
     target: StrictStr
 
 
-PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.use_variant': ProjectUseVariant, 'project.presets': ContractModel,
+PAYLOAD_MODELS = {'drivetrain.lab.analyze': DrivetrainLabAnalyze, 'drivetrain.lab.export': DrivetrainLabExport,
+             'project.drivetrain_lab.save': DrivetrainLabSave, 'project.new': ProjectNew, 'project.use_variant': ProjectUseVariant, 'project.presets': ContractModel,
              'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
              'project.crank_sweep': CrankSweepPayload, 'project.special_frame.catalog': ContractModel, 'project.special_frame.apply': SpecialFramePayload, 'project.special_frame.resolve': DocumentPayload, 'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.longtail.apply': LongtailApplyPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
@@ -310,7 +353,7 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.use_variant': ProjectUseVa
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'component.catalog_apply': CatalogComponentApplyPayload,
+             'component.catalog_apply': CatalogComponentApplyPayload, 'drivetrain.picker': DrivetrainPickerPayload,
              'frame.solve': SpatialDocument, 'frame.interfaces': SpatialDocument, 'frame.connectivity': DocumentPayload, 'frame.connectivity_geometry': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': SpatialDocument, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD, 'import.bikegeocalc': ImportBikegeocalc}

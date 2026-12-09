@@ -1,3 +1,4 @@
+import {bindComponentScope} from "./component-export.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindMessage, fileName, number, plural, text} from "./i18n.js";
 import {imageTypes} from "./drawing-export.js";
@@ -18,7 +19,7 @@ function withoutLegacyDrop(svg) {
   return new XMLSerializer().serializeToString(parsed.documentElement);
 }
 
-export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError}) {
+export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError, componentSelection}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
   const status = $("#sheet-status");
@@ -53,6 +54,10 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   let pending = false;
   let sheet;
   let appliedDefaults;
+  const componentScope = bindComponentScope(dialog, componentSelection, () => {
+    syncStandards();
+    invalidate();
+  });
 
   function settings() {
     const scale = $("#sheet-scale").valueAsNumber;
@@ -84,7 +89,8 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
 
   function sync() {
     syncImage();
-    calculate.disabled = pending;
+    calculate.disabled = pending || componentScope.components()?.length === 0;
+    componentScope.setPending(pending);
     save.disabled = !sheet;
     savePdf.disabled = pending || !sheet;
     addCurrent.disabled = pending || !sheet || pages.length >= maxPages;
@@ -181,7 +187,9 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   // The chosen standard dimensions travel as annotations of a document copy (#139).
   function syncStandards() {
     const {codes, excluded} = current().standards;
-    standards.disabled = !codes.length;
+    const selected = componentScope.components() !== undefined;
+    standards.disabled = selected || !codes.length;
+    standards.closest("label").hidden = standardSummary.hidden = selected;
     const parts = [standards.checked && codes.length ? text("export.standardIncluded", {codes:codes.join(", ")})
       : text(codes.length ? "export.standardOff" : "export.standardNone")];
     if (standards.checked && excluded.length) parts.push(text("export.standardExcluded", {codes:excluded.join(", ")}));
@@ -193,7 +201,9 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     applyDefaults();
     const view = current().view;
     bindMessage($("#sheet-view-name"), "sheet.viewName", () => ({view:viewNames[view] ? text(viewNames[view]) : view}));
-    const chosen = current().standards;
+    const source = current();
+    componentScope.open(source);
+    const chosen = source.standards;
     standards.checked = chosen.active && chosen.codes.length > 0;
     syncStandards();
     invalidate();
@@ -217,16 +227,18 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (pending) return;
+    if (calculate.disabled) return;
     invalidate();
     const request = ticket;
     const options = settings();
     const source = current();
+    const components = componentScope.components();
+    const includeStandards = !components && standards.checked;
     const session = startWork();
     status.textContent = text("sheet.preparing");
     try {
-      const owned = standards.checked && source.standards.codes.includes("BBD");
-      const result = await render(standards.checked ? source.standards.document : source.document, source.view, options);
+      const owned = includeStandards && source.standards.codes.includes("BBD");
+      const result = await render(includeStandards ? source.standards.document : source.document, source.view, options, components);
       // As on screen, the standard BB drop replaces the drawing's own BB reading.
       if (owned) result.svg = withoutLegacyDrop(result.svg);
       if (!active(session) || request !== ticket) return;

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./direct-edit.css">
   <script src="/studio.js" type="module"></script>
 </head>
-<body>
+<body id="studio">
   <dialog id="studio-rotate-device" aria-labelledby="studio-rotate-title" aria-describedby="studio-rotate-help">
     <h1 id="studio-rotate-title" tabindex="-1" autofocus data-l10n="orientation.title">Ruota il dispositivo</h1>
     <p id="studio-rotate-help" data-l10n="orientation.help">Usa BikeCraft Studio in orizzontale.</p>
@@ -231,6 +231,11 @@
                 <select id="tube-section-station"></select>
                 <svg id="tube-section-diagram" role="img" aria-label="Sezione esterna e interna negli assi locali del tubo" data-l10n-aria-label="tube.sectionPlot"></svg>
                 <p id="tube-section-size"></p>
+                <h4 id="tube-long-title" data-l10n="tube.authored.longTitle">Sezione longitudinale</h4>
+                <svg id="tube-long-section" class="tube-long-section" role="img" aria-labelledby="tube-long-caption"></svg>
+                <p id="tube-long-caption" class="field-help"></p>
+                <p id="tube-join-report"></p>
+                <p id="tube-material-report" hidden></p>
                 <p id="tube-section-wall" hidden></p>
                 <p id="tube-section-stock"></p>
                 <p id="tube-wall-bound" hidden></p>
@@ -379,6 +384,7 @@
             </section>
             <section class="group drivetrain-panel" id="drivetrain-panel" tabindex="-1" aria-label="Componenti e rapporti della trasmissione" data-l10n-aria-label="drive.region">
               <button id="attach-drivetrain" class="primary" type="button" disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
+              <button id="open-drivetrain-lab" type="button" disabled data-l10n="drivetrainLab.title">Drivetrain lab</button>
               <p id="drive-attach-reason" hidden data-l10n="special.catalog.active"></p>
               <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
               <div id="drivetrain-configuration" class="actions" hidden>
@@ -722,69 +728,85 @@
           </p>
           <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
         </div>
-        <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
-          <label><input type="checkbox" id="plane-stays-per-side"> <span data-l10n="rear.perSide">Foderi diversi per lato</span></label>
-          <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
-          <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
-          <div id="chain-plane-readings"></div>
-        </section>
-        <div class="board-caption">
-          <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+        <div class="drawing-details">
+          <button id="drawing-details-toggle" type="button" aria-expanded="false" aria-controls="drawing-details-content"
+              aria-keyshortcuts="Alt+Shift+D">
+            <span data-l10n="drawing.details">Quote e risultati</span>
+            <span class="drawing-details-arrow" aria-hidden="true"></span>
+          </button>
+          <div id="drawing-details-content" role="region" aria-labelledby="drawing-details-toggle" tabindex="0" hidden>
+            <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
+              <label><input type="checkbox" id="plane-stays-per-side"> <span data-l10n="rear.perSide">Foderi diversi per lato</span></label>
+              <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
+              <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
+              <div id="chain-plane-readings"></div>
+            </section>
+            <div class="board-caption">
+              <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+            </div>
+            <dl class="metrics">
+              <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
+              <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
+              <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
+              <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
+              <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
+              <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
+            </dl>
+            <details id="ground-metrics" class="board-metrics-detail">
+              <summary data-l10n="metrics.ground">Quote a terra</summary>
+              <dl class="metrics">
+                <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
+                <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
+                <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
+                <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
+                <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
+              </dl>
+              <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
+              <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+            </details>
+            <details class="board-metrics-detail">
+              <summary data-l10n="drawing.standardDimensions">Quote standard</summary>
+              <p id="standard-geometry-reference" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</p>
+              <p data-l10n="drawing.standardDimensions.units">Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.</p>
+              <dl id="standard-geometry-metrics" class="metrics"></dl>
+            </details>
+            <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
+              <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>
+              <p id="build-revision"></p>
+              <p id="build-artifact-state"></p>
+              <p id="build-update-source" hidden></p>
+              <p id="build-update-summary" hidden></p>
+              <div class="actions">
+                <button id="open-cad-preview" type="button" hidden data-l10n="cadPreview.open">Esplora il modello 3D</button>
+                <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
+                <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
+                <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
+                <a id="build-manifest" class="button-link" hidden data-l10n="build.report.manifest">Manifest</a>
+                <a id="build-mass-report" class="button-link" hidden data-l10n="build.report.mass">Rapporto masse</a>
+                <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
+                <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
+              </div>
+              <details id="build-body-exports" class="advanced-controls" hidden>
+                <summary data-l10n="componentExport.bodies">Individual STEP bodies</summary>
+                <label for="build-body" data-l10n="componentExport.body">Built body</label>
+                <select id="build-body"></select>
+                <button id="build-body-download" type="button" data-l10n="componentExport.step">Download body STEP</button>
+                <p id="build-body-status" role="status"></p>
+              </details>
+              <details id="build-source-artifacts" class="advanced-controls" hidden>
+                <summary data-l10n="build.source.files">File della revisione di origine</summary>
+                <div class="actions">
+                  <a id="build-source-native" class="button-link" hidden data-l10n="build.source.native">SolidCraft di origine</a>
+                  <a id="build-source-step" class="button-link" hidden data-l10n="build.source.step">STEP di origine</a>
+                  <a id="build-source-manifest" class="button-link" hidden data-l10n="build.source.manifest">Manifest di origine</a>
+                </div>
+              </details>
+              <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
+            </section>
+          </div>
         </div>
-        <dl class="metrics">
-          <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
-          <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
-          <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
-          <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
-          <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
-          <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
-        </dl>
-        <details id="ground-metrics" class="board-metrics-detail">
-          <summary data-l10n="metrics.ground">Quote a terra</summary>
-          <dl class="metrics">
-            <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
-            <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
-            <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
-            <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
-            <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
-          </dl>
-          <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
-          <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
-        </details>
-        <details class="board-metrics-detail">
-          <summary data-l10n="drawing.standardDimensions">Quote standard</summary>
-          <p id="standard-geometry-reference" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</p>
-          <p data-l10n="drawing.standardDimensions.units">Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.</p>
-          <dl id="standard-geometry-metrics" class="metrics"></dl>
-        </details>
       </section>
     </div>
-    <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
-      <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>
-      <p id="build-revision"></p>
-      <p id="build-artifact-state"></p>
-      <p id="build-update-source" hidden></p>
-      <p id="build-update-summary" hidden></p>
-      <div class="actions">
-        <button id="open-cad-preview" type="button" hidden data-l10n="cadPreview.open">Esplora il modello 3D</button>
-        <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
-        <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
-        <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
-        <a id="build-manifest" class="button-link" hidden data-l10n="build.report.manifest">Manifest</a>
-        <a id="build-mass-report" class="button-link" hidden data-l10n="build.report.mass">Rapporto masse</a>
-        <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
-        <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
-      </div>
-      <details id="build-source-artifacts" class="advanced-controls" hidden>
-        <summary data-l10n="build.source.files">File della revisione di origine</summary>
-        <div class="actions">
-          <a id="build-source-native" class="button-link" hidden data-l10n="build.source.native">SolidCraft di origine</a>
-          <a id="build-source-step" class="button-link" hidden data-l10n="build.source.step">STEP di origine</a>
-          <a id="build-source-manifest" class="button-link" hidden data-l10n="build.source.manifest">Manifest di origine</a>
-        </div>
-      </details>
-      <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
-    </section>
   </main>
   <form id="step-through-layout" hidden>
     <fieldset>
@@ -1965,6 +1987,7 @@
         <button id="cad-preview-in" type="button" aria-label="Aumenta zoom" data-l10n-aria-label="drawing.zoomIn">+</button>
         <button id="cad-preview-reset" type="button" data-l10n="cadPreview.reset">Ripristina vista</button>
       </div>
+      <button id="cad-preview-download" type="button" hidden data-l10n="componentExport.obj">Download preview mesh (OBJ)</button>
       <button id="cad-preview-retry" type="button" hidden data-l10n="common.retry">Riprova</button>
       <button id="cad-preview-close" type="button" autofocus data-l10n="common.close">Chiudi</button>
     </div>
@@ -2014,6 +2037,14 @@
       <input id="new-name" name="name" type="text" value="Nuovo telaio" required autofocus>
       <label class="editor-label" for="new-preset" data-l10n="project.initialGeometry">Geometria iniziale</label>
       <select id="new-preset" name="preset" aria-describedby="preset-description"></select>
+      <div id="metal-starter-controls" hidden>
+        <label class="editor-label" for="metal-purpose" data-l10n="starter.purpose">Destinazione d’uso</label>
+        <select id="metal-purpose"></select>
+        <label class="editor-label" for="metal-archetype" data-l10n="starter.archetype">Tipo di telaio</label>
+        <select id="metal-archetype"></select>
+        <label class="editor-label" for="metal-size" data-l10n="starter.size">Taglia</label>
+        <select id="metal-size"></select>
+      </div>
       <p id="preset-description"></p>
       <p id="discard-notice" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
       <p id="new-project-error" role="alert" hidden></p>
@@ -2670,7 +2701,9 @@
         <legend data-l10n="drawing.settings.frontEnd">Avantreno</legend>
       </fieldset>
     </div>
+    <p id="dimension-layout-help" data-l10n="drawing.layout.help"></p>
     <form method="dialog" class="actions">
+      <button id="reset-dimension-layout" type="button" disabled data-l10n="drawing.layout.reset"></button>
       <button type="submit" data-l10n="common.close">Chiudi</button>
     </form>
   </dialog>
@@ -2678,6 +2711,15 @@
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
     <p id="drawing-export-help"><span data-l10n="export.help">Salva la vista attiva.</span> <span data-l10n="export.sheetLead">Per un foglio con scala e cartiglio della stessa vista, apri</span> <button id="export-open-sheet" class="inline-link" type="button" aria-haspopup="dialog" data-l10n="drawing.sheet">Tavola in scala</button></p>
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
+    <div data-component-export hidden>
+      <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+      <fieldset data-export-parts hidden>
+        <legend data-l10n="componentExport.choose">Components to export</legend>
+        <div class="drawing-part-groups"></div>
+        <p role="status"></p>
+        <button type="button" data-component-bom data-l10n="componentExport.bom">Download component BOM (CSV)</button>
+      </fieldset>
+    </div>
     <label class="choice export-choice" data-l10n="export.standardInclude"><input id="export-standard" type="checkbox" aria-describedby="export-standard-summary"> Includi le quote standard scelte</label>
     <p id="export-standard-summary"></p>
     <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
@@ -2759,6 +2801,14 @@
     <p id="sheet-view-name"></p>
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <form id="sheet-form">
+      <div data-component-export hidden>
+        <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+        <fieldset data-export-parts hidden>
+          <legend data-l10n="componentExport.choose">Components to export</legend>
+          <div class="drawing-part-groups"></div>
+          <p role="status"></p>
+        </fieldset>
+      </div>
       <div class="input-grid">
         <div>
           <label for="sheet-paper" data-l10n="common.format">Formato</label>
@@ -3414,16 +3464,24 @@
         <p id="tube-aero-note" hidden data-l10n="tube.aeroNote">Profilo generico a goccia. La corda dal naso alla coda deve superare il diametro posteriore di oltre 0,1 mm.</p>
         <p id="tube-first-section-note" hidden data-l10n="tube.firstNote">Dimensioni alla stazione iniziale del grezzo.</p>
         <div id="tube-first-section" class="input-grid tube-edit-grid"></div>
+        <label class="editor-label" for="tube-material" data-l10n="tube.authored.material">Materiale</label>
+        <select id="tube-material" aria-describedby="tube-material-help"></select>
+        <p id="tube-material-help" class="field-help" data-l10n="tube.authored.materialHelp">Proprietà semplice del tubo: dà una massa stimata con una densità indicativa. Nessun calcolo di laminato.</p>
         <details id="tube-stock-details" class="advanced-controls">
           <summary data-l10n="tube.stock">Grezzo, stazioni e taglio</summary>
-          <p data-l10n="tube.stockHelp">Misure sul grezzo prima del taglio. Le sezioni iniziale e finale corrispondono a 0 e alla lunghezza del grezzo.</p>
+          <label class="editor-label" for="tube-reference" data-l10n="tube.authored.reference">Riferimento delle stazioni</label>
+          <select id="tube-reference" aria-describedby="tube-reference-help">
+            <option value="nodes" data-l10n="tube.authored.referenceNodes">Lungo il tubo, dai nodi</option>
+            <option value="stock" data-l10n="tube.authored.referenceStock">Sul grezzo, prima del taglio</option>
+          </select>
+          <p id="tube-reference-help" class="field-help"></p>
           <div class="input-grid tube-edit-grid">
-            <label data-l10n="tube.stockLength">Lunghezza del grezzo (mm)<input id="tube-stock-length" type="number" min="0" max="5000" step="any" required></label>
-            <label data-l10n="tube.trim">Taglio dal lato di partenza (mm)<input id="tube-trim-start" type="number" min="0" max="5000" step="any" required></label>
+            <label data-l10n="tube.stockLength" data-stock-only>Lunghezza del grezzo (mm)<input id="tube-stock-length" type="number" min="0" max="5000" step="any" required></label>
+            <label data-l10n="tube.trim" data-stock-only>Taglio dal lato di partenza (mm)<input id="tube-trim-start" type="number" min="0" max="5000" step="any" required></label>
             <label data-l10n="tube.roll">Rotazione della sezione (°)<input id="tube-roll" type="number" min="-180" max="180" step="any" required></label>
             <label data-l10n="tube.source">Fonte delle quote<input id="tube-source" type="text" required></label>
           </div>
-          <label data-l10n="tube.reverse" class="tube-checkbox"><input id="tube-reverse" type="checkbox"> Inverti il grezzo</label>
+          <label data-l10n="tube.reverse" class="tube-checkbox" data-stock-only><input id="tube-reverse" type="checkbox"> Inverti il grezzo</label>
           <label data-l10n="tube.uniform" class="tube-checkbox"><input id="tube-uniform" type="checkbox"> Sezione e parete costanti</label>
           <div id="tube-variable-stations">
             <div id="tube-station-rows"></div>
@@ -3436,6 +3494,15 @@
           <div id="tube-bend-rows"></div>
           <button id="add-tube-bend" type="button" data-l10n="tube.addBend">Aggiungi piega</button>
         </details>
+        <section id="tube-join-preview" class="tube-join-preview" aria-labelledby="tube-join-title">
+          <h3 id="tube-join-title" data-l10n="tube.authored.joinTitle">Giunzione e sezione longitudinale</h3>
+          <p id="tube-join-summary" aria-live="polite"></p>
+          <ol id="tube-join-transitions"></ol>
+          <svg id="tube-preview-long" class="tube-long-section" role="img" aria-labelledby="tube-preview-long-caption" hidden></svg>
+          <p id="tube-preview-long-caption" class="field-help" hidden></p>
+          <p id="tube-preview-error" class="dialog-error" hidden></p>
+          <p id="tube-wall-help" class="field-help" data-l10n="tube.authored.wallHelp">La parete è lo spessore nominale: il contorno interno è quello esterno ridotto della parete su ogni lato (larghezza e altezza meno due pareti, raggio d'angolo meno una parete); nella goccia è il contorno esterno scalato attorno al centro del cerchio posteriore, quindi la parete cresce verso la punta. Su ovali e transizioni di forma lo spessore reale normale al contorno può essere minore: l'ispettore riporta il minimo campionato.</p>
+        </section>
         <p id="tube-editor-error" class="dialog-error" role="alert" hidden></p>
         <div class="actions">
           <button id="reset-tube-profile" type="button" hidden data-l10n="tube.resetStandard">Usa profilo standard</button>

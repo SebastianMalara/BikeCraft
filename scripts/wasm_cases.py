@@ -49,6 +49,35 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    picker_rings = [{'teeth': 40, 'chainline_mm': 47.5}, {'teeth': 24, 'chainline_mm': 42.5}]
+    for largest in (36, 37, 40):
+        picker_cogs = [
+            {'teeth': teeth, 'chainline_mm': 53.5 + 3.95 * index}
+            for index, teeth in enumerate((11, 13, 15, 17, 19, 21, 24, 28, 32, largest))
+        ]
+        add(f'drivetrain-picker-{largest}', 'drivetrain.picker', {
+            'slot': 'rear_derailleur',
+            'selection': {'chainrings': picker_rings, 'cassette': picker_cogs},
+            'candidates': [{'id': 'shimano-rd-rx400'}, {'id': 'shimano-rd-m5130-gs'}],
+        })
+    lab_input = {'hub':'s7001_belt', 'shifter':'equal', 'drum':'4',
+                 'overrides': {'fixing_mm':184, 'target_mm':[None] * 5 + [27.5] + [None] * 5}}
+    lab_assembly = json.loads((ROOT / 'examples/gravel-drivetrain.json').read_text())
+    add('drive-lab-reference', 'drivetrain.lab.analyze', {})
+    add('drive-lab-belt-scenario', 'drivetrain.lab.analyze', {'study':lab_input})
+    lab_target = [52.9,47.8,42.6,37.8,32.5,27.7,21.1,15.8,11.1,5.9,0]
+    lab_detents = {'shifter':'equal', 'drum':'5', 'overrides':{
+        'detent_deg':[(value + 0.5) * 180 / (12 * math.pi) for value in lab_target],
+        'engagement_min_mm':[value - 0.15 for value in lab_target],
+        'engagement_max_mm':[value + 0.15 for value in lab_target],
+        'uncertainty_mm':0.1, 'offset_mm':-0.5}}
+    add('drive-lab-detent-fit', 'drivetrain.lab.analyze', {'study':lab_detents})
+    add('drive-lab-detent-csv', 'drivetrain.lab.export', {'study':lab_detents,'format':'csv'})
+    add('drive-lab-travel-only', 'drivetrain.lab.analyze', {'study':{'shifter':'equal','drum':'5'}})
+    add('drive-lab-csv', 'drivetrain.lab.export', {'study':lab_input,'format':'csv'})
+    add('drive-lab-save', 'project.drivetrain_lab.save', {'document':lab_assembly,'study':lab_input})
+    add('drive-lab-old-assembly', 'document.normalize', {'document':lab_assembly})
+    add('drive-lab-invalid-target', 'drivetrain.lab.analyze', {'study':{'overrides':{'target_mm':[0]*11}}})
     bikegeocalc = ROOT / 'tests/fixtures/bikegeocalc'
     for bike in ('road', 'gravel', 'touring'):
         for kind, extension in [('file', 'json'), ('link', 'url')]:
@@ -305,6 +334,10 @@ def main():
                                                 'template_format':'pdf', 'paper':'a4'})
     normalized_legacy = execute({'contract_version':1, 'operation':'document.normalize',
                                  'payload':{'document':legacy_road}})['result']['document']
+    layout_document = {**normalized_legacy, 'dimension_layout': {'reach': -3, 'wheelbase': 2}}
+    add('dimension-layout-normalize', 'document.normalize', {'document':layout_document})
+    add('dimension-layout-bad-step', 'document.normalize',
+        {'document':{**layout_document, 'dimension_layout':{'reach': 1.5}}})
     add('legacy-normalized-solve', 'frame.solve', {'document':normalized_legacy})
     add('legacy-normalized-edit', 'project.geometry', {'document':normalized_legacy, 'changes':{'reach':390}})
     add('legacy-normalized-miter-pdf', 'frame.miter', {'document':normalized_legacy, 'joint':'top_head',
@@ -342,6 +375,16 @@ def main():
         add(f'minivelo-{wheel}-mounted-pedal-overlap', 'project.crank_sweep', {'document':mounted, 'min_clearance_mm':0})
         add(f'minivelo-{wheel}-reject-sweep-floor', 'project.crank_sweep', {'document':mini, 'min_clearance_mm':True})
     add('presets', 'project.presets', {})
+    metal_catalog = json.loads((ROOT / 'src/bikecraft/data/metal_starters.json').read_text())
+    for family in metal_catalog['families']:
+        for size in family['sizes']:
+            preset = size['id']
+            creation = {'preset': preset}
+            document = native_execute({'contract_version': 1, 'operation': 'project.new',
+                                       'payload': creation})['result']['document']
+            add(preset, 'project.new', creation)
+            add(preset + '-solve', 'frame.solve', {'document': document})
+            add(preset + '-reopen', 'document.normalize', {'document': document})
     add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
         'reach':{'basis':'measured','reference':'Bench fixture'},
         'stack':{'basis':'catalog','reference':'Catalog fixture','note':'Illustrative only'}}})
@@ -1772,6 +1815,30 @@ def main():
                                 bends=[{'fraction':0.5, 'offset_mm':50, 'radius_mm':27.7}])
     add('tubing-exact-rounded-radius', 'project.geometry',
         {'document':road, 'changes':{'tube_overrides':{'seat_tube':rounded_bend}}})
+    # Authored sections at the tube's nodes (#181): every preset with an extra
+    # station, a shape change through a bend, material, and the refusals.
+    def node(at, kind, width, height, wall, corner=0):
+        return {'at':at, 'kind':kind, 'width_mm':width, 'height_mm':height, 'wall_mm':wall, 'corner_radius_mm':corner}
+    authored = {
+        'top_tube': {'source':'study', 'roll_deg':10, 'material':'titanium', 'centreline_stations':[
+            node(0, 'round', 31.8, 31.8, .9), node(.25, 'rectangular', 32, 32, .8, 5),
+            node(.5, 'oval', 36, 28, .7), node(.8, 'aero', 30, 44, .9), node(1, 'aero', 30, 44, 1)]},
+        'down_tube': {'source':'study', 'material':'aluminium', 'centreline_stations':[
+            node(0, 'round', 38, 38, 1.2), node(.5, 'oval', 40, 34, 1), node(1, 'aero', 32, 50, 1)],
+            'bends':[{'fraction':.5, 'offset_mm':14, 'radius_mm':300}]},
+    }
+    authored_document = copy.deepcopy(road)
+    authored_document['geometry']['tube_overrides'] = authored
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('authored-sections-' + op, op, {'document':authored_document})
+    add('authored-sections-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':authored}})
+    for label, stations in [
+            ('bore', [node(0, 'round', 32, 32, 1), node(.5, 'aero', 32, 48, 16), node(1, 'round', 32, 32, 1)]),
+            ('abrupt', [node(0, 'round', 32, 32, 1), node(.49, 'rectangular', 40, 40, 1, 4),
+                        node(.5, 'oval', 50, 30, 1), node(1, 'round', 32, 32, 1)]),
+            ('nodes', [node(0, 'round', 32, 32, 1), node(.4, 'round', 32, 32, 1), node(1, 'round', 32, 32, 1)])]:
+        add('authored-sections-refused-' + label, 'project.geometry', {'document':road, 'changes':{
+            'tube_overrides':{'top_tube':{'source':'study', 'centreline_stations':stations}}}})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     for label, code in [('reynolds', 'BX2110L'), ('dedacciai', 'MTO349T103'),
                         ('nominal-plain', 'nominal/28.6x0.9x650'),
@@ -2272,6 +2339,8 @@ def main():
     review_document['cargo'] = {'frame_bag':{'offset_z_mm':-24}}
     previews.append({'label':'project-review-side','document':review_document,'view':'side',
                      'reference':native_preview(review_document,'side'), 'reference_engine':'rust-native'})
+    previews.append({'label':'dimension-layout-side','document':layout_document,'view':'side',
+                     'reference':native_preview(layout_document,'side'), 'reference_engine':'rust-native'})
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'reference':native_preview(annotated,'side'), 'reference_engine':'rust-native'})
     painted = by_label['appearance-assembly']['result']['document']
@@ -2302,6 +2371,13 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
+    for label, selection in [('component-sheet-stem', ['stem']),
+                             ('component-sheet-groups', ['group:wheels', 'group:front']),
+                             ('component-sheet-empty-selection', [])]:
+        payload = {'document':assembly, 'view':'side', 'settings':{'scale':12,'units':'in'}, 'components':selection}
+        native = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
+        assert native['ok'] == bool(selection), native
+        sheets.append({'label':label,'payload':payload,'native':native})
     payload = {'document':painted, 'view':'top', 'centerlines':True}
     with_axes = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
     assert with_axes['ok'] and 'data-tube-centerline' in with_axes['result']['svg']
@@ -2321,7 +2397,7 @@ def main():
         for caption in captions:
             assert caption in sheet['result']['svg'], caption
         assert sheet['result']['sheet'] == {**english_sheet['result']['sheet'], 'language':language}
-    pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
+    pdf_cases = [case for case in sheets if case['label'] not in {'fixed-scale-overflow', 'component-sheet-empty-selection'}]
     pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
     assert pdf_result['ok'], pdf_result

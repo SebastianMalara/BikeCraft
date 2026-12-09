@@ -74,7 +74,7 @@ compaiono nemmeno durante il caricamento.
 Importazioni e documenti di studio sono port nel browser del codice Python.
 `scripts/online_host_parity.cjs` avvia il servizio self-hosted e il bundle,
 esegue 141 confronti tra i due host: bootstrap, wizard,
-nuovo/anteprima/avantreno, CSV tabellare e verticale, BCAD, documenti tandem,
+nuovo/anteprima/avantreno, CSV tabellare e verticale, file `.bcad`, documenti tandem,
 long john, motore/batteria e beam, rifiuti compresi. I numeri sono confrontati entro
 una parte su 10⁹ (motore nativo e WebAssembly differiscono negli ultimi bit di
 alcune funzioni); disegni, documenti, riferimenti delle evidenze e messaggi
@@ -137,7 +137,7 @@ delle richieste, e usa l'interfaccia reale in Chromium:
 - crea una bici con il wizard, salva e riapre il JSON, archivia una revisione,
   riusa il profilo del ciclista;
 - esporta il disegno in SVG e DXF;
-- importa un BCAD e lo applica; rivede un CSV con il suo preset;
+- importa un file `.bcad` e lo applica; rivede un CSV con il suo preset;
 - modifica una quota, salva, la cambia ancora e riapre il file salvato;
 - calcola lo studio tandem, ne salva il documento, lo riapre e ne rifiuta uno
   non valido; apre e verifica un documento beam;

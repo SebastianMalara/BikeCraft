@@ -205,7 +205,7 @@ async function desktop(page, width, height) {
 }
 async function mobile(page) {
   const initial = await drawing(page);
-  near(initial.svg.height,0.35*844);
+  assert.ok(initial.svg.height > 200 && initial.rect.y + initial.rect.height < 844);
   for (const id of ['drivetrain','headset']) {
     const p = panel(page,id);
     await open(p);

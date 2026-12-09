@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 #[path = "drive_sizing.rs"]
 mod drive_sizing;
 #[path = "drivetrain_catalog.rs"]
-mod drivetrain_catalog;
+pub(crate) mod drivetrain_catalog;
 #[path = "front_derailleur.rs"]
 mod front_derailleur;
 #[path = "pedal_fit.rs"]
@@ -81,6 +81,8 @@ struct CatalogSelection {
     internal_drive: Option<InternalDrive>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cassette_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chain_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     front_derailleur_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -456,7 +458,8 @@ pub(crate) fn open_loop_length(distance: f64, r1: f64, r2: f64) -> f64 {
         + 2. * diff * (diff / distance).asin()
 }
 
-pub(crate) struct DriveFitContext {
+pub(crate) struct DriveFitContext<'a> {
+    pub(crate) component_presets: &'a std::collections::BTreeMap<String, Value>,
     pub(crate) rear_hub_old_mm: Option<f64>,
     pub(crate) rear_axle_diameter_mm: Option<f64>,
     pub(crate) rear_brake_kind: Option<&'static str>,
@@ -494,7 +497,7 @@ fn evaluate_hub_fit(
     record: &Value,
     cassette_record: Option<&Value>,
     frame_fit: Option<&drivetrain_catalog::FrameFit>,
-    ctx: Option<&DriveFitContext>,
+    ctx: Option<&DriveFitContext<'_>>,
 ) -> serde_json::Map<String, Value> {
     let mut checks = serde_json::Map::new();
     let fit = &record["drivetrain"]["fit"];
@@ -979,7 +982,7 @@ pub(crate) fn resolve(
     geometry: &Value,
     frame: &FrameSpec,
     resources: &Resources,
-    fit_ctx: Option<&DriveFitContext>,
+    fit_ctx: Option<&DriveFitContext<'_>>,
 ) -> CoreResult<Value> {
     s.validate()?;
     let rear = vector(&geometry["points"]["rear_axle"])?;
@@ -1174,28 +1177,23 @@ pub(crate) fn resolve(
         let fit = &record["drivetrain"]["fit"];
         fit["driver_interface"].is_string() || fit["bb_mount_modes"].is_array()
     });
+    let gear_preset = |kind: &str| {
+        let id = fit_ctx?.component_presets.get(kind)?["id"].as_str()?;
+        resources.drivetrain_component(id, kind).ok()
+    };
+    let surroundings = drivetrain_catalog::SurroundingDrive::from_gears(
+        s.chainrings
+            .iter()
+            .map(|item| (item.teeth, item.chainline_mm)),
+        s.cassette.iter().map(|item| item.teeth),
+    )?;
+    if internal_record.is_none() {
+        if let Some(record) = gear_preset("crankset") {
+            result["catalog"]["crankset"] =
+                drivetrain_catalog::crankset_fit(record, surroundings.cog_count);
+        }
+    }
     if let Some(catalog) = &s.catalog {
-        let limits = |sprockets: &[Sprocket]| {
-            let teeth = sprockets.iter().map(|s| s.teeth);
-            (teeth.clone().min().unwrap(), teeth.max().unwrap())
-        };
-        let (smallest_ring, largest_ring) = limits(&s.chainrings);
-        let (smallest_cog, largest_cog) = limits(&s.cassette);
-        let mut lines: Vec<_> = s.chainrings.iter().map(|item| item.chainline_mm).collect();
-        lines.sort_by(f64::total_cmp);
-        let front_chainline_mm = match lines.as_slice() {
-            [inner, outer] => (inner + outer) / 2.,
-            _ => lines[lines.len() / 2],
-        };
-        let surroundings = drivetrain_catalog::SurroundingDrive {
-            ring_count: s.chainrings.len(),
-            cog_count: s.cassette.len(),
-            smallest_ring,
-            largest_ring,
-            smallest_cog,
-            largest_cog,
-            front_chainline_mm,
-        };
         if let Some(record) = internal_record.filter(|_| !uses_drive_system_fit) {
             result["catalog"]["internal_drive"] = drivetrain_catalog::internal_drive(
                 record,
@@ -1204,6 +1202,31 @@ pub(crate) fn resolve(
                 cog.chainline_mm,
                 surroundings,
                 !ratios.is_empty(),
+            );
+        }
+        if let Some(id) = catalog.chain_id.as_deref() {
+            let chain = resources.drivetrain_component(id, "chain")?;
+            let component = |id: Option<&str>, kind| {
+                id.and_then(|id| resources.drivetrain_component(id, kind).ok())
+            };
+            result["catalog"]["chain"] = drivetrain_catalog::chain_fit(
+                chain,
+                surroundings.cog_count,
+                [
+                    (
+                        "cassette_chain",
+                        cassette_record.or_else(|| gear_preset("cassette")),
+                    ),
+                    ("crankset_chain", gear_preset("crankset")),
+                    (
+                        "front_derailleur_chain",
+                        component(catalog.front_derailleur_id.as_deref(), "front_derailleur"),
+                    ),
+                    (
+                        "rear_derailleur_chain",
+                        component(catalog.rear_derailleur_id.as_deref(), "rear_derailleur"),
+                    ),
+                ],
             );
         }
         for (kind, id, mount, diameter) in [
@@ -1228,6 +1251,7 @@ pub(crate) fn resolve(
                     diameter,
                     surroundings,
                     kind == "front_derailleur",
+                    cassette_record.or_else(|| gear_preset("cassette")),
                 );
             }
         }

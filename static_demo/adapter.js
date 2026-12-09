@@ -148,8 +148,8 @@
     });
   }
 
-  function failure(status, message, code, reason) {
-    return jsonResponse(status, { error: message, ...(code ? { code } : {}), ...(reason ? { reason } : {}) });
+  function failure(status, message, code, reason, errors) {
+    return jsonResponse(status, { error: message, ...(code ? { code } : {}), ...(reason ? { reason } : {}), ...(errors ? {errors} : {}) });
   }
 
   // A failed dynamic import can stay cached under its URL. The next attempt
@@ -277,7 +277,9 @@
     }
     if (envelope.contract_version !== CONTRACT_VERSION || envelope.ok !== true) {
       const message = (envelope.errors || []).map((item) => item?.message).filter(Boolean).join("\n");
-      throw new DemoError(422, message || diagnostic("engineRejected"), "static_core");
+      const error = new DemoError(422, message || diagnostic("engineRejected"), "static_core");
+      if (operation.includes("drivetrain_lab") || operation.startsWith("drivetrain.lab.")) error.errors = envelope.errors;
+      throw error;
     }
     return envelope.result;
   }
@@ -999,6 +1001,12 @@
     "/api/public-archive/unpublish": "shareUnavailable",
   };
 
+  const labOperations = new Map([
+      ["/api/drivetrain-lab/analyze", "drivetrain.lab.analyze"],
+      ["/api/drivetrain-lab/export", "drivetrain.lab.export"],
+      ["/api/drivetrain-lab/save", "project.drivetrain_lab.save"],
+    ]);
+
   async function handleApi(path, method, headers, input, init) {
     const bootstrap = await config();
     if (path === "/api/project") {
@@ -1014,6 +1022,8 @@
     }
     if (method !== "POST") return failure(404, diagnostic("notFound"), "not_found");
     const payload = await requestBody(input, init);
+    const labOperation = labOperations.get(path);
+    if (labOperation) return jsonResponse(200, await execute(labOperation, payload));
     if (path === "/api/project-wizard") return jsonResponse(200, await projectWizard(payload));
     if (path === "/api/archive/save") return jsonResponse(200, await archiveSave(payload));
     if (path === "/api/archive/list") return jsonResponse(200, archiveList(payload));
@@ -1073,7 +1083,7 @@
       return await handleApi(path, (init.method || "GET").toUpperCase(), init.headers, input, init);
     } catch (error) {
       // DemoError and the errors of the host modules carry an HTTP-like status.
-      if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code, error.reason);
+      if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code, error.reason, error.errors);
       return failure(500, diagnostic("error"), "static_error");
     }
   };
@@ -1138,7 +1148,7 @@
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     translate();
     banner.append(close, title, detail, document.createElement("br"), privacy);
-    document.querySelector(".board-caption").after(banner);
+    document.querySelector("#studio > main").before(banner);
   }
 
   if (document.readyState === "loading") {

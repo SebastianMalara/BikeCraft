@@ -100,6 +100,8 @@ async function keyboardRetry(page) {
 function drawing(page) {
   return page.locator('#drawing svg').evaluate((svg) => {
     const geometry = svg.cloneNode(true);
+    geometry.querySelectorAll('[data-standard-dimension-layer]').forEach(layer => layer.remove());
+    geometry.querySelector('[data-headset-target]')?.removeAttribute('transform');
     for (const handle of geometry.querySelectorAll('[data-drag]')) handle.removeAttribute('aria-disabled');
     return geometry.outerHTML;
   });

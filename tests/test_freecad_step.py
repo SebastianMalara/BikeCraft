@@ -59,7 +59,8 @@ def test_step_output_is_atomic_and_requires_verified_worker(tmp_path, monkeypatc
             'bodies': {'tube': {}},
         }
 
-    def unverified(_worker, args):
+    def unverified(_worker, args, *, timeout_seconds):
+        assert timeout_seconds == freecad_export._EXPORT_WORKER_TIMEOUT_SECONDS
         Path(args[2]).write_bytes(b'unverified step')
         return SimpleNamespace(
             stdout=json.dumps(

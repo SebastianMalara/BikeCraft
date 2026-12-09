@@ -354,10 +354,11 @@ def test_assembly_front_end_promotes_frame_without_losing_geometry():
 
 def test_project_presets_are_explicit_and_discoverable():
     presets = run('project.presets', {})['presets']
-    assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb','minivelo_406','minivelo_451'}
+    assert {p['id'] for p in presets if 'archetype' not in p} == {'blank','road','gravel','rigid_mtb','minivelo_406','minivelo_451'}
     assert all(p['label'] and p['description'] for p in presets)
     for entry in presets:
-        assert run('project.new', {'preset':entry['id']})['document']['geometry']['source_id'] == 'user-project'
+        source_id = entry['id'] if 'archetype' in entry else 'user-project'
+        assert run('project.new', {'preset':entry['id']})['document']['geometry']['source_id'] == source_id
 
 
 def test_document_compare_tracks_geometry_evidence_and_constraints_separately():

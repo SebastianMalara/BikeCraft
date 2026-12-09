@@ -241,7 +241,8 @@ async function verifyHeaderLayout(browser, url, directory) {
   const moreLabels = {it:'Altro', en:'More', de:'Mehr', es:'Más', fr:'Plus', pt:'Mais'};
   for (const [locale, moreLabel] of Object.entries(moreLabels)) {
     for (const [width,height] of [[1366,768],[844,390],[390,844]]) {
-      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width === 844, deviceScaleFactor:width === 390 ? 5 : 2});
+      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width < 900,
+        isMobile:width === 390, deviceScaleFactor:width === 390 ? 5 : 2});
       page.on('dialog', dialog => dialog.accept());
       const shot = state => page.screenshot({path:path.join(directory,`header-${locale}-${width}-${state}.png`)});
       async function checkFlyout(tool) {
@@ -265,15 +266,18 @@ async function verifyHeaderLayout(browser, url, directory) {
           const notice = document.querySelector('#static-demo-banner')?.getBoundingClientRect();
           return {
             visible: Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0),
+            noticeHeight: notice?.height ?? 0,
             clear: svg.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
               (Math.max(0, bounds.top) + Math.min(bounds.bottom, innerHeight)) / 2)),
             hintClear: hint.height > 0 && hint.bottom <= bounds.top + 1,
-            noticeClear: !notice || notice.top >= bounds.bottom - 1,
+            noticeClear: !notice || notice.bottom <= bounds.top + 1 || notice.top >= bounds.bottom - 1,
             cards: document.querySelectorAll('.inspector-section[open]').length,
           };
         });
         assert.equal(result.cards, 0);
-        assert.ok(result.visible >= height * (width === 1366 ? 0.6 : 1/3)
+        const minimum = height * (width === 1366 ? 0.6 : 1/3);
+        if (width === 844) assert.ok(result.noticeHeight <= 42, JSON.stringify(result));
+        assert.ok(result.visible + result.noticeHeight >= minimum - 2
           && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
         await shot(state);
         console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);
@@ -292,16 +296,30 @@ async function verifyHeaderLayout(browser, url, directory) {
             exportHit:control.contains(document.elementFromPoint(rect.left + rect.width/2,rect.top + rect.height/2)),
             overflow:document.documentElement.scrollWidth-innerWidth};
         });
-        if (width === 390) assert.ok(geometry.gap >= 7, JSON.stringify({locale,width,state,...geometry}));
-        else assert.ok(Math.abs(geometry.center - height/2) < 1, JSON.stringify({locale,width,state,...geometry}));
+        assert.ok(Math.abs(geometry.center - height/2) < 1, JSON.stringify({locale,width,state,...geometry}));
         assert.ok(geometry.overflow <= 1);
         if (width === 1366) assert.ok(geometry.row, JSON.stringify({locale,width,state,...geometry}));
         await shot(state);
       }
       try {
         await page.goto(url);
+        if (width < height) {
+          const rotate = page.locator('#studio-rotate-device');
+          await rotate.waitFor({state:'visible'});
+          await shot('rotate');
+          await page.setViewportSize({width:844,height:390});
+          await rotate.waitFor({state:'hidden'});
+          await shot('rotated');
+          console.log(`Portrait rotation passed at ${width} × ${height} (${locale})`);
+          continue;
+        }
         await page.locator('#save:enabled').waitFor();
         await checkDrawing('first-visit');
+        const notice = page.locator('#static-demo-banner button');
+        if (await notice.isVisible()) {
+          await notice.press('Enter');
+          await checkDrawing('first-visit-dismissed');
+        }
         await page.locator('#panel-drivetrain > summary').press('Enter');
         await check('clean');
         await addDefaultDrivetrain(page);

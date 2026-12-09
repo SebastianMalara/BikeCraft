@@ -13,6 +13,7 @@ import subprocess
 import pytest
 import test_core_contract as witnesses
 from test_core_contract import *  # noqa: F403 — same independent witnesses, new engine
+from bikecraft.native_runtime import binary_path
 from bikecraft.reference_engine import execute as python_execute
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def native():
     if os.environ.get('BIKECRAFT_RUST_INTEGRATION') != '1':
         pytest.skip('Set BIKECRAFT_RUST_INTEGRATION=1 after building the Rust host')
-    binary = ROOT / 'target/release/bikecraft-core-cli'
+    binary = binary_path()
     assert binary.is_file(), 'cargo build --release --locked is required'
     process = subprocess.Popen([str(binary), '--catalog', str(ROOT/'src/bikecraft/data/catalog.json')],
                                text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -187,7 +188,7 @@ def test_error_class_and_location_parity(native,operation,payload):
 
 def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
     import sys
-    binary = ROOT/'target/release/bikecraft-core-cli'
+    binary = binary_path()
     capabilities = json.loads(subprocess.check_output([str(binary),'--capabilities'],text=True))
     matrix = json.loads((ROOT/'docs/specs/core-operations-v1.json').read_text())
     domain = {row['id'] for row in matrix['operations'] if row['boundary'] != 'host-compatibility'}
@@ -207,7 +208,7 @@ def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
 
 def test_native_stream_recovers_after_invalid_utf8_and_json():
     valid = json.dumps(witnesses.request('project.presets',{},request_id='still-alive')).encode()
-    completed = subprocess.run([str(ROOT/'target/release/bikecraft-core-cli'),'--catalog',str(ROOT/'src/bikecraft/data/catalog.json')],
+    completed = subprocess.run([str(binary_path()),'--catalog',str(ROOT/'src/bikecraft/data/catalog.json')],
                                input=b'\xff\n{not-json}\n'+valid+b'\n',capture_output=True,check=True)
     responses = [json.loads(line) for line in completed.stdout.splitlines()]
     assert len(responses) == 3

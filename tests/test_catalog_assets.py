@@ -95,12 +95,13 @@ def test_bfs_yoke_records_fit_limits_and_bend_tolerance():
 
 def test_quality_evidence_and_field_sources():
     data = load_catalog()
-    item = data['components'][0]
+    item = next(row for row in data['components'] if row['id'] == 'nordest-albarda3-m')
     item['geometry_quality'] = 'dimensioned'
     with pytest.raises(ValueError): Catalog.model_validate(data)
     item['field_sources'] = {f'dimensions_mm.{key}': [item['source_ids'][0]] for key in item['dimensions_mm']}
     item['field_sources'].update({f'angles_deg.{key}': [item['source_ids'][0]] for key in item['angles_deg']})
-    assert Catalog.model_validate(data).components[0].geometry_quality == 'dimensioned'
+    parsed = next(row for row in Catalog.model_validate(data).components if row.id == item['id'])
+    assert parsed.geometry_quality == 'dimensioned'
     item['field_sources'][next(iter(item['field_sources']))] = ['unknown-source']
     with pytest.raises(ValueError): Catalog.model_validate(data)
 
@@ -261,11 +262,12 @@ def test_step_lexing_ignores_comments_inside_strings_and_rejects_invalid_units()
 def test_quality_filter_is_explicit_and_legacy_is_not_promoted(monkeypatch):
     import bikecraft.catalog as catalog
     data = load_catalog()
-    data['components'][0]['geometry_quality'] = 'metadata'
+    legacy = next(row for row in data['components'] if row['id'] == 'nordest-albarda3-m')
+    legacy['geometry_quality'] = 'metadata'
     monkeypatch.setattr(catalog, 'load_catalog', lambda: data)
     metadata = catalog.search(geometry_quality='metadata')
     assert {item['id'] for item in metadata if 'drivetrain' not in item} == {
-        data['components'][0]['id'], 'tektro-rl726', 'ritchey-comp-beacon-460',
+        legacy['id'], 'tektro-rl726', 'ritchey-comp-beacon-460',
         'sram-apex-hydraulic-caliper', 'sram-xg-1251', 'shimano-br-rx820', 'shimano-cs-hg710-12'}
     assert {item['id'] for item in metadata if 'drivetrain' in item} == {
         item['id'] for item in data['components']
@@ -275,13 +277,13 @@ def test_quality_filter_is_explicit_and_legacy_is_not_promoted(monkeypatch):
 
 def test_exact_asset_metadata_requires_source_and_never_asserts_file_verified():
     data = load_catalog()
-    component = data['components'][0]
+    component = next(row for row in data['components'] if row['id'] == 'nordest-albarda3-m')
     component['geometry_quality'] = 'exact_asset'
     with pytest.raises(ValueError): Catalog.model_validate(data)
     asset = metadata()
     asset['rights_source_id'] = component['source_ids'][0]
     component['asset'] = asset
-    parsed = Catalog.model_validate(data).components[0]
+    parsed = next(row for row in Catalog.model_validate(data).components if row.id == component['id'])
     assert parsed.geometry_quality == 'exact_asset'
     assert 'verified' not in parsed.asset.model_dump()
     component['asset']['rights_source_id'] = 'not-in-sources'

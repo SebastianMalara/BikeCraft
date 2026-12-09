@@ -5,7 +5,9 @@ with explicit outer and inner outlines in its own (u, v) coordinates, and the
 pieces to build between them:
 
 * ``ruled``: a ruled loft along a straight stretch, exact for the linearly
-  interpolated round, oval and rectangular sections the core resolves;
+  interpolated round, oval and rectangular sections the core resolves; a
+  ``linear`` piece (a shape change between stations, #181) is lofted between
+  its end planes only, since its intermediate planes lie on that surface;
 * ``revolve``: a constant section revolved about a circular bend, exact;
 * ``smooth``: a smooth loft through the sampled planes of a bend whose
   section changes along it, a sampled approximation.
@@ -65,6 +67,11 @@ def outline(section, inner=False):
     if kind == 'outline':
         points = section['inner' if inner else 'outer']
         return [{'kind': 'spline', 'points': points}]
+    if kind == 'blend':
+        # A shape change between stations (#181): the core's radial polygon,
+        # the same point count on every plane so a ruled loft pairs them.
+        points = section['inner' if inner else 'outer']
+        return [{'kind': 'line', 'start': list(a), 'end': list(b)} for a, b in zip(points, points[1:] + points[:1])]
     raise ValueError(f'Unsupported section kind {kind!r}')
 
 
@@ -127,6 +134,10 @@ def pieces(tube):
         pressed = any(plane['section']['kind'] == 'outline' for plane in sections[first:last + 1])
         if segment['kind'] == 'line' and (constant or not pressed):
             piece['mode'] = 'ruled'
+            # A shape change (#181) is linear point by point between two
+            # stations, so the end planes alone describe the ruled surface.
+            if all(plane['section']['kind'] == 'blend' for plane in sections[first:last + 1]):
+                piece['linear'] = True
         elif segment['kind'] == 'arc' and constant:
             piece.update(mode='revolve', center_mm=segment['center_mm'], normal=segment['normal'],
                          angle_rad=(sections[last]['s_mm'] - sections[first]['s_mm']) / segment['radius_mm'])
@@ -161,7 +172,7 @@ def sampled_volume(body):
     A ruled piece interpolates corresponding outline points linearly, so its
     polygon area is quadratic along the piece and Simpson's rule with the
     point-wise mean outline is exact up to the polygon sampling, also when the
-    larger axis of an oval changes sides. Smooth pieces use the trapezoid rule
+    larger axis of an oval changes sides or the centroid drifts sideways. Smooth pieces use the trapezoid rule
     between their dense planes; revolve pieces use Pappus.
     """
     planes = body['sections']
@@ -185,7 +196,10 @@ def sampled_volume(body):
             if piece['mode'] == 'ruled' and all(len(x) == len(y) for x, y in zip(first, last)):
                 mean = [[[(p + q) / 2 for p, q in zip(a, b)] for a, b in zip(x, y)] for x, y in zip(first, last)]
                 middle = _annulus(*mean)[0]
-                total += (a0 + 4 * middle + a1) / 6 * math.dist(c0, c1)
+                # Ruled pieces lie on straights between parallel planes: their
+                # length is the axial distance, also when the centroid drifts.
+                length = math.dist(chain[index]['origin_mm'], chain[index + 1]['origin_mm'])
+                total += (a0 + 4 * middle + a1) / 6 * length
             else:
                 total += (a0 + a1) / 2 * math.dist(c0, c1)
     return total

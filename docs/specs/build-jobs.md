@@ -50,3 +50,21 @@ Lo stato completo e i download vengono riverificati contro gli hash e i risultat
 [Test del ciclo di vita](../../tests/test_build_jobs.py) coprono avvio dalla CLI, idempotenza, conflitti, cancellazione e timeout con chiusura del processo, retry, rilevamento di worker interrotto e recupero dell'inizializzazione. Il test opt-in con SolidCraft avvia **due job contemporanei**, verifica l'isolamento e la riapertura di entrambi i formati e rileva artefatti o manifest alterati. Il [test HTTP](../../tests/test_studio.py) copre token, idempotenza e cancellazione. Le verifiche CAD richiedono `BIKECRAFT_INTEGRATION=1` e il backend installato.
 
 Senza sorgente ogni tentativo genera un nuovo documento CAD. Con `source_job_id` modifica una copia privata del documento nativo verificato: la mappa e il rapporto distinguono identità conservate, aggiunte, rimosse e sostituite, con confronto dopo la riapertura. I vecchi job privi di mappa restano scaricabili ma non aggiornabili. La riproducibilità richiede inoltre la disponibilità delle stesse versioni e risorse registrate; il manifest non conserva automaticamente una copia degli eseguibili o del catalogo.
+
+### Individual STEP bodies
+
+For a completed verified SolidCraft job, `bikecraft job-bodies JOB_ID` lists the
+exportable native body names. `bikecraft job-body-step JOB_ID BODY > body.step`
+exports one body in assembly coordinates, in millimetres. The equivalent MCP
+tools are `build_job_bodies` and `build_job_body_step`. The latter returns the
+STEP as Base64. Studio lists the same bodies in **3D results**. A download
+uses a temporary SolidCraft export from the verified native file and pins the
+job attempt and manifest across the conversion.
+
+For component BOM and drawing exports in the CLI, repeat `--component` with
+each component ID or group on `component-bom`, `draw` or `sheet`. Groups are
+`group:wheels`, `group:front` (front end and seating), `group:drive`
+(drivetrain and brakes), and `group:accessories`. For example,
+`bikecraft sheet project.json --component front_wheel --component stem --scale 12`.
+The corresponding MCP drawing tools accept `components` and
+`component_bom` returns the filtered inventory as CSV.

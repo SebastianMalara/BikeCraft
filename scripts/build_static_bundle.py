@@ -274,7 +274,9 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         raise BuildError("Unexpected native core identity")
 
     resources_json = json.dumps(
-        {"tubes": catalog["tubes"], "components": [row for row in catalog["components"] if "drivetrain" in row or row.get("kind") == "cassette"],
+        {"tubes": catalog["tubes"],
+         "components": [row for row in catalog["components"]
+                        if "drivetrain" in row or row.get("kind") in ("cassette", "crankset")],
          "sources": [row for row in catalog["sources"] if row.get("official") is False]},
         separators=(",", ":"), allow_nan=False,
     )
@@ -452,7 +454,7 @@ Incluso
 - Modifica della geometria, anteprima SVG, viste laterale/dall'alto/cockpit.
 - Wizard bici e procedura guidata classica.
 - Apri/Salva progetto JSON, archivio locale del browser, copia cifrata locale.
-- Importazione CSV (preset di mappatura) e BCAD.
+- Importazione CSV (preset di mappatura) e .bcad.
 - Studi tandem, long john, longtail e motore/batteria: calcolo 2D, file dello
   studio salvato e riaperto. Studio beam: apertura e verifica del documento.
 - Export disegno SVG/PDF/DXF e immagini prodotti dal browser.

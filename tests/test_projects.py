@@ -10,10 +10,10 @@ from bikecraft.specifications import compare_documents, load_document
 
 def test_preset_documents_are_independent_valid_assumptions():
     presets = list_project_presets()
-    assert {p['id'] for p in presets} == {'blank', 'road', 'gravel', 'rigid_mtb', 'minivelo_406', 'minivelo_451'}
+    assert {p['id'] for p in presets if 'archetype' not in p} == {'blank', 'road', 'gravel', 'rigid_mtb', 'minivelo_406', 'minivelo_451'}
     for preset in presets:
         doc = create_project(preset['id'])
-        assert doc.geometry.source_id == 'user-project'
+        assert doc.geometry.source_id == (preset['id'] if 'archetype' in preset else 'user-project')
         assert doc.geometry.seat_bend_offset == 0
         assert doc.evidence['reach'].basis == 'assumed'
         assert doc.evidence['seat_angle'].basis == 'assumed'

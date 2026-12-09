@@ -232,6 +232,8 @@ U2 (2026-12-09): wasm with `wasm-opt -Oz` 14.13 MB raw, 4.79 MB gzip, 3.45 MB
 brotli (+0.11 MB raw over U1 for `bikecraft-host`, the readings and the tree).
 Dragging the head node solves in about 3 ms (release, native).
 U2c: 14.28 MB raw, 4.85 MB gzip, 3.49 MB brotli (+0.15 MB raw for the panels).
+After merging v1.6.0 (U3 step 0.1): 15.64 MB raw, 4.97 MB gzip, 3.57 MB brotli
+(+1.36 MB raw, +0.08 MB brotli: the 1.6 core and catalogue, 117 more Studio messages).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables

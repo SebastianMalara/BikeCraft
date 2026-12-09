@@ -33,6 +33,7 @@ function argument(name, fallback) {
 const bundle = resolve(argument("bundle", join(root, "dist", "bikecraft-static")));
 const [width, height] = argument("viewport", "1366x768").split("x").map(Number);
 const python = process.env.BIKECRAFT_PYTHON || "python3";
+const metalStarters = require("../src/bikecraft/data/metal_starters.json").families.flatMap(family => family.sizes);
 const example = (name) => JSON.parse(readFileSync(join(root, "examples", name), "utf8"));
 const text = (...parts) => readFileSync(join(root, ...parts), "utf8");
 
@@ -141,7 +142,22 @@ function bcadFile(entries) {
 // [label, path, payload, options]. A case is expected to succeed unless its
 // options say the host must refuse it: { refused: true } compares the status,
 // { message: true } also the error text (the messages Studio translates).
+const labStudy = {hub:"s7001_belt", shifter:"equal", drum:"4", overrides:{fixing_mm:184, note:"Documented correction"}};
+const alfine = [52.9,47.8,42.6,37.8,32.5,27.7,21.1,15.8,11.1,5.9,0];
+const detents = {shifter:"equal", drum:"5", overrides:{
+  detent_deg:alfine.map(value => (value + 0.5) * 180 / (12 * Math.PI)),
+  engagement_min_mm:alfine.map(value => value - 0.15), engagement_max_mm:alfine.map(value => value + 0.15),
+  uncertainty_mm:0.1, offset_mm:-0.5}};
 const cases = [
+  ["Alfine sufficient travel, unknown indexing", "/api/drivetrain-lab/analyze", {study:{shifter:"equal",drum:"5"}}],
+  ["Alfine matching detents with unused travel", "/api/drivetrain-lab/analyze", {study:detents}],
+  ["Alfine detent export", "/api/drivetrain-lab/export", {study:detents,format:"csv"}],
+  ["Alfine reference", "/api/drivetrain-lab/analyze", {}],
+  ["Alfine belt scenario", "/api/drivetrain-lab/analyze", {study:labStudy}],
+  ["Alfine stock derailleur plate listing", "/api/drivetrain-lab/analyze", {study:{...labStudy,plate:"002"}}],
+  ["Alfine invalid target", "/api/drivetrain-lab/analyze", {study:{overrides:{target_mm:Array(11).fill(0)}}}, {message:true}],
+  ["Alfine save", "/api/drivetrain-lab/save", {document:assembly,study:labStudy}],
+  ["Alfine export", "/api/drivetrain-lab/export", {study:labStudy,format:"csv"}],
   ["new road", "/api/new", { preset: "road", name: "Parità", view: "side" }],
   ["new Gravel, lowered seatstays", "/api/new", { preset: "gravel", view: "side" }],
   ["lowered seatstay plane", "/api/preview", { document: frame, changes: { seat_stay_drop: 75 }, view: "seat_plan" }],
@@ -150,6 +166,9 @@ const cases = [
   ["rear brake and seatstay plane", "/api/preview", { document: {...require("../tests/fixtures/rear_clearance_assumed_29.json"), brakes:{rear:{}}}, view:"seat_plan" }],
   ["new blank, top view", "/api/new", { preset: "blank", view: "top" }],
   ["new unknown preset", "/api/new", { preset: "nope" }, { refused: true }],
+  ["dimension layout in an assembly", "/api/preview", {
+    document: {...assembly, frame:{...assembly.frame, dimension_layout:{reach:-3, wheelbase:2}}}, view:"side",
+  }],
   ["preview edit", "/api/preview", { document: frame, changes: { reach: 401.5, chainstay: 430 }, view: "side" }],
   ["preview invalid edit", "/api/preview", { document: frame, changes: { reach: -1 }, view: "side" }, { refused: true }],
   ["longtail: general valid edit", "/api/preview", { document: longtail, changes: { reach: 420, rear_tire_height: 42 } }],
@@ -680,6 +699,12 @@ async function main() {
       await compare("special malformed refusal", "/api/special-frame",payload,{message:true});
 
     for (const [label, path, payload, options] of cases) await compare(label, path, payload, options);
+    for (const {id: preset} of metalStarters) {
+      const created = await compare(preset, "/api/new", {preset, view: "side"});
+      const saved = JSON.parse(JSON.stringify(created.body.document));
+      const reopened = await compare(preset + " save/reopen", "/api/preview", {document: saved, view: "side"});
+      assert.deepEqual(reopened.body.document, saved);
+    }
     for (const [label, steps] of wizards) {
       let draft;
       for (const [index, step] of steps.entries()) {

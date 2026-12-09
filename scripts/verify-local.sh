@@ -79,13 +79,19 @@ verify() {
 # Keep suites sequential. Build-job timing and browser startup compete for the
 # same resources on a developer machine.
 verify_browser() {
-"$BIKECRAFT_PY312" -m bikecraft.cli studio --port "$port" > "$logs/studio.log" 2>&1 &
+"$BIKECRAFT_PY312" -u -m bikecraft.cli studio --port "$port" > "$logs/studio.log" 2>&1 &
 studio=$!
 trap 'kill "$studio" 2>/dev/null || true' EXIT
 for attempt in {1..30}; do
-  if curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null; then break; fi
+  if ! kill -0 "$studio" 2>/dev/null; then
+    cat "$logs/studio.log" >&2
+    exit 1
+  fi
+  if [[ $(<"$logs/studio.log") == *"$BIKECRAFT_STUDIO_URL"* ]] &&
+      curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null; then break; fi
   sleep 1
 done
+[[ $(<"$logs/studio.log") == *"$BIKECRAFT_STUDIO_URL"* ]]
 curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null
 
 verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs

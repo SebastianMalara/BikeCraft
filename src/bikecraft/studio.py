@@ -30,11 +30,11 @@ from .projects import geometry_controls
 from .bcad import import_bcad, MAX_BYTES as MAX_BCAD_BYTES
 from .presets import CSVImportPreset, CSVInputError, import_with_preset
 from .diagnostics import PublicInputError, log_failure, redact
-from .solidcraft import build_assembly, build_frame, output_root
+from .solidcraft import BuildValidationError, build_assembly, build_frame, output_root
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime, wheel_integrity
-from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
+from .build_jobs import build_body_names, BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
@@ -84,6 +84,7 @@ ASSETS = {
     "/panels/catalog-stay.js": ("panels/catalog-stay.js", "text/javascript; charset=utf-8"),
     "/panels/stay-section.js": ("panels/stay-section.js", "text/javascript; charset=utf-8"),
     "/panels/stay-deformation.js": ("panels/stay-deformation.js", "text/javascript; charset=utf-8"),
+    "/tube-sections.js": ("tube-sections.js", "text/javascript; charset=utf-8"),
     "/panels/frame-messages.js": ("panels/frame-messages.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),
     "/panels/handlebar.js": ("panels/handlebar.js", "text/javascript; charset=utf-8"),
@@ -114,6 +115,8 @@ ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
     "/rack.js": ("rack.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid.js": ("drivetrain-grid.js", "text/javascript; charset=utf-8"),
+    "/drivetrain-lab.js": ("drivetrain-lab.js", "text/javascript; charset=utf-8"),
+    "/drivetrain-lab-messages.js": ("drivetrain-lab-messages.js", "text/javascript; charset=utf-8"),
     "/drivetrain-wizard.js": ("drivetrain-wizard.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid-model.js": ("drivetrain-grid-model.js", "text/javascript; charset=utf-8"),
     "/cargo.js": ("cargo.js", "text/javascript; charset=utf-8"),
@@ -177,6 +180,7 @@ ASSETS = {
     "/drawing-parts.js": ("drawing-parts.js", "text/javascript; charset=utf-8"),
     "/detached-drawing.js": ("detached-drawing.js", "text/javascript; charset=utf-8"),
     "/drawing-view.js": ("drawing-view.js", "text/javascript; charset=utf-8"),
+    "/component-export.js": ("component-export.js", "text/javascript; charset=utf-8"),
     "/drawing-export.js": ("drawing-export.js", "text/javascript; charset=utf-8"),
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/decimal-input.js": ("decimal-input.js", "text/javascript; charset=utf-8"),
@@ -349,7 +353,14 @@ _ARCHIVE_ROUTES = {
     "/api/archive/get": ("get", {"revision"}, {"revision"}),
 }
 
+_DRIVETRAIN_LAB_ROUTES = {
+    "/api/drivetrain-lab/analyze": "drivetrain.lab.analyze",
+    "/api/drivetrain-lab/export": "drivetrain.lab.export",
+    "/api/drivetrain-lab/save": "project.drivetrain_lab.save",
+}
+
 _OPERATIONS = {
+    **{route: ("drivetrain_lab", "Drivetrain lab") for route in _DRIVETRAIN_LAB_ROUTES},
     "/api/project": ("project_load", "Open project"),
     "/api/new": ("project_new", "Create project"),
     "/api/project-wizard": ("project_wizard", "Project wizard"),
@@ -358,7 +369,7 @@ _OPERATIONS = {
     "/api/special-frame": ("special_frame", "Apply special frame"),
     "/api/special-frame-catalog": ("special_catalog", "Load special frame catalog"),
     "/api/import-csv": ("csv_import", "CSV import"),
-    "/api/import-bcad": ("bcad_import", "BCAD import"),
+    "/api/import-bcad": ("bcad_import", ".bcad import"),
     "/api/archive/save": ("archive_save", "Save archive revision"),
     "/api/archive/list": ("archive_list", "List archive revisions"),
     "/api/archive/get": ("archive_get", "Open archive revision"),
@@ -468,8 +479,17 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     downloads = {kind: f'{prefix}/{kind}' for kind in kinds}
                     for kind, url in downloads.items():
                         artifacts[url] = (job['job_id'],kind,job['attempt'],job['manifest_sha256'])
-                    job_downloads[key] = downloads
-            data['download'] = job_downloads[key]
+                    try:
+                        names = build_body_names(Path(job['result']['directory'])/'validation.json')
+                    except (OSError, ValueError, KeyError, TypeError):
+                        names = []
+                    bodies = []
+                    for index, name in enumerate(names):
+                        url = f'{prefix}/body-{index}'
+                        artifacts[url] = (job['job_id'], ('body', name), job['attempt'], job['manifest_sha256'])
+                        bodies.append({'name':name, 'url':url})
+                    job_downloads[key] = (downloads, bodies)
+            data['download'], data['body_downloads'] = job_downloads[key]
             data['body_count'] = job['result']['body_count']
             # status() already checked the manifest hash. Runtime compatibility
             # is rechecked when an update is actually requested.
@@ -694,6 +714,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 try:
                     target = artifacts[self.path]
                     if isinstance(target, tuple):
+                        if isinstance(target[1], tuple):
+                            with self.cad_slot(mesh_lock) as admitted:
+                                if not admitted:
+                                    self.reply(503, {"error":"SolidCraft is busy."})
+                                    return
+                                filename, data = jobs.body_step(target[0], target[1][1], *target[2:])
+                            self.send_data(200, data, "application/step", filename=filename)
+                            return
                         if target[1] == 'mesh':
                             with self.cad_slot(mesh_lock) as admitted:
                                 if not admitted:
@@ -729,6 +757,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     self.send_data(200, data, "application/octet-stream", filename=path.name)
                 except JobNotFound:
                     self.reply(404, {"error":"Artefatto non disponibile."})
+                except BuildValidationError:
+                    self.reply(503, {"error":"SolidCraft could not export the selected body."})
                 except MeshUnavailable:
                     self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D non disponibile. Verifica SolidCraft e riprova."})
                 except OSError:
@@ -851,6 +881,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     if payload.keys() - allowed or required - payload.keys():
                         raise PublicInputError('Richiesta archivio non valida.')
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
+                    return
+                if self.path in _DRIVETRAIN_LAB_ROUTES:
+                    self.reply(200, native_runtime.run(_DRIVETRAIN_LAB_ROUTES[self.path], payload))
                     return
                 if self.path == "/api/power-unit-document":
                     from .power_unit_document import apply_battery_preset, apply_housing_preset, create_power_unit_document, load_power_unit_document
@@ -1090,7 +1123,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/import-bcad":
                     if set(payload) - {"bcad_text", "preset", "view"} or not isinstance(payload.get("preset"), str):
-                        raise PublicInputError("Seleziona un preset BikeCraft per importare il BCAD.")
+                        raise PublicInputError("Seleziona un preset BikeCraft per importare il file .bcad.")
                     report = import_bcad(payload.get("bcad_text"), payload["preset"])
                     active = report.pop("document")
                     self.reply(200, {**preview(active, payload.get("view", "side")), "import_report": report})

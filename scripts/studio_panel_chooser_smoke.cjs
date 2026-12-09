@@ -16,10 +16,13 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
   try {
     for (const locale of ['it-IT', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pt-PT']) {
       for (const [width, height] of [[720, 500], [844, 390], [1366, 768]]) {
-        const page = await browser.newPage({locale, viewport: {width, height}, hasTouch: width < 900});
+        const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+        const page = await browser.newPage({locale, viewport: {width, height}, hasTouch: width < 900, deviceScaleFactor});
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(url);
+        const banner = page.locator("#static-demo-banner button");
+        if (await banner.isVisible()) await banner.press("Enter");
         await page.locator('#save:enabled').waitFor();
         const screenshot = async state => {
           if (artifacts) await page.screenshot({path: path.join(artifacts, `${locale}-${width}x${height}-${state}.png`)});
@@ -46,15 +49,20 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
           assert.deepEqual(options.panels.map(([, label]) => label), names);
           assert.ok(options.prompt.endsWith('…'));
           const drawingBefore = await page.locator('#drawing').boundingBox();
+          const stage = await page.locator('.drawing-stage').boundingBox();
+          assert.equal(drawingBefore.x, stage.x);
+          assert.equal(drawingBefore.width, stage.width);
+          assert.ok(drawingBefore.y >= stage.y && drawingBefore.height > 0);
+          assert.equal(drawingBefore.y + drawingBefore.height, stage.y + stage.height);
+          assert.ok(drawingBefore.y + drawingBefore.height <= height);
+          await page.locator('#drawing svg [data-tube]').first().waitFor({state:'visible'});
           await chooser.selectOption('panel-chain-stays');
           await page.waitForFunction(() => document.getElementById('panel-chain-stays').open);
           assert.equal(await page.evaluate(() => document.activeElement?.closest('details')?.id), 'panel-chain-stays');
           assert.equal(await chooser.inputValue(), '');
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           const drawingAfter = await page.locator('#drawing').boundingBox();
-          assert.ok(drawingBefore.height >= 280 && drawingBefore.width >= 330, JSON.stringify(drawingBefore));
-          assert.equal(drawingAfter.height, drawingBefore.height);
-          assert.equal(drawingAfter.width, drawingBefore.width);
+          assert.deepEqual(drawingAfter, drawingBefore);
           await screenshot('chainstays');
         }
         assert.deepEqual(errors, []);

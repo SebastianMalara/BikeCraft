@@ -298,6 +298,21 @@ def build_job_status(job_id: str) -> dict:
     return BuildJobs().status(job_id)
 
 @mcp.tool()
+def build_job_bodies(job_id: str) -> list[str]:
+    """List the verified SolidCraft body names in a completed job."""
+    return BuildJobs().body_names(job_id)
+
+
+@mcp.tool()
+def build_job_body_step(job_id: str, body: str) -> dict:
+    """Export one verified body from a completed SolidCraft job in assembly coordinates."""
+    import base64
+    filename, data = BuildJobs().body_step(job_id, body)
+    return {"filename":filename, "content_type":"application/step",
+            "content_base64":base64.b64encode(data).decode("ascii")}
+
+
+@mcp.tool()
 def build_job_cancel(job_id: str) -> dict:
     """Request cancellation; poll until the worker confirms its final state."""
     return BuildJobs().cancel(job_id)
@@ -317,6 +332,25 @@ def core_execute(request: dict) -> dict:
     response shapes. This does not execute CAD builds or arbitrary commands.
     """
     return native_runtime.execute(request)
+
+
+@mcp.tool()
+def drivetrain_lab_analyze(study: dict | None = None, document: dict | None = None) -> dict:
+    """Compare single-cable hub positions, evidence, and available pulley travel."""
+    payload = {key: value for key, value in (("study", study), ("document", document)) if value is not None}
+    return native_runtime.run("drivetrain.lab.analyze", payload)
+
+
+@mcp.tool()
+def drivetrain_lab_export(study: dict, format: Literal["study", "json", "csv"] = "json") -> dict:
+    """Return portable study JSON, full results JSON or per-gear CSV with metadata."""
+    return native_runtime.run("drivetrain.lab.export", {"study": study, "format": format})
+
+
+@mcp.tool()
+def drivetrain_lab_save(document: dict, study: dict) -> dict:
+    """Return an updated assembly document, retaining the installed components."""
+    return native_runtime.run("project.drivetrain_lab.save", {"document": document, "study": study})
 
 
 @mcp.tool()
@@ -1586,19 +1620,27 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "seat_plan", "coc
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
                   title: str = "", subtitle: str = "", grid: bool = False,
                   font: Literal["sans", "mono"] = "sans", language: Literal["it", "en", "de", "es", "fr", "pt"] = "it",
-                  template: dict | None = None) -> dict:
+                  template: dict | None = None, components: list[str] | None = None) -> dict:
     """Render a physical SVG sheet with revision and a 50 mm ruler. A Studio sheet template supplies all layout settings."""
     settings = native_runtime.require_sheet_template(template) if template is not None else dict(
         paper=paper, orientation=orientation, scale=scale, units=units, title=title,
         subtitle=subtitle, grid=grid, font=font, language=language,
     )
-    return native_runtime.drawing_sheet(document, view, **settings)
+    return native_runtime.drawing_sheet(document, view, components=components, **settings)
 
 
 @mcp.tool()
-def drawing_dxf(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side") -> dict:
+def drawing_dxf(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
+                components: list[str] | None = None) -> dict:
     """Export the resolved view as metric 1:1 DXF linework with its project revision."""
-    return native_runtime.drawing_dxf(document, view)
+    return native_runtime.drawing_dxf(document, view, components=components)
+
+
+@mcp.tool()
+def component_bom(document: dict, components: list[str]) -> dict:
+    """Export only the selected assembly inventory rows as CSV. Use component IDs or group:<id>."""
+    return {"filename":"bikecraft-components.csv", "content_type":"text/csv",
+            "csv":native_runtime.component_bom(document, components)}
 
 
 @mcp.tool()
@@ -1674,9 +1716,9 @@ def rider_gif(document: dict, configuration: dict | None = None,
 def drawing_image(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,
-                  settings: dict | None = None) -> dict:
+                  settings: dict | None = None, components: list[str] | None = None) -> dict:
     """Export a drawing image in Base64. Use width_px for a whole view, or provide drawing_sheet settings (even {}) and optional dpi for a physical sheet."""
-    return native_runtime.drawing_image(document, view, format, width_px=width_px, dpi=dpi, settings=settings)
+    return native_runtime.drawing_image(document, view, format, width_px=width_px, dpi=dpi, settings=settings, components=components)
 
 
 @mcp.tool()
@@ -1793,7 +1835,7 @@ def geometry_import_bikegeocalc(source: str, kind: Literal['file', 'link']) -> d
 
 @mcp.tool()
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
-    """Import a tabular CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
+    """Import a tabular CSV using explicit column-to-field mapping, mm and degrees. Does not parse .bcad files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)
 
 

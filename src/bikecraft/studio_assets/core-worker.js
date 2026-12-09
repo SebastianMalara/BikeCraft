@@ -1,6 +1,6 @@
 const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
-const readOnlyOperations = [...libraryOperations, "import.bikegeocalc", "project.use_variant", "project.steering", "project.cable_steering", "project.boss_access", "project.frame_bag_template", "project.fork_travel", "project.fork_steering_envelope", "project.lean", "project.crank_sweep", "project.special_frame.catalog", "project.special_frame.resolve", "project.uci", "project.fit", "project.rider", "project.bakfiets", "project.longtail", "project.tandem", "project.power_unit", "project.template.extract", "frame.miter", "frame.miter_cnc", "frame.workshop", "frame.connectivity"];
-const operations = ["component.catalog_apply", "project.special_frame.apply", "project.longtail.apply", "project.new", "project.geometry", "project.annotations", "project.appearance", "project.evidence", "project.template.apply", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.accessories", "assembly.fenders", "assembly.pump", "assembly.rack", "assembly.cables", "assembly.cargo", "assembly.mass_properties", ...readOnlyOperations];
+const readOnlyOperations = [...libraryOperations, "drivetrain.picker", "drivetrain.lab.analyze", "drivetrain.lab.export", "import.bikegeocalc", "project.use_variant", "project.steering", "project.cable_steering", "project.boss_access", "project.frame_bag_template", "project.fork_travel", "project.fork_steering_envelope", "project.lean", "project.crank_sweep", "project.special_frame.catalog", "project.special_frame.resolve", "project.uci", "project.fit", "project.rider", "project.bakfiets", "project.longtail", "project.tandem", "project.power_unit", "project.template.extract", "frame.miter", "frame.miter_cnc", "frame.workshop", "frame.connectivity"];
+const operations = ["project.drivetrain_lab.save", "component.catalog_apply", "project.special_frame.apply", "project.longtail.apply", "project.new", "project.geometry", "project.annotations", "project.appearance", "project.evidence", "project.template.apply", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.accessories", "assembly.fenders", "assembly.pump", "assembly.rack", "assembly.cables", "assembly.cargo", "assembly.mass_properties", ...readOnlyOperations];
 const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "cargo", "mass_properties", "component_library"];
 const views = ["side", "top", "seat_plan", "cockpit"];
 const contractVersion = 1;
@@ -113,6 +113,17 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
   if (operation === "studio.tube_editor") return unwrap(engine.tube_editor(JSON.stringify({...payload, view})));
   if (operation === "studio.side_dimension") return unwrap(engine.set_side_dimension(JSON.stringify({...payload, view})));
   if (operation === "studio.move_node") return unwrap(engine.move_node(JSON.stringify({...payload, view})));
+  if (operation === "studio.component_export") {
+    const selection = JSON.stringify(payload.components);
+    const report = unwrap(engine.component_inventory(JSON.stringify(payload.report), selection));
+    let svg;
+    try {
+      svg = unwrap(engine.component_drawing(payload.svg, selection));
+    } catch (error) {
+      if (!(error instanceof InputError)) throw error;
+    }
+    return {svg, report};
+  }
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
     const requestId = String(id);

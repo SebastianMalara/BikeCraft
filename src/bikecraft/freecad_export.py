@@ -11,6 +11,11 @@ from .freecad_runtime import run_freecad_script
 from .geometry import norm, sub, unit, cross
 
 
+# Exact section lofts can exceed the old limit in either the native or the
+# STEP worker. Each worker still has its own bounded verification window.
+_EXPORT_WORKER_TIMEOUT_SECONDS = 300
+
+
 def _revolution_expectations(body):
     polygon = body['profile']
     first_moment = sum((r0 + r1) * (s0 * r1 - s1 * r0) for
@@ -108,7 +113,8 @@ def build_freecad(document, destination):
         input_path, output_path = temporary / 'plan.json', temporary / 'model.FCStd'
         input_path.write_text(json.dumps(plan, allow_nan=False), encoding='utf-8')
         result = run_freecad_script(Path(__file__).with_name('freecad_worker.py'),
-                                    [str(input_path), str(output_path)])
+                                    [str(input_path), str(output_path)],
+                                    timeout_seconds=_EXPORT_WORKER_TIMEOUT_SECONDS)
         report = json.loads(result.stdout)
         _verify(plan, report)
         digest = sha256(output_path.read_bytes()).hexdigest()
@@ -144,6 +150,7 @@ def build_freecad_step(document, destination):
         result = run_freecad_script(
             Path(__file__).with_name('freecad_step_worker.py'),
             [str(native), str(metadata), str(output)],
+            timeout_seconds=_EXPORT_WORKER_TIMEOUT_SECONDS,
         )
         checked = json.loads(result.stdout)
         if (

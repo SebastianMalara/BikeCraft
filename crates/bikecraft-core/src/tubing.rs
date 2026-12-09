@@ -62,7 +62,44 @@ pub struct Bend {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct CentrelineStation {
+    /// Fraction of the developed centreline from the start node (0 start,
+    /// 0.5 middle, 1 end).
+    pub at: f64,
+    pub kind: String,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub wall_mm: f64,
+    #[serde(default)]
+    pub corner_radius_mm: f64,
+}
+/// A simple per-tube material (#181). Densities are nominal assumptions for
+/// a mass estimate; carbon is a generic composite tube, not a laminate.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TubeMaterial {
+    Steel,
+    Aluminium,
+    Titanium,
+    Carbon,
+}
+impl TubeMaterial {
+    pub fn density_g_cm3(self) -> f64 {
+        match self {
+            TubeMaterial::Steel => 7.85,
+            TubeMaterial::Aluminium => 2.70,
+            TubeMaterial::Titanium => 4.51,
+            TubeMaterial::Carbon => 1.55,
+        }
+    }
+}
+fn is_zero(value: &f64) -> bool {
+    *value == 0.
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TubeOverride {
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub stock_length_mm: f64,
     #[serde(default)]
     pub trim_start_mm: f64,
@@ -71,67 +108,188 @@ pub struct TubeOverride {
     #[serde(default)]
     pub roll_deg: f64,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stations: Vec<Station>,
+    /// Sections authored at the start, middle and end nodes and at extra
+    /// positions along the developed centreline (#181), instead of stock
+    /// stations.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub centreline_stations: Vec<CentrelineStation>,
     #[serde(default)]
     pub bends: Vec<Bend>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<TubeMaterial>,
+}
+const SECTION_KINDS: [&str; 4] = ["round", "oval", "rectangular", "aero"];
+/// Why a station's section cannot be built, in words a user can act on.
+fn section_problem(kind: &str, width: f64, height: f64, wall: f64, corner: f64) -> Option<String> {
+    let smaller = width.min(height);
+    if !invalid_section(kind, width, height, wall, corner) {
+        None
+    } else if wall > 0. && 2. * wall >= smaller && smaller > 0. && smaller <= 200. {
+        Some(format!(
+            "a {wall} mm wall leaves no bore in a {smaller} mm section; keep it under {} mm",
+            smaller / 2.
+        ))
+    } else if kind == "aero" && height <= width + 0.1 {
+        Some("the chord must exceed the rear diameter by more than 0.1 mm".into())
+    } else if corner > 0. && corner >= smaller / 2. - 1e-8 {
+        Some(format!(
+            "the corner radius must stay under {} mm",
+            smaller / 2.
+        ))
+    } else {
+        Some("sizes must be positive and at most 200 mm".into())
+    }
+}
+
+fn invalid_section(kind: &str, width: f64, height: f64, wall: f64, corner: f64) -> bool {
+    ![width, height, wall, corner].iter().all(|x| x.is_finite())
+        || width <= 0.
+        || width > 200.
+        || height <= 0.
+        || height > 200.
+        || wall <= 0.
+        || 2. * wall >= width.min(height)
+        || corner < 0.
+        || (corner > 0. && corner >= width.min(height) / 2. - 1e-8)
+        || !SECTION_KINDS.contains(&kind)
+        || (kind == "round" && (width - height).abs() > 1e-9)
+        || (kind == "aero" && height <= width + 0.1)
+        || (kind != "rectangular" && corner != 0.)
 }
 impl TubeOverride {
-    pub fn validate(&self) -> CoreResult<()> {
-        if !(self.stock_length_mm > 0. && self.stock_length_mm <= 5000.) {
-            return invalid("Invalid tube stock");
+    /// Stations authored along the developed centreline rather than on stock.
+    pub fn on_centreline(&self) -> bool {
+        !self.centreline_stations.is_empty()
+    }
+    /// The stock form used by every resolver: centreline stations become a
+    /// stock exactly as long as the developed centreline, uncut, unreversed.
+    pub(crate) fn effective(&self, length: f64) -> TubeOverride {
+        if !self.on_centreline() {
+            return self.clone();
         }
+        let stations = self
+            .centreline_stations
+            .iter()
+            .map(|c| Station {
+                s_mm: if c.at == 1. { length } else { c.at * length },
+                kind: c.kind.clone(),
+                width_mm: c.width_mm,
+                height_mm: c.height_mm,
+                wall_mm: c.wall_mm,
+                corner_radius_mm: c.corner_radius_mm,
+            })
+            .collect();
+        TubeOverride {
+            stock_length_mm: length,
+            trim_start_mm: 0.,
+            reverse: false,
+            roll_deg: self.roll_deg,
+            source: self.source.clone(),
+            stations,
+            centreline_stations: Vec::new(),
+            bends: self.bends.clone(),
+            material: self.material,
+        }
+    }
+    /// Different section shapes along one tube join by a blended loft.
+    pub(crate) fn mixed(&self) -> bool {
+        self.stations.windows(2).any(|w| w[0].kind != w[1].kind)
+            || self
+                .centreline_stations
+                .windows(2)
+                .any(|w| w[0].kind != w[1].kind)
+    }
+    pub fn validate(&self) -> CoreResult<()> {
         if !self.trim_start_mm.is_finite()
             || self.trim_start_mm < 0.
             || !self.roll_deg.is_finite()
             || self.roll_deg.abs() > 180.
             || self.source.trim().is_empty()
             || self.source.len() > 500
-            || !(2..=16).contains(&self.stations.len())
             || self.bends.len() > 3
         {
             return invalid("Invalid tube stock");
         }
-        if self.stations[0].s_mm != 0.
-            || self.stations.last().unwrap().s_mm != self.stock_length_mm
-            || self.stations.windows(2).any(|w| w[0].s_mm >= w[1].s_mm)
-        {
-            return invalid("Stations must cover stock in strictly increasing order");
+        if self.on_centreline() != self.stations.is_empty() {
+            return invalid("Give a tube either stock stations or centreline stations");
         }
-        if self.stations[0].kind == "rectangular"
-            && self
-                .stations
-                .iter()
-                .any(|s| (s.corner_radius_mm > 0.) != (self.stations[0].corner_radius_mm > 0.))
-        {
-            return invalid("Rectangle corner topology must remain consistent along the stock");
-        }
-        for s in &self.stations {
-            if ![
-                s.s_mm,
-                s.width_mm,
-                s.height_mm,
-                s.wall_mm,
-                s.corner_radius_mm,
-            ]
-            .iter()
-            .all(|x| x.is_finite())
-                || s.s_mm < 0.
-                || s.width_mm <= 0.
-                || s.width_mm > 200.
-                || s.height_mm <= 0.
-                || s.height_mm > 200.
-                || s.wall_mm <= 0.
-                || 2. * s.wall_mm >= s.width_mm.min(s.height_mm)
-                || s.corner_radius_mm < 0.
-                || (s.corner_radius_mm > 0.
-                    && s.corner_radius_mm >= s.width_mm.min(s.height_mm) / 2. - 1e-8)
-                || !["round", "oval", "rectangular", "aero"].contains(&s.kind.as_str())
-                || s.kind != self.stations[0].kind
-                || (s.kind == "round" && (s.width_mm - s.height_mm).abs() > 1e-9)
-                || (s.kind == "aero" && s.height_mm <= s.width_mm + 0.1)
-                || (s.kind != "rectangular" && s.corner_radius_mm != 0.)
+        if self.on_centreline() {
+            let c = &self.centreline_stations;
+            if self.stock_length_mm != 0. || self.trim_start_mm != 0. || self.reverse {
+                return invalid(
+                    "Centreline stations follow the tube itself: remove the stock length, trim and reversal",
+                );
+            }
+            if !(3..=16).contains(&c.len())
+                || !c.iter().all(|s| s.at.is_finite())
+                || c[0].at != 0.
+                || c.last().unwrap().at != 1.
+                || !c.iter().any(|s| s.at == 0.5)
+                || c.windows(2).any(|w| w[0].at >= w[1].at)
             {
-                return invalid("Invalid tube section");
+                return invalid(
+                    "Centreline stations need the start, middle and end nodes, in increasing order, and at most 13 more",
+                );
+            }
+            if c.iter().all(|s| s.kind == "rectangular")
+                && c.iter()
+                    .any(|s| (s.corner_radius_mm > 0.) != (c[0].corner_radius_mm > 0.))
+            {
+                return invalid("Rectangle corner topology must remain consistent along the tube");
+            }
+            for (index, s) in c.iter().enumerate() {
+                if let Some(problem) = section_problem(
+                    &s.kind,
+                    s.width_mm,
+                    s.height_mm,
+                    s.wall_mm,
+                    s.corner_radius_mm,
+                ) {
+                    return invalid(&format!(
+                        "Invalid tube section at station {}: {problem}",
+                        index + 1
+                    ));
+                }
+            }
+        } else {
+            if !(self.stock_length_mm > 0.
+                && self.stock_length_mm <= 5000.
+                && (2..=16).contains(&self.stations.len()))
+            {
+                return invalid("Invalid tube stock");
+            }
+            if self.stations[0].s_mm != 0.
+                || self.stations.last().unwrap().s_mm != self.stock_length_mm
+                || self.stations.windows(2).any(|w| w[0].s_mm >= w[1].s_mm)
+            {
+                return invalid("Stations must cover stock in strictly increasing order");
+            }
+            if self.stations.iter().all(|s| s.kind == "rectangular")
+                && self
+                    .stations
+                    .iter()
+                    .any(|s| (s.corner_radius_mm > 0.) != (self.stations[0].corner_radius_mm > 0.))
+            {
+                return invalid("Rectangle corner topology must remain consistent along the stock");
+            }
+            for (index, s) in self.stations.iter().enumerate() {
+                if !s.s_mm.is_finite() || s.s_mm < 0. {
+                    return invalid("Invalid tube section");
+                }
+                if let Some(problem) = section_problem(
+                    &s.kind,
+                    s.width_mm,
+                    s.height_mm,
+                    s.wall_mm,
+                    s.corner_radius_mm,
+                ) {
+                    return invalid(&format!(
+                        "Invalid tube section at station {}: {problem}",
+                        index + 1
+                    ));
+                }
             }
         }
         if self.bends.iter().any(|b| {
@@ -358,6 +516,213 @@ fn contour(
         Ok((outer, inner, aa))
     }
 }
+/// Points on each outline of a blended (mixed-shape) tube plane (#181).
+pub const BLEND_POINTS: usize = 128;
+/// The steepest outline change allowed across a shape transition.
+const BLEND_SLOPE: f64 = 1.;
+
+/// Distance from the section centre to a convex outline along direction
+/// (c, s). Every preset contains the centre, so the ray meets it once.
+fn ray(kind: &str, width: f64, height: f64, wall: f64, corner: f64, c: f64, s: f64) -> f64 {
+    let (a, b) = (width / 2., height / 2.);
+    match kind {
+        "round" | "oval" => {
+            let (a, b) = (a - wall, b - wall);
+            a * b / (b * c).hypot(a * s)
+        }
+        "rectangular" => {
+            let (x, y, r) = (a - wall, b - wall, (corner - wall).max(0.));
+            let (ca, sa) = (c.abs(), s.abs());
+            let flat = if ca < 1e-15 {
+                y / sa
+            } else if sa < 1e-15 {
+                x / ca
+            } else {
+                (x / ca).min(y / sa)
+            };
+            if r > 0. && flat * ca > x - r && flat * sa > y - r {
+                let (cx, cy) = (x - r, y - r);
+                let along = ca * cx + sa * cy;
+                along + (along * along - cx * cx - cy * cy + r * r).sqrt()
+            } else {
+                flat
+            }
+        }
+        _ => {
+            // The teardrop: a rear circle and two tangents to the tip, the
+            // inner one homothetic about the circle centre (see `teardrop`).
+            let r = a;
+            let centre = -b + r;
+            let d = height - r;
+            let ratio = r / d;
+            let scale = (r - wall) / r;
+            let radius = r - wall;
+            let tx = r * (1. - ratio * ratio).sqrt() * scale;
+            let ty = centre + r * ratio * scale;
+            let tip = centre + d * scale;
+            let along = s * centre;
+            let hit = along + (along * along - centre * centre + radius * radius).sqrt();
+            if hit * s <= ty {
+                return hit;
+            }
+            let side = if c >= 0. { tx } else { -tx };
+            let (dx, dy) = (-side, tip - ty);
+            // hit * (c, s) = (side, ty) + k * (dx, dy)
+            let det = dx * s - c * dy;
+            (dx * ty - side * dy) / det
+        }
+    }
+}
+
+/// The outer and inner outlines of one station, sampled from +u
+/// counter-clockwise at fixed angles, and the largest radial gap between
+/// the exact outer outline and its polygon.
+fn sampled(station: &Station) -> (Vec<Q>, Vec<Q>, f64) {
+    let (outer, inner) = outlines(station);
+    let error = outline_error(station, &outer);
+    (outer, inner, error)
+}
+
+fn outlines(station: &Station) -> (Vec<Q>, Vec<Q>) {
+    let (k, w, h, t, r) = (
+        station.kind.as_str(),
+        station.width_mm,
+        station.height_mm,
+        station.wall_mm,
+        station.corner_radius_mm,
+    );
+    let at = |wall: f64, angle: f64| {
+        let (s, c) = angle.sin_cos();
+        let rho = ray(k, w, h, wall, r, c, s);
+        [rho * c, rho * s]
+    };
+    let step = 2. * PI / BLEND_POINTS as f64;
+    let outer: Vec<Q> = (0..BLEND_POINTS).map(|i| at(0., step * i as f64)).collect();
+    let inner: Vec<Q> = (0..BLEND_POINTS).map(|i| at(t, step * i as f64)).collect();
+    (outer, inner)
+}
+
+fn outline_error(station: &Station, outer: &[Q]) -> f64 {
+    let (k, w, h, r) = (
+        station.kind.as_str(),
+        station.width_mm,
+        station.height_mm,
+        station.corner_radius_mm,
+    );
+    let step = 2. * PI / BLEND_POINTS as f64;
+    // Probe each chord at sub-angles and at the corners of the shape.
+    let mut error: f64 = 0.;
+    for i in 0..BLEND_POINTS {
+        let (p, q) = (outer[i], outer[(i + 1) % BLEND_POINTS]);
+        let mut probes: Vec<f64> = (1..8).map(|j| step * (i as f64 + j as f64 / 8.)).collect();
+        if k == "rectangular" {
+            for quadrant in 0..4 {
+                let corner = (h / 2.).atan2(w / 2.);
+                let angle = [corner, PI - corner, PI + corner, 2. * PI - corner][quadrant];
+                if angle > step * i as f64 && angle < step * (i + 1) as f64 {
+                    probes.push(angle);
+                }
+            }
+        }
+        for angle in probes {
+            let (s, c) = angle.sin_cos();
+            let exact = ray(k, w, h, 0., r, c, s);
+            let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+            let det = c * dy - s * dx;
+            if det.abs() > 1e-15 {
+                let chord = (p[0] * dy - p[1] * dx) / det;
+                error = error.max(exact - chord);
+            }
+        }
+    }
+    error
+}
+
+/// Area and first moments (about u and v) of a counter-clockwise polygon.
+fn polygon_area_moment(points: &[Q]) -> (f64, f64, f64) {
+    let (mut area, mut mu, mut mv) = (0., 0., 0.);
+    for (i, p) in points.iter().enumerate() {
+        let q = points[(i + 1) % points.len()];
+        let cross = p[0] * q[1] - q[0] * p[1];
+        area += cross;
+        mu += (p[0] + q[0]) * cross;
+        mv += (p[1] + q[1]) * cross;
+    }
+    (area / 2., mu / 6., mv / 6.)
+}
+
+/// The smallest distance between two closed outlines, vertex to edge both
+/// ways: the sampled wall of a blended plane.
+pub(crate) fn sampled_wall(outer: &[Q], inner: &[Q]) -> f64 {
+    // Both outlines are sampled at the same angles; the nearest edge of the
+    // other outline lies within a quarter turn of the same index.
+    const WINDOW: usize = BLEND_POINTS / 8;
+    let n = outer.len();
+    let gap = |points: &[Q], outline: &[Q]| {
+        let mut best = f64::INFINITY;
+        for (index, p) in points.iter().enumerate() {
+            for offset in 0..2 * WINDOW {
+                let i = (index + n + offset - WINDOW) % n;
+                let a = outline[i];
+                let b = outline[(i + 1) % n];
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let length = dx * dx + dy * dy;
+                let t = if length > 0. {
+                    (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                best = best.min((p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy));
+            }
+        }
+        best
+    };
+    gap(outer, inner).min(gap(inner, outer))
+}
+
+/// Where a shape changes between two stations, each outline point moves in
+/// a straight line between its sampled positions: refuse a change steeper
+/// than 45° and an aero bore that no longer contains the centreline.
+fn check_blend(stock: &TubeOverride) -> CoreResult<()> {
+    for (index, w) in stock.stations.windows(2).enumerate() {
+        for station in w {
+            if station.kind == "aero" {
+                let r = station.width_mm / 2.;
+                let centre = -station.height_mm / 2. + r;
+                let scale = (r - station.wall_mm) / r;
+                let tip = centre + (station.height_mm - r) * scale;
+                if tip <= 0. && -centre >= r - station.wall_mm {
+                    return invalid_geometry(
+                        "An aero section's bore no longer surrounds the tube axis; reduce its wall or its chord to join it to another shape",
+                    );
+                }
+            }
+        }
+        if w[0].kind == w[1].kind {
+            continue;
+        }
+        let (a, b) = (sampled(&w[0]), sampled(&w[1]));
+        let moved =
+            a.0.iter()
+                .zip(&b.0)
+                .chain(a.1.iter().zip(&b.1))
+                .map(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]))
+                .fold(0., f64::max);
+        let span = w[1].s_mm - w[0].s_mm;
+        if moved > BLEND_SLOPE * span {
+            return Err(CoreError::geometry(format!(
+                "The shape change between stations {} and {} moves the outline {:.1} mm over {:.1} mm; place them at least {:.1} mm apart",
+                index + 1,
+                index + 2,
+                moved,
+                span,
+                moved / BLEND_SLOPE
+            )));
+        }
+    }
+    Ok(())
+}
+
 struct Evaluated {
     value: Value,
     area: f64,
@@ -396,6 +761,9 @@ fn evaluate(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<Evaluat
     let height = a.height_mm + (b.height_mm - a.height_mm) * t;
     let wall = a.wall_mm + (b.wall_mm - a.wall_mm) * t;
     let corner = a.corner_radius_mm + (b.corner_radius_mm - a.corner_radius_mm) * t;
+    if stock.mixed() {
+        return evaluate_blend(stock, seg, s, original, a, b, t, wall);
+    }
     let (outer, inner, area) = contour(&a.kind, width, height, wall, corner)?;
     let moment = if a.kind == "aero" {
         [0., teardrop(width, height, wall).3]
@@ -444,9 +812,65 @@ fn evaluate(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<Evaluat
         v: vr,
     })
 }
+/// The roll-rotated section frame at developed position s.
+fn frame(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<(P, P, P, P)> {
+    let (origin, tangent) = at(seg, s)?;
+    let u = [0., 1., 0.];
+    let v = cross(tangent, u);
+    let roll = stock.roll_deg.to_radians();
+    let ur = add(mul(u, roll.cos()), mul(v, roll.sin()));
+    let vr = add(mul(v, roll.cos()), mul(u, -roll.sin()));
+    Ok((origin, tangent, ur, vr))
+}
+
+/// A plane of a tube whose shape changes (#181): both outlines move point by
+/// point in a straight line between the sampled outlines of the bracketing
+/// stations, so the loft between stations is ruled and its sections are the
+/// polygons declared here.
+#[allow(clippy::too_many_arguments)]
+fn evaluate_blend(
+    stock: &TubeOverride,
+    seg: &[Segment],
+    s: f64,
+    original: f64,
+    a: &Station,
+    b: &Station,
+    t: f64,
+    wall: f64,
+) -> CoreResult<Evaluated> {
+    let (pa, pb) = (sampled(a), sampled(b));
+    let mix = |p: &[Q], q: &[Q]| -> Vec<Q> {
+        p.iter()
+            .zip(q)
+            .map(|(p, q)| [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t])
+            .collect()
+    };
+    let (outer, inner) = (mix(&pa.0, &pb.0), mix(&pa.1, &pb.1));
+    let (outer_area, outer_u, outer_v) = polygon_area_moment(&outer);
+    let (inner_area, inner_u, inner_v) = polygon_area_moment(&inner);
+    let area = outer_area - inner_area;
+    let half = |axis: usize| outer.iter().map(|p| p[axis].abs()).fold(0., f64::max);
+    let (origin, tangent, ur, vr) = frame(stock, seg, s)?;
+    let section = json!({"kind":"blend","from_kind":a.kind,"to_kind":b.kind,"blend":t,
+        "width_mm":2.*half(0),"height_mm":2.*half(1),"wall_mm":wall,"corner_radius_mm":0.,
+        "outer":outer,"inner":inner,"area_mm2":area,
+        "outer_outline_error_bound_mm":pa.2.max(pb.2)});
+    let value = json!({"s_mm":s,"stock_s_mm":original,"origin_mm":origin,"tangent":tangent,"axis_u":ur,"axis_v":vr,"section":section});
+    Ok(Evaluated {
+        value,
+        area,
+        moment: [outer_u - inner_u, outer_v - inner_v],
+        tangent,
+        u: ur,
+        v: vr,
+    })
+}
+
 fn unique(mut values: Vec<f64>) -> Vec<f64> {
     values.sort_by(|a, b| a.total_cmp(b));
-    values.dedup_by(|a, b| *a == *b);
+    // A station at the middle node and the middle sample can differ by an
+    // ulp; one plane serves both.
+    values.dedup_by(|a, b| (*a - *b).abs() <= 1e-9);
     values
 }
 pub(crate) fn end_corner(start: P, end: P, bends: &[Bend]) -> CoreResult<P> {
@@ -455,8 +879,8 @@ pub(crate) fn end_corner(start: P, end: P, bends: &[Bend]) -> CoreResult<P> {
 }
 
 pub(crate) fn sample_section(stock: &TubeOverride, start: P, end: P, s: f64) -> CoreResult<Value> {
-    let (_, segments, _) = path(start, end, &stock.bends)?;
-    Ok(evaluate(stock, &segments, s)?.value)
+    let (_, segments, length) = path(start, end, &stock.bends)?;
+    Ok(evaluate(&stock.effective(length), &segments, s)?.value)
 }
 
 pub(crate) fn terminal_start(stock: &TubeOverride, start: P, end: P) -> CoreResult<P> {
@@ -744,9 +1168,15 @@ fn straight_round_lateral_wall(stations: &[Value]) -> Option<f64> {
     Some(minimum)
 }
 
-pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
-    stock.validate()?;
-    let (points, segments, length) = path(start, end, &stock.bends)?;
+pub fn resolve(declared: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
+    declared.validate()?;
+    let (points, segments, length) = path(start, end, &declared.bends)?;
+    let effective = declared.effective(length);
+    let stock = &effective;
+    let mixed = stock.mixed();
+    if mixed {
+        check_blend(stock)?;
+    }
     if stock.trim_start_mm + length > stock.stock_length_mm + 1e-8 {
         return invalid_geometry("Tube stock is too short for the curved cut");
     }
@@ -814,12 +1244,19 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .iter()
         .map(|s| Ok(evaluate(stock, &segments, *s)?.value))
         .collect::<CoreResult<Vec<_>>>()?;
-    let section_kind = stock.stations[0].kind.as_str();
-    let lost_intervals = within_stock
+    let section_kind = if mixed {
+        "blend"
+    } else {
+        stock.stations[0].kind.as_str()
+    };
+    let lost_intervals = !mixed
+        && within_stock
         && stock.bends.is_empty()
         && matches!(section_kind, "round" | "oval")
         && !material_intervals_preserved(stock, length, &station_values);
-    let minimum_wall = if within_stock && envelope["reason"] != "non_planar_path" {
+    let minimum_wall = if mixed {
+        None
+    } else if within_stock && envelope["reason"] != "non_planar_path" {
         if lost_intervals {
             let (bound, _) = original_wall_limits(stock, length, max_extent);
             (bound.is_normal() && bound > 0.).then_some(bound)
@@ -831,7 +1268,8 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     };
     // Original intervals detect variation even when reversed cut coordinates
     // round two very close material knots to the same resolved station.
-    let exact_wall = if within_stock
+    let exact_wall = if !mixed
+        && within_stock
         && !lost_intervals
         && envelope["reason"] != "non_planar_path"
         && cut_has_constant_section(stock, length)
@@ -856,14 +1294,18 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     // normal offsets identify each point's signed distance to the extended
     // centerline. That distance is 1-Lipschitz, so together with the fixed
     // lateral coordinate it bounds cross-station pairs by the section gap.
-    let lateral_wall = if !stock.bends.is_empty() && envelope["reason"].is_null() {
+    let lateral_wall = if mixed {
+        None
+    } else if !stock.bends.is_empty() && envelope["reason"].is_null() {
         exact_wall
     } else if within_stock && stock.bends.is_empty() && !lost_intervals {
         straight_round_lateral_wall(&station_values)
     } else {
         None
     };
-    let lateral_wall_bound = if envelope["reason"].is_null()
+    let lateral_wall_bound = if mixed {
+        None
+    } else if envelope["reason"].is_null()
         && exact_wall.is_none()
         && (lost_intervals
             || !stock.bends.is_empty()
@@ -877,12 +1319,11 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     } else {
         None
     };
-    let integrand = |s: f64| -> CoreResult<f64> {
+    // Every window lies on one segment (the samples include the segment
+    // ends); take it from the window's middle so the shared end points of a
+    // bend are integrated with the bend, or the straight, they belong to.
+    let integrand = |s: f64, x: &Segment| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
-        let x = segments
-            .iter()
-            .find(|p| s <= p.s1 + 1e-9)
-            .unwrap_or_else(|| segments.last().unwrap());
         if x.center.is_none() {
             return Ok(item.area);
         }
@@ -891,6 +1332,11 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     };
     let mut volume = 0.;
     for w in samples.windows(2) {
+        let middle = (w[0] + w[1]) / 2.;
+        let x = segments
+            .iter()
+            .find(|p| middle <= p.s1)
+            .unwrap_or_else(|| segments.last().unwrap());
         let step = (w[1] - w[0]) / 8.;
         let mut sum = 0.;
         for i in 0..=8 {
@@ -901,14 +1347,117 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
             } else {
                 2.
             };
-            sum += factor * integrand(w[0] + i as f64 * step)?;
+            sum += factor * integrand(w[0] + i as f64 * step, x)?;
         }
         volume += step / 3. * sum;
     }
     let path_values:Vec<Value>=segments.iter().map(|x|{if let Some(c)=x.center{json!({"kind":"arc","start_mm":x.start,"end_mm":x.end,"center_mm":c,"normal":x.axis,"radius_mm":x.radius,"angle_rad":x.angle,"s0_mm":x.s0,"s1_mm":x.s1})}else{json!({"kind":"line","start_mm":x.start,"end_mm":x.end,"s0_mm":x.s0,"s1_mm":x.s1})}}).collect();
-    Ok(
-        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"minimum_lateral_wall_mm":lateral_wall,"minimum_lateral_wall_bound_mm":lateral_wall_bound,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
-    )
+    let mut station_values = station_values;
+    let mut section_values = section_values;
+    let mut sampled_minimum = f64::INFINITY;
+    if mixed {
+        for plane in station_values.iter_mut().chain(section_values.iter_mut()) {
+            let section = &mut plane["section"];
+            let outline = |key: &str| -> Vec<Q> {
+                serde_json::from_value(section[key].clone()).expect("blended outline")
+            };
+            let wall = sampled_wall(&outline("outer"), &outline("inner"));
+            section["minimum_wall_sampled_mm"] = json!(wall);
+            sampled_minimum = sampled_minimum.min(wall);
+        }
+    }
+    if declared.on_centreline() {
+        // Name the start, middle and end nodes of the authored stations.
+        for plane in &mut station_values {
+            let at = plane["s_mm"].as_f64().unwrap() / length;
+            let node = declared
+                .centreline_stations
+                .iter()
+                .find(|c| (c.at * length - at * length).abs() < 1e-9)
+                .map(|c| match c.at {
+                    0. => json!("start"),
+                    0.5 => json!("middle"),
+                    1. => json!("end"),
+                    _ => json!("station"),
+                });
+            plane["at"] = json!(at);
+            plane["node"] = node.unwrap_or(Value::Null);
+        }
+    }
+    let join = join_report(stock, length);
+    let mut out = json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"minimum_lateral_wall_mm":lateral_wall,"minimum_lateral_wall_bound_mm":lateral_wall_bound,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]});
+    out["join"] = join;
+    out["station_reference"] = json!(if declared.on_centreline() {
+        "centreline"
+    } else {
+        "stock"
+    });
+    if mixed {
+        out["minimum_section_wall_sampled_mm"] = json!(sampled_minimum);
+        out["warnings"].as_array_mut().unwrap().push(json!(
+            "Shape transitions are lofts between outlines sampled at 128 points; the polygons are the geometry."
+        ));
+    }
+    if let Some(material) = declared.material {
+        let density = material.density_g_cm3();
+        out["material"] = json!(material);
+        out["assumed_density_g_cm3"] = json!(density);
+        out["estimated_mass_g"] = json!(volume * density / 1000.);
+    }
+    Ok(out)
+}
+
+/// How the sections join (#181): one constant section is swept; otherwise a
+/// loft joins consecutive stations, tapering within one shape and blending
+/// point by point between different shapes.
+fn join_report(stock: &TubeOverride, length: f64) -> Value {
+    let key = |s: &Station| {
+        (
+            s.kind.clone(),
+            s.width_mm,
+            s.height_mm,
+            s.wall_mm,
+            s.corner_radius_mm,
+        )
+    };
+    // The preset a station was authored with: a rectangle with equal sides is a square.
+    let shape = |s: &Station| {
+        if s.kind == "rectangular" && s.width_mm == s.height_mm {
+            "square".to_string()
+        } else {
+            s.kind.clone()
+        }
+    };
+    let constant = stock.stations.windows(2).all(|w| key(&w[0]) == key(&w[1]));
+    let to_cut = |x: f64| {
+        let physical = if stock.reverse {
+            stock.stock_length_mm - x
+        } else {
+            x
+        } - stock.trim_start_mm;
+        (-1e-9..=length + 1e-9)
+            .contains(&physical)
+            .then_some(physical.clamp(0., length))
+    };
+    let transitions: Vec<Value> = stock
+        .stations
+        .windows(2)
+        .enumerate()
+        .map(|(index, w)| {
+            let kind = if key(&w[0]) == key(&w[1]) {
+                "constant"
+            } else if w[0].kind == w[1].kind {
+                "taper"
+            } else {
+                "blend"
+            };
+            json!({"from_station":index,"to_station":index+1,"kind":kind,
+                "from_shape":shape(&w[0]),"to_shape":shape(&w[1]),
+                "from_stock_s_mm":w[0].s_mm,"to_stock_s_mm":w[1].s_mm,
+                "from_s_mm":to_cut(w[0].s_mm),"to_s_mm":to_cut(w[1].s_mm)})
+        })
+        .collect();
+    json!({"mode":if constant {"sweep"} else {"loft"},"transitions":transitions})
 }
 
 #[cfg(test)]
@@ -921,5 +1470,171 @@ mod wall_minimum_tests {
         assert!((elliptic_wall_minimum(36., 26., 0.8) - expected).abs() < 1e-12);
         assert!((elliptic_wall_minimum(26., 36., 0.8) - expected).abs() < 1e-12);
         assert_eq!(elliptic_wall_minimum(40., 40., 1.), 1.);
+    }
+}
+
+#[cfg(test)]
+mod authored_section_tests {
+    use super::*;
+
+    fn station(s_mm: f64, kind: &str, width: f64, height: f64, wall: f64, corner: f64) -> Station {
+        Station {
+            s_mm,
+            kind: kind.into(),
+            width_mm: width,
+            height_mm: height,
+            wall_mm: wall,
+            corner_radius_mm: corner,
+        }
+    }
+
+    #[test]
+    fn rays_meet_the_exact_contours() {
+        // Every vertex of the exact contours lies on the ray outline.
+        for (kind, w, h, wall, corner) in [
+            ("oval", 30., 18., 1., 0.),
+            ("rectangular", 40., 24., 1.2, 4.),
+            ("rectangular", 40., 24., 1.2, 0.),
+            ("aero", 22., 48., 0.9, 0.),
+        ] {
+            let (outer, inner, _) = contour(kind, w, h, wall, corner).unwrap();
+            for (points, t) in [(outer, 0.), (inner, wall)] {
+                for p in points {
+                    let rho = p[0].hypot(p[1]);
+                    let hit = ray(kind, w, h, t, corner, p[0] / rho, p[1] / rho);
+                    assert!((hit - rho).abs() < 1e-9, "{kind} {t}: {hit} vs {rho}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_round_to_aero_blend_is_ruled_and_exactly_integrated() {
+        let stock = TubeOverride {
+            stock_length_mm: 0.,
+            trim_start_mm: 0.,
+            reverse: false,
+            roll_deg: 0.,
+            source: "test".into(),
+            stations: vec![],
+            centreline_stations: [
+                (0., "round", 32., 32.),
+                (0.5, "oval", 30., 40.),
+                (1., "aero", 24., 48.),
+            ]
+            .map(|(at, kind, w, h)| CentrelineStation {
+                at,
+                kind: kind.into(),
+                width_mm: w,
+                height_mm: h,
+                wall_mm: 1.,
+                corner_radius_mm: 0.,
+            })
+            .to_vec(),
+            bends: vec![],
+            material: Some(TubeMaterial::Titanium),
+        };
+        let out = resolve(&stock, [0., 0., 0.], [500., 0., 0.]).unwrap();
+        assert_eq!(out["join"]["mode"], "loft");
+        assert_eq!(out["join"]["transitions"][1]["kind"], "blend");
+        assert_eq!(out["station_reference"], "centreline");
+        let nodes: Vec<_> = out["stations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["node"].clone())
+            .collect();
+        assert_eq!(nodes, [json!("start"), json!("middle"), json!("end")]);
+        // The volume of a ruled loft between parallel polygons is the
+        // prismatoid formula on each interval.
+        let effective = stock.effective(500.);
+        let area = |s: &Station| {
+            let (o, i) = outlines(s);
+            polygon_area_moment(&o).0 - polygon_area_moment(&i).0
+        };
+        let mid = |a: &Station, b: &Station| {
+            let ((oa, ia), (ob, ib)) = (outlines(a), outlines(b));
+            let m = |p: &[Q], q: &[Q]| -> Vec<Q> {
+                p.iter()
+                    .zip(q)
+                    .map(|(p, q)| [(p[0] + q[0]) / 2., (p[1] + q[1]) / 2.])
+                    .collect()
+            };
+            polygon_area_moment(&m(&oa, &ob)).0 - polygon_area_moment(&m(&ia, &ib)).0
+        };
+        let st = &effective.stations;
+        let expected: f64 = st
+            .windows(2)
+            .map(|w| {
+                (w[1].s_mm - w[0].s_mm) / 6. * (area(&w[0]) + 4. * mid(&w[0], &w[1]) + area(&w[1]))
+            })
+            .sum();
+        let volume = out["volume_mm3"].as_f64().unwrap();
+        assert!(
+            (volume - expected).abs() < 1e-9 * expected,
+            "{volume} {expected}"
+        );
+        assert!((out["estimated_mass_g"].as_f64().unwrap() - volume * 4.51 / 1000.).abs() < 1e-9);
+        let wall = out["minimum_section_wall_sampled_mm"].as_f64().unwrap();
+        assert!(wall > 0.9 && wall <= 1. + 1e-9, "{wall}");
+    }
+
+    #[test]
+    fn an_abrupt_shape_change_is_refused_with_the_distance_needed() {
+        let stock = TubeOverride {
+            stock_length_mm: 100.,
+            trim_start_mm: 0.,
+            reverse: false,
+            roll_deg: 0.,
+            source: "test".into(),
+            stations: vec![
+                station(0., "round", 30., 30., 1., 0.),
+                station(5., "rectangular", 60., 20., 1., 2.),
+                station(100., "rectangular", 60., 20., 1., 2.),
+            ],
+            centreline_stations: vec![],
+            bends: vec![],
+            material: None,
+        };
+        let error = resolve(&stock, [0., 0., 0.], [100., 0., 0.])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("between stations 1 and 2") && error.contains("apart"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn centreline_stations_require_the_three_nodes() {
+        let mut stock = TubeOverride {
+            stock_length_mm: 0.,
+            trim_start_mm: 0.,
+            reverse: false,
+            roll_deg: 0.,
+            source: "test".into(),
+            stations: vec![],
+            centreline_stations: [0., 1.]
+                .map(|at| CentrelineStation {
+                    at,
+                    kind: "round".into(),
+                    width_mm: 30.,
+                    height_mm: 30.,
+                    wall_mm: 1.,
+                    corner_radius_mm: 0.,
+                })
+                .to_vec(),
+            bends: vec![],
+            material: None,
+        };
+        assert!(stock.validate().is_err());
+        let middle = CentrelineStation {
+            at: 0.5,
+            ..stock.centreline_stations[0].clone()
+        };
+        stock.centreline_stations.insert(1, middle);
+        stock.validate().unwrap();
+        stock.stock_length_mm = 400.;
+        assert!(stock.validate().is_err());
     }
 }

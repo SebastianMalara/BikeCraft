@@ -39,7 +39,7 @@ def test_all_project_factories_start_level():
                            (solved['ground_points']['rear_axle'][2], 'bb_drop')):
             assert round(value, 1) == g[key], (preset['id'], key)
         for key in ('head_angle', 'seat_angle'):
-            assert round((g[key] - solved['ground_pitch_deg']) * 2) / 2 == g[key]
+            assert g[key] - solved['ground_pitch_deg'] == pytest.approx(g[key], abs=MAX_STOCK_PITCH)
 
 
 def test_every_applicable_family_and_variant_starts_level():

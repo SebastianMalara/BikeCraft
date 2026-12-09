@@ -1,6 +1,7 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
 import {bindAriaLabel, bindMessage, decimal, fileName, localizedOption, number, serverErrorCopy, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
+import {bindDrivetrainLab} from "./drivetrain-lab.js";
 import {bindDrivetrainWizard} from "./drivetrain-wizard.js";
 import {acceptDecimalComma} from "./decimal-input.js";
 import {limitFor, withinLimit} from "./geometry-limits.js";
@@ -55,6 +56,8 @@ import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
 import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
+import {SECTION_PRESETS, TUBE_MATERIALS, presetOf, storedSection, overrideStations, shapesLabel, stationName,
+  drawCrossSection, drawLongitudinal, describeJoin, sectionErrorMessage} from "./tube-sections.js";
 import {bindTubeCatalogPicker} from "./tube-catalog-picker.js";
 import {bindStandardDimensions, standardCode, withStandardAnnotations} from "./standard-dimensions.js";
 import {applyTubeShades} from "./tube-shades.js";
@@ -85,7 +88,11 @@ let workspace, workspaceModule, accountName, activeArchive;
 
 const drawing = $("#drawing");
 const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
-  $("#open-drawing-settings"), $("#drawing-settings"));
+  $("#open-drawing-settings"), $("#drawing-settings"), {
+    apply: (document, before) => commitProjectEdit(undefined, {document},
+      {id:"drawing.layout.updated"}, undefined, undefined, before),
+    canEdit: () => !replacing && !drag && coreState === "ready" && previewState === "ready",
+  });
 const centerlines = $("#drawing-centerlines");
 const centerlinePreference = "bikecraft.drawing.centerlines";
 try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}
@@ -99,7 +106,7 @@ centerlines.addEventListener("change", () => {
   applyCenterlines();
   try { localStorage.setItem(centerlinePreference, centerlines.checked ? "on" : "off"); } catch {}
 });
-const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel(), positionHeadsetTarget);
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => { drawingHandles.cancel(); standardDimensions.cancel(); }, positionHeadsetTarget);
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing,
   paint:svg => applyTubeShades(svg, lastResult?.document)});
 const fields = $("#fields");
@@ -141,10 +148,15 @@ async function drawingRequest(operation, payload) {
   }
 }
 const makeRaster = (svg, settings) => drawingRequest("studio.raster", {svg, settings});
+const componentSelection = {only:false, chosen:new Set()};
+const componentRequest = (operation, payload) => core.request(++revision, {operation, payload});
 const drawingExport = bindDrawingExport({
   entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
   download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
-  makeDxf: (project, view) => drawingRequest("studio.dxf", {document:project, view, language:preferences.current().ui_language}),
+  componentSelection, componentRequest, massCsv,
+  makeDxf: (project, view, components) => drawingRequest("studio.dxf", {
+    document:project, view, components, language:preferences.current().ui_language,
+  }),
 });
 bindConstructionExport({
   dialog: $("#drawing-export-dialog"), current: () => documentState, download,
@@ -159,9 +171,12 @@ const drawingComparison = bindDrawingComparison({
 });
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
-  current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name, standards: exportStandards()}),
-  render: (document, view, settings) => core.request(++revision, {
-    operation: "studio.sheet", view, payload: {document, settings, centerlines:centerlines.checked, ui_language:preferences.current().ui_language},
+  componentSelection,
+  current: () => ({document:documentState, view:renderedView, name:lastResult.effective_geometry.name,
+    standards:exportStandards(), mass:massReport, svg:lastResult.svg}),
+  render: (document, view, settings, components) => core.request(++revision, {
+    operation: "studio.sheet", view, payload: {document, settings, components, centerlines:centerlines.checked,
+      ui_language:preferences.current().ui_language},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
   makeBatch: (entries, format) => core.request(++revision, {operation: "studio.batch", payload: {entries, format}}),
@@ -178,6 +193,12 @@ const newDialog = $("#new-project");
 const newForm = $("#new-project-form");
 const newName = $("#new-name");
 const newPreset = $("#new-preset");
+const metalControls = $("#metal-starter-controls");
+const metalPurpose = $("#metal-purpose");
+const metalArchetype = $("#metal-archetype");
+const metalSize = $("#metal-size");
+const metalStarters = [];
+const metalChoice = "metal-starters";
 const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"]);
 const groups = [
   ...primary.sections,
@@ -258,7 +279,7 @@ const buildStorageKey = "bikecraft:studio-builds:v1";
 const buildOptions = $("#build-options");
 const cadPreviewEntry = $("#open-cad-preview");
 bindCadPreview({
-  entry: cadPreviewEntry, dialog: $("#cad-preview-dialog"),
+  entry: cadPreviewEntry, dialog: $("#cad-preview-dialog"), download,
   current: () => completedBuild && {
     mesh: completedBuild.record.download.mesh,
     name: completedBuild.name,
@@ -1105,12 +1126,27 @@ new ResizeObserver(() => {
   drawingStage.style.setProperty("--gesture-space", (gestureNote.offsetHeight + 6) + "px");
 }).observe(gestureNote);
 const drawingToolButtons = $(".drawing-tool-buttons");
-drawingToolButtons.addEventListener("toggle", event => {
-  const tool = event.target;
-  if (tool.parentElement === drawingToolButtons && tool.open && matchMedia("(max-width: 760px)").matches) {
-    tool.querySelector(".drawing-tool-content").scrollIntoView({block: "nearest"});
-  }
-}, true);
+const detailsToggle = $("#drawing-details-toggle");
+const drawingDetails = $("#drawing-details-content");
+function setDrawingDetails(open) {
+  if (!open && drawingDetails.contains(document.activeElement)) detailsToggle.focus();
+  detailsToggle.setAttribute("aria-expanded", String(open));
+  drawingDetails.hidden = !open;
+}
+detailsToggle.addEventListener("click", () => setDrawingDetails(drawingDetails.hidden));
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey ||
+      event.ctrlKey || event.metaKey || event.code !== "KeyD" || $("dialog:modal") ||
+      event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  setDrawingDetails(drawingDetails.hidden);
+  detailsToggle.focus({preventScroll:true});
+});
+$("#review-build").addEventListener("click", event => {
+  event.preventDefault();
+  setDrawingDetails(true);
+  $("#downloads").focus();
+});
 drawingToolButtons.addEventListener("keydown", event => {
   const tool = event.target.closest(".drawing-tool-buttons > details[open]");
   if (event.key !== "Escape" || !tool || event.defaultPrevented) return;
@@ -1341,12 +1377,25 @@ const pedalFit = bindPedalFit($("#drivetrain-pedals"));
 $("#rider-shoes-slot").append($("#drivetrain-shoe-controls"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
+const driveLabTask = document.createElement("button");
+driveLabTask.id = "task-drivetrain-lab";
+driveLabTask.type = "button";
+driveLabTask.disabled = true;
+bindMessage(driveLabTask, "drivetrainLab.title");
+studioTasks.querySelector(".studio-task-list").append(driveLabTask);
+const driveLab = bindDrivetrainLab({
+  entry: $("#open-drivetrain-lab"), task: driveLabTask, current: () => documentState,
+  request: (operation, payload) => api("/api/drivetrain-lab/" + operation, payload),
+  commit: (source, study, onError) => commitProjectEdit("project.drivetrain_lab.save", {study},
+    {id:"drivetrainLab.saved"}, undefined, onError, source),
+  download,
+});
 const driveWizard = bindDrivetrainWizard({
   attach: attachDrivetrain, grid: $("#drive-grid"), catalog: componentCatalog,
   current: () => documentState,
-  request: async (operation, payload) => {
+  request: async (operation, payload, resultOnly) => {
     try {
-      return await core.request(++revision, {operation, payload, view: "side"});
+      return await core.request(++revision, {operation, payload, view: "side", resultOnly});
     } catch (error) {
       onExportCoreError(error);
       throw error;
@@ -1355,6 +1404,7 @@ const driveWizard = bindDrivetrainWizard({
   commit: (source, document, onError) => commitProjectEdit(undefined, {document},
     {id: source.drivetrain ? "drive.updated" : "drive.added"}, undefined, onError, source),
   focusGrid: () => openDriveGrid(),
+  exploreLab: (source, resume, candidate) => driveLab.open(source, undefined, resume, candidate),
   setError: setDrivetrainError,
 });
 $("#topology-studies").append(powerUnitEntry);
@@ -1377,7 +1427,9 @@ const tubeEditButton = $("#edit-tube");
 const tubeSection = $("#tube-section-inspector");
 const tubeSectionStation = $("#tube-section-station");
 const tubeSectionPositions = new Map();
-const tubeKinds = ["round", "oval", "rectangular", "aero"];
+const tubeKinds = SECTION_PRESETS;
+const tubeMaterial = $("#tube-material");
+const tubeReference = $("#tube-reference");
 let tubeEditRole;
 tubesPanel.append($("#tube-profiles"), $("#miter-entry"), $("#workshop-entry"));
 const workshop = bindWorkshop({
@@ -1756,6 +1808,8 @@ miterDownload.addEventListener("click", async () => {
   }
 });
 for (const kind of tubeKinds) tubeKind.add(localizedOption("tube.kind." + kind, kind));
+tubeMaterial.add(localizedOption("tube.authored.materialNone", ""));
+for (const material of TUBE_MATERIALS) tubeMaterial.add(localizedOption("tube.authored.material." + material, material));
 const massItem = $("#mass-item");
 const attachMass = $("#attach-mass");
 const riderMassItem = $("#rider-mass-item");
@@ -2566,7 +2620,7 @@ function showDrivetrainGears(drivetrain, metrics, ratioEvidence) {
 function syncDrivetrain(resolved, resetInputs) {
   const drivetrain = documentState.drivetrain;
   drivetrainDetails.hidden = !drivetrain;
-  driveWizard.sync(documentState, resetInputs);
+  driveWizard.sync(documentState, resetInputs, resolved);
   if (resetInputs || !drivetrain) {
     for (const details of [...drivetrainDetails.querySelectorAll("details"), $(".drive-dimensions")]) details.open = false;
   }
@@ -3543,32 +3597,44 @@ function drawTubeSection() {
   const tube = selectedTube();
   const sample = tube?.stations?.[tubeSectionStation.value];
   if (!sample) return;
-  const svg = $("#tube-section-diagram");
   const section = sample.section;
-  const points = section.outer;
-  const x = points.map(([u]) => u);
-  const y = points.map(([, v]) => -v);
-  const margin = Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)) / 8;
-  svg.setAttribute("viewBox", [Math.min(...x) - margin, Math.min(...y) - margin,
-    Math.max(...x) - Math.min(...x) + 2 * margin, Math.max(...y) - Math.min(...y) + 2 * margin].join(" "));
-  const contour = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  const path = (outline) => "M " + outline.map(([u, v]) => u + " " + (-v)).join(" L ") + " Z";
-  contour.setAttribute("d", path(section.outer) + " " + path(section.inner));
-  contour.setAttribute("fill-rule", "evenodd");
-  contour.setAttribute("fill", "#395e4d");
-  svg.replaceChildren(contour);
-  bindMessage($("#tube-section-size"), "tube.sectionReport", () => ({
-    dimensions: text(section.kind === "aero" ? "tube.aeroDims" : "tube.sectionDims", {
-      width:formatTubeLength(section.width_mm), height:formatTubeLength(section.height_mm),
-    }),
-    wall:formatTubeLength(section.wall_mm), station:formatTubeLength(sample.stock_s_mm),
+  drawCrossSection($("#tube-section-diagram"), section);
+  const blend = section.kind === "blend";
+  const centreline = sample.node !== undefined;
+  // At a station of a shape change the authored preset and sizes read better than the blend (#181).
+  const declared = overrideStations(tubeOverride(tubeMember.value));
+  const authored = centreline && declared.length === tube.stations.length ? declared[Number(tubeSectionStation.value)] : null;
+  const shown = authored ?? section;
+  bindMessage($("#tube-section-size"), centreline ? "tube.authored.sectionReport" : "tube.sectionReport", () => ({
+    dimensions: blend && !authored ? text("tube.authored.blendDims", {
+      from:text("tube.kind." + section.from_kind), to:text("tube.kind." + section.to_kind),
+      share:number(section.blend * 100, 0), width:formatTubeLength(section.width_mm), height:formatTubeLength(section.height_mm),
+    }) : (authored ? text("tube.kind." + presetOf(authored)) + " · " : "") +
+      text(shown.kind === "aero" ? "tube.aeroDims" : "tube.sectionDims", {
+        width:formatTubeLength(shown.width_mm), height:formatTubeLength(shown.height_mm),
+      }),
+    wall:formatTubeLength(shown.wall_mm), station:formatTubeLength(sample.stock_s_mm),
+    name:stationName(sample, Number(tubeSectionStation.value)),
   }));
   const wall = $("#tube-section-wall");
-  const minimum = section.minimum_wall_exact_mm;
-  wall.hidden = !Number.isFinite(minimum) || Number.isFinite(tube.minimum_section_wall_exact_mm);
-  bindMessage(wall, wall.hidden ? null : "tube.wallStation", () => ({wall:formatTubeWallMinimum(minimum)}));
-  bindMessage($("#tube-section-stock"), "tube.stockReport", () => ({
+  const minimum = blend ? section.minimum_wall_sampled_mm : section.minimum_wall_exact_mm;
+  wall.hidden = !Number.isFinite(minimum) || (!blend && Number.isFinite(tube.minimum_section_wall_exact_mm));
+  bindMessage(wall, wall.hidden ? null : blend ? "tube.authored.wallSampled" : "tube.wallStation", () => ({wall:formatTubeWallMinimum(minimum)}));
+  const stock = $("#tube-section-stock");
+  stock.hidden = centreline;
+  bindMessage(stock, centreline ? null : "tube.stockReport", () => ({
     start:formatTubeLength(tube.trim_start_mm), end:formatTubeLength(Math.max(0, tube.trim_end_mm)),
+  }));
+}
+
+function drawTubeProfile(resolved) {
+  drawLongitudinal($("#tube-long-section"), resolved, $("#tube-long-caption"));
+  describeJoin($("#tube-join-report"), null, resolved);
+  const material = $("#tube-material-report");
+  material.hidden = !resolved.material;
+  bindMessage(material, material.hidden ? null : "tube.authored.materialReport", () => ({
+    material:text("tube.authored.material." + resolved.material),
+    density:number(resolved.assumed_density_g_cm3, 2), mass:number(resolved.estimated_mass_g, 0) + " g",
   }));
 }
 
@@ -3592,7 +3658,7 @@ function syncTubeInspector(reset = false) {
   const profile = $("#tube-profile-state");
   if (override) {
     bindMessage(profile, resolved ? "tube.profileResolved" : "tube.profileCustom", () => ({
-      kind:text("tube.kind." + override.stations[0].kind),
+      kind:shapesLabel(override),
       length:resolved ? formatTubeLength(resolved.path.length_mm) : "",
     }));
   } else {
@@ -3608,12 +3674,16 @@ function syncTubeInspector(reset = false) {
   const lateralWall = resolved?.minimum_lateral_wall_mm;
   const minimum = resolved?.minimum_section_wall_exact_mm;
   const bound = resolved?.minimum_section_wall_bound_mm;
+  const sampled = resolved?.minimum_section_wall_sampled_mm;
   if (Number.isFinite(lateralWall)) {
     wall.hidden = false;
     bindMessage(wall, "tube.wallLateral", () => ({wall:formatTubeWallMinimum(lateralWall)}));
   } else if (Number.isFinite(minimum)) {
     wall.hidden = false;
     bindMessage(wall, "tube.wallConstant", () => ({wall:formatTubeWallMinimum(minimum)}));
+  } else if (Number.isFinite(sampled)) {
+    wall.hidden = false;
+    bindMessage(wall, "tube.authored.wallSampledTube", () => ({wall:formatTubeWallMinimum(sampled)}));
   } else {
     wall.hidden = !Number.isFinite(bound);
     bindMessage(wall, wall.hidden ? null : "tube.wallBound", () => ({
@@ -3628,12 +3698,18 @@ function syncTubeInspector(reset = false) {
   }));
   tubeSection.hidden = !samples.length;
   tubeSectionStation.replaceChildren(...samples.map((sample, index) => {
+    if (sample.node !== undefined) {
+      return localizedOption("tube.authored.stationOption", index, () => ({
+        name:stationName(sample, index), length:formatTubeLength(sample.s_mm),
+      }));
+    }
     const id = index === 0 ? "tube.stationStart" : index === samples.length - 1 ? "tube.stationEnd" : "tube.stationOption";
     return localizedOption(id, index, () => ({index:index + 1, length:formatTubeLength(sample.s_mm)}));
   }));
   if (samples.length) {
     tubeSectionStation.value = Math.min(tubeSectionPositions.get(role) ?? 0, samples.length - 1);
     drawTubeSection();
+    drawTubeProfile(resolved);
   }
   const isSelected = !rearContext && inspectorPanels.get("panel-tubes").panel.open;
   for (const member of drawing.querySelectorAll("[data-tube]")) {
@@ -3665,6 +3741,19 @@ function sectionFields(station) {
   ];
 }
 
+// Each station row chooses its own shape preset (#181).
+function shapeField(preset) {
+  const field = document.createElement("label");
+  field.className = "tube-row-shape";
+  bindMessage(field, "tube.authored.rowShape");
+  const control = document.createElement("select");
+  control.dataset.tubeKind = "";
+  for (const kind of tubeKinds) control.add(localizedOption("tube.kind." + kind, kind));
+  control.value = preset;
+  field.append(control);
+  return field;
+}
+
 function tubeDraftRow(fields, removable) {
   const row = document.createElement("fieldset");
   row.className = "tube-row";
@@ -3692,10 +3781,19 @@ const stationRows = $("#tube-station-rows");
 const bendRows = $("#tube-bend-rows");
 const stockLength = $("#tube-stock-length");
 
-function tubeStationRow(station, end = false) {
+function referenceMode() {
+  return tubeReference.value;
+}
+
+// node: "station" (removable, with its position), or the fixed "middle" and "end" nodes.
+function tubeStationRow(station, node = "station") {
   const fields = sectionFields(station);
-  if (!end) fields.unshift(tubeNumber("s_mm", "tube.stockPosition", station.s_mm, 0, 5000));
-  return tubeDraftRow(fields, end ? null : "#add-tube-station");
+  if (node === "station") fields.unshift(referenceMode() === "nodes"
+    ? tubeNumber("at_pct", "tube.authored.position", Number((station.at * 100).toFixed(3)), 0, 100)
+    : tubeNumber("s_mm", "tube.stockPosition", station.s_mm, 0, 5000));
+  const row = tubeDraftRow([shapeField(presetOf(station)), ...fields], node === "station" ? "#add-tube-station" : null);
+  row.dataset.node = node;
+  return row;
 }
 
 function tubeBendRow(bend) {
@@ -3710,50 +3808,90 @@ function tubeValue(scope, key) {
   return scope.querySelector('[data-tube-value="' + key + '"]').valueAsNumber;
 }
 
+// Bend rows share the row layout but carry no section, so they follow the first section.
+function rowPreset(row) {
+  return $("#tube-uniform").checked || !row.classList.contains("tube-row")
+    ? tubeKind.value : row.querySelector("[data-tube-kind]")?.value ?? tubeKind.value;
+}
+
+// Position of a station row: % along the tube from the start node, or mm on the stock.
+function rowPosition(row) {
+  if (row.dataset.node === "middle") return 50;
+  if (row.dataset.node === "end") return referenceMode() === "nodes" ? 100 : stockLength.valueAsNumber;
+  return tubeValue(row, referenceMode() === "nodes" ? "at_pct" : "s_mm");
+}
+
+// Rows follow their positions, so the order read is the order along the tube.
+function sortStationRows() {
+  const rows = [...stationRows.children];
+  const positions = new Map(rows.map((row) => [row, rowPosition(row)]));
+  if ([...positions.values()].some((value) => !Number.isFinite(value))) return;
+  const sorted = [...rows].sort((a, b) => positions.get(a) - positions.get(b));
+  if (sorted.every((row, index) => row === rows[index])) return;
+  const focused = document.activeElement;
+  stationRows.append(...sorted);
+  if (focused && stationRows.contains(focused)) focused.focus();
+}
+
 function syncTubeDraft() {
   const uniform = $("#tube-uniform").checked;
-  const kind = tubeKind.value;
+  const nodes = referenceMode() === "nodes";
   $("#tube-variable-stations").hidden = uniform;
-  $("#tube-first-section-note").hidden = uniform;
-  $("#tube-aero-note").hidden = kind !== "aero";
-  if (kind === "aero") tubeKind.setAttribute("aria-describedby", "tube-aero-note");
-  else tubeKind.removeAttribute("aria-describedby");
+  const firstNote = $("#tube-first-section-note");
+  firstNote.hidden = uniform;
+  bindMessage(firstNote, nodes ? "tube.authored.firstNode" : "tube.firstNote");
+  bindMessage($("#tube-reference-help"), nodes ? "tube.authored.referenceHelpNodes" : "tube.authored.referenceHelpStock");
+  for (const label of tubeEditor.querySelectorAll("[data-stock-only]")) {
+    label.hidden = nodes;
+    for (const input of label.querySelectorAll("input")) input.disabled = nodes;
+  }
+  const presets = new Set([tubeKind.value]);
   for (const input of tubeEditor.querySelectorAll("[data-tube-value]")) {
     const key = input.dataset.tubeValue;
-    const hidden = (key === "height_mm" && kind === "round") ||
-      (key === "corner_radius_mm" && kind !== "rectangular");
+    const row = input.closest(".tube-row") ?? input.closest(".input-grid");
+    const preset = rowPreset(row);
+    if (!uniform && stationRows.contains(input)) presets.add(preset);
+    const hidden = (key === "height_mm" && (preset === "round" || preset === "square")) ||
+      (key === "corner_radius_mm" && preset !== "rectangular" && preset !== "square");
     if (key === "width_mm") bindMessage(input.parentElement, {
-      round:"tube.diameter", aero:"tube.rearDiameter",
-    }[kind] ?? "tube.width");
-    if (key === "height_mm") bindMessage(input.parentElement, kind === "aero" ? "tube.chord" : "tube.height");
+      round:"tube.diameter", aero:"tube.rearDiameter", square:"tube.authored.side",
+    }[preset] ?? "tube.width");
+    if (key === "height_mm") bindMessage(input.parentElement, preset === "aero" ? "tube.chord" : "tube.height");
     input.parentElement.hidden = hidden;
     input.disabled = hidden || (uniform && stationRows.contains(input));
   }
+  for (const select of stationRows.querySelectorAll("[data-tube-kind]")) select.disabled = uniform;
+  $("#tube-aero-note").hidden = !presets.has("aero");
+  if (tubeKind.value === "aero") tubeKind.setAttribute("aria-describedby", "tube-aero-note");
+  else tubeKind.removeAttribute("aria-describedby");
   for (const grid of tubeEditor.querySelectorAll(".input-grid:has([data-tube-value=width_mm])")) {
-    panelControllers.get("panel-tubes")?.syncProfile(grid, kind);
+    panelControllers.get("panel-tubes")?.syncProfile(grid, rowPreset(grid.closest(".tube-row") ?? grid));
   }
-  for (const [rows, title] of [[stationRows, "tube.station"], [bendRows, "tube.bend"]]) {
-    [...rows.children].forEach((row, index) => {
-      const id = rows === stationRows && row === rows.lastElementChild ? "tube.finalStation" : title;
-      const values = {index:index + (rows === stationRows ? 2 : 1)};
-      bindMessage(row.querySelector("legend"), id, values);
-      const button = row.querySelector("button");
-      if (button) bindAriaLabel(button, "tube.removeRow", () => ({label:text(id, values).toLowerCase()}));
-    });
-  }
+  [...stationRows.children].forEach((row, index) => {
+    const node = row.dataset.node;
+    const id = nodes
+      ? {middle:"tube.authored.middleNode", end:"tube.authored.endNode"}[node] ?? "tube.authored.station"
+      : node === "end" ? "tube.finalStation" : "tube.station";
+    const position = rowPosition(row);
+    const values = {index:index + 2, position:Number.isFinite(position) ? number(position, 1) : "–"};
+    bindMessage(row.querySelector("legend"), id, values);
+    const button = row.querySelector(":scope > button");
+    if (button) bindAriaLabel(button, "tube.removeRow", () => ({label:text(id, values).toLowerCase()}));
+  });
+  [...bendRows.children].forEach((row, index) => {
+    const values = {index:index + 1};
+    bindMessage(row.querySelector("legend"), "tube.bend", values);
+    const button = row.querySelector(":scope > button");
+    if (button) bindAriaLabel(button, "tube.removeRow", () => ({label:text("tube.bend", values).toLowerCase()}));
+  });
   $("#add-tube-station").disabled = stationRows.children.length >= 15;
   $("#add-tube-bend").disabled = bendRows.children.length >= 3;
+  scheduleTubePreview();
 }
 
-function tubeSectionValues(row, s_mm) {
-  const kind = tubeKind.value;
-  const width_mm = tubeValue(row, "width_mm");
-  return {
-    s_mm, kind, width_mm,
-    height_mm: kind === "round" ? width_mm : tubeValue(row, "height_mm"),
-    wall_mm: tubeValue(row, "wall_mm"),
-    corner_radius_mm: kind === "rectangular" ? tubeValue(row, "corner_radius_mm") : 0,
-  };
+function tubeSectionValues(row, position) {
+  return {...position, ...storedSection(rowPreset(row), tubeValue(row, "width_mm"), tubeValue(row, "height_mm"),
+    tubeValue(row, "wall_mm"), tubeValue(row, "corner_radius_mm"))};
 }
 
 function defaultTubeDraft(role) {
@@ -3761,10 +3899,11 @@ function defaultTubeDraft(role) {
   const catalogTube = coreResources.tubes.find(({code}) => code === spec[role]?.code);
   const diameter = role === "seat_tube" ? spec.seat_od : catalogTube?.od ?? 35;
   const wall = role === "seat_tube" ? spec.seat_wall : catalogTube?.thickness?.[1] ?? 0.8;
-  const section = {kind: "round", width_mm: diameter, height_mm: diameter, wall_mm: wall};
+  const section = {kind: "round", width_mm: diameter, height_mm: diameter, wall_mm: wall, corner_radius_mm: 0};
+  // A new profile is authored at the tube's own nodes (#181); the stock reference stays one choice away.
   return {
-    stock_length_mm: 1000, trim_start_mm: 0, roll_deg: 0, reverse: false, source: "Quote iniziali di studio",
-    stations: [{...section, s_mm: 0}, {...section, s_mm: 1000}], bends: [],
+    roll_deg: 0, source: "Quote iniziali di studio", bends: [],
+    centreline_stations: [0, 0.5, 1].map((at) => ({...section, at})),
   };
 }
 
@@ -3778,18 +3917,24 @@ function openTubeEditor() {
   tubeEditRole = tubeMember.value;
   const existing = tubeOverride(tubeEditRole);
   const draft = existing ?? defaultTubeDraft(tubeEditRole);
-  const first = draft.stations[0];
-  tubeKind.value = first.kind;
+  const stations = overrideStations(draft);
+  const nodes = Boolean(draft.centreline_stations?.length);
+  tubeReference.value = nodes ? "nodes" : "stock";
+  const first = stations[0];
+  tubeKind.value = presetOf(first);
   bindMessage($("#tube-editor-title"), "tube.profileTitle", () => ({role:text("tube.role." + tubeEditRole)}));
   $("#tube-first-section").replaceChildren(...sectionFields(first));
-  stockLength.value = draft.stock_length_mm;
-  $("#tube-trim-start").value = draft.trim_start_mm;
+  stockLength.value = draft.stock_length_mm ?? 1000;
+  $("#tube-trim-start").value = draft.trim_start_mm ?? 0;
   $("#tube-roll").value = draft.roll_deg;
-  $("#tube-reverse").checked = draft.reverse;
+  $("#tube-reverse").checked = Boolean(draft.reverse);
   $("#tube-source").value = draft.source;
-  $("#tube-uniform").checked = draft.stations.length === 2 &&
-    ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"].every((key) => first[key] === draft.stations[1][key]);
-  stationRows.replaceChildren(...draft.stations.slice(1).map((station, index) => tubeStationRow(station, index === draft.stations.length - 2)));
+  tubeMaterial.value = draft.material ?? "";
+  const keys = ["kind", "width_mm", "height_mm", "wall_mm", "corner_radius_mm"];
+  $("#tube-uniform").checked = stations.length === (nodes ? 3 : 2) &&
+    stations.slice(1).every((station) => keys.every((key) => (first[key] ?? 0) === (station[key] ?? 0)));
+  stationRows.replaceChildren(...stations.slice(1).map((station, index) => tubeStationRow(station,
+    index === stations.length - 2 ? "end" : nodes && station.at === 0.5 ? "middle" : "station")));
   bendRows.replaceChildren(...draft.bends.map(tubeBendRow));
   bindMessage($("#tube-bend-reference"), "tube.bendReference", () => ({
     endpoints:text("tube.endpoints." + tubeEditRole),
@@ -3799,27 +3944,97 @@ function openTubeEditor() {
   reset.hidden = !existing;
   bindMessage(reset, tubeEditRole === "seat_tube" ? "tube.resetStandard" : "tube.resetCatalogue");
   setTubeEditorError();
-  syncTubeDraft();
+  clearTubePreview();
   tubeEditor.showModal();
+  syncTubeDraft();
   tubeKind.focus();
 }
 
 function tubeDraft() {
-  const stock_length_mm = stockLength.valueAsNumber;
-  const first = tubeSectionValues($("#tube-first-section"), 0);
-  return {
-    stock_length_mm, trim_start_mm: $("#tube-trim-start").valueAsNumber, roll_deg: $("#tube-roll").valueAsNumber,
-    reverse: $("#tube-reverse").checked, source: $("#tube-source").value.trim(),
-    stations: [first, ...($("#tube-uniform").checked ? [{...first, s_mm: stock_length_mm}]
-      : [...stationRows.children].map((row) => tubeSectionValues(row, row === stationRows.lastElementChild
-        ? stock_length_mm : tubeValue(row, "s_mm"))))],
+  const uniform = $("#tube-uniform").checked;
+  const rows = [...stationRows.children];
+  const common = {
+    roll_deg: $("#tube-roll").valueAsNumber, source: $("#tube-source").value.trim(),
     bends: [...bendRows.children].map((row) => ({
       fraction: tubeValue(row, "fraction") / 100, offset_mm: tubeValue(row, "offset_mm"), radius_mm: tubeValue(row, "radius_mm"),
     })),
+    ...(tubeMaterial.value ? {material: tubeMaterial.value} : {}),
+  };
+  if (referenceMode() === "nodes") {
+    const first = tubeSectionValues($("#tube-first-section"), {at: 0});
+    const at = (row) => row.dataset.node === "middle" ? 0.5 : row.dataset.node === "end" ? 1 : tubeValue(row, "at_pct") / 100;
+    return {...common, centreline_stations: [first, ...(uniform ? [{...first, at: 0.5}, {...first, at: 1}]
+      : rows.map((row) => tubeSectionValues(row, {at: at(row)})))]};
+  }
+  const stock_length_mm = stockLength.valueAsNumber;
+  const first = tubeSectionValues($("#tube-first-section"), {s_mm: 0});
+  return {
+    stock_length_mm, trim_start_mm: $("#tube-trim-start").valueAsNumber, reverse: $("#tube-reverse").checked, ...common,
+    stations: [first, ...(uniform ? [{...first, s_mm: stock_length_mm}]
+      : rows.map((row) => tubeSectionValues(row, {s_mm: row.dataset.node === "end" ? stock_length_mm : tubeValue(row, "s_mm")})))],
   };
 }
 
+function tubeErrorText(error) {
+  const translation = {
+    "Tube stock is too short for the curved cut": "tube.stockError",
+    "Bend radius is too small for section envelope": "tube.bendError",
+  }[error.message];
+  return sectionErrorMessage(error.message) ?? (translation ? text(translation) : geometryErrorMessage(error));
+}
+
+// Live preview of the join (#181): the core resolves the draft without committing it.
+let tubePreviewTimer, tubePreviewSerial = 0;
+function clearTubePreview() {
+  clearTimeout(tubePreviewTimer);
+  ++tubePreviewSerial;
+  $("#tube-join-summary").textContent = "";
+  $("#tube-join-transitions").replaceChildren();
+  $("#tube-preview-long").setAttribute("hidden", "");
+  $("#tube-preview-long-caption").hidden = true;
+  $("#tube-preview-error").hidden = true;
+}
+
+function scheduleTubePreview() {
+  clearTimeout(tubePreviewTimer);
+  if (tubeEditor.open) tubePreviewTimer = setTimeout(runTubePreview, 300);
+}
+
+async function runTubePreview() {
+  const serial = ++tubePreviewSerial;
+  const summary = $("#tube-join-summary");
+  const failure = $("#tube-preview-error");
+  if (replacing || coreState !== "ready") return;
+  const invalid = [...tubeEditorForm.elements].find((input) => input.willValidate && !input.validity.valid);
+  if (invalid || !$("#tube-source").value.trim()) {
+    clearTubePreview();
+    bindMessage(summary, "tube.authored.previewIncomplete");
+    return;
+  }
+  bindMessage(summary, "tube.authored.previewPending");
+  const overrides = {...lastResult.effective_geometry.tube_overrides, [tubeEditRole]: tubeDraft()};
+  try {
+    const preview = await core.request(++revision, {operation: "project.geometry",
+      payload: {document: documentState, changes: {tube_overrides: overrides}}, view: "side"});
+    if (serial !== tubePreviewSerial || !tubeEditor.open) return;
+    const tube = preview.tubing?.[tubeEditRole];
+    failure.hidden = true;
+    if (!tube) return;
+    describeJoin(summary, $("#tube-join-transitions"), tube);
+    drawLongitudinal($("#tube-preview-long"), tube, $("#tube-preview-long-caption"));
+  } catch (error) {
+    if (serial !== tubePreviewSerial || !tubeEditor.open) return;
+    const message = tubeErrorText(error);
+    clearTubePreview();
+    bindMessage(summary, "tube.authored.previewRefused");
+    failure.hidden = false;
+    failure.textContent = message;
+  }
+}
+
 function applyTubeDraft(draft) {
+  clearTimeout(tubePreviewTimer);
+  ++tubePreviewSerial;
   const overrides = {...lastResult.effective_geometry.tube_overrides};
   if (draft) overrides[tubeEditRole] = draft;
   else delete overrides[tubeEditRole];
@@ -3831,8 +4046,9 @@ function applyTubeDraft(draft) {
       tubeEditButton.focus();
     }, (error) => {
       if (!tubeEditor.open) tubeEditor.showModal();
-      const aeroStation = draft?.stations.findIndex(({kind, width_mm, height_mm}) =>
-        kind === "aero" && height_mm <= width_mm + 0.1) ?? -1;
+      const stations = overrideStations(draft);
+      const aeroStation = stations.findIndex(({kind, width_mm, height_mm}) =>
+        kind === "aero" && height_mm <= width_mm + 0.1);
       if (aeroStation !== -1) {
         const row = aeroStation === 0 || $("#tube-uniform").checked ? $("#tube-first-section") : stationRows.children[aeroStation - 1];
         setTubeEditorError(text("tube.aeroError"));
@@ -3842,11 +4058,7 @@ function applyTubeDraft(draft) {
       const details = /bend|fillet|self-intersect/i.test(error.message)
         ? $("#tube-bend-details") : $("#tube-stock-details");
       details.open = true;
-      const translation = {
-        "Tube stock is too short for the curved cut": "tube.stockError",
-        "Bend radius is too small for section envelope": "tube.bendError",
-      }[error.message];
-      setTubeEditorError(translation ? text(translation) : geometryErrorMessage(error));
+      setTubeEditorError(tubeErrorText(error));
       details.querySelector("summary").focus();
     });
 }
@@ -3875,19 +4087,48 @@ tubeEditButton.addEventListener("click", () => {
 });
 tubeKind.addEventListener("change", syncTubeDraft);
 $("#tube-uniform").addEventListener("change", syncTubeDraft);
+stationRows.addEventListener("change", (event) => {
+  if (event.target.matches?.('[data-tube-value="at_pct"], [data-tube-value="s_mm"]')) sortStationRows();
+  syncTubeDraft();
+});
+// A refused apply describes the draft it saw; the live preview reports the edited one.
+tubeEditorForm.addEventListener("input", () => { setTubeEditorError(); scheduleTubePreview(); });
+tubeEditorForm.addEventListener("change", (event) => { if (!stationRows.contains(event.target)) scheduleTubePreview(); });
+// Switching the reference keeps the start and end sections and the middle node's shape.
+tubeReference.addEventListener("change", () => {
+  const nodes = referenceMode() === "nodes";
+  const end = [...stationRows.children].find((row) => row.dataset.node === "end");
+  const first = tubeSectionValues($("#tube-first-section"), {});
+  const last = end ? tubeSectionValues(end, {}) : first;
+  const replacement = [];
+  if (nodes) {
+    const middle = {...first, at: 0.5};
+    if (last.kind === first.kind) {
+      for (const key of ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"]) middle[key] = (first[key] + last[key]) / 2;
+    }
+    replacement.push(tubeStationRow(middle, "middle"));
+  }
+  replacement.push(tubeStationRow({...last, at: 1, s_mm: stockLength.valueAsNumber}, "end"));
+  stationRows.replaceChildren(...replacement);
+  syncTubeDraft();
+});
 $("#add-tube-station").addEventListener("click", () => {
-  const positions = [0, ...[...stationRows.children].slice(0, -1).map((row) => tubeValue(row, "s_mm")), stockLength.valueAsNumber];
+  const nodes = referenceMode() === "nodes";
+  const rows = [...stationRows.children];
+  const positions = [0, ...rows.map(rowPosition)];
   const interval = widestTubeInterval(positions);
   if (!interval.width) return;
-  const rows = [$("#tube-first-section"), ...stationRows.children];
-  const left = tubeSectionValues(rows[interval.index], positions[interval.index]);
-  const right = tubeSectionValues(rows[interval.index + 1], positions[interval.index + 1]);
-  const midpoint = {...left, s_mm: interval.middle};
-  for (const key of ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"]) midpoint[key] = (left[key] + right[key]) / 2;
+  const all = [$("#tube-first-section"), ...rows];
+  const left = tubeSectionValues(all[interval.index], {});
+  const right = tubeSectionValues(all[interval.index + 1], {});
+  const midpoint = {...left, ...(nodes ? {at: interval.middle / 100} : {s_mm: interval.middle})};
+  if (left.kind === right.kind) {
+    for (const key of ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"]) midpoint[key] = (left[key] + right[key]) / 2;
+  }
   const row = tubeStationRow(midpoint);
-  stationRows.insertBefore(row, stationRows.children[interval.index]);
+  stationRows.insertBefore(row, rows[interval.index]);
   syncTubeDraft();
-  row.querySelector("input").focus();
+  row.querySelector('[data-tube-value="s_mm"], [data-tube-value="at_pct"]').focus();
 });
 $("#add-tube-bend").addEventListener("click", () => {
   const interval = widestTubeInterval([0, ...[...bendRows.children].map((row) => tubeValue(row, "fraction")), 100]);
@@ -3901,6 +4142,7 @@ $("#cancel-tube-edit").addEventListener("click", () => tubeEditor.close());
 $("#reset-tube-profile").addEventListener("click", () => applyTubeDraft(null));
 tubeEditor.addEventListener("cancel", (event) => { if (replacing) event.preventDefault(); });
 tubeEditor.addEventListener("close", () => {
+  clearTubePreview();
   if (coreState === "ready" && !$("#tube-editor-error").hidden) {
     setTubeEditorError();
     status("Profilo del tubo invariato.");
@@ -3963,6 +4205,7 @@ function syncControls() {
   else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
   driveWizard.setReady(ready && !appliedSpecial);
+  driveLab.setReady(ready);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
   bossAccess.setReady(ready && !appliedSpecial);
@@ -4111,8 +4354,11 @@ async function api(path, payload) {
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
+      || path.startsWith("/api/drivetrain-lab/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document", "/api/project-wizard"].includes(path)) options.signal = AbortSignal.timeout(25_000);
-  else if (path === "/api/beam-build" || path === "/api/freecad-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
+  // FreeCAD STEP can spend 300 seconds in each of two verification workers.
+  else if (path === "/api/freecad-build") options.signal = AbortSignal.timeout(615_000);
+  else if (path === "/api/beam-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
@@ -4136,6 +4382,7 @@ async function api(path, payload) {
     error.status = response.status;
     error.code = result.code;
     error.reason = result.reason;
+    error.path = result.errors?.[0]?.path;
     error.copy = copy;
     throw error;
   }
@@ -4489,6 +4736,7 @@ function syncProjectChecks(result, reset) {
 }
 
 function render(result, resetInputs, originalDrawing) {
+  const focusedDimension = !resetInputs && document.activeElement?.dataset.standardDimension;
   const previousControls = lastResult && new Map([...pairedFields].map(key =>
     [key, geometryReading(lastResult, key, geometryBasis(key))]));
   clearInvalidControls();
@@ -4545,7 +4793,7 @@ function render(result, resetInputs, originalDrawing) {
   for (const controller of panelControllers.values()) controller.update?.(result, resetInputs);
   drawingParts.render(renderedView, resetInputs);
   $("#drawing-standard-options").hidden = renderedView !== "side";
-  standardDimensions.render(result);
+  standardDimensions.render(result, focusedDimension);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
@@ -5459,7 +5707,38 @@ sharedOpen.addEventListener("click", async () => {
 function showPresetDescription() {
   const option = newPreset.selectedOptions[0];
   $("#preset-description").textContent = localizedPresets.has(option?.value)
-    ? text("preset." + option.value + "Help") : option?.dataset.description ?? "";
+    ? text("preset." + option.value + "Help")
+    : option?.value === metalChoice ? text("starter.help") : option?.dataset.description ?? "";
+}
+
+function metalOptions(select, key, values) {
+  const previous = select.value;
+  select.replaceChildren(...[...new Set(values)].map(value => localizedOption(`starter.${key}.${value}`, value)));
+  if (values.includes(previous)) select.value = previous;
+}
+
+function refreshMetalChoices() {
+  const archetypes = metalStarters.filter(row => row.purpose === metalPurpose.value);
+  metalOptions(metalArchetype, "archetype", archetypes.map(row => row.archetype));
+  const sizes = archetypes.filter(row => row.archetype === metalArchetype.value);
+  metalOptions(metalSize, "size", sizes.map(row => row.size));
+  refreshMetalName();
+}
+
+function refreshMetalName() {
+  newName.placeholder = metalControls.hidden ? ""
+    : `${text("starter.archetype." + metalArchetype.value)} ${metalSize.value}`;
+}
+
+function chooseNewPreset() {
+  const metal = newPreset.value === metalChoice;
+  if (metal && newName.value === text("project.newDefault")) newName.value = "";
+  if (!metal && !newName.value) newName.value = text("project.newDefault");
+  metalControls.hidden = !metal;
+  newName.required = !metal;
+  $("#start-project-wizard").hidden = metal;
+  refreshMetalName();
+  showPresetDescription();
 }
 
 function newProjectError(message = "") {
@@ -5471,7 +5750,8 @@ function newProjectError(message = "") {
 bindProjectWizard({
   entry: $("#start-project-wizard"), initialDialog: newDialog, dialog: $("#project-wizard"),
   request: payload => api('/api/project-wizard', {...payload, language: preferences.current().ui_language}),
-  presets: () => [...newPreset.options], current: () => documentState, isDirty: () => dirty,
+  presets: () => [...newPreset.options].filter(option => option.value !== metalChoice),
+  current: () => documentState, isDirty: () => dirty,
   returnFocus: () => $("#new").focus(), download,
   replace: (document, dialog, reportError) => replaceProject(
     (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
@@ -5523,14 +5803,18 @@ const useVariant = bindUseVariant({
 $("#new").addEventListener("click", () => {
   newForm.reset();
   newName.value = text("project.newDefault");
-  showPresetDescription();
+  if (metalStarters.length) refreshMetalChoices();
+  chooseNewPreset();
   newProjectError();
   $("#discard-notice").hidden = !dirty;
   bindMessage($("#create-project"), dirty ? "project.discardCreate" : "project.create");
   newDialog.showModal();
   newName.select();
 });
-newPreset.addEventListener("change", showPresetDescription);
+newPreset.addEventListener("change", chooseNewPreset);
+metalPurpose.addEventListener("change", refreshMetalChoices);
+metalArchetype.addEventListener("change", refreshMetalChoices);
+metalSize.addEventListener("change", refreshMetalName);
 $("#cancel-new").addEventListener("click", () => newDialog.close());
 newDialog.addEventListener("cancel", (event) => {
   if (replacing) event.preventDefault();
@@ -5538,14 +5822,16 @@ newDialog.addEventListener("cancel", (event) => {
 newForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (replacing) return;
-  const name = newName.value.trim();
+  const metal = newPreset.value === metalChoice;
+  const name = newName.value.trim() || (metal ? newName.placeholder : "");
   if (!name) {
     newProjectError(text("project.nameRequired"));
     newName.focus();
     return;
   }
-  const preset = newPreset.value;
-  const controls = [newName, newPreset, $("#cancel-new"), $("#create-project")];
+  const preset = metal ? metalStarters.find(row =>
+    row.archetype === metalArchetype.value && row.size === metalSize.value).id : newPreset.value;
+  const controls = [newName, newPreset, metalPurpose, metalArchetype, metalSize, $("#cancel-new"), $("#create-project")];
   for (const control of controls) control.disabled = true;
   newForm.setAttribute("aria-busy", "true");
   newProjectError();
@@ -5605,8 +5891,8 @@ function clearCsvReview() {
   setCsvError();
 }
 
-const importErrors = {"Il file BCAD supera 500 kB.": "import.error.bcadSize", "Il file BCAD deve essere codificato in UTF-8.": "import.error.encoding", "I file di importazione superano 512 kB.": "import.error.totalSize", "Il preset di mappatura deve essere un file JSON valido.": "import.error.json", "File BCAD XML non valido.": "import.error.xml", "Seleziona un file BCAD di testo.": "import.error.select", "Il file BCAD deve avere una dimensione fra 1 byte e 500 kB.": "import.error.bounds", "Dichiarazione XML BCAD non supportata.": "import.error.declaration", "Il file BCAD deve contenere proprietà Java XML.": "import.error.properties", "Proprietà XML BCAD non valida.": "import.error.property", "Il file BCAD contiene proprietà vuote o duplicate.": "import.error.duplicates", "Il file BCAD non contiene quote telaio riconosciute.": "import.error.noGeometry"};
-const importWarnings = {"Tabular import only; this is not a BCAD parser.": "import.warning.table", "Vertical CSV import only; this is not a BCAD parser.": "import.warning.vertical", "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "import.warning.seat", "Assumed fields remain demonstration defaults and require review.": "import.warning.assumed", "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.": "import.warning.rear", "Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.": "import.warning.joint", "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.": "import.warning.seatLength", "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.": "import.warning.seatAngle", "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.": "import.warning.wheels", "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.": "import.warning.front", "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.": "import.warning.bb", "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.": "import.warning.outside", "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.": "import.warning.derived"};
+const importErrors = {"Il file .bcad supera 500 kB.": "import.error.bcadSize", "Il file .bcad deve essere codificato in UTF-8.": "import.error.encoding", "I file di importazione superano 512 kB.": "import.error.totalSize", "Il preset di mappatura deve essere un file JSON valido.": "import.error.json", "File .bcad XML non valido.": "import.error.xml", "Seleziona un file .bcad di testo.": "import.error.select", "Il file .bcad deve avere una dimensione fra 1 byte e 500 kB.": "import.error.bounds", "Dichiarazione XML .bcad non supportata.": "import.error.declaration", "Il file .bcad deve contenere proprietà Java XML.": "import.error.properties", "Proprietà XML .bcad non valida.": "import.error.property", "Il file .bcad contiene proprietà vuote o duplicate.": "import.error.duplicates", "Il file .bcad non contiene quote telaio riconosciute.": "import.error.noGeometry"};
+const importWarnings = {"Tabular import only; this is not a .bcad parser.": "import.warning.table", "Vertical CSV import only; this is not a .bcad parser.": "import.warning.vertical", "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "import.warning.seat", "Assumed fields remain demonstration defaults and require review.": "import.warning.assumed", "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.": "import.warning.rear", "Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.": "import.warning.joint", "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.": "import.warning.seatLength", "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.": "import.warning.seatAngle", "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.": "import.warning.wheels", "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.": "import.warning.front", "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.": "import.warning.bb", "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.": "import.warning.outside", "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.": "import.warning.derived"};
 const importFieldKeys = new Set(["name", "front_outer_diameter", "rear_outer_diameter", "effective_top_tube", "top_tube_angle", "front_center", "bb_height"]);
 function importFieldLabel(field) {
   return fieldLabel(field) ?? (importFieldKeys.has(field) ? text(`import.field.${field}`) : field);
@@ -5615,7 +5901,7 @@ function setCsvError(message = "", focus = false, copy, lazyReason) {
   if (!message) bindMessage(csvError, null);
   else if (copy) bindMessage(csvError, copy.id, copy.values);
   else {
-    const numeric = message.match(/^Valore numerico BCAD non valido per «(.+)»\.$/);
+    const numeric = message.match(/^Valore numerico \.bcad non valido per «(.+)»\.$/);
     bindMessage(csvError, importErrors[message] ?? (numeric ? "import.error.number" : "import.unknownError"),
       numeric ? {key: numeric[1]} : {detail: message});
   }
@@ -5732,12 +6018,12 @@ csvForm.addEventListener("submit", async (event) => {
   try {
     let preset, result;
     if (format === "bcad") {
-      if (file.size > MAX_BCAD_BYTES) throw new Error("Il file BCAD supera 500 kB.");
+      if (file.size > MAX_BCAD_BYTES) throw new Error("Il file .bcad supera 500 kB.");
       let bcad_text;
       try {
         bcad_text = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(await file.arrayBuffer());
       } catch {
-        throw new Error("Il file BCAD deve essere codificato in UTF-8.");
+        throw new Error("Il file .bcad deve essere codificato in UTF-8.");
       }
       result = await api("/api/import-bcad", {bcad_text, preset: bcadPreset.value, view: "side"});
     } else {
@@ -6076,13 +6362,14 @@ $("#recovery-discard").addEventListener("click", () => {
 $("#keep-reload").addEventListener("click", keepAndReload);
 // Exports are static drawings (#139): editor handles, focus, selection and
 // button semantics stay in Studio. Named groups keep their names as groups.
-const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby"];
+const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-orientation"];
 const svgNS = "http://www.w3.org/2000/svg";
 function staticDrawing(svg) {
-  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader], [data-headset-target]")) handle.remove();
+  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader], [data-headset-target],[data-dimension-grip]")) handle.remove();
   for (const node of [svg, ...svg.querySelectorAll("*")]) {
     for (const name of editorAttributes) node.removeAttribute(name);
     if (node.getAttribute("role") === "button") node.removeAttribute("role");
+    if (node.getAttribute("role") === "slider") node.setAttribute("role", "img");
     const state = [...node.classList].filter(name => /^(selected|hover|focus|active)(-|$)/.test(name));
     if (state.length) node.classList.remove(...state);
     if (node.hasAttribute("class") && !node.classList.length) node.removeAttribute("class");
@@ -6167,7 +6454,7 @@ function currentDrawingExport() {
   });
   return {plain:drawingExportVariant(original, false), standard,
     standards, standardDocument:standards.document,
-    document:documentState, view:renderedView, ratio:box[3] / box[2],
+    document:documentState, mass:massReport, svg:lastResult.svg, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
 const buildStates = new Set(["queued", "running", "cancelling", "complete", "failed", "cancelled", "interrupted"]);
@@ -6312,10 +6599,55 @@ function updateArtifactLink(id, href) {
   else link.removeAttribute("href");
 }
 
+const buildBodies = $("#build-body-exports");
+const buildBody = $("#build-body");
+const saveBody = $("#build-body-download");
+const bodyStatus = $("#build-body-status");
+let bodyRequest;
+
+saveBody.addEventListener("click", async () => {
+  const built = completedBuild;
+  const body = built?.record.body_downloads?.[Number(buildBody.value)];
+  if (!body || bodyRequest) return;
+  const request = new AbortController();
+  bodyRequest = request;
+  saveBody.disabled = true;
+  bindMessage(bodyStatus, "componentExport.preparing");
+  try {
+    const response = await fetch(body.url, {signal:request.signal});
+    if (!response.ok) throw new Error("Body unavailable");
+    const bytes = await response.blob();
+    if (completedBuild !== built || request.signal.aborted) return;
+    const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1];
+    download(bytes, "application/step", filename ?? "bikecraft-body.step");
+    bindMessage(bodyStatus);
+  } catch {
+    if (!request.signal.aborted) bindMessage(bodyStatus, "componentExport.bodyFailed");
+  } finally {
+    if (bodyRequest === request) {
+      bodyRequest = undefined;
+      saveBody.disabled = false;
+      if (document.activeElement === document.body && buildBodies.open) saveBody.focus();
+    }
+  }
+});
+
 function showBuildArtifacts(job, record) {
   cadPreviewEntry.hidden = !record.download.mesh;
   const origin = $("#build-source-artifacts");
-  if (record.job_id !== completedBuild?.id) origin.open = false;
+  if (record.job_id !== completedBuild?.id) {
+    origin.open = buildBodies.open = false;
+    bodyRequest?.abort();
+    bodyRequest = undefined;
+    saveBody.disabled = false;
+    bindMessage(bodyStatus);
+  }
+  const bodies = record.body_downloads ?? [];
+  buildBodies.hidden = !bodies.length;
+  const previousBody = buildBody.selectedOptions[0]?.textContent;
+  buildBody.replaceChildren(...bodies.map(({name}, index) => new Option(name, index)));
+  const selected = bodies.findIndex(({name}) => name === previousBody);
+  if (selected !== -1) buildBody.value = selected;
   origin.hidden = !record.download.source_native;
   completedBuild = {
     id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint,
@@ -6707,6 +7039,10 @@ const drawingHandles = bindDrawingHandles({
 
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
+    if (preset.archetype) {
+      metalStarters.push(preset);
+      continue;
+    }
     const option = new Option(preset.label, preset.id);
     const importOption = new Option(preset.label, preset.id, preset.id === "road", preset.id === "road");
     option.dataset.description = preset.description;
@@ -6716,6 +7052,10 @@ function loadProjectOptions(bootstrap) {
     }
     newPreset.add(option);
     bcadPreset.add(importOption);
+  }
+  if (metalStarters.length) {
+    newPreset.add(localizedOption("starter.metal", metalChoice));
+    metalOptions(metalPurpose, "purpose", metalStarters.map(row => row.purpose));
   }
   const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
   bentStayCatalog = bootstrap.bent_stays?.records ?? [];

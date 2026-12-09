@@ -72,7 +72,7 @@ async function addDefaultDrivetrain(page) {
   const wizard = page.locator('#drivetrain-wizard');
   await page.locator('#attach-drivetrain').press('Enter');
   for (let step = 0; step < 4; step++) {
-    await wizard.locator('button[data-l10n="wizard.next"]').press('Enter');
+    await wizard.locator('button[data-l10n="wizard.next"]:enabled').press('Enter');
   }
   const apply = wizard.locator('button[data-l10n="special.catalog.apply"]');
   await page.waitForFunction(() => document.querySelector('#drivetrain-wizard button[data-l10n="special.catalog.apply"]:enabled'));
