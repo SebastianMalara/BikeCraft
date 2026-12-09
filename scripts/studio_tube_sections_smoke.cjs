@@ -94,6 +94,13 @@ async function exercise(browser, width, height) {
   };
 
   await page.goto(base);
+  if (width < height && width < 900) {
+    const rotate = page.getByRole("dialog", {name:"Rotate your device"});
+    await rotate.waitFor();
+    await shot("editor-rotate-device");
+    await page.setViewportSize({width:844, height:390});
+    await rotate.waitFor({state:"hidden"});
+  }
   await ready();
   await edit(() => page.locator("#file").setInputFiles(fixture));
   if (axe) await page.addScriptTag({path:axe});
