@@ -161,6 +161,7 @@ def _main():
     p.add_argument('--template',type=Path,help='Use a Tavola e cartiglio JSON template from Studio')
     p.add_argument('--format',choices=['svg','pdf','png','jpg','bmp'],default='svg')
     p.add_argument('--dpi',type=int,help='Raster sheet resolution (72–300, default 150)')
+    p.add_argument("--component", action="append", help="Export this component ID or group:<id>. Repeat to select more.")
     p=sub.add_parser('sheet-pdf',help='Export a multi-project PDF from a page manifest')
     p.add_argument('manifest',type=Path)
     p=sub.add_parser('sheet-batch',help='Export one drawing per project in a ZIP archive')
@@ -204,6 +205,10 @@ def _main():
     p.add_argument('--chainline', choices=['active', 'mean'], help='Include chainline dimensions in a top SVG')
     p.add_argument('--format',choices=['svg','dxf','png','jpg','bmp'],default='svg')
     p.add_argument('--width-px',type=int,help='Raster image width (default 1600)')
+    p.add_argument("--component", action="append", help="Export this component ID or group:<id>. Repeat to select more.")
+    p=sub.add_parser('component-bom', help='Export selected assembly inventory rows as CSV')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--component', action='append', required=True)
     p=sub.add_parser('tube-interior-check',help='Verify a tapered tube section on temporary CAD copies')
     p.add_argument('bundle',type=Path)
     p.add_argument('--tube',choices=['top_tube','down_tube','seat_tube'],required=True)
@@ -557,6 +562,11 @@ def _main():
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
     p.add_argument('spec',type=Path); p.add_argument('--key'); p.add_argument('--from-job',dest='source_job_id'); miter_options(p)
     p.add_argument('--study', type=Path, help='JSON CAD study options for a tandem or long-john frame')
+    p=sub.add_parser('job-bodies', help='List verified SolidCraft body names from a completed job')
+    p.add_argument('job_id')
+    p=sub.add_parser('job-body-step', help='Export one verified SolidCraft body as STEP to stdout')
+    p.add_argument('job_id')
+    p.add_argument('body')
     for name in ('job-status','job-cancel','job-retry'):
         p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
@@ -627,6 +637,13 @@ def _main():
 
     if args.command.startswith('job-'):
         jobs=BuildJobs()
+        if args.command == 'job-body-step':
+            _, data = jobs.body_step(args.job_id, args.body)
+            sys.stdout.buffer.write(data)
+            return
+        if args.command == 'job-bodies':
+            print(json.dumps(jobs.body_names(args.job_id), indent=2))
+            return
         if args.command=='job-start':
             study = json.loads(args.study.read_text()) if args.study else None
             result=jobs.start(json.loads(args.spec.read_text()),args.key,source_job_id=args.source_job_id,
@@ -702,11 +719,14 @@ def _main():
         if args.format in ('svg', 'pdf') and args.dpi is not None:
             raise ValueError('--dpi requires --format png, jpg or bmp.')
         if args.format == 'pdf':
-            _write_pdf([{'document':document,'view':args.view,'settings':settings}])
+            page = {'document':document,'view':args.view,'settings':settings}
+            if args.component is not None:
+                page['components'] = args.component
+            _write_pdf([page])
         elif args.format == 'svg':
-            print(native_runtime.drawing_sheet(document,args.view,**settings)['svg'])
+            print(native_runtime.drawing_sheet(document,args.view,components=args.component,**settings)['svg'])
         else:
-            _write_binary(native_runtime.drawing_image(document,args.view,args.format,dpi=args.dpi,settings=settings))
+            _write_binary(native_runtime.drawing_image(document,args.view,args.format,dpi=args.dpi,settings=settings,components=args.component))
         return
     if args.command=='sheet-pdf':
         _write_pdf(_sheet_pages(args.manifest))
@@ -755,6 +775,9 @@ def _main():
             width_px=args.width_px, delay_ms=args.delay_ms, repeat=args.repeat)
         _write_binary(result)
         return
+    if args.command == 'component-bom':
+        sys.stdout.write(native_runtime.component_bom(json.loads(args.spec.read_text()), args.component))
+        return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())
         if args.format in ('svg', 'dxf') and args.width_px is not None:
@@ -762,11 +785,11 @@ def _main():
         if args.format != 'svg' and args.chainline is not None:
             raise ValueError('--chainline requires --format svg.')
         if args.format == 'svg':
-            print(native_runtime.preview(document,args.view,chainline=args.chainline)['svg'])
+            print(native_runtime.preview(document,args.view,chainline=args.chainline,components=args.component)['svg'])
         elif args.format == 'dxf':
-            sys.stdout.write(native_runtime.drawing_dxf(document,args.view)['dxf'])
+            sys.stdout.write(native_runtime.drawing_dxf(document,args.view,components=args.component)['dxf'])
         else:
-            _write_binary(native_runtime.drawing_image(document,args.view,args.format,width_px=args.width_px))
+            _write_binary(native_runtime.drawing_image(document,args.view,args.format,width_px=args.width_px,components=args.component))
         return
     if args.command=='brake-boss-check':
         from .brake_evidence import shorty_boss_spacing

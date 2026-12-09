@@ -4,6 +4,7 @@ mod appearance;
 mod cable_drawing;
 pub mod comparison;
 pub mod component_edit;
+pub mod component_export;
 pub mod construction;
 pub mod direct_edit;
 mod editable_parts;
@@ -2192,7 +2193,7 @@ pub fn dxf_source(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     if payload.as_object().is_none_or(|fields| {
         fields
             .keys()
-            .any(|key| !["document", "view", "language"].contains(&key.as_str()))
+            .any(|key| !["document", "view", "language", "components"].contains(&key.as_str()))
     }) {
         return Err(CoreError::new(
             "validation_error",
@@ -2211,6 +2212,12 @@ pub fn dxf_source(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     style.scale = Some(1);
     style.language = drawing_language(payload.get("language"))?;
     let mut source = preview_inner(document, view, resources, None, style)?;
+    if let Some(components) = payload.get("components") {
+        source["svg"] = json!(component_export::filter_svg(
+            source["svg"].as_str().unwrap(),
+            components
+        )?);
+    }
     Ok(
         json!({"svg":source["svg"].take(),"view":view,"revision":sheet::document_revision(&source["document"])}),
     )

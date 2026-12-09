@@ -12461,6 +12461,11 @@ async function run() {
         if (await notice.isVisible()) await notice.press('Enter');
       }
     }
+    if (process.argv.includes('--component-exports-only')) {
+      const {exerciseComponentExports} = require('./studio_component_export_smoke.cjs');
+      await exerciseComponentExports(browser, {url:studioUrl, artifacts, online, observePreview, openStudio});
+      return;
+    }
     const importReview = process.argv.includes('--import-review-only');
     if (importReview || process.argv.includes('--pointer-input-only')) {
       const studies = importReview ? [exerciseBcadImport, exerciseImportEnglish]

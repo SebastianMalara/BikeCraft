@@ -785,6 +785,13 @@
                 <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
                 <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
               </div>
+              <details id="build-body-exports" class="advanced-controls" hidden>
+                <summary data-l10n="componentExport.bodies">Individual STEP bodies</summary>
+                <label for="build-body" data-l10n="componentExport.body">Built body</label>
+                <select id="build-body"></select>
+                <button id="build-body-download" type="button" data-l10n="componentExport.step">Download body STEP</button>
+                <p id="build-body-status" role="status"></p>
+              </details>
               <details id="build-source-artifacts" class="advanced-controls" hidden>
                 <summary data-l10n="build.source.files">File della revisione di origine</summary>
                 <div class="actions">
@@ -1979,6 +1986,7 @@
         <button id="cad-preview-in" type="button" aria-label="Aumenta zoom" data-l10n-aria-label="drawing.zoomIn">+</button>
         <button id="cad-preview-reset" type="button" data-l10n="cadPreview.reset">Ripristina vista</button>
       </div>
+      <button id="cad-preview-download" type="button" hidden data-l10n="componentExport.obj">Download preview mesh (OBJ)</button>
       <button id="cad-preview-retry" type="button" hidden data-l10n="common.retry">Riprova</button>
       <button id="cad-preview-close" type="button" autofocus data-l10n="common.close">Chiudi</button>
     </div>
@@ -2694,6 +2702,15 @@
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
     <p id="drawing-export-help"><span data-l10n="export.help">Salva la vista attiva.</span> <span data-l10n="export.sheetLead">Per un foglio con scala e cartiglio della stessa vista, apri</span> <button id="export-open-sheet" class="inline-link" type="button" aria-haspopup="dialog" data-l10n="drawing.sheet">Tavola in scala</button></p>
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
+    <div data-component-export hidden>
+      <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+      <fieldset data-export-parts hidden>
+        <legend data-l10n="componentExport.choose">Components to export</legend>
+        <div class="drawing-part-groups"></div>
+        <p role="status"></p>
+        <button type="button" data-component-bom data-l10n="componentExport.bom">Download component BOM (CSV)</button>
+      </fieldset>
+    </div>
     <label class="choice export-choice" data-l10n="export.standardInclude"><input id="export-standard" type="checkbox" aria-describedby="export-standard-summary"> Includi le quote standard scelte</label>
     <p id="export-standard-summary"></p>
     <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
@@ -2775,6 +2792,14 @@
     <p id="sheet-view-name"></p>
     <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <form id="sheet-form">
+      <div data-component-export hidden>
+        <label class="choice export-choice" data-l10n="componentExport.only"><input type="checkbox" data-export-only> Selected components only</label>
+        <fieldset data-export-parts hidden>
+          <legend data-l10n="componentExport.choose">Components to export</legend>
+          <div class="drawing-part-groups"></div>
+          <p role="status"></p>
+        </fieldset>
+      </div>
       <div class="input-grid">
         <div>
           <label for="sheet-paper" data-l10n="common.format">Formato</label>

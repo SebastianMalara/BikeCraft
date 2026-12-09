@@ -134,11 +134,13 @@ def _reject_seatless_visual(document):
         raise ValueError('Seat-tube-less topology is supported only by frame.connectivity and project.connectivity')
 
 
-def preview(document, view="side", *, chainline=None):
+def preview(document, view="side", *, chainline=None, components=None):
     _reject_seatless_visual(document)
     payload = {"document": document, "view": view}
     if chainline is not None:
         payload["chainline"] = chainline
+    if components is not None:
+        payload["components"] = components
     return run("studio.preview", payload)
 
 
@@ -148,14 +150,25 @@ def require_sheet_template(template):
     return template
 
 
-def drawing_sheet(document, view="side", **settings):
-    _reject_seatless_visual(document)
-    return run("studio.sheet", {"document":document, "view":view, "settings":settings})
+def _component_scope(components):
+    return {"components": components} if components is not None else {}
 
 
-def drawing_dxf(document, view="side"):
+def drawing_sheet(document, view="side", *, components=None, **settings):
     _reject_seatless_visual(document)
-    return run("studio.dxf", {"document": document, "view": view})
+    return run("studio.sheet", {"document": document, "view": view, "settings": settings,
+                                **_component_scope(components)})
+
+
+def drawing_dxf(document, view="side", *, components=None):
+    _reject_seatless_visual(document)
+    return run("studio.dxf", {"document": document, "view": view, **_component_scope(components)})
+
+
+def component_bom(document, components):
+    from .solidcraft import mass_bom_csv
+    result = run("studio.preview", {"document": document, "bom_components": components})
+    return mass_bom_csv(result["mass_properties"])
 
 
 def drawing_pdf(pages):
@@ -163,8 +176,8 @@ def drawing_pdf(pages):
 
 
 
-def drawing_image(document, view="side", format="png", *, width_px=None, dpi=None, settings=None):
-    payload = {"document": document, "view": view, "format": format}
+def drawing_image(document, view="side", format="png", *, width_px=None, dpi=None, settings=None, components=None):
+    payload = {"document": document, "view": view, "format": format, **_component_scope(components)}
     for key, value in (("width_px", width_px), ("dpi", dpi), ("settings", settings)):
         if value is not None:
             payload[key] = value

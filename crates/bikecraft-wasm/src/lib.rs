@@ -80,6 +80,25 @@ impl Engine {
             .and_then(|v| bikecraft_presentation::direct_edit::preview(&v, &self.resources));
         presentation_response(outcome)
     }
+    pub fn component_drawing(&self, svg: &str, components: &str) -> String {
+        let outcome = serde_json::from_str(components)
+            .map_err(|e| CoreError::validation(e.to_string()))
+            .and_then(|value| bikecraft_presentation::component_export::filter_svg(svg, &value))
+            .map(|svg| json!(svg));
+        presentation_response(outcome)
+    }
+    pub fn component_inventory(&self, report: &str, components: &str) -> String {
+        let outcome = (|| {
+            let parse = |value| {
+                serde_json::from_str(value).map_err(|e| CoreError::validation(e.to_string()))
+            };
+            bikecraft_presentation::component_export::filter_inventory(
+                &parse(report)?,
+                &parse(components)?,
+            )
+        })();
+        presentation_response(outcome)
+    }
     pub fn dxf_source(&self, payload_json: &str) -> String {
         let outcome = serde_json::from_str(payload_json)
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))

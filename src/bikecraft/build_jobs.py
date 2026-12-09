@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -39,6 +40,12 @@ _FAILURE_COPY = {
 }
 ID = re.compile(r'^[0-9a-f]{32}$')
 TIMEOUT_SECONDS = 300
+
+
+def build_body_names(validation):
+    checks = json.loads(validation.read_text())['native_roundtrip']['body_checks']
+    return [check['body'] for check in checks]
+
 
 
 def _atomic(path, value):
@@ -462,6 +469,43 @@ class BuildJobs:
             return Path(job['result'][kind])
         if kind not in ('manifest','validation','report'): raise JobNotFound('Artefatto non disponibile.')
         return Path(job['result']['directory']) / ('manifest.json' if kind == 'manifest' else 'validation.json')
+
+    def body_names(self, job_id, attempt=None, manifest_sha256=None):
+        path = self.artifact(job_id, 'validation', attempt, manifest_sha256)
+        return build_body_names(path)
+
+    def body_step(self, job_id, body, attempt=None, manifest_sha256=None):
+        """Export a named body from the verified native revision, in place."""
+        revision = self.status(job_id)
+        if attempt is None:
+            attempt = revision['attempt']
+            manifest_sha256 = revision.get('manifest_sha256')
+        if body not in self.body_names(job_id, attempt, manifest_sha256):
+            raise JobNotFound('No verified body with that name.')
+        native = self.artifact(job_id, 'native', attempt, manifest_sha256)
+        executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
+        if not executable:
+            raise BuildValidationError('SolidCraft is unavailable.')
+        try:
+            with tempfile.TemporaryDirectory(prefix='bikecraft-body-') as directory:
+                script = Path(directory) / 'export.json'
+                output = Path(directory) / 'body.step'
+                script.write_text(json.dumps([{'command':'file.export', 'params':{
+                    'path':str(output), 'format':'step', 'bodies':[body],
+                }}]), encoding='utf-8')
+                subprocess.run([executable, 'run', str(script), '--in', str(native),
+                                '--param-check', 'strict', '--quiet'],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=60, check=True)
+                with output.open('rb') as stream:
+                    data = stream.read(64 * 1024 * 1024 + 1)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise BuildValidationError('SolidCraft could not export the selected body.') from exc
+        if len(data) > 64 * 1024 * 1024 or b'SI_UNIT(.MILLI.,.METRE.)' not in data.upper():
+            raise BuildValidationError('Missing or invalid metric STEP output.')
+        self.artifact(job_id, 'native', attempt, manifest_sha256)
+        filename = re.sub(r'[^A-Za-z0-9._-]+', '-', body).strip('.-')[:100]
+        return (filename or 'body') + '.step', data
 
     def run_worker(self, job_id):
         from .assembly import AssemblyDocument, load_project
