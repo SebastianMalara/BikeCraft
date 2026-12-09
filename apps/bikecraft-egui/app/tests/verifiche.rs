@@ -1,0 +1,306 @@
+//! Check reports on real projects and undo/redo of the mass editors.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::commands::{self, Env};
+use bikecraft_egui::forms::Kind;
+use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::settings::{Settings, ThemeMode};
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+type State = Option<BikeCraftApp>;
+
+const EXAMPLES: [&str; 2] =
+    [include_str!("../../../../examples/gravel-mass.json"), include_str!("../../../../examples/gravel-drivetrain.json")];
+
+fn app() -> BikeCraftApp {
+    let settings = Settings { lang: Lang::En, ..Settings::default() };
+    let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+    assert!(app.load(serde_json::from_str(EXAMPLES[0]).unwrap(), None, "opened", true));
+    app
+}
+
+fn core(app: &BikeCraftApp, op: &str, mut args: Value) -> Value {
+    args["document"] = app.doc().document.clone();
+    let reply = bikecraft_core::execute(&json!({"contract_version":1,"operation":op,"payload":args}), app.engine.resources());
+    assert_eq!(reply["ok"], true, "{op}: {}", reply["errors"]);
+    reply["result"].clone()
+}
+
+fn rows(app: &BikeCraftApp, key: &str) -> Vec<Vec<String>> {
+    let form = app.form().expect("form");
+    match &form.field(key).unwrap_or_else(|| panic!("missing {key}: {:?}", form.notes)).kind {
+        Kind::Table { rows, .. } => rows.clone(),
+        _ => panic!("missing table {key}"),
+    }
+}
+
+fn set(app: &mut BikeCraftApp, field: &str, text: &str) {
+    let i = app.form().unwrap().fields.iter().position(|f| f.key == field).unwrap_or_else(|| panic!("missing {field}"));
+    app.panel_mut().unwrap().draft[i] = text.into();
+}
+
+fn run(app: &mut BikeCraftApp, action: &str) {
+    app.form_action(action);
+    assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
+}
+
+fn suspended(app: &mut BikeCraftApp, document: Value, travel: f64) {
+    let next = app
+        .engine
+        .operation(
+            "assembly.front_end",
+            json!({"document":document,"changes":{
+                "suspension":{"travel_mm":travel,"compression_mm":23.5}
+            }}),
+        )
+        .unwrap();
+    assert!(app.load(next, None, "opened", true));
+}
+
+fn assert_clearance(app: &BikeCraftApp, key: &str, source: &Value) {
+    let table = rows(app, key);
+    let source = source.as_object().unwrap();
+    assert_eq!(table.len(), source.values().filter(|v| v.is_object()).count());
+    let mut expected = Vec::new();
+    for row in source.values().filter(|v| v.is_object()) {
+        let fmt = |field: &str| format!("{} mm", app.settings.units.format(row[field].as_f64().unwrap()));
+        let status = app.lang().t(&format!("steering.state.{}", row["status"].as_str().unwrap())).to_string();
+        expected.push(vec![status, fmt("lower_mm"), fmt("upper_mm")]);
+    }
+    let mut actual: Vec<_> = table.iter().map(|row| row[1..4].to_vec()).collect();
+    expected.sort();
+    actual.sort();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn study_tables_match_the_core_on_two_examples() {
+    let mut app = app();
+    let mut failed = 0;
+    for example in EXAMPLES {
+        suspended(&mut app, serde_json::from_str(example).unwrap(), 100.);
+        let before = app.doc().history.revision().to_string();
+
+        app.open_command("steering");
+        app.form_select("analysis", "front".into());
+        set(&mut app, "angle_deg", "12");
+        run(&mut app, "pose");
+        let result = core(&app, "project.steering", json!({"analysis":"front","angle_deg":12}));
+        assert_clearance(&app, "pose_results", &result["front_clearances"]);
+
+        app.open_command("lean");
+        set(&mut app, "angle_deg", "80");
+        run(&mut app, "pose");
+        let result = core(&app, "project.lean", json!({"angle_deg":80,"phase":"lowest","side":"right"}));
+        let lean_rows = rows(&app, "clearance");
+        let values = result["part_clearances_mm"].as_object().unwrap();
+        assert_eq!(lean_rows.len(), values.len() + 1);
+        for (part, distance) in values {
+            let d = distance.as_f64().unwrap();
+            let status = if d < -0.001 {
+                failed += 1;
+                "p4.fail"
+            } else if d <= 0.001 {
+                "p4.touching"
+            } else {
+                "p4.pass"
+            };
+            assert!(lean_rows.iter().any(|row| row[0] == app.lang().t(&format!("lean.{part}"))
+                && row[1] == app.lang().t(status)
+                && row[2] == format!("{} mm", app.settings.units.format(d))));
+        }
+
+        app.open_command("fork_travel");
+        set(&mut app, "max_step_mm", "25");
+        run(&mut app, "run");
+        let result = core(&app, "project.fork_travel", json!({"max_step_mm":25,"steering_angle_deg":0,"tolerance_mm":1}));
+        assert_clearance(&app, "travel", &result["clearances"]);
+        app.form_select("domain", "domain".into());
+        set(&mut app, "from_deg", "-10");
+        set(&mut app, "to_deg", "10");
+        set(&mut app, "max_step_mm", "25");
+        run(&mut app, "run");
+        let result = core(
+            &app,
+            "project.fork_steering_envelope",
+            json!({"from_deg":-10,"to_deg":10,"max_step_mm":25,"max_step_deg":15,"tolerance_mm":1}),
+        );
+        assert_clearance(
+            &app,
+            "envelope",
+            &json!({"crown_to_tire":result["crown_to_tire"],"tire_to_down_tube":result["tire_to_down_tube"]}),
+        );
+
+        app.open_command("uci");
+        set(&mut app, "bar_width", "350");
+        run(&mut app, "run");
+        let result = core(&app, "project.uci", json!({"profile":"uci-road-mass-2026-02","measurements":{"bar_width":350}}));
+        let uci = rows(&app, "rules");
+        assert_eq!(uci.len(), result["checks"].as_array().unwrap().len());
+        for (displayed, row) in uci.iter().zip(result["checks"].as_array().unwrap()) {
+            let status = row["status"].as_str().unwrap();
+            failed += usize::from(status == "outside_limits");
+            assert_eq!(displayed[0], app.lang().t(&format!("uci.field.{}", row["id"].as_str().unwrap())));
+            assert_eq!(displayed[1], app.lang().t(&format!("uci.state.{status}")));
+        }
+
+        app.open_command("connections");
+        let report = core(&app, "project.connectivity", json!({"kind":"frame"}));
+        assert_eq!(rows(&app, "groups").len(), report["graph"]["components"].as_array().unwrap().len());
+        assert_eq!(
+            rows(&app, "anchors").len(),
+            report["graph"]["anchors"].as_array().unwrap().iter().filter(|row| row["host_kind"] == "abstract_datum").count()
+        );
+
+        app.open_command("project_checks");
+        let findings = app.doc().drawing.scene["project_review"]["findings"].as_array().unwrap().len();
+        let table = rows(&app, "findings");
+        assert_eq!(table.len(), findings.max(1));
+        assert!(table.iter().all(|row| row[1] == app.lang().t(if findings == 0 { "p4.pass" } else { "p4.fail" })));
+        assert_eq!(app.doc().history.revision(), before);
+        assert_eq!(app.doc().history.steps().len(), 1);
+    }
+    assert!(failed > 0);
+}
+
+#[test]
+fn invalid_report_inputs_surface_the_core_error_without_a_document_edit() {
+    let mut app = app();
+    let before = app.doc().history.revision().to_string();
+    app.open_command("lean");
+    set(&mut app, "angle_deg", "81");
+    app.form_action("pose");
+    assert!(app.panel().unwrap().error.as_deref().is_some_and(|e| e.contains("angle_deg")));
+    assert_eq!(app.doc().history.revision(), before);
+    assert_eq!(app.doc().history.steps().len(), 1);
+}
+
+fn edit_roundtrip(app: &mut BikeCraftApp, before: &Value, expected: &Value, index: usize) {
+    let save = bikecraft_host::project::save;
+    assert_eq!(app.doc().history.current(), index + 1);
+    assert_eq!(save(&app.doc().document), save(expected));
+    app.go_to(index);
+    assert_eq!(save(&app.doc().document), save(before));
+    app.go_to(index + 1);
+    assert_eq!(save(&app.doc().document), save(expected));
+}
+
+#[test]
+fn mass_loads_and_tolerances_match_the_studio_edit_and_undo() {
+    let mut app = app();
+    let before = app.doc().document.clone();
+    let mut loads = before["mass_properties"]["loads"].as_array().cloned().unwrap_or_default();
+    loads.push(json!({"id":"load_1","label":"Test cargo","category":"cargo","record":{
+        "basis":"declared","source":"Test scale","quantity":1,"variant":null,"mass_g":1500,
+        "mass_uncertainty_g":null,"center_basis":null
+    }}));
+    let expected = app.engine.operation("project.geometry", json!({"document":before,"mass_properties_changes":{"loads":loads}})).unwrap();
+    app.open_command("mass");
+    set(&mut app, "label", "Test cargo");
+    set(&mut app, "category", "cargo");
+    set(&mut app, "mass_g", "1500");
+    set(&mut app, "source", "Test scale");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    edit_roundtrip(&mut app, &before, &expected, 0);
+    assert!(rows(&app, "inventory").iter().any(|row| row[0] == "Test cargo"));
+
+    let before = app.doc().document.clone();
+    let uncertainty = json!({"front_axle_xz_mm":[1,2],"rear_axle_xz_mm":[3,4],"front_radius_mm":5,"rear_radius_mm":6,"source":"Axle jig"});
+    let expected = app
+        .engine
+        .operation("project.geometry", json!({"document":before,"mass_properties_changes":{"ground_uncertainty":uncertainty}}))
+        .unwrap();
+    app.open_command("tolerances");
+    for (field, text) in [
+        ("front_x", "1"),
+        ("front_z", "2"),
+        ("rear_x", "3"),
+        ("rear_z", "4"),
+        ("front_radius", "5"),
+        ("rear_radius", "6"),
+        ("source", "Axle jig"),
+    ] {
+        set(&mut app, field, text);
+    }
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    edit_roundtrip(&mut app, &before, &expected, 1);
+    let support = &app.doc().drawing.scene["mass_properties"]["ground_support"];
+    assert_eq!(support["status"], "bounded");
+    assert!(rows(&app, "support")[0][1].contains(&app.settings.units.format(support["wheelbase_interval_mm"][0].as_f64().unwrap())));
+}
+
+#[test]
+fn p4_check_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (mode, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
+        let settings = Settings { theme, lang: Lang::It, ..Settings::default() };
+        let mut h =
+            Harness::builder().with_size(Vec2::new(1440., 900.)).with_pixels_per_point(1.).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, state: &mut State| {
+                    state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+                },
+                None,
+            );
+        h.step();
+        suspended(h.state_mut().as_mut().unwrap(), serde_json::from_str(EXAMPLES[0]).unwrap(), 100.);
+        for cmd in ["mass", "tolerances", "steering", "lean", "fork_travel", "uci", "project_checks", "connections"] {
+            let app = h.state_mut().as_mut().unwrap();
+            app.close_panel();
+            app.tabs[0] = commands::tabs(Env::Progetto).iter().position(|tab| *tab == "verifiche").unwrap();
+            app.open_command(cmd);
+            if cmd == "steering" {
+                app.form_select("analysis", "front".into());
+            }
+            if cmd == "lean" {
+                set(app, "angle_deg", "60");
+                run(app, "pose");
+            }
+            for _ in 0..3 {
+                h.step();
+            }
+            h.render().expect("render").save(format!("{dir}/{cmd}-{mode}.png")).unwrap();
+        }
+    }
+}
+
+#[test]
+fn p4_panels_fit_at_both_scales_and_in_both_themes() {
+    use bikecraft_egui::forms::{ciclista, verifiche};
+
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        for ui_scale in [1.0, 1.5] {
+            let settings = Settings { theme, ui_scale, ..Settings::default() };
+            let mut h = Harness::builder().with_size(Vec2::new(1650., 962.)).build_ui_state(
+                move |ui, state: &mut State| {
+                    state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+                },
+                None,
+            );
+            h.step();
+            let app = h.state_mut().as_mut().unwrap();
+            assert!(app.load(serde_json::from_str(EXAMPLES[0]).unwrap(), None, "opened", true));
+            h.step();
+            for panel in ciclista::PANELS.iter().chain(verifiche::PANELS) {
+                h.state_mut().as_mut().unwrap().open_command(panel.cmd);
+                for _ in 0..3 {
+                    h.step();
+                }
+                let app = h.state().as_ref().unwrap();
+                let layout = app.probe.layout.unwrap();
+                assert_eq!(app.panel().unwrap().cmd, panel.cmd);
+                assert!(layout.free_share() >= 0.55 - 1e-4);
+                if let Some(rect) = layout.params {
+                    assert!(layout.work.contains_rect(rect), "{}", panel.cmd);
+                    assert!((247.9..=360.1).contains(&rect.width()), "{}: {rect:?}", panel.cmd);
+                } else {
+                    assert!(app.form().unwrap().window, "{}", panel.cmd);
+                }
+            }
+        }
+    }
+}
