@@ -39,7 +39,7 @@ fn bytes(data: &Value) -> Vec<u8> {
 fn check_edit(app: &mut BikeCraftApp, before: &Value, expected: &Value, count: usize) {
     assert_eq!(app.doc().history.steps().len(), count + 1);
     let next = bytes(&app.doc().document);
-    assert_eq!(next, bytes(expected));
+    assert!(next == bytes(expected), "saved document differs from the Studio edit");
     app.go_to(count - 1);
     assert_eq!(bytes(&app.doc().document), bytes(before));
     app.go_to(count);
@@ -150,12 +150,12 @@ fn fit_proposal_uses_the_studio_scheme_and_applies_in_one_step() {
         .operation(
             "project.fit.apply",
             json!({"document":before,"scheme":scheme,
-        "measurements":{"crank":170},"target":"crank_length"}),
+        "measurements":{"crank":175},"target":"crank_length"}),
         )
         .unwrap();
     app.open_command("assisted_fit");
     app.form_select("target_bike", "crank_length".into());
-    set(&mut app, "measurement:crank", "170");
+    set(&mut app, "measurement:crank", "175");
     app.form_action("compare");
     assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().history.steps().len(), 1);
@@ -164,7 +164,7 @@ fn fit_proposal_uses_the_studio_scheme_and_applies_in_one_step() {
     let Kind::Table { rows, .. } = &form.field("comparison").unwrap().kind else {
         panic!("no comparison");
     };
-    assert!(rows[0][2].starts_with("170"));
+    assert!(rows[0][2].starts_with("175"));
     assert!(form.field("apply_proposal").unwrap().enabled);
     app.form_action("apply_proposal");
     assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
@@ -214,7 +214,7 @@ fn p4_rider_screenshots() {
             app.open_command(cmd);
             if cmd == "assisted_fit" {
                 app.form_select("target_bike", "crank_length".into());
-                set(app, "measurement:crank", "170");
+                set(app, "measurement:crank", "175");
                 app.form_action("compare");
             }
             if cmd == "show_rider" {

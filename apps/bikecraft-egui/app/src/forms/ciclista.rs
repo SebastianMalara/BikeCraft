@@ -256,9 +256,10 @@ fn save_profile(d: &Draft) -> Outcome {
     let mut body = Map::new();
     let prefill: Value = d.sel.get("prefill_values").and_then(|v| serde_json::from_str(v).ok()).unwrap_or(Value::Null);
     let mut estimated = Vec::new();
-    let same_height = prefill["stature"]
-        .as_f64()
-        .is_some_and(|height| d.text("height_mm").is_some_and(|s| s == format(d.app.settings.units, Unit::Mm, height)));
+    let same_height = prefill["stature"].as_f64().is_some_and(|height| {
+        d.num("height_mm", Unit::Mm) == Some(height)
+            || d.text("height_mm").is_some_and(|s| s == format(d.app.settings.units, Unit::Mm, height))
+    });
     let prefilled_group =
         same_height && prefill["reference_group"].as_str().is_some_and(|g| d.text("reference_group").as_deref() == Some(g));
     for (key, lo, hi) in BODY {
