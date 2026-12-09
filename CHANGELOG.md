@@ -1,5 +1,10 @@
 # BikeCraft changelog
 
+## 1.6.1
+
+- Expanded the official drivetrain catalog to 355 cassettes and 824 chainring sets. The picker groups chainrings by their published speed lists.
+- The Online post-deploy check retries missing fingerprinted WebAssembly assets during propagation.
+
 ## 1.6.0
 
 - Studio fills the viewport in both editions. The Measurements and results bar starts collapsed and opens upward without scrolling the page.
