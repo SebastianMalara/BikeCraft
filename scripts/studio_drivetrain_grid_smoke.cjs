@@ -432,9 +432,10 @@ async function witness(page, mode) {
   // Removal by dragging a part off the bar (two rings first).
   doc = await changed(page, async () => dragNew(page, drag, source, 'chainrings', 42));
   assert.deepEqual(rings(doc), [50, 42]);
+  const from = await centre(chip(page, 'chainrings', 42));
   const trackBox = await bar(page, 'chainrings').locator('.drive-track').boundingBox();
   const out = {x: trackBox.x + trackBox.width / 2, y: trackBox.y - 90};
-  doc = await changed(page, async () => drag(page, await centre(chip(page, 'chainrings', 42)), out));
+  doc = await changed(page, () => drag(page, from, out));
   assert.deepEqual(rings(doc), [50]);
 
   // Touch and keyboard alternative without dragging: choose the teeth, then place.
