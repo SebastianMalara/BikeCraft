@@ -1,1 +1,66 @@
-{}
+{
+ "vista_component_drag": {
+  "it": "Clic per aprire i parametri. Trascina per modificare.",
+  "en": "Click for parameters. Drag to edit.",
+  "de": "Klicken für Parameter. Zum Bearbeiten ziehen.",
+  "es": "Haz clic para ver los parámetros. Arrastra para editar.",
+  "fr": "Cliquez pour ouvrir les paramètres. Faites glisser pour modifier.",
+  "pt": "Clique para abrir os parâmetros. Arraste para editar."
+ },
+ "vista_component_open": {
+  "it": "Clic per aprire i parametri.",
+  "en": "Click for parameters.",
+  "de": "Klicken für Parameter.",
+  "es": "Haz clic para ver los parámetros.",
+  "fr": "Cliquez pour ouvrir les paramètres.",
+  "pt": "Clique para abrir os parâmetros."
+ },
+ "vista_bottom_close": {
+  "it": "Chiudi cronologia e misure",
+  "en": "Close history and measurements",
+  "de": "Verlauf und Maße schließen",
+  "es": "Cerrar historial y medidas",
+  "fr": "Fermer l’historique et les mesures",
+  "pt": "Fechar histórico e medidas"
+ },
+ "vista_fixedProjection": {
+  "it": "L’attacco tiene fermo il nodo in questa vista.",
+  "en": "The attachment fixes this node in this view.",
+  "de": "Der Anschluss hält den Knoten in dieser Ansicht fest.",
+  "es": "La unión fija este nodo en esta vista.",
+  "fr": "La fixation immobilise ce nœud dans cette vue.",
+  "pt": "A ligação fixa este nó nesta vista."
+ },
+ "vista_perpendicular": {
+  "it": "Il nodo può muoversi solo lungo la quota pilotante.",
+  "en": "The node can only move along its driving dimension.",
+  "de": "Der Knoten kann sich nur entlang des steuernden Maßes bewegen.",
+  "es": "El nodo solo puede moverse a lo largo de la cota de control.",
+  "fr": "Le nœud peut uniquement suivre la cote pilotante.",
+  "pt": "O nó só se pode mover ao longo da cota de controlo."
+ },
+ "vista_rearBehind": {
+  "it": "L’asse posteriore deve restare dietro il movimento centrale.",
+  "en": "The rear axle must stay behind the bottom bracket.",
+  "de": "Die Hinterachse muss hinter dem Tretlager bleiben.",
+  "es": "El eje trasero debe quedar detrás del pedalier.",
+  "fr": "L’axe arrière doit rester derrière le boîtier de pédalier.",
+  "pt": "O eixo traseiro deve ficar atrás do movimento central."
+ },
+ "vista_lockedDimensions": {
+  "it": "Quote bloccate",
+  "en": "Locked dimensions",
+  "de": "Gesperrte Maße",
+  "es": "Cotas bloqueadas",
+  "fr": "Cotes verrouillées",
+  "pt": "Cotas bloqueadas"
+ },
+ "vista_cargoBox": {
+  "it": "Cassone",
+  "en": "Cargo box",
+  "de": "Transportbox",
+  "es": "Caja de carga",
+  "fr": "Caisse de chargement",
+  "pt": "Caixa de carga"
+ }
+}

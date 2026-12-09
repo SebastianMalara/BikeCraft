@@ -238,3 +238,152 @@ fn u2_screenshots() {
         }
     }
 }
+
+fn component_handle(h: &mut Harness<'static, State>, id: &str) -> (Pos2, [f32; 2]) {
+    let a = app(h);
+    let drawing = &a.doc().drawing;
+    let index = drawing.component_nodes.iter().position(|node| node.id == id).unwrap_or_else(|| panic!("missing {id}"));
+    (a.probe.handles[drawing.nodes.len() + index].center(), drawing.component_nodes[index].xy)
+}
+
+#[test]
+fn every_openable_example_draws_component_nodes() {
+    let mut h = harness(Vec2::new(1440.0, 900.0));
+    h.step();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    let mut opened = 0;
+    let mut components = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        let bytes = std::fs::read(&path).unwrap();
+        let a = app(&mut h);
+        let Ok(document) = bikecraft_host::project::open(&bytes, a.engine.resources()) else { continue };
+        assert!(a.load(document, Some(path.clone()), "opened", true), "{path:?}");
+        a.settings.flags.insert("show_rider".into(), true);
+        settle(&mut h);
+        let a = app(&mut h);
+        let drawing = &a.doc().drawing;
+        for node in &drawing.component_nodes {
+            components.insert(node.component.clone().unwrap());
+        }
+        assert_eq!(a.probe.handles.len(), drawing.nodes.len() + drawing.component_nodes.len(), "{path:?}");
+        assert!(a.probe.handles.iter().all(|r| r.is_finite()), "{path:?}");
+        let active = a.active;
+        a.close_doc(active);
+        opened += 1;
+    }
+    assert!(opened >= 20, "only {opened} examples opened");
+    for id in ["wheel.front", "wheel.rear", "fork", "headset"] {
+        assert!(components.contains(id), "{id} not covered by the examples");
+    }
+}
+
+#[test]
+fn component_drag_matches_studio_and_round_trips_one_step() {
+    use serde_json::json;
+    let mut h = with_project();
+    let id = "component/wheel.front/front_bsd";
+    let (at, xy) = component_handle(&mut h, id);
+    let a = app(&mut h);
+    let before = bikecraft_host::project::save(&a.doc().document);
+    let scale = a.doc().views[0].unwrap().scale;
+    let delta = 9.0;
+    let controls = &a.doc().drawing.scene["controls"];
+    let values = json!({"reach":controls["reach"], "stack":controls["stack"],
+                        "chainstay":controls["chainstay"], "bb_drop":controls["bb_drop"]});
+    // Studio drawing-handles.js `move`: source anchor plus unsnapped pointer
+    // displacement in SVG coordinates, with the current active controls.
+    let target = [(xy[0] + ((at.x + delta) - at.x) / scale) as f64, xy[1] as f64];
+    let input = json!({"document": a.doc().document, "view": "side", "node": id,
+                       "target": target, "values": values, "snap": false});
+    let expected = bikecraft_presentation::direct_edit::preview(&input, a.engine.resources()).expect("Studio's move");
+    drag(&mut h, at, at + egui::vec2(delta, 0.0));
+    let a = app(&mut h);
+    let after = bikecraft_host::project::save(&a.doc().document);
+    assert_ne!(before, after);
+    assert_eq!(a.doc().document, expected["document"]);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    a.go_to(0);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), before);
+    a.go_to(1);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), after);
+}
+
+#[test]
+fn component_click_routes_to_the_panel_and_side() {
+    let mut h = with_project();
+    for (node, cmd, side) in [
+        ("component/fork/fork_offset", "fork", None),
+        ("component/headset/lower_headset_stack", "headset", None),
+        ("component/wheel.front/front_bsd", "wheels", Some("front")),
+        ("component/wheel.rear/rear_bsd", "wheels", Some("rear")),
+    ] {
+        app(&mut h).close_panel();
+        settle(&mut h);
+        let (point, _) = component_handle(&mut h, node);
+        click(&mut h, point);
+        let a = app(&mut h);
+        let panel = a.panel().unwrap_or_else(|| panic!("no panel for {node}"));
+        assert_eq!(panel.cmd, cmd);
+        assert_eq!(panel.sel.get("side").map(String::as_str), side);
+        assert_eq!(a.doc().history.steps().len(), 1);
+    }
+}
+
+#[test]
+fn rejected_component_drag_keeps_the_document() {
+    let mut h = with_project();
+    let (at, _) = component_handle(&mut h, "component/wheel.front/front_bsd");
+    // All attempted moves exceed the safe range for the rim diameter.
+    let a = app(&mut h);
+    let before = bikecraft_host::project::save(&a.doc().document);
+    drag(&mut h, at, at - egui::vec2(1800.0, 0.0));
+    let a = app(&mut h);
+    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), before);
+    assert!(a.toasts.iter().any(|t| t.text.contains(a.lang().t("drawingLayers.part.front-wheel"))));
+}
+
+#[test]
+fn locked_component_can_open_its_panel_and_cannot_drag() {
+    let mut h = with_project();
+    let a = app(&mut h);
+    a.open_command("lock");
+    a.form_instant("frame_locked", "true");
+    a.close_panel();
+    settle(&mut h);
+    let (point, _) = component_handle(&mut h, "component/wheel.front/front_bsd");
+    let before = bikecraft_host::project::save(&app(&mut h).doc().document);
+    drag(&mut h, point, point + egui::vec2(15.0, 0.0));
+    assert_eq!(bikecraft_host::project::save(&app(&mut h).doc().document), before);
+    click(&mut h, point);
+    assert_eq!(app(&mut h).panel().unwrap().cmd, "wheels");
+}
+
+#[test]
+fn accepting_a_component_after_a_pending_edit_preserves_its_selector() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_project();
+    let a = app(&mut h);
+    let cancel = a.lang().t("cancel");
+    let discard = a.lang().t("discard");
+    a.open_command("primary");
+    a.panel_mut().unwrap().draft[0] = "390".into();
+    settle(&mut h);
+    let (at, _) = component_handle(&mut h, "component/wheel.rear/rear_bsd");
+    click(&mut h, at);
+    assert_eq!(app(&mut h).pending_cmd, Some("wheels"));
+    h.query_all_by_label(cancel).last().unwrap().click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().cmd, "primary");
+    assert!(app(&mut h).panel_pending());
+    click(&mut h, at);
+    h.get_by_label(discard).click();
+    settle(&mut h);
+    let panel = app(&mut h).panel().unwrap();
+    assert_eq!(panel.cmd, "wheels");
+    assert_eq!(panel.sel.get("side").map(String::as_str), Some("rear"));
+}

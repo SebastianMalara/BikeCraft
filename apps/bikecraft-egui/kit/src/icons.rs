@@ -1,7 +1,7 @@
-//! Interface icons: an open set for now (Q88), Lucide (ISC licence,
+//! Interface icons: Lucide (ISC licence,
 //! `assets/icons/LICENSE-lucide.txt`), drawn white with `resvg` into textures and
-//! tinted when painted, so one texture serves every theme. About 40
-//! BikeCraft-specific icons replace the generic ones in U3.
+//! tinted when painted, so one texture serves every theme. The original
+//! BikeCraft drawings are licensed in `assets/icons/LICENSE-bikecraft.txt`.
 
 use egui::{Color32, Context, Rect, TextureHandle, TextureOptions};
 use std::collections::HashMap;
@@ -87,6 +87,58 @@ icons!(
     "log-out",
     "monitor",
     "arrow-right",
+    "bc-add-member",
+    "bc-bottle",
+    "bc-bottom-bracket",
+    "bc-brake-caliper",
+    "bc-cable-route",
+    "bc-cassette",
+    "bc-catalog",
+    "bc-chain",
+    "bc-chainring",
+    "bc-chainstay",
+    "bc-cleat",
+    "bc-compatibility-check",
+    "bc-crank",
+    "bc-dimension",
+    "bc-down-tube",
+    "bc-drawing-sheet",
+    "bc-dropout",
+    "bc-fork-travel",
+    "bc-fork",
+    "bc-frame-lock",
+    "bc-frame",
+    "bc-handlebar",
+    "bc-head-tube",
+    "bc-headset",
+    "bc-long-john",
+    "bc-miter",
+    "bc-pannier",
+    "bc-pedal",
+    "bc-pump",
+    "bc-rack",
+    "bc-reach",
+    "bc-rear-derailleur",
+    "bc-rear-frame",
+    "bc-reference-axes",
+    "bc-rider-fit",
+    "bc-saddle",
+    "bc-seat-tube",
+    "bc-seatpost",
+    "bc-seatstay",
+    "bc-section-view",
+    "bc-stack",
+    "bc-stem",
+    "bc-step-through",
+    "bc-tandem",
+    "bc-top-tube",
+    "bc-trail",
+    "bc-tube-profile",
+    "bc-tube-sleeve",
+    "bc-tyre",
+    "bc-view-3d",
+    "bc-wheel",
+    "bc-wheelbase",
 );
 
 type Cache = Arc<Mutex<HashMap<(&'static str, u32), TextureHandle>>>;
@@ -136,6 +188,29 @@ mod tests {
             let img = rasterise(source(name).unwrap(), 24).unwrap_or_else(|| panic!("{name}"));
             let ink = img.pixels().iter().filter(|p| p.a() > 0).count();
             assert!(ink > 10, "{name} has {ink} inked pixels");
+        }
+    }
+
+    #[test]
+    fn bikecraft_glyphs_have_distinct_silhouettes_at_toolbar_size() {
+        for size in [16, 20] {
+            let masks: Vec<_> = NAMES
+                .iter()
+                .filter(|name| name.starts_with("bc-"))
+                .map(|&name| {
+                    let img = rasterise(source(name).unwrap(), size).unwrap();
+                    (name, img.pixels().iter().map(|p| p.a() >= 128).collect::<Vec<_>>())
+                })
+                .collect();
+            for (i, (name, mask)) in masks.iter().enumerate() {
+                let ink = mask.iter().filter(|&&b| b).count();
+                assert!(ink >= 12, "{name} has only {ink} solid pixels at {size} pt");
+                for (other, second) in masks[..i].iter() {
+                    let same = mask.iter().zip(second).filter(|(a, b)| **a && **b).count();
+                    let union = mask.iter().zip(second).filter(|(a, b)| **a || **b).count();
+                    assert!(same * 100 < union * 87, "{name} and {other} overlap at {size} pt");
+                }
+            }
         }
     }
 }
