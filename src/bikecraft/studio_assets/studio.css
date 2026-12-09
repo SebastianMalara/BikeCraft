@@ -2805,6 +2805,24 @@ html:has(> #studio), #studio {
     flex-wrap: nowrap;
   }
 }
+@media (min-width: 761px) and (max-width: 1199px) and (max-height: 500px) and (orientation: landscape) {
+  #studio > .topbar { padding-block: 2px; }
+  #studio > .topbar .topbar-tools {
+    min-width: 0;
+    justify-content: safe end;
+    overflow-x: auto;
+    padding: 2px;
+  }
+  #studio > .topbar .topbar-tools > * { flex: none; white-space: nowrap; }
+  #studio > .topbar .topbar-tools :is(#studio-source-code, .static-demo-privacy-link) {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  #studio .project > .actions { padding-block: 0; }
+  #studio .project > .project-feedback { gap: 2px; }
+  #studio .project-heading { row-gap: 0; }
+  #studio .project > .project-feedback #status { padding-block: 1px; }
+}
 @media (max-width: 760px) {
   #studio .inspector > .actions { width: 100%; justify-content: flex-start; }
   #studio .inspector > .actions > .panel-chooser { flex: 1 1 9rem; }
