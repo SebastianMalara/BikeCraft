@@ -36,8 +36,11 @@ muda = "0.22"
 [target.'cfg(target_family = "wasm")'.dependencies]
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Performance", "Location", "Storage", "HtmlInputElement", "HtmlAnchorElement", "FileList", "File", "Blob", "BlobPropertyBag", "Url", "BeforeUnloadEvent", "Event", "EventTarget"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Performance", "Location", "Storage", "HtmlInputElement", "HtmlAnchorElement", "FileList", "File", "Blob", "BlobPropertyBag", "Url", "BeforeUnloadEvent", "Event", "EventTarget", "Response"] }
 js-sys = "0.3"
+
+[build-dependencies]
+serde_json.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true

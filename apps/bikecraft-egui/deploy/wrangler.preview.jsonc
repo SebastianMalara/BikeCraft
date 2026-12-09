@@ -8,6 +8,7 @@
 //   dst=target/preview-dist   # Or pass a scratch directory with --assets
 //   mkdir -p "$dst"
 //   cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$dst/"
+//   mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"   # languages fetched on demand
 //   sed -e 's#</head>#<link rel="icon" href="data:,"></head>#' \
 //       -e 's#</body>#<span style="position:fixed;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;border-radius:1rem;background:rgb(34,43,53);color:white;padding:.2rem .55rem;font:600 11px system-ui">Anteprima / Preview</span></body>#' \
 //       "$src/index.html" > "$dst/index.html"
