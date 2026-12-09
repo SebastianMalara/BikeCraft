@@ -146,7 +146,15 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         .hint_text(RichText::new(lang.t("search")).color(t.app_bar_dim))
         .font(theme::font(size::FONT_BODY))
         .desired_width(inner.width());
-    let resp = ui.put(inner, edit);
+    // The app bar is dark in both themes: use its own text colours here, or the light
+    // theme's dark text (and the hint derived from it) would be painted dark on dark.
+    let resp = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+            ui.visuals_mut().override_text_color = Some(t.app_bar_text);
+            ui.visuals_mut().weak_text_color = Some(t.app_bar_dim);
+            ui.add(edit)
+        })
+        .inner;
     let results = commands::search(&app.search, lang, 8);
     if (focused || resp.has_focus()) && !results.is_empty() {
         let mut chosen = None;

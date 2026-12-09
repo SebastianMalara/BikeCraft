@@ -16,6 +16,7 @@ pub struct NativeMenu {
     subs: Vec<(Submenu, &'static str)>,
     it: CheckMenuItem,
     en: CheckMenuItem,
+    hide: PredefinedMenuItem,
 }
 
 fn acc(mods: Modifiers, code: Code) -> Option<Accelerator> {
@@ -39,6 +40,7 @@ const ACTIONS: &[(&str, Action)] = &[
     ("ws2", Action::Workspace(2)),
     ("toggle_tree", Action::ToggleTree),
     ("toggle_params", Action::ToggleParams),
+    ("fit_view", Action::FitView),
     ("theme_toggle", Action::ToggleTheme),
     ("it", Action::LangIt),
     ("en", Action::LangEn),
@@ -66,6 +68,7 @@ impl NativeMenu {
             item("ws2", acc(cmd, Code::Digit3)),
             item("toggle_tree", acc(cmd, Code::KeyB)),
             item("toggle_params", acc(cmd, Code::KeyE)),
+            item("fit_view", acc(cmd, Code::Digit0)),
             item("theme_toggle", None),
         ];
         let get = |id: &str| &items.iter().find(|(_, i)| *i == id).expect("menu item").0;
@@ -76,7 +79,8 @@ impl NativeMenu {
         let it = CheckMenuItem::with_id("it", "Italiano", true, lang == Lang::It, None);
         let en = CheckMenuItem::with_id("en", "English", true, lang == Lang::En, None);
         let sep = PredefinedMenuItem::separator;
-        app.append_items(&[get("about"), &sep(), get("settings"), &sep(), &PredefinedMenuItem::hide(None), &sep(), get("quit")]).ok();
+        let hide = PredefinedMenuItem::hide(Some(lang.t("hide")));
+        app.append_items(&[get("about"), &sep(), get("settings"), &sep(), &hide, &sep(), get("quit")]).ok();
         file.append_items(&[get("home"), &sep(), get("new"), get("open"), get("import"), &sep(), get("save"), get("save_as")]).ok();
         edit.append_items(&[
             get("undo"),
@@ -95,6 +99,7 @@ impl NativeMenu {
             &sep(),
             get("toggle_tree"),
             get("toggle_params"),
+            get("fit_view"),
             &sep(),
             get("theme_toggle"),
             &sep(),
@@ -111,7 +116,7 @@ impl NativeMenu {
                 ctx.request_repaint();
             }
         })));
-        let this = Self { _menu: menu, items, subs: vec![(file, "file"), (edit, "edit"), (view, "view")], it, en };
+        let this = Self { _menu: menu, items, subs: vec![(file, "file"), (edit, "edit"), (view, "view")], it, en, hide };
         this.localise(lang);
         this
     }
@@ -130,6 +135,7 @@ impl NativeMenu {
             };
             item.set_text(text);
         }
+        self.hide.set_text(lang.t("hide"));
         self.it.set_checked(lang == Lang::It);
         self.en.set_checked(lang == Lang::En);
     }

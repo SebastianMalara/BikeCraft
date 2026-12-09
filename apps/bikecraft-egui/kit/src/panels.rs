@@ -323,7 +323,8 @@ pub fn layout(req: &Request) -> Layout {
     let mut free = Rect::from_min_max(pos2(work.left() + left_take, work.top()), pos2(work.right() - right_take, work.bottom()));
     if matches!(params_mode, ParamsMode::Collapsed | ParamsMode::Sheet) {
         if let Some(p) = params {
-            free.min.y = free.min.y.max(p.bottom() + EDGE_GAP - DRAWING_MARGIN).min(free.max.y);
+            // Truly uncovered: it starts below the panel (the drawing margin comes on top).
+            free.min.y = free.min.y.max(p.bottom() + EDGE_GAP).min(free.max.y);
         }
     }
     if free.width() < 0.0 {

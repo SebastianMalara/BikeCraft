@@ -8,7 +8,7 @@ use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::{icons, widgets};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-use crate::app::{BikeCraftApp, Drag, PRIMARY};
+use crate::app::{BikeCraftApp, Drag, ViewXf, PRIMARY};
 use crate::commands::{self, WORKSPACES};
 use crate::raster;
 
@@ -74,11 +74,14 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         }
     }
 
-    // Bottom bar, opening upward into the measurement tables (up to 35 % of the work area).
+    // The canvas fills the whole work area, between the ribbon and the status bar
+    // (§3.7 rule 0). The bottom tables, when open, lie over it like the panels.
     let full_work_h = area.height() - ribbon::height() - history_bar::HEIGHT;
     let open_h = if app.settings.bottom_open { (full_work_h * history_bar::MAX_OPEN_SHARE).min(260.0) } else { 0.0 };
     let bar = Rect::from_min_max(pos2(area.left(), area.bottom() - history_bar::HEIGHT - open_h), area.max);
-    let work = Rect::from_min_max(pos2(area.left(), ribbon_rect.bottom()), pos2(area.right(), bar.top()));
+    let work = Rect::from_min_max(pos2(area.left(), ribbon_rect.bottom()), pos2(area.right(), area.bottom() - history_bar::HEIGHT));
+    // Panels stay above the open tables.
+    let panel_area = Rect::from_min_max(work.min, pos2(work.right(), bar.top()));
 
     // Panels (§3.7).
     let prefs = app.prefs();
@@ -97,22 +100,22 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         Some(_) => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
         None => 0.0,
     };
-    let layout = panels::layout(&Request { work, prefs, tree: ws.tree, params_open: app.panel.is_some(), params_content });
+    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open: app.panel.is_some(), params_content });
     app.probe.layout = Some(layout);
+    app.probe.canvas = Some(work);
 
-    // Work background: SolidCraft's viewport gradient.
-    paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
-
-    // The view of the active workspace, inside the protected area.
-    let mut area = layout.drawing_area();
-    let view_bar = Rect::from_center_size(pos2(layout.free.center().x, area.bottom() - 4.0), vec2(112.0, 34.0));
-    area.max.y -= 34.0; // room for the view bar
+    // Where Fit view puts the frame: the area the panels leave uncovered, above
+    // the view bar. Used only when the view is (re)fitted, never to follow panels.
+    let mut fit_area = layout.drawing_area();
+    fit_area.max.y -= 34.0;
+    let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
     match (ws.id, app.view3d) {
-        ("progetto", false) => drawing_view(app, ui, area),
+        ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free),
         ("progetto", true) | ("3d", _) => {
-            app.probe.sheet = Some(placeholder(ui, &t, area, "box", lang.t("preview_3d"), lang.t("preview_3d_body")))
+            paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
+            app.probe.sheet = Some(placeholder(ui, &t, fit_area, "box", lang.t("preview_3d"), lang.t("preview_3d_body")))
         }
-        _ => sheet_view(app, ui, area),
+        _ => sheet_view(app, ui, work, fit_area),
     }
     if ws.id == "progetto" {
         view_bar_ui(app, ui, view_bar);
@@ -123,7 +126,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         tree_panel(app, ui, tree, layout.tree_mode, layout.forced_rail);
     }
     if let Some(p) = layout.params {
-        params_panel(app, ui, p, layout.params_mode, layout.params_edge, work);
+        params_panel(app, ui, p, layout.params_mode, layout.params_edge, panel_area);
     }
 
     bottom_bar(app, ui, bar, open_h);
@@ -156,41 +159,58 @@ fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &
     card
 }
 
-/// Disegno placeholder: an A3 sheet with a title block and the side view in it.
-fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
+/// Disegno placeholder: an A3 sheet with a title block and the side view in it, on
+/// the desk. The paper keeps its place when panels open (§3.7); Fit view re-centres it.
+fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect) {
     let t = app.tokens;
-    let paper = panels::fit_drawing(area, 420.0, 297.0);
-    ui.painter().add(theme::card_shadow(&t).as_shape(paper, CornerRadius::same(2)));
-    ui.painter().rect(paper, CornerRadius::same(2), Color32::WHITE, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
+    const A3: [f32; 4] = [0.0, 0.0, 420.0, 297.0];
+    let xf = *app.views[1].get_or_insert_with(|| ViewXf::fit(A3, fit_area, work));
+    let paper = xf.to_screen(work, A3);
+    let d = t.drawing;
+    let painter = ui.painter().with_clip_rect(work);
+    painter.add(theme::card_shadow(&t).as_shape(paper, CornerRadius::same(2)));
+    painter.rect(paper, CornerRadius::same(2), d.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let s = paper.width() / 420.0;
     let frame = paper.shrink(10.0 * s);
-    ui.painter().rect_stroke(frame, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_gray(60)), StrokeKind::Inside);
+    painter.rect_stroke(frame, CornerRadius::ZERO, Stroke::new(1.0, d.frame_muted), StrokeKind::Inside);
     let block = Rect::from_min_max(pos2(frame.right() - 180.0 * s, frame.bottom() - 36.0 * s), frame.max);
-    ui.painter().rect_stroke(block, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_gray(60)), StrokeKind::Inside);
-    ui.painter().text(
+    painter.rect_stroke(block, CornerRadius::ZERO, Stroke::new(1.0, d.frame_muted), StrokeKind::Inside);
+    painter.text(
         block.left_center() + vec2(6.0 * s, 0.0),
         Align2::LEFT_CENTER,
         app.doc_name(),
         theme::font_semibold((9.0 * s).max(8.0)),
-        Color32::from_gray(30),
+        d.frame,
     );
     let view = Rect::from_min_max(frame.min + vec2(12.0 * s, 12.0 * s), pos2(frame.right() - 12.0 * s, block.top() - 6.0 * s));
     let [_, _, vw, vh] = app.drawing.view_box;
     let sheet = panels::fit_drawing(view, vw, vh);
-    paint_raster(app, ui, sheet);
+    let vb = app.drawing.view_box;
+    paint_raster(app, ui, sheet.intersect(work), sheet, vb);
     let note = Rect::from_min_size(pos2(paper.left(), paper.bottom() + 8.0), vec2(paper.width(), 18.0));
-    ui.painter().text(note.center_top(), Align2::CENTER_TOP, app.lang().t("sheet_body"), theme::font(size::FONT_CAPTION), t.text_dim);
+    painter.text(note.center_top(), Align2::CENTER_TOP, app.lang().t("sheet_body"), theme::font(size::FONT_CAPTION), t.text_dim);
     app.probe.sheet = Some(paper);
 }
 
-fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, sheet: Rect) {
+/// Rasterise the drawing so that the drawing box `vb` lands on `target`, painting
+/// only the part inside `clip` (a texture of the clipped size, in device pixels).
+fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [f32; 4]) {
+    if clip.width() < 1.0 || clip.height() < 1.0 {
+        return;
+    }
     let ppp = ui.pixels_per_point();
     let max_side = ui.ctx().input(|i| i.max_texture_side) as f32;
-    let px_w = (sheet.width() * ppp).round().clamp(1.0, max_side);
-    let px_h = (sheet.height() * ppp).round().clamp(1.0, max_side);
-    let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits());
+    let px_w = (clip.width() * ppp).round().clamp(1.0, max_side);
+    let px_h = (clip.height() * ppp).round().clamp(1.0, max_side);
+    // The drawing box of the clipped part.
+    let sx = vb[2] / target.width();
+    let sy = vb[3] / target.height();
+    let shown =
+        [vb[0] + (clip.left() - target.left()) * sx, vb[1] + (clip.top() - target.top()) * sy, clip.width() * sx, clip.height() * sy];
+    let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits(), shown.map(f32::to_bits));
     if app.raster.key != key {
-        if let Some(pm) = raster::render(&app.prepared, app.drawing.view_box, px_w as u32, px_h as u32, ppp) {
+        if let Some(pm) = raster::render(&app.prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing) {
             let img = egui::ColorImage::from_rgba_premultiplied([px_w as usize, px_h as usize], pm.data());
             match &mut app.raster.texture {
                 Some(tex) => tex.set(img, egui::TextureOptions::LINEAR),
@@ -200,22 +220,23 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, sheet: Rect) {
         app.raster.key = key;
     }
     if let Some(tex) = &app.raster.texture {
-        egui::Image::new((tex.id(), sheet.size())).corner_radius(6).paint_at(ui, sheet);
+        egui::Image::new((tex.id(), clip.size())).paint_at(ui, clip);
     }
 }
 
-/// Progetto: the side drawing, fitted in the protected area, with the draggable dimension.
-fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
+/// Progetto: the side drawing on a canvas that fills the work area (grid edge to
+/// edge, running on under the panels), with the draggable dimension. The view is
+/// fitted into `fit_area` only when it has none yet (§3.7 rule 2).
+/// `uncovered`: the part of the canvas no panel covers, where the dimension pill stays.
+fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, uncovered: Rect) {
     let t = app.tokens;
-    let [vx, vy, vw, vh] = app.drawing.view_box;
-    let sheet = panels::fit_drawing(area, vw, vh);
-    let ppp = ui.pixels_per_point();
-    let sheet = Rect::from_min_size(pos2((sheet.min.x * ppp).round() / ppp, (sheet.min.y * ppp).round() / ppp), sheet.size());
-    ui.painter().add(theme::card_shadow(&t).as_shape(sheet, CornerRadius::same(6)));
-    paint_raster(app, ui, sheet);
-    ui.painter().rect_stroke(sheet, CornerRadius::same(6), Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let vb = app.drawing.view_box;
+    let [vx, vy, _, _] = vb;
+    let xf = *app.views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
+    let sheet = xf.to_screen(work, vb);
+    paint_raster(app, ui, work, work, xf.visible(work));
     app.probe.sheet = Some(sheet);
-    let scale = sheet.width() / vw;
+    let scale = xf.scale;
 
     let Some(dim) = app.drawing.dimension.clone() else { return };
     let lang = app.lang();
@@ -226,15 +247,17 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let anchor = sheet.min + vec2((dim.anchor[0] - vx) * scale, tube_y - (70.0 * scale).max(26.0));
     let label = format!("↔ {} {}", lang.pick("Tubo orizzontale", "Top tube"), app.settings.units.format(dim.value));
     let font = theme::font_medium(size::FONT_BUTTON);
-    let (fg, fill) = if dragging { (Color32::WHITE, t.accent) } else { (t.accent, Color32::WHITE) };
+    let d = t.drawing;
+    let (fg, fill) = if dragging { (d.handle_ink, d.handle) } else { (d.handle, d.bg) };
     let g1 = ui.painter().layout_no_wrap(label, font, fg);
     let g2 = ui.painter().layout_no_wrap(app.settings.units.suffix().into(), theme::font(11.5), fg.gamma_multiply(0.8));
     let width = 14.0 + g1.size().x + 5.0 + g2.size().x + 14.0;
     let mut pill = Rect::from_center_size(anchor, vec2(width, 30.0));
-    // Keep the pill on the sheet.
+    // Keep the pill on the canvas, out from under the panels.
+    let canvas = uncovered.intersect(work).shrink(8.0);
     pill = pill.translate(vec2(
-        (sheet.left() - pill.left()).max(0.0) + (sheet.right() - pill.right()).min(0.0),
-        (sheet.top() - pill.top()).max(0.0),
+        (canvas.left() - pill.left()).max(0.0) + (canvas.right() - pill.right()).min(0.0),
+        (canvas.top() - pill.top()).max(0.0),
     ));
     app.probe.pill = Some(pill);
     let resp = ui.interact(pill, Id::NULL.with("top-tube-dimension"), Sense::drag());
@@ -249,7 +272,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     painter.add(
         egui::Shadow { offset: [0, 1], blur: 4, spread: 0, color: Color32::from_black_alpha(36) }.as_shape(pill, CornerRadius::same(15)),
     );
-    painter.rect(pill, CornerRadius::same(15), fill, Stroke::new(1.0, t.accent), StrokeKind::Inside);
+    painter.rect(pill, CornerRadius::same(15), fill, Stroke::new(1.0, d.handle), StrokeKind::Inside);
     let x0 = pill.min.x + 14.0;
     let cy = pill.center().y;
     let w1 = g1.size().x;
@@ -258,21 +281,24 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
 
     if resp.drag_started() {
         if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
-            app.drag = Some(Drag { start_x: o.x, start_value: dim.value, base: app.document.clone(), dimension: dim.clone() });
+            app.drag =
+                Some(Drag { start_x: o.x, start_value: dim.value, base: app.document.clone(), dimension: dim.clone(), limited: false });
         }
     }
     if resp.dragged() {
-        if let (Some(pos), Some(drag)) = (ui.input(|i| i.pointer.latest_pos()), app.drag.as_ref()) {
+        if let (Some(pos), Some(drag)) = (ui.input(|i| i.pointer.latest_pos()), app.drag.as_mut()) {
             // Pointer travel in drawing millimetres, rounded to 0.5 mm like Studio's scrub.
             let delta = ((pos.x - drag.start_x) / scale.max(1e-3) * 2.0).round() / 2.0;
             let value = drag.start_value + delta as f64;
             if (dim.value - value).abs() > 1e-6 {
+                // A value the solver cannot reach keeps the last valid drawing; the
+                // user hears about it once, when the drag ends.
                 match app.engine.set_dimension(&drag.base, &drag.dimension, value) {
                     Ok(next) => {
                         app.document = next;
                         app.redraw();
                     }
-                    Err(e) => app.toast(e, true),
+                    Err(_) => drag.limited = true,
                 }
             }
             ui.ctx().request_repaint();
@@ -280,6 +306,9 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     }
     if resp.drag_stopped() {
         if let Some(drag) = app.drag.take() {
+            if drag.limited {
+                app.toast(lang.t("dim_limited"), false);
+            }
             let end = app.drawing.dimension.as_ref().map_or(drag.start_value, |d| d.value);
             if (end - drag.start_value).abs() > 1e-6 {
                 let doc = app.document.clone();
@@ -298,14 +327,20 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let lang = app.lang();
     child.spacing_mut().item_spacing.x = 4.0;
     // Q92: glance at the frame in 3D without leaving Progetto (placeholder until U4).
-    let seg_w = 2.0 * 44.0 + 4.0;
-    child.add_space(((rect.width() - 12.0 - seg_w) / 2.0).max(0.0));
     widgets::segmented(
         &mut child,
         Id::NULL.with("view-2d3d"),
         &mut app.view3d,
         &[(false, lang.t("view_2d").into()), (true, lang.t("view_3d").into())],
     );
+    // Fit view: the only control that moves the view (§3.7 rule 2).
+    let fit = Rect::from_center_size(pos2(rect.right() - 24.0, rect.center().y), vec2(28.0, 28.0));
+    let tip = format!("{} (⌘0)", lang.t("fit_view"));
+    let resp = widgets::icon_button_at(ui, fit, "scan", &tip, t.icon, t.hover);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("fit_view")));
+    if resp.clicked() {
+        app.views = [None; 2];
+    }
 }
 
 // ----- tree --------------------------------------------------------------------------
@@ -632,13 +667,13 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
 /// A small lettered side schematic (wheels, frame, A–F); returns the clicked letter's index.
 fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
     let p = ui.painter();
-    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.sheet, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     // Unit drawing coordinates: 0..100 x 0..55, y down.
     let s = (rect.width() / 100.0).min(rect.height() / 55.0);
     let o = rect.center() - vec2(50.0 * s, 27.5 * s);
     let at = |x: f32, y: f32| o + vec2(x * s, y * s);
-    let ink = Color32::from_rgb(60, 70, 84);
-    let dim = Color32::from_rgb(150, 158, 170);
+    let ink = t.drawing.frame;
+    let dim = t.drawing.wheel;
     let w = 1.4;
     let rear = at(18.0, 38.0);
     let front = at(82.0, 38.0);
@@ -661,7 +696,7 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
         p.line_segment([a, b], Stroke::new(w * 1.4, ink));
     }
     // Dimension guides.
-    let guide = Stroke::new(1.0, t.accent.gamma_multiply(0.7));
+    let guide = Stroke::new(1.0, t.drawing.dimension);
     p.line_segment([at(42.0, 8.0), at(64.0, 8.0)], guide); // A reach
     p.line_segment([at(70.0, 13.0), at(70.0, 41.0)], guide); // B stack
     p.line_segment([at(18.0, 47.0), at(42.0, 47.0)], guide); // E chainstay
@@ -679,8 +714,14 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
         let r = Rect::from_center_size(*c, vec2(16.0, 16.0));
         let resp = ui.interact(r, Id::NULL.with(("schematic-letter", *l)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *l));
-        p.circle_filled(*c, 8.0, if resp.hovered() { t.accent } else { t.accent_soft });
-        p.text(*c, Align2::CENTER_CENTER, *l, theme::font_semibold(10.5), if resp.hovered() { t.on_accent } else { t.accent });
+        p.circle_filled(*c, 8.0, if resp.hovered() { t.drawing.handle } else { t.accent_soft });
+        p.text(
+            *c,
+            Align2::CENTER_CENTER,
+            *l,
+            theme::font_semibold(10.5),
+            if resp.hovered() { t.drawing.handle_ink } else { t.drawing.handle },
+        );
         if resp.clicked() {
             clicked = Some(i);
         }
@@ -720,9 +761,10 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
         }
     }
     if open_h > 0.0 {
-        // The measurement tables, above the bar (the work area shrinks to make room).
+        // The measurement tables, over the canvas above the bar (the view does not move).
         let table = Rect::from_min_max(rect.min, pos2(rect.right(), bar_rect.top()));
-        ui.painter().rect_filled(table, 0.0, t.panel);
+        ui.painter().add(theme::card_shadow(&t).as_shape(table, CornerRadius::ZERO));
+        ui.painter().rect_filled(table, 0.0, t.floating);
         ui.painter().hline(table.x_range(), table.top() + 0.5, Stroke::new(1.0, t.border));
         let mut child = ui.new_child(
             egui::UiBuilder::new().max_rect(table.shrink2(vec2(16.0, 10.0))).layout(egui::Layout::left_to_right(egui::Align::Min)),

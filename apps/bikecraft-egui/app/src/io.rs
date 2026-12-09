@@ -25,6 +25,8 @@ pub enum Action {
     Workspace(usize),
     ToggleTree,
     ToggleParams,
+    /// Fit the frame into the area the panels leave uncovered (the only thing that moves the view).
+    FitView,
     About,
     Quit,
 }

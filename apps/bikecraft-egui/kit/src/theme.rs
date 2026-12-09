@@ -6,7 +6,7 @@
 //! `visuals()` / `apply()` mapping from `crates/theme/src/lib.rs`, and the IBM Plex
 //! Sans face from `crates/look/fonts/ibm-plex-sans`. Copyright (c) 2026 SolidCraft
 //! contributors, MIT OR Apache-2.0. Changed: reduced to the tokens BikeCraft uses,
-//! BikeCraft-specific tokens added (drawing sheet, workspace accents), accent presets.
+//! BikeCraft-specific tokens added (drawing colours, workspace accents), accent presets.
 
 use egui::{
     epaint::Shadow, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Vec2,
@@ -80,6 +80,8 @@ pub struct Tokens {
     pub app_bar_dim: Color32,
     pub toolbar: Color32,
     pub panel: Color32,
+    /// Panels floating over the canvas: the panel colour, slightly translucent.
+    pub floating: Color32,
     pub panel_header: Color32,
     pub border: Color32,
     pub control_border: Color32,
@@ -113,9 +115,37 @@ pub struct Tokens {
     pub ws_project: TabAccent,
     pub ws_drawing: TabAccent,
     pub ws_model: TabAccent,
-    // BikeCraft drawing sheet (the same paper in both themes, as Studio)
-    pub sheet: Color32,
-    pub sheet_grid: Color32,
+    // BikeCraft drawing: every colour on the sheet comes from here, in both themes.
+    pub drawing: DrawingTokens,
+}
+
+/// The drawing's colours (sheet, grid, bike, dimensions, handles). The on-screen
+/// drawing follows the theme; exports (PDF, SVG) keep their own white paper.
+/// No decorative green: handles and selection use the accent, the rest is neutral.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawingTokens {
+    /// The sheet (paper) behind the drawing.
+    pub bg: Color32,
+    /// The 25 mm grid.
+    pub grid: Color32,
+    /// Main tubes and outlines.
+    pub frame: Color32,
+    /// Secondary members (stays, fork) a step lighter than the frame.
+    pub frame_muted: Color32,
+    /// Tyres and rims.
+    pub wheel: Color32,
+    /// Ground and reference lines.
+    pub guide: Color32,
+    /// Dimension lines, arrows and their text.
+    pub dimension: Color32,
+    /// Drag handles and the editable dimension.
+    pub handle: Color32,
+    /// Text and icons on a filled handle.
+    pub handle_ink: Color32,
+    /// Selected or hovered parts.
+    pub selection: Color32,
+    /// The dashed tube centre lines drawn over the tubes.
+    pub centerline: Color32,
 }
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
@@ -163,6 +193,8 @@ impl Tokens {
         t.accent = a;
         t.accent_soft = soft;
         t.ws_project = TabAccent { color: a, soft, ink: if dark { t.text } else { a } };
+        t.drawing.handle = a;
+        t.drawing.selection = a;
         t
     }
 
@@ -176,6 +208,7 @@ impl Tokens {
             app_bar_dim: rgb(170, 177, 190),
             toolbar: rgb(246, 247, 249),
             panel: rgb(250, 251, 252),
+            floating: Color32::from_rgba_unmultiplied(250, 251, 252, 238),
             panel_header: rgb(236, 238, 242),
             border: rgb(208, 212, 220),
             control_border: rgb(195, 203, 214),
@@ -207,8 +240,19 @@ impl Tokens {
             ws_project: TabAccent { color: rgb(38, 120, 218), soft: rgb(214, 230, 250), ink: rgb(38, 120, 218) },
             ws_drawing: TabAccent { color: rgb(30, 111, 150), soft: rgb(225, 240, 247), ink: rgb(30, 111, 150) },
             ws_model: TabAccent { color: rgb(115, 73, 205), soft: rgb(238, 232, 250), ink: rgb(115, 73, 205) },
-            sheet: rgb(0xf7, 0xfa, 0xf6),
-            sheet_grid: rgb(0xdc, 0xe6, 0xdc),
+            drawing: DrawingTokens {
+                bg: rgb(252, 252, 253),
+                grid: rgb(229, 232, 237),
+                frame: rgb(40, 46, 56),
+                frame_muted: rgb(92, 101, 116),
+                wheel: rgb(150, 158, 171),
+                guide: rgb(178, 185, 196),
+                dimension: rgb(88, 97, 112),
+                handle: rgb(38, 120, 218),
+                handle_ink: Color32::WHITE,
+                selection: rgb(38, 120, 218),
+                centerline: rgb(252, 252, 253),
+            },
         }
     }
 
@@ -222,6 +266,7 @@ impl Tokens {
             app_bar_dim: rgb(148, 155, 168),
             toolbar: rgb(39, 43, 52),
             panel: rgb(39, 43, 52),
+            floating: Color32::from_rgba_unmultiplied(39, 43, 52, 240),
             panel_header: rgb(47, 52, 62),
             border: rgb(63, 69, 82),
             control_border: rgb(74, 82, 98),
@@ -253,8 +298,19 @@ impl Tokens {
             ws_project: TabAccent { color: rgb(58, 136, 238), soft: rgb(42, 70, 110), ink: text },
             ws_drawing: TabAccent { color: rgb(42, 127, 168), soft: rgb(31, 58, 71), ink: rgb(79, 179, 217) },
             ws_model: TabAccent { color: rgb(123, 99, 166), soft: rgb(56, 46, 88), ink: rgb(190, 170, 240) },
-            sheet: rgb(0xf7, 0xfa, 0xf6),
-            sheet_grid: rgb(0xdc, 0xe6, 0xdc),
+            drawing: DrawingTokens {
+                bg: rgb(30, 34, 41),
+                grid: rgb(46, 52, 62),
+                frame: rgb(218, 223, 230),
+                frame_muted: rgb(158, 166, 180),
+                wheel: rgb(112, 121, 136),
+                guide: rgb(88, 97, 112),
+                dimension: rgb(160, 168, 182),
+                handle: rgb(58, 136, 238),
+                handle_ink: Color32::WHITE,
+                selection: rgb(58, 136, 238),
+                centerline: rgb(30, 34, 41),
+            },
         }
     }
 
@@ -369,6 +425,25 @@ mod tests {
         assert_ne!(a.accent, b.accent);
         assert_eq!(a.panel, b.panel);
         assert_eq!(Tokens::new(true, Accent::Blue).accent, Tokens::dark().accent);
+    }
+
+    #[test]
+    fn drawing_follows_the_theme_without_decorative_green() {
+        let lum = |c: Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        let light = Tokens::light().drawing;
+        let dark = Tokens::dark().drawing;
+        assert!(lum(light.bg) > 200.0 && lum(dark.bg) < 60.0, "the sheet follows the theme");
+        for d in [light, dark] {
+            assert!((lum(d.frame) - lum(d.bg)).abs() > 150.0, "frame contrasts with the sheet");
+            assert!((lum(d.grid) - lum(d.bg)).abs() < 40.0, "the grid stays quiet");
+            // Neutral colours: no channel dominates (green above all).
+            for c in [d.bg, d.grid, d.frame, d.frame_muted, d.wheel, d.guide, d.dimension, d.centerline] {
+                let (r, g, b) = (c.r() as i32, c.g() as i32, c.b() as i32);
+                assert!(g - r.min(b) < 24, "{c:?} is tinted");
+            }
+        }
+        // Handles follow the chosen accent.
+        assert_eq!(Tokens::new(true, Accent::Orange).drawing.handle, Tokens::new(true, Accent::Orange).accent);
     }
 
     #[test]

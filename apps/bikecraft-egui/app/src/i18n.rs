@@ -46,6 +46,7 @@ impl Lang {
             "theme_toggle" => ("Tema chiaro / scuro", "Light / dark theme"),
             "toggle_tree" => ("Albero del progetto", "Project tree"),
             "toggle_params" => ("Pannello parametri", "Parameter panel"),
+            "hide" => ("Nascondi BikeCraft", "Hide BikeCraft"),
             "more" => ("Altri comandi", "More commands"),
             "untitled" => ("Senza titolo", "Untitled"),
             "unsaved" => ("Modifiche non salvate", "Unsaved changes"),
@@ -160,6 +161,10 @@ impl Lang {
             "imported" => ("Importato", "Imported"),
             "created" => ("Creato", "Created"),
             "dim_change" => ("Quota", "Dimension"),
+            "dim_limited" => (
+                "Alcuni valori non sono raggiungibili con i vincoli attivi: resta l'ultimo valido",
+                "Some values cannot be reached with the active constraints: the last valid one stays",
+            ),
             "params_change" => ("Dimensioni principali", "Primary dimensions"),
             _ => ("?", "?"),
         };

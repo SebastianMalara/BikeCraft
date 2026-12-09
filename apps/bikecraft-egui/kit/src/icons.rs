@@ -21,6 +21,7 @@ macro_rules! icons {
 }
 
 icons!(
+    "scan",
     "house",
     "folder-open",
     "save",

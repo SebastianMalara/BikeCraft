@@ -11,6 +11,7 @@ use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_ui_kit::panels::{self, SizeClass};
 use egui::Vec2;
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 
 type State = Option<BikeCraftApp>;
@@ -57,33 +58,49 @@ const SIZES: &[(f32, f32)] = &[
     (2560.0, 1440.0),
 ];
 
-fn check_frame(app: &BikeCraftApp, label: &str) -> f32 {
+/// The §3.7 checks on one frame. `fitted`: the view was fitted with the current
+/// panels (a new project or Fit view), so no panel may cover the frame either.
+fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
     let p = &app.probe;
     let layout = p.layout.unwrap_or_else(|| panic!("{label}: no layout"));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, p.screen_size);
+    // Rule 0: the canvas fills the work area edge to edge.
+    let canvas = p.canvas.unwrap_or_else(|| panic!("{label}: no canvas"));
+    assert!((canvas.width() - screen.width()).abs() < 0.5, "{label}: canvas {canvas:?} is not full width");
+    assert!(canvas.contains_rect(layout.work), "{label}: panel area outside the canvas");
     let share = layout.free_share();
-    assert!(share >= panels::MIN_FREE_SHARE - 1e-4, "{label}: free share {share:.3}");
+    assert!(share >= panels::MIN_FREE_SHARE - 1e-4, "{label}: uncovered share {share:.3}");
     let sheet = p.sheet.unwrap_or_else(|| panic!("{label}: no sheet"));
     assert!(sheet.width() > 100.0 && sheet.height() > 60.0, "{label}: sheet too small {sheet:?}");
-    for panel in layout.panels() {
-        assert!(screen.contains_rect(panel), "{label}: panel {panel:?} outside window {screen:?}");
-        assert!(layout.work.contains_rect(panel), "{label}: panel {panel:?} outside work area");
-        assert!(!panel.intersects(sheet), "{label}: panel {panel:?} covers the drawing {sheet:?}");
-        if let Some(pill) = p.pill {
-            assert!(!panel.intersects(pill), "{label}: panel covers the edited dimension");
+    let all = layout.panels();
+    for (i, panel) in all.iter().enumerate() {
+        assert!(screen.contains_rect(*panel), "{label}: panel {panel:?} outside window {screen:?}");
+        assert!(layout.work.contains_rect(*panel), "{label}: panel {panel:?} outside work area");
+        for other in &all[i + 1..] {
+            assert!(!panel.intersects(*other), "{label}: panels overlap");
         }
         if let Some(bar) = p.view_bar {
             assert!(!panel.intersects(bar), "{label}: panel covers the view bar");
         }
+        if fitted {
+            assert!(!panel.intersects(sheet), "{label}: after fitting, panel {panel:?} covers the drawing {sheet:?}");
+            if let Some(pill) = p.pill {
+                assert!(
+                    !panel.intersects(pill),
+                    "{label}: after fitting, panel {panel:?} covers the edited dimension {pill:?} (free {:?})",
+                    layout.free
+                );
+            }
+        }
     }
     if let Some(pill) = p.pill {
-        assert!(sheet.expand(1.0).contains_rect(pill), "{label}: dimension pill {pill:?} off the sheet {sheet:?}");
+        assert!(canvas.contains_rect(pill), "{label}: dimension pill {pill:?} off the canvas {canvas:?}");
     }
     share
 }
 
 #[test]
-fn panels_never_cover_the_drawing() {
+fn panels_float_over_a_full_canvas() {
     let mut report = Vec::new();
     for &(w, h) in SIZES {
         for scale in [1.0, 1.25, 1.5] {
@@ -93,10 +110,10 @@ fn panels_never_cover_the_drawing() {
                 open_project(&mut hs, workspace, workspace == 0);
                 let app = hs.state().as_ref().unwrap();
                 let label = format!("{w}x{h} @{scale} ws{workspace}");
-                let share = check_frame(app, &label);
+                let share = check_frame(app, &label, true);
                 let l = app.probe.layout.unwrap();
                 report.push(format!(
-                    "{label}: work {:.0} pt, free {:.0}% tree {:?} params {:?}{}{}",
+                    "{label}: work {:.0} pt, uncovered {:.0}% tree {:?} params {:?}{}{}",
                     l.work.width(),
                     share * 100.0,
                     l.tree_mode,
@@ -130,7 +147,7 @@ fn panel_preferences_are_remembered_per_workspace_and_size() {
     let l = app.probe.layout.unwrap();
     assert_eq!(l.params.unwrap().width(), 340.0);
     assert!(l.params.unwrap().left() < l.free.left(), "params docked left");
-    check_frame(app, "after re-dock");
+    check_frame(app, "after re-dock", false);
     // Saved and loaded like eframe does.
     let json = serde_json::to_string(&app.settings).unwrap();
     let back: Settings = serde_json::from_str(&json).unwrap();
@@ -144,7 +161,7 @@ fn panel_preferences_are_remembered_per_workspace_and_size() {
     let app = hs.state().as_ref().unwrap();
     assert_eq!(app.class, SizeClass::Regular);
     assert_eq!(app.probe.layout.unwrap().params.unwrap().width(), panels::PARAMS.default);
-    check_frame(app, "after resize");
+    check_frame(app, "after resize", false);
     hs.set_size(Vec2::new(1920.0, 1080.0));
     settle(&mut hs);
     assert_eq!(hs.state().as_ref().unwrap().probe.layout.unwrap().params.unwrap().width(), 340.0);
@@ -170,6 +187,69 @@ fn one_parameter_panel_at_a_time_and_pending_changes_ask() {
     assert_eq!(app.history.len(), 2);
     app.go_to(0);
     assert!((app.drawing.reach - 382.0).abs() < 0.01);
+}
+
+/// Opening, closing, widening and collapsing panels or opening the bottom tables never
+/// moves the drawing; only Fit view does, into the uncovered area (§3.7 rule 2).
+#[test]
+fn panels_never_move_the_view() {
+    let mut hs = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    let start = hs.state().as_ref().unwrap().probe.sheet.unwrap();
+    let same = |hs: &Harness<'static, State>, what: &str| {
+        let now = hs.state().as_ref().unwrap().probe.sheet.unwrap();
+        assert_eq!(now, start, "{what} moved the view");
+    };
+    hs.state_mut().as_mut().unwrap().close_panel();
+    settle(&mut hs);
+    same(&hs, "closing the panel");
+    {
+        let app = hs.state_mut().as_mut().unwrap();
+        app.open_command("primary");
+        let mut p = app.prefs();
+        p.params_width = panels::PARAMS.max;
+        p.tree_width = panels::TREE.max;
+        app.set_prefs(p);
+    }
+    settle(&mut hs);
+    same(&hs, "widening both panels to their maximum");
+    let l = hs.state().as_ref().unwrap().probe.layout.unwrap();
+    assert_eq!(l.params.unwrap().width(), panels::PARAMS.max);
+    assert_eq!(l.tree.unwrap().width(), panels::TREE.max);
+    {
+        let app = hs.state_mut().as_mut().unwrap();
+        let mut p = app.prefs();
+        p.tree_collapsed = true;
+        p.params_edge = panels::Edge::Left;
+        app.set_prefs(p);
+        app.settings.bottom_open = true;
+    }
+    settle(&mut hs);
+    same(&hs, "collapsing the tree, re-docking the panel and opening the tables");
+    // Fit view: the frame moves into the uncovered area.
+    let ctx = hs.ctx.clone();
+    hs.state_mut().as_mut().unwrap().run(bikecraft_egui::io::Action::FitView, &ctx);
+    settle(&mut hs);
+    let app = hs.state().as_ref().unwrap();
+    assert_ne!(app.probe.sheet.unwrap(), start, "Fit view refits");
+    check_frame(app, "after Fit view", true);
+}
+
+/// Every label reference in the accessibility tree points at a real node, in every
+/// workspace with its panel open (a dangling `labelled_by` crashed macOS VoiceOver
+/// and accessibility clients inside accesskit).
+#[test]
+fn accessibility_tree_labels_resolve() {
+    for ws in 0..3 {
+        let mut hs = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+        open_project(&mut hs, ws, ws == 0);
+        // Computing every node's label walks each `labelled_by` reference.
+        let labelled = hs.query_all_by(|n| n.label().is_some_and(|l| !l.is_empty())).count();
+        assert!(labelled > 10, "workspace {ws}: {labelled} labelled nodes");
+    }
+    let mut hs = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    assert!(hs.query_by_label("Reach").is_some(), "the reach field is named by its label");
 }
 
 #[test]
@@ -201,9 +281,35 @@ fn screenshots() {
     }
     // Disegno, 3D, Settings and the open bottom bar at 1650x962.
     for (ws, label) in [(1, "disegno"), (2, "3d")] {
-        let mut hs = harness(Vec2::new(1650.0, 962.0), Settings::default(), true);
-        open_project(&mut hs, ws, false);
-        shots.push((format!("{dir}/{label}-1650x962-light.png"), hs.render().expect("render")));
+        for dark in [false, true] {
+            let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+            let mut hs = harness(Vec2::new(1650.0, 962.0), Settings { theme, ..Settings::default() }, true);
+            open_project(&mut hs, ws, false);
+            let name = if dark { "dark" } else { "light" };
+            shots.push((format!("{dir}/{label}-1650x962-{name}.png"), hs.render().expect("render")));
+        }
+    }
+    // Both panels at their maximum width: the drawing stays where it was.
+    for dark in [false, true] {
+        let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+        let name = if dark { "dark" } else { "light" };
+        let mut hs = harness(Vec2::new(1650.0, 962.0), Settings { theme, ..Settings::default() }, true);
+        open_project(&mut hs, 0, true);
+        shots.push((format!("{dir}/progetto-1650x962-panels-default-{name}.png"), hs.render().expect("render")));
+        let before = hs.state().as_ref().unwrap().probe.sheet;
+        {
+            let app = hs.state_mut().as_mut().unwrap();
+            let mut p = app.prefs();
+            p.params_width = panels::PARAMS.max;
+            p.tree_width = panels::TREE.max;
+            app.set_prefs(p);
+        }
+        settle(&mut hs);
+        assert_eq!(hs.state().as_ref().unwrap().probe.sheet, before);
+        shots.push((format!("{dir}/progetto-1650x962-panels-max-{name}.png"), hs.render().expect("render")));
+        hs.state_mut().as_mut().unwrap().close_panel();
+        settle(&mut hs);
+        shots.push((format!("{dir}/progetto-1650x962-panels-closed-{name}.png"), hs.render().expect("render")));
     }
     let mut hs = harness(Vec2::new(1650.0, 962.0), Settings { theme: ThemeMode::Dark, bottom_open: true, ..Settings::default() }, true);
     open_project(&mut hs, 0, true);

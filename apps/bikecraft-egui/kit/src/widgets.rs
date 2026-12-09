@@ -17,7 +17,7 @@ use egui::{
 pub fn paint_card(ui: &Ui, rect: Rect, t: &Tokens) {
     let p = ui.painter();
     p.add(theme::card_shadow(t).as_shape(rect, CornerRadius::same(size::RADIUS_LG)));
-    p.rect(rect, CornerRadius::same(size::RADIUS_LG), t.panel, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    p.rect(rect, CornerRadius::same(size::RADIUS_LG), t.floating, Stroke::new(1.0, t.border), StrokeKind::Inside);
 }
 
 /// A quiet square icon button (no frame until hovered).
@@ -129,6 +129,10 @@ pub fn number_row(ui: &mut Ui, id: Id, row: Row, text: &mut String) -> FieldOut 
     let field_left = (x + label_width + 6.0).min(row.right() - 96.0);
     let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(field_left - 6.0, row.bottom()));
     let label_resp = ui.interact(label_rect, id.with("label"), Sense::hover());
+    // A hover-only response has no accessibility node of its own: give it one, so
+    // the field's `labelled_by` below points at a real node (a dangling reference
+    // panics inside accesskit when an accessibility client reads the window).
+    label_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
     let shown = elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
     if shown != label {
         // Never truncated without a tooltip.

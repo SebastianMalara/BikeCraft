@@ -84,8 +84,8 @@ pub fn recent_row(ui: &Ui, rect: Rect, name: &str, path: &str, when: &str, kind:
         p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.hover);
     }
     let thumb = Rect::from_min_size(pos2(rect.left() + 8.0, rect.top() + 6.0), vec2(56.0, rect.height() - 12.0));
-    p.rect(thumb, CornerRadius::same(size::RADIUS_SM), t.sheet, Stroke::new(1.0, t.file_border), StrokeKind::Inside);
-    icons::paint(ui, thumb.shrink(8.0), "bike", Color32::from_rgb(60, 70, 84));
+    p.rect(thumb, CornerRadius::same(size::RADIUS_SM), t.drawing.bg, Stroke::new(1.0, t.file_border), StrokeKind::Inside);
+    icons::paint(ui, thumb.shrink(8.0), "bike", t.drawing.frame);
     let tx = thumb.right() + 12.0;
     let right_w = 220.0_f32.min(rect.width() * 0.35);
     let text_w = (rect.right() - right_w - tx).max(40.0);

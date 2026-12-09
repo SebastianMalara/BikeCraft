@@ -61,11 +61,45 @@ pub struct Drag {
     pub start_value: f64,
     pub base: Value,
     pub dimension: Dimension,
+    /// Some value along the way could not be solved; the last valid one stays.
+    pub limited: bool,
+}
+
+/// Where the drawing sits on the canvas: the drawing point (mm) shown at the centre
+/// of the work area and the zoom (points per mm). Panels never change it (§3.7);
+/// only Fit view, a new or opened project and a UI scale change do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewXf {
+    pub center: [f32; 2],
+    pub scale: f32,
+}
+
+impl ViewXf {
+    /// Fit a `content` box (drawing units) into `target`, for a canvas filling `work`.
+    pub fn fit(content: [f32; 4], target: Rect, work: Rect) -> Self {
+        let [x, y, w, h] = content;
+        let fitted = bikecraft_ui_kit::panels::fit_drawing(target, w, h);
+        let scale = fitted.width() / w.max(1e-3);
+        let off = (work.center() - fitted.center()) / scale;
+        Self { center: [x + w / 2.0 + off.x, y + h / 2.0 + off.y], scale }
+    }
+
+    /// The screen rectangle of a drawing-space box.
+    pub fn to_screen(&self, work: Rect, b: [f32; 4]) -> Rect {
+        let min = work.center() + egui::vec2((b[0] - self.center[0]) * self.scale, (b[1] - self.center[1]) * self.scale);
+        Rect::from_min_size(min, egui::vec2(b[2] * self.scale, b[3] * self.scale))
+    }
+
+    /// The drawing-space box the work area shows.
+    pub fn visible(&self, work: Rect) -> [f32; 4] {
+        let (w, h) = (work.width() / self.scale, work.height() / self.scale);
+        [self.center[0] - w / 2.0, self.center[1] - h / 2.0, w, h]
+    }
 }
 
 pub struct Raster {
     pub texture: Option<egui::TextureHandle>,
-    pub key: (u64, u32, u32, u32),
+    pub key: (u64, u32, u32, u32, [u32; 4]),
 }
 
 /// Geometry of the last frame, for tests and the ergonomic checks.
@@ -73,7 +107,10 @@ pub struct Raster {
 pub struct Probe {
     pub screen_size: egui::Vec2,
     pub layout: Option<Layout>,
+    /// The drawing's own box on screen (the core's view box), or the A3 paper.
     pub sheet: Option<Rect>,
+    /// The canvas behind the panels: the whole work area.
+    pub canvas: Option<Rect>,
     pub pill: Option<Rect>,
     pub view_bar: Option<Rect>,
 }
@@ -95,6 +132,8 @@ pub struct BikeCraftApp {
     pub generation: u64,
     pub raster: Raster,
     pub drag: Option<Drag>,
+    /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
+    pub views: [Option<ViewXf>; 2],
     pub panel: Option<ParamPanel>,
     pub pending_cmd: Option<&'static str>,
     pub view3d: bool,
@@ -217,8 +256,9 @@ impl BikeCraftApp {
             prepared: raster::prepare(&drawing),
             drawing,
             generation: 0,
-            raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0) },
+            raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4]) },
             drag: None,
+            views: [None; 2],
             panel: None,
             pending_cmd: None,
             view3d: false,
@@ -269,9 +309,12 @@ impl BikeCraftApp {
             self.tokens = Tokens::new(want.0, want.1);
             theme::apply(ctx, &self.tokens);
             self.applied_style = Some(want);
+            // The drawing is rasterised in the theme's colours: render it again.
+            self.generation += 1;
         }
         if (ctx.zoom_factor() - self.settings.ui_scale).abs() > 1e-3 {
             ctx.set_zoom_factor(self.settings.ui_scale);
+            self.views = [None; 2];
         }
         if self.applied_lang != self.settings.lang {
             self.applied_lang = self.settings.lang;
@@ -331,6 +374,7 @@ impl BikeCraftApp {
         self.saved_at = if self.path.is_some() { Some(0) } else { None };
         self.panel = None;
         self.drag = None;
+        self.views = [None; 2];
         self.redraw();
         self.screen = Screen::Work;
         self.workspace = 0;
@@ -520,6 +564,10 @@ impl BikeCraftApp {
                     self.set_prefs(p);
                 }
             }
+            Action::FitView => {
+                self.screen = Screen::Work;
+                self.views = [None; 2];
+            }
             Action::About => self.about_open = true,
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
         }
@@ -617,7 +665,7 @@ impl BikeCraftApp {
         {
             let cmd = Modifiers::COMMAND;
             let shift = Modifiers::COMMAND | Modifiers::SHIFT;
-            let table: [(Modifiers, Key, Action); 14] = [
+            let table: [(Modifiers, Key, Action); 15] = [
                 (cmd, Key::N, Action::New),
                 (cmd, Key::O, Action::Open),
                 (shift, Key::S, Action::SaveAs),
@@ -631,6 +679,7 @@ impl BikeCraftApp {
                 (cmd, Key::Num3, Action::Workspace(2)),
                 (cmd, Key::B, Action::ToggleTree),
                 (cmd, Key::E, Action::ToggleParams),
+                (cmd, Key::Num0, Action::FitView),
                 (shift, Key::H, Action::Home),
             ];
             for (m, k, a) in table {

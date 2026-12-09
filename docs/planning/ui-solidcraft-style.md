@@ -206,18 +206,27 @@ Label column 96–120 pt, value fields ≥ 96 pt with the unit inside, rows
 
 **Position and docking**
 
+0. **Full-bleed canvas (user decision, 2026-12-09).** The drawing canvas, grid
+   included, fills the whole work area edge to edge, between the ribbon and the
+   status bar, with no inner sheet rectangle or frame. The grid runs on under
+   the panels. The tree, the parameter panel, the 2D/3D switch and the opened
+   bottom tables lie **over** the canvas (front layer, shadow, rounded corners,
+   the theme's panel colour slightly translucent where it stays readable), as
+   in SolidCraft.
 1. Panels float **along the edges** of the work area, never over its centre:
    the tree anchors top-left, the parameter panel top-right, both 8 pt from
    the edges, under the ribbon and above the bottom bar.
-2. **Protected drawing area.** The frame's bounding box (wheels, frame,
-   dimension lanes in use) stays fully visible: when a panel opens, the view
-   pans and, if needed, zooms out so that the frame sits in the free area
-   between the panels (24 pt margin); the view returns when the panel closes.
-   Panels never cover the selected part or the dimension being edited.
-3. **Minimum free area.** At least 55 % of the work-area width stays free for
-   the drawing. Below that (narrow windows, tablets) the tree collapses to a
-   48 pt icon rail first, then the parameter panel docks as a sheet under the
-   ribbon; never two panels side by side over the drawing.
+2. **The view stays put.** Opening, closing, collapsing or widening a panel
+   never pans or zooms the view (this replaces the earlier rule "the view pans
+   and zooms out into the free area"). Only **Fit view** (⌘0, View menu, the
+   button in the view bar) fits the frame's bounding box into the area the
+   panels leave uncovered (24 pt margin); a new or opened project starts
+   fitted the same way. Panels never cover the dimension being edited at the
+   moment it is fitted.
+3. **Minimum uncovered area.** At least 55 % of the work-area width stays
+   uncovered by panels. Below that (narrow windows, tablets) the tree collapses
+   to a 48 pt icon rail first, then the parameter panel docks as a sheet under
+   the ribbon; never two panels side by side over the drawing.
 4. **Collapsible.** Every panel has a collapse control (to its header, or to
    an icon rail for the tree) and a keyboard shortcut; Esc closes the
    parameter panel (= Cancel).
@@ -236,11 +245,14 @@ Label column 96–120 pt, value fields ≥ 96 pt with the unit inside, rows
 
 - Screenshots at 1280 × 800, 1440 × 900, 1650 × 962 and 1920 × 1080 (native),
   and at 1024 × 768 and 1366 × 1024 (tablet, Online), light and dark: the
-  whole frame and its active dimension lanes visible with the tree and the
-  parameter panel open.
-- Automated checks (egui_kittest): free drawing area ≥ 55 % of the work-area
-  width; no panel over the frame's bounding box or the edited dimension; no
-  panel outside the window after a resize; remembered sizes restored.
+  whole frame and its active dimension lanes visible after Fit view with the
+  tree and the parameter panel open; one shot with both panels at their
+  maximum width and the drawing unchanged.
+- Automated checks (egui_kittest): the canvas fills the work area; uncovered
+  area ≥ 55 % of the work-area width; opening, closing and widening panels
+  leaves the view unchanged; after Fit view no panel covers the frame or the
+  edited dimension; no panel outside the window after a resize; remembered
+  sizes restored.
 - Timed task walk-throughs: change stack and reach, swap a tube section, set
   up the drivetrain, export a sheet; no step needs moving a panel by hand.
 - The same rules hold at UI scale 100 %, 125 % and 150 %.

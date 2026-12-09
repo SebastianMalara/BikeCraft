@@ -8,19 +8,71 @@
 //! tiny-skia gives exact SVG semantics (even-odd/non-zero fills, caps, joins,
 //! dashes) with analytic anti-aliasing, identical on macOS, Linux, Windows and
 //! wasm. The pixmap is uploaded as one texture and drawn by egui.
+//!
+//! Colours: the core paints its SVG with Studio's fixed green-grey palette. On
+//! screen every colour is replaced by a role from the theme's drawing tokens
+//! ([`themed`]), so the sheet, grid and bike follow light and dark mode and carry no
+//! decorative green. Exports (PDF, SVG) are produced by the core and keep white paper.
 
-use crate::engine::{Cap, Drawing, Prim, Seg};
+use crate::engine::{Cap, Drawing, Prim, Rgba, Seg};
+use bikecraft_ui_kit::theme::DrawingTokens;
+use egui::Color32;
 use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Stroke, StrokeDash, Transform};
 
-/// One path ready to paint: built once per drawing, re-used at every size.
+/// One path ready to paint: built once per drawing, re-used at every size and theme.
+/// Colours stay as the core wrote them and are themed at render time.
 pub struct Prepared {
     path: Path,
-    fill: Option<(Color, FillRule)>,
-    stroke: Option<(Color, Stroke)>,
+    fill: Option<(Rgba, FillRule)>,
+    stroke: Option<(Rgba, Stroke)>,
 }
 
-fn color(c: crate::engine::Rgba) -> Color {
-    Color::from_rgba(c.r, c.g, c.b, c.a).unwrap_or(Color::BLACK)
+fn skia(c: Color32, alpha: f32) -> Color {
+    Color::from_rgba8(c.r(), c.g(), c.b(), (alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
+}
+
+/// The theme colour for one of the core's colours, keeping its opacity.
+///
+/// Known colours of the side view map to a role; anything else is placed on the
+/// ramp from the sheet to the frame by its lightness, so a new core colour still
+/// reads in both themes and stays neutral.
+pub fn themed(c: Rgba, d: &DrawingTokens) -> Color {
+    let rgb = [(c.r * 255.0).round() as u8, (c.g * 255.0).round() as u8, (c.b * 255.0).round() as u8];
+    let role = match rgb {
+        // Sheet, axle caps, the background rectangle.
+        [0xf7, 0xfa, 0xf6] | [0xff, 0xff, 0xff] | [0xf8, 0xfb, 0xf7] => d.bg,
+        // Bottom-bracket shell inside.
+        [0xed, 0xf3, 0xef] | [0xee, 0xf3, 0xed] => mix(d.bg, d.frame, 0.06),
+        // Main tubes and outlines.
+        [0x24, 0x39, 0x2d] | [0x1c, 0x30, 0x2a] | [0x33, 0x3b, 0x37] => d.frame,
+        // The halo round a drag handle separates it from the tubes.
+        [0x25, 0x3e, 0x32] => d.bg,
+        // Drag handles (Studio's lime).
+        [0xd3, 0xff, 0x78] => d.handle,
+        // Stays and fork.
+        [0x54, 0x73, 0x5e] | [0x49, 0x69, 0x56] | [0x8b, 0x9f, 0x92] => d.frame_muted,
+        // Dimension lines and their text.
+        [0x65, 0x75, 0x68] | [0x32, 0x45, 0x39] => d.dimension,
+        // Ground and rim reference lines.
+        [0xa5, 0xb6, 0xa8] | [0xdc, 0xe5, 0xde] | [0xa4, 0xb9, 0xa9] => d.guide,
+        // Tyres.
+        [0xbc, 0xca, 0xc1] => d.wheel,
+        // Tube centre lines.
+        [0xf8, 0xff, 0xf9] => d.centerline,
+        // Grid.
+        [0xdc, 0xe6, 0xdc] => d.grid,
+        _ => {
+            // Studio's sheet is about 0.98 light and its darkest ink about 0.2.
+            let lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            mix(d.bg, d.frame, ((0.98 - lum) / 0.78).clamp(0.0, 1.0))
+        }
+    };
+    skia(role, c.a)
 }
 
 /// The full-view background rectangle is painted as the sheet itself.
@@ -57,7 +109,7 @@ pub fn prepare(drawing: &Drawing) -> Vec<Prepared> {
             let fill = prim
                 .fill
                 .filter(|_| !is_background(prim, drawing.view_box))
-                .map(|c| (color(c), if prim.even_odd { FillRule::EvenOdd } else { FillRule::Winding }));
+                .map(|c| (c, if prim.even_odd { FillRule::EvenOdd } else { FillRule::Winding }));
             let stroke = prim.stroke.as_ref().map(|s| {
                 let mut st = Stroke {
                     width: s.width,
@@ -77,18 +129,19 @@ pub fn prepare(drawing: &Drawing) -> Vec<Prepared> {
                     }
                     st.dash = StrokeDash::new(d, 0.0);
                 }
-                (color(s.color), st)
+                (s.color, st)
             });
             (fill.is_some() || stroke.is_some()).then_some(Prepared { path, fill, stroke })
         })
         .collect()
 }
 
-/// Render the sheet (paper colour, 25 mm grid, all paths) at `w` x `h` pixels.
-/// `device_px` is the size of one logical point in pixels (for the 1 pt grid).
-pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px: f32) -> Option<Pixmap> {
+/// Render the sheet (paper colour, 25 mm grid, all paths) at `w` x `h` pixels in the
+/// theme's drawing colours. `device_px` is the size of one logical point in pixels
+/// (for the 1 pt grid).
+pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px: f32, colors: &DrawingTokens) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
-    pm.fill(Color::from_rgba8(0xf7, 0xfa, 0xf6, 255));
+    pm.fill(skia(colors.bg, 1.0));
     let [x, y, vw, vh] = view_box;
     let sx = w as f32 / vw;
     let sy = h as f32 / vh;
@@ -114,7 +167,7 @@ pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px:
     }
     if let Some(g) = grid.finish() {
         let mut paint = Paint::default();
-        paint.set_color_rgba8(0xdc, 0xe6, 0xdc, 255);
+        paint.set_color(skia(colors.grid, 1.0));
         paint.anti_alias = false;
         let stroke = Stroke { width: gw, ..Stroke::default() };
         pm.stroke_path(&g, &paint, &stroke, Transform::identity(), None);
@@ -124,13 +177,13 @@ pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px:
     for p in prims {
         if let Some((c, rule)) = p.fill {
             let mut paint = Paint::default();
-            paint.set_color(c);
+            paint.set_color(themed(c, colors));
             paint.anti_alias = true;
             pm.fill_path(&p.path, &paint, rule, to_px, None);
         }
         if let Some((c, stroke)) = &p.stroke {
             let mut paint = Paint::default();
-            paint.set_color(c.to_owned());
+            paint.set_color(themed(*c, colors));
             paint.anti_alias = true;
             let mut s = stroke.clone();
             s.width = s.width.max(min_width);
@@ -138,4 +191,40 @@ pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px:
         }
     }
     Some(pm)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::Engine;
+    use bikecraft_ui_kit::theme::Tokens;
+
+    /// Every colour the side view paints maps to a neutral or accent theme colour, in both themes.
+    #[test]
+    fn side_view_has_no_studio_green_left() {
+        let engine = Engine::new().unwrap();
+        let d = engine.side(&Engine::sample_document(), "it").unwrap();
+        for tokens in [Tokens::light(), Tokens::dark()] {
+            let t = tokens.drawing;
+            let allowed = [t.bg, mix(t.bg, t.frame, 0.06), t.frame, t.frame_muted, t.dimension, t.guide, t.wheel, t.centerline, t.handle];
+            for p in &d.prims {
+                for c in p.fill.iter().chain(p.stroke.iter().map(|s| &s.color)) {
+                    let got = themed(*c, &t).to_color_u8();
+                    assert!(
+                        allowed.iter().any(|a| a.r() == got.red() && a.g() == got.green() && a.b() == got.blue()),
+                        "{c:?} has no role (got {got:?})"
+                    );
+                }
+            }
+            // 20 px between grid lines, so the paper shows between them.
+            let (w, h) = ((d.view_box[2] / 25.0 * 20.0) as u32, (d.view_box[3] / 25.0 * 20.0) as u32);
+            let pm = render(&prepare(&d), d.view_box, w, h, 1.0, &t).unwrap();
+            let mut counts = std::collections::HashMap::new();
+            for px in pm.pixels() {
+                *counts.entry((px.red(), px.green(), px.blue())).or_insert(0usize) += 1;
+            }
+            let most = counts.into_iter().max_by_key(|(_, n)| *n).unwrap().0;
+            assert_eq!(most, (t.bg.r(), t.bg.g(), t.bg.b()), "the sheet follows the theme");
+        }
+    }
 }
