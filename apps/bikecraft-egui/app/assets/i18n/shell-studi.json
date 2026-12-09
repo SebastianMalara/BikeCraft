@@ -1,1 +1,58 @@
-{}
+{
+  "study.source": {
+    "it": "Telaio di studio",
+    "en": "Study frame",
+    "de": "Studienrahmen",
+    "es": "Cuadro de estudio",
+    "fr": "Cadre de l’étude",
+    "pt": "Quadro do estudo"
+  },
+  "study.metric": {
+    "it": "Misura",
+    "en": "Measurement",
+    "de": "Messgröße",
+    "es": "Medida",
+    "fr": "Mesure",
+    "pt": "Medição"
+  },
+  "study.value": {
+    "it": "Valore",
+    "en": "Value",
+    "de": "Wert",
+    "es": "Valor",
+    "fr": "Valeur",
+    "pt": "Valor"
+  },
+  "study.state": {
+    "it": "Stato",
+    "en": "State",
+    "de": "Status",
+    "es": "Estado",
+    "fr": "État",
+    "pt": "Estado"
+  },
+  "study.beamUnavailable": {
+    "it": "Lo studio a trave richiede il servizio di calcolo dell’edizione Self-hosted di Studio.",
+    "en": "Beam studies require the solver service in Self-hosted Studio.",
+    "de": "Trägerstudien erfordern den Berechnungsdienst der selbst gehosteten Studio-Ausgabe.",
+    "es": "Los estudios de viga requieren el servicio de cálculo de Studio en su edición autoalojada.",
+    "fr": "Les études de poutre nécessitent le service de calcul de Studio en édition auto-hébergée.",
+    "pt": "Os estudos de viga requerem o serviço de cálculo da edição autoalojada do Studio."
+  },
+  "study.longtailFrameOnly": {
+    "it": "Per applicare la configurazione, apri un documento telaio ordinario.",
+    "en": "Open a standard frame document to apply this configuration.",
+    "de": "Öffne ein Standard-Rahmendokument, um diese Konfiguration anzuwenden.",
+    "es": "Abre un documento de cuadro estándar para aplicar esta configuración.",
+    "fr": "Ouvrez un document de cadre standard pour appliquer cette configuration.",
+    "pt": "Abra um documento de quadro padrão para aplicar esta configuração."
+  },
+  "study.mounting": {
+    "it": "Attacchi",
+    "en": "Mounting points",
+    "de": "Befestigungspunkte",
+    "es": "Puntos de montaje",
+    "fr": "Points de fixation",
+    "pt": "Pontos de montagem"
+  }
+}

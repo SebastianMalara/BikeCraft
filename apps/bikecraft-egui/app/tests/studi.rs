@@ -1,0 +1,319 @@
+//! Study payload parity, transaction boundaries and the real window frame.
+
+use std::{fs, path::Path};
+
+use bikecraft_egui::{
+    app::BikeCraftApp,
+    engine::Engine,
+    forms::{self, Kind},
+    i18n::Lang,
+    settings::{Settings, ThemeMode},
+};
+use egui::{Id, Key, Vec2};
+use egui_kittest::{kittest::Queryable, Harness};
+use serde_json::{json, Value};
+
+const STUDIES: &[&str] = &["long_john", "longtail", "tandem", "power_unit", "beam"];
+const PREVIEW: &str = "window.apply";
+
+fn example(name: &str) -> Value {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    serde_json::from_slice(&fs::read(dir.join(format!("{name}.json"))).unwrap()).unwrap()
+}
+
+fn run(engine: &Engine, operation: &str, payload: Value) -> Value {
+    let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), engine.resources());
+    assert_eq!(response["ok"], true, "{operation}: {}", response["errors"]);
+    response["result"].clone()
+}
+
+fn app() -> BikeCraftApp {
+    BikeCraftApp::new(&egui::Context::default(), Settings::default(), false)
+}
+
+fn set(app: &mut BikeCraftApp, field: &str, value: &str) {
+    let i = app.form().unwrap().fields.iter().position(|f| f.key == field).unwrap_or_else(|| panic!("missing {field}"));
+    app.panel_mut().unwrap().draft[i] = value.to_owned();
+}
+
+fn number(app: &BikeCraftApp, row: usize) -> f64 {
+    let form = app.form().unwrap();
+    let Kind::Table { rows, .. } = &form.field("study.results").expect("study results").kind else { panic!("table") };
+    rows[row][1].split_whitespace().next().unwrap().trim_end_matches('°').parse().unwrap()
+}
+
+fn check_number(app: &BikeCraftApp, row: usize, expected: &Value, tolerance: f64) {
+    let got = number(app, row);
+    let expected = expected.as_f64().unwrap();
+    assert!((got - expected).abs() <= tolerance, "{got} vs {expected}");
+}
+
+#[test]
+fn study_readings_match_studio_payloads_and_never_commit_previews() {
+    for (cmd, operation, fixture, key, text, model_value, row, pointer, tolerance) in [
+        ("long_john", "project.bakfiets", "bakfiets-study-document", "handlebar_deg", "10", json!(10), 0, "/pose/fork_deg", 0.051),
+        ("tandem", "project.tandem", "tandem-study-document", "boom_x_mm", "720", json!(720), 0, "/ground/wheelbase_mm", 0.006),
+        (
+            "power_unit",
+            "project.power_unit",
+            "power-unit-study-document",
+            "output_x_mm",
+            "25",
+            json!(25),
+            0,
+            "/output_to_rear_center_distance_mm",
+            0.006,
+        ),
+    ] {
+        let study = example(fixture);
+        let mut a = app();
+        assert!(a.load(study["document"].clone(), None, "opened", true), "{fixture}");
+        let doc = a.doc().document.clone();
+        let before = a.doc().history.steps().len();
+        let mut payload = json!({"document":doc});
+        if cmd == "long_john" {
+            payload["handlebar_deg"] = json!(0);
+        }
+        let default = run(&a.engine, operation, payload.clone());
+        a.open_command(cmd);
+        check_number(&a, row, default.pointer(pointer).unwrap(), tolerance);
+        set(&mut a, key, text);
+        payload["configuration"] = default["configuration"].clone();
+        if cmd == "long_john" {
+            payload[key] = model_value;
+        } else {
+            payload["configuration"][key] = model_value;
+        }
+        let expected = run(&a.engine, operation, payload);
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_none(), "{cmd}: {:?}", a.panel().unwrap().error);
+        assert!(!a.panel_pending(), "{cmd}");
+        check_number(&a, row, expected.pointer(pointer).unwrap(), tolerance);
+        assert_eq!(a.doc().history.steps().len(), before);
+        assert_eq!(a.doc().document, doc);
+    }
+
+    let doc = example("longtail-559-406-frame");
+    let mut a = app();
+    assert!(a.load(doc.clone(), None, "opened", true));
+    let before = a.doc().document.clone();
+    a.open_command("longtail");
+    let mut configuration = example("longtail-559-406-study");
+    let default = run(&a.engine, "project.longtail", json!({"document":doc, "configuration":configuration}));
+    check_number(&a, 0, &default["ground"]["wheelbase_mm"], 0.051);
+    set(&mut a, "deck_length_mm", "830");
+    set(&mut a, "rear_tire_height", "55");
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    configuration["deck_length_mm"] = json!(830);
+    let candidate = run(
+        &a.engine,
+        "project.geometry",
+        json!({
+            "document":doc, "changes":{"rear_tire_height":55, "rear_tire_width":55}
+        }),
+    );
+    let expected = run(&a.engine, "project.longtail", json!({"document":candidate["document"], "configuration":configuration}));
+    check_number(&a, 0, &expected["ground"]["wheelbase_mm"], 0.051);
+    check_number(&a, 3, &expected["deck"]["ground"]["rear_overhang_mm"], 0.051);
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.steps().len(), 1);
+}
+
+#[test]
+fn longtail_apply_undo_and_redo_match_core_document() {
+    let mut a = app();
+    assert!(a.load(example("longtail-559-406-frame"), None, "opened", true));
+    a.open_command("longtail");
+    a.form_select("study.source", "project".into());
+    let before = a.doc().document.clone();
+    set(&mut a, "deck_length_mm", "830");
+    let mut config = example("longtail-559-406-study");
+    config["deck_length_mm"] = json!(830);
+    let expected = a.engine.operation("project.longtail.apply", json!({"document":before, "configuration":config, "geometry":{}})).unwrap();
+    a.form_action("apply_project");
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().document, expected);
+    a.go_to(0);
+    assert_eq!(serde_json::to_vec(&a.doc().document).unwrap(), serde_json::to_vec(&before).unwrap());
+    a.go_to(1);
+    assert_eq!(serde_json::to_vec(&a.doc().document).unwrap(), serde_json::to_vec(&expected).unwrap());
+}
+
+#[test]
+fn applying_from_a_special_family_uses_studios_configuration_payload() {
+    for (command, family, fixture, field, value) in [
+        ("long_john", "long_john", "bakfiets-long-john-study", "bucket_length_mm", 780.0),
+        ("tandem", "tandem", "tandem-two-station-study", "boom_x_mm", 720.0),
+    ] {
+        let mut a = app();
+        let document = a
+            .engine
+            .operation("project.special_frame.apply", json!({"family":family, "variant":"diamond", "configuration":example(fixture)}))
+            .unwrap();
+        assert!(a.load(document, None, "opened", true), "{family}");
+        let before = a.doc().document.clone();
+        a.open_command(command);
+        set(&mut a, field, &value.to_string());
+        let mut configuration = before["special_frame"]["configuration"].clone();
+        configuration[field] = json!(value);
+        let geometry = before["geometry"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, v)| v.is_number())
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect::<serde_json::Map<_, _>>();
+        let expected = a
+            .engine
+            .operation(
+                "project.special_frame.apply",
+                json!({
+                    "document":before, "family":family, "variant":"diamond",
+                    "name":before["geometry"]["name"], "geometry":geometry, "configuration":configuration,
+                }),
+            )
+            .unwrap();
+        a.form_action("apply_project");
+        assert!(a.panel().is_none(), "{family}: {:?}", a.panel().and_then(|panel| panel.error.as_ref()));
+        assert_eq!(a.doc().history.steps().len(), 2, "{family}");
+        assert_eq!(a.doc().document, expected, "{family}");
+        a.go_to(0);
+        assert_eq!(a.doc().document, before, "{family}");
+    }
+}
+
+#[test]
+fn core_errors_keep_the_document_and_last_valid_readings() {
+    let mut a = app();
+    assert!(a.load(example("longtail-559-406-frame"), None, "opened", true));
+    a.open_command("longtail");
+    let before = a.doc().document.clone();
+    let wheelbase = number(&a, 0);
+    set(&mut a, "deck_length_mm", "1");
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.as_ref().is_some_and(|s| s.contains("deck_length_mm")));
+    assert_eq!(number(&a, 0), wheelbase);
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.steps().len(), 1);
+    assert!(a.panel_pending());
+    set(&mut a, "deck_length_mm", "830");
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.is_none());
+    assert!(!a.panel_pending());
+
+    // The Studio deck defaults can start ahead of a short frame's bottom
+    // bracket. The controls must stay editable so the study can be recovered.
+    a.close_panel();
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    a.open_command("longtail");
+    a.form_select("study.source", "project".into());
+    assert!(a.form().unwrap().field("study.results").is_none());
+    set(&mut a, "deck_front_from_axle_mm", "310");
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.is_none());
+    assert!(a.form().unwrap().field("study.results").is_some());
+    assert_eq!(a.doc().history.steps().len(), 1);
+}
+
+type State = Option<BikeCraftApp>;
+
+fn harness(size: Vec2, settings: Settings, render: bool) -> Harness<'static, State> {
+    let builder = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12);
+    let builder = if render { builder.wgpu() } else { builder };
+    let mut h = builder.build_ui_state(
+        move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+        None,
+    );
+    h.step();
+    h.state_mut().as_mut().unwrap().open_sample();
+    settle(&mut h);
+    h
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+#[test]
+fn registered_windows_fit_and_cancel_without_moving_the_view() {
+    for (w, h) in [(1280., 800.), (1920., 1080.)] {
+        for scale in [1.0, 1.5] {
+            for theme in [ThemeMode::Light, ThemeMode::Dark] {
+                let mut h = harness(Vec2::new(w, h), Settings { ui_scale: scale, theme, ..Settings::default() }, false);
+                for cmd in forms::commands() {
+                    let app = h.state_mut().as_mut().unwrap();
+                    app.open_command(cmd);
+                    if !app.form().unwrap().window {
+                        app.close_panel();
+                        continue;
+                    }
+                    let before = app.probe.sheet;
+                    let id = Id::unique(("form-window", app.doc().id, Some(cmd)));
+                    settle(&mut h);
+                    let window = h.ctx.memory(|m| m.area_rect(id)).expect(cmd);
+                    let screen = h.ctx.content_rect();
+                    assert!((560.0..=960.0).contains(&window.width()), "{cmd} {window:?}");
+                    assert!(window.width() <= 0.85 * screen.width() + 1.0, "{cmd} {window:?} {screen:?}");
+                    assert!(window.height() <= 0.85 * screen.height() + 1.0, "{cmd} {window:?} {screen:?}");
+                    assert!(window.center().distance(screen.center()) < 2.0, "{cmd} {window:?} {screen:?}");
+                    assert_eq!(h.state().as_ref().unwrap().probe.sheet, before, "{cmd}");
+                    if cmd == "long_john" {
+                        // Esc also cancels while editing a focused field.
+                        h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "handlebar_deg"))));
+                        set(h.state_mut().as_mut().unwrap(), "handlebar_deg", "15");
+                    }
+                    h.key_press(Key::Escape);
+                    settle(&mut h);
+                    let app = h.state().as_ref().unwrap();
+                    assert!(app.panel().is_none(), "{cmd} did not cancel");
+                    assert_eq!(app.probe.sheet, before, "{cmd} moved the drawing");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn window_apply_updates_the_preview_and_cancel_discards_the_draft() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.open_command("long_john");
+        set(a, "handlebar_deg", "15");
+    }
+    settle(&mut h);
+    h.get_by_label("Apply").click();
+    settle(&mut h);
+    let preview = h.state().as_ref().unwrap();
+    assert!(!preview.panel_pending());
+    assert!(preview.panel().unwrap().error.is_none());
+    assert!(number(preview, 0).abs() > 0.1);
+    let a = h.state_mut().as_mut().unwrap();
+    set(a, "handlebar_deg", "20");
+    settle(&mut h);
+    h.get_by_label("Cancel").click();
+    settle(&mut h);
+    let a = h.state_mut().as_mut().unwrap();
+    assert!(a.panel().is_none());
+    assert_eq!(a.doc().history.steps().len(), 1);
+    a.open_command("long_john");
+    assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "0.0");
+}
+
+#[test]
+fn study_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    fs::create_dir_all(&dir).unwrap();
+    for (name, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
+        let mut h = harness(Vec2::new(1440.0, 900.0), Settings { theme, ..Settings::default() }, true);
+        for &cmd in STUDIES {
+            h.state_mut().as_mut().unwrap().open_command(cmd);
+            settle(&mut h);
+            h.render().expect("render").save(format!("{dir}/{cmd}-{name}.png")).unwrap();
+        }
+    }
+}
