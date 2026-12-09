@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 
 from benchmark_core import ROOT, FIXTURES, distribution, measure, revision, source_digest, cpu_model
+from bikecraft.native_runtime import binary_path
 from bikecraft.reference_engine import catalog_metadata, execute
 import bikecraft
 import platform
@@ -35,7 +36,7 @@ def main():
     if args.iterations < 1: parser.error('iterations must be positive')
     if Path(bikecraft.__file__).resolve().parent != ROOT/'src/bikecraft':
         parser.error('Set PYTHONPATH=src or install this checkout editable')
-    binary = ROOT/'target/release/bikecraft-core-cli'
+    binary = binary_path()
     if not binary.is_file(): parser.error('Run cargo build --release --locked first')
     metadata = catalog_metadata()
     manifest = json.loads((FIXTURES/'manifest.json').read_text())
