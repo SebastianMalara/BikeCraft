@@ -1,0 +1,421 @@
+//! Studio export contract, read-only download actions and the sheet walk-through.
+
+use std::{path::PathBuf, time::Instant};
+
+use bikecraft_egui::{
+    app::BikeCraftApp,
+    forms::{esporta, tavola, Kind},
+    i18n::Lang,
+    settings::{Settings, ThemeMode},
+    sheet::{self, Options, View},
+    sheet_pdf::{self, batch, dxf, raster},
+};
+use bikecraft_presentation::{component_export, construction, dxf_source};
+use bikecraft_ui_kit::{icons, panels};
+use egui::{vec2, Pos2, Rect};
+use egui_kittest::Harness;
+use serde_json::json;
+
+type State = Option<BikeCraftApp>;
+
+fn harness((width, height): (f32, f32), theme: ThemeMode, scale: f32, render: bool) -> Harness<'static, State> {
+    let settings = Settings { lang: Lang::En, theme, ui_scale: scale, ..Settings::default() };
+    let builder = Harness::builder().with_size(vec2(width, height)).with_pixels_per_point(1.0).with_max_steps(12);
+    let builder = if render { builder.wgpu() } else { builder };
+    let mut h = builder.build_ui_state(
+        move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+        None,
+    );
+    let app = app(&mut h);
+    app.open_sample();
+    settle(&mut h);
+    h
+}
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().unwrap()
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+fn example(name: &str) -> Vec<u8> {
+    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples").join(name)).unwrap()
+}
+
+fn load(app: &mut BikeCraftApp, name: &str) {
+    assert!(app.load(serde_json::from_slice(&example(name)).unwrap(), None, "opened", true), "{name}");
+    app.workspace = 1;
+}
+
+fn select(app: &mut BikeCraftApp, field: &str, value: &str) {
+    app.form_select(field, value.into());
+}
+
+fn edit(app: &mut BikeCraftApp, field: &str, value: &str) {
+    let index = app.form().unwrap().fields.iter().position(|f| f.key == field).unwrap();
+    app.panel_mut().unwrap().draft[index] = value.into();
+}
+
+fn revision(app: &BikeCraftApp) -> (String, String) {
+    (app.doc().history.revision().to_owned(), bikecraft_host::json::pretty(&app.doc().document))
+}
+
+#[test]
+fn studio_sheet_and_dxf_encoders_match_on_three_projects() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    for (name, paper, orientation, dims) in [
+        ("albarda-m.json", "a3", "landscape", [420., 297.]),
+        ("gravel-drivetrain.json", "a4", "portrait", [210., 297.]),
+        ("albarda-custom-assembly.json", "letter", "landscape", [279.4, 215.9]),
+    ] {
+        load(app, name);
+        let before = revision(app);
+        let options =
+            Options { paper: paper.into(), orientation: orientation.into(), scale: Some(20), language: "en".into(), ..Options::default() };
+        sheet::apply_options(app, options).unwrap();
+        // Studio bindDrawingSheet -> studio.sheet -> core-worker -> native encoders.
+        let studio = bikecraft_presentation::sheet::from_payload(&json!({
+            "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":false,
+            "settings":{"paper":paper,"orientation":orientation,"scale":20,"language":"en","units":"mm","font":"sans","grid":false,"title":"","subtitle":""},
+        }), app.engine.resources()).unwrap();
+        let svg = studio["svg"].as_str().unwrap();
+        let page_mm: [f64; 2] = serde_json::from_value(studio["sheet"]["page_mm"].clone()).unwrap();
+        assert_eq!(page_mm, dims);
+        app.open_command("export_pdf");
+        let pdf = esporta::encode(app, "download_pdf").unwrap();
+        assert_eq!(pdf.name, "sheet-side-view.pdf");
+        assert_eq!(pdf.bytes, sheet_pdf::encode(&[sheet_pdf::Sheet { svg: svg.into(), page_mm: page_mm.map(|n| n as f32) }]).unwrap());
+        app.open_command("export_png");
+        for (ext, format) in [("png", raster::Format::Png), ("jpg", raster::Format::Jpg)] {
+            select(app, "format", ext);
+            edit(app, "dpi", "72");
+            let image = esporta::encode(app, "download_image").unwrap();
+            assert_eq!(image.name, format!("sheet-side-view.{ext}"));
+            assert_eq!(image.bytes, raster::encode(svg, format, raster::Size::Paper { dpi: 72, page_mm }).unwrap().bytes);
+            app.reset_draft();
+        }
+        app.close_panel();
+        app.open_command("export_svg");
+        assert_eq!(esporta::encode(app, "download_svg").unwrap().bytes, svg.as_bytes());
+
+        app.open_command("export_dxf");
+        select(app, "standards", "false");
+        // Studio makeDxf sends the document (no paper scale) to dxf_source.
+        let src = dxf_source(&json!({"document":app.doc().document,"view":"side","language":"en"}), app.engine.resources()).unwrap();
+        let dxf = esporta::encode(app, "download_dxf").unwrap();
+        assert_eq!(dxf.name, "bikecraft-side.dxf");
+        assert_eq!(dxf.bytes, dxf::encode(src["svg"].as_str().unwrap(), "side", src["revision"].as_str().unwrap()).unwrap().as_bytes());
+        assert_eq!(revision(app), before);
+        assert!(!app.doc().history.can_undo());
+    }
+}
+
+#[test]
+fn p1_collection_produces_three_pages_and_a_zip_in_order() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    load(app, "albarda-m.json");
+    for name in ["gravel-drivetrain.json", "albarda-custom-assembly.json"] {
+        tavola::import(app, name.into(), &example(name), View::Side).unwrap();
+    }
+    app.open_command("export_pdf");
+    let before = revision(app);
+    let pages = sheet::batch_pages(app).unwrap();
+    let pdf = esporta::encode(app, "download_multi_pdf").unwrap();
+    assert_eq!(pdf.name, "bikecraft-sheets.pdf");
+    assert_eq!(pdf.bytes, sheet_pdf::encode(&pages.iter().map(|p| p.pdf()).collect::<Vec<_>>()).unwrap());
+    assert!(String::from_utf8_lossy(&pdf.bytes).contains("/Count 3"));
+    for (key, format) in [("svg", batch::Format::Svg), ("pdf", batch::Format::Pdf)] {
+        select(app, "archive", key);
+        let entries = pages
+            .iter()
+            .map(|page| batch::Entry {
+                label: page.label.trim_end_matches(".json").into(),
+                sheet: page.metadata.clone(),
+                svg: page.svg.clone(),
+            })
+            .collect();
+        let archive = esporta::encode(app, "download_zip").unwrap();
+        assert_eq!(archive.name, "bikecraft-sheets.zip");
+        assert_eq!(archive.bytes, batch::encode(entries, format).unwrap().bytes);
+    }
+    assert_eq!(revision(app), before);
+    assert!(!app.doc().history.can_undo());
+}
+
+#[test]
+fn studio_construction_and_component_selection_match() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    load(app, "gravel-mass.json");
+    let before = revision(app);
+    app.open_command("export_csv");
+    let fields = ["reach_mm", "stack_mm"];
+    let catalog = construction::catalog();
+    for field in catalog["fields"].as_array().unwrap() {
+        let id = field["id"].as_str().unwrap();
+        select(app, id, if fields.contains(&id) { "true" } else { "false" });
+    }
+    let file = esporta::encode(app, "download_construction").unwrap();
+    let ordered: Vec<_> = catalog["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|field| {
+            let id = field["id"].as_str()?;
+            fields.contains(&id).then_some(id)
+        })
+        .collect();
+    let result = construction::from_payload(&json!({"documents":[app.doc().document],"fields":ordered}), app.engine.resources()).unwrap();
+    assert_eq!(file.name, result["filename"].as_str().unwrap());
+    assert_eq!(file.bytes, result["csv"].as_str().unwrap().as_bytes());
+    app.form_action("reset_columns");
+    assert!(app.panel().unwrap().sel.is_empty());
+
+    app.open_command("export_svg");
+    select(app, "scope", "view");
+    select(app, "standards", "false");
+    let plain = esporta::preview_svg(app).unwrap();
+    assert!(!plain.contains("data-drag="));
+    assert!(!plain.contains("data-standard-dimension-layer"));
+    select(app, "standards", "true");
+    assert!(esporta::preview_svg(app).unwrap().contains("data-standard-dimension-layer"));
+    app.open_command("export_components");
+    app.form_instant("front_wheel", "true");
+    let selected = json!(["front_wheel"]);
+    let expected = component_export::filter_svg(&plain, &selected).unwrap();
+    let svg = esporta::encode(app, "download_components_svg").unwrap();
+    assert_eq!(svg.bytes, expected.as_bytes());
+    let report = component_export::filter_inventory(&app.doc().drawing.scene["mass_properties"], &selected).unwrap();
+    let list = esporta::encode(app, "download_components_bom").unwrap();
+    assert_eq!(list.name, "bikecraft-components.csv");
+    assert_eq!(report["inventory"][0]["id"], "front_wheel");
+    assert_eq!(list.bytes, esporta::mass_csv(&report, &[]).as_bytes());
+    assert_eq!(revision(app), before);
+    assert!(!app.doc().history.can_undo());
+}
+
+#[test]
+fn errors_in_the_panel_leave_the_document_intact() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    load(app, "gravel-mass.json");
+    let before = revision(app);
+    app.open_command("export_png");
+    edit(app, "dpi", "301");
+    app.form_action("download_image");
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(app.lang().t("sheet.dpiLimit")));
+    app.close_panel();
+    app.open_command("export_components");
+    app.form_action("download_components_svg");
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(app.lang().t("componentExport.empty")));
+
+    app.open_command("export_csv");
+    let form = app.form().unwrap();
+    for field in &form.fields {
+        if field.kind == Kind::Check {
+            app.form_instant(&field.key, "false");
+        }
+    }
+    let expected = construction::from_payload(&json!({"documents":[app.doc().document],"fields":[]}), app.engine.resources()).unwrap_err();
+    app.form_action("download_construction");
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(expected.message.as_str()));
+    assert_eq!(revision(app), before);
+    assert!(!app.doc().history.can_undo());
+}
+
+fn check_frame(app: &BikeCraftApp, step: &str) {
+    let probe = &app.probe;
+    let layout = probe.layout.unwrap();
+    let screen = Rect::from_min_size(Pos2::ZERO, probe.screen_size);
+    let canvas = probe.canvas.unwrap();
+    assert!((canvas.width() - screen.width()).abs() < 0.5, "{step}: canvas is not full-width");
+    assert!(canvas.contains_rect(layout.work), "{step}: panels outside canvas");
+    assert!(layout.free_share() >= panels::MIN_FREE_SHARE - 1e-4, "{step}: uncovered area below 55%");
+    let all = layout.panels();
+    for (index, panel) in all.iter().enumerate() {
+        assert!(layout.work.contains_rect(*panel) && screen.contains_rect(*panel), "{step}: panel outside work area");
+        assert!(all[index + 1..].iter().all(|other| !panel.intersects(*other)), "{step}: panels overlap");
+        assert!(probe.view_bar.is_none_or(|bar| !panel.intersects(bar)), "{step}: panel overlaps view bar");
+    }
+    assert!(probe.sheet.is_some_and(|sheet| sheet.width() > 100.0 && sheet.height() > 60.0), "{step}: sheet too small");
+    assert!(app.panel().is_none_or(|p| p.error.is_none()), "{step}: {:?}", app.panel().and_then(|p| p.error.as_ref()));
+}
+
+#[test]
+fn export_sheet_walk_through() {
+    let mut report = Vec::new();
+    for (width, height) in [(1440., 900.), (1024., 768.)] {
+        for scale in [1., 1.5] {
+            let mut h = harness((width, height), ThemeMode::Light, scale, false);
+            app(&mut h).workspace = 1;
+            settle(&mut h);
+            let before = revision(app(&mut h));
+            let steps: [fn(&mut BikeCraftApp); 6] = [
+                |a| a.open_command("paper"),
+                |a| edit(a, "paper", "a3"),
+                |a| edit(a, "scale", "5"),
+                |a| {
+                    assert!(a.apply_panel(), "{:?}", a.panel().and_then(|p| p.error.as_ref()));
+                },
+                |a| a.open_command("export_pdf"),
+                |a| {
+                    let file = esporta::encode(a, "download_pdf").unwrap();
+                    assert!(file.bytes.starts_with(b"%PDF-"));
+                    assert_eq!(file.name, "sheet-side-view.pdf");
+                },
+            ];
+            let start = Instant::now();
+            let camera = app(&mut h).doc().views[1];
+            for (index, step) in steps.iter().enumerate() {
+                step(app(&mut h));
+                settle(&mut h);
+                let a = app(&mut h);
+                check_frame(a, &format!("{width}x{height} @{scale} step {}", index + 1));
+                assert_eq!(a.doc().views[1], camera);
+            }
+            let a = app(&mut h);
+            assert_eq!(sheet::Options::for_app(a).paper, "a3");
+            assert_eq!(sheet::Options::for_app(a).scale, Some(5));
+            assert_eq!(revision(a), before);
+            assert!(!a.doc().history.can_undo());
+            report.push(format!(
+                "{width}x{height} @{scale}: export a sheet: {} actions, {:.0} ms",
+                steps.len(),
+                start.elapsed().as_secs_f64() * 1000.
+            ));
+        }
+    }
+    eprintln!("{}", report.join("\n"));
+    if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(PathBuf::from(dir).join("walkthroughs.txt"), report.join("\n") + "\n").unwrap();
+    }
+}
+
+#[test]
+fn export_panels_draw_at_each_size_scale_and_theme() {
+    for size in [(1280., 800.), (1440., 900.), (1650., 962.), (1920., 1080.), (1024., 768.), (1366., 1024.)] {
+        for theme in [ThemeMode::Light, ThemeMode::Dark] {
+            for scale in [1., 1.5] {
+                let mut h = harness(size, theme, scale, false);
+                load(app(&mut h), "gravel-mass.json");
+                for panel in esporta::PANELS {
+                    let ctx = h.ctx.clone();
+                    app(&mut h).run_command(panel.cmd, &ctx);
+                    settle(&mut h);
+                    let a = app(&mut h);
+                    assert_eq!(a.panel().map(|p| p.cmd), Some(panel.cmd));
+                    check_frame(a, &format!("{size:?} {theme:?} @{scale} {}", panel.cmd));
+                    if a.form().unwrap().window {
+                        let window = a.probe.window.unwrap();
+                        let screen = Rect::from_min_size(Pos2::ZERO, a.probe.screen_size);
+                        assert!(screen.contains_rect(window));
+                        assert!(window.width() <= screen.width() * 0.85 + 0.5);
+                        assert!(window.height() <= screen.height() * 0.85 + 0.5);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    let dir = PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (theme, name) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+        let mut h = harness((1440., 900.), theme, 1., true);
+        let app = app(&mut h);
+        load(app, "gravel-mass.json");
+        let options = Options { paper: "a3".into(), scale: Some(5), language: "en".into(), ..Options::default() };
+        sheet::apply_options(app, options).unwrap();
+        tavola::import(app, "Albarda".into(), &example("albarda-m.json"), View::Side).unwrap();
+        for panel in esporta::PANELS {
+            let ctx = h.ctx.clone();
+            let a = self::app(&mut h);
+            a.run_command(panel.cmd, &ctx);
+            if panel.cmd == "export_components" {
+                a.form_instant("front_wheel", "true");
+            }
+            settle(&mut h);
+            h.render().unwrap().save(dir.join(format!("{}-{name}.png", panel.cmd))).unwrap();
+        }
+        let mut fonts_installed = false;
+        let mut h = Harness::builder().with_size(vec2(1440., 900.)).wgpu().build_ui(move |ui| {
+            if !fonts_installed {
+                bikecraft_ui_kit::theme::install_fonts(ui.ctx(), Some(bikecraft_egui::engine::FONT));
+                fonts_installed = true;
+                return;
+            }
+            let tokens = bikecraft_ui_kit::theme::Tokens::new(theme == ThemeMode::Dark, Settings::default().accent);
+            ui.painter().rect_filled(ui.max_rect(), 0., tokens.panel);
+            ui.heading(egui::RichText::new("Disegno and 3D commands").color(tokens.text));
+            let output: Vec<_> = bikecraft_egui::commands::COMMANDS
+                .iter()
+                .filter(|cmd| matches!(cmd.env, bikecraft_egui::commands::Env::Disegno | bikecraft_egui::commands::Env::Model))
+                .collect();
+            ui.columns(3, |columns| {
+                for (column, slice) in columns.iter_mut().zip(output.chunks(output.len().div_ceil(3))) {
+                    for cmd in slice {
+                        column.horizontal(|ui| {
+                            for size in [16., 20.] {
+                                let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());
+                                icons::paint(ui, rect, cmd.icon, tokens.text);
+                            }
+                            ui.label(egui::RichText::new(Lang::En.t(cmd.label)).color(tokens.text));
+                        });
+                        column.add_space(10.);
+                    }
+                }
+            });
+        });
+        h.step();
+        h.render().unwrap().save(dir.join(format!("icons-{name}.png"))).unwrap();
+    }
+}
+
+#[test]
+fn studio_mass_csv_goldens() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    for (name, attach) in [("gravel-mass.json", false), ("albarda-custom-assembly.json", true)] {
+        load(app, name);
+        if attach {
+            let result = app.engine.query("assembly.mass_properties", json!({"document":app.doc().document})).unwrap();
+            assert!(app.load(result["document"].clone(), None, "fixture", true));
+        }
+        let scene = &app.doc().drawing.scene;
+        let subset = component_export::filter_inventory(&scene["mass_properties"], &json!(["front_wheel"])).unwrap();
+        let stem = name.trim_end_matches(".json");
+        if let Ok(dir) = std::env::var("BIKECRAFT_P4_GOLDEN_INPUTS") {
+            let input = json!({
+                "report":scene["mass_properties"], "catalog":scene["drivetrain"]["catalog"], "subset":subset,
+            });
+            std::fs::write(PathBuf::from(dir).join(name), bikecraft_host::json::pretty(&input)).unwrap();
+            continue;
+        }
+        let before = revision(app);
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/esporta");
+        app.open_command("export_bom");
+        let actual = esporta::encode(app, "download_bom").unwrap();
+        assert_eq!(actual.name, "bikecraft-distinta.csv");
+        assert!(actual.bytes == std::fs::read(path.join(format!("{stem}.csv"))).unwrap(), "{name}: full BOM differs from Studio");
+        app.open_command("export_components");
+        app.form_instant("front_wheel", "true");
+        let actual = esporta::encode(app, "download_components_bom").unwrap();
+        assert_eq!(actual.name, "bikecraft-components.csv");
+        assert!(
+            actual.bytes == std::fs::read(path.join(format!("{stem}-components.csv"))).unwrap(),
+            "{name}: component BOM differs from Studio"
+        );
+        assert_eq!(revision(app), before);
+        assert!(!app.doc().history.can_undo());
+    }
+}

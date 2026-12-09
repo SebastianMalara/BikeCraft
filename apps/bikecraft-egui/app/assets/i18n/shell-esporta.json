@@ -1,1 +1,26 @@
-{}
+{
+  "esporta.framedView": {
+    "it": "Vista inquadrata",
+    "en": "Framed view",
+    "de": "Sichtbarer Ausschnitt",
+    "es": "Vista encuadrada",
+    "fr": "Vue cadrée",
+    "pt": "Vista enquadrada"
+  },
+  "esporta.noAssembly": {
+    "it": "Apri un progetto con componenti per esportarne una selezione.",
+    "en": "Open a project with components to export a selection.",
+    "de": "Öffne ein Projekt mit Komponenten, um eine Auswahl zu exportieren.",
+    "es": "Abre un proyecto con componentes para exportar una selección.",
+    "fr": "Ouvrez un projet avec des composants pour exporter une sélection.",
+    "pt": "Abra um projeto com componentes para exportar uma seleção."
+  },
+  "esporta.noBom": {
+    "it": "La distinta non contiene voci da esportare.",
+    "en": "The bill of materials has no items to export.",
+    "de": "Die Stückliste enthält keine Positionen zum Exportieren.",
+    "es": "La lista de materiales no contiene elementos para exportar.",
+    "fr": "La nomenclature ne contient aucun élément à exporter.",
+    "pt": "A lista de materiais não contém itens para exportar."
+  }
+}
