@@ -66,10 +66,10 @@ async function run() {
     await page.locator("#build-solidcraft").press("Enter");
     await shot("04-lavoro");
     const action = page.locator("#native-solidcraft-web");
-    await action.waitFor({timeout:180000});
+    await page.locator("#review-build").click({timeout:180000});
+    await action.waitFor();
     assert.match(await page.locator("#build-revision").innerText(), /9/);
     assert.match(await page.locator("#native-solidcraft-web-help").innerText(), /File → Open from computer.*non invia/);
-    await page.locator("#review-build").click();
     await page.locator("#native").focus();
     await page.keyboard.press("Tab");
     assert.equal(await action.evaluate(node => node === document.activeElement), true);
@@ -105,6 +105,7 @@ async function run() {
     assert.deepEqual(measured.bodies.map(body => body.name).sort(), names);
     assert.ok(measured.bodies.every(body => body.closed && body.volume_mm3 > 0));
     await page.reload();
+    await page.locator("#review-build").click();
     await action.waitFor();
     await openInEditor(page);
     assert.equal(downloads, 1);
@@ -113,6 +114,7 @@ async function run() {
     // native link first should also suppress a duplicate on the web action.
     const manual = await context.newPage();
     await manual.goto(studio);
+    await manual.locator("#review-build").click({timeout:60000});
     await manual.locator("#native[href]").waitFor({timeout:60000});
     const [direct] = await Promise.all([manual.waitForEvent("download"), manual.locator("#native").click()]);
     assert.equal(await direct.failure(), null);
