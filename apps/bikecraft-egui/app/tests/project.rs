@@ -10,6 +10,7 @@ use bikecraft_egui::engine::Engine;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 
 type State = Option<BikeCraftApp>;
@@ -190,4 +191,66 @@ fn bcad_errors_and_bikegeocalc_links_are_reviewed() {
     a.accept_import();
     assert_eq!(a.docs.len(), 1);
     assert!(a.doc().dirty());
+}
+
+/// Whether `r` lies in the project tree (left of 320 pt, under the ribbon), where
+/// the ribbon's tabs may carry the same label ("Tubi").
+fn in_tree_area(r: egui::Rect) -> bool {
+    r.left() < 320.0 && r.top() > 150.0
+}
+
+/// The node of `label` inside the project tree.
+fn tree_node<'a>(h: &'a Harness<'static, State>, label: &'a str) -> egui_kittest::Node<'a> {
+    h.get_all_by_label(label).find(|n| in_tree_area(n.rect())).unwrap_or_else(|| panic!("no tree node {label}"))
+}
+
+#[test]
+fn tree_groups_collapse_and_expand_per_tab() {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let a = app(&mut h);
+    let lang = a.lang();
+    let units = a.settings.units;
+    let part = &a.doc().drawing.parts[0];
+    let row = format!(
+        "{} {} {}",
+        bikecraft_egui::workspace::part_label(lang, &part.id),
+        units.format(part.length.expect("tube length")),
+        units.suffix()
+    );
+    let (tubes, dimensions) = (lang.t("tubes").to_string(), lang.t("dimensions").to_string());
+    // A reading may share the tube row's text, so count the rows in the tree.
+    let in_tree = |h: &Harness<'static, State>| h.query_all_by_label(&row).filter(|n| in_tree_area(n.rect())).count();
+    let shown = in_tree(&h);
+    assert!(shown >= 1, "tube rows start shown");
+
+    // The header collapses its group and expands it again.
+    tree_node(&h, &tubes).click();
+    settle(&mut h);
+    assert!(app(&mut h).doc().tree_closed.contains("tubes"));
+    assert_eq!(in_tree(&h), shown - 1, "the tube row is hidden");
+    tree_node(&h, &tubes).click();
+    settle(&mut h);
+    assert!(app(&mut h).doc().tree_closed.is_empty());
+    assert_eq!(in_tree(&h), shown, "the tube row is back");
+
+    // The readings' eye on the Dimensions header does not toggle the group.
+    let shown = app(&mut h).settings.readings;
+    tree_node(&h, lang.t(if shown { "readings_hide" } else { "readings_show" })).click();
+    settle(&mut h);
+    assert_ne!(app(&mut h).settings.readings, shown);
+    assert!(app(&mut h).doc().tree_closed.is_empty());
+    tree_node(&h, &dimensions).click();
+    settle(&mut h);
+    assert!(app(&mut h).doc().tree_closed.contains("dimensions"));
+
+    // The state belongs to the project tab.
+    app(&mut h).open_sample();
+    settle(&mut h);
+    assert_eq!(app(&mut h).docs.len(), 2);
+    assert!(app(&mut h).doc().tree_closed.is_empty(), "a new tab starts expanded");
+    app(&mut h).active = 0;
+    settle(&mut h);
+    assert!(app(&mut h).doc().tree_closed.contains("dimensions"), "the first tab keeps its state");
 }

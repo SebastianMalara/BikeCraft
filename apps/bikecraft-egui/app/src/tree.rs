@@ -1,6 +1,8 @@
 //! The project tree (§3.4): geometry (A–F), the standard readings with their eye
 //! toggles, the frame's tubes, then the groups the panel modules add
-//! ([`crate::forms::tree_groups`]: components, drivetrain, rider…).
+//! ([`crate::forms::tree_groups`]: components, drivetrain, rider…). Clicking a
+//! group's header (triangle or text) collapses or expands it; the state lives in
+//! the project tab ([`crate::app::Doc::tree_closed`]).
 
 use bikecraft_ui_kit::panels::{self, TreeMode};
 use bikecraft_ui_kit::theme::{self, size, Tokens};
@@ -60,14 +62,16 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
         match ws {
             "progetto" => project_tree(app, ui, &t),
             "disegno" => {
-                tree_group(ui, &t, "layout-template", lang.t("sheet1"), true);
-                tree_row(ui, &t, None, lang.t("side_view"), "1:5", false);
-                tree_row(ui, &t, None, lang.t("title_block"), "", false);
+                if group(app, ui, &t, "disegno:sheet1", "layout-template", lang.t("sheet1")).1 {
+                    tree_row(ui, &t, None, lang.t("side_view"), "1:5", false);
+                    tree_row(ui, &t, None, lang.t("title_block"), "", false);
+                }
             }
             _ => {
-                tree_group(ui, &t, "box", lang.t("bodies"), true);
-                for name in [lang.t("frame"), lang.t("fork"), lang.t("wheels")] {
-                    tree_row(ui, &t, None, name, "U4", false);
+                if group(app, ui, &t, "model:bodies", "box", lang.t("bodies")).1 {
+                    for name in [lang.t("frame"), lang.t("fork"), lang.t("wheels")] {
+                        tree_row(ui, &t, None, name, "U4", false);
+                    }
                 }
             }
         }
@@ -80,8 +84,8 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
 fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     let lang = app.lang();
     let units = app.settings.units;
-    tree_group(ui, t, "ruler", lang.t("geometry"), true);
-    for (i, f) in PRIMARY.iter().enumerate() {
+    let open = group(app, ui, t, "geometry", "ruler", lang.t("geometry")).1;
+    for (i, f) in PRIMARY.iter().enumerate().filter(|_| open) {
         let unit = if f.angle { "°".to_string() } else { format!(" {}", units.suffix()) };
         let value = format!("{}{unit}", app.field_text(f));
         if tree_row(ui, t, Some(f.letter), f.label(lang), &value, false).clicked() {
@@ -94,7 +98,7 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
 
     // Dimensions: one eye for all (Studio's preset toggle), one per reading.
     let on = app.settings.readings;
-    let header = tree_group(ui, t, "pencil-ruler", lang.t("dimensions"), true);
+    let (header, open) = group(app, ui, t, "dimensions", "pencil-ruler", lang.t("dimensions"));
     let eye = Rect::from_center_size(pos2(header.right() - 16.0, header.center().y), vec2(24.0, 24.0));
     let tip = lang.t(if on { "readings_hide" } else { "readings_show" });
     if widgets::icon_button_at(ui, eye, if on { "eye" } else { "eye-off" }, tip, t.icon, t.hover).clicked() {
@@ -102,7 +106,7 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     }
     let editing = app.panel().and_then(|p| p.target);
     let placed: Vec<&str> = app.probe.readings.iter().map(|(id, _)| *id).collect();
-    for row in crate::dims::readings(&app.doc().drawing.scene) {
+    for row in crate::dims::readings(&app.doc().drawing.scene).into_iter().filter(|_| open) {
         let hidden = app.settings.hidden_readings.iter().any(|h| h == row.id);
         let unit = if crate::dims::is_angle(row.id) { "°".to_string() } else { format!(" {}", units.suffix()) };
         let value = format!("{}{unit}", app.value_text(row.id, row.value));
@@ -133,9 +137,10 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         }
     }
 
-    tree_group(ui, t, "layers", lang.t("tubes"), true);
+    let open = group(app, ui, t, "tubes", "layers", lang.t("tubes")).1;
     let selected = app.doc().selected.clone();
-    let tubes: Vec<(String, Option<f64>)> = app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect();
+    let tubes: Vec<(String, Option<f64>)> =
+        if open { app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect() } else { Vec::new() };
     for (id, length) in tubes {
         let value = length.map_or(String::new(), |l| format!("{} {}", units.format(l), units.suffix()));
         if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
@@ -150,7 +155,10 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     let current = app.panel().map(|p| (p.cmd, p.sel.clone()));
     let mut open = None;
     for (g, group) in crate::forms::tree_groups(app).into_iter().enumerate() {
-        tree_group(ui, t, group.icon, &group.label, true);
+        // Keyed by its label: a language switch re-expands a collapsed module group.
+        if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label).1 {
+            continue;
+        }
         for (r, row) in group.rows.into_iter().enumerate() {
             let selected = current.as_ref().is_some_and(|(cmd, sel)| *cmd == row.cmd && row.sel.iter().all(|(k, v)| sel.get(k) == Some(v)));
             let resp = ui.push_id(("tree-module-row", g, r), |ui| tree_row(ui, t, None, &row.label, &row.value, selected)).inner;
@@ -167,20 +175,41 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
             }
         }
     }
-    if crate::forms::componenti::tree(app).is_empty() {
-        tree_group(ui, t, "cog", lang.t("components"), false);
+    // Until a components group exists, a placeholder header (collapsible too).
+    if crate::forms::componenti::tree(app).is_empty() && group(app, ui, t, "components", "cog", lang.t("components")).1 {
         let phase = format!("{} U3", lang.t("phase"));
         let r = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover()).0;
         ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, phase, theme::font(size::FONT_SMALL), t.text_dim);
     }
 }
 
-fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> Rect {
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
+/// A group header of the active tab's tree; a click on it (triangle or text)
+/// collapses or expands the group. Returns its rect and whether it is open.
+fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str, label: &str) -> (Rect, bool) {
+    let mut open = !app.doc().tree_closed.contains(key);
+    let (r, resp) = ui.push_id(("tree-group", key), |ui| tree_group(ui, t, icon, label, open)).inner;
+    if resp.clicked() {
+        open = !open;
+        let closed = &mut app.doc_mut().tree_closed;
+        if open {
+            closed.remove(key);
+        } else {
+            closed.insert(key.to_string());
+        }
+    }
+    (r, open)
+}
+
+fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (Rect, egui::Response) {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, true, open, label));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.hover);
+    }
     ui.painter().text(pos2(r.left() + 6.0, r.center().y), Align2::LEFT_CENTER, if open { "▾" } else { "▸" }, theme::font(10.0), t.text_dim);
     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 24.0, r.center().y), vec2(14.0, 14.0)), icon, t.icon);
     ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, label, theme::font_semibold(size::FONT_LABEL), t.text);
-    r
+    (r, resp)
 }
 
 fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &str, selected: bool) -> egui::Response {

@@ -1,6 +1,7 @@
 //! The app state and the frame: app bar with document tabs, Start page or work area
 //! (ribbon, panels, drawing, bottom bar), Settings window, dialogs and toasts.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
@@ -239,6 +240,9 @@ pub struct Doc {
     pub panel: Option<ParamPanel>,
     /// The selected tube (an `editable_parts` id), highlighted on the drawing.
     pub selected: Option<String>,
+    /// The project-tree groups the user collapsed in this tab (keys from `tree.rs`);
+    /// every group starts expanded.
+    pub tree_closed: BTreeSet<String>,
 }
 
 impl Doc {
@@ -629,6 +633,7 @@ impl BikeCraftApp {
             views: [None; 2],
             panel: None,
             selected: None,
+            tree_closed: BTreeSet::new(),
         };
         self.next_id += 1;
         self.docs.push(doc);
