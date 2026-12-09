@@ -1,9 +1,13 @@
-//! Telaio tab: Carro posteriore, Riferimenti, Topologie, Aggiungi tubo, Blocca
-//! telaio, Modi di calcolo, Importa geometria, Fonti delle quote (U2c). U3 adds
-//! Telai speciali here.
+//! Telaio tab: Carro posteriore, Riferimenti, Topologie (with Studio's
+//! step-through layout), Aggiungi tubo, Blocca telaio, Modi di calcolo, Importa
+//! geometria, Fonti delle quote (U2c); Telai speciali (U3 P1).
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use serde_json::{json, Map, Value};
 
+use super::tubi::{number_field, read_number};
 use super::{no_action, no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::app::BikeCraftApp;
 use crate::engine::{self, Engine, REFERENCE_FIELDS};
@@ -26,6 +30,7 @@ pub const PANELS: &[Panel] = &[
         action: import_action,
     },
     Panel { cmd: "sources", frame_lock: false, build: sources, apply: apply_sources, instant: no_instant, action: no_action },
+    Panel { cmd: "special", frame_lock: true, build: special, apply: apply_special, instant: no_instant, action: special_action },
 ];
 
 /// Rows this tab adds to the project tree (none yet: Geometry and Dimensions are built in).
@@ -147,17 +152,7 @@ fn topology(c: &Ctx) -> Form {
         c.choice("preset", "topology.preset.group", options, current)
             .hint(c.t(&format!("topology.preset.{}.description", preset_key(&chosen)))),
     );
-    if let Some(st) = topo["step_through"].as_object() {
-        f.heading(&c.t("topology.preset.stepThrough.label"));
-        let n = |k: &str| st.get(k).and_then(Value::as_f64);
-        f.push(c.num("step.spacing_diameters", "topology.stepThrough.spacing", Unit::Plain, n("spacing_diameters")));
-        f.push(
-            c.num("step.head_offset_mm", "topology.stepThrough.headOffset", Unit::Mm, n("head_offset_mm")).at(Anchor::Point("head_bottom")),
-        );
-        f.push(
-            c.num("step.seat_offset_mm", "topology.stepThrough.seatOffset", Unit::Mm, n("seat_offset_mm")).at(Anchor::Point("seat_top")),
-        );
-    }
+    step_through(c, &mut f);
     if current.is_empty() {
         f.notes.push(c.t("topology.configure"));
     } else {
@@ -329,22 +324,19 @@ fn apply_fields(d: &Draft) -> Outcome {
 }
 
 fn apply_topology(d: &Draft) -> Outcome {
-    let (doc, eng) = (d.doc(), d.engine());
     if let Some(preset) = d.get("preset").and_then(Value::as_str) {
-        return eng
+        return d
+            .engine()
             .operation(
                 "project.special_frame.apply",
-                json!({"document": doc, "family": "ordinary", "variant": preset, "change_type": true}),
+                json!({"document": d.doc(), "family": "ordinary", "variant": preset, "change_type": true}),
             )
             .map(Some);
     }
-    let mut topo = d.geometry()["topology"].clone();
-    for (f, v) in &d.edits {
-        if let Some(k) = f.key.strip_prefix("step.") {
-            topo["step_through"][k] = v.clone();
-        }
+    if d.touched("st.") {
+        return apply_step_through(d);
     }
-    eng.set_fields(doc, d.scene(), &[("topology", topo)], false).map(Some)
+    Ok(None)
 }
 
 fn apply_add_tube(d: &Draft) -> Outcome {
@@ -459,4 +451,338 @@ fn add_tube_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
     }
     eng.set_fields(doc, scene, &[("topology", tidy_topology(topo))], false).map(Some)
+}
+
+// ----- Topologie: Studio's step-through layout (`step-through.js`) ------------------------------
+
+const BRIDGE_ID: &str = "step-through-bridge";
+
+/// The form is shown for an ordinary frame with a step-through or a legacy
+/// open front (Studio's `bindStepThrough().sync`).
+fn step_through_shown(c: &Ctx) -> bool {
+    let frame = engine::frame(&c.app.doc().document);
+    let g = c.geometry();
+    let topo = &g["topology"];
+    let ordinary = topo.is_object()
+        && frame["special_frame"].is_null()
+        && g["front_cargo"].is_null()
+        && g["tandem_variant"].is_null()
+        && topo["omit_down_tube"] != true
+        && topo["omit_seat_tube"] != true;
+    let legacy = topo["omit_top_tube"] == true
+        && !topo["extra_tubes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|t| t["start"]["tube"] == "rear_axle" || t["end"]["tube"] == "rear_axle");
+    ordinary && (topo["step_through"].is_object() || legacy)
+}
+
+fn step_through(c: &Ctx, f: &mut Form) {
+    if !step_through_shown(c) {
+        return;
+    }
+    let topo = &c.geometry()["topology"];
+    let layout = &topo["step_through"];
+    let bridge = topo["extra_tubes"].as_array().into_iter().flatten().find(|t| t["id"] == BRIDGE_ID);
+    let n = |v: Option<f64>, d: f64| Some(v.unwrap_or(d));
+    f.heading(&c.t("stepThrough.layout"));
+    f.push(c.check("st.single", "stepThrough.single", topo["omit_top_tube"] == true));
+    f.push(
+        number_field(c, "st.spacing", &c.t("stepThrough.spacing"), Unit::Plain, n(layout["spacing_diameters"].as_f64(), 1.5))
+            .hint(c.t("stepThrough.help")),
+    );
+    f.push(
+        number_field(c, "st.head", &c.t("stepThrough.head"), Unit::Mm, n(layout["head_offset_mm"].as_f64(), 0.0))
+            .at(Anchor::Point("head_bottom")),
+    );
+    f.push(
+        number_field(c, "st.seat", &c.t("stepThrough.seat"), Unit::Mm, n(layout["seat_offset_mm"].as_f64(), 0.0))
+            .at(Anchor::Point("seat_top")),
+    );
+    f.push(c.check("st.bridge", "stepThrough.bridge", bridge.is_some()));
+    let b = |k: &str| bridge.and_then(|b| b[k].as_f64());
+    let fr = |end: &str| bridge.and_then(|b| b[end]["fraction"].as_f64());
+    f.push(number_field(c, "st.upper", &c.t("stepThrough.upper"), Unit::Pct, n(fr("start"), 0.5)));
+    f.push(number_field(c, "st.lower", &c.t("stepThrough.lower"), Unit::Pct, n(fr("end"), 0.55)));
+    f.push(number_field(c, "st.diameter", &c.t("stepThrough.diameter"), Unit::Mm, n(b("diameter_mm"), 16.0)));
+    f.push(number_field(c, "st.wall", &c.t("stepThrough.wall"), Unit::Mm, n(b("wall_mm"), 1.0)));
+}
+
+/// Studio's step-through submit: the topology with the open front, the layout
+/// and the optional bridge, as one `project.geometry` edit.
+fn apply_step_through(d: &Draft) -> Outcome {
+    let lang = d.app.lang();
+    let topo = d.geometry()["topology"].clone();
+    let layout = &topo["step_through"];
+    let current = topo["extra_tubes"].as_array().into_iter().flatten().find(|t| t["id"] == BRIDGE_ID).cloned();
+    let single = d.text("st.single").as_deref() == Some("true");
+    let bridge = d.text("st.bridge").as_deref() == Some("true");
+    let spacing = read_number(d, "st.spacing", Some(layout["spacing_diameters"].as_f64().unwrap_or(1.5)), (0.1, 10.0))?;
+    let head = read_number(d, "st.head", Some(layout["head_offset_mm"].as_f64().unwrap_or(0.0)), (-500.0, 500.0))?;
+    let seat = read_number(d, "st.seat", Some(layout["seat_offset_mm"].as_f64().unwrap_or(0.0)), (-500.0, 500.0))?;
+    let mut extra: Vec<Value> = topo["extra_tubes"].as_array().into_iter().flatten().filter(|t| t["id"] != BRIDGE_ID).cloned().collect();
+    if !single && bridge {
+        let fr = |end: &str| current.as_ref().and_then(|b| b[end]["fraction"].as_f64());
+        let upper = read_number(d, "st.upper", Some(fr("start").unwrap_or(0.5)), (0.0, 1.0))?;
+        let lower = read_number(d, "st.lower", Some(fr("end").unwrap_or(0.55)), (0.0, 1.0))?;
+        let diameter =
+            read_number(d, "st.diameter", Some(current.as_ref().and_then(|b| b["diameter_mm"].as_f64()).unwrap_or(16.0)), (6.0, 90.0))?;
+        let wall = read_number(d, "st.wall", Some(current.as_ref().and_then(|b| b["wall_mm"].as_f64()).unwrap_or(1.0)), (0.2, 5.0))?;
+        if 2.0 * wall >= diameter {
+            return Err(lang.t("topology.invalidWall").into());
+        }
+        let mut tube = current.clone().unwrap_or_else(|| json!({}));
+        tube["id"] = json!(BRIDGE_ID);
+        let mut start = current.as_ref().map_or(json!({}), |b| b["start"].clone());
+        start["tube"] = json!("top_tube");
+        start["fraction"] = json!(upper);
+        let mut end = current.as_ref().map_or(json!({}), |b| b["end"].clone());
+        end["tube"] = json!("down_tube");
+        end["fraction"] = json!(lower);
+        tube["start"] = start;
+        tube["end"] = end;
+        tube["diameter_mm"] = json!(diameter);
+        tube["wall_mm"] = json!(wall);
+        extra.push(tube);
+    }
+    let mut next = if topo.is_object() { topo.clone() } else { json!({}) };
+    next["omit_top_tube"] = json!(single);
+    next["extra_tubes"] = json!(extra);
+    next["step_through"] = json!({"spacing_diameters": spacing, "head_offset_mm": head, "seat_offset_mm": seat});
+    d.engine().set_fields(d.doc(), d.scene(), &[("topology", next)], false).map(Some).map_err(|e| {
+        if e.contains("Step-through joints must lie") {
+            lang.t("stepThrough.invalid").to_string()
+        } else {
+            e
+        }
+    })
+}
+
+// ----- Telai speciali (`special-frames.js`) -----------------------------------------------------
+
+/// `project.special_frame.catalog`: the families, their variants and launch fields.
+fn catalog() -> &'static Value {
+    static CATALOG: OnceLock<Value> = OnceLock::new();
+    CATALOG.get_or_init(bikecraft_core::special_frames::catalog)
+}
+
+fn families() -> Vec<&'static Value> {
+    catalog()["families"].as_array().map(|a| a.iter().collect()).unwrap_or_default()
+}
+
+fn family_def(id: &str) -> Option<&'static Value> {
+    families().into_iter().find(|f| f["id"] == id)
+}
+
+/// Studio's cargo bounds (`front-cargo.js`): deck length, deck height, front BSD, head angle.
+fn cargo_bounds(family: &str) -> [(&'static str, (f64, f64)); 4] {
+    [
+        ("deck_length_mm", (450.0, 1050.0)),
+        ("deck_height_mm", if family == "wheel_deck" { (555.0, 720.0) } else { (210.0, 390.0) }),
+        ("front_bsd", (349.0, 451.0)),
+        ("head_angle", (65.0, 79.0)),
+    ]
+}
+
+fn field_unit(key: &str) -> Unit {
+    if key.ends_with("_deg") || key == "head_angle" {
+        Unit::Deg
+    } else if key.ends_with("_mm") {
+        Unit::Mm
+    } else {
+        Unit::Plain
+    }
+}
+
+/// The special family the project already is, and its configuration.
+fn current_special(c: &Ctx) -> (Option<String>, Value) {
+    let frame = engine::frame(&c.app.doc().document);
+    let g = c.geometry();
+    if let Some(family) = frame["special_frame"]["family"].as_str() {
+        return (Some(family.to_string()), frame["special_frame"]["configuration"].clone());
+    }
+    if g["tandem_variant"].is_string() {
+        return (Some("tandem".into()), Value::Null);
+    }
+    if let Some(family) = g["front_cargo"]["family"].as_str() {
+        return (Some(family.to_string()), g["front_cargo"]["inputs"].clone());
+    }
+    if g["longtail"].is_object() {
+        return (Some("longtail".into()), g["longtail"].clone());
+    }
+    (None, Value::Null)
+}
+
+fn special(c: &Ctx) -> Form {
+    let mut f = Form::default();
+    let (current, config) = current_special(c);
+    let chosen = c.sel("family", current.as_deref().unwrap_or("tandem"));
+    let options =
+        families().iter().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))).collect();
+    f.push(c.choice("family", "special.catalog.title", options, &chosen).behaviour(Behaviour::Selector).hint(c.t("frame.typeHelp")));
+    let Some(fam) = family_def(&chosen) else { return f };
+    if let Some(desc) = fam["description_key"].as_str() {
+        f.notes.push(c.t(desc));
+    }
+    if fam["apply"] != true {
+        // Study-only families open their own study.
+        match chosen.as_str() {
+            "beam" => f.push(Field::new("study:beam", c.t("beam.open"), Kind::Button, "")),
+            "power_unit" => f.push(Field::new("study:power_unit", c.t("special.power.open"), Kind::Button, "")),
+            _ => {}
+        }
+        return f;
+    }
+    let same = current.as_deref() == Some(chosen.as_str());
+    let variants: Vec<(String, String)> = fam["variants"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|id| {
+            let label =
+                catalog()["variants"].as_array().into_iter().flatten().find(|v| v["id"] == id).and_then(|v| v["label_key"].as_str());
+            (id.to_string(), c.t(label.unwrap_or("special.catalog.studyOnly")))
+        })
+        .collect();
+    let frame = engine::frame(&c.app.doc().document);
+    let variant = frame["special_frame"]["variant"].as_str().filter(|_| same).or(fam["default_variant"].as_str()).unwrap_or("diamond");
+    f.push(c.choice("variant", "topology.preset.group", variants, variant).hint(c.t("special.catalog.variantHelp")));
+    if let Some(fields) = fam["launch_fields"].as_array().filter(|a| !a.is_empty()) {
+        for field in fields {
+            let key = field["key"].as_str().unwrap_or("");
+            let v = config[key].as_f64().filter(|_| same).or(field["default"].as_f64());
+            f.push(number_field(c, &format!("cfg.{key}"), &c.t(field["label_key"].as_str().unwrap_or("")), field_unit(key), v));
+        }
+    }
+    if let Some(presets) = fam["cargo_presets"].as_array().filter(|a| !a.is_empty()) {
+        let options: Vec<(String, String)> = presets
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i.to_string(), c.t(p["label_key"].as_str().unwrap_or("cargo.preset.standard"))))
+            .collect();
+        let chosen_preset = c.sel("cargo", "0");
+        let from_doc = same && !c.sel.contains_key("cargo");
+        f.push(c.choice("cargo", "cargo.preset", options, &chosen_preset).behaviour(Behaviour::Selector));
+        let inputs = &presets[chosen_preset.parse::<usize>().unwrap_or(0).min(presets.len() - 1)]["inputs"];
+        for (key, _) in cargo_bounds(&chosen) {
+            let v = config[key].as_f64().filter(|_| from_doc).or(inputs[key].as_f64());
+            f.push(number_field(c, &format!("cfg.{key}"), &c.t(&format!("cargo.field.{key}")), field_unit(key), v));
+        }
+    }
+    let label = if fam["launch_fields"].as_array().is_some_and(|a| !a.is_empty()) || fam["cargo_presets"].is_array() {
+        "special.catalog.applyConfiguration"
+    } else {
+        "special.catalog.apply"
+    };
+    f.push(Field::new("apply_special", c.t(label), Kind::Button, ""));
+    f.notes.push(c.t("special.catalog.replace"));
+    if current.is_some() {
+        f.notes.push(c.t("special.catalog.active"));
+    }
+    f
+}
+
+/// Typed values of a panel: the form with its draft texts.
+struct Typed<'a> {
+    form: &'a Form,
+    texts: BTreeMap<String, String>,
+    app: &'a BikeCraftApp,
+}
+
+impl Typed<'_> {
+    fn text(&self, key: &str) -> Option<String> {
+        self.texts.get(key).cloned()
+    }
+    /// A number in model units: the field's exact value when untouched, else the
+    /// parsed text, inside Studio's closed input range.
+    fn num(&self, key: &str, exact: Option<f64>, range: (f64, f64)) -> Result<f64, String> {
+        let lang = self.app.lang();
+        let units = self.app.settings.units;
+        let f = self.form.field(key).ok_or_else(|| key.to_string())?;
+        let unit = f.unit().unwrap_or(Unit::Plain);
+        let text = self.text(key).unwrap_or_default();
+        let v = match exact {
+            Some(v) if text == f.value.trim() => v,
+            _ => crate::forms::parse(units, unit, &text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", &text)]))?,
+        };
+        if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
+            let u = unit_text(units, unit);
+            let (a, b) = (format!("{}{u}", format(units, unit, range.0)), format!("{}{u}", format(units, unit, range.1)));
+            return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
+        }
+        Ok(v)
+    }
+}
+
+/// The payload Studio's `changeFrameType` sends for the chosen family:
+/// `{document, family, variant, configuration, change_type: true}`.
+fn special_payload(app: &BikeCraftApp, sel: &BTreeMap<String, String>, typed: &Typed) -> Result<Value, String> {
+    let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
+    let (current, config) = current_special(&c);
+    let family = typed.text("family").unwrap_or_else(|| c.sel("family", current.as_deref().unwrap_or("tandem")));
+    let fam = family_def(&family).ok_or("family")?;
+    if fam["apply"] != true {
+        return Err(c.t(fam["description_key"].as_str().unwrap_or("special.catalog.studyOnly")));
+    }
+    let same = current.as_deref() == Some(family.as_str());
+    let variant = typed.text("variant").unwrap_or_else(|| fam["default_variant"].as_str().unwrap_or("diamond").to_string());
+    let mut configuration = Map::new();
+    for field in fam["launch_fields"].as_array().into_iter().flatten() {
+        let key = field["key"].as_str().unwrap_or("");
+        let range = (field["min"].as_f64().unwrap_or(f64::MIN), field["max"].as_f64().unwrap_or(f64::MAX));
+        let exact = config[key].as_f64().filter(|_| same).or(field["default"].as_f64());
+        configuration.insert(key.to_string(), json!(typed.num(&format!("cfg.{key}"), exact, range)?));
+    }
+    if let Some(presets) = fam["cargo_presets"].as_array().filter(|a| !a.is_empty()) {
+        let chosen = sel.get("cargo").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0).min(presets.len() - 1);
+        let from_doc = same && !sel.contains_key("cargo");
+        for (key, range) in cargo_bounds(&family) {
+            let exact = config[key].as_f64().filter(|_| from_doc).or(presets[chosen]["inputs"][key].as_f64());
+            configuration.insert(key.to_string(), json!(typed.num(&format!("cfg.{key}"), exact, range)?));
+        }
+    }
+    let mut payload = json!({"document": app.doc().document, "family": family, "variant": variant, "change_type": true});
+    if !configuration.is_empty() {
+        payload["configuration"] = Value::Object(configuration);
+    }
+    Ok(payload)
+}
+
+/// The core's refusals of a special frame, in Studio's words.
+fn special_error(lang: Lang, message: String) -> String {
+    match message.as_str() {
+        "Unlock the frame and its dimensions before applying a special frame" => lang.t("special.catalog.locked").into(),
+        "Special frame replacement requires a frame document, not an assembly" => lang.t("special.catalog.assembly").into(),
+        // Studio's longtail wording (`longtail.js`); the cargo dialog shows other core messages as they are.
+        m if m.contains("behind the rear axle") => lang.t("longtail.error.deckBehind").into(),
+        _ => message,
+    }
+}
+
+fn run_special(app: &BikeCraftApp, sel: &BTreeMap<String, String>, typed: &Typed) -> Outcome {
+    let payload = special_payload(app, sel, typed)?;
+    app.engine.operation("project.special_frame.apply", payload).map(Some).map_err(|e| special_error(app.lang(), e))
+}
+
+fn apply_special(d: &Draft) -> Outcome {
+    let texts = d.form.fields.iter().zip(d.draft).map(|(f, t)| (f.key.clone(), t.trim().to_string())).collect();
+    run_special(d.app, d.sel, &Typed { form: d.form, texts, app: d.app })
+}
+
+fn special_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if let Some(study) = key.strip_prefix("study:") {
+        if let Some(cmd) = crate::commands::find(study) {
+            app.open_command(cmd.id);
+        }
+        return Ok(None);
+    }
+    if key != "apply_special" {
+        return Ok(None);
+    }
+    let Some(form) = app.form() else { return Ok(None) };
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let texts = super::tubi::typed(app);
+    run_special(app, &sel, &Typed { form: &form, texts, app })
 }

@@ -1,0 +1,585 @@
+//! U3 P1 on the real app frame, headless: the station-by-station profile editor,
+//! Materiale, Telai speciali, Studio's step-through layout and Instradamento
+//! cavi. Each edit is checked against the document the core returns for the
+//! payload Studio sends, as one undo step that undoes byte for byte; core
+//! refusals show in the panel and leave the document as it was.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::engine::{self, Engine};
+use bikecraft_egui::forms::{self, Kind};
+use bikecraft_egui::settings::Settings;
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+type State = Option<BikeCraftApp>;
+
+fn harness() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    h
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().expect("app")
+}
+
+fn with_sample() -> Harness<'static, State> {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h
+}
+
+fn set(a: &mut BikeCraftApp, key: &str, text: &str) {
+    let form = a.form().expect("form panel");
+    let i = form.fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("no field {key}"));
+    a.panel_mut().unwrap().draft[i] = text.to_owned();
+}
+
+fn shown(a: &BikeCraftApp, key: &str) -> String {
+    a.form().unwrap().field(key).unwrap_or_else(|| panic!("no field {key}")).value.clone()
+}
+
+fn steps(a: &BikeCraftApp) -> usize {
+    a.doc().history.steps().len()
+}
+
+fn doc(a: &BikeCraftApp) -> Value {
+    a.doc().document.clone()
+}
+
+fn geo(a: &BikeCraftApp) -> Value {
+    engine::geometry(&a.doc().document).clone()
+}
+
+fn bytes(v: &Value) -> String {
+    serde_json::to_string(v).unwrap()
+}
+
+/// Apply the panel: exactly one new undo step, which undoes byte for byte and redoes.
+#[track_caller]
+fn apply_one(a: &mut BikeCraftApp) {
+    let before = doc(a);
+    let n = steps(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), n + 1, "one undo step");
+    check_undo(a, &before);
+}
+
+/// The last step undoes to `before` byte for byte and redoes to the edit.
+fn check_undo(a: &mut BikeCraftApp, before: &Value) {
+    let after = doc(a);
+    let last = a.doc().history.current();
+    a.go_to(last - 1);
+    assert_eq!(bytes(&doc(a)), bytes(before), "undo restores the document");
+    a.go_to(last);
+    assert_eq!(bytes(&doc(a)), bytes(&after), "redo brings the edit back");
+}
+
+/// A button: one undo step that undoes and redoes.
+#[track_caller]
+fn press_one(a: &mut BikeCraftApp, key: &str) {
+    let before = doc(a);
+    let n = steps(a);
+    a.form_action(key);
+    assert_eq!(steps(a), n + 1, "{key}: one undo step ({:?})", a.panel().and_then(|p| p.error.clone()));
+    check_undo(a, &before);
+}
+
+/// The document the core returns for Studio's `project.geometry` edit of the tube overrides.
+fn studio_overrides(a: &BikeCraftApp, before: &Value, overrides: Value) -> Value {
+    let scene = a.engine.side(before, "it").unwrap().scene;
+    a.engine.set_fields(before, &scene, &[("tube_overrides", overrides)], false).unwrap()
+}
+
+fn override_of(a: &BikeCraftApp, member: &str) -> Value {
+    a.doc().drawing.scene["effective_geometry"]["tube_overrides"][member].clone()
+}
+
+#[test]
+fn station_editor_round_trips_studio_tube_draft() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    assert!(override_of(a, "down_tube").is_null(), "the sample's down tube follows the catalogue");
+    // Studio's default draft: three node stations (start, middle, end), one section.
+    assert!(a.form().unwrap().field("s2.width_mm").is_some());
+    assert!(!a.panel_pending());
+
+    // Edit the middle node only: the start and end keep Studio's default section.
+    let before = doc(a);
+    let start = shown(a, "s0.width_mm");
+    set(a, "uniform", "false");
+    set(a, "s1.width_mm", "44");
+    set(a, "s1.wall_mm", "1.2");
+    apply_one(a);
+    let o = override_of(a, "down_tube");
+    let st = o["centreline_stations"].as_array().unwrap();
+    assert_eq!(st.len(), 3);
+    assert_eq!(st[1]["width_mm"], 44.0);
+    assert_eq!(st[1]["wall_mm"], 1.2);
+    assert_eq!(st[1]["at"], 0.5);
+    assert_eq!(format!("{:.1}", st[0]["width_mm"].as_f64().unwrap()), start);
+    assert_eq!(
+        st[0],
+        st[2]
+            .as_object()
+            .map(|m| {
+                let mut m = m.clone();
+                m.insert("at".into(), json!(0.0));
+                Value::Object(m)
+            })
+            .unwrap()
+    );
+
+    // Parity: the same document as the core returns for Studio's `tubeDraft()`.
+    let s0 = st[0].clone();
+    let mut mid = s0.clone();
+    mid["at"] = json!(0.5);
+    mid["width_mm"] = json!(44.0);
+    mid["height_mm"] = json!(44.0);
+    mid["wall_mm"] = json!(1.2);
+    let mut end = s0.clone();
+    end["at"] = json!(1.0);
+    let draft = json!({"roll_deg": 0.0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [s0, mid, end]});
+    let expected = studio_overrides(a, &before, json!({"down_tube": draft}));
+    assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as Studio's payload");
+
+    // Editing one station of an existing profile changes only that station.
+    let before = override_of(a, "down_tube");
+    set(a, "s2.wall_mm", "1.1");
+    apply_one(a);
+    let after = override_of(a, "down_tube");
+    let (b, n) = (before["centreline_stations"].as_array().unwrap(), after["centreline_stations"].as_array().unwrap());
+    assert_eq!(b.len(), n.len());
+    assert_eq!(b[0], n[0]);
+    assert_eq!(b[1], n[1]);
+    assert_eq!(n[2]["wall_mm"], 1.1);
+    for k in ["kind", "width_mm", "height_mm", "corner_radius_mm", "at"] {
+        assert_eq!(b[2][k], n[2][k], "{k}");
+    }
+    for k in ["roll_deg", "source", "bends"] {
+        assert_eq!(before[k], after[k], "{k}");
+    }
+}
+
+#[test]
+fn adding_and_removing_stations_keeps_the_tube_ends() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "top_tube".into());
+    set(a, "uniform", "false");
+    set(a, "s2.width_mm", "30");
+    apply_one(a);
+    let ends = |o: &Value| {
+        let st = o["centreline_stations"].as_array().unwrap().clone();
+        (st.first().unwrap().clone(), st.last().unwrap().clone())
+    };
+    let (first, last) = ends(&override_of(a, "top_tube"));
+
+    // Add a station: a new row at the middle of the widest gap, applied with the rest.
+    set(a, "s0.wall_mm", "1.0");
+    a.form_action("add_station");
+    let form = a.form().unwrap();
+    assert!(form.field("n0.pos").is_some(), "a new row");
+    assert!(a.panel_pending(), "the new row is pending");
+    // What was typed before the add is kept.
+    let i = form.fields.iter().position(|f| f.key == "s0.wall_mm").unwrap();
+    assert_eq!(a.panel().unwrap().draft[i], "1.0");
+    let pos = a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "n0.pos").unwrap()].clone();
+    assert_eq!(pos, "25.0", "Studio's widest-interval midpoint");
+    set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
+    apply_one(a);
+    let o = override_of(a, "top_tube");
+    assert_eq!(o["centreline_stations"].as_array().unwrap().len(), 4);
+    assert_eq!(ends(&o), (first.clone(), last.clone()), "the ends are kept");
+    assert_eq!(o["centreline_stations"][1]["at"], 0.25);
+    assert!(a.form().unwrap().field("n0.pos").is_none(), "added rows go once applied");
+
+    // Remove it again: the ends are still the same.
+    set(a, "s1.remove", "true");
+    apply_one(a);
+    let o = override_of(a, "top_tube");
+    assert_eq!(o["centreline_stations"].as_array().unwrap().len(), 3);
+    assert_eq!(ends(&o), (first.clone(), last.clone()));
+
+    // A bend in the draft, then the stock reference (Studio keeps the start and end sections).
+    a.form_action("add_bend");
+    assert!(a.form().unwrap().field("nb0.fraction").is_some());
+    apply_one(a);
+    assert_eq!(override_of(a, "top_tube")["bends"].as_array().unwrap().len(), 1);
+    set(a, "reference", "stock");
+    apply_one(a);
+    let o = override_of(a, "top_tube");
+    let st = o["stations"].as_array().unwrap();
+    assert_eq!(st.len(), 2);
+    assert_eq!(st[0]["s_mm"], 0.0);
+    assert_eq!(st[1]["s_mm"], 1000.0);
+    for k in ["kind", "width_mm", "wall_mm"] {
+        assert_eq!(st[0][k], first[k], "start {k}");
+        assert_eq!(st[1][k], last[k], "end {k}");
+    }
+    // The reset goes back to the catalogue tube in one step.
+    press_one(a, "reset");
+    assert!(override_of(a, "top_tube").is_null());
+}
+
+#[test]
+fn station_editor_refusals_leave_the_document() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "seat_tube".into());
+    let before = doc(a);
+    let n = steps(a);
+    // A wall that closes the bore: the core refuses, in Studio's words.
+    set(a, "s0.wall_mm", "20");
+    assert!(!a.apply_panel());
+    let err = a.panel().unwrap().error.clone().unwrap();
+    assert!(!err.is_empty() && !err.contains("Invalid tube section"), "{err}");
+    assert_eq!(steps(a), n);
+    assert_eq!(bytes(&doc(a)), bytes(&before));
+    // Studio's input ranges are checked before solving.
+    set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
+    set(a, "s0.width_mm", "250");
+    assert!(!a.apply_panel());
+    assert!(a.panel().unwrap().error.clone().unwrap().contains("200"));
+    assert_eq!(steps(a), n);
+}
+
+#[test]
+fn material_changes_update_the_mass_reading() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("material");
+    let before = doc(a);
+    set(a, "mat.down_tube", "steel");
+    apply_one(a);
+    let tube = &a.doc().drawing.scene["tubing"]["down_tube"];
+    assert_eq!(tube["material"], "steel");
+    let steel = tube["estimated_mass_g"].as_f64().expect("a mass");
+    // Parity: Studio's tube editor sends its default draft with the material.
+    let mut draft = {
+        let scene = a.engine.side(&before, "it").unwrap().scene;
+        let code = scene["effective_geometry"]["down_tube"]["code"].as_str().unwrap().to_string();
+        let t = a.engine.resources().tubes.iter().find(|t| t.code == code).unwrap();
+        let s = |at: f64| json!({"kind": "round", "width_mm": t.od, "height_mm": t.od, "wall_mm": t.thickness[1], "corner_radius_mm": 0.0, "at": at});
+        json!({"roll_deg": 0.0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [s(0.0), s(0.5), s(1.0)]})
+    };
+    draft["material"] = json!("steel");
+    assert_eq!(bytes(&doc(a)), bytes(&studio_overrides(a, &before, json!({"down_tube": draft}))));
+    // The panel's table shows the mass.
+    let form = a.form().unwrap();
+    let Kind::Table { rows, .. } = &form.field("masses").unwrap().kind else { panic!() };
+    assert!(rows.iter().any(|r| r[3] == format!("{steel:.0} g")), "{rows:?}");
+    // Aluminium is lighter by the density ratio.
+    set(a, "mat.down_tube", "aluminium");
+    apply_one(a);
+    let alu = a.doc().drawing.scene["tubing"]["down_tube"]["estimated_mass_g"].as_f64().unwrap();
+    assert!((alu / steel - 2.70 / 7.85).abs() < 1e-6, "{alu} / {steel}");
+    // Back to "not specified": the material leaves the override.
+    set(a, "mat.down_tube", "");
+    apply_one(a);
+    assert!(override_of(a, "down_tube")["material"].is_null());
+    assert!(a.doc().drawing.scene["tubing"]["down_tube"]["estimated_mass_g"].is_null());
+}
+
+#[test]
+fn each_special_frame_preset_applies_and_the_drawing_solves() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let catalog = bikecraft_core::special_frames::catalog();
+    let mut applied = 0;
+    for fam in catalog["families"].as_array().unwrap() {
+        let id = fam["id"].as_str().unwrap();
+        a.open_sample();
+        a.open_command("special");
+        a.form_select("family", id.into());
+        let form = a.form().unwrap();
+        if fam["apply"] != true {
+            assert!(form.field("apply_special").is_none(), "{id} is study-only");
+            continue;
+        }
+        for variant in fam["variants"].as_array().unwrap() {
+            let variant = variant.as_str().unwrap();
+            a.open_sample();
+            a.open_command("special");
+            a.form_select("family", id.into());
+            set(a, "variant", variant);
+            let before = doc(a);
+            // Studio's payload: the family, the variant, its default configuration, change_type.
+            let mut configuration = serde_json::Map::new();
+            for f in fam["launch_fields"].as_array().into_iter().flatten() {
+                configuration.insert(f["key"].as_str().unwrap().into(), f["default"].clone());
+            }
+            if let Some(p) = fam["cargo_presets"].as_array().and_then(|p| p.first()) {
+                configuration = p["inputs"].as_object().unwrap().clone();
+            }
+            let mut payload = json!({"document": before, "family": id, "variant": variant, "change_type": true});
+            if !configuration.is_empty() {
+                payload["configuration"] = Value::Object(configuration);
+            }
+            let expected = a.engine.operation("project.special_frame.apply", payload);
+            press_one(a, "apply_special");
+            let expected = expected.unwrap_or_else(|e| panic!("{id}/{variant}: {e}"));
+            assert_eq!(bytes(&doc(a)), bytes(&expected), "{id}/{variant}: Studio's result");
+            // The drawing solves and the core resolves the special frame.
+            let drawing = a.engine.side(&doc(a), "it").unwrap_or_else(|e| panic!("{id}/{variant}: {e}"));
+            assert!(!drawing.parts.is_empty());
+            let r = bikecraft_core::execute(
+                &json!({"contract_version": 1, "operation": "project.special_frame.resolve", "payload": {"document": doc(a)}}),
+                a.engine.resources(),
+            );
+            assert_eq!(r["ok"], true, "{id}/{variant}: {}", r["errors"]);
+            assert_eq!(r["result"]["family"], id);
+            applied += 1;
+        }
+    }
+    assert!(applied >= 16, "{applied} presets");
+}
+
+#[test]
+fn special_frame_refusals_show_in_the_panel() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("special");
+    a.form_select("family", "tandem".into());
+    let before = doc(a);
+    let n = steps(a);
+    // Outside Studio's input range: refused before the core.
+    set(a, "cfg.boom_x_mm", "2000");
+    a.form_action("apply_special");
+    assert!(a.panel().unwrap().error.clone().unwrap().contains("1050"));
+    assert_eq!(steps(a), n);
+    assert_eq!(bytes(&doc(a)), bytes(&before));
+    // Inside the input ranges but refused by the core: a longtail deck that ends before the axle.
+    a.form_select("family", "longtail".into());
+    set(a, "cfg.deck_length_mm", "200");
+    set(a, "cfg.deck_top_from_axle_mm", "50");
+    set(a, "cfg.deck_front_from_axle_mm", "900");
+    set(a, "cfg.deck_width_mm", "80");
+    a.form_action("apply_special");
+    let err = a.panel().unwrap().error.clone().unwrap();
+    assert_eq!(err, a.lang().t("longtail.error.deckBehind"));
+    assert_eq!(steps(a), n);
+    assert_eq!(bytes(&doc(a)), bytes(&before));
+}
+
+#[test]
+fn step_through_layout_applies_as_studio() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("topology");
+    set(a, "preset", "step-through");
+    apply_one(a);
+    assert!(a.form().unwrap().field("st.head").is_some(), "Studio's step-through form");
+    let before = doc(a);
+    set(a, "st.bridge", "true");
+    set(a, "st.diameter", "19");
+    apply_one(a);
+    let topo = &geo(a)["topology"];
+    let bridge = topo["extra_tubes"].as_array().unwrap().iter().find(|t| t["id"] == "step-through-bridge").unwrap().clone();
+    assert_eq!(bridge["diameter_mm"], 19.0);
+    assert_eq!(bridge["start"]["tube"], "top_tube");
+    assert_eq!(bridge["end"]["fraction"], 0.55);
+    // Parity with Studio's submit.
+    let t = &engine::geometry(&before)["topology"];
+    let mut next = t.clone();
+    let mut extra: Vec<Value> = t["extra_tubes"].as_array().cloned().unwrap_or_default();
+    extra.push(json!({"id": "step-through-bridge", "start": {"tube": "top_tube", "fraction": 0.5}, "end": {"tube": "down_tube", "fraction": 0.55}, "diameter_mm": 19.0, "wall_mm": 1.0}));
+    next["omit_top_tube"] = json!(t["omit_top_tube"] == true);
+    next["extra_tubes"] = json!(extra);
+    next["step_through"] = json!({"spacing_diameters": t["step_through"]["spacing_diameters"].as_f64().unwrap_or(1.5), "head_offset_mm": t["step_through"]["head_offset_mm"].as_f64().unwrap_or(0.0), "seat_offset_mm": t["step_through"]["seat_offset_mm"].as_f64().unwrap_or(0.0)});
+    let scene = a.engine.side(&before, "it").unwrap().scene;
+    let expected = a.engine.set_fields(&before, &scene, &[("topology", next)], false).unwrap();
+    assert_eq!(bytes(&doc(a)), bytes(&expected));
+    // Studio's wall check.
+    set(a, "st.diameter", "8");
+    set(a, "st.wall", "4.5");
+    let n = steps(a);
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().unwrap().error.clone().unwrap(), a.lang().t("topology.invalidWall"));
+    assert_eq!(steps(a), n);
+}
+
+#[test]
+fn cable_routing_applies() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("routing");
+    // Add a guide (Studio's defaults) and a line, each one step.
+    press_one(a, "add_guide");
+    let guides = doc(a)["cables"]["guides"].clone();
+    assert_eq!(guides[0]["id"], "guida-1");
+    assert_eq!(guides[0]["tube"], "down_tube");
+    assert_eq!(shown(a, "item"), "g:guida-1");
+    // Edit it: Studio's `assembly.cables` with the guide list.
+    let before = doc(a);
+    set(a, "g.distance_mm", "180");
+    set(a, "g.channels", "2");
+    apply_one(a);
+    let mut g = guides[0].clone();
+    g["distance_mm"] = json!(180.0);
+    g["channels"] = json!(2);
+    let expected = a.engine.operation("assembly.cables", json!({"document": before, "changes": {"guides": [g]}})).unwrap();
+    assert_eq!(bytes(&doc(a)), bytes(&expected));
+
+    press_one(a, "add_route");
+    assert_eq!(shown(a, "item"), "r:percorso-1");
+    // Route through the guide's second channel, external.
+    a.form_action("add_point");
+    assert!(a.form().unwrap().field("nw0.type").is_some());
+    set(a, "nw0.x", "300");
+    set(a, "nw0.z", "40");
+    set(a, "w1.type", "guide");
+    set(a, "w1.guide", "guida-1");
+    set(a, "w1.channel", "2");
+    set(a, "r.routing", "external");
+    apply_one(a);
+    let route = doc(a)["cables"]["routes"][0].clone();
+    assert_eq!(route["routing"], "external");
+    assert_eq!(route["waypoints"][1], json!({"guide": "guida-1", "channel": 2}));
+    assert_eq!(route["waypoints"][2], json!([300.0, 0.0, 40.0]));
+    // The line's report comes back in the table.
+    let form = a.form().unwrap();
+    let Kind::Table { rows, .. } = &form.field("lines").unwrap().kind else { panic!() };
+    assert_eq!(rows.len(), 2);
+
+    // A guide in use cannot go; a refused edit leaves the document.
+    a.form_select("item", "g:guida-1".into());
+    let before = doc(a);
+    let n = steps(a);
+    a.form_action("remove_item");
+    assert_eq!(a.panel().unwrap().error.clone().unwrap(), a.lang().t("cables.error.inUse"));
+    set(a, "g.kind", "port");
+    set(a, "g.length_mm", "4");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().unwrap().error.clone().unwrap(), a.lang().t("cables.error.portLength"));
+    assert_eq!(steps(a), n);
+    assert_eq!(bytes(&doc(a)), bytes(&before));
+
+    // The steering sweep: free points turn with the bars; no undo step.
+    a.form_select("view", "steering".into());
+    set(a, "mv:percorso-1:3", "true");
+    a.form_action("run_steering");
+    let form = a.form().unwrap();
+    assert!(form.field("steer.results").is_some(), "{:?} {:?}", a.panel().unwrap().error, form.notes);
+    assert_eq!(steps(a), n);
+    assert!(!a.panel_pending(), "the run's settings are the shown ones");
+
+    // Remove the line, then the guide.
+    a.form_select("view", "lines".into());
+    a.form_select("item", "r:percorso-1".into());
+    press_one(a, "remove_item");
+    a.form_select("item", "g:guida-1".into());
+    press_one(a, "remove_item");
+    assert!(doc(a)["cables"]["guides"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn boss_access_runs_on_a_mount() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    // A bottle mount with bosses (Studio's accessories panel).
+    let d = doc(a);
+    // Without a mount the view says why.
+    a.open_command("routing");
+    a.form_select("view", "boss".into());
+    assert!(a.form().unwrap().notes.contains(&a.lang().t("bossAccess.unavailable").to_string()));
+    a.close_panel();
+    // Studio's `assembly.accessories` payload (`{mounts}`), core defaults for the rest.
+    let next = a.engine.operation("assembly.accessories", json!({"document": d, "mounts": [{"id": "bottle-1", "tube": "down_tube"}]})).unwrap();
+    a.commit(next, "test", "");
+    a.open_command("routing");
+    a.form_select("view", "boss".into());
+    let n = steps(a);
+    a.form_action("run_boss");
+    let form = a.form().unwrap();
+    assert!(form.field("boss.results").is_some(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(steps(a), n, "a study makes no undo step");
+}
+
+/// With `BIKECRAFT_SHOTS=<dir>`: every P1 panel in light and dark at 1440 × 900
+/// (needs a GPU adapter).
+#[test]
+fn p1_screenshots() {
+    use bikecraft_egui::settings::ThemeMode;
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for dark in [false, true] {
+        let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+        let name = if dark { "dark" } else { "light" };
+        let settings = Settings { theme, ..Settings::default() };
+        let mut h =
+            Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, app: &mut State| {
+                    let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { ..settings.clone() }, false));
+                    app.ui(ui);
+                },
+                None,
+            );
+        h.step();
+        app(&mut h).open_sample();
+        app(&mut h).doc_mut().views = [None; 2];
+        // A cable line and a steel down tube, so the panels show results.
+        {
+            let a = app(&mut h);
+            a.open_command("routing");
+            a.form_action("add_guide");
+            a.form_action("add_route");
+            a.open_command("material");
+            set(a, "mat.down_tube", "steel");
+            a.apply_panel();
+        }
+        let mut shots = Vec::new();
+        for (cmd, file, sel) in [
+            ("profile", "tubi-profilo-stazioni", Some(("member", "down_tube"))),
+            ("material", "tubi-materiale", None),
+            ("routing", "tubi-cavi", None),
+            ("routing", "tubi-cavi-sterzata", Some(("view", "steering"))),
+            ("routing", "tubi-cavi-boss", Some(("view", "boss"))),
+            ("special", "telaio-speciali-tandem", Some(("family", "tandem"))),
+            ("special", "telaio-speciali-longjohn", Some(("family", "long_john"))),
+            ("topology", "telaio-topologie", None),
+        ] {
+            let a = app(&mut h);
+            a.close_panel();
+            a.open_command(cmd);
+            if let Some((k, v)) = sel {
+                a.form_select(k, v.into());
+            }
+            if cmd == "profile" {
+                a.form_action("add_station");
+            }
+            settle(&mut h);
+            settle(&mut h);
+            shots.push((format!("{dir}/p1-{file}-{name}.png"), h.render().expect("render")));
+        }
+        for (path, img) in shots {
+            img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        }
+    }
+}
+
+#[test]
+fn p1_panels_are_registered() {
+    for cmd in ["special", "material", "routing", "profile"] {
+        assert!(forms::has_form(cmd), "{cmd}");
+    }
+    let _ = Engine::sample_document();
+}

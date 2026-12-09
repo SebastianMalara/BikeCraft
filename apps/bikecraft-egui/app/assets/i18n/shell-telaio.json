@@ -1,1 +1,34 @@
-{}
+{
+ "tube_station": {
+  "it": "Stazione",
+  "en": "Station",
+  "de": "Station",
+  "es": "Estación",
+  "fr": "Station",
+  "pt": "Estação"
+ },
+ "tube_mass": {
+  "it": "Massa stimata",
+  "en": "Estimated mass",
+  "de": "Geschätzte Masse",
+  "es": "Masa estimada",
+  "fr": "Masse estimée",
+  "pt": "Massa estimada"
+ },
+ "tube_mass_total": {
+  "it": "Totale dei tubi con materiale",
+  "en": "Total of tubes with a material",
+  "de": "Summe der Rohre mit Werkstoff",
+  "es": "Total de los tubos con material",
+  "fr": "Total des tubes avec matériau",
+  "pt": "Total dos tubos com material"
+ },
+ "boss_clearance": {
+  "it": "Luce",
+  "en": "Clearance",
+  "de": "Abstand",
+  "es": "Holgura",
+  "fr": "Jeu",
+  "pt": "Folga"
+ }
+}
