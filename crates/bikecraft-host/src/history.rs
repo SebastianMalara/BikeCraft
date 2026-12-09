@@ -124,6 +124,12 @@ impl History {
         self.saved = Some(self.steps[self.current].revision.clone());
     }
 
+    /// A save of the document with `revision` finished (it may have started before
+    /// later edits, which then stay unsaved).
+    pub fn set_saved(&mut self, revision: String) {
+        self.saved = Some(revision);
+    }
+
     /// The current document differs from the one on disk.
     pub fn dirty(&self) -> bool {
         self.saved.as_deref() != Some(self.revision())

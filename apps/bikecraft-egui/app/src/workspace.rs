@@ -435,8 +435,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             let end = app.doc().drawing.dimension.as_ref().map_or(drag.start_value, |d| d.value);
             if (end - drag.start_value).abs() > 1e-6 {
                 let doc = app.doc().document.clone();
-                let label = format!("{} {}", lang.t("dim_change"), app.settings.units.format(end));
-                app.commit(doc, label, "move-horizontal");
+                let detail = app.settings.units.format(end);
+                app.commit(doc, "dimension", &detail);
             }
         }
     }
@@ -861,7 +861,15 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
     let lang = app.lang();
     let units = app.settings.units;
     let doc = app.doc();
-    let chips: Vec<Chip> = doc.history.iter().map(|h| Chip { label: h.label.clone(), icon: h.icon }).collect();
+    let chips: Vec<Chip> = doc
+        .history
+        .steps()
+        .iter()
+        .map(|h| {
+            let (label, icon) = crate::app::step_label(lang, h);
+            Chip { label, icon }
+        })
+        .collect();
     let m = |k: &str| doc.drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
     let mut measures = Vec::new();
     for (k, label) in [("wheelbase_mm", "wheelbase_short"), ("trail_mm", "trail"), ("bb_height_mm", "bb_height_short")] {
@@ -869,7 +877,7 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
             measures.push((lang.t(label).to_string(), format!("{} {}", units.format(v), units.suffix())));
         }
     }
-    let (current, warnings) = (doc.current, doc.drawing.warnings.len());
+    let (current, warnings) = (doc.history.current(), doc.drawing.warnings.len());
     let bar_rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - history_bar::HEIGHT), rect.max);
     let bar = history_bar::Bar {
         history_label: lang.t("history"),

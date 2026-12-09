@@ -291,3 +291,25 @@ fn every_example_project_round_trips() {
         report.join("\n")
     );
 }
+
+/// Files saved by today's web Studio (Online build, Chromium: New road, New gravel,
+/// and `examples/albarda-m.json` opened and saved) open here and save back
+/// byte-identical.
+#[test]
+fn files_saved_by_studio_open_and_save_identically() {
+    let resources = resources();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/studio-saved");
+    for name in [
+        "studio-road.json",
+        "studio-gravel.json",
+        "studio-albarda-m.json",
+    ] {
+        let bytes = std::fs::read(dir.join(name)).unwrap();
+        let doc = project::open(&bytes, &resources).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            String::from_utf8(project::save(&doc)).unwrap(),
+            String::from_utf8(bytes).unwrap(),
+            "{name}"
+        );
+    }
+}

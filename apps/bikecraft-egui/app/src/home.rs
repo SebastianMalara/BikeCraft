@@ -111,7 +111,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                             app.link_dialog = Some(String::new());
                         }
                         if ui.button(lang.t("import_bcad")).clicked() {
-                            app.toast(lang.t("bcad_later"), false);
+                            app.send(Action::ImportBcad);
                         }
                     });
                 }
@@ -159,7 +159,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         for (i, (name, doc)) in examples.iter().enumerate() {
             let r = Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (72.0 + gap)), vec2(cw, 72.0));
             if sp::tile(ui, r, "book-open", name, lang.t("example"), false).clicked() {
-                app.load(doc.clone(), None, lang.t("opened_step"), "book-open");
+                app.load(doc.clone(), None, "example", true);
             }
         }
         y += examples.len().div_ceil(cols) as f32 * (72.0 + gap) + 24.0;

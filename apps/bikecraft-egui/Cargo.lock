@@ -450,6 +450,7 @@ name = "bikecraft-egui"
 version = "0.1.0"
 dependencies = [
  "bikecraft-core",
+ "bikecraft-host",
  "bikecraft-presentation",
  "bikecraft-ui-kit",
  "eframe",
@@ -468,6 +469,17 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "bikecraft-host"
+version = "1.5.0"
+dependencies = [
+ "bikecraft-core",
+ "bikecraft-presentation",
+ "roxmltree",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

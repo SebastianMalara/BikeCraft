@@ -121,8 +121,11 @@ fn quitting_with_unsaved_projects_asks() {
     let mut h = with_project(Vec2::new(1650.0, 962.0), Settings::default());
     {
         let a = app(&mut h);
-        let doc = a.doc().document.clone();
-        a.commit(doc, "edit".into(), "ruler");
+        // A real change: committing the same document is not an undo step.
+        let reach = a.doc().drawing.reach;
+        let doc = a.engine.set_geometry(&a.doc().document, &[("reach", reach + 5.0)]).unwrap();
+        a.commit(doc, "params", "A");
+        assert!(a.doc().dirty());
     }
     let ctx = h.ctx.clone();
     app(&mut h).run(bikecraft_egui::io::Action::Quit, &ctx);

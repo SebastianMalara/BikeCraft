@@ -1,7 +1,8 @@
 //! Engine adapter: BikeCraft core -> plain vector primitives and editable values.
 //!
 //! Taken from the Phase 0 prototype adapter (`prototypes/gpui/adapter`) and extended
-//! with geometry parameters, warnings, starters and the bikegeocalc import.
+//! with geometry parameters, warnings and starters. Files and imports live in
+//! `bikecraft-host`.
 //!
 //! The side drawing comes from `bikecraft-presentation` exactly as Studio gets
 //! it (an SVG string plus structured data). `usvg` resolves it into absolute
@@ -229,24 +230,19 @@ impl Engine {
         bikecraft_core::projects::new_in(preset, None, language, &self.resources).map_err(|e| e.message.clone())
     }
 
-    /// Import a bikegeocalc file (`kind` "file") or share link (`kind` "link").
-    pub fn import_bikegeocalc(&self, kind: &str, source: &str) -> Result<Value, String> {
-        let out = bikecraft_core::execute(
-            &json!({"contract_version": 1, "operation": "import.bikegeocalc", "payload": {"kind": kind, "source": source}}),
-            &self.resources,
-        );
-        if out["ok"] != json!(true) {
-            return Err(out["errors"][0]["message"].as_str().unwrap_or("import failed").to_string());
-        }
-        let result = &out["result"];
-        let doc = result.get("document").cloned().unwrap_or_else(|| result.clone());
-        bikecraft_presentation::preview(&doc, "side", &self.resources).map_err(|e| e.message.clone())?;
-        Ok(doc)
-    }
-
     /// Check that `document` solves (used when opening a file).
     pub fn validate(&self, document: &Value) -> Result<(), String> {
         bikecraft_presentation::preview(document, "side", &self.resources).map(|_| ()).map_err(|e| e.message.clone())
+    }
+
+    /// The core's resources (catalog), for `bikecraft-host` calls.
+    pub fn resources(&self) -> &Resources {
+        &self.resources
+    }
+
+    /// The document as Studio holds it after opening or creating a project.
+    pub fn normalize(&self, document: &Value) -> Result<Value, bikecraft_host::HostError> {
+        bikecraft_host::project::normalize(document, &self.resources)
     }
 }
 

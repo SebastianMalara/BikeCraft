@@ -435,13 +435,9 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::button(ui, lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()).clicked() {
-                    match app.engine.import_bikegeocalc("link", link.trim()) {
-                        Ok(doc) => {
-                            app.load(doc, None, lang.t("imported"), "file-input");
-                            keep = false;
-                        }
-                        Err(e) => app.toast(e, true),
-                    }
+                    let source = link.trim().to_string();
+                    app.review_bikegeocalc(bikecraft_host::bikegeocalc::Source::Link, source.clone(), &source);
+                    keep = false;
                 }
                 if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
                     keep = false;
@@ -452,6 +448,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             app.link_dialog = Some(link);
         }
     }
+    import_review(app, ui);
     if app.about_open {
         let mut close = false;
         egui::Modal::new(Id::NULL.with("about")).show(&ctx, |ui| {
@@ -470,6 +467,81 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
         if close {
             app.about_open = false;
         }
+    }
+}
+
+/// The review of an import (BikeCAD or geometry calculator), as Studio shows it before
+/// "Use imported project": the dimensions read, the notes, the preset for `.bcad`.
+fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
+    let Some(review) = app.import_review.as_ref() else { return };
+    let lang = app.lang();
+    let ctx = ui.ctx().clone();
+    let t = app.tokens;
+    let bcad_preset = match &review.source {
+        crate::app::ImportSource::Bcad { preset, .. } => Some(preset.clone()),
+        crate::app::ImportSource::Bikegeocalc => None,
+    };
+    let mut accept = false;
+    let mut close = false;
+    let mut new_preset: Option<String> = None;
+    egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
+        ui.set_width(480.0);
+        modal_title(ui, lang.t(if bcad_preset.is_some() { "import_bcad" } else { "import" }));
+        ui.label(RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim));
+        ui.add_space(8.0);
+        if let Some(preset) = &bcad_preset {
+            ui.horizontal(|ui| {
+                ui.label(lang.t("import.bcadPreset"));
+                let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
+                egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
+                    for (id, name, _) in &app.starters {
+                        if ui.selectable_label(id == preset, name).clicked() && id != preset {
+                            new_preset = Some(id.clone());
+                        }
+                    }
+                });
+            });
+            ui.label(RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(6.0);
+        }
+        match &review.result {
+            Err(e) => {
+                ui.label(RichText::new(e).color(t.error));
+            }
+            Ok(imported) => {
+                ui.label(RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY)));
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                    for (label, value) in &imported.rows {
+                        widgets::value_row(ui, label, value, 300.0);
+                    }
+                    ui.add_space(6.0);
+                    for note in &imported.notes {
+                        ui.label(RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim));
+                    }
+                });
+            }
+        }
+        ui.add_space(12.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::button(ui, lang.t("import.apply"), widgets::Kind::Primary, review.result.is_ok()).clicked() {
+                accept = true;
+            }
+            if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+                close = true;
+            }
+        });
+    });
+    if let Some(preset) = new_preset {
+        if let Some(review) = app.import_review.take() {
+            if let crate::app::ImportSource::Bcad { text, .. } = review.source {
+                app.review_bcad(review.file, text, preset);
+            }
+        }
+    } else if accept {
+        app.accept_import();
+    } else if close {
+        app.import_review = None;
     }
 }
 

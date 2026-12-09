@@ -1,0 +1,191 @@
+//! U2a on the real app frame, headless: opening, saving and reopening project files
+//! through `bikecraft-host`, undo and redo over every kind of edit with the history
+//! in the bottom bar, and the `.bcad` and geometry-calculator imports with their
+//! review.
+
+use std::path::PathBuf;
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::io::{Action, Msg, Purpose};
+use bikecraft_egui::settings::Settings;
+use egui::Vec2;
+use egui_kittest::Harness;
+
+type State = Option<BikeCraftApp>;
+
+fn harness() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    h
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().expect("app")
+}
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("bikecraft-u2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name)
+}
+
+fn open_file(h: &mut Harness<'static, State>, purpose: Purpose, path: PathBuf) {
+    let bytes = std::fs::read(&path).unwrap();
+    let label = path.file_name().unwrap().to_string_lossy().into_owned();
+    let msg = Msg::Opened { purpose, label, path: (purpose == Purpose::Project).then_some(path), bytes };
+    app(h).tx.send(msg).unwrap();
+    settle(h);
+}
+
+#[test]
+fn open_edit_undo_redo_save_and_reopen() {
+    let mut h = harness();
+    let ctx = h.ctx.clone();
+    open_file(&mut h, Purpose::Project, repo().join("examples/albarda-custom-m.json"));
+    let a = app(&mut h);
+    assert_eq!(a.docs.len(), 1);
+    assert!(!a.doc().dirty(), "an opened file is clean");
+    assert_eq!(a.doc().history.steps().len(), 1);
+    let original = a.doc().history.revision().to_string();
+
+    // Edit 1: the primary-dimensions panel (reach + 5 mm).
+    a.open_command("primary");
+    let reach = a.doc().drawing.reach;
+    a.panel_mut().unwrap().draft[0] = format!("{:.1}", reach + 5.0);
+    assert!(a.apply_panel());
+    assert!((a.doc().drawing.reach - reach - 5.0).abs() < 0.01);
+    // Edit 2: the top-tube dimension, as a drag commits it.
+    let dim = a.doc().drawing.dimension.clone().unwrap();
+    let next = a.engine.set_dimension(&a.doc().document, &dim, dim.value + 12.0).unwrap();
+    a.commit(next, "dimension", "600.0");
+    assert!(a.doc().dirty());
+    let steps: Vec<&str> = a.doc().history.steps().iter().map(|s| s.kind.as_str()).collect();
+    assert_eq!(steps, ["opened", "params", "dimension"]);
+    let edited = a.doc().history.revision().to_string();
+
+    // Undo both (⌘Z), back to the file on disk: clean again. Redo both.
+    a.run(Action::Undo, &ctx);
+    a.run(Action::Undo, &ctx);
+    assert_eq!(a.doc().history.revision(), original);
+    assert!(!a.doc().dirty());
+    assert!((a.doc().drawing.reach - reach).abs() < 0.01, "the drawing follows the undo");
+    a.run(Action::Redo, &ctx);
+    a.run(Action::Redo, &ctx);
+    assert_eq!(a.doc().history.revision(), edited);
+    // A history chip goes back several steps at once.
+    a.go_to(0);
+    assert_eq!(a.doc().history.revision(), original);
+    a.go_to(2);
+
+    // Save to a file (native "Save" once the project has a path).
+    let path = scratch("albarda-edited.json");
+    a.doc_mut().path = Some(path.clone());
+    a.save_doc(0, &ctx, false);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert!(!a.doc().dirty(), "saved");
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(bytes, bikecraft_host::project::save(a.doc().history.document()));
+
+    // Reopen it in a second tab (close the first so the path is not already open).
+    a.close_doc(0);
+    open_file(&mut h, Purpose::Project, path);
+    let a = app(&mut h);
+    assert_eq!(a.docs.len(), 1);
+    assert_eq!(a.doc().history.revision(), edited, "the saved file reopens identical");
+    assert!(!a.doc().dirty());
+}
+
+#[test]
+fn a_save_that_finishes_after_more_edits_leaves_them_unsaved() {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let a = app(&mut h);
+    let rev0 = a.doc().history.revision().to_string();
+    let reach = a.doc().drawing.reach;
+    let next = a.engine.set_geometry(&a.doc().document, &[("reach", reach + 3.0)]).unwrap();
+    a.commit(next, "params", "A");
+    let id = a.doc().id;
+    a.tx.send(Msg::Saved { doc: id, label: "x.json".into(), path: None, revision: rev0 }).unwrap();
+    settle(&mut h);
+    assert!(app(&mut h).doc().dirty());
+}
+
+#[test]
+fn bad_project_files_are_refused_with_studio_messages() {
+    let mut h = harness();
+    let path = scratch("broken.json");
+    std::fs::write(&path, b"{ not json").unwrap();
+    open_file(&mut h, Purpose::Project, path);
+    let a = app(&mut h);
+    assert!(a.docs.is_empty());
+    let it = bikecraft_egui::i18n::Lang::It;
+    assert!(a.toasts.iter().any(|t| t.text.contains(it.t("project.badJson"))), "{:?}", a.toasts);
+}
+
+#[test]
+fn bcad_import_reviews_then_opens_unsaved() {
+    let mut h = harness();
+    let fixture = repo().join("tests/fixtures/core_contract/v1/bcad_geometry.bcad");
+    open_file(&mut h, Purpose::Bcad, fixture);
+    let a = app(&mut h);
+    let review = a.import_review.as_ref().expect("review shown");
+    let imported = review.result.as_ref().expect("imported");
+    assert!(imported.rows.len() >= 8, "{:?}", imported.rows);
+    assert!(imported.notes.len() >= 3, "{:?}", imported.notes);
+    assert!(imported.name.contains("15.0"), "{}", imported.name);
+    // Another preset re-runs the import.
+    let file = review.file.clone();
+    let text = match &review.source {
+        bikecraft_egui::app::ImportSource::Bcad { text, .. } => text.clone(),
+        _ => unreachable!(),
+    };
+    a.review_bcad(file, text, "gravel".into());
+    match &a.import_review.as_ref().unwrap().source {
+        bikecraft_egui::app::ImportSource::Bcad { preset, .. } => assert_eq!(preset, "gravel"),
+        _ => unreachable!(),
+    }
+    a.accept_import();
+    assert!(a.import_review.is_none());
+    assert_eq!(a.docs.len(), 1);
+    assert!(a.doc().dirty(), "imported projects open unsaved, as in Studio");
+    assert_eq!(a.doc().history.steps()[0].kind, "imported");
+    assert!((a.doc().drawing.geometry["head_angle"].as_f64().unwrap() - 73.0).abs() < 1e-9);
+    assert_eq!(a.doc().document["origin_format"], "bikecad_bcad");
+}
+
+#[test]
+fn bcad_errors_and_bikegeocalc_links_are_reviewed() {
+    let mut h = harness();
+    let path = scratch("bad.bcad");
+    std::fs::write(&path, "<properties><entry key=\"Head angle\">NaN</entry></properties>").unwrap();
+    open_file(&mut h, Purpose::Bcad, path);
+    let a = app(&mut h);
+    let err = a.import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    assert!(err.contains("Head angle"), "{err}");
+    a.import_review = None;
+    let link = std::fs::read_to_string(repo().join("tests/fixtures/bikegeocalc/road.url")).unwrap();
+    a.review_bikegeocalc(bikecraft_host::bikegeocalc::Source::Link, "link".into(), &link);
+    let imported = a.import_review.as_ref().unwrap().result.as_ref().unwrap();
+    assert!(imported.rows.len() >= 6);
+    a.accept_import();
+    assert_eq!(a.docs.len(), 1);
+    assert!(a.doc().dirty());
+}

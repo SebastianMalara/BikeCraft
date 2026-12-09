@@ -1,7 +1,8 @@
-//! Native dialogs through `rfd` (from the Phase 0 prototype); in the browser the
-//! same calls open the file chooser (Open) and download a file (Save). Results come
-//! back as messages so the UI thread never blocks.
+//! Native dialogs through `rfd` (from the Phase 0 prototype); in the browser Open
+//! shows the file chooser and Save downloads the file, as the web Studio does
+//! ([`web`]). Results come back as messages so the UI thread never blocks.
 
+#[cfg(not(target_family = "wasm"))]
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
@@ -16,6 +17,7 @@ pub enum Action {
     Save,
     SaveAs,
     ImportBikegeocalc,
+    ImportBcad,
     /// Close the active project's tab (asks when it has unsaved changes).
     CloseTab,
     NextTab,
@@ -42,6 +44,7 @@ pub enum Action {
 pub enum Purpose {
     Project,
     Bikegeocalc,
+    Bcad,
 }
 
 pub enum Msg {
@@ -54,11 +57,12 @@ pub enum Msg {
         path: Option<PathBuf>,
         bytes: Vec<u8>,
     },
-    /// Document `doc` (its tab id) was written.
+    /// Document `doc` (its tab id) was written; `revision` is the one written.
     Saved {
         doc: u64,
         label: String,
         path: Option<PathBuf>,
+        revision: String,
     },
     /// The save dialog for `doc` was dismissed.
     SaveCancelled {
@@ -72,11 +76,6 @@ fn spawn(fut: impl Future<Output = ()> + Send + 'static) {
     std::thread::spawn(move || pollster::block_on(fut));
 }
 
-#[cfg(target_family = "wasm")]
-fn spawn(fut: impl Future<Output = ()> + 'static) {
-    wasm_bindgen_futures::spawn_local(fut);
-}
-
 /// Default folder for Open/Save: `BIKECRAFT_DIR`, else next to the current file, else home.
 #[cfg(not(target_family = "wasm"))]
 pub fn default_dir(current: Option<&PathBuf>) -> PathBuf {
@@ -87,35 +86,44 @@ pub fn default_dir(current: Option<&PathBuf>) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-fn path_of(_h: &rfd::FileHandle) -> Option<PathBuf> {
-    #[cfg(not(target_family = "wasm"))]
-    return Some(_h.path().to_path_buf());
-    #[cfg(target_family = "wasm")]
-    None
+/// File extensions a picker offers for `purpose`.
+fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
+    match purpose {
+        Purpose::Project => ("BikeCraft JSON", &["json"]),
+        Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
+        Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
+    }
 }
 
-pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current: Option<PathBuf>) {
-    let dialog = rfd::AsyncFileDialog::new().add_filter("JSON", &["json"]);
-    #[cfg(not(target_family = "wasm"))]
-    let dialog = dialog.set_directory(default_dir(_current.as_ref()));
+/// Open a file: the native dialog, or in the browser the file chooser straight away
+/// (as Studio's Open does). The bytes come back as [`Msg::Opened`].
+#[cfg(not(target_family = "wasm"))]
+pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current: Option<PathBuf>) {
+    let (name, ext) = filter(purpose);
+    let dialog = rfd::AsyncFileDialog::new().add_filter(name, ext).set_directory(default_dir(current.as_ref()));
     spawn(async move {
         if let Some(handle) = dialog.pick_file().await {
             let bytes = handle.read().await;
-            let _ = tx.send(Msg::Opened { purpose, label: handle.file_name(), path: path_of(&handle), bytes });
+            let _ = tx.send(Msg::Opened { purpose, label: handle.file_name(), path: Some(handle.path().to_path_buf()), bytes });
             ctx.request_repaint();
         }
     });
 }
 
-pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<PathBuf>, name: String, bytes: Vec<u8>) {
+/// Save: the native dialog, or in the browser a download named `name` (Studio's
+/// Save); a browser cannot tell whether the file reached the disk, so the save
+/// counts as done once the download starts. The result comes back as [`Msg::Saved`].
+#[cfg(not(target_family = "wasm"))]
+pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
     let file_name = current.as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or(name);
-    let dialog = rfd::AsyncFileDialog::new().add_filter("JSON", &["json"]).set_file_name(file_name);
-    #[cfg(not(target_family = "wasm"))]
-    let dialog = dialog.set_directory(default_dir(current.as_ref()));
+    let dialog = rfd::AsyncFileDialog::new()
+        .add_filter("BikeCraft JSON", &["json"])
+        .set_file_name(file_name)
+        .set_directory(default_dir(current.as_ref()));
     spawn(async move {
         let msg = match dialog.save_file().await {
             Some(handle) => match handle.write(&bytes).await {
-                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: path_of(&handle) },
+                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision },
                 Err(e) => Msg::Failed(e.to_string()),
             },
             None => Msg::SaveCancelled { doc },
@@ -123,6 +131,117 @@ pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<
         let _ = tx.send(msg);
         ctx.request_repaint();
     });
+}
+
+#[cfg(target_family = "wasm")]
+pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current: Option<PathBuf>) {
+    if let Err(e) = web::pick_open(tx.clone(), ctx.clone(), purpose) {
+        let _ = tx.send(Msg::Failed(e));
+        ctx.request_repaint();
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, _current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
+    let msg = match web::download(&bytes, &name) {
+        Ok(()) => Msg::Saved { doc, label: name, path: None, revision },
+        Err(e) => Msg::Failed(e),
+    };
+    let _ = tx.send(msg);
+    ctx.request_repaint();
+}
+
+/// Browser file access without a server: an `<input type=file>` for Open and an
+/// `<a download>` for Save, as the web Studio does, plus the leave-page question
+/// while projects have unsaved changes.
+#[cfg(target_family = "wasm")]
+pub mod web {
+    use std::cell::Cell;
+    use std::sync::mpsc::Sender;
+
+    use wasm_bindgen::closure::Closure;
+    use wasm_bindgen::{JsCast, JsValue};
+
+    use super::{filter, Msg, Purpose};
+
+    fn err(e: JsValue) -> String {
+        e.as_string().unwrap_or_else(|| format!("{e:?}"))
+    }
+
+    pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose) -> Result<(), String> {
+        let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
+        let input: web_sys::HtmlInputElement = document.create_element("input").map_err(err)?.dyn_into().map_err(|_| "input")?;
+        input.set_type("file");
+        let (_, ext) = filter(purpose);
+        input.set_accept(&ext.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(","));
+        let target = input.clone();
+        let on_change = Closure::once(move || {
+            let Some(file) = target.files().and_then(|f| f.get(0)) else { return };
+            let label = file.name();
+            wasm_bindgen_futures::spawn_local(async move {
+                let msg = match wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+                    Ok(buffer) => Msg::Opened { purpose, label, path: None, bytes: js_sys::Uint8Array::new(&buffer).to_vec() },
+                    Err(e) => Msg::Failed(err(e)),
+                };
+                let _ = tx.send(msg);
+                ctx.request_repaint();
+            });
+        });
+        input.set_onchange(Some(on_change.as_ref().unchecked_ref()));
+        on_change.forget();
+        input.click();
+        Ok(())
+    }
+
+    pub fn download(bytes: &[u8], name: &str) -> Result<(), String> {
+        let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
+        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+        let options = web_sys::BlobPropertyBag::new();
+        options.set_type("application/json");
+        let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(err)?;
+        let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(err)?;
+        let link: web_sys::HtmlAnchorElement = document.create_element("a").map_err(err)?.dyn_into().map_err(|_| "a")?;
+        link.set_href(&url);
+        link.set_download(name);
+        link.click();
+        // The browser may start reading a large blob after the click returns.
+        let revoke = Closure::once(move || {
+            let _ = web_sys::Url::revoke_object_url(&url);
+        });
+        if let Some(w) = web_sys::window() {
+            let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(revoke.as_ref().unchecked_ref(), 10_000);
+        }
+        revoke.forget();
+        Ok(())
+    }
+
+    thread_local! {
+        static UNSAVED: Cell<bool> = const { Cell::new(false) };
+        static HOOKED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Tell the page whether projects have unsaved changes; while they do, closing or
+    /// reloading the tab asks first (the browser's own question).
+    pub fn set_unsaved(unsaved: bool) {
+        UNSAVED.with(|u| u.set(unsaved));
+        if HOOKED.with(|h| h.replace(true)) {
+            return;
+        }
+        let Some(window) = web_sys::window() else { return };
+        let hook = Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(|e: web_sys::BeforeUnloadEvent| {
+            if UNSAVED.with(Cell::get) {
+                e.prevent_default();
+                e.set_return_value("");
+            }
+        });
+        let _ = window.add_event_listener_with_callback("beforeunload", hook.as_ref().unchecked_ref());
+        hook.forget();
+    }
+
+    /// Whether the page currently asks before leaving (for smokes).
+    pub fn unsaved() -> bool {
+        UNSAVED.with(Cell::get)
+    }
 }
 
 /// Save straight to a known path (native "Save" after the first "Save as").

@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
+use bikecraft_host::history::{History, Step};
+use bikecraft_host::{bcad, bikegeocalc, HostError};
 use bikecraft_ui_kit::panels::{Layout, PanelPrefs, SizeClass};
 use bikecraft_ui_kit::theme::{self, Tokens};
 use egui::{Pos2, Rect, Ui};
@@ -22,10 +24,51 @@ pub enum Screen {
     Work,
 }
 
-pub struct HistoryEntry {
-    pub label: String,
-    pub icon: &'static str,
+/// The label and icon of a history step (its `kind` and `detail`, see
+/// [`BikeCraftApp::commit`]), in the interface language.
+pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
+    let (key, icon) = match step.kind.as_str() {
+        "opened" => ("opened_step", "folder-open"),
+        "example" => ("opened_step", "book-open"),
+        "new" => ("new_step", "file-plus"),
+        "imported" => ("imported", "file-input"),
+        "params" => ("params_change", "ruler"),
+        "dimension" => ("dim_change", "move-horizontal"),
+        other => return (other.to_string(), "ruler"),
+    };
+    let label = lang.t(key);
+    if step.detail.is_empty() {
+        (label.to_string(), icon)
+    } else {
+        (format!("{label} {}", step.detail), icon)
+    }
+}
+
+/// Where an import under review came from.
+pub enum ImportSource {
+    /// A BikeCAD file: its text and the preset that fills what it lacks.
+    Bcad {
+        text: String,
+        preset: String,
+    },
+    Bikegeocalc,
+}
+
+/// A reviewed import: what Studio shows before "Use imported project".
+pub struct Imported {
     pub document: Value,
+    pub name: String,
+    /// (label, value) of the dimensions read from the source.
+    pub rows: Vec<(String, String)>,
+    pub notes: Vec<String>,
+}
+
+/// An import waiting for the user (§3.4 dialogs).
+pub struct ImportReview {
+    pub source: ImportSource,
+    /// File name or link.
+    pub file: String,
+    pub result: Result<Imported, String>,
 }
 
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
@@ -150,11 +193,12 @@ pub struct Probe {
 pub struct Doc {
     /// Stable id for the tab (egui ids, saves that finish after a tab switch).
     pub id: u64,
+    /// The document shown: the history's current step, or the live result of a drag
+    /// in progress (committed when the drag ends).
     pub document: Value,
     pub path: Option<PathBuf>,
-    pub history: Vec<HistoryEntry>,
-    pub current: usize,
-    pub saved_at: Option<usize>,
+    /// Undo and redo over every edit, with the revision on disk (`bikecraft-host`).
+    pub history: History,
     pub drawing: Drawing,
     pub prepared: Vec<raster::Prepared>,
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
@@ -164,7 +208,7 @@ pub struct Doc {
 
 impl Doc {
     pub fn dirty(&self) -> bool {
-        self.saved_at != Some(self.current)
+        self.history.dirty()
     }
 
     pub fn name(&self, lang: Lang) -> String {
@@ -219,6 +263,7 @@ pub struct BikeCraftApp {
     pub settings_page: settings::Page,
     pub search: String,
     pub link_dialog: Option<String>,
+    pub import_review: Option<ImportReview>,
     pub about_open: bool,
     pub toasts: Vec<Toast>,
     pub prompt: Option<Prompt>,
@@ -350,6 +395,7 @@ impl BikeCraftApp {
             settings_page: settings::Page::General,
             search: String::new(),
             link_dialog: None,
+            import_review: None,
             about_open: false,
             toasts: Vec::new(),
             prompt: None,
@@ -507,33 +553,35 @@ impl BikeCraftApp {
     }
 
     /// Open `document` in a new tab (or switch to the tab that already has `path`).
-    pub fn load(&mut self, document: Value, path: Option<PathBuf>, label: &str, icon: &'static str) {
+    /// The document is normalised as Studio does on open; `kind` names the first
+    /// history step; `saved`: it counts as on disk (opened, or new and untouched).
+    /// Imported projects start unsaved, as in Studio. False when it does not solve.
+    pub fn load(&mut self, document: Value, path: Option<PathBuf>, kind: &str, saved: bool) -> bool {
         if let Some(i) = path.as_ref().and_then(|p| self.docs.iter().position(|d| d.path.as_ref() == Some(p))) {
             self.switch_to(i);
             self.screen = Screen::Work;
-            return;
+            return true;
         }
-        if let Err(e) = self.engine.validate(&document) {
-            self.toast(e, true);
-            return;
-        }
+        let document = match self.engine.normalize(&document) {
+            Ok(d) => d,
+            Err(e) => {
+                let msg = self.host_error(&e);
+                self.toast(msg, true);
+                return false;
+            }
+        };
         let drawing = match self.engine.side(&document, self.lang().code()) {
             Ok(d) => d,
             Err(e) => {
                 self.toast(e, true);
-                return;
+                return false;
             }
         };
-        // A project with no edits since it was opened or created closes without asking,
-        // even before it has a file.
-        let saved_at = Some(0);
         let doc = Doc {
             id: self.next_id,
-            history: vec![HistoryEntry { label: label.to_string(), icon, document: document.clone() }],
+            history: History::new(document.clone(), kind, "", saved),
             document,
             path,
-            current: 0,
-            saved_at,
             prepared: raster::prepare(&drawing),
             drawing,
             views: [None; 2],
@@ -546,12 +594,27 @@ impl BikeCraftApp {
         self.generation += 1;
         self.screen = Screen::Work;
         self.workspace = 0;
+        true
+    }
+
+    /// A host error in the interface language: Studio's message for its key when
+    /// there is one, else the host's own text.
+    pub fn host_error(&self, e: &HostError) -> String {
+        let lang = self.lang();
+        match e.key.as_str() {
+            "import.error.number" => {
+                let key = e.message.split('«').nth(1).and_then(|r| r.split('»').next()).unwrap_or("");
+                lang.f("import.error.number", &[("key", key)])
+            }
+            k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
+            k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
+            _ => e.message.clone(),
+        }
     }
 
     /// The bundled reference frame in a new tab (smokes, tests, `BIKECRAFT_SCREEN=work`).
     pub fn open_sample(&mut self) {
-        let label = self.lang().t("opened_step");
-        self.load(Engine::sample_document(), None, label, "folder-open");
+        self.load(Engine::sample_document(), None, "example", true);
     }
 
     pub fn switch_to(&mut self, i: usize) {
@@ -599,14 +662,16 @@ impl BikeCraftApp {
     /// (a download in the browser). The result arrives as `Msg::Saved`.
     pub fn save_doc(&mut self, i: usize, ctx: &egui::Context, ask: bool) {
         let Some(d) = self.docs.get(i) else { return };
-        let bytes = serde_json::to_vec_pretty(&d.document).unwrap_or_default();
+        // The committed document, byte-identical to what Studio would save.
+        let bytes = bikecraft_host::project::save(d.history.document());
+        let revision = d.history.revision().to_string();
         let id = d.id;
         #[cfg(not(target_family = "wasm"))]
         if !ask {
             if let Some(path) = d.path.clone() {
                 match io::write_now(&path, &bytes) {
                     Ok(()) => {
-                        let _ = self.tx.send(Msg::Saved { doc: id, label: String::new(), path: Some(path) });
+                        let _ = self.tx.send(Msg::Saved { doc: id, label: String::new(), path: Some(path), revision });
                     }
                     Err(e) => self.toast(e, true),
                 }
@@ -615,28 +680,24 @@ impl BikeCraftApp {
         }
         let _ = ask;
         let name = io::file_name_for(&d.name(self.lang()));
-        io::pick_save(self.tx.clone(), ctx.clone(), id, d.path.clone(), name, bytes);
+        io::pick_save(self.tx.clone(), ctx.clone(), id, d.path.clone(), name, bytes, revision);
     }
 
-    /// Record a change as a new undo step (dropping any redo steps).
-    pub fn commit(&mut self, document: Value, label: String, icon: &'static str) {
+    /// Record a change as a new undo step (dropping any redo steps). `kind` and
+    /// `detail` name it in the history ([`step_label`]).
+    pub fn commit(&mut self, document: Value, kind: &str, detail: &str) {
         let d = self.doc_mut();
-        d.history.truncate(d.current + 1);
-        if d.saved_at.is_some_and(|s| s > d.current) {
-            d.saved_at = None;
-        }
-        d.history.push(HistoryEntry { label, icon, document: document.clone() });
-        d.current = d.history.len() - 1;
-        d.document = document;
+        d.history.commit(document, kind, detail);
+        d.document = d.history.document().clone();
         self.redraw();
         self.reset_draft();
     }
 
+    /// Undo or redo to history step `index`.
     pub fn go_to(&mut self, index: usize) {
         let d = self.doc_mut();
-        if index < d.history.len() && index != d.current {
-            d.current = index;
-            d.document = d.history[index].document.clone();
+        if d.history.go_to(index) {
+            d.document = d.history.document().clone();
             self.redraw();
             self.reset_draft();
         }
@@ -730,8 +791,9 @@ impl BikeCraftApp {
         }
         match self.engine.set_geometry(&self.doc().document, &changes) {
             Ok(next) => {
-                let label = lang.t("params_change").to_string();
-                self.commit(next, label, "ruler");
+                let detail: Vec<&str> =
+                    changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
+                self.commit(next, "params", &detail.join(" "));
                 true
             }
             Err(e) => {
@@ -792,8 +854,8 @@ impl BikeCraftApp {
         match when {
             When::Always => true,
             When::Document => self.has_doc(),
-            When::CanUndo => self.has_doc() && self.doc().current > 0,
-            When::CanRedo => self.has_doc() && self.doc().current + 1 < self.doc().history.len(),
+            When::CanUndo => self.has_doc() && self.doc().history.can_undo(),
+            When::CanRedo => self.has_doc() && self.doc().history.can_redo(),
             When::SeveralDocuments => self.docs.len() > 1,
         }
     }
@@ -846,6 +908,7 @@ impl BikeCraftApp {
                 io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Project, self.docs.get(self.active).and_then(|d| d.path.clone()))
             }
             Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, None),
+            Action::ImportBcad => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bcad, None),
             Action::Save => self.save_doc(self.active, ctx, false),
             Action::SaveAs => self.save_doc(self.active, ctx, true),
             Action::CloseTab => self.request_close(self.active),
@@ -857,11 +920,15 @@ impl BikeCraftApp {
                 }
             }
             Action::Undo => {
-                if self.doc().current > 0 {
-                    self.go_to(self.doc().current - 1);
+                if self.drag.is_none() && self.doc().history.can_undo() {
+                    self.go_to(self.doc().history.current() - 1);
                 }
             }
-            Action::Redo => self.go_to(self.doc().current + 1),
+            Action::Redo => {
+                if self.drag.is_none() {
+                    self.go_to(self.doc().history.current() + 1);
+                }
+            }
             Action::Settings => self.settings_open = !self.settings_open,
             Action::ToggleTheme => {
                 self.settings.theme = if self.dark(ctx) { ThemeMode::Light } else { ThemeMode::Dark };
@@ -922,37 +989,49 @@ impl BikeCraftApp {
             match msg {
                 Msg::Action(a) => self.run(a, ctx),
                 Msg::Command(id) => self.run_command(&id, ctx),
-                Msg::Opened { purpose: Purpose::Project, label, path, bytes } => match serde_json::from_slice::<Value>(&bytes) {
-                    Ok(doc) => {
-                        let shown = path.as_ref().map_or(label.clone(), |p| p.display().to_string());
-                        let before = self.docs.len();
-                        self.load(doc, path.clone(), lang.t("opened_step"), "folder-open");
-                        if self.docs.len() > before {
-                            self.toast(format!("{}: {shown}", lang.t("opened")), false);
-                            if let Some(p) = &path {
-                                let name = self.doc_name();
-                                self.settings.add_recent(&name, &p.display().to_string(), unix_now());
+                Msg::Opened { purpose: Purpose::Project, label, path, bytes } => {
+                    match bikecraft_host::project::open(&bytes, self.engine.resources()) {
+                        Ok(doc) => {
+                            let shown = path.as_ref().map_or(label.clone(), |p| p.display().to_string());
+                            let before = self.docs.len();
+                            self.load(doc, path.clone(), "opened", true);
+                            if self.docs.len() > before {
+                                self.toast(format!("{}: {shown}", lang.t("opened")), false);
+                                if let Some(p) = &path {
+                                    let name = self.doc_name();
+                                    self.settings.add_recent(&name, &p.display().to_string(), unix_now());
+                                }
                             }
                         }
-                    }
-                    Err(e) => self.toast(format!("{label}: {e}"), true),
-                },
-                Msg::Opened { purpose: Purpose::Bikegeocalc, label, bytes, .. } => {
-                    let text = String::from_utf8_lossy(&bytes).into_owned();
-                    match self.engine.import_bikegeocalc("file", &text) {
-                        Ok(doc) => {
-                            self.load(doc, None, lang.t("imported"), "file-input");
-                            self.toast(format!("{}: {label}", lang.t("imported")), false);
+                        Err(e) => {
+                            let msg = format!("{label}: {}", self.host_error(&e));
+                            self.toast(msg, true);
                         }
-                        Err(e) => self.toast(e, true),
                     }
                 }
-                Msg::Saved { doc, label, path } => {
+                Msg::Opened { purpose: Purpose::Bikegeocalc, label, bytes, .. } => match bikegeocalc::decode(&bytes) {
+                    Ok(text) => self.review_bikegeocalc(bikegeocalc::Source::File, label, &text),
+                    Err(e) => {
+                        let msg = format!("{label}: {}", self.host_error(&e));
+                        self.toast(msg, true);
+                    }
+                },
+                Msg::Opened { purpose: Purpose::Bcad, label, bytes, .. } => match bcad::decode(&bytes) {
+                    Ok(text) => {
+                        let preset = self.default_bcad_preset();
+                        self.review_bcad(label, text, preset);
+                    }
+                    Err(e) => {
+                        let msg = format!("{label}: {}", self.host_error(&e));
+                        self.toast(msg, true);
+                    }
+                },
+                Msg::Saved { doc, label, path, revision } => {
                     let Some(i) = self.doc_index(doc) else { continue };
                     let shown = path.as_ref().map_or(label, |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
                     let d = &mut self.docs[i];
-                    d.saved_at = Some(d.current);
+                    d.history.set_saved(revision);
                     if let Some(p) = path {
                         let name = d.name(lang);
                         d.path = Some(p.clone());
@@ -1000,12 +1079,117 @@ impl BikeCraftApp {
     pub fn new_from_starter(&mut self, id: &str) {
         match self.engine.new_project(id, self.lang().code()) {
             Ok(doc) => {
-                let label = self.lang().t("new_step");
-                self.load(doc, None, label, "file-plus");
-                let name = self.doc_name();
-                self.toast(format!("{}: {name}", self.lang().t("created")), false);
+                if self.load(doc, None, "new", true) {
+                    let name = self.doc_name();
+                    self.toast(format!("{}: {name}", self.lang().t("created")), false);
+                }
             }
             Err(e) => self.toast(e, true),
+        }
+    }
+
+    // ----- imports ------------------------------------------------------------------------------
+
+    /// The preset a `.bcad` import starts from: road when the core has it.
+    pub fn default_bcad_preset(&self) -> String {
+        let has = |id: &str| self.starters.iter().any(|s| s.0 == id);
+        if has("road") {
+            "road".into()
+        } else {
+            self.starters.first().map_or_else(|| "blank".into(), |s| s.0.clone())
+        }
+    }
+
+    /// A field's label as Studio's import review names it.
+    fn import_field(&self, field: &str) -> String {
+        let lang = self.lang();
+        for key in [format!("geometry.field.{field}"), format!("import.field.{field}"), format!("bikegeocalc.{field}")] {
+            if lang.has(&key) {
+                return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
+            }
+        }
+        field.to_string()
+    }
+
+    fn quantity(&self, value: &Value, unit: &str) -> String {
+        let units = self.settings.units;
+        match (value.as_f64(), unit) {
+            (Some(v), "deg") => format!("{v:.1}°"),
+            (Some(v), "mm") => format!("{} {}", units.format(v), units.suffix()),
+            (Some(v), u) => format!("{v} {u}"),
+            (None, _) => value.as_str().unwrap_or("—").to_string(),
+        }
+    }
+
+    /// Import a `.bcad` text over `preset` and show the review.
+    pub fn review_bcad(&mut self, file: String, text: String, preset: String) {
+        let lang = self.lang();
+        let result = bcad::import(&text, &preset, None, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
+            let report = &import.report;
+            let rows = report["mapped_fields"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|m| {
+                    let label = lang.f(
+                        "import.pair",
+                        &[("label", &self.import_field(m["field"].as_str().unwrap_or(""))), ("value", m["key"].as_str().unwrap_or(""))],
+                    );
+                    (label, self.quantity(&m["value"], m["unit"].as_str().unwrap_or("")))
+                })
+                .collect();
+            let preset_name = self.starters.iter().find(|s| s.0 == preset).map_or(preset.clone(), |s| s.1.clone());
+            let mut notes = vec![lang.f(
+                "import.presetNotes",
+                &[("preset", &preset_name), ("count", &report["ignored_count"].as_u64().unwrap_or(0).to_string())],
+            )];
+            for w in report["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                notes.push(bcad::message_key(w).filter(|k| lang.has(k)).map_or(w.to_string(), |k| lang.t(k).to_string()));
+            }
+            let assumed = report["assumed_fields"].as_array().map_or(0, Vec::len);
+            if assumed > 0 {
+                notes.push(lang.f("import.assumptions", &[("count", &assumed.to_string())]));
+            }
+            let name = bikecraft_host::project::name(&import.document).unwrap_or("").to_string();
+            let version = report["source_version"].as_str().map_or_else(|| lang.t("import.unknownVersion").to_string(), String::from);
+            Imported {
+                name: lang.f("import.projectBCAD", &[("version", &version), ("name", &name)]),
+                document: import.document,
+                rows,
+                notes,
+            }
+        });
+        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset }, file, result });
+    }
+
+    /// Import a geometry-calculator file or link and show the review.
+    pub fn review_bikegeocalc(&mut self, source: bikegeocalc::Source, file: String, text: &str) {
+        let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
+            let rows: Vec<(String, String)> = ["read", "derived"]
+                .iter()
+                .flat_map(|k| r[*k].as_array().cloned().unwrap_or_default())
+                .map(|m| {
+                    (self.import_field(m["field"].as_str().unwrap_or("")), self.quantity(&m["value"], m["unit"].as_str().unwrap_or("")))
+                })
+                .collect();
+            let lang = self.lang();
+            let mut notes = Vec::new();
+            if let Some(bsd) = r["assumed_bsd_mm"].as_f64() {
+                notes.push(lang.f("bikegeocalc.defaultRim", &[("diameter", &format!("{bsd:.0}"))]));
+            }
+            let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
+            Imported { document: r["document"].clone(), name, rows, notes }
+        });
+        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result });
+    }
+
+    /// "Use imported project": open it in a new tab, unsaved.
+    pub fn accept_import(&mut self) {
+        let Some(review) = self.import_review.take() else { return };
+        let Ok(imported) = review.result else { return };
+        if self.load(imported.document, None, "imported", false) {
+            let msg = format!("{}: {}", self.lang().t("imported"), review.file);
+            self.toast(msg, false);
         }
     }
 
@@ -1042,6 +1226,8 @@ impl BikeCraftApp {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {
                 self.link_dialog = None;
+            } else if self.import_review.is_some() {
+                self.import_review = None;
             } else if typing {
                 ctx.memory_mut(|m| {
                     if let Some(id) = m.focused() {
@@ -1127,6 +1313,8 @@ impl BikeCraftApp {
         }
         crate::chrome::dialogs(self, ui);
         crate::chrome::toasts(self, ui);
+        #[cfg(target_family = "wasm")]
+        io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
         self.frames += 1;
     }
 }

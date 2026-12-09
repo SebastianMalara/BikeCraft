@@ -162,6 +162,7 @@ pub const COMMANDS: &[Command] = &[
     app!("new", "new", "file-plus", cmd(Key::N), Always, Action::New),
     app!("open", "open", "folder-open", cmd(Key::O), Always, Action::Open),
     app!("import", "import", "file-input", cmd(Key::I), Always, Action::ImportBikegeocalc),
+    app!("import_bcad", "import_bcad", "file-input", None, Always, Action::ImportBcad),
     app!("save", "save", "save", cmd(Key::S), Document, Action::Save),
     app!("save_as", "save_as", "save", cmd_shift(Key::S), Document, Action::SaveAs),
     app!("close_tab", "close_tab", "x", cmd(Key::W), Document, Action::CloseTab),

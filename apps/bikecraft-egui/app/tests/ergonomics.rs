@@ -191,7 +191,7 @@ fn one_parameter_panel_at_a_time_and_pending_changes_ask() {
     // Apply: the reach changes and an undo step is added.
     assert!(app.apply_panel());
     assert!((app.doc().drawing.reach - 395.0).abs() < 0.01);
-    assert_eq!(app.doc().history.len(), 2);
+    assert_eq!(app.doc().history.steps().len(), 2);
     app.go_to(0);
     assert!((app.doc().drawing.reach - 382.0).abs() < 0.01);
 }
