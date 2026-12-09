@@ -165,3 +165,94 @@ fn operation_resolves_base_and_role_paint_without_editing_the_document() {
     );
     assert_eq!(changed, before);
 }
+
+#[test]
+fn preview_operation_matches_typed_buffers_and_preserves_paint() {
+    let resources = resources();
+    let mut document: Value =
+        serde_json::from_str(include_str!("../../../examples/advanced-tubing.json")).unwrap();
+    document["appearance"] = json!({"base":"#214a56","colors":{"top_tube":"#e47339"}});
+    for (name, space) in [("ground", cad::Space::Ground), ("frame", cad::Space::Frame)] {
+        let wire_result = bikecraft_host::run(
+            "project.cad_mesh",
+            json!({"document":document,"space":name}),
+            &resources,
+        )
+        .unwrap();
+        let decoded: cad::PreviewMesh = serde_json::from_value(wire_result).unwrap();
+        assert_eq!(
+            decoded,
+            cad::preview_mesh(&document, space, &resources).unwrap()
+        );
+        let top = decoded.bodies.iter().find(|b| b.id == "top_tube").unwrap();
+        assert_eq!(top.color.as_deref(), Some("#e47339"));
+        assert_eq!(top.vertex_bytes().len(), top.vertices.len() * 24);
+        assert_eq!(top.index_bytes().len(), top.indices.len() * 4);
+    }
+    assert!(bikecraft_host::run(
+        "project.cad_mesh",
+        json!({"document":document,"space":"local"}),
+        &resources,
+    )
+    .is_err());
+}
+
+#[test]
+fn complete_bike_is_below_default_triangle_budget() {
+    let resources = resources();
+    let document: Value =
+        serde_json::from_str(include_str!("fixtures/cad/assembly-flat.json")).unwrap();
+    let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+    for prefix in [
+        "front_wheel_",
+        "rear_wheel_",
+        "front_end_fork",
+        "front_end_handlebar",
+    ] {
+        assert!(mesh.bodies.iter().any(|b| b.id.starts_with(prefix)));
+    }
+    let count: usize = mesh.bodies.iter().map(|b| b.indices.len() / 3).sum();
+    eprintln!(
+        "Complete bike: {} bodies and {count} triangles",
+        mesh.bodies.len()
+    );
+    assert!(count < 50_000, "{count} triangles");
+}
+
+#[test]
+fn preview_covers_supplemental_cad_profiles() {
+    let resources = resources();
+    let host = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = host.join("tests/fixtures/cad");
+    for name in [
+        "aero-straight",
+        "assembly-flat",
+        "fitted-frame",
+        "oval-bridges",
+        "bakfiets-tie-interface-steered-study",
+        "beam-plate-path-study",
+        "general-graph-coaxial-joint-study",
+        "seat-tube-less-connectivity-study",
+        "seat-tube-less-rear-connected-study",
+        "tandem-rear-bb-study",
+        "tandem-step-through-study-document",
+        "tandem-study-document",
+    ] {
+        let local = fixtures.join(format!("{name}.json"));
+        let doc = parse_file(&if local.is_file() {
+            local
+        } else {
+            host.join(format!("../../examples/{name}.json"))
+        });
+        let plan = cad::plan(&doc, cad::Space::Ground, &resources).unwrap();
+        let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(mesh.bodies.len(), plan.bodies.len(), "{name}");
+        if name == "fitted-frame" {
+            assert!(mesh
+                .limitations
+                .iter()
+                .any(|message| message.contains("mating cuts")));
+        }
+    }
+}
