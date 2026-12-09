@@ -211,6 +211,30 @@ mod tests {
     }
 
     #[test]
+    fn engine_executes_cad_mesh() {
+        let engine = Engine::new(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let capabilities: Value = serde_json::from_str(&engine.capabilities()).unwrap();
+        assert!(capabilities["operations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("project.cad_mesh")));
+        let document: Value =
+            serde_json::from_str(include_str!("../../../examples/advanced-tubing.json")).unwrap();
+        let request = json!({
+            "contract_version":1,"operation":"project.cad_mesh","request_id":"cad-example",
+            "payload":{"document":document}
+        });
+        let response: Value = serde_json::from_str(&engine.execute(&request.to_string())).unwrap();
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(response["engine"]["id"], "rust-wasm");
+        assert_eq!(response["request_id"], "cad-example");
+        let mesh: bikecraft_core::cad::PreviewMesh =
+            serde_json::from_value(response["result"].clone()).unwrap();
+        assert_eq!(mesh.bodies.len(), 9);
+        assert!(mesh.bodies.iter().all(|body| !body.indices.is_empty()));
+    }
+
+    #[test]
     fn engine_exposes_beam_operations() {
         let engine = Engine::new(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
         let capabilities: Value = serde_json::from_str(&engine.capabilities()).unwrap();

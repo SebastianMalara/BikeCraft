@@ -6,6 +6,7 @@
 //! producer. Lengths are in millimetres and vectors used as axes are unit length.
 
 mod loft;
+pub mod mesh;
 pub use loft::{section_envelope, section_loft};
 
 use serde::{Deserialize, Serialize};

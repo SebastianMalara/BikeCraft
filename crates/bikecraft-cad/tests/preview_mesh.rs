@@ -1,0 +1,203 @@
+use bikecraft_cad::{
+    mesh::{tessellate, tessellate_body, write_obj, BodyMesh},
+    Bounds, Plan,
+};
+use serde::Deserialize;
+use std::{collections::BTreeMap, path::Path};
+
+#[derive(Deserialize)]
+struct Measurement {
+    id: String,
+    bbox_mm: Bounds,
+    volume_mm3: f64,
+}
+
+fn cases() -> impl Iterator<Item = (String, Plan, Vec<Measurement>)> {
+    let reference: BTreeMap<String, Vec<Measurement>> =
+        serde_json::from_str(include_str!("ocp_preview_reference.json")).unwrap();
+    let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../prototypes/cadrum-step/fixtures");
+    assert_eq!(reference.len(), 11);
+    reference.into_iter().map(move |(case, measurements)| {
+        let input = std::fs::read(files.join(format!("{case}.plan.json"))).unwrap();
+        let plan: Plan = serde_json::from_slice(&input).unwrap();
+        (case, plan, measurements)
+    })
+}
+
+fn check_mesh(mesh: &BodyMesh) -> Result<(Bounds, f64), String> {
+    let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    let mut position_ids = BTreeMap::new();
+    let welded: Vec<_> = mesh
+        .vertices
+        .iter()
+        .map(|&[x, y, z, nx, ny, nz]| {
+            assert!(((nx * nx + ny * ny + nz * nz) - 1.).abs() < 1e-6);
+            for (i, p) in [x, y, z].into_iter().map(f64::from).enumerate() {
+                bounds[0][i] = bounds[0][i].min(p);
+                bounds[1][i] = bounds[1][i].max(p);
+            }
+            let next = position_ids.len();
+            *position_ids
+                .entry([x, y, z].map(|p| if p == 0. { 0 } else { p.to_bits() }))
+                .or_insert(next)
+        })
+        .collect();
+    let origin: [f64; 3] = std::array::from_fn(|i| f64::from(mesh.vertices[0][i]));
+    let mut edges = BTreeMap::<_, (usize, i32)>::new();
+    let mut volume = 0.;
+    assert_eq!(mesh.indices.len() % 3, 0);
+    for face in mesh.indices.chunks_exact(3) {
+        let ids = [face[0], face[1], face[2]].map(|id| id as usize);
+        let [a, b, c] = ids.map(|id| welded[id]);
+        assert!(a != b && b != c && c != a, "{}: degenerate face", mesh.id);
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            let (count, signed) = edges.entry((from.min(to), from.max(to))).or_default();
+            *count += 1;
+            *signed += if from < to { 1 } else { -1 };
+        }
+        let [a, b, c]: [[f64; 3]; 3] =
+            ids.map(|id| std::array::from_fn(|i| f64::from(mesh.vertices[id][i]) - origin[i]));
+        volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+            + a[1] * (b[2] * c[0] - b[0] * c[2])
+            + a[2] * (b[0] * c[1] - b[1] * c[0]))
+            / 6.;
+    }
+    let unmatched = edges.values().filter(|&&edge| edge != (2, 0)).count();
+    if unmatched != 0 {
+        return Err(format!(
+            "{unmatched} edges lack an oppositely wound partner"
+        ));
+    }
+    Ok((bounds, volume))
+}
+
+#[test]
+fn preview_matches_every_ocp_solid() {
+    let (mut worst_bounds, mut worst_volume, mut count) = (0_f64, 0_f64, 0);
+    let mut failures = Vec::new();
+    for (case, plan, expected) in cases() {
+        assert_eq!(plan.bodies.len(), expected.len(), "{case}");
+        for (body, expected) in plan.bodies.iter().zip(expected) {
+            assert_eq!(body.name, expected.id);
+            let actual = tessellate_body(body).and_then(|mesh| check_mesh(&mesh));
+            let (bounds, volume) = match actual {
+                Ok(measured) => measured,
+                Err(error) => {
+                    failures.push(format!("{case}/{}: {error}", body.name));
+                    continue;
+                }
+            };
+            let bbox_error = bounds
+                .iter()
+                .flatten()
+                .zip(expected.bbox_mm.iter().flatten())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0., f64::max);
+            let volume_error = (volume / expected.volume_mm3 - 1.).abs();
+            if bbox_error > 0.5 || volume_error > 0.01 {
+                failures.push(format!(
+                    "{case}/{}: bounds {bbox_error:.5} mm, volume {:.5}% ({volume:.3} / {:.3})",
+                    body.name,
+                    100. * volume_error,
+                    expected.volume_mm3
+                ));
+            }
+            worst_bounds = worst_bounds.max(bbox_error);
+            worst_volume = worst_volume.max(volume_error);
+            count += 1;
+        }
+    }
+    eprintln!("{count} closed solids, maximum bounds delta {worst_bounds:.5} mm, maximum volume delta {:.5}%", 100. * worst_volume);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(count, 107);
+}
+
+#[test]
+fn obj_preserves_body_objects_faces_and_welded_positions() {
+    let (_, plan, _) = cases().next().unwrap();
+    let mesh = tessellate(&plan).unwrap();
+    let mut bytes = Vec::new();
+    write_obj(&mesh, &mut bytes).unwrap();
+    let obj = std::str::from_utf8(&bytes).unwrap();
+    let (mut positions, mut normals, mut faces) = (0, 0, 0);
+    let mut objects = Vec::new();
+    let mut previous_positions = 0;
+    let mut previous_normals = 0;
+    for line in obj.lines() {
+        if let Some(id) = line.strip_prefix("o ") {
+            objects.push(id);
+            previous_positions = positions;
+            previous_normals = normals;
+        } else if line.starts_with("v ") {
+            positions += 1;
+        } else if line.starts_with("vn ") {
+            normals += 1;
+        } else if let Some(face) = line.strip_prefix("f ") {
+            let corners: Vec<_> = face.split_whitespace().collect();
+            assert_eq!(corners.len(), 3);
+            for corner in corners {
+                let (p, n) = corner.split_once("//").unwrap();
+                assert!((previous_positions + 1..=positions).contains(&p.parse().unwrap()));
+                assert!((previous_normals + 1..=normals).contains(&n.parse().unwrap()));
+            }
+            faces += 1;
+        }
+    }
+    assert_eq!(
+        objects,
+        mesh.bodies
+            .iter()
+            .map(|b| b.id.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        faces,
+        mesh.bodies
+            .iter()
+            .map(|b| b.indices.len() / 3)
+            .sum::<usize>()
+    );
+    assert!(
+        positions < normals,
+        "OBJ should share positions across normal seams"
+    );
+}
+
+#[test]
+#[cfg(not(debug_assertions))]
+fn preview_tube_timing() {
+    use bikecraft_cad::Shape;
+    use std::{hint::black_box, time::Instant};
+
+    let mut times = Vec::new();
+    for (_, plan, _) in cases() {
+        for body in plan.bodies.iter().filter(|b| {
+            !matches!(
+                b.shape,
+                Shape::DropoutPlate { .. } | Shape::MountingPlate { .. } | Shape::OpenBucket { .. }
+            )
+        }) {
+            // Warm up the allocator and take the best of three independent batches
+            // to limit the effect of scheduling interruptions on the build host.
+            black_box(tessellate_body(body).unwrap());
+            let fastest_ms = (0..3)
+                .map(|_| {
+                    let start = Instant::now();
+                    for _ in 0..30 {
+                        black_box(tessellate_body(black_box(body)).unwrap());
+                    }
+                    start.elapsed().as_secs_f64() * 1_000. / 30.
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(fastest_ms < 2., "{} took {fastest_ms:.3} ms", body.name);
+            times.push(fastest_ms);
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    eprintln!(
+        "{} tubes/shells: {:.4} ms median, {:.4} ms slowest",
+        times.len(),
+        times[times.len() / 2],
+        times.last().unwrap()
+    );
+}

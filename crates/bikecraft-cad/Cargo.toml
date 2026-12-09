@@ -10,3 +10,5 @@ description = "Portable CAD body plans for BikeCraft"
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+bytemuck = "1"
+earcutr = "0.5"
