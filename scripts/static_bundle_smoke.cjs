@@ -451,7 +451,7 @@ async function main() {
       throw new Error(`Tandem study document is wrong: ${JSON.stringify(study).slice(0, 300)}`);
     }
     await page.setInputFiles("#tandem-study-file", studyPath);
-    await page.waitForFunction(() => document.querySelector("#tandem-study-source")?.textContent.includes("Progetto BCAD"), null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector("#tandem-study-source")?.textContent.includes("Progetto .bcad"), null, { timeout: 60000 });
     if ((await page.locator("#tandem-error").innerText()).trim()) throw new Error("Reopening the tandem study reported an error");
     await page.setInputFiles("#tandem-study-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...study, study_document_version: 2 })) });
     await page.waitForFunction(() => document.querySelector("#tandem-error")?.textContent.trim(), null, { timeout: 60000 });

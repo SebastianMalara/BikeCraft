@@ -358,7 +358,7 @@ _OPERATIONS = {
     "/api/special-frame": ("special_frame", "Apply special frame"),
     "/api/special-frame-catalog": ("special_catalog", "Load special frame catalog"),
     "/api/import-csv": ("csv_import", "CSV import"),
-    "/api/import-bcad": ("bcad_import", "BCAD import"),
+    "/api/import-bcad": ("bcad_import", ".bcad import"),
     "/api/archive/save": ("archive_save", "Save archive revision"),
     "/api/archive/list": ("archive_list", "List archive revisions"),
     "/api/archive/get": ("archive_get", "Open archive revision"),
@@ -1090,7 +1090,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/import-bcad":
                     if set(payload) - {"bcad_text", "preset", "view"} or not isinstance(payload.get("preset"), str):
-                        raise PublicInputError("Seleziona un preset BikeCraft per importare il BCAD.")
+                        raise PublicInputError("Seleziona un preset BikeCraft per importare il file .bcad.")
                     report = import_bcad(payload.get("bcad_text"), payload["preset"])
                     active = report.pop("document")
                     self.reply(200, {**preview(active, payload.get("view", "side")), "import_report": report})

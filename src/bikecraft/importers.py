@@ -1,4 +1,4 @@
-"""Explicit mapping for tabular CSV exports; no proprietary BCAD parser."""
+"""Explicit mapping for tabular CSV exports; no proprietary .bcad parser."""
 import hashlib
 import csv
 import io
@@ -46,4 +46,4 @@ def import_geometry_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
             'defaulted_fields':sorted(set(FrameSpec.model_fields)-set(values)),
             'ignored_columns':sorted(set(fields)-set(column_map)),
             'units':'mm / degrees, explicitly required; no conversion',
-            'warning':'Defaults for tubing, bend and interfaces are demonstration choices. Review before building. This imports tabular geometry only, not a complete BCAD file. seat_angle must be the BB-to-seat-top chord, not the upper tangent.'}
+            'warning':'Defaults for tubing, bend and interfaces are demonstration choices. Review before building. This imports tabular geometry only, not a complete .bcad file. seat_angle must be the BB-to-seat-top chord, not the upper tangent.'}

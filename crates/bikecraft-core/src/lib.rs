@@ -415,7 +415,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             let format = if operation == "import.csv" {
                 "CSV"
             } else {
-                "BCAD"
+                ".bcad"
             };
             return Err(CoreError::new(
                 "host_operation",

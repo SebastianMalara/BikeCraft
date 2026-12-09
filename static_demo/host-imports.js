@@ -1,5 +1,5 @@
 /*
- * BikeCraft online: CSV and BCAD import without a host service.
+ * BikeCraft online: CSV and .bcad import without a host service.
  *
  * These are browser ports of the two "host operations" of the core contract
  * (bikecraft.presets.import_with_preset and bikecraft.bcad.import_bcad). File
@@ -385,7 +385,7 @@ async function importTabular(csvText, preset, row, run) {
       ignored_columns: sortedList(new Set(headers.filter((header) => !required.has(header)))),
       units: { length: "mm", angle: "deg" },
       warnings: [
-        "Tabular import only; this is not a BCAD parser.",
+        "Tabular import only; this is not a .bcad parser.",
         "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.",
         "Assumed fields remain demonstration defaults and require review.",
       ],
@@ -480,7 +480,7 @@ async function importVertical(csvText, preset, row, run) {
       units: { length: "mm", angle: "deg" },
       warnings: [
         ...(duplicates.length ? [`Identical duplicate labels retained: ${listRepr(sortedList(duplicates))}`] : []),
-        "Vertical CSV import only; this is not a BCAD parser.",
+        "Vertical CSV import only; this is not a .bcad parser.",
         "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.",
         "Assumed fields remain demonstration defaults and require review.",
       ],
@@ -504,7 +504,7 @@ export async function importCsv(payload, run) {
   return imported;
 }
 
-// --- BCAD: Java properties XML ----------------------------------------
+// --- .bcad: Java properties XML ----------------------------------------
 
 const JAVA_DTD = /<!DOCTYPE\s+properties\s+SYSTEM\s+(?:"http:\/\/java\.sun\.com\/dtd\/properties\.dtd"|'http:\/\/java\.sun\.com\/dtd\/properties\.dtd')\s*>/;
 const FORBIDDEN_XML = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
@@ -532,32 +532,32 @@ function isText(node) {
 }
 
 async function readProperties(text) {
-  if (typeof text !== "string") fail("Seleziona un file BCAD di testo.");
+  if (typeof text !== "string") fail("Seleziona un file .bcad di testo.");
   const encoded = utf8(text);
   if (!(encoded.length > 0 && encoded.length <= MAX_BCAD_BYTES)) {
-    fail("Il file BCAD deve avere una dimensione fra 1 byte e 500 kB.");
+    fail("Il file .bcad deve avere una dimensione fra 1 byte e 500 kB.");
   }
   const source = text.startsWith("﻿") ? text.slice(1) : text;
   const encoding = XML_ENCODING.exec(source);
   if (encoding && !["utf-8", "utf8"].includes(encoding[1].toLowerCase())) {
-    fail("Il file BCAD deve essere codificato in UTF-8.");
+    fail("Il file .bcad deve essere codificato in UTF-8.");
   }
   const withoutDtd = source.replace(JAVA_DTD, "");
-  if (FORBIDDEN_XML.test(withoutDtd) || source.includes("\0")) fail("Dichiarazione XML BCAD non supportata.");
+  if (FORBIDDEN_XML.test(withoutDtd) || source.includes("\0")) fail("Dichiarazione XML .bcad non supportata.");
   let root;
   try {
     const parsed = new DOMParser().parseFromString(withoutDtd, "application/xml");
     if (parsed.getElementsByTagName("parsererror").length) throw new SyntaxError("not well formed");
     root = parsed.documentElement;
   } catch {
-    fail("File BCAD XML non valido.");
+    fail("File .bcad XML non valido.");
   }
   const nodes = Array.from(root.childNodes);
   const firstElement = nodes.findIndex((node) => node.nodeType === 1);
   const leading = nodes.slice(0, firstElement === -1 ? nodes.length : firstElement)
     .filter(isText).map((node) => node.data).join("");
   if (!plainTag(root, "properties") || attributeNames(root).some((name) => name !== "version") || strip(leading)) {
-    fail("Il file BCAD deve contenere proprietà Java XML.");
+    fail("Il file .bcad deve contenere proprietà Java XML.");
   }
   const properties = new Map();
   let comment = false;
@@ -568,15 +568,15 @@ async function readProperties(text) {
     for (let next = index + 1; next < nodes.length && nodes[next].nodeType !== 1; next += 1) {
       if (isText(nodes[next])) tail += nodes[next].data;
     }
-    if (child.children.length || strip(tail)) fail("Proprietà XML BCAD non valida.");
+    if (child.children.length || strip(tail)) fail("Proprietà XML .bcad non valida.");
     const names = attributeNames(child);
     if (plainTag(child, "comment") && !names.length && !comment && !properties.size) {
       comment = true;
       continue;
     }
-    if (!plainTag(child, "entry") || names.length !== 1 || names[0] !== "key") fail("Proprietà XML BCAD non valida.");
+    if (!plainTag(child, "entry") || names.length !== 1 || names[0] !== "key") fail("Proprietà XML .bcad non valida.");
     const key = child.getAttribute("key");
-    if (!key || properties.has(key)) fail("Il file BCAD contiene proprietà vuote o duplicate.");
+    if (!key || properties.has(key)) fail("Il file .bcad contiene proprietà vuote o duplicate.");
     properties.set(key, strip(child.textContent ?? ""));
   }
   return { properties, digest: await sha256Hex(encoded) };
@@ -586,7 +586,7 @@ function bcadNumber(properties, key) {
   const text = properties.get(key);
   const value = Number(text);
   if (Array.from(text).length > 50 || !BCAD_NUMBER.test(text) || !Number.isFinite(value)) {
-    fail(`Valore numerico BCAD non valido per «${key}».`);
+    fail(`Valore numerico .bcad non valido per «${key}».`);
   }
   return value;
 }
@@ -594,11 +594,11 @@ function bcadNumber(properties, key) {
 /** POST /api/import-bcad: returns the reconstructed document and its report. */
 export async function importBcad(payload, run) {
   for (const key of Object.keys(payload)) {
-    if (!["bcad_text", "preset", "view"].includes(key)) fail("Seleziona un preset BikeCraft per importare il BCAD.");
+    if (!["bcad_text", "preset", "view"].includes(key)) fail("Seleziona un preset BikeCraft per importare il file .bcad.");
   }
-  if (typeof payload.preset !== "string") fail("Seleziona un preset BikeCraft per importare il BCAD.");
+  if (typeof payload.preset !== "string") fail("Seleziona un preset BikeCraft per importare il file .bcad.");
   const { properties, digest } = await readProperties(payload.bcad_text);
-  const base = (await run("project.new", { preset: payload.preset, name: "Progetto BCAD" })).document;
+  const base = (await run("project.new", { preset: payload.preset, name: "Progetto .bcad" })).document;
   const geometry = base.geometry;
   const changes = {};
   const values = {};
@@ -675,7 +675,7 @@ export async function importBcad(payload, run) {
     warnings.push("La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.");
   }
 
-  if (!mapped.length) fail("Il file BCAD non contiene quote telaio riconosciute.");
+  if (!mapped.length) fail("Il file .bcad non contiene quote telaio riconosciute.");
   const document = (await run("project.geometry", { document: base, changes, mode, values })).document;
   document.origin_format = "bikecad_bcad";
   document.geometry.source_id = "user-bcad";
