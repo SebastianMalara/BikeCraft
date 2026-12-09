@@ -1,8 +1,10 @@
-# Full Rust and a native app (Rust + GPUI): study and plan
+# Full Rust and a native app (Rust + egui): study and plan
 
 Status: decided 9 December 2026 (answers below, §6), updated the same day
-with Q81 (two editions: Online and the native app) and Q82 (GPUI and egui
-compared in Phase 0); Phase 0 prototypes in progress. Research and planning only: nothing here changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
+with Q81 (two editions: Online and the native app), Q82 (GPUI and egui
+compared in Phase 0) and then the choice of **egui for everything** (Q74, Q75):
+one egui interface for the native app and, compiled to WebAssembly, for
+Online. GPUI is no longer part of the plan. Phase 0 prototypes in progress. Research and planning only: nothing here changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
 Decision page (Italian): Live page `bikecraft-rust/plan` (questions Q73–Q80).
 
 ## Short answer
@@ -10,8 +12,8 @@ Decision page (Italian): Live page `bikecraft-rust/plan` (questions Q73–Q80).
 | Question | Answer | Why |
 | --- | --- | --- |
 | Can BikeCraft be entirely Rust? | **Mostly yes.** All of *our* code can be Rust. STEP export still needs Open CASCADE (C++) underneath, called from Rust. | The domain engine, drawings, PDF and DXF are already Rust. Python is left only for the host, MCP, CAD drivers, imports and the reference engine used by tests. No pure-Rust kernel writes reliable STEP today. |
-| A native app with Rust + GPUI, no server, no browser? | **Yes, with risks.** GPUI runs on macOS (Metal), Linux (wgpu) and Windows (Direct3D 11) and has what a 2D CAD editor needs. | It has no stable release and changes every week; docs are thin. A two-week prototype should confirm it before the full build. |
-| The same Rust UI on the web? | **Partly, not yet for production.** GPUI has an experimental web target on Zed's `main`. "Topcoat" is a different thing: a server-rendered Rust web framework that needs a server. | Keep today's web Studio (JavaScript UI + Rust WebAssembly engine) for Online and revisit GPUI web at a later gate. |
+| A native app in Rust, no server, no browser? | **Yes, with egui** (eframe + wgpu) on macOS, Windows and Linux. | egui is released, documented and runs the same code natively and in the browser. SolidCraft (MIT/Apache) is a working example of a CAD app built this way, native and on the web. GPUI was studied and dropped (§2.1). |
+| The same Rust UI on the web? | **Yes, with egui compiled to WebAssembly**, after a gate against today's web Studio (size, start time, smoothness, text input, zoom, accessibility). "Topcoat" is a different thing: a server-rendered Rust web framework that needs a server. | One interface for both editions removes the cost of keeping two UIs in step. Online keeps today's Studio until the egui build passes the gate (Phase 6). |
 
 A native Rust app without a web view has been built once already: the egui
 desktop app of PR #124 (about 49,000 lines of Rust, merged 18 November 2026,
@@ -109,7 +111,15 @@ holds a 97-row inventory of this kind; reuse it as the starting checklist.
 
 ## 2. Research (sources checked 9 December 2026)
 
-### 2.1 GPUI
+### 2.1 GPUI (studied, then dropped)
+
+Decision of 9 December 2026: egui for everything, GPUI no longer in the plan.
+What the Phase 0 GPUI prototype showed before it was stopped: on macOS it did
+everything asked (drawing, live dimension drag, number field, menus, native
+open/save, IT/EN, light/dark), but `gpui_web` has no file dialogs or menus and
+its release WebAssembly was 9.6 MB gzip; snapshots change weekly. The code
+stays in `prototypes/gpui/` for reference. The research below is kept as a
+record.
 
 - **Distribution.** The official `gpui` crate on crates.io stopped at 0.2.2
   (22 Oct 2025) [1]. Weekly snapshots of Zed's `main` are published as
@@ -159,11 +169,13 @@ holds a 97-row inventory of this kind; reuse it as the starting checklist.
   It has no link to GPUI. It does not fit Online (a static site with the
   engine running in the visitor's browser) and does not fit the native app
   (no server).
-- **Honest assessment.** GPUI on the web draws the whole UI on one canvas.
-  That costs browser features BikeCraft relies on today: native text
-  selection, browser zoom and find, form autofill, screen readers through the
-  DOM, the 390 px and 200 % zoom smokes. It is a fit for a later gate, not for
-  replacing Online now.
+- **Honest assessment.** GPUI on the web, like egui on the web, draws the
+  whole UI on one canvas. That costs browser features BikeCraft relies on
+  today: native text selection, browser zoom and find, form autofill, screen
+  readers through the DOM, the 390 px and 200 % zoom smokes. This is exactly
+  what the Phase 6 gate measures for the egui web build before Online moves
+  to it (egui exposes accessibility through AccessKit; its web coverage is
+  measured in Phase 0).
 
 ### 2.3 One-codebase alternatives (short)
 
@@ -181,9 +193,12 @@ check before relying on them.
 | Floem | Yes | No | Native only. |
 | Leptos | No | Yes (DOM) | Already piloted (#53, not adopted). |
 
-Bottom line: GPUI is a good choice for the **native** app. For **one codebase
-on both native and web today**, egui is the only proven option; GPUI web is
-the bet to watch.
+Bottom line: for **one codebase on both native and web**, egui is the proven
+option, and the plan now uses it for both editions (Q74, Q75). SolidCraft
+(`tangency-labs/solidcraft`, MIT/Apache, egui + winit + wgpu + vello, UI in
+`crates/ui-egui`, web build at app.solidcraft.io) shows a polished CAD
+interface done this way [24]; its theme and style may be reused with
+attribution.
 
 ### 2.4 3D and STEP in Rust
 
@@ -221,8 +236,8 @@ as described in §5.1. Both stay optional (Q77); the main path is cadrum.
 - **2D export:** already Rust — krilla 0.8.2 + krilla-svg for PDF, usvg/resvg
   0.47 for SVG and raster, own DXF writer (`bikecraft-sheet-pdf/src/dxf.rs`).
   `dxf` (IxMilia) is available if DXF *import* is ever needed [21].
-- **Fonts and text:** GPUI has its own text system; PDF embeds fonts through
-  krilla. No new crate needed.
+- **Fonts and text:** egui shapes text itself (fonts loaded at start); PDF
+  embeds fonts through krilla. No new crate needed.
 - **SQLite:** `rusqlite` with `bundled` (also wasm32 via `sqlite-wasm-rs`) [22].
   Only needed if the SQLite catalog export is kept; the runtime catalog is
   JSON.
@@ -248,12 +263,14 @@ crates/
                                      inside the native app bundle (no server)
   bikecraft-wasm           (exists)  grows to expose bikecraft-host to the web Studio
 apps/
-  bikecraft-native         (new)     native app (GPUI or egui, chosen in Phase 0, Q82),
-                                     own workspace so the root workspace still builds
-                                     without GPU libraries
+  bikecraft-app            (new)     one egui (eframe + wgpu) interface: built natively for
+                                     the desktop app and to WebAssembly for Online; own
+                                     workspace so the root workspace still builds without
+                                     GPU libraries
 web/ (today src/bikecraft/studio_assets + static_demo)
-                                     web Studio stays JS + WASM until the web gate (Phase 6);
-                                     its static folder is also the "host it yourself" download
+                                     web Studio stays JS + WASM until the egui web build
+                                     passes the gate (Phase 6); the static folder of Online
+                                     is also the "host it yourself" download
 ```
 
 Editions (Q81, 9 December 2026): **Online** (Cloudflare, static assets plus
@@ -261,8 +278,8 @@ WebAssembly) and the **native app**. There is no server edition any more:
 anyone who wants to host BikeCraft downloads Online's static folder and puts
 it on any web server. CLI, MCP and CAD (STEP) live in the native app.
 
-Rules: the core stays UI-free; the native app and the web Studio call the
-same `bikecraft-host` functions, so behaviour cannot drift; every phase keeps
+Rules: the core stays UI-free; the egui app and, until Phase 6, the web
+Studio call the same `bikecraft-host` functions, so behaviour cannot drift; every phase keeps
 Online releasable, and today's Self-hosted keeps working until its own
 removal phase (Phase R).
 
@@ -273,13 +290,13 @@ months, **XL** > 3 months.
 
 | Phase | Content | Ships | Size | Main risks |
 | --- | --- | --- | --- | --- |
-| **0. Prototypes and gates** | (a) GPUI window on macOS (+ `cargo check` for Linux and Windows): side drawing from `bikecraft-presentation`, one draggable dimension, one number field, open/save dialog, menu, Italian/English, light/dark, polished look. (a′) The same prototype with egui/eframe (Q82). (b) The same drawing in a browser with `gpui_web` and with eframe's web runner. (c) cadrum: export one complete frame to STEP and compare solids and volumes with `step_ocp` (≤ 0.1 %), plus the Open CASCADE licence check. Go/no-go: GPUI vs egui side by side (screenshots, smoothness, lines of code, build times, binary size, web maturity, API stability). | Nothing to users; a decision record | S–M | GPUI snapshot churn; Windows/Linux builds; cadrum build size |
+| **0. Prototypes and gates** | (a) egui/eframe window on macOS (+ `cargo check` for Linux and Windows): side drawing from `bikecraft-presentation`, one draggable dimension, one number field, open/save dialog, menu, Italian/English, light/dark, SolidCraft's egui theme where reusable. (b) The same egui code built to WebAssembly, as the future Online: download size, start time, smoothness, text input, 200 % zoom, accessibility, 390 px, compared with today's Online. (c) cadrum: export one complete frame to STEP and compare solids and volumes with `step_ocp` (≤ 0.1 %), plus the Open CASCADE licence check. No design work here: the new interface is designed separately. | Nothing to users; a decision record | S–M | Windows/Linux builds; WebAssembly size; cadrum build size |
 | **1. Host logic in Rust** | `bikecraft-host`: archive/revisions, imports, wizard, study documents, settings. Online adapters call it through WASM instead of JS copies; Python calls it through the native CLI. | Online (and today's Self-hosted) with less duplicated logic | M | Byte-for-byte parity with Python outputs; localStorage limits |
 | **2. CLI and MCP in Rust** | `bikecraft` binary: CLI commands and all 163 MCP tools with the same names and JSON. Golden tests compare Rust and Python answers tool by tool. | A standalone `bikecraft` binary (CLI + MCP) for early users; later bundled in the native app | M | Tool-by-tool parity; MCP clients' expectations |
 | **3. CAD in Rust** | `bikecraft-cad`: body plan + STEP via cadrum + preview mesh. OCP stays as test oracle until every body type matches. Decide SolidCraft/FreeCAD (Q77). | STEP without Python in the `bikecraft` binary; native app ready to use it | L | OCCT build on 3 OSes; numerical differences; loft approximations |
-| **4. Native app** (GPUI or egui per Phase 0; starts only when the product's features are stable) | 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build; the web Studio stays the reference. | Desktop previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); keeping two UIs in step; toolkit breaking changes; a plain look (the reason the egui app was dropped) |
+| **4. egui app** (starts only when the product's features are stable) | One interface for desktop and web. 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build and a web preview; the web Studio stays the reference. | Desktop and web previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); egui breaking changes between releases; a plain look (the reason the first egui app was dropped) |
 | **5. Packaging** | macOS signing and notarisation, Windows signing, Linux AppImage or Flatpak, updates, CI matrix. | Signed installers | M | Certificates and costs; Linux GPU drivers |
-| **6. Web gate** | Re-measure GPUI web (accessibility, zoom, text input, size, start time). Either move Online to the GPUI app on the web, or keep the JS Studio on the shared WASM host. | Online either unchanged or on GPUI | M–L if moving | Canvas-only UI loses browser features |
+| **6. Web gate** | Compare the egui WebAssembly build with today's web Studio: download size, start time, smoothness, text input, browser zoom, accessibility, 390 px, the existing Online smokes. If it passes, Online becomes the egui app and the JS Studio is retired. | Online on the egui app | M | Canvas-only UI loses browser features (find, text selection, screen readers through the DOM) |
 | **7. Retire Python** | Freeze the Python reference results as JSON fixtures, port the 47 oracle tests to Rust, remove `src/bikecraft` Python, pydantic and FastMCP. | Repo with no Python at runtime or in tests | M | Losing an independent oracle; fixture maintenance |
 | **R. Retire Self-hosted** (own phase, Q81) | Offer Online's static folder as a download with a short "put it on any web server" note and one smoke that serves it from a generic static server. Then remove the Python HTTP host, Docker Compose, the Self-hosted package, its docs and its separate release checks. | One web edition plus the native app | S–M | Today Self-hosted is the only place with MCP, CLI and CAD: removing it before Phases 2–3 ship the `bikecraft` binary leaves those users without them, so the code removal follows Phases 2–3 (the static download can ship at any time) |
 
@@ -301,11 +318,11 @@ prototype and, if useful, keeping it compiling against new snapshots.
 | OCP / `step_ocp.py` | Test oracle until cadrum matches, then removed or kept as optional sidecar (Q76) |
 | FreeCAD driver | Kept as an optional integration, outside the main path (Q77, §5.1) |
 | SolidCraft driver | Kept as optional, through MCP from Rust (Q77) |
-| Online on Cloudflare | Kept; moves to the shared WASM host in Phase 1; UI decided in Phase 6 (Q75); its static folder is the self-hosting download (Q81) |
+| Online on Cloudflare | Kept; moves to the shared WASM host in Phase 1; becomes the egui WebAssembly app after the Phase 6 gate (Q75); its static folder is the self-hosting download (Q81) |
 | Self-hosted (archive / Docker) | Retired as an edition (Q81): no server, Docker or dedicated package; code removed in Phase R |
-| Web Studio (JS) | Kept as reference until the native app reaches parity, and on Online until Phase 6 |
+| Web Studio (JS) | Kept as reference until the egui app reaches parity, and on Online until it passes the Phase 6 gate; then removed |
 | SQLite catalog export | Kept only if someone uses it; `rusqlite` if so |
-| Leptos pilot | Removed once a decision on the web UI is taken |
+| Leptos pilot | Removed (the web UI is egui, Q75) |
 
 ### 5.1 Optional FreeCAD integration without Python on the main path
 
@@ -334,28 +351,30 @@ for it; FreeCAD brings its own.
 | Tag | Question | Decision |
 | --- | --- | --- |
 | Q73 | Start a native desktop edition after 1.5? | Yes, after the Phase 0 prototypes and their go/no-go |
-| Q74 | UI framework for the native app | GPUI, confirmed by the Phase 0 prototype; reopened by Q82 as a GPUI vs egui comparison |
-| Q75 | Online's UI | Keep the web Studio (JS + WASM); re-evaluate GPUI web at the Phase 6 gate |
+| Q74 | UI framework for the native app | **egui** (eframe + wgpu), the same code for desktop and web, as SolidCraft does. GPUI dropped (first answer was GPUI; changed 9 December 2026) |
+| Q75 | Online's UI | **Replaced:** Online becomes the egui app compiled to WebAssembly, after the Phase 6 gate that compares it with today's web Studio. Until then Online keeps the web Studio (first answer: keep the JS Studio and re-evaluate GPUI web) |
 | Q76 | STEP without Python | cadrum over Open CASCADE |
 | Q77 | SolidCraft and FreeCAD | Both kept as optional integrations; the main path stays cadrum / Open CASCADE. FreeCAD is kept because it is far more mature than SolidCraft (§5.1) |
 | Q78 | Self-hosted edition | ~~Kept, rebuilt as one Rust program~~ — replaced by Q81 |
 | Q79 | Python reference engine and tests | Freeze its results into reference files, then remove Python |
 | Q80 | Platform order | macOS first, then Windows and Linux (they still compile from day one) |
 | Q81 | Editions (replaces Q78) | Two editions: Online (Cloudflare) and the native app. Self-hosted is no longer an edition with its own server: only Online's static folder is offered for download, to put on any web server (no Docker or dedicated package, no separate Self-hosted release checks; at most one smoke that the folder works from a generic static server). Removing Self-hosted from the code is its own phase (Phase R) |
-| Q82 | Toolkit comparison | Phase 0 builds the same prototype with egui/eframe (wgpu, optionally vello for 2D, as SolidCraft does with egui + winit + wgpu + vello) and on the web; the go/no-go compares GPUI and egui side by side: screenshots, smoothness, lines of code, build times, binary size, web maturity, API stability. Exact egui version pinned |
+| Q82 | Toolkit comparison | Superseded the same day by Q74 = egui: no side-by-side GPUI comparison. Phase 0 keeps the egui prototype (eframe + wgpu, optionally vello, exact egui version pinned) natively and on the web |
 
 Further guidance from the user (9 December 2026):
 
 - **Look and feel is a gate criterion.** The native app must look like a
   polished application (typography, spacing, light and dark theme, proper
-  components such as gpui-component), not a technical demo. Phase 0's
+  components; SolidCraft's egui interface is the reference), not a technical
+  demo. Phase 0's
   go/no-go judges visual quality explicitly, with screenshots side by side
   with today's web Studio.
 - **Timing.** Phase 4 (the full native app) starts only when the product's
   features have stabilised; the shared Rust core is ported first.
-- **iOS and iPadOS** come later, after macOS (GPUI has an iOS platform crate;
-  eframe's iOS support is to be checked then). Until then iPad users use
-  Online.
+- **iOS and iPadOS** come later, after macOS (eframe's iOS support is to be
+  checked then). Until then iPad users use Online.
+- **Design** of the new interface (home page, settings, contextual top bar, in
+  SolidCraft's style) is done separately; the Phase 0 prototype stays simple.
 
 ## Sources
 
@@ -372,7 +391,7 @@ Further guidance from the user (9 December 2026):
 11. Glass-HQ/gpui (community web fork): https://github.com/Glass-HQ/gpui
 12. Tokio blog, "Announcing Topcoat" (22 Jul 2026): https://tokio.rs/blog/2026-07-22-announcing-topcoat
 13. tokio-rs/topcoat: https://github.com/tokio-rs/topcoat
-14. docs.rs, eframe 0.35: https://docs.rs/eframe/=0.35.0/
+14. docs.rs, eframe 0.38 (pinned in Phase 0): https://docs.rs/eframe/=0.38.0/
 15. ricosjp/truck: https://github.com/ricosjp/truck
 16. hannobraun/fornjot (archived 19 Jun 2026): https://github.com/hannobraun/fornjot
 17. bschwind/opencascade-rs: https://github.com/bschwind/opencascade-rs
@@ -382,3 +401,4 @@ Further guidance from the user (9 December 2026):
 21. IxMilia/dxf-rs: https://github.com/IxMilia/dxf-rs
 22. rusqlite: https://github.com/rusqlite/rusqlite
 23. docs.rs, `rmcp` 3.12.1 (2 Dec 2026): https://docs.rs/crate/rmcp/latest
+24. tangency-labs/solidcraft (MIT/Apache, egui UI in `crates/ui-egui`; web: https://app.solidcraft.io): https://github.com/tangency-labs/solidcraft
