@@ -184,13 +184,14 @@ fn tube_profile_catalogue_and_stays() {
     let a = app(&mut h);
     a.open_command("profile");
     a.form_select("member", "down_tube".into());
-    set(a, "kind", "oval");
-    set(a, "width_mm", "40");
-    set(a, "height_mm", "30");
+    // Studio's default draft is one section at the three nodes: an oval for all of them.
+    set(a, "s0.shape", "oval");
+    set(a, "s0.width_mm", "40");
+    set(a, "s0.height_mm", "30");
     apply_one(a);
     let o = &geo(a)["tube_overrides"]["down_tube"];
-    assert_eq!(o["stations"][0]["kind"], "oval");
-    assert_eq!(o["stations"][0]["width_mm"], 40.0);
+    assert_eq!(o["centreline_stations"][0]["kind"], "oval");
+    assert_eq!(o["centreline_stations"][2]["width_mm"], 40.0);
     a.form_action("reset");
     assert!(geo(a)["tube_overrides"]["down_tube"].is_null());
 
@@ -241,7 +242,7 @@ fn topology_extra_tubes_and_rear_triangle() {
     set(a, "preset", "step-through");
     apply_one(a);
     assert!(geo(a)["topology"]["step_through"].is_object());
-    assert!(a.form().unwrap().field("step.head_offset_mm").is_some());
+    assert!(a.form().unwrap().field("st.head").is_some());
 
     a.open_command("rear_triangle");
     if geo(a)["rear_triangle"]["dropouts"].is_null() {

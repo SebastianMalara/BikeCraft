@@ -1,11 +1,14 @@
-//! Tubi tab: Tubi da catalogo, Profilo e curve, Sezioni, Manicotti, Foderi
-//! verticali e orizzontali, Carro (U2c). U3 adds Materiale and Instradamento cavi
-//! and the station-by-station profile editor here.
+//! Tubi tab: Tubi da catalogo, Profilo e curve (the station-by-station editor),
+//! Sezioni, Manicotti, Foderi verticali e orizzontali, Carro (U2c); Materiale and
+//! Instradamento cavi (U3 P1).
 
-use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+use serde_json::{json, Map, Value};
 
 use super::{no_action, no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::app::BikeCraftApp;
+use crate::forms::{format, parse};
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: no_action },
@@ -22,12 +25,100 @@ pub const PANELS: &[Panel] = &[
         instant: no_instant,
         action: rear_triangle_action,
     },
+    Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: no_action },
+    Panel { cmd: "routing", frame_lock: false, build: routing, apply: apply_routing, instant: no_instant, action: routing_action },
 ];
 
 /// Rows this tab adds to the project tree (none yet: the frame's tubes are built in).
 pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
     Vec::new()
 }
+
+// ----- shared helpers -----------------------------------------------------------------------
+
+/// Change the panel's selector state (rows added to the draft, a study's last
+/// result) without losing what was typed: the new form keeps every typed text
+/// whose field still exists, and `extra` fills the new fields.
+pub(super) fn restructure(app: &mut BikeCraftApp, change: impl FnOnce(&mut BTreeMap<String, String>), extra: &[(String, String)]) {
+    let (Some(old), Some(p)) = (app.form(), app.panel()) else { return };
+    let typed: BTreeMap<String, String> =
+        old.fields.iter().zip(&p.draft).filter(|(f, t)| t.trim() != f.value.trim()).map(|(f, t)| (f.key.clone(), t.clone())).collect();
+    if let Some(p) = app.panel_mut() {
+        change(&mut p.sel);
+    }
+    let Some(new) = app.form() else { return };
+    let draft: Vec<String> = new
+        .fields
+        .iter()
+        .map(|f| {
+            extra
+                .iter()
+                .find(|(k, _)| *k == f.key)
+                .map(|(_, v)| v.clone())
+                .or_else(|| typed.get(&f.key).cloned())
+                .unwrap_or_else(|| f.value.clone())
+        })
+        .collect();
+    if let Some(p) = app.panel_mut() {
+        p.draft = draft;
+        p.error = None;
+    }
+}
+
+/// The typed text of every field of the open panel, by key.
+pub(super) fn typed(app: &BikeCraftApp) -> BTreeMap<String, String> {
+    match (app.form(), app.panel()) {
+        (Some(form), Some(p)) => form.fields.iter().zip(&p.draft).map(|(f, t)| (f.key.clone(), t.trim().to_string())).collect(),
+        _ => BTreeMap::new(),
+    }
+}
+
+/// A [`Ctx`] for an apply (the draft carries the app and the selectors).
+pub(super) fn ctx<'a>(d: &'a Draft) -> Ctx<'a> {
+    Ctx { lang: d.app.lang(), units: d.app.settings.units, app: d.app, sel: d.sel }
+}
+
+pub(super) fn number_field(c: &Ctx, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
+    Field::new(key, label, Kind::Number { unit, min: None, max: None }, v.map_or(String::new(), |v| format(c.units, unit, v)))
+}
+
+/// A typed number in model units: the exact model value when the text is the one
+/// shown (so an untouched row is sent unchanged), else the parsed text; checked
+/// against Studio's closed input range.
+pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64, f64)) -> Result<f64, String> {
+    let lang = d.app.lang();
+    let units = d.app.settings.units;
+    let Some(f) = d.form.field(key) else { return exact.ok_or_else(|| key.to_string()) };
+    let unit = f.unit().unwrap_or(Unit::Plain);
+    let text = d.text(key).unwrap_or_default();
+    let v = match exact {
+        Some(v) if text == f.value.trim() => v,
+        _ => parse(units, unit, &text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", &text)]))?,
+    };
+    if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
+        let u = crate::forms::unit_text(units, unit);
+        let (a, b) = (format!("{}{u}", format(units, unit, range.0)), format!("{}{u}", format(units, unit, range.1)));
+        return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
+    }
+    Ok(v)
+}
+
+/// The numbers in a core message, in order ("1.5", "12").
+fn numbers(message: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for ch in message.chars().chain([' ']) {
+        if ch.is_ascii_digit() || (ch == '.' && !cur.is_empty()) {
+            cur.push(ch);
+        } else if !cur.is_empty() {
+            out.push(cur.trim_end_matches('.').to_string());
+            cur.clear();
+        }
+    }
+    out
+}
+
+// ----- U2c panels ---------------------------------------------------------------------------
 
 fn seatstays(c: &Ctx) -> Form {
     stays(c, false)
@@ -67,65 +158,6 @@ fn tube_catalog(c: &Ctx) -> Form {
 /// The wall at a tube's start, from its butting profile (`[[s, wall], …]`).
 fn end_wall(details: &Value) -> Option<f64> {
     details["profile"][0][1].as_f64().or_else(|| details["wall"].as_f64())
-}
-
-pub const PROFILE_MEMBERS: &[&str] = &["top_tube", "down_tube", "seat_tube"];
-
-fn tube_axis(member: &str) -> (&'static str, &'static str) {
-    match member {
-        "down_tube" => ("bb", "head_bottom"),
-        "seat_tube" => ("bb", "seat_top"),
-        _ => ("seat_top", "head_top"),
-    }
-}
-
-fn profile(c: &Ctx) -> Form {
-    let member = c.sel("member", "top_tube");
-    let axis = tube_axis(&member);
-    let mut f = Form { schematic: true, highlight: vec![axis], ..Default::default() };
-    f.push(
-        c.choice(
-            "member",
-            "tube.member",
-            PROFILE_MEMBERS.iter().map(|m| (m.to_string(), c.t(&format!("tube.role.{m}")))).collect(),
-            &member,
-        )
-        .behaviour(Behaviour::Selector),
-    );
-    let o = &c.scene()["effective_geometry"]["tube_overrides"][member.as_str()];
-    let st = &o["stations"][0];
-    let details = &c.scene()["tube_details"][member.as_str()];
-    let od = details["diameters"][0].as_f64();
-    let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
-    let n = |v: &Value, d: Option<f64>| v.as_f64().or(d);
-    let kind = st["kind"].as_str().unwrap_or("round");
-    f.push(c.choice(
-        "kind",
-        "tube.shape",
-        ["round", "oval", "rectangular", "aero"].iter().map(|k| (k.to_string(), c.t(&format!("tube.kind.{k}")))).collect(),
-        kind,
-    ));
-    f.push(c.num("width_mm", "tube.width", Unit::Mm, n(&st["width_mm"], od)).at(Anchor::Between(axis.0, axis.1)));
-    f.push(c.num("height_mm", "tube.height", Unit::Mm, n(&st["height_mm"], od)));
-    f.push(c.num("wall_mm", "tube.wall", Unit::Mm, n(&st["wall_mm"], end_wall(details).or(Some(0.9)))));
-    f.push(c.num("corner_radius_mm", "tube.cornerRadius", Unit::Mm, n(&st["corner_radius_mm"], Some(0.0))));
-    f.push(c.num("stock_length_mm", "tube.stockLength", Unit::Mm, n(&o["stock_length_mm"], length.map(|l| l.ceil() + 20.0))));
-    f.push(c.num("trim_start_mm", "tube.trim", Unit::Mm, n(&o["trim_start_mm"], Some(0.0))).at(Anchor::Point(axis.0)));
-    f.push(c.num("roll_deg", "tube.roll", Unit::Deg, n(&o["roll_deg"], Some(0.0))));
-    f.push(c.check("reverse", "tube.reverse", o["reverse"] == true));
-    f.push(Field::new("source", c.t("tube.source"), Kind::Text, o["source"].as_str().unwrap_or("BikeCraft")));
-    f.heading(&c.t("tube.chordPosition"));
-    for i in 0..3 {
-        let b = &o["bends"][i];
-        f.push(c.num(&format!("bend{i}.fraction"), "tube.chordPosition", Unit::Pct, b["fraction"].as_f64()));
-        f.push(c.num(&format!("bend{i}.offset_mm"), "tube.offset", Unit::Mm, b["offset_mm"].as_f64()));
-        f.push(c.num(&format!("bend{i}.radius_mm"), "tube.radius", Unit::Mm, b["radius_mm"].as_f64()));
-    }
-    if o.is_object() {
-        let reset = if member == "seat_tube" { "tube.resetStandard" } else { "tube.resetCatalogue" };
-        f.push(Field::new("reset", c.t(reset), Kind::Button, ""));
-    }
-    f
 }
 
 fn sections(c: &Ctx) -> Form {
@@ -259,8 +291,6 @@ fn rear_triangle(c: &Ctx) -> Form {
     f
 }
 
-// ----- applying ----------------------------------------------------------------------------
-
 fn apply_fields(d: &Draft) -> Outcome {
     d.engine().set_fields(d.doc(), d.scene(), &d.pairs(), d.app.reference_frame).map(Some)
 }
@@ -276,40 +306,6 @@ fn apply_catalog(d: &Draft) -> Outcome {
         return Ok(None);
     }
     d.engine().set_fields(d.doc(), d.scene(), &pairs, false).map(Some)
-}
-
-fn apply_profile(d: &Draft) -> Outcome {
-    let member = d.sel("member", "top_tube");
-    let kind = d.text("kind").unwrap_or_else(|| "round".into());
-    let width = d.num("width_mm", Unit::Mm).ok_or("width")?;
-    let height = if kind == "round" { width } else { d.num("height_mm", Unit::Mm).ok_or("height")? };
-    let wall = d.num("wall_mm", Unit::Mm).ok_or("wall")?;
-    let corner = d.num("corner_radius_mm", Unit::Mm).unwrap_or(0.0);
-    let stock = d.num("stock_length_mm", Unit::Mm).ok_or("stock")?;
-    let station =
-        |s: f64| json!({"s_mm": s, "kind": kind, "width_mm": width, "height_mm": height, "wall_mm": wall, "corner_radius_mm": corner});
-    let mut bends = Vec::new();
-    for i in 0..3 {
-        if let (Some(fr), Some(off), Some(r)) = (
-            d.num(&format!("bend{i}.fraction"), Unit::Pct),
-            d.num(&format!("bend{i}.offset_mm"), Unit::Mm),
-            d.num(&format!("bend{i}.radius_mm"), Unit::Mm),
-        ) {
-            bends.push(json!({"fraction": fr, "offset_mm": off, "radius_mm": r}));
-        }
-    }
-    let o = json!({
-        "stock_length_mm": stock,
-        "trim_start_mm": d.num("trim_start_mm", Unit::Mm).unwrap_or(0.0),
-        "reverse": d.text("reverse").as_deref() == Some("true"),
-        "roll_deg": d.num("roll_deg", Unit::Deg).unwrap_or(0.0),
-        "source": d.text("source").filter(|s| !s.is_empty()).unwrap_or_else(|| "BikeCraft".into()),
-        "stations": [station(0.0), station(stock)],
-        "bends": bends,
-    });
-    let mut all = d.scene()["effective_geometry"]["tube_overrides"].as_object().cloned().unwrap_or_default();
-    all.insert(member, o);
-    d.engine().set_fields(d.doc(), d.scene(), &[("tube_overrides", Value::Object(all))], false).map(Some)
 }
 
 fn apply_sleeves(d: &Draft) -> Outcome {
@@ -365,21 +361,1716 @@ fn stays_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     app.engine.stay_edit(&d.document, &d.drawing.scene, &format!("{family}stay_drive"), json!({"set_per_side": value == "true"})).map(Some)
 }
 
-fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if key != "reset" {
-        return Ok(None);
-    }
-    let member = app.panel().and_then(|p| p.sel.get("member").cloned()).unwrap_or_else(|| "top_tube".into());
-    let d = app.doc();
-    // As Studio: the remaining overrides, an empty object when none is left.
-    let mut all = d.drawing.scene["effective_geometry"]["tube_overrides"].as_object().cloned().unwrap_or_default();
-    all.remove(&member);
-    app.engine.set_fields(&d.document, &d.drawing.scene, &[("tube_overrides", Value::Object(all))], false).map(Some)
-}
-
 fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key != "seed" {
         return Ok(None);
     }
     app.engine.operation("project.rear_triangle", json!({"document": app.doc().document})).map(Some)
+}
+
+// ----- Profilo e curve: the station-by-station editor ----------------------------------------
+//
+// Studio's tube editor (`studio.js` `openTubeEditor`, `sectionFields`,
+// `tubeStationRow`, `tubeDraft`, `applyTubeDraft`; `tube-sections.js`): one row
+// per station (shape, position, outer size, wall, corner), stations added and
+// removed in the draft, the whole profile applied as one `project.geometry`
+// edit of `tube_overrides`.
+
+pub const PROFILE_MEMBERS: &[&str] = &["top_tube", "down_tube", "seat_tube"];
+/// `SECTION_PRESETS` of `tube-sections.js`.
+pub const PRESETS: &[&str] = &["round", "square", "rectangular", "oval", "aero"];
+/// `TUBE_MATERIALS` of `tube-sections.js`.
+pub const MATERIALS: &[&str] = &["steel", "aluminium", "titanium", "carbon"];
+/// Studio's limit on station rows after the first (`#add-tube-station`).
+const MAX_STATION_ROWS: usize = 15;
+const MAX_BENDS: usize = 3;
+
+fn tube_axis(member: &str) -> (&'static str, &'static str) {
+    match member {
+        "down_tube" => ("bb", "head_bottom"),
+        "seat_tube" => ("bb", "seat_top"),
+        _ => ("seat_top", "head_top"),
+    }
+}
+
+/// Studio's `isTubeOmitted`.
+fn omitted(c: &Ctx, member: &str) -> bool {
+    let topo = &c.scene()["effective_geometry"]["topology"];
+    (member == "top_tube" && topo["omit_top_tube"] == true) || (member == "down_tube" && topo["omit_down_tube"] == true)
+}
+
+/// The tube the editor shows: the chosen one, or the next present one as Studio's
+/// `syncTubeInspector` falls back.
+fn profile_member(c: &Ctx) -> String {
+    let m = c.sel("member", "top_tube");
+    if !omitted(c, &m) {
+        return m;
+    }
+    if !omitted(c, "down_tube") { "down_tube" } else { "seat_tube" }.to_string()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Node {
+    Start,
+    Middle,
+    End,
+    Station,
+}
+
+#[derive(Clone, Debug)]
+struct Section {
+    preset: String,
+    width: f64,
+    height: f64,
+    wall: f64,
+    corner: f64,
+}
+
+impl Section {
+    fn of(st: &Value) -> Self {
+        let n = |k: &str| st[k].as_f64().unwrap_or(0.0);
+        Section { preset: preset_of(st), width: n("width_mm"), height: n("height_mm"), wall: n("wall_mm"), corner: n("corner_radius_mm") }
+    }
+    /// `storedSection`: the kind and sizes stored for a preset.
+    fn stored(&self) -> Map<String, Value> {
+        let kind = stored_kind(&self.preset);
+        let height = if matches!(self.preset.as_str(), "round" | "square") { self.width } else { self.height };
+        let corner = if kind == "rectangular" { self.corner } else { 0.0 };
+        let mut m = Map::new();
+        m.insert("kind".into(), json!(kind));
+        m.insert("width_mm".into(), json!(self.width));
+        m.insert("height_mm".into(), json!(height));
+        m.insert("wall_mm".into(), json!(self.wall));
+        m.insert("corner_radius_mm".into(), json!(corner));
+        m
+    }
+}
+
+/// The kind a preset is stored as (a square is a rectangle).
+fn stored_kind(preset: &str) -> &str {
+    if preset == "square" {
+        "rectangular"
+    } else {
+        preset
+    }
+}
+
+/// `presetOf`: a rectangle with equal sides is a square.
+fn preset_of(st: &Value) -> String {
+    let kind = st["kind"].as_str().unwrap_or("round");
+    let (w, h) = (st["width_mm"].as_f64().unwrap_or(0.0), st["height_mm"].as_f64().unwrap_or(-1.0));
+    if kind == "rectangular" && (w - h).abs() < 1e-9 {
+        "square".into()
+    } else {
+        kind.into()
+    }
+}
+
+#[derive(Clone, Debug)]
+struct StationRow {
+    key: String,
+    node: Node,
+    /// `at` (0–1) on the centreline, or `s_mm` on the stock.
+    pos: f64,
+    section: Section,
+    new: bool,
+}
+
+#[derive(Clone, Debug)]
+struct BendRow {
+    key: String,
+    fraction: f64,
+    offset: f64,
+    radius: f64,
+    new: bool,
+}
+
+/// The editor's model: the document's override (or Studio's default draft) as rows.
+struct Profile {
+    member: String,
+    /// The override in the document (`null` when the tube follows the catalogue).
+    current: Value,
+    draft: Value,
+    nodes: bool,
+    rows: Vec<StationRow>,
+    bends: Vec<BendRow>,
+    uniform: bool,
+    /// The selector stamp that keeps rows added to the draft (`base`).
+    base: String,
+}
+
+/// Studio's `defaultTubeDraft(role)`: a new profile authored at the tube's nodes.
+fn default_tube_draft(c: &Ctx, role: &str) -> Value {
+    let spec = &c.scene()["effective_geometry"];
+    let code = spec[role]["code"].as_str().unwrap_or("");
+    let tube = c.app.engine.resources().tubes.iter().find(|t| t.code == code);
+    let (diameter, wall) = if role == "seat_tube" {
+        (spec["seat_od"].as_f64().unwrap_or(28.6), spec["seat_wall"].as_f64().unwrap_or(0.9))
+    } else {
+        (tube.map_or(35.0, |t| t.od), tube.map_or(0.8, |t| t.thickness[1]))
+    };
+    let section =
+        |at: f64| json!({"kind": "round", "width_mm": diameter, "height_mm": diameter, "wall_mm": wall, "corner_radius_mm": 0, "at": at});
+    json!({"roll_deg": 0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
+}
+
+fn profile_model(c: &Ctx) -> Profile {
+    let member = profile_member(c);
+    let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
+    let draft = if current.is_object() { current.clone() } else { default_tube_draft(c, &member) };
+    let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());
+    let nodes = centre.is_some();
+    let stations: Vec<Value> = centre.or(draft["stations"].as_array()).cloned().unwrap_or_default();
+    let last = stations.len().saturating_sub(1);
+    let mut rows: Vec<StationRow> = stations
+        .iter()
+        .enumerate()
+        .map(|(i, st)| {
+            let pos = if nodes { st["at"].as_f64().unwrap_or(0.0) } else { st["s_mm"].as_f64().unwrap_or(0.0) };
+            let node = if i == 0 {
+                Node::Start
+            } else if i == last {
+                Node::End
+            } else if nodes && (pos - 0.5).abs() < 1e-12 {
+                Node::Middle
+            } else {
+                Node::Station
+            };
+            StationRow { key: format!("s{i}"), node, pos, section: Section::of(st), new: false }
+        })
+        .collect();
+    let keys = ["kind", "width_mm", "height_mm", "wall_mm", "corner_radius_mm"];
+    let uniform = !stations.is_empty()
+        && stations.len() == if nodes { 3 } else { 2 }
+        && stations[1..].iter().all(|s| {
+            keys.iter().all(|k| {
+                s[*k].as_f64().unwrap_or(0.0) == stations[0][*k].as_f64().unwrap_or(0.0) && s[*k].as_str() == stations[0][*k].as_str()
+            })
+        });
+    let mut bends: Vec<BendRow> = draft["bends"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, b)| BendRow {
+            key: format!("b{i}"),
+            fraction: b["fraction"].as_f64().unwrap_or(0.5),
+            offset: b["offset_mm"].as_f64().unwrap_or(0.0),
+            radius: b["radius_mm"].as_f64().unwrap_or(40.0),
+            new: false,
+        })
+        .collect();
+    // Rows added to the draft live while the document's profile is the one they were added to.
+    let base = format!("{}:{member}:{current}", step_mark(c.app));
+    if c.sel.get("rows.base") == Some(&base) {
+        let count = |k: &str| c.sel.get(k).and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+        let end = rows.len().saturating_sub(1);
+        for k in 0..count("rows.stations") {
+            let template = rows.first().map(|r| r.section.clone()).unwrap_or(Section::of(&Value::Null));
+            rows.insert(end + k, StationRow { key: format!("n{k}"), node: Node::Station, pos: f64::NAN, section: template, new: true });
+        }
+        for k in 0..count("rows.bends") {
+            bends.push(BendRow { key: format!("nb{k}"), fraction: f64::NAN, offset: f64::NAN, radius: f64::NAN, new: true });
+        }
+    }
+    Profile { member, current, draft, nodes, rows, bends, uniform, base }
+}
+
+fn kind_options(c: &Ctx) -> Vec<(String, String)> {
+    PRESETS.iter().map(|k| (k.to_string(), c.t(&format!("tube.kind.{k}")))).collect()
+}
+
+/// `stationName`/legend of a row, as Studio's `syncTubeDraft` names them.
+fn row_title(c: &Ctx, p: &Profile, i: usize, row: &StationRow) -> String {
+    let pct = |v: f64| if v.is_finite() { format!("{:.1}", v * 100.0) } else { "–".into() };
+    match (row.node, p.nodes) {
+        (Node::Start, true) => c.t("tube.authored.nodeStart"),
+        (Node::Start, false) => c.lang.f("tube.station", &[("index", "1")]),
+        (Node::Middle, _) => c.t("tube.authored.middleNode"),
+        (Node::End, true) => c.t("tube.authored.endNode"),
+        (Node::End, false) => c.t("tube.finalStation"),
+        (Node::Station, true) => c.lang.f("tube.authored.station", &[("index", &(i + 1).to_string()), ("position", &pct(row.pos))]),
+        (Node::Station, false) => c.lang.f("tube.station", &[("index", &(i + 1).to_string())]),
+    }
+}
+
+/// The width field's label for a preset (Studio's `syncTubeDraft`).
+fn width_label(preset: &str) -> &'static str {
+    match preset {
+        "round" => "tube.diameter",
+        "aero" => "tube.rearDiameter",
+        "square" => "tube.authored.side",
+        _ => "tube.width",
+    }
+}
+
+fn profile(c: &Ctx) -> Form {
+    let p = profile_model(c);
+    let axis = tube_axis(&p.member);
+    let mut f = Form { schematic: true, highlight: vec![axis], window: true, ..Default::default() };
+    let members: Vec<(String, String)> =
+        PROFILE_MEMBERS.iter().filter(|m| !omitted(c, m)).map(|m| (m.to_string(), c.t(&format!("tube.role.{m}")))).collect();
+    f.push(c.choice("member", "tube.member", members, &p.member).behaviour(Behaviour::Selector));
+    // The resolved stations, one row each (position, outer size, wall), as the core reports them.
+    let resolved = &c.scene()["tubing"][p.member.as_str()];
+    if let Some(samples) = resolved["stations"].as_array().filter(|s| !s.is_empty()) {
+        let rows = samples
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let sec = &s["section"];
+                let name = match s["node"].as_str() {
+                    Some("start") => c.t("tube.authored.nodeStart"),
+                    Some("middle") => c.t("tube.authored.nodeMiddle"),
+                    Some("end") => c.t("tube.authored.nodeEnd"),
+                    _ => c.lang.f("tube.authored.nodeStation", &[("index", &(i + 1).to_string())]),
+                };
+                let kind = sec["kind"].as_str().unwrap_or("round");
+                let shape = if kind == "blend" { "↔".to_string() } else { c.t(&format!("tube.kind.{}", preset_of(sec))) };
+                let mm = |v: &Value| v.as_f64().map_or("—".into(), |v| c.units.format(v));
+                vec![name, mm(&s["s_mm"]), shape, format!("{} × {}", mm(&sec["width_mm"]), mm(&sec["height_mm"])), mm(&sec["wall_mm"])]
+            })
+            .collect();
+        let u = c.units.suffix();
+        f.push(Field::new(
+            "stations",
+            c.t("tube.stock"),
+            Kind::Table {
+                columns: vec![
+                    c.t("tube_station"),
+                    format!("s ({u})"),
+                    c.t("tube.authored.rowShape"),
+                    format!("{} ({u})", c.t("tube.width").replace(" (mm)", "")),
+                    format!("{} ({u})", c.t("tube.wall").replace(" (mm)", "")),
+                ],
+                rows,
+            },
+            "",
+        ));
+    }
+    let material = p.draft["material"].as_str().unwrap_or("").to_string();
+    let mut mats = vec![(String::new(), c.t("tube.authored.materialNone"))];
+    mats.extend(MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))));
+    let mut material_field = c.choice("material", "tube.authored.material", mats, &material);
+    if let Some(report) = material_report(c, resolved) {
+        material_field = material_field.hint(report);
+    }
+    f.push(material_field);
+
+    f.heading(&c.t("tube.stock"));
+    let reference = if p.nodes { "nodes" } else { "stock" };
+    f.push(
+        c.choice(
+            "reference",
+            "tube.authored.reference",
+            vec![("nodes".into(), c.t("tube.authored.referenceNodes")), ("stock".into(), c.t("tube.authored.referenceStock"))],
+            reference,
+        )
+        .hint(c.t(if p.nodes { "tube.authored.referenceHelpNodes" } else { "tube.authored.referenceHelpStock" })),
+    );
+    f.push(c.check("uniform", "tube.uniform", p.uniform));
+    let n = |k: &str, d: f64| Some(p.draft[k].as_f64().unwrap_or(d));
+    f.push(number_field(c, "stock_length_mm", &c.t("tube.stockLength"), Unit::Mm, n("stock_length_mm", 1000.0)).enabled(!p.nodes));
+    f.push(number_field(c, "trim_start_mm", &c.t("tube.trim"), Unit::Mm, n("trim_start_mm", 0.0)).enabled(!p.nodes));
+    f.push(c.check("reverse", "tube.reverse", p.draft["reverse"] == true).enabled(!p.nodes));
+    f.push(number_field(c, "roll_deg", &c.t("tube.roll"), Unit::Deg, n("roll_deg", 0.0)));
+    f.push(Field::new("source", c.t("tube.source"), Kind::Text, p.draft["source"].as_str().unwrap_or("")));
+
+    for (i, row) in p.rows.iter().enumerate() {
+        f.heading(&row_title(c, &p, i, row));
+        let k = &row.key;
+        let shown = |v: f64| if row.new { None } else { Some(v) };
+        let shape = if row.new { String::new() } else { row.section.preset.clone() };
+        f.push(Field::new(format!("{k}.shape"), c.t("tube.authored.rowShape"), Kind::Choice(kind_options(c)), shape));
+        if row.node == Node::Station {
+            let field = if p.nodes {
+                number_field(c, &format!("{k}.pos"), &c.t("tube.authored.position"), Unit::Pct, shown(row.pos))
+            } else {
+                number_field(c, &format!("{k}.pos"), &c.t("tube.stockPosition"), Unit::Mm, shown(row.pos))
+            };
+            f.push(field);
+        }
+        let w = number_field(c, &format!("{k}.width_mm"), &c.t(width_label(&row.section.preset)), Unit::Mm, shown(row.section.width));
+        f.push(if row.node == Node::Start {
+            w.at(Anchor::Point(axis.0))
+        } else if row.node == Node::End {
+            w.at(Anchor::Point(axis.1))
+        } else {
+            w
+        });
+        let h_label = if row.section.preset == "aero" { "tube.chord" } else { "tube.height" };
+        f.push(number_field(c, &format!("{k}.height_mm"), &c.t(h_label), Unit::Mm, shown(row.section.height)));
+        f.push(number_field(c, &format!("{k}.wall_mm"), &c.t("tube.wall"), Unit::Mm, shown(row.section.wall)));
+        f.push(number_field(c, &format!("{k}.corner_radius_mm"), &c.t("tube.cornerRadius"), Unit::Mm, shown(row.section.corner)));
+        if row.node == Node::Station {
+            f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
+        }
+    }
+    let rows_after_first = p.rows.len().saturating_sub(1);
+    f.push(Field::new("add_station", c.t("tube.addStation"), Kind::Button, "").enabled(rows_after_first < MAX_STATION_ROWS));
+
+    f.heading(&c.t("tube.bends"));
+    for (i, b) in p.bends.iter().enumerate() {
+        let k = &b.key;
+        let shown = |v: f64| if b.new { None } else { Some(v) };
+        f.heading(&c.lang.f("tube.bend", &[("index", &(i + 1).to_string())]));
+        f.push(number_field(c, &format!("{k}.fraction"), &c.t("tube.chordPosition"), Unit::Pct, shown(b.fraction)));
+        f.push(number_field(c, &format!("{k}.offset_mm"), &c.t("tube.offset"), Unit::Mm, shown(b.offset)));
+        f.push(number_field(c, &format!("{k}.radius_mm"), &c.t("tube.radius"), Unit::Mm, shown(b.radius)));
+        f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
+    }
+    f.push(Field::new("add_bend", c.t("tube.addBend"), Kind::Button, "").enabled(p.bends.len() < MAX_BENDS));
+    if p.current.is_object() {
+        let reset = if p.member == "seat_tube" { "tube.resetStandard" } else { "tube.resetCatalogue" };
+        f.push(Field::new("reset", c.t(reset), Kind::Button, ""));
+    }
+    f.notes.push(c.t("tube.editorHelp"));
+    f
+}
+
+/// Studio's `tube.authored.materialReport` under the material of a resolved tube.
+fn material_report(c: &Ctx, resolved: &Value) -> Option<String> {
+    let material = resolved["material"].as_str()?;
+    let mass = resolved["estimated_mass_g"].as_f64()?;
+    let density = resolved["assumed_density_g_cm3"].as_f64()?;
+    Some(c.lang.f(
+        "tube.authored.materialReport",
+        &[
+            ("material", &c.t(&format!("tube.authored.material.{material}"))),
+            ("density", &format!("{density:.2}")),
+            ("mass", &format!("{mass:.0} g")),
+        ],
+    ))
+}
+
+/// Studio's `tubeErrorText`: the editor's own words for the core's section errors.
+fn tube_error(lang: crate::i18n::Lang, message: &str) -> String {
+    let n = numbers(message);
+    if message.contains("The shape change between stations") && n.len() >= 5 {
+        return lang.f("tube.authored.slopeError", &[("from", &n[0]), ("to", &n[1]), ("move", &n[2]), ("over", &n[3]), ("needed", &n[4])]);
+    }
+    if message.contains("Invalid tube section at station") && message.contains("leaves no bore") && n.len() >= 4 {
+        return lang.f("tube.authored.boreError", &[("station", &n[0]), ("wall", &n[1]), ("size", &n[2]), ("limit", &n[3])]);
+    }
+    if message.contains("bore no longer surrounds the tube axis") {
+        return lang.t("tube.authored.aeroBoreError").into();
+    }
+    if message.contains("Centreline stations need the start, middle and end nodes") {
+        return lang.t("tube.authored.orderError").into();
+    }
+    match message {
+        "Tube stock is too short for the curved cut" => lang.t("tube.stockError").into(),
+        "Bend radius is too small for section envelope" => lang.t("tube.bendError").into(),
+        _ => message.to_string(),
+    }
+}
+
+/// One station row as typed: its section (exact when untouched).
+fn read_section(d: &Draft, row: &StationRow) -> Result<Section, String> {
+    let k = &row.key;
+    let exact = |v: f64| (!row.new).then_some(v);
+    let preset = d.text(&format!("{k}.shape")).filter(|s| PRESETS.contains(&s.as_str())).unwrap_or_else(|| row.section.preset.clone());
+    Ok(Section {
+        width: read_number(d, &format!("{k}.width_mm"), exact(row.section.width), (0.0, 200.0))?,
+        height: read_number(d, &format!("{k}.height_mm"), exact(row.section.height), (0.0, 200.0))?,
+        wall: read_number(d, &format!("{k}.wall_mm"), exact(row.section.wall), (0.0, 100.0))?,
+        corner: read_number(d, &format!("{k}.corner_radius_mm"), exact(row.section.corner), (0.0, 100.0))?,
+        preset,
+    })
+}
+
+fn station(pos_key: &str, pos: f64, s: &Section) -> Value {
+    let mut m = s.stored();
+    m.insert(pos_key.into(), json!(pos));
+    Value::Object(m)
+}
+
+/// The mean section of two of the same kind (Studio's midpoint and middle node).
+fn mean(a: &Section, b: &Section) -> Section {
+    if stored_kind(&a.preset) != stored_kind(&b.preset) {
+        return a.clone();
+    }
+    Section {
+        preset: a.preset.clone(),
+        width: (a.width + b.width) / 2.0,
+        height: (a.height + b.height) / 2.0,
+        wall: (a.wall + b.wall) / 2.0,
+        corner: (a.corner + b.corner) / 2.0,
+    }
+}
+
+/// Studio's `tubeDraft()` from the typed rows: the override to send.
+fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
+    let lang = d.app.lang();
+    let to_nodes = d.text("reference").map_or(p.nodes, |r| r == "nodes");
+    let uniform = d.text("uniform").as_deref() == Some("true");
+    let stock = read_number(d, "stock_length_mm", Some(p.draft["stock_length_mm"].as_f64().unwrap_or(1000.0)), (0.0, 5000.0))?;
+    let source = d.text("source").unwrap_or_default();
+    if source.is_empty() {
+        return Err(lang.f("field_invalid", &[("field", lang.t("tube.source")), ("text", "")]));
+    }
+    let mut bends = Vec::new();
+    for b in &p.bends {
+        if d.text(&format!("{}.remove", b.key)).as_deref() == Some("true") {
+            continue;
+        }
+        let exact = |v: f64| (!b.new).then_some(v);
+        let fraction = read_number(d, &format!("{}.fraction", b.key), exact(b.fraction), (0.0, 1.0))?;
+        let offset = read_number(d, &format!("{}.offset_mm", b.key), exact(b.offset), (-200.0, 200.0))?;
+        let radius = read_number(d, &format!("{}.radius_mm", b.key), exact(b.radius), (0.0, 2000.0))?;
+        let bend = json!({"fraction": fraction, "offset_mm": offset, "radius_mm": radius});
+        if b.new {
+            // A new bend goes where Studio's widest-interval insert puts it: in fraction order.
+            let at = bends.iter().position(|x: &Value| x["fraction"].as_f64().unwrap_or(0.0) > fraction).unwrap_or(bends.len());
+            bends.insert(at, bend);
+        } else {
+            bends.push(bend);
+        }
+    }
+    let mut common = Map::new();
+    common.insert("roll_deg".into(), json!(read_number(d, "roll_deg", p.draft["roll_deg"].as_f64(), (-180.0, 180.0))?));
+    common.insert("source".into(), json!(source));
+    common.insert("bends".into(), json!(bends));
+    if let Some(m) = d.text("material").filter(|m| MATERIALS.contains(&m.as_str())) {
+        common.insert("material".into(), json!(m));
+    }
+
+    // Rows as typed: (node, position, section), the removed ones left out.
+    let mut rows: Vec<(Node, f64, Section)> = Vec::new();
+    for row in &p.rows {
+        if row.node == Node::Station && d.text(&format!("{}.remove", row.key)).as_deref() == Some("true") {
+            continue;
+        }
+        let section = read_section(d, row)?;
+        let pos = match row.node {
+            Node::Start => 0.0,
+            Node::Middle => 0.5,
+            Node::End => {
+                if p.nodes {
+                    1.0
+                } else {
+                    stock
+                }
+            }
+            Node::Station => {
+                let (exact, range) = if p.nodes { (row.pos, (0.0, 1.0)) } else { (row.pos, (0.0, 5000.0)) };
+                read_number(d, &format!("{}.pos", row.key), (!row.new).then_some(exact), range)?
+            }
+        };
+        rows.push((row.node, pos, section));
+    }
+    // Rows follow their positions (Studio's `sortStationRows`), the start and end fixed.
+    if rows.len() > 2 {
+        let end = rows.len() - 1;
+        rows[1..end].sort_by(|a, b| a.1.total_cmp(&b.1));
+    }
+    let first = rows.first().map(|r| r.2.clone()).ok_or("stations")?;
+    let last = rows.last().map(|r| r.2.clone()).unwrap_or(first.clone());
+
+    let out = if to_nodes {
+        let list: Vec<Value> = if uniform {
+            vec![station("at", 0.0, &first), station("at", 0.5, &first), station("at", 1.0, &first)]
+        } else if !p.nodes {
+            // Switching the reference keeps the start and end sections and the middle node's shape.
+            vec![station("at", 0.0, &first), station("at", 0.5, &mean(&first, &last)), station("at", 1.0, &last)]
+        } else {
+            rows.iter().map(|(_, pos, s)| station("at", *pos, s)).collect()
+        };
+        let mut m = common;
+        m.insert("centreline_stations".into(), json!(list));
+        Value::Object(m)
+    } else {
+        let list: Vec<Value> = if uniform {
+            vec![station("s_mm", 0.0, &first), station("s_mm", stock, &first)]
+        } else if p.nodes {
+            vec![station("s_mm", 0.0, &first), station("s_mm", stock, &last)]
+        } else {
+            rows.iter().map(|(_, pos, s)| station("s_mm", *pos, s)).collect()
+        };
+        let mut m = common;
+        m.insert("stock_length_mm".into(), json!(stock));
+        m.insert(
+            "trim_start_mm".into(),
+            json!(read_number(d, "trim_start_mm", Some(p.draft["trim_start_mm"].as_f64().unwrap_or(0.0)), (0.0, 5000.0))?),
+        );
+        m.insert("reverse".into(), json!(d.text("reverse").as_deref() == Some("true")));
+        m.insert("stations".into(), json!(list));
+        Value::Object(m)
+    };
+    Ok(out)
+}
+
+/// The document's tube overrides with `member` set to `draft` (or removed).
+fn with_override(scene: &Value, member: &str, draft: Option<Value>) -> Value {
+    let mut all = scene["effective_geometry"]["tube_overrides"].as_object().cloned().unwrap_or_default();
+    match draft {
+        Some(v) => {
+            all.insert(member.to_string(), v);
+        }
+        None => {
+            all.remove(member);
+        }
+    }
+    Value::Object(all)
+}
+
+/// Studio's `applyTubeDraft(tubeDraft())`.
+fn apply_profile(d: &Draft) -> Outcome {
+    let c = ctx(d);
+    let p = profile_model(&c);
+    let draft = profile_draft(d, &p)?;
+    if draft == p.current {
+        return Ok(None);
+    }
+    let overrides = with_override(d.scene(), &p.member, Some(draft));
+    d.engine().set_fields(d.doc(), d.scene(), &[("tube_overrides", overrides)], false).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
+}
+
+fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    match key {
+        "reset" => {
+            let p = {
+                let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+                let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &sel };
+                profile_model(&c).member
+            };
+            let d = app.doc();
+            // As Studio's `applyTubeDraft(null)`: the remaining overrides, an empty object when none is left.
+            let overrides = with_override(&d.drawing.scene, &p, None);
+            app.engine.set_fields(&d.document, &d.drawing.scene, &[("tube_overrides", overrides)], false).map(Some)
+        }
+        "add_station" => {
+            add_station(app);
+            Ok(None)
+        }
+        "add_bend" => {
+            add_bend(app);
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Where the history stands: rows added to a draft belong to this step only, so an
+/// undo, or an edit that brings the same profile back, does not bring them back.
+fn step_mark(app: &BikeCraftApp) -> String {
+    let h = &app.doc().history;
+    format!("{}/{}", h.current(), h.steps().len())
+}
+
+/// The rows as typed, for the add buttons: (key, position, section texts).
+fn typed_rows(app: &BikeCraftApp, p: &Profile) -> Vec<(f64, BTreeMap<&'static str, String>, String)> {
+    let t = typed(app);
+    let units = app.settings.units;
+    let mut out = Vec::new();
+    for row in &p.rows {
+        if t.get(&format!("{}.remove", row.key)).map(String::as_str) == Some("true") {
+            continue;
+        }
+        let pos = match row.node {
+            Node::Start => 0.0,
+            Node::Middle => 0.5,
+            Node::End => {
+                if p.nodes {
+                    1.0
+                } else {
+                    t.get("stock_length_mm")
+                        .and_then(|s| parse(units, Unit::Mm, s))
+                        .unwrap_or(p.draft["stock_length_mm"].as_f64().unwrap_or(1000.0))
+                }
+            }
+            Node::Station => {
+                let unit = if p.nodes { Unit::Pct } else { Unit::Mm };
+                match t.get(&format!("{}.pos", row.key)).and_then(|s| parse(units, unit, s)) {
+                    Some(v) => v,
+                    None => continue,
+                }
+            }
+        };
+        let mut texts = BTreeMap::new();
+        for k in ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"] {
+            texts.insert(k, t.get(&format!("{}.{k}", row.key)).cloned().unwrap_or_default());
+        }
+        let shape = t.get(&format!("{}.shape", row.key)).cloned().unwrap_or_else(|| row.section.preset.clone());
+        out.push((pos, texts, shape));
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
+/// Studio's `widestTubeInterval`: the first of the widest positive gaps (`(item, width)` pairs).
+fn widest<T>(gaps: impl Iterator<Item = (T, f64)>) -> Option<(T, f64)> {
+    gaps.fold(None, |best, (item, width)| match best {
+        Some((_, w)) if width <= w => best,
+        _ if width > 0.0 => Some((item, width)),
+        _ => best,
+    })
+}
+
+/// Studio's `#add-tube-station`: a station at the middle of the widest interval,
+/// with the mean section of its neighbours when they share a shape.
+fn add_station(app: &mut BikeCraftApp) {
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let units = app.settings.units;
+    let p = {
+        let c = Ctx { lang: app.lang(), units, app, sel: &sel };
+        profile_model(&c)
+    };
+    if p.rows.len().saturating_sub(1) >= MAX_STATION_ROWS {
+        return;
+    }
+    let rows = typed_rows(app, &p);
+    let Some((i, _)) = widest(rows.windows(2).enumerate().map(|(i, w)| (i, w[1].0 - w[0].0))) else {
+        return;
+    };
+    let (left, right) = (&rows[i], &rows[i + 1]);
+    let middle = (left.0 + right.0) / 2.0;
+    let n = count(&sel, &p, "rows.stations");
+    let key = format!("n{n}");
+    let mut extra = vec![(format!("{key}.shape"), left.2.clone())];
+    let pos_unit = if p.nodes { Unit::Pct } else { Unit::Mm };
+    extra.push((format!("{key}.pos"), format(units, pos_unit, middle)));
+    let same = stored_kind(&left.2) == stored_kind(&right.2);
+    for k in ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"] {
+        let (a, b) = (parse(units, Unit::Mm, &left.1[k]), parse(units, Unit::Mm, &right.1[k]));
+        let v = match (a, b) {
+            (Some(a), Some(b)) if same => format(units, Unit::Mm, (a + b) / 2.0),
+            _ => left.1[k].clone(),
+        };
+        extra.push((format!("{key}.{k}"), v));
+    }
+    let base = p.base.clone();
+    restructure(
+        app,
+        |s| {
+            reset_rows_if_stale(s, &base);
+            s.insert("rows.stations".into(), (n + 1).to_string());
+        },
+        &extra,
+    );
+}
+
+/// How many rows of a kind the draft already added (0 when the document changed since).
+fn count(sel: &BTreeMap<String, String>, p: &Profile, key: &str) -> usize {
+    if sel.get("rows.base") != Some(&p.base) {
+        return 0;
+    }
+    sel.get(key).and_then(|n| n.parse().ok()).unwrap_or(0)
+}
+
+fn reset_rows_if_stale(s: &mut BTreeMap<String, String>, base: &str) {
+    if s.get("rows.base").map(String::as_str) != Some(base) {
+        s.remove("rows.stations");
+        s.remove("rows.bends");
+        s.insert("rows.base".into(), base.to_string());
+    }
+}
+
+/// Studio's `#add-tube-bend`: in the widest gap between bends, ±15 mm, radius 40 mm.
+fn add_bend(app: &mut BikeCraftApp) {
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let units = app.settings.units;
+    let p = {
+        let c = Ctx { lang: app.lang(), units, app, sel: &sel };
+        profile_model(&c)
+    };
+    if p.bends.len() >= MAX_BENDS {
+        return;
+    }
+    let t = typed(app);
+    let mut cuts = vec![0.0];
+    for b in &p.bends {
+        if let Some(v) = t.get(&format!("{}.fraction", b.key)).and_then(|s| parse(units, Unit::Pct, s)) {
+            cuts.push(v);
+        }
+    }
+    cuts.push(1.0);
+    cuts.sort_by(f64::total_cmp);
+    let Some((mid, _)) = widest(cuts.windows(2).map(|w| ((w[0] + w[1]) / 2.0, w[1] - w[0]))) else {
+        return;
+    };
+    let n = count(&sel, &p, "rows.bends");
+    let key = format!("nb{n}");
+    let offset = if p.bends.len() % 2 == 1 { -15.0 } else { 15.0 };
+    let extra = vec![
+        (format!("{key}.fraction"), format(units, Unit::Pct, mid)),
+        (format!("{key}.offset_mm"), format(units, Unit::Mm, offset)),
+        (format!("{key}.radius_mm"), format(units, Unit::Mm, 40.0)),
+    ];
+    let base = p.base.clone();
+    restructure(
+        app,
+        |s| {
+            reset_rows_if_stale(s, &base);
+            s.insert("rows.bends".into(), (n + 1).to_string());
+        },
+        &extra,
+    );
+}
+
+// ----- Materiale (#181) -----------------------------------------------------------------------
+//
+// The per-tube material of Studio's tube editor (`#tube-material`, stored as
+// `tube_overrides[role].material`) and of fitted extra tubes
+// (`frame-topology.js`), with the core's estimated mass (`tubing[role]`).
+
+const FITTED_MATERIALS: &[&str] = &["steel", "aluminium", "titanium"];
+
+fn material(c: &Ctx) -> Form {
+    let mut f = Form { schematic: true, ..Default::default() };
+    let overrides = &c.scene()["effective_geometry"]["tube_overrides"];
+    let tubing = &c.scene()["tubing"];
+    let mut rows = Vec::new();
+    let mut total = 0.0;
+    let mut opts = vec![(String::new(), c.t("tube.authored.materialNone"))];
+    opts.extend(MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))));
+    let mass_text = |v: Option<f64>| v.map_or("—".to_string(), |m| format!("{m:.0} g"));
+    for member in PROFILE_MEMBERS {
+        if omitted(c, member) {
+            continue;
+        }
+        let axis = tube_axis(member);
+        f.highlight.push(axis);
+        let current = overrides[*member]["material"].as_str().unwrap_or("").to_string();
+        let label = c.t(&format!("tube.role.{member}"));
+        f.push(
+            Field::new(format!("mat.{member}"), label.clone(), Kind::Choice(opts.clone()), current.clone())
+                .at(Anchor::Between(axis.0, axis.1)),
+        );
+        let resolved = &tubing[*member];
+        let mass = resolved["estimated_mass_g"].as_f64();
+        total += mass.unwrap_or(0.0);
+        let mat = if current.is_empty() { c.t("tube.authored.materialNone") } else { c.t(&format!("tube.authored.material.{current}")) };
+        let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| format!("{d:.2}"));
+        rows.push(vec![label, mat, density, mass_text(mass)]);
+    }
+    // Fitted extra tubes carry their own material (steel, aluminium or titanium).
+    let extra = c.geometry()["topology"]["extra_tubes"].as_array().cloned().unwrap_or_default();
+    let solved = c.scene()["effective_geometry"]["extra_tubes"].as_array().cloned().unwrap_or_default();
+    let fitted: Vec<(usize, &Value)> = extra.iter().enumerate().filter(|(_, t)| t["material"].is_string()).collect();
+    if !fitted.is_empty() {
+        f.heading(&c.t("topology.add"));
+    }
+    for (i, t) in fitted {
+        let id = t["id"].as_str().unwrap_or("").to_string();
+        let current = t["material"].as_str().unwrap_or("").to_string();
+        let options = FITTED_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
+        f.push(Field::new(format!("xmat.{i}"), id.clone(), Kind::Choice(options), current.clone()));
+        let fab = solved.iter().find(|s| s["id"] == id.as_str()).map(|s| s["fabrication"].clone()).unwrap_or(Value::Null);
+        let mass = fab["estimated_mass_g"].as_f64();
+        total += mass.unwrap_or(0.0);
+        let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| format!("{d:.2}"));
+        rows.push(vec![id, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
+    }
+    rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { format!("{total:.0} g") } else { "—".into() }]);
+    f.push(Field::new(
+        "masses",
+        c.t("tube_mass"),
+        Kind::Table { columns: vec![c.t("tube.member"), c.t("tube.authored.material"), "g/cm³".into(), c.t("tube_mass")], rows },
+        "",
+    ));
+    f.notes.push(c.t("tube.authored.materialHelp"));
+    f
+}
+
+/// The material choices as one `project.geometry` edit: each changed main tube's
+/// override with its material (Studio's default draft when the tube has none yet,
+/// as the tube editor sends it), and the fitted extra tubes' topology.
+fn apply_material(d: &Draft) -> Outcome {
+    let c = ctx(d);
+    let scene = d.scene();
+    let mut overrides = scene["effective_geometry"]["tube_overrides"].as_object().cloned().unwrap_or_default();
+    let mut topology = d.geometry()["topology"].clone();
+    let (mut tubes, mut extra) = (false, false);
+    for (f, v) in &d.edits {
+        let value = v.as_str().unwrap_or("");
+        if let Some(member) = f.key.strip_prefix("mat.") {
+            let mut o = match overrides.get(member) {
+                Some(o) => o.clone(),
+                None if value.is_empty() => continue,
+                None => default_tube_draft(&c, member),
+            };
+            match o.as_object_mut() {
+                Some(m) if value.is_empty() => {
+                    m.remove("material");
+                }
+                Some(m) => {
+                    m.insert("material".into(), json!(value));
+                }
+                None => continue,
+            }
+            overrides.insert(member.to_string(), o);
+            tubes = true;
+        } else if let Some(i) = f.key.strip_prefix("xmat.").and_then(|i| i.parse::<usize>().ok()) {
+            if topology["extra_tubes"][i].is_object() {
+                topology["extra_tubes"][i]["material"] = json!(value);
+                extra = true;
+            }
+        }
+    }
+    let mut changes: Vec<(&str, Value)> = Vec::new();
+    if tubes {
+        changes.push(("tube_overrides", Value::Object(overrides)));
+    }
+    if extra {
+        changes.push(("topology", topology));
+    }
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    d.engine().set_fields(d.doc(), scene, &changes, false).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
+}
+
+// ----- Instradamento cavi ----------------------------------------------------------------------
+//
+// Studio's `cables.js` (guides and routes through `assembly.cables`),
+// `boss-access.js` (`project.boss_access`) and `cable-steering.js`
+// (`project.cable_steering`). One view at a time: the lines, the boss access
+// study or the steering sweep.
+
+const GUIDE_TUBES: &[&str] = &["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive"];
+const PURPOSES: &[&str] = &["other", "front_shift", "rear_shift", "dropper", "rear_brake", "front_brake", "motor"];
+const ROUTING_MODES: &[&str] = &["unspecified", "external", "internal", "clip_on", "mixed"];
+const GUIDE_KINDS: &[&str] = &["guide", "stop", "port", "clip"];
+
+/// Studio's `guideDefaults` and `routeDefaults`.
+fn guide_defaults(tube: &str) -> Value {
+    json!({"kind": "guide", "tube": tube, "reference": "start", "distance_mm": 130, "clock_deg": 0, "length_mm": 12, "width_mm": 5, "channels": 1, "stand_off_mm": 1})
+}
+
+fn cables_layout(c: &Ctx) -> Value {
+    let doc = &c.app.doc().document;
+    let l = &doc["cables"];
+    if l.is_object() {
+        l.clone()
+    } else {
+        json!({"guides": [], "routes": []})
+    }
+}
+
+fn list<'a>(v: &'a Value, key: &str) -> Vec<&'a Value> {
+    v[key].as_array().map(|a| a.iter().collect()).unwrap_or_default()
+}
+
+/// The tubes a guide can sit on (Studio's `availableTubes`).
+fn guide_tubes(c: &Ctx) -> Vec<&'static str> {
+    let rear = engine_rear(c);
+    GUIDE_TUBES.iter().copied().filter(|t| (rear || t.ends_with("_tube")) && !omitted(c, t)).collect()
+}
+
+fn engine_rear(c: &Ctx) -> bool {
+    crate::engine::geometry(&c.app.doc().document)["rear_triangle"].is_object()
+}
+
+fn opts(c: &Ctx, prefix: &str, ids: &[&str]) -> Vec<(String, String)> {
+    ids.iter().map(|id| (id.to_string(), c.t(&format!("{prefix}{id}")))).collect()
+}
+
+fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
+    c.lang.f("cables.item", &[("kind", &c.t(kind_key)), ("id", id)])
+}
+
+fn routing(c: &Ctx) -> Form {
+    let mut f = Form { window: true, ..Default::default() };
+    let view = c.sel("view", "lines");
+    f.push(
+        c.choice(
+            "view",
+            "cables.routing.title",
+            vec![
+                ("lines".into(), c.t("cables.heading")),
+                ("boss".into(), c.t("bossAccess.title")),
+                ("steering".into(), c.t("cableStudy.title")),
+            ],
+            &view,
+        )
+        .behaviour(Behaviour::Selector),
+    );
+    match view.as_str() {
+        "boss" => boss_view(c, &mut f),
+        "steering" => steering_view(c, &mut f),
+        _ => lines_view(c, &mut f),
+    }
+    f
+}
+
+fn lines_view(c: &Ctx, f: &mut Form) {
+    let layout = cables_layout(c);
+    let report = &c.scene()["cables"];
+    let guides = list(&layout, "guides");
+    let routes = list(&layout, "routes");
+    // The list, as Studio's rows: what, where, how it solves.
+    let mut rows = Vec::new();
+    for g in &guides {
+        let id = g["id"].as_str().unwrap_or("");
+        let solved = report["guides"].as_array().into_iter().flatten().find(|r| r["id"] == id);
+        let marker = if solved.is_some_and(|s| s["port_status"] == "marker_only") { c.t("cables.guide.marker") } else { String::new() };
+        let tube = c.t(&format!("cables.tube.{}", g["tube"].as_str().unwrap_or("")));
+        let distance = format!("{:.1}", g["distance_mm"].as_f64().unwrap_or(0.0));
+        rows.push(vec![
+            item_label(c, &format!("cables.kind.{}", g["kind"].as_str().unwrap_or("guide")), id),
+            c.lang.f("cables.guide.row", &[("tube", &tube), ("distance", &distance), ("marker", &marker)]),
+        ]);
+    }
+    for r in &routes {
+        let id = r["id"].as_str().unwrap_or("");
+        let solved = report["routes"].as_array().into_iter().flatten().find(|x| x["id"] == id).cloned().unwrap_or(Value::Null);
+        let n1 = |k: &str| solved[k].as_f64().map_or(String::new(), |v| format!("{v:.1}"));
+        let points: Vec<String> = solved["sharp_waypoints"].as_array().into_iter().flatten().map(|v| v.to_string()).collect();
+        let status = match solved["status"].as_str() {
+            Some("feasible") => c.lang.f("cables.route.length", &[("length", &n1("length_mm"))]),
+            Some("sharp_waypoint") => c.lang.f("cables.route.sharp", &[("points", &points.join(", "))]),
+            Some("insufficient_length") => c.lang.f("cables.route.availableRadius", &[("radius", &n1("available_radius_mm"))]),
+            _ => String::new(),
+        };
+        let mode = c.t(&format!("cables.routing.{}", r["routing"].as_str().unwrap_or("unspecified")));
+        rows.push(vec![
+            item_label(c, &format!("cables.purpose.{}", r["purpose"].as_str().unwrap_or("other")), id),
+            format!("{mode} · {status}"),
+        ]);
+    }
+    if !rows.is_empty() {
+        f.push(Field::new(
+            "lines",
+            c.t("cables.heading"),
+            Kind::Table { columns: vec![c.t("cables.heading"), c.t("cables.routing.label")], rows },
+            "",
+        ));
+    }
+    let mut items: Vec<(String, String)> = Vec::new();
+    for g in &guides {
+        let id = g["id"].as_str().unwrap_or("");
+        items.push((format!("g:{id}"), item_label(c, &format!("cables.kind.{}", g["kind"].as_str().unwrap_or("guide")), id)));
+    }
+    for r in &routes {
+        let id = r["id"].as_str().unwrap_or("");
+        items.push((format!("r:{id}"), item_label(c, &format!("cables.purpose.{}", r["purpose"].as_str().unwrap_or("other")), id)));
+    }
+    let chosen = c.sel("item", items.first().map_or("", |(k, _)| k.as_str()));
+    let chosen = if items.iter().any(|(k, _)| *k == chosen) { chosen } else { items.first().map(|(k, _)| k.clone()).unwrap_or_default() };
+    if !items.is_empty() {
+        f.push(c.choice("item", "cables.heading", items, &chosen).behaviour(Behaviour::Selector));
+    }
+    f.push(Field::new("add_guide", c.t("cables.guide.add"), Kind::Button, "").enabled(guides.len() < 32));
+    f.push(Field::new("add_route", c.t("cables.route.add"), Kind::Button, "").enabled(routes.len() < 12));
+    if let Some(id) = chosen.strip_prefix("g:") {
+        if let Some(g) = guides.iter().find(|g| g["id"] == id) {
+            guide_fields(c, f, g);
+        }
+    } else if let Some(id) = chosen.strip_prefix("r:") {
+        if let Some(r) = routes.iter().find(|r| r["id"] == id) {
+            route_fields(c, f, r, &guides);
+        }
+    }
+    f.notes.push(c.t("cables.routing.help"));
+}
+
+fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
+    let n = |k: &str| g[k].as_f64();
+    f.heading(&c.t("cables.guide.title"));
+    f.push(c.choice("g.kind", "cables.guide.type", opts(c, "cables.kind.", GUIDE_KINDS), g["kind"].as_str().unwrap_or("guide")));
+    let mut tubes = opts(c, "cables.tube.", &guide_tubes(c));
+    let tube = g["tube"].as_str().unwrap_or("down_tube");
+    if !tubes.iter().any(|(k, _)| k == tube) {
+        tubes.push((tube.to_string(), c.t(&format!("cables.tube.{tube}"))));
+    }
+    f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube));
+    f.push(c.choice(
+        "g.reference",
+        "cables.guide.reference",
+        vec![("start".into(), c.t("cables.guide.start")), ("end".into(), c.t("cables.guide.end"))],
+        g["reference"].as_str().unwrap_or("start"),
+    ));
+    f.push(number_field(c, "g.distance_mm", &c.t("cables.guide.distance"), Unit::Mm, n("distance_mm")));
+    f.heading(&c.t("cables.guide.dimensions"));
+    f.push(number_field(c, "g.clock_deg", &c.t("cables.guide.clock"), Unit::Deg, n("clock_deg")).hint(c.t("cables.guide.orientation")));
+    f.push(number_field(c, "g.length_mm", &c.t("cables.guide.length"), Unit::Mm, n("length_mm")));
+    let clip = g["kind"] == "clip";
+    f.push(number_field(c, "g.width_mm", &c.t(if clip { "cables.clip.bore" } else { "cables.guide.width" }), Unit::Mm, n("width_mm")));
+    f.push(number_field(c, "g.opening_mm", &c.t("cables.clip.opening"), Unit::Mm, Some(n("opening_mm").unwrap_or(2.0))));
+    f.push(number_field(c, "g.channels", &c.t("cables.guide.channels"), Unit::Plain, n("channels")));
+    f.push(number_field(c, "g.stand_off_mm", &c.t("cables.guide.standoff"), Unit::Mm, n("stand_off_mm")));
+    f.push(Field::new("remove_item", c.t("cables.guide.remove"), Kind::Button, ""));
+}
+
+fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
+    let n = |k: &str| r[k].as_f64();
+    f.heading(&c.t("cables.route.title"));
+    f.push(c.choice("r.purpose", "cables.route.purpose", opts(c, "cables.purpose.", PURPOSES), r["purpose"].as_str().unwrap_or("other")));
+    f.push(c.choice(
+        "r.routing",
+        "cables.routing.label",
+        opts(c, "cables.routing.", ROUTING_MODES),
+        r["routing"].as_str().unwrap_or("unspecified"),
+    ));
+    f.push(number_field(c, "r.diameter_mm", &c.t("cables.route.diameter"), Unit::Mm, n("diameter_mm")));
+    f.push(number_field(c, "r.bend_radius_mm", &c.t("cables.route.radius"), Unit::Mm, n("bend_radius_mm")));
+    let mut hosts: Vec<(String, String)> = vec![(String::new(), "—".into())];
+    hosts.extend(guides.iter().map(|g| {
+        let id = g["id"].as_str().unwrap_or("");
+        (id.to_string(), item_label(c, &format!("cables.kind.{}", g["kind"].as_str().unwrap_or("guide")), id))
+    }));
+    let ports: Vec<(String, String)> = std::iter::once((String::new(), "—".to_string()))
+        .chain(guides.iter().filter(|g| g["kind"] == "port").map(|g| {
+            let id = g["id"].as_str().unwrap_or("").to_string();
+            (id.clone(), id)
+        }))
+        .collect();
+    let id = r["id"].as_str().unwrap_or("");
+    let base = format!("{}:{id}:{r}", step_mark(c.app));
+    let added =
+        |k: &str| if c.sel.get("route.base") == Some(&base) { c.sel.get(k).and_then(|n| n.parse::<usize>().ok()).unwrap_or(0) } else { 0 };
+    let points = list(r, "waypoints");
+    let mut index = 0;
+    let mut point = |f: &mut Form, key: String, p: Option<&Value>| {
+        index += 1;
+        f.heading(&c.lang.f("cables.point.number", &[("index", &index.to_string())]));
+        let free = p.is_none_or(Value::is_array);
+        f.push(c.choice(
+            &format!("{key}.type"),
+            "cables.point.reference",
+            vec![("free".into(), c.t("cables.point.free")), ("guide".into(), c.t("cables.point.guideChannel"))],
+            if p.is_none() {
+                ""
+            } else if free {
+                "free"
+            } else {
+                "guide"
+            },
+        ));
+        let xyz = |i: usize| p.and_then(|p| p[i].as_f64()).filter(|_| free);
+        for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+            f.push(number_field(
+                c,
+                &format!("{key}.{axis}"),
+                &c.t(&format!("cables.point.{axis}")),
+                Unit::Mm,
+                if p.is_none() { None } else { Some(xyz(i).unwrap_or(0.0)) },
+            ));
+        }
+        let host = p.filter(|_| !free).and_then(|p| p["guide"].as_str()).unwrap_or("");
+        f.push(c.choice(&format!("{key}.guide"), "cables.point.guide", hosts.clone(), host));
+        let channel = p.filter(|_| !free).map(|p| p["channel"].as_f64().unwrap_or(1.0));
+        f.push(number_field(
+            c,
+            &format!("{key}.channel"),
+            &c.t("cables.point.channel"),
+            Unit::Plain,
+            if p.is_none() { None } else { Some(channel.unwrap_or(1.0)) },
+        ));
+        f.push(c.check(&format!("{key}.remove"), "cables.point.remove", false));
+    };
+    for (i, p) in points.iter().enumerate() {
+        point(f, format!("w{i}"), Some(p));
+    }
+    for k in 0..added("route.points") {
+        point(f, format!("nw{k}"), None);
+    }
+    f.push(Field::new("add_point", c.t("cables.route.addPoint"), Kind::Button, "").enabled(points.len() + added("route.points") < 32));
+    // Mixed routing: its internal sections between two ports.
+    let spans = list(r, "internal_spans");
+    let span = |f: &mut Form, key: String, s: Option<&Value>| {
+        f.heading(&c.t("cables.routing.addSpan"));
+        for end in ["entry", "exit"] {
+            let v = s.and_then(|s| s[end].as_str()).unwrap_or("");
+            f.push(c.choice(&format!("{key}.{end}"), &format!("cables.routing.{end}"), ports.clone(), v));
+        }
+        f.push(c.check(&format!("{key}.remove"), "cables.routing.removeSpan", false));
+    };
+    for (i, s) in spans.iter().enumerate() {
+        span(f, format!("sp{i}"), Some(s));
+    }
+    for k in 0..added("route.spans") {
+        span(f, format!("nsp{k}"), None);
+    }
+    f.push(Field::new("add_span", c.t("cables.routing.addSpan"), Kind::Button, ""));
+    f.push(Field::new("remove_item", c.t("cables.route.remove"), Kind::Button, ""));
+    f.notes.push(c.t("cables.route.help"));
+}
+
+/// Studio's `cableError`: the core's cable messages in the user's words.
+fn cable_error(lang: crate::i18n::Lang, message: &str) -> String {
+    let key = match message {
+        "Cable guides require unique IDs and at most 32 entries." => Some("cables.error.guideLimit"),
+        "Cable routes require unique IDs and at most 12 entries." => Some("cables.error.routeLimit"),
+        "Invalid cable guide parameters." => Some("cables.error.guideParameters"),
+        "Invalid cable route parameters." => Some("cables.error.routeParameters"),
+        "A cable port needs one channel and a length at least its width." => Some("cables.error.portLength"),
+        "Only mixed routing requires internal spans."
+        | "Each transition must reference one unique port waypoint."
+        | "Internal spans must be ordered, separate and nonempty."
+        | "Mixed routing needs an external section." => Some("cables.routing.spanError"),
+        "A clip needs an opening smaller than its bore; only clips have openings." => Some("cables.clip.error"),
+        "A clip-on line can reference only clips." => Some("cables.routing.clipError"),
+        _ => None,
+    };
+    if let Some(k) = key {
+        return lang.t(k).into();
+    }
+    for (prefix, suffix, key) in [
+        ("Cable guide ", " exceeds the usable tube length.", "cables.error.guideTubeLength"),
+        ("Cable guide ", " requires a modeled rear triangle.", "cables.error.guideRear"),
+        ("Cable route ", " references a missing guide or channel.", "cables.error.missingChannel"),
+        ("Cable route ", " is wider than its guide channel.", "cables.error.channelWidth"),
+        ("Cable route ", " has coincident consecutive waypoints.", "cables.error.coincidentPoints"),
+    ] {
+        if let Some(id) = message.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix)).filter(|id| !id.contains(' ')) {
+            return lang.f(key, &[("id", id)]);
+        }
+    }
+    message.to_string()
+}
+
+/// `assembly.cables` with one list replaced, as Studio's `apply({[kind]: values})`.
+fn cables_edit(app: &BikeCraftApp, kind: &str, values: Vec<Value>) -> Outcome {
+    let changes = json!({ kind: values });
+    app.engine
+        .operation("assembly.cables", json!({"document": app.doc().document, "changes": changes}))
+        .map(Some)
+        .map_err(|e| cable_error(app.lang(), &e))
+}
+
+/// Studio's `nextId`: `guida-N` / `percorso-N`.
+fn next_id(items: &[&Value], prefix: &str) -> String {
+    (1..).map(|i| format!("{prefix}-{i}")).find(|id| !items.iter().any(|x| x["id"] == id.as_str())).unwrap_or_default()
+}
+
+fn apply_routing(d: &Draft) -> Outcome {
+    let c = ctx(d);
+    if c.sel("view", "lines") != "lines" {
+        return Ok(None);
+    }
+    let layout = cables_layout(&c);
+    let item = d.text("item").unwrap_or_default();
+    let lang = d.app.lang();
+    if let Some(id) = item.strip_prefix("g:") {
+        let guides = list(&layout, "guides");
+        let Some(old) = guides.iter().find(|g| g["id"] == id) else { return Ok(None) };
+        let n = |k: &str, range: (f64, f64)| read_number(d, &format!("g.{k}"), old[k].as_f64(), range);
+        let kind = d.text("g.kind").unwrap_or_else(|| "guide".into());
+        // Studio's `readFields(dialog, guideDefaults)` plus the kind's own rules.
+        let mut g = json!({
+            "id": id,
+            "kind": kind,
+            "tube": d.text("g.tube").unwrap_or_default(),
+            "reference": d.text("g.reference").unwrap_or_else(|| "start".into()),
+            "distance_mm": n("distance_mm", (0.0, 2000.0))?,
+            "clock_deg": n("clock_deg", (-180.0, 180.0))?,
+            "length_mm": n("length_mm", (3.0, 60.0))?,
+            "width_mm": n("width_mm", (2.0, 15.0))?,
+            "channels": n("channels", (1.0, 4.0))?.round() as u64,
+            "stand_off_mm": n("stand_off_mm", (0.0, 20.0))?,
+        });
+        match kind.as_str() {
+            "clip" => {
+                let opening = read_number(d, "g.opening_mm", Some(old["opening_mm"].as_f64().unwrap_or(2.0)), (0.0, 15.0))?;
+                if !(opening > 0.0 && opening < g["width_mm"].as_f64().unwrap_or(0.0)) {
+                    return Err(lang.t("cables.clip.error").into());
+                }
+                g["opening_mm"] = json!(opening);
+            }
+            "port" => {
+                g["channels"] = json!(1);
+                g["stand_off_mm"] = json!(0);
+                if g["length_mm"].as_f64() < g["width_mm"].as_f64() {
+                    return Err(lang.t("cables.error.portLength").into());
+                }
+            }
+            _ => {}
+        }
+        let values: Vec<Value> = guides.iter().map(|x| if x["id"] == id { g.clone() } else { (*x).clone() }).collect();
+        return cables_edit(d.app, "guides", values);
+    }
+    if let Some(id) = item.strip_prefix("r:") {
+        let routes = list(&layout, "routes");
+        let Some(old) = routes.iter().find(|r| r["id"] == id) else { return Ok(None) };
+        let n = |k: &str, range: (f64, f64)| read_number(d, &format!("r.{k}"), old[k].as_f64(), range);
+        let mut r = json!({
+            "id": id,
+            "purpose": d.text("r.purpose").unwrap_or_else(|| "other".into()),
+            "diameter_mm": n("diameter_mm", (1.0, 12.0))?,
+            "bend_radius_mm": n("bend_radius_mm", (5.0, 200.0))?,
+        });
+        let routing = d.text("r.routing").unwrap_or_else(|| "unspecified".into());
+        if routing != "unspecified" {
+            r["routing"] = json!(routing);
+        }
+        let mut waypoints = Vec::new();
+        let old_points = list(old, "waypoints");
+        let keys: Vec<(String, Option<&Value>)> = (0..old_points.len())
+            .map(|i| (format!("w{i}"), Some(old_points[i])))
+            .chain(
+                d.form
+                    .fields
+                    .iter()
+                    .filter_map(|f| f.key.strip_suffix(".type").filter(|k| k.starts_with("nw")).map(|k| (k.to_string(), None))),
+            )
+            .collect();
+        for (key, p) in keys {
+            if d.text(&format!("{key}.remove")).as_deref() == Some("true") {
+                continue;
+            }
+            let free = d.text(&format!("{key}.type")).is_none_or(|t| t != "guide");
+            if free {
+                let exact = |i: usize| p.and_then(|p| p[i].as_f64());
+                let xyz: Vec<f64> = ["x", "y", "z"]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| read_number(d, &format!("{key}.{a}"), exact(i), (-2000.0, 2000.0)))
+                    .collect::<Result<_, _>>()?;
+                waypoints.push(json!(xyz));
+            } else {
+                let guide = d.text(&format!("{key}.guide")).unwrap_or_default();
+                let channel = read_number(d, &format!("{key}.channel"), p.and_then(|p| p["channel"].as_f64()), (1.0, 4.0))?.round() as u64;
+                waypoints.push(json!({"guide": guide, "channel": channel}));
+            }
+        }
+        if waypoints.len() < 2 {
+            return Err(lang.t("cables.error.needPoints").into());
+        }
+        r["waypoints"] = json!(waypoints);
+        if routing == "mixed" {
+            let old_spans = list(old, "internal_spans");
+            let keys: Vec<String> = (0..old_spans.len())
+                .map(|i| format!("sp{i}"))
+                .chain(
+                    d.form.fields.iter().filter_map(|f| f.key.strip_suffix(".entry").filter(|k| k.starts_with("nsp")).map(str::to_string)),
+                )
+                .collect();
+            let spans: Vec<Value> = keys
+                .iter()
+                .filter(|k| d.text(&format!("{k}.remove")).as_deref() != Some("true"))
+                .map(|k| json!({"entry": d.text(&format!("{k}.entry")).unwrap_or_default(), "exit": d.text(&format!("{k}.exit")).unwrap_or_default()}))
+                .collect();
+            r["internal_spans"] = json!(spans);
+        }
+        let values: Vec<Value> = routes.iter().map(|x| if x["id"] == id { r.clone() } else { (*x).clone() }).collect();
+        return cables_edit(d.app, "routes", values);
+    }
+    Ok(None)
+}
+
+fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let lang = app.lang();
+    let (layout, tubes, item) = {
+        let c = Ctx { lang, units: app.settings.units, app, sel: &sel };
+        let item = routing(&c).field("item").map(|f| f.value.clone()).unwrap_or_default();
+        (cables_layout(&c), guide_tubes(&c), item)
+    };
+    let guides = list(&layout, "guides");
+    let routes = list(&layout, "routes");
+    match key {
+        "add_guide" => {
+            let tube = if tubes.contains(&"down_tube") { "down_tube" } else { "seat_tube" };
+            let id = next_id(&guides, "guida");
+            let mut g = guide_defaults(tube);
+            g["id"] = json!(id);
+            let mut values: Vec<Value> = guides.iter().map(|x| (*x).clone()).collect();
+            values.push(g);
+            let out = cables_edit(app, "guides", values)?;
+            select_after(app, &format!("g:{id}"));
+            Ok(out)
+        }
+        "add_route" => {
+            let id = next_id(&routes, "percorso");
+            let r = json!({"id": id, "purpose": "other", "diameter_mm": 4, "bend_radius_mm": 30, "waypoints": [[0, 0, 0], [100, 0, 0]]});
+            let mut values: Vec<Value> = routes.iter().map(|x| (*x).clone()).collect();
+            values.push(r);
+            let out = cables_edit(app, "routes", values)?;
+            select_after(app, &format!("r:{id}"));
+            Ok(out)
+        }
+        "remove_item" => {
+            if let Some(id) = item.strip_prefix("g:") {
+                if routes.iter().any(|r| list(r, "waypoints").iter().any(|p| p["guide"] == id)) {
+                    return Err(lang.t("cables.error.inUse").into());
+                }
+                let values = guides.iter().filter(|g| g["id"] != id).map(|g| (*g).clone()).collect();
+                return cables_edit(app, "guides", values);
+            }
+            if let Some(id) = item.strip_prefix("r:") {
+                let values = routes.iter().filter(|r| r["id"] != id).map(|r| (*r).clone()).collect();
+                return cables_edit(app, "routes", values);
+            }
+            Ok(None)
+        }
+        "add_point" | "add_span" => {
+            let Some(id) = item.strip_prefix("r:") else { return Ok(None) };
+            let Some(r) = routes.iter().find(|r| r["id"] == id) else { return Ok(None) };
+            let base = format!("{}:{id}:{r}", step_mark(app));
+            let counter = if key == "add_point" { "route.points" } else { "route.spans" };
+            let n =
+                if sel.get("route.base") == Some(&base) { sel.get(counter).and_then(|n| n.parse::<usize>().ok()).unwrap_or(0) } else { 0 };
+            let extra: Vec<(String, String)> = if key == "add_point" {
+                let k = format!("nw{n}");
+                vec![
+                    (format!("{k}.type"), "free".into()),
+                    (format!("{k}.x"), "0".into()),
+                    (format!("{k}.y"), "0".into()),
+                    (format!("{k}.z"), "0".into()),
+                    (format!("{k}.channel"), "1".into()),
+                ]
+            } else {
+                Vec::new()
+            };
+            restructure(
+                app,
+                |s| {
+                    if s.get("route.base") != Some(&base) {
+                        s.remove("route.points");
+                        s.remove("route.spans");
+                        s.insert("route.base".into(), base.clone());
+                    }
+                    s.insert(counter.into(), (n + 1).to_string());
+                },
+                &extra,
+            );
+            Ok(None)
+        }
+        "run_boss" => {
+            run_boss(app);
+            Ok(None)
+        }
+        "run_steering" => {
+            run_steering(app);
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// After adding a line, the item selector shows it (the commit resets the draft).
+fn select_after(app: &mut BikeCraftApp, item: &str) {
+    if let Some(p) = app.panel_mut() {
+        p.sel.insert("item".into(), item.to_string());
+    }
+}
+
+/// A study result kept in the panel while the document is the one it was run on.
+fn study(c: &Ctx, key: &str) -> Option<Value> {
+    let doc = c.app.doc().document.to_string();
+    let stamp = c.sel.get(&format!("{key}.doc"))?;
+    if *stamp != fingerprint(&doc) {
+        return None;
+    }
+    c.sel.get(key).and_then(|s| serde_json::from_str(s).ok())
+}
+
+fn fingerprint(s: &str) -> String {
+    // FNV-1a: cheap and stable; only compares a document with itself.
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}:{}", s.len())
+}
+
+fn boss_view(c: &Ctx, f: &mut Form) {
+    f.notes.push(c.t("bossAccess.help"));
+    let mounts: Vec<Value> = c.app.doc().document["accessories"].as_array().cloned().unwrap_or_default();
+    if mounts.is_empty() {
+        f.notes.push(c.t("bossAccess.unavailable"));
+        return;
+    }
+    let last: Value = c.sel.get("boss.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
+    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_string(), id.to_string())).collect();
+    let mount = last["mount"].as_str().map(str::to_string).filter(|m| ids.iter().any(|(k, _)| k == m)).unwrap_or_else(|| ids[0].0.clone());
+    f.push(c.choice("b.mount", "bossAccess.mount", ids, &mount));
+    let n = |k: &str, d: f64| Some(last[k].as_f64().unwrap_or(d));
+    f.push(number_field(c, "b.tool_radius_mm", &c.t("bossAccess.radius"), Unit::Mm, n("tool_radius_mm", 5.0)));
+    f.push(number_field(c, "b.approach_length_mm", &c.t("bossAccess.length"), Unit::Mm, n("approach_length_mm", 100.0)));
+    f.push(c.check("b.include_frame_tubes", "bossAccess.frame", last["include_frame_tubes"] == true));
+    f.push(c.check("b.include_seat_tube", "bossAccess.seat", last["include_seat_tube"] == true));
+    f.push(c.check("b.include_rear_rack", "bossAccess.rack", last["include_rear_rack"] == true).hint(c.t("bossAccess.rackHelp")));
+    f.heading(&c.t("bossAccess.tool"));
+    let tool = &last["tool_approach"];
+    f.push(c.check("b.tool", "bossAccess.toolEnable", tool.is_object()).hint(c.t("bossAccess.toolHelp")));
+    let count = mounts.iter().find(|m| m["id"] == mount.as_str()).and_then(|m| m["count"].as_u64()).unwrap_or(2).max(1);
+    let bosses: Vec<(String, String)> = (1..=count).map(|i| (i.to_string(), i.to_string())).collect();
+    f.push(c.choice("b.boss", "bossAccess.toolBoss", bosses, &tool["boss_index"].as_u64().unwrap_or(1).to_string()));
+    for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+        let v = tool["outward_direction"][i].as_f64().unwrap_or(if i == 1 { 1.0 } else { 0.0 });
+        f.push(number_field(c, &format!("b.{axis}"), &axis.to_uppercase(), Unit::Plain, Some(v)));
+    }
+    f.push(Field::new("run_boss", c.t("bossAccess.run"), Kind::Button, ""));
+    if let Some(err) = c.sel.get("boss.error") {
+        f.notes.push(c.t(err));
+    }
+    let Some(report) = study(c, "boss.report") else {
+        if c.sel.contains_key("boss.report") {
+            f.notes.push(c.t("bossAccess.stale"));
+        }
+        return;
+    };
+    let target = |pair: &Value| {
+        if let Some(p) = pair["part_id"].as_str() {
+            c.t(&format!("bossAccess.rackPart.{p}"))
+        } else if let Some(t) = pair["tube_id"].as_str() {
+            c.t(&format!("attachment.tube.{t}"))
+        } else {
+            c.lang.f("bossAccess.bottle", &[("id", pair["bottle_id"].to_string().trim_matches('"'))])
+        }
+    };
+    let xyz = |v: &Value| {
+        v.as_array().map_or(String::new(), |a| a.iter().map(|x| format!("{:.2}", x.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(", "))
+    };
+    let mut rows = Vec::new();
+    let selected = last["mount"].as_str().unwrap_or("");
+    for row in report["rows"].as_array().into_iter().flatten().filter(|r| r["mount_id"] == selected) {
+        let boss = format!("{} · {}", row["boss_index"].as_u64().unwrap_or(0), xyz(&row["insertion_direction"]));
+        let pairs: Vec<&Value> =
+            ["bottle_pairs", "frame_tube_pairs", "rear_rack_pairs"].iter().flat_map(|k| row[*k].as_array().into_iter().flatten()).collect();
+        if pairs.is_empty() {
+            rows.push(vec![boss.clone(), c.t("bossAccess.noPairs"), String::new()]);
+        }
+        for pair in pairs {
+            let bounds = match (pair["lower_mm"].as_f64(), pair["upper_mm"].as_f64()) {
+                (Some(a), Some(b)) => format!("{a:.2} – {b:.2}"),
+                _ => String::new(),
+            };
+            rows.push(vec![
+                boss.clone(),
+                format!("{} · {}", target(pair), c.t(&format!("bossAccess.{}", pair["status"].as_str().unwrap_or("not_evaluated")))),
+                bounds,
+            ]);
+        }
+        if row["rear_rack_status"] == "not_evaluated" {
+            rows.push(vec![boss, c.t("bossAccess.rackMissing"), String::new()]);
+        }
+    }
+    let done = c.lang.f(
+        "bossAccess.done",
+        &[("count", &report["rows"].as_array().map_or(0, |r| r.iter().filter(|x| x["mount_id"] == selected).count()).to_string())],
+    );
+    f.push(Field::new(
+        "boss.results",
+        done,
+        Kind::Table {
+            columns: vec![c.t("bossAccess.toolBoss"), c.t("bossAccess.mount"), format!("{} ({})", c.t("boss_clearance"), c.units.suffix())],
+            rows,
+        },
+        "",
+    ));
+}
+
+/// Studio's `#boss-access-run`: the configuration as typed, `project.boss_access`
+/// on the current document; the report stays in the panel until the project changes.
+fn run_boss(app: &mut BikeCraftApp) {
+    let t = typed(app);
+    let lang = app.lang();
+    let units = app.settings.units;
+    let num = |k: &str, unit: Unit| t.get(k).and_then(|s| parse(units, unit, s));
+    let (Some(radius), Some(length)) = (num("b.tool_radius_mm", Unit::Mm), num("b.approach_length_mm", Unit::Mm)) else {
+        set_error(app, lang.t("bossAccess.failed"));
+        return;
+    };
+    if !(1.0..=30.0).contains(&radius) || !(5.0..=300.0).contains(&length) {
+        set_error(app, lang.t("bossAccess.failed"));
+        return;
+    }
+    let mount = t.get("b.mount").cloned().unwrap_or_default();
+    let on = |k: &str| t.get(k).map(String::as_str) == Some("true");
+    let mut configuration = json!({
+        "tool_radius_mm": radius,
+        "approach_length_mm": length,
+        "include_frame_tubes": on("b.include_frame_tubes"),
+        "include_seat_tube": on("b.include_seat_tube"),
+        "include_rear_rack": on("b.include_rear_rack"),
+    });
+    if on("b.tool") {
+        let outward: Vec<f64> = ["x", "y", "z"].iter().map(|a| num(&format!("b.{a}"), Unit::Plain).unwrap_or(f64::NAN)).collect();
+        if ((outward[0].powi(2) + outward[1].powi(2) + outward[2].powi(2)).sqrt() - 1.0).abs() > 1e-6 {
+            set_error(app, lang.t("bossAccess.toolUnit"));
+            return;
+        }
+        let boss: u64 = t.get("b.boss").and_then(|s| s.parse().ok()).unwrap_or(1);
+        configuration["tool_approach"] = json!({"mount_id": mount, "boss_index": boss, "outward_direction": outward});
+    }
+    let document = app.doc().document.clone();
+    let response = bikecraft_core::execute(
+        &json!({"contract_version": 1, "operation": "project.boss_access", "payload": {"document": document, "configuration": configuration}}),
+        app.engine.resources(),
+    );
+    let mut last = configuration.clone();
+    last["mount"] = json!(mount);
+    let stamp = fingerprint(&document.to_string());
+    let outward_error = response["errors"].as_array().into_iter().flatten().any(|e| e["path"] == "/payload/configuration/tool_approach");
+    restructure(
+        app,
+        |s| {
+            s.insert("boss.config".into(), last.to_string());
+            s.remove("boss.error");
+            if response["ok"] == true {
+                s.insert("boss.report".into(), response["result"].to_string());
+                s.insert("boss.report.doc".into(), stamp);
+            } else {
+                s.remove("boss.report");
+                s.insert("boss.error".into(), if outward_error { "bossAccess.toolOutward" } else { "bossAccess.failed" }.into());
+            }
+        },
+        &[],
+    );
+    // The typed values are now the shown ones: nothing pending.
+    if let (Some(form), Some(p)) = (app.form(), app.panel_mut()) {
+        p.draft = form.fields.iter().map(|f| f.value.clone()).collect();
+    }
+}
+
+fn set_error(app: &mut BikeCraftApp, message: &str) {
+    if let Some(p) = app.panel_mut() {
+        p.error = Some(message.to_string());
+    }
+}
+
+fn steering_view(c: &Ctx, f: &mut Form) {
+    f.notes.push(c.t("cableStudy.help"));
+    let layout = cables_layout(c);
+    let routes = list(&layout, "routes");
+    if !routes.iter().any(|r| list(r, "waypoints").iter().any(|p| p.is_array())) {
+        f.notes.push(c.t("cableStudy.unavailable"));
+        return;
+    }
+    let last: Value = c.sel.get("steer.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
+    let n = |k: &str, d: f64| Some(last[k].as_f64().unwrap_or(d));
+    f.push(number_field(c, "s.from_deg", &c.t("cableStudy.from"), Unit::Deg, n("from_deg", -70.0)));
+    f.push(number_field(c, "s.to_deg", &c.t("cableStudy.to"), Unit::Deg, n("to_deg", 70.0)));
+    f.push(number_field(c, "s.step_deg", &c.t("cableStudy.step"), Unit::Deg, n("step_deg", 10.0)));
+    for r in &routes {
+        let id = r["id"].as_str().unwrap_or("");
+        f.heading(&format!("{} · {id}", c.t(&format!("cables.purpose.{}", r["purpose"].as_str().unwrap_or("other")))));
+        for (i, p) in list(r, "waypoints").iter().enumerate() {
+            let index = (i + 1).to_string();
+            if let Some(a) = p.as_array() {
+                let xyz = a.iter().map(|v| format!("{:.1}", v.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(", ");
+                let moving = last["moving_waypoints"][id].as_array().is_some_and(|m| m.iter().any(|v| v.as_u64() == Some(i as u64 + 1)));
+                f.push(Field::new(
+                    format!("mv:{id}:{index}"),
+                    c.lang.f("cableStudy.point", &[("index", &index), ("xyz", &xyz)]),
+                    Kind::Check,
+                    moving.to_string(),
+                ));
+            } else {
+                let channel = p["channel"].as_u64().unwrap_or(1).to_string();
+                f.info(
+                    &format!("fixed:{id}:{index}"),
+                    &c.lang
+                        .f("cableStudy.fixed", &[("index", &index), ("guide", p["guide"].as_str().unwrap_or("")), ("channel", &channel)]),
+                    String::new(),
+                );
+            }
+        }
+    }
+    f.heading(&c.t("cableStudy.clearance"));
+    f.push(c.check("s.bottles", "cableStudy.bottles", last["include_frame_bottles"] == true).hint(c.t("cableStudy.bottlesHelp")));
+    f.push(Field::new("run_steering", c.t("cableStudy.run"), Kind::Button, ""));
+    if let Some(err) = c.sel.get("steer.error") {
+        f.notes.push(c.t(err));
+    }
+    f.notes.push(c.t("cableStudy.scope"));
+    let Some(report) = study(c, "steer.report") else {
+        if c.sel.contains_key("steer.report") {
+            f.notes.push(c.t("cableStudy.projectChanged"));
+        }
+        return;
+    };
+    let mut rows = Vec::new();
+    for route in report["routes"].as_array().into_iter().flatten() {
+        let id = route["id"].as_str().unwrap_or("");
+        rows.push(vec![
+            c.lang.f(
+                "cableStudy.summary",
+                &[
+                    ("id", id),
+                    ("feasible", &route["feasible_pose_count"].as_u64().unwrap_or(0).to_string()),
+                    ("failed", &route["failed_pose_count"].as_u64().unwrap_or(0).to_string()),
+                ],
+            ),
+            String::new(),
+        ]);
+        for pose in route["poses"].as_array().into_iter().flatten() {
+            let status = pose["status"].as_str().unwrap_or("");
+            let known = ["feasible", "sharp_waypoint", "insufficient_length", "unresolved"].contains(&status);
+            let mut text = c.lang.f(
+                "cableStudy.pose",
+                &[
+                    ("angle", &format!("{:.2}", pose["angle_deg"].as_f64().unwrap_or(0.0))),
+                    ("status", &if known { c.t(&format!("cableStudy.status.{status}")) } else { status.to_string() }),
+                ],
+            );
+            if let Some(l) = pose["length_mm"].as_f64() {
+                text = format!("{text} · {}", c.lang.f("cableStudy.length", &[("value", &format!("{l:.1}"))]));
+            }
+            let radius = pose["available_radius_mm"]
+                .as_f64()
+                .map_or(String::new(), |r| c.lang.f("cableStudy.radius", &[("value", &format!("{r:.1}"))]));
+            rows.push(vec![text, radius]);
+        }
+    }
+    let step = c.lang.f("cableStudy.actualStep", &[("step", &format!("{:.2}", report["step_deg"].as_f64().unwrap_or(0.0)))]);
+    f.push(Field::new("steer.results", step, Kind::Table { columns: vec![c.t("cableStudy.title"), String::new()], rows }, ""));
+}
+
+/// Studio's steering sweep: the checked free points turn with the steering.
+fn run_steering(app: &mut BikeCraftApp) {
+    let t = typed(app);
+    let lang = app.lang();
+    let units = app.settings.units;
+    let num = |k: &str| t.get(k).and_then(|s| parse(units, Unit::Deg, s));
+    let (Some(from), Some(to), Some(step)) = (num("s.from_deg"), num("s.to_deg"), num("s.step_deg")) else {
+        set_error(app, lang.t("cableStudy.failed"));
+        return;
+    };
+    if !(-70.0..=70.0).contains(&from) || !(-70.0..=70.0).contains(&to) || !(1.0..=35.0).contains(&step) {
+        set_error(app, lang.t("cableStudy.failed"));
+        return;
+    }
+    if from >= to {
+        set_error(app, lang.t("cableStudy.badRange"));
+        return;
+    }
+    let mut moving = Map::new();
+    for (k, v) in &t {
+        let Some((route, index)) = k.strip_prefix("mv:").and_then(|r| r.rsplit_once(':')) else { continue };
+        if v == "true" {
+            let list = moving.entry(route.to_string()).or_insert_with(|| json!([]));
+            if let (Some(a), Ok(i)) = (list.as_array_mut(), index.parse::<u64>()) {
+                a.push(json!(i));
+            }
+        }
+    }
+    if moving.is_empty() {
+        set_error(app, lang.t("cableStudy.selectPoint"));
+        return;
+    }
+    let mut configuration = json!({"moving_waypoints": moving, "from_deg": from, "to_deg": to, "step_deg": step});
+    if t.get("s.bottles").map(String::as_str) == Some("true") {
+        configuration["include_frame_bottles"] = json!(true);
+    }
+    let document = app.doc().document.clone();
+    let response = bikecraft_core::execute(
+        &json!({"contract_version": 1, "operation": "project.cable_steering", "payload": {"document": document, "configuration": configuration}}),
+        app.engine.resources(),
+    );
+    let budget = response["errors"][0]["message"].as_str().is_some_and(|m| m.contains("Bottle clearance study exceeds"));
+    let stamp = fingerprint(&document.to_string());
+    restructure(
+        app,
+        |s| {
+            s.insert("steer.config".into(), configuration.to_string());
+            s.remove("steer.error");
+            if response["ok"] == true {
+                s.insert("steer.report".into(), response["result"].to_string());
+                s.insert("steer.report.doc".into(), stamp);
+            } else {
+                s.remove("steer.report");
+                s.insert("steer.error".into(), if budget { "cableStudy.bottleBudget" } else { "cableStudy.failed" }.into());
+            }
+        },
+        &[],
+    );
+    if let (Some(form), Some(p)) = (app.form(), app.panel_mut()) {
+        p.draft = form.fields.iter().map(|f| f.value.clone()).collect();
+    }
 }
