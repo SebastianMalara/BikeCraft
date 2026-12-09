@@ -33,7 +33,14 @@ pub enum When {
     CanRedo,
     /// More than one project is open.
     SeveralDocuments,
+    /// A project is open and the app runs natively: the command needs the file
+    /// system or a local program (STEP, SolidCraft, FreeCAD, a second window). On
+    /// the web it shows disabled with a "native app only" tooltip.
+    Native,
 }
+
+/// The app runs in a browser (Online).
+pub const WEB: bool = cfg!(target_family = "wasm");
 
 /// What a command does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,6 +161,9 @@ macro_rules! rib {
             run: Run::Panel { phase: $phase },
         }
     };
+    ($id:literal, $icon:literal, $env:ident, $tab:literal, $group:literal, $phase:literal, $when:ident) => {
+        Command { when: When::$when, ..rib!($id, $icon, $env, $tab, $group, $phase) }
+    };
 }
 
 pub const COMMANDS: &[Command] = &[
@@ -254,7 +264,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("view_chainstay", "bc-view-chainstay", Disegno, "viste", "viste", "U4"),
     rib!("view_seatstay", "bc-view-seatstay", Disegno, "viste", "viste", "U4"),
     rib!("view_cockpit", "bc-view-cockpit", Disegno, "viste", "viste", "U4"),
-    rib!("separate_window", "bc-separate-window", Disegno, "viste", "viste", "U4"),
+    rib!("separate_window", "bc-separate-window", Disegno, "viste", "viste", "U4", Native),
     rib!("standard_dims", "bc-standard-dims", Disegno, "quote", "quote", "U4"),
     rib!("add_dim", "bc-dimension", Disegno, "quote", "quote", "U4"),
     rib!("reset_dims", "bc-reset-dims", Disegno, "quote", "quote", "U4"),
@@ -276,13 +286,13 @@ pub const COMMANDS: &[Command] = &[
     rib!("export_components", "bc-export-components", Disegno, "esporta", "dati", "U4"),
     rib!("export_bom", "bc-export-bom", Disegno, "esporta", "dati", "U4"),
     // 3D (§3.3).
-    rib!("generate_step", "bc-generate-model", Model, "genera", "genera", "U4"),
-    rib!("open_solidcraft", "bc-open-model", Model, "genera", "genera", "U4"),
-    rib!("open_freecad", "bc-open-cad", Model, "genera", "genera", "U4"),
+    rib!("generate_step", "bc-generate-model", Model, "genera", "genera", "U4", Native),
+    rib!("open_solidcraft", "bc-open-model", Model, "genera", "genera", "U4", Native),
+    rib!("open_freecad", "bc-open-cad", Model, "genera", "genera", "U4", Native),
     rib!("orbit", "bc-view-3d", Model, "vista3d", "vista", "U4"),
     rib!("section", "bc-section-view", Model, "vista3d", "vista", "U4"),
     rib!("measure3d", "bc-measure-space", Model, "vista3d", "vista", "U4"),
-    rib!("export_step", "bc-export-step", Model, "esporta3d", "esporta", "U4"),
+    rib!("export_step", "bc-export-step", Model, "esporta3d", "esporta", "U4", Native),
     rib!("export_bodies", "bc-export-bodies", Model, "esporta3d", "esporta", "U4"),
     rib!("export_mesh", "bc-export-mesh", Model, "esporta3d", "esporta", "U4"),
     rib!("export_reports", "bc-export-report", Model, "esporta3d", "esporta", "U4"),
@@ -440,6 +450,12 @@ pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_only_commands() {
+        let native: Vec<&str> = COMMANDS.iter().filter(|c| c.when == When::Native).map(|c| c.id).collect();
+        assert_eq!(native, ["separate_window", "generate_step", "open_solidcraft", "open_freecad", "export_step"]);
+    }
 
     #[test]
     fn ids_are_unique_and_icons_labels_exist() {

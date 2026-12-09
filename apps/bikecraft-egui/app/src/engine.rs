@@ -514,6 +514,11 @@ impl Engine {
         bikecraft_presentation::preview(document, "side", &self.resources).map(|_| ()).map_err(|e| e.message.clone())
     }
 
+    /// The SVG options with the app's drawing font, for previews ([`crate::preview`]).
+    pub fn svg_options(&self) -> &usvg::Options<'static> {
+        &self.options
+    }
+
     /// The core's resources (catalog), for `bikecraft-host` calls.
     pub fn resources(&self) -> &Resources {
         &self.resources
@@ -847,14 +852,18 @@ mod tests {
         assert!(d.nodes.iter().any(|n| n.id == "head") && d.nodes.iter().all(|n| !n.id.starts_with("component/")));
         assert!(d.parts.iter().any(|p| p.id == "down_tube" && p.diameter > 30.0));
         let mut report = Vec::new();
-        for row in crate::dims::readings(&d.scene) {
+        for row in bikecraft_presentation::standard_dimensions::readings(&d.scene) {
             let editable = Engine::editable(&d.scene, &doc, row.id);
-            let step = if crate::dims::is_angle(row.id) { 0.5 } else { 5.0 };
+            let step = if bikecraft_presentation::standard_dimensions::is_angle(row.id) { 0.5 } else { 5.0 };
             let result = engine.set_reading(&doc, &d.scene, row.id, row.value + step);
             match (editable, result) {
                 (true, Ok(next)) => {
                     let after = engine.side(&next, "it").unwrap();
-                    let got = crate::dims::readings(&after.scene).into_iter().find(|r| r.id == row.id).unwrap().value;
+                    let got = bikecraft_presentation::standard_dimensions::readings(&after.scene)
+                        .into_iter()
+                        .find(|r| r.id == row.id)
+                        .unwrap()
+                        .value;
                     assert!((got - row.value - step).abs() < 0.01, "{}: {} -> {got}, wanted {}", row.id, row.value, row.value + step);
                     report.push(row.id);
                 }

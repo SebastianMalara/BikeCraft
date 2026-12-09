@@ -5,7 +5,6 @@ pub mod app;
 pub mod bottom;
 pub mod chrome;
 pub mod commands;
-pub mod dims;
 pub mod engine;
 pub mod form_ui;
 pub mod forms;
@@ -15,6 +14,7 @@ pub mod io;
 #[cfg(target_os = "macos")]
 pub mod menu;
 pub mod model3d;
+pub mod preview;
 pub mod raster;
 pub mod settings;
 pub mod sheet;

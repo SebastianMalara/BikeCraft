@@ -16,7 +16,9 @@
 //! Lengths are drawing units (mm, y down) for readings and CSS pixels for
 //! placement, exactly as in Studio.
 
-use crate::svg_tree::{js_number, Element, Node, Rect};
+/// The box type of [`Placement::blockers`] and [`Placed::rect`] (CSS px).
+pub use crate::svg_tree::Rect;
+use crate::svg_tree::{js_number, Element, Node};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 

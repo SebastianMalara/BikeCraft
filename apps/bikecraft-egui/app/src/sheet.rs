@@ -7,12 +7,12 @@ use std::{
 };
 
 use bikecraft_sheet_pdf::raster::{self, Format, Size};
-use bikecraft_ui_kit::theme;
+use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::app::{BikeCraftApp, Doc, ViewXf};
+use crate::app::{BikeCraftApp, Doc, Pick, ViewXf};
 use crate::engine::Engine;
 use crate::i18n::Lang;
 use crate::workspace::{navigate, paint_gradient};
@@ -300,6 +300,42 @@ impl PaperTransform {
     }
 }
 
+/// Where the nested drawing's viewBox (model x, -z) lands on the paper: the
+/// viewBox and the paper point of its origin and the scale (preserveAspectRatio
+/// meet, centred, as the sheet SVG renders it).
+#[derive(Clone, Copy, Debug)]
+struct DrawingFrame {
+    frame: Rect,
+    view_box: [f32; 4],
+    origin: Pos2,
+    scale: f32,
+}
+
+impl DrawingFrame {
+    fn of(page: &Page) -> Option<Self> {
+        let svg = usvg::roxmltree::Document::parse(&page.svg).ok()?;
+        let drawing = svg.root_element().children().find(|node| node.has_tag_name("svg"))?;
+        let number = |name| drawing.attribute(name)?.parse::<f32>().ok();
+        let frame = Rect::from_min_size(pos2(number("x")?, number("y")?), vec2(number("width")?, number("height")?));
+        let view_box: Vec<f32> = drawing.attribute("viewBox")?.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
+        let &[x, y, w, h] = view_box.as_slice() else { return None };
+        let scale = (frame.width() / w).min(frame.height() / h);
+        let origin = frame.center() - vec2(w, h) * (scale / 2.0);
+        Some(Self { frame, view_box: [x, y, w, h], origin, scale })
+    }
+
+    /// A drawing point (x, svg y) on the paper, in millimetres.
+    fn to_paper(self, [dx, dy]: [f32; 2]) -> [f32; 2] {
+        [self.origin.x + (dx - self.view_box[0]) * self.scale, self.origin.y + (dy - self.view_box[1]) * self.scale]
+    }
+
+    /// The viewBox's rectangle on the canvas.
+    fn screen_rect(self, transform: PaperTransform) -> Rect {
+        let [x, y, w, h] = self.view_box;
+        Rect::from_two_pos(transform.to_screen(self.to_paper([x, y])), transform.to_screen(self.to_paper([x + w, y + h])))
+    }
+}
+
 /// Answer the canvas side of the P0 pick hook. The nested SVG's viewBox
 /// describes the model axes. Studio's annotations.js pickView flips y to z
 /// and snaps within 16 screen points. Datums come from the side preview.
@@ -317,18 +353,13 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
         return None;
     }
     let transform = PaperTransform { rect, page_mm: page.page_mm };
-    let svg = usvg::roxmltree::Document::parse(&page.svg).ok()?;
-    let drawing = svg.root_element().children().find(|node| node.has_tag_name("svg"))?;
-    let number = |name| drawing.attribute(name)?.parse::<f32>().ok();
-    let frame = Rect::from_min_size(pos2(number("x")?, number("y")?), vec2(number("width")?, number("height")?));
-    let view_box: Vec<f32> = drawing.attribute("viewBox")?.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
-    let &[x, y, w, h] = view_box.as_slice() else { return None };
+    let drawing = DrawingFrame::of(&page)?;
     let [px, py] = transform.to_paper(position);
-    if !frame.contains(pos2(px, py)) {
+    if !drawing.frame.contains(pos2(px, py)) {
         return None;
     }
-    let scale = (frame.width() / w).min(frame.height() / h);
-    let origin = frame.center() - vec2(w, h) * (scale / 2.0);
+    let [x, y, _, _] = drawing.view_box;
+    let (origin, scale) = (drawing.origin, drawing.scale);
     if nearest_datum {
         if app.doc().sheet.view != View::Side {
             return None;
@@ -339,7 +370,7 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
             .filter_map(|(id, coordinates)| {
                 let dx = coordinates[0].as_f64()? as f32;
                 let dz = coordinates[1].as_f64()? as f32;
-                let screen = transform.to_screen([origin.x + (dx - x) * scale, origin.y + (-dz - y) * scale]);
+                let screen = transform.to_screen(drawing.to_paper([dx, -dz]));
                 let distance = screen.distance(position);
                 (distance < 16.0).then_some((id, distance))
             })
@@ -350,6 +381,53 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
     Some(json!({
         "kind":"point", "x_mm":round(x + (px - origin.x) / scale), "z_mm":round(-y - (py - origin.y) / scale),
     }))
+}
+
+/// Nodes closer than this on screen are picked when no Studio datum is near.
+const NODE_RADIUS: f32 = 10.0;
+
+/// Step 0.2's pick on the real sheet: a panel asked for a point
+/// ([`BikeCraftApp::request_pick`]), so the canvas shows a banner and a
+/// crosshair; a click answers with the nearest datum (`pick_point`, Studio's
+/// `pickView`), else the nearest frame or component node, else the point in
+/// drawing millimetres (svg y down). Esc cancels (the shell's Esc handling).
+fn answer_pick(app: &mut BikeCraftApp, ui: &Ui, canvas: &egui::Response, transform: PaperTransform, drawing: DrawingFrame) {
+    let t = app.tokens;
+    let painter = ui.painter();
+    let banner = painter.layout_no_wrap(app.lang().t("pick_point").to_string(), theme::font_medium(size::FONT_SMALL), t.on_accent);
+    let pill = Rect::from_center_size(pos2(transform.rect.center().x, transform.rect.top() + 14.0), banner.size() + vec2(20.0, 8.0));
+    painter.rect_filled(pill, CornerRadius::same(size::RADIUS_LG), t.accent);
+    painter.galley(pill.center() - banner.size() / 2.0, banner, t.on_accent);
+    if canvas.hover_pos().is_some_and(|p| transform.rect.contains(p)) {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+    if !canvas.clicked() {
+        return;
+    }
+    let Some(at) = canvas.interact_pointer_pos().filter(|p| transform.rect.contains(*p)) else { return };
+    let datum = pick_point(app, at, true).and_then(|v| v["datum"].as_str().map(str::to_owned));
+    let to_screen = |xy: [f32; 2]| transform.to_screen(drawing.to_paper(xy));
+    let node = || {
+        let d = &app.doc().drawing;
+        d.nodes
+            .iter()
+            .chain(&d.component_nodes)
+            .map(|n| (n.id.clone(), to_screen(n.xy).distance(at)))
+            .filter(|(_, distance)| *distance <= NODE_RADIUS)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    };
+    let side = app.doc().sheet.view == View::Side;
+    let answer = match datum.or_else(|| node().filter(|_| side)) {
+        Some(id) => Pick::Datum(id),
+        None => {
+            let [px, py] = transform.to_paper(at);
+            let [x, y, _, _] = drawing.view_box;
+            let round = |value: f32| (f64::from(value) * 100.0).round() / 100.0;
+            Pick::Point([round(x + (px - drawing.origin.x) / drawing.scale), round(y + (py - drawing.origin.y) / drawing.scale)])
+        }
+    };
+    app.answer_pick(answer);
 }
 
 fn page_box([w, h]: [f32; 2]) -> [f32; 4] {
@@ -408,9 +486,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
         Ok(page) => {
             let bounds = page_box(page.page_mm);
             app.doc_mut().views[1].get_or_insert_with(|| ViewXf::fit(bounds, fit_area, work));
-            let _ = navigate(app, ui, work, &blocked, 1);
+            let canvas = navigate(app, ui, work, &blocked, 1);
             let paper = app.doc().views[1].expect("sheet view").to_screen(work, bounds);
             app.probe.sheet = Some(paper);
+            let transform = PaperTransform { rect: paper, page_mm: page.page_mm };
+            let drawing = DrawingFrame::of(&page);
+            app.probe.sheet_view = drawing.map(|drawing| drawing.screen_rect(transform));
             painter.add(theme::card_shadow(&tokens).as_shape(paper, CornerRadius::same(2)));
             painter.rect_filled(paper, 0, Color32::WHITE);
             if paper.intersects(work) {
@@ -433,8 +514,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                     );
                 }
                 if let Some(overlay) = app.doc().sheet.overlay {
-                    overlay(app, &painter.with_clip_rect(paper), PaperTransform { rect: paper, page_mm: page.page_mm });
+                    overlay(app, &painter.with_clip_rect(paper), transform);
                 }
+            }
+            if let Some(drawing) = drawing.filter(|_| app.pick_request().is_some()) {
+                answer_pick(app, ui, &canvas, transform, drawing);
             }
         }
         Err(error) => {

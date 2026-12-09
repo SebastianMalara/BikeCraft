@@ -102,9 +102,19 @@ Disegno and 3D canvases and trees look exactly as in U3.
   comment below `export_bom`. No package edits `commands.rs` except P4's icon
   column.
 
-### Step 0.2: shared follow-ups (P0 owner, about 1 hour, before P2–P4 reach their previews)
+### Step 0.2: shared follow-ups (done, commit "egui app: U4 step 0.2")
 
-Described, not done, because package 0 stays under an hour:
+Done by the P0 owner after package 0; how to use each piece:
+
+- `Kind::Svg { svg, height }`: push it like any read-only field; `preview.rs`
+  renders it on white paper and caches the texture per text and size.
+- `rib!(…, "U4", Native)` marks a command native-only (`When::Native`).
+- `preview::decode_image(bytes)` returns a `ColorImage` from PNG or JPEG.
+- `app.request_pick(KEY)` / `app.take_pick()` in a panel action, as with
+  `pick_panel_file`; the answer is `Pick::Point([x, y])` in drawing units or
+  `Pick::Datum(node id)`. Esc cancels the pick and keeps the panel.
+
+The plan as written before:
 
 1. **`Kind::Svg { svg, height }`** in `forms/mod.rs` and `form_ui.rs`: a
    read-only SVG preview in a panel or window (resvg into a texture cached by

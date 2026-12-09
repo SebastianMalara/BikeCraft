@@ -387,3 +387,43 @@ fn accepting_a_component_after_a_pending_edit_preserves_its_selector() {
     assert_eq!(panel.cmd, "wheels");
     assert_eq!(panel.sel.get("side").map(String::as_str), Some("rear"));
 }
+
+/// Studio's lane drag: dragging a reading's dimension line moves it to another
+/// lane (`dimension_layout`, one undo step, the value unchanged); the tree's reset
+/// puts every reading back, one more step.
+#[test]
+fn dragging_a_dimension_line_changes_its_lane_in_one_step() {
+    let mut h = with_project();
+    let before = app(&mut h).reading_value("stack").unwrap();
+    let a = app(&mut h);
+    let rects: Vec<egui::Rect> = a.probe.readings.iter().map(|(_, r)| *r).collect();
+    let grip = a.probe.grips.iter().find(|(id, _)| *id == "stack").expect("stack grip").1.clone();
+    // A point on the line clear of every label and handle.
+    let at = grip
+        .windows(2)
+        .flat_map(|w| (1..10).map(move |i| w[0] + (w[1] - w[0]) * (i as f32 / 10.0)))
+        .find(|p| !rects.iter().any(|r| r.expand(6.0).contains(*p)) && !a.probe.handles.iter().any(|r| r.expand(6.0).contains(*p)))
+        .expect("a free point on the stack line");
+    // Stack is vertical: its lanes are side by side, 22 pt apart.
+    drag(&mut h, at, at + egui::vec2(46.0, 0.0));
+    let a = app(&mut h);
+    let layout = bikecraft_presentation::standard_dimensions::layout(&a.doc().document);
+    assert!(layout.get("stack").and_then(|v| v.as_i64()).is_some(), "stack pinned: {layout:?}");
+    assert_eq!(a.reading_value("stack").unwrap(), before, "moving a line never changes the value");
+    let s = steps(&mut h);
+    assert_eq!(s.len(), 2, "{s:?}");
+    assert_eq!(s[1], ("dimension_layout".to_string(), "Stack".to_string()));
+    let moved = app(&mut h).probe.grips.iter().find(|(id, _)| *id == "stack").unwrap().1.clone();
+    assert!(moved[0].x > grip[0].x + 30.0, "line moved right: {:?} -> {:?}", grip[0], moved[0]);
+
+    app(&mut h).reset_reading_layout();
+    settle(&mut h);
+    assert!(bikecraft_presentation::standard_dimensions::layout(&app(&mut h).doc().document).is_empty());
+    assert_eq!(steps(&mut h).len(), 3);
+    let back = app(&mut h).probe.grips.iter().find(|(id, _)| *id == "stack").unwrap().1.clone();
+    assert!((back[0].x - grip[0].x).abs() < 0.5, "reset puts it back");
+    // Undo brings the moved lane back.
+    app(&mut h).go_to(1);
+    settle(&mut h);
+    assert!(!bikecraft_presentation::standard_dimensions::layout(&app(&mut h).doc().document).is_empty());
+}

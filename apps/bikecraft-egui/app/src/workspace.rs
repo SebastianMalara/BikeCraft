@@ -15,6 +15,7 @@ use crate::commands::{self, WORKSPACES};
 use crate::engine::{Drawing, Engine, Node};
 use crate::raster;
 use crate::settings::WheelMode;
+use bikecraft_presentation::standard_dimensions as sd;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     apply_pending_component(app, ui.ctx());
@@ -53,6 +54,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                     }
                     if !c.phase().is_empty() {
                         tooltip = format!("{tooltip} · {} {}", lang.t("phase"), c.phase());
+                    }
+                    if c.when == commands::When::Native && commands::WEB {
+                        tooltip = format!("{tooltip} · {}", lang.t("native_only"));
                     }
                     ribbon::Button { id: c.id, label, icon: c.icon, enabled: app.enabled(c.when), tooltip }
                 })
@@ -592,9 +596,16 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let mut placed = Vec::new();
     let mut unplaced = Vec::new();
     if app.settings.readings {
-        let rows: Vec<_> = crate::dims::readings(&app.doc().drawing.scene)
+        // Studio's live set (`refresh`): the chosen readings with the document's
+        // pinned steps, minus those an added dimension already draws.
+        let choice = sd::Choice { active: true, hidden: app.settings.hidden_readings.iter().cloned().collect() };
+        let steps = sd::layout(&app.doc().document);
+        let rows: Vec<sd::Reading> = sd::on_screen(&app.doc().drawing.scene, "side", &choice, true, false)
             .into_iter()
-            .filter(|r| !app.settings.hidden_readings.iter().any(|h| h == r.id))
+            .map(|mut r| {
+                r.step = steps.get(r.id).and_then(serde_json::Value::as_i64);
+                r
+            })
             .collect();
         let mut blockers: Vec<Rect> = parts
             .iter()
@@ -606,41 +617,96 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         blockers.extend(handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0)).expand(3.0)));
         blockers.extend(covered.iter().copied());
         let canvas = uncovered.intersect(work);
-        let font = theme::font_semibold(crate::dims::FONT);
-        let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), d.dimension).size().x;
-        placed = crate::dims::place(&rows, to_screen, canvas, blockers, width, canvas.width() < 600.0);
-        unplaced = rows.iter().filter(|r| !placed.iter().any(|p| p.id == r.id)).map(|r| r.id).collect();
+        let font = theme::font_semibold(READING_FONT);
+        let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), d.dimension).size().x as f64;
+        // The presentation places in a screen of its own (origin at the canvas corner).
+        let screen = sd::Screen {
+            width: canvas.width() as f64,
+            height: canvas.height() as f64,
+            scale: scale as f64,
+            e: (origin.x - vb[0] * scale - canvas.min.x) as f64,
+            f: (origin.y - vb[1] * scale - canvas.min.y) as f64,
+        };
+        let lane = match &app.drag {
+            Some(Drag { target: DragTarget::Lane { id, .. }, last: Some([step, _]), .. }) => Some((*id, *step as i64)),
+            _ => None,
+        };
+        let placement = sd::Placement {
+            screen,
+            blockers: blockers.iter().map(|r| to_sd(r.translate(-canvas.min.to_vec2()))).collect(),
+            text_width: &width,
+            narrow: canvas.width() < 600.0,
+            large_text: false,
+            language: lang.code(),
+            drag: lane,
+        };
+        placed = sd::place(&rows, &placement)
+            .into_iter()
+            .map(|p| Reading {
+                rect: from_sd(&p.rect).translate(canvas.min.to_vec2()),
+                lines: path_lines(&p.path, canvas.min),
+                grip: path_lines(&p.grip, canvas.min).concat(),
+                p,
+            })
+            .collect();
+        unplaced = rows.iter().filter(|r| !placed.iter().any(|p| p.p.id == r.id)).map(|r| r.id).collect();
     }
-    app.probe.readings = placed.iter().map(|p| (p.id, p.rect)).collect();
+    app.probe.readings = placed.iter().map(|p| (p.p.id, p.rect)).collect();
+    app.probe.grips = placed.iter().map(|p| (p.p.id, p.grip.clone())).collect();
     app.probe.unplaced = unplaced;
     app.probe.handles = handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0))).collect();
 
     let active = match &app.drag {
-        Some(Drag { target: DragTarget::Reading(id), .. }) => Some(*id),
+        Some(Drag { target: DragTarget::Reading(id) | DragTarget::Lane { id, .. }, .. }) => Some(*id),
         _ => None,
     };
+    // The dimension line under the pointer (Studio's grip): dragging it moves the
+    // reading to another lane, a document edit (`dimension_layout`).
+    let hover = ui.input(|i| i.pointer.hover_pos()).filter(|p| work.contains(*p) && !covered.iter().any(|r| r.contains(*p)));
+    let near_grip = |p: egui::Pos2| {
+        placed
+            .iter()
+            .map(|r| (r, r.grip.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min)))
+            .filter(|(_, d)| *d <= GRIP_RADIUS)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(r, _)| r)
+    };
+    let grip_hover = hover.filter(|p| !placed.iter().any(|r| r.rect.contains(*p))).and_then(near_grip).map(|r| r.p.id);
+    let space = ui.input(|i| i.key_down(egui::Key::Space));
+    if canvas_resp.drag_started_by(egui::PointerButton::Primary) && !space && app.drag.is_none() {
+        let press = ui.input(|i| i.pointer.press_origin());
+        if let Some(r) = press.filter(|p| !placed.iter().any(|r| r.rect.contains(*p))).and_then(near_grip) {
+            let (id, axis, spacing, min, max) = (r.p.id, r.p.axis, r.p.spacing, r.p.min, r.p.max);
+            start_drag(app, DragTarget::Lane { id, axis, spacing, min, max }, press.unwrap_or_default(), r.p.step as f64, [0.0; 2]);
+        }
+    }
+    if grip_hover.is_some() || matches!(&app.drag, Some(Drag { target: DragTarget::Lane { .. }, .. })) {
+        ui.ctx().set_cursor_icon(CursorIcon::Move);
+    }
     let editing = app.panel().and_then(|p| p.target);
     let mut interactions = Vec::new();
-    for p in &placed {
-        let resp = ui.interact(p.rect, Id::NULL.with(("reading", p.id)), Sense::click_and_drag());
-        let emphasized = resp.hovered() || resp.dragged() || active == Some(p.id) || editing == Some(p.id);
+    for r in &placed {
+        let id = r.p.id;
+        let resp = ui.interact(r.rect, Id::NULL.with(("reading", id)), Sense::click_and_drag());
+        let emphasized = resp.hovered() || resp.dragged() || active == Some(id) || editing == Some(id) || grip_hover == Some(id);
         let line = Stroke::new(if emphasized { 1.5 } else { 1.0 }, d.dimension.gamma_multiply(if emphasized { 1.0 } else { 0.8 }));
-        for l in &p.lines {
+        for l in &r.lines {
             painter.add(egui::Shape::line(l.clone(), line));
         }
-        interactions.push((p.clone(), resp, emphasized));
+        interactions.push((r.clone(), resp, emphasized));
     }
-    for (p, resp, emphasized) in interactions {
+    for (r, resp, emphasized) in interactions {
+        let p = &r.p;
         let editable = Engine::editable(&app.doc().drawing.scene, &app.doc().document, p.id);
         let (fill, ink, border) = if active == Some(p.id) { (d.handle, d.handle_ink, d.handle) } else { (d.bg, d.dimension, d.guide) };
-        painter.rect(p.rect, CornerRadius::same(4), fill, Stroke::new(if emphasized { 1.5 } else { 0.65 }, border), StrokeKind::Inside);
-        painter.text(p.rect.center(), Align2::CENTER_CENTER, &p.label, theme::font_semibold(crate::dims::FONT), ink);
-        let name = lang.t(crate::dims::message(p.id));
-        let unit = if crate::dims::is_angle(p.id) { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
+        painter.rect(r.rect, CornerRadius::same(4), fill, Stroke::new(if emphasized { 1.5 } else { 0.65 }, border), StrokeKind::Inside);
+        painter.text(r.rect.center(), Align2::CENTER_CENTER, &p.label, theme::font_semibold(READING_FONT), ink);
+        let name = lang.t(sd::message(p.id));
+        let unit = if sd::is_angle(p.id) { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
         let value = format!("{}{unit}", app.value_text(p.id, p.value));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{name} {value}")));
         let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
-        let resp = resp.on_hover_text(format!("{name} {value}\n{hint}"));
+        let resp = resp.on_hover_text(format!("{name} {value}\n{hint}\n{}", lang.t("reading_line_hint")));
         if editable && (resp.hovered() || resp.dragged()) {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         }
@@ -719,6 +785,103 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     }
 }
 
+/// Reading labels: Studio's 12 px semibold.
+const READING_FONT: f32 = 12.0;
+/// How close to a dimension line the pointer must be to grab it, in points.
+const GRIP_RADIUS: f32 = 5.0;
+
+/// A placed standard reading with its lines in screen points.
+#[derive(Clone)]
+struct Reading {
+    p: sd::Placed,
+    /// The label box.
+    rect: Rect,
+    /// Witness and dimension lines, ticks, the arc and the leader.
+    lines: Vec<Vec<egui::Pos2>>,
+    /// The dimension line or arc the user can drag (Studio's grip).
+    grip: Vec<egui::Pos2>,
+}
+
+fn to_sd(r: Rect) -> sd::Rect {
+    sd::Rect { left: r.left() as f64, top: r.top() as f64, right: r.right() as f64, bottom: r.bottom() as f64 }
+}
+
+fn from_sd(r: &sd::Rect) -> Rect {
+    Rect::from_min_max(pos2(r.left as f32, r.top as f32), pos2(r.right as f32, r.bottom as f32))
+}
+
+/// The polylines of the SVG paths the presentation writes for readings (`M`, `L`
+/// and circular `A` commands, absolute), moved by `origin`.
+fn path_lines(d: &str, origin: egui::Pos2) -> Vec<Vec<egui::Pos2>> {
+    let mut out: Vec<Vec<egui::Pos2>> = Vec::new();
+    let mut tokens = d.split(|c: char| c.is_whitespace() || c == ',').filter(|s| !s.is_empty()).peekable();
+    let num = |t: &mut std::iter::Peekable<_>| -> Option<f32> { t.next().and_then(|s: &str| s.parse().ok()) };
+    let mut at = egui::Pos2::ZERO;
+    while let Some(cmd) = tokens.next() {
+        match cmd {
+            "M" => {
+                let (Some(x), Some(y)) = (num(&mut tokens), num(&mut tokens)) else { break };
+                at = pos2(x, y);
+                out.push(vec![at + origin.to_vec2()]);
+            }
+            "L" => {
+                let (Some(x), Some(y)) = (num(&mut tokens), num(&mut tokens)) else { break };
+                at = pos2(x, y);
+                if let Some(line) = out.last_mut() {
+                    line.push(at + origin.to_vec2());
+                }
+            }
+            "A" => {
+                let v: Vec<f32> = (0..7).filter_map(|_| num(&mut tokens)).collect();
+                let [r, _, _, large, sweep, x, y] = v[..] else { break };
+                let end = pos2(x, y);
+                for p in arc(at, end, r, large != 0.0, sweep != 0.0).into_iter().skip(1) {
+                    if let Some(line) = out.last_mut() {
+                        line.push(p + origin.to_vec2());
+                    }
+                }
+                at = end;
+            }
+            _ => break,
+        }
+    }
+    out
+}
+
+/// A circular SVG arc from `a` to `b` (radius `r`, flags as in SVG) as points.
+fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<egui::Pos2> {
+    let chord = b - a;
+    let half = chord.length() / 2.0;
+    if half < 1e-4 || r <= 0.0 {
+        return vec![a, b];
+    }
+    let r = r.max(half);
+    let mid = a + chord / 2.0;
+    let h = (r * r - half * half).max(0.0).sqrt();
+    let n = vec2(-chord.y, chord.x) / chord.length();
+    let tau = std::f32::consts::TAU;
+    // Of the two centres, the one whose sweep (positive angles when `sweep`) is
+    // short for a small arc and long for a large one.
+    let swept = |c: egui::Pos2| {
+        let from = (a.y - c.y).atan2(a.x - c.x);
+        let to = (b.y - c.y).atan2(b.x - c.x);
+        let delta = if sweep { (to - from).rem_euclid(tau) } else { -(from - to).rem_euclid(tau) };
+        (from, delta)
+    };
+    let (centre, (from, delta)) = [mid + n * h, mid - n * h]
+        .into_iter()
+        .map(|c| (c, swept(c)))
+        .find(|(_, (_, d))| (d.abs() > std::f32::consts::PI) == large)
+        .unwrap_or_else(|| (mid + n * h, swept(mid + n * h)));
+    let steps = 24;
+    (0..=steps)
+        .map(|i| {
+            let t = from + delta * i as f32 / steps as f32;
+            pos2(centre.x + r * t.cos(), centre.y + r * t.sin())
+        })
+        .collect()
+}
+
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
     let d = app.doc();
     app.drag = Some(Drag {
@@ -741,12 +904,26 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
     let delta = pos - drag.start;
     let next = match &drag.target {
         DragTarget::Reading(id) => {
-            let step = if crate::dims::is_angle(id) {
+            let step = if sd::is_angle(id) {
                 (delta.x as f64 * 0.05 * 10.0).round() / 10.0
             } else {
                 ((delta.x / scale.max(1e-3)) as f64 * 2.0).round() / 2.0
             };
             [drag.start_value + step, 0.0]
+        }
+        // Studio's lane drag: whole grid steps along the reading's axis, within its
+        // reachable steps; nothing is solved until the drag ends.
+        DragTarget::Lane { axis, spacing, min, max, .. } => {
+            let travel = delta.x as f64 * axis[0] + delta.y as f64 * axis[1];
+            let moved = (travel / spacing.max(1e-6)).round() as i64;
+            let start = drag.start_value as i64;
+            let step = if moved == 0 { start } else { (start + moved).clamp(*min, (*max).max(*min)) };
+            let drag = app.drag.as_mut().expect("drag");
+            if drag.last != Some([step as f64, 0.0]) {
+                drag.last = Some([step as f64, 0.0]);
+                ctx.request_repaint();
+            }
+            return;
         }
         DragTarget::Node(_) => {
             [(drag.start_xy[0] + delta.x / scale.max(1e-3)) as f64, (drag.start_xy[1] + delta.y / scale.max(1e-3)) as f64]
@@ -759,6 +936,7 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
     let result = match &drag.target {
         DragTarget::Reading(id) => app.engine.set_reading(&drag.base, &drag.scene, id, next[0]),
         DragTarget::Node(id) => app.engine.move_node(&drag.base, &drag.scene, id, next),
+        DragTarget::Lane { .. } => return,
     };
     let drag = app.drag.as_mut().expect("drag");
     drag.last = Some(next);
@@ -785,6 +963,15 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
 fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
     let Some(drag) = app.drag.take() else { return };
     let lang = app.lang();
+    if let DragTarget::Lane { id, .. } = &drag.target {
+        // One undo step for a reading moved to another lane (`with_step`).
+        let step = drag.last.map_or(drag.start_value, |l| l[0]) as i64;
+        if step != drag.start_value as i64 {
+            let doc = sd::with_step(&app.doc().document, id, step);
+            app.commit(doc, "dimension_layout", sd::code(id));
+        }
+        return;
+    }
     if let DragTarget::Node(id) = &drag.target {
         if let Some((part, _)) = id.strip_prefix("component/").and_then(|path| path.rsplit_once('/')) {
             if let Some(error) = ctx.data_mut(|d| d.remove_temp::<String>(Id::NULL.with("component-drag-error"))) {
@@ -817,8 +1004,9 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
     let detail = match &drag.target {
         DragTarget::Reading(id) => {
             let v = app.reading_value(id).unwrap_or(drag.start_value);
-            format!("{} {}", crate::dims::code(id), app.value_text(id, v))
+            format!("{} {}", sd::code(id), app.value_text(id, v))
         }
+        DragTarget::Lane { id, .. } => sd::code(id).to_string(),
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
