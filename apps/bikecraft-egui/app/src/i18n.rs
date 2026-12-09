@@ -10,11 +10,12 @@
 //!
 //! The native app embeds every table in all six languages. The web build embeds only
 //! Italian and English to keep the download small: `build.rs` writes copies of the shell
-//! files with those two languages, and [`ensure_loaded`] fetches the rest from `i18n/` next
-//! to the page when the user picks another language (the shell files, once, for all four
-//! languages, then `studio.<code>.json`). Until the text arrives, and when the download
-//! fails, lookups fall back to English; [`take_failure`] hands a failed load to the app,
-//! which shows a toast and switches the interface to English.
+//! files with those two languages, plus one file per other language with its merged shell
+//! table and Studio's table, and [`ensure_loaded`] fetches that file
+//! (`i18n/lang.<code>.json` next to the page) when the user picks the language. Until the
+//! text arrives, and when the download fails, lookups fall back to English;
+//! [`take_failure`] hands a failed load to the app, which shows a toast and switches the
+//! interface to English.
 //!
 //! Each table is parsed on first use of its language. Lookup order: the shell table, then
 //! Studio's table, both in the active language, then English, then Italian.
@@ -247,43 +248,32 @@ fn load_web(lang: Lang, ctx: &egui::Context) {
     });
 }
 
-/// The shell files (all four fetched languages at once, the first time) and the
-/// language's Studio table, from `i18n/` next to the page. Every request starts before
-/// the first is awaited, so they download side by side.
+/// The language's one web file, `i18n/lang.<code>.json` next to the page: its merged
+/// shell table and Studio's table (`build.rs` writes it, `build-web.sh` copies it).
 #[cfg(target_family = "wasm")]
 async fn fetch_language(lang: Lang) -> Result<(), String> {
-    let shell_files: &[&str] = if shell(lang).is_none() { SHELL_FILES } else { &[] };
-    let shell_requests = shell_files.iter().map(|file| request(&format!("i18n/{file}"))).collect::<Result<Vec<_>, _>>()?;
-    let studio_request = if studio(lang).is_none() { Some(request(&format!("i18n/studio.{}.json", lang.code()))?) } else { None };
-    if !shell_files.is_empty() {
-        let mut texts = Vec::with_capacity(shell_files.len());
-        for (file, pending) in shell_files.iter().zip(shell_requests) {
-            texts.push((*file, text_of(pending).await?));
-        }
-        let raw = merge_shell(texts.iter().map(|(f, t)| (*f, t.as_str())))?;
-        for l in Lang::ALL.into_iter().filter(|l| !EMBEDDED[l.index()]) {
-            let _ = SHELL_TABLES[l.index()].set(shell_column(&raw, l));
-        }
+    #[derive(Deserialize)]
+    struct LangFile {
+        shell: HashMap<String, String>,
+        studio: HashMap<String, String>,
     }
-    if let Some(pending) = studio_request {
-        let _ = STUDIO_TABLES[lang.index()].set(parse_studio(&text_of(pending).await?)?);
-    }
+    let leaked = |m: HashMap<String, String>| -> Table { m.into_iter().map(|(k, v)| (leak(k), leak(v))).collect() };
+    let url = format!("i18n/lang.{}.json", lang.code());
+    let text = fetch_text(&url).await?;
+    mark(&format!("bikecraft-i18n-{}-fetched", lang.code()));
+    let file: LangFile = serde_json::from_str(&text).map_err(|e| format!("{url}: {e}"))?;
+    let _ = SHELL_TABLES[lang.index()].set(leaked(file.shell));
+    let _ = STUDIO_TABLES[lang.index()].set(leaked(file.studio));
     Ok(())
 }
 
-/// Starts downloading a file relative to the page: (url, the fetch promise).
+/// Downloads a text file relative to the page.
 #[cfg(target_family = "wasm")]
-fn request(url: &str) -> Result<(String, js_sys::Promise), String> {
-    let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
-    Ok((url.to_owned(), window.fetch_with_str(url)))
-}
-
-/// The text of a started download.
-#[cfg(target_family = "wasm")]
-async fn text_of((url, pending): (String, js_sys::Promise)) -> Result<String, String> {
+async fn fetch_text(url: &str) -> Result<String, String> {
     use wasm_bindgen::JsCast as _;
 
-    let response = wasm_bindgen_futures::JsFuture::from(pending).await.map_err(|_| format!("{url}: network error"))?;
+    let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
+    let response = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str(url)).await.map_err(|_| format!("{url}: network error"))?;
     let response: web_sys::Response = response.dyn_into().map_err(|_| format!("{url}: not a response"))?;
     if !response.ok() {
         return Err(format!("{url}: HTTP {}", response.status()));
@@ -401,8 +391,26 @@ mod tests {
         assert_ne!(Lang::De.t_with("language_menu", tables), "Interface language");
     }
 
+    /// The web build's language files (`build.rs`) hold exactly what native has for that
+    /// language: its column of the merged shell tables and Studio's table.
+    #[test]
+    fn web_language_files_match_the_native_tables() {
+        #[derive(Deserialize)]
+        struct LangFile {
+            shell: HashMap<String, String>,
+            studio: HashMap<String, String>,
+        }
+        for l in [Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            let path = format!("{}/web-i18n/lang.{}.json", env!("OUT_DIR"), l.code());
+            let file: LangFile = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let own = |t: &Table| t.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+            assert_eq!(file.shell, own(shell(l).unwrap()), "{path}: shell");
+            assert_eq!(file.studio, own(studio(l).unwrap()), "{path}: studio");
+        }
+    }
+
     /// `build.rs` writes the web copies of every `shell*.json` in the folder, and the
-    /// app embeds and fetches the files in [`SHELL_FILES`]: the two lists must agree.
+    /// app embeds the files in [`SHELL_FILES`]: the two lists must agree.
     #[test]
     fn every_shell_file_is_listed() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/i18n");

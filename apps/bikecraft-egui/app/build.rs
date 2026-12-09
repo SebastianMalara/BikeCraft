@@ -1,35 +1,71 @@
-//! Writes the web build's copies of the shell text tables (`assets/i18n/shell*.json`)
-//! with Italian and English only into `OUT_DIR/i18n/`. The wasm app embeds those copies
-//! and fetches the other languages from the full files next to the page (`src/i18n.rs`).
+//! Text tables for the web build (`src/i18n.rs`), written into `OUT_DIR`:
+//! - `i18n/shell*.json`: copies of the shell tables (`assets/i18n/shell*.json`) with
+//!   Italian and English only, which the wasm app embeds;
+//! - `web-i18n/lang.<code>.json` for the languages it does not embed: one file per
+//!   language, `{"shell": {key: text}, "studio": {key: text}}`, with every shell table
+//!   merged (a key in two shell files fails the build) and Studio's table. `build-web.sh`
+//!   copies them next to the page; picking a language fetches its one file.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use serde_json::{Map, Value};
+
 const EMBEDDED: [&str; 2] = ["it", "en"];
+const FETCHED: [&str; 4] = ["de", "es", "fr", "pt"];
+
+fn read(path: &Path) -> Map<String, Value> {
+    println!("cargo:rerun-if-changed={}", path.display());
+    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
 
 fn main() {
     let source = Path::new("assets/i18n");
     println!("cargo:rerun-if-changed={}", source.display());
-    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("i18n");
-    fs::create_dir_all(&out).expect("create OUT_DIR/i18n");
-    for entry in fs::read_dir(source).expect("assets/i18n") {
-        let path = entry.expect("entry").path();
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
-        if !(name.starts_with("shell") && name.ends_with(".json")) {
-            continue;
+    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR");
+    let embedded = Path::new(&out_dir).join("i18n");
+    let fetched = Path::new(&out_dir).join("web-i18n");
+    fs::create_dir_all(&embedded).expect("create OUT_DIR/i18n");
+    fs::create_dir_all(&fetched).expect("create OUT_DIR/web-i18n");
+
+    let mut names: Vec<String> = fs::read_dir(source)
+        .expect("assets/i18n")
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.starts_with("shell") && n.ends_with(".json"))
+        .collect();
+    names.sort();
+
+    // Shell text per fetched language, merged over every file: language -> key -> text.
+    let mut columns: BTreeMap<&str, Map<String, Value>> = FETCHED.iter().map(|c| (*c, Map::new())).collect();
+    let mut owner: BTreeMap<String, String> = BTreeMap::new();
+    for name in &names {
+        let table = read(&source.join(name));
+        let mut kept = Map::new();
+        for (key, texts) in table {
+            if let Some(first) = owner.insert(key.clone(), name.clone()) {
+                panic!("{name}: key {key} is already in {first}");
+            }
+            let texts = texts.as_object().unwrap_or_else(|| panic!("{name}: {key} is not a language map"));
+            let only: Map<String, Value> =
+                texts.iter().filter(|(code, _)| EMBEDDED.contains(&code.as_str())).map(|(c, v)| (c.clone(), v.clone())).collect();
+            kept.insert(key.clone(), Value::Object(only));
+            for (code, column) in &mut columns {
+                if let Some(text) = texts.get(*code).filter(|v| v.as_str().is_some_and(|s| !s.is_empty())) {
+                    column.insert(key.clone(), text.clone());
+                }
+            }
         }
-        println!("cargo:rerun-if-changed={}", path.display());
-        let text = fs::read_to_string(&path).expect("read shell table");
-        let table: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let kept: serde_json::Map<String, serde_json::Value> = table
-            .into_iter()
-            .map(|(key, texts)| {
-                let texts = texts.as_object().unwrap_or_else(|| panic!("{name}: {key} is not a language map"));
-                let only: serde_json::Map<String, serde_json::Value> =
-                    texts.iter().filter(|(code, _)| EMBEDDED.contains(&code.as_str())).map(|(c, v)| (c.clone(), v.clone())).collect();
-                (key, serde_json::Value::Object(only))
-            })
-            .collect();
-        fs::write(out.join(&name), serde_json::to_string(&kept).expect("serialise")).expect("write web shell table");
+        fs::write(embedded.join(name), serde_json::to_string(&kept).expect("serialise")).expect("write embedded shell table");
+    }
+
+    for (code, shell) in columns {
+        let studio = read(&source.join(format!("studio.{code}.json")));
+        let mut file = Map::new();
+        file.insert("shell".into(), Value::Object(shell));
+        file.insert("studio".into(), Value::Object(studio));
+        fs::write(fetched.join(format!("lang.{code}.json")), serde_json::to_string(&Value::Object(file)).expect("serialise"))
+            .expect("write web language file");
     }
 }
