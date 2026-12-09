@@ -1,7 +1,7 @@
 # Full Rust and a native app (Rust + GPUI): study and plan
 
-Status: proposal, 9 December 2026. Research and planning only: nothing here
-changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
+Status: decided 9 December 2026 (answers below, §6); Phase 0 prototypes
+next. Research and planning only: nothing here changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
 Decision page (Italian): Live page `bikecraft-rust/plan` (questions Q73–Q80).
 
 ## Short answer
@@ -205,8 +205,8 @@ usual LGPL concern of static linking. Confirm with a quick review before the
 first signed binary.
 
 SolidCraft and FreeCAD are external applications. In Rust they can still be
-driven (SolidCraft through its MCP interface with the `rmcp` client), or
-dropped from the native app.
+driven: SolidCraft through its MCP interface with the `rmcp` client, FreeCAD
+as described in §5.1. Both stay optional (Q77); the main path is cadrum.
 
 ### 2.5 Other building blocks
 
@@ -276,24 +276,48 @@ after Phase 0 in parallel with 1–3, using the core directly.
 | Python package (`src/bikecraft`) | Shrinks in Phases 1–3, removed in Phase 7 |
 | Python reference engine and its tests | Frozen into fixtures, then removed (Q79) |
 | OCP / `step_ocp.py` | Test oracle until cadrum matches, then removed or kept as optional sidecar (Q76) |
-| FreeCAD driver | Proposed: dropped (Q77) |
-| SolidCraft driver | Proposed: kept as optional, through MCP from Rust (Q77) |
+| FreeCAD driver | Kept as an optional integration, outside the main path (Q77, §5.1) |
+| SolidCraft driver | Kept as optional, through MCP from Rust (Q77) |
 | Online on Cloudflare | Kept unchanged; moves to the shared WASM host in Phase 1; UI decided in Phase 6 (Q75) |
-| Self-hosted (archive / Docker) | Decided by Q78 |
+| Self-hosted (archive / Docker) | Kept, rebuilt as one Rust program that serves the web Studio, CLI and MCP (Q78) |
 | Web Studio (JS) | Kept as reference until the native app reaches parity, and on Online until Phase 6 |
 | SQLite catalog export | Kept only if someone uses it; `rusqlite` if so |
 | Leptos pilot | Removed once a decision on the web UI is taken |
 
-## 6. Open decisions
+### 5.1 Optional FreeCAD integration without Python on the main path
 
-- **Q73** Start a native desktop edition (a third edition) after 1.5, and how.
-- **Q74** UI framework for the native app: GPUI, egui, or decide after Phase 0.
-- **Q75** Online's UI: keep the JS Studio, or plan the move to GPUI web.
-- **Q76** STEP: cadrum over Open CASCADE, OCP sidecar, or pure Rust (truck).
-- **Q77** SolidCraft and FreeCAD in the Rust world.
-- **Q78** Future of the Self-hosted edition.
-- **Q79** Python reference engine and tests.
-- **Q80** Platform order for the native app.
+FreeCAD is more mature than SolidCraft, so the option stays even though the
+main STEP path is cadrum over Open CASCADE. BikeCraft ships no Python runtime
+for it; FreeCAD brings its own.
+
+1. **Open in FreeCAD (no extra code).** The app writes the STEP file with
+   cadrum and asks the system to open it with the FreeCAD the user installed.
+   Works for every body type cadrum can write.
+2. **Native FreeCAD document (`.FCStd`), optional.** The Rust app writes the
+   resolved body plan as JSON (the same plan `freecad_plan.py` builds today,
+   ported to `bikecraft-cad`) and starts FreeCAD's own command-line
+   interpreter (`freecadcmd`, or the path in `BIKECRAFT_FREECAD_PYTHON`) with
+   one worker script shipped as a data file (today's `freecad_worker.py`,
+   trimmed to read the plan and save the document). The script runs inside
+   FreeCAD's interpreter, not in a BikeCraft Python. Same timeout, atomic
+   write and "FreeCAD not found" message as today.
+3. **Contract and tests.** The plan JSON is versioned; a test with FreeCAD
+   installed rebuilds a reference frame and compares solid volumes with the
+   cadrum STEP (≤ 0.1 %). Without FreeCAD the test is skipped and the
+   command is hidden, as today.
+
+## 6. Decisions (answered 9 December 2026)
+
+| Tag | Question | Decision |
+| --- | --- | --- |
+| Q73 | Start a native desktop edition after 1.5? | Yes, after the Phase 0 prototypes and their go/no-go |
+| Q74 | UI framework for the native app | GPUI, confirmed by the Phase 0 prototype |
+| Q75 | Online's UI | Keep the web Studio (JS + WASM); re-evaluate GPUI web at the Phase 6 gate |
+| Q76 | STEP without Python | cadrum over Open CASCADE |
+| Q77 | SolidCraft and FreeCAD | Both kept as optional integrations; the main path stays cadrum / Open CASCADE. FreeCAD is kept because it is far more mature than SolidCraft (§5.1) |
+| Q78 | Self-hosted edition | Kept, rebuilt as one Rust program |
+| Q79 | Python reference engine and tests | Freeze its results into reference files, then remove Python |
+| Q80 | Platform order | macOS first, then Windows and Linux (they still compile from day one) |
 
 ## Sources
 
