@@ -18,6 +18,13 @@ removed 24 November 2026 when the product kept only Online and Self-hosted).
 This plan re-opens a third edition, which conflicts with the current 1.0 goal
 ("two editions, desktop abandoned"). That is decision Q73.
 
+Why the egui app was removed (from the user, 9 December 2026): it looked
+plain, and the product was not finalised yet, so patching a second interface
+here and there made no sense. Both reasons shape this plan: the native app
+must look like a finished, polished product (judged in Phase 0 next to the web
+Studio), and its full construction waits until the product's features are
+stable.
+
 ## 1. Inventory of today's code (measured on `7dd436f6`)
 
 ### Lines per language
@@ -260,14 +267,19 @@ months, **XL** > 3 months.
 | **1. Host logic in Rust** | `bikecraft-host`: archive/revisions, imports, wizard, study documents, settings. Online adapters call it through WASM instead of JS copies; Python calls it through the native CLI. | Online and Self-hosted with less duplicated logic | M | Byte-for-byte parity with Python outputs; localStorage limits |
 | **2. CLI and MCP in Rust** | `bikecraft` binary: CLI commands and all 163 MCP tools with the same names and JSON. Golden tests compare Rust and Python answers tool by tool. | Self-hosted ships the Rust MCP (first optional, then default) | M | Tool-by-tool parity; MCP clients' expectations |
 | **3. CAD in Rust** | `bikecraft-cad`: body plan + STEP via cadrum + preview mesh. OCP stays as test oracle until every body type matches. Decide SolidCraft/FreeCAD (Q77). | STEP without Python on Self-hosted; native app ready to use it | L | OCCT build on 3 OSes; numerical differences; loft approximations |
-| **4. Native GPUI app** | 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build; the web Studio stays the reference. | Desktop previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); keeping two UIs in step; GPUI breaking changes |
+| **4. Native GPUI app** (starts only when the product's features are stable) | 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build; the web Studio stays the reference. | Desktop previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); keeping two UIs in step; GPUI breaking changes; a plain look (the reason the egui app was dropped) |
 | **5. Packaging** | macOS signing and notarisation, Windows signing, Linux AppImage or Flatpak, updates, CI matrix. | Signed installers | M | Certificates and costs; Linux GPU drivers |
 | **6. Web gate** | Re-measure GPUI web (accessibility, zoom, text input, size, start time). Either move Online to the GPUI app on the web, or keep the JS Studio on the shared WASM host. | Online either unchanged or on GPUI | M–L if moving | Canvas-only UI loses browser features |
 | **7. Retire Python** | Freeze the Python reference results as JSON fixtures, port the 47 oracle tests to Rust, remove `src/bikecraft` Python, pydantic and FastMCP. Self-hosted becomes a Rust binary (if kept, Q78). | Repo with no Python at runtime or in tests | M | Losing an independent oracle; fixture maintenance |
 
 Phases 1–3 are useful even if the native app is cancelled: they remove
-duplicated logic and Python from the existing editions. Phase 4 can start
-after Phase 0 in parallel with 1–3, using the core directly.
+duplicated logic and Python from the existing editions.
+
+**Order (decided 9 December 2026).** The shared core comes first (Phases 1–3,
+needed anyway); the full native interface (Phase 4) starts only when the
+product's features are stable, so that changes are not chased on two
+interfaces at once. Until then the native work is limited to the Phase 0
+prototype and, if useful, keeping it compiling against new snapshots.
 
 ## 5. What is dropped and what is kept
 
@@ -318,6 +330,16 @@ for it; FreeCAD brings its own.
 | Q78 | Self-hosted edition | Kept, rebuilt as one Rust program |
 | Q79 | Python reference engine and tests | Freeze its results into reference files, then remove Python |
 | Q80 | Platform order | macOS first, then Windows and Linux (they still compile from day one) |
+
+Further guidance from the user (9 December 2026):
+
+- **Look and feel is a gate criterion.** The native app must look like a
+  polished application (typography, spacing, light and dark theme, proper
+  components such as gpui-component), not a technical demo. Phase 0's
+  go/no-go judges visual quality explicitly, with screenshots side by side
+  with today's web Studio.
+- **Timing.** Phase 4 (the full native app) starts only when the product's
+  features have stabilised; the shared Rust core is ported first.
 
 ## Sources
 
