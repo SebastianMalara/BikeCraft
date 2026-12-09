@@ -160,20 +160,27 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     });
     const toothKey = front ? "chainring_teeth" : "cassette_teeth";
     // Group by rear speeds, then sort by range so long catalog lists stay scannable.
-    const speedsOf = row => recordById(row.id)?.drivetrain?.rear_speeds ??
-      (front ? undefined : row.parameters.cassette_teeth?.length);
+    // A ring sold for several speeds ("10/11/12") groups under that printed range.
+    const speedLabel = row => recordById(row.id)?.drivetrain?.rear_speeds ??
+      (front ? recordById(row.id)?.interfaces?.speeds : row.parameters.cassette_teeth?.length);
+    const speedsOf = row => {
+      const label = speedLabel(row);
+      return typeof label === "string" ? Math.max(...label.split("/").map(Number).filter(Number.isFinite), 0) || undefined : label;
+    };
     const rangeKey = row => {
       const teeth = row.parameters[toothKey] ?? [];
       return front ? [-teeth.length, -(teeth[0] ?? 0), -(teeth.at(-1) ?? 0)] : [teeth[0] ?? 0, teeth.at(-1) ?? 0];
     };
     const compare = (a, b) => (speedsOf(b) ?? 0) - (speedsOf(a) ?? 0) ||
+      String(speedLabel(a)).length - String(speedLabel(b)).length ||
+      String(speedLabel(a)).localeCompare(String(speedLabel(b))) ||
       rangeKey(a).map((value, i) => value - rangeKey(b)[i]).find(Boolean) ||
       productName(a).localeCompare(productName(b), undefined, {numeric:true});
     const names = new Map([...choices].sort(compare).map((row, i) => [String(i), row]));
     const desired = config[slot];
     const value = [...names.entries()].find(([, row]) => row.id === desired?.id && row.variant === desired.variant)?.[0];
     const requiresCassette = !front && draft.type === "powershift" && !single;
-    const groupOf = row => speedsOf(row) ? text("driveWizard.speedGroup", {speeds:speedsOf(row)}) : text("driveWizard.otherGroup");
+    const groupOf = row => speedsOf(row) ? text("driveWizard.speedGroup", {speeds:speedLabel(row)}) : text("driveWizard.otherGroup");
     const picker = names.size ? options(slot + "Choice", "catalogPreset.title", [...names].map(([id, row]) =>
       ({id, name:productName(row), group:groupOf(row)})), requiresCassette ? "catalogPreset.choose" : "driveWizard.manual", selected => {
       config[slot] = names.get(selected);
