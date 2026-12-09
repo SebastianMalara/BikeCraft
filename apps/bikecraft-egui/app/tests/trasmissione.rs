@@ -347,3 +347,58 @@ fn wizard_belt_aligns_the_new_pair_before_review() {
     assert_eq!(drivetrain["chainrings"][0]["chainline_mm"], drivetrain["cassette"][0]["chainline_mm"]);
     assert_eq!(app.doc().history.steps().len(), 2);
 }
+
+/// The lab's Open button goes through the panel file hook (native dialog or the
+/// browser's file chooser), and the results show Studio's cable plot next to the
+/// tables: the target as is, take-up and release moved by the offset.
+#[test]
+fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
+    use bikecraft_egui::io::{Msg, Purpose};
+    let mut h = harness();
+    let a = app(&mut h);
+    let report = studio(a, "drivetrain.lab.analyze", json!({"document":a.doc().document}));
+    a.open_command("drive_lab");
+    a.form_instant("view", "files");
+    let form = a.form().unwrap();
+    assert!(form.field("import_file").is_some(), "Open is offered on every platform");
+    assert!(form.field("portable_json").is_none(), "no pasted JSON any more");
+
+    // A study file arrives for the Open button: the lab shows it, the project is untouched.
+    let mut study = report["study"].clone();
+    study["overrides"]["note"] = json!("Imported");
+    let before = (a.doc().document.clone(), a.doc().history.steps().len());
+    let bytes = serde_json::to_vec(&json!({"study": study})).unwrap();
+    a.tx.send(Msg::Opened { purpose: Purpose::Panel("import_file"), label: "lab.json".into(), path: None, bytes }).unwrap();
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = app(&mut h);
+    assert_no_error(a);
+    let held: Value = serde_json::from_str(&a.panel().unwrap().sel["study"]).unwrap();
+    assert_eq!(held["overrides"]["note"], "Imported");
+    assert_eq!((a.doc().document.clone(), a.doc().history.steps().len()), before);
+    let bad = b"{\"format\":\"other\"}".to_vec();
+    a.tx.send(Msg::Opened { purpose: Purpose::Panel("import_file"), label: "x.json".into(), path: None, bytes: bad }).unwrap();
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = app(&mut h);
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(a.lang().t("drivetrainLab.fileError")));
+
+    a.panel_mut().unwrap().sel.remove("study");
+    a.form_instant("view", "results");
+    let form = a.form().unwrap();
+    let Kind::Plot { series, .. } = &form.field("cable_plot").expect("cable plot").kind else { panic!("plot") };
+    let rows = report["rows"].as_array().unwrap();
+    let offset = report["offset_mm"].as_f64().unwrap();
+    // Studio's lines: the target as is, the measured ones moved by the offset, nulls skipped.
+    let expected: Vec<Vec<f64>> = [("target_mm", 0.0), ("take_up_mm", offset), ("release_mm", offset), ("detent_mm", offset)]
+        .iter()
+        .map(|(key, shift)| rows.iter().filter_map(|r| r[*key].as_f64().map(|v| v + shift)).collect::<Vec<_>>())
+        .filter(|line| !line.is_empty())
+        .collect();
+    let drawn: Vec<Vec<f64>> = series.iter().map(|(_, points)| points.iter().map(|p| p[1]).collect()).collect();
+    assert!(!drawn.is_empty() && drawn[0].len() == rows.len(), "the target line has every gear");
+    assert_eq!(drawn, expected);
+    assert_eq!(observed_table(a).len(), rows.len(), "the tables stay");
+}

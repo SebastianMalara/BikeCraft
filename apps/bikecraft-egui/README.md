@@ -230,6 +230,19 @@ Shared pieces added while merging (package 0 follow-ups):
   the document, and compiles the SolidCraft plan (`beam.compile`) to a file. The
   project and its history never change. Studio's self-hosted page builds the CAD
   through a local SolidCraft service; here the plan is opened in SolidCraft.
+- **Drivetrain lab files**: Open uses the panel file hook on every platform (the
+  browser's file chooser replaces P3's pasted JSON), exports go through
+  `io::export_file`, and the results show Studio's cable-position chart (target,
+  then pull, release and detent moved by the offset; missing values skipped) above
+  the tables.
+- **High-DPI web**: eframe sizes the canvas from ResizeObserver's
+  `devicePixelContentBoxSize`, so at DPR 2 the backing store is twice the CSS size
+  and egui draws at 2 pixels per point. The 2x enlarged, blurry frame seen in
+  headless runs came from Chromium's `deviceScaleFactor` emulation, which reports
+  that box in CSS pixels; real browsers report device pixels, and Safari (no such
+  box) takes eframe's CSS size x DPR path. `tools/dpr-check.cjs` checks DPR 1 and 2
+  (backing store, same layout, more detail than an enlarged DPR 1 frame) with the
+  emulation's box hidden.
 
 ## Build, run, test
 
@@ -242,6 +255,8 @@ cargo clippy --all-targets
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell --test drawing   # also writes screenshots
 packaging/macos/build-app.sh             # -> $CARGO_TARGET_DIR/macos/BikeCraft.app
 PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DIR/web-dist
+(cd $CARGO_TARGET_DIR/web-dist && python3 -m http.server 8795) &
+NODE_PATH=<node_modules with playwright, sharp> node tools/dpr-check.cjs http://127.0.0.1:8795/
 ```
 
 Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|light`,

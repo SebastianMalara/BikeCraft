@@ -2216,6 +2216,7 @@ fn lab(c: &Ctx) -> Form {
             if report["requested_reserve_met"] == false {
                 f.notes.push(c.t("drivetrainLab.reserveShortfall"));
             }
+            f.push(cable_plot(c, &report));
             let result_keys = [
                 ("gear", "drivetrainLab.gear"),
                 ("target_mm", "drivetrainLab.target"),
@@ -2295,10 +2296,8 @@ fn lab(c: &Ctx) -> Form {
             ));
         }
         _ => {
-            #[cfg(not(target_family = "wasm"))]
-            f.push(button(c, "import_file", "drivetrainLab.open"));
-            f.push(Field::new("portable_json", c.t("p3.portable_json"), Kind::Text, ""));
-            f.push(button(c, "import_text", "p3.load_json"));
+            // The native dialog or the browser's file chooser (BikeCraftApp::pick_panel_file).
+            f.push(button(c, IMPORT_FILE, "drivetrainLab.open"));
             f.push(button(c, "export_study", "drivetrainLab.portable"));
             f.push(button(c, "export_json", "p3.export_json"));
             f.push(button(c, "export_csv", "p3.export_csv"));
@@ -2410,9 +2409,6 @@ fn lab_save(app: &BikeCraftApp, study: Value) -> Outcome {
 }
 
 fn apply_lab(d: &Draft) -> Outcome {
-    if d.get("portable_json").is_some() {
-        return Err(d.app.lang().t("p3.load_json").into());
-    }
     let study = read_lab(d.app)?;
     if d.sel("temporary", "") == "true" || d.doc()["assembly_version"].is_null() {
         lab_export(d.app, study, "study")?;
@@ -2424,29 +2420,31 @@ fn apply_lab(d: &Draft) -> Outcome {
 
 fn lab_export(app: &BikeCraftApp, study: Value, format: &str) -> Result<(), String> {
     let export = solve(&app.engine, "drivetrain.lab.export", json!({"study":study, "format":format}))?;
-    save_file(value(&export["filename"]).as_str(), value(&export["content"]).as_bytes())
+    crate::io::export_file(value(&export["filename"]).as_str(), value(&export["content"]).as_bytes())
 }
 
-#[cfg(target_family = "wasm")]
-fn save_file(name: &str, bytes: &[u8]) -> Result<(), String> {
-    crate::io::web::download(bytes, name)
-}
+/// The lab's Open button: one key asks for the file and then imports it.
+pub const IMPORT_FILE: &str = "import_file";
 
-#[cfg(not(target_family = "wasm"))]
-fn save_file(name: &str, bytes: &[u8]) -> Result<(), String> {
-    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
-        crate::io::write_now(&path, bytes)?;
+/// drivetrain-lab.js `plot()`: cable positions by gear, the target as is and the
+/// lever's take-up, release (and detent) moved by the offset.
+fn cable_plot(c: &Ctx, report: &Value) -> Field {
+    let offset = report["offset_mm"].as_f64().unwrap_or(0.0);
+    let rows = array(&report["rows"]);
+    let x = |i: usize, r: &Value| r["gear"].as_f64().unwrap_or((i + 1) as f64);
+    let mut series = Vec::new();
+    for (key, label, shift) in [
+        ("target_mm", "drivetrainLab.target", 0.0),
+        ("take_up_mm", "drivetrainLab.take_up_mm", offset),
+        ("release_mm", "drivetrainLab.release_mm", offset),
+        ("detent_mm", "drivetrainLab.detent_mm", offset),
+    ] {
+        let points: Vec<[f64; 2]> = rows.iter().enumerate().filter_map(|(i, r)| r[key].as_f64().map(|v| [x(i, r), v + shift])).collect();
+        if !points.is_empty() {
+            series.push((c.t(label), points));
+        }
     }
-    Ok(())
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn import_file(app: &BikeCraftApp) -> Result<Option<Vec<u8>>, String> {
-    let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() else { return Ok(None) };
-    if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > 480_000 {
-        return Err(app.lang().t("drivetrainLab.fileError").into());
-    }
-    std::fs::read(path).map(Some).map_err(|e| e.to_string())
+    Field::new("cable_plot", c.t("drivetrainLab.plot"), Kind::Plot { x: c.t("drivetrainLab.gear"), y: "mm".into(), series }, "")
 }
 
 fn import_study(app: &mut BikeCraftApp, bytes: &[u8]) -> Outcome {
@@ -2505,22 +2503,14 @@ fn lab_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             if let Some(o) = doc.as_object_mut() {
                 o.remove("drivetrain_lab");
             }
-            save_file("bikecraft-project-without-lab.json", &bikecraft_host::project::save(&doc))?;
+            crate::io::export_file("bikecraft-project-without-lab.json", &bikecraft_host::project::save(&doc))?;
         }
-        "import_text" => {
-            let text = app
-                .form()
-                .zip(app.panel())
-                .and_then(|(f, p)| f.fields.iter().position(|f| f.key == "portable_json").and_then(|i| p.draft.get(i)))
-                .cloned()
-                .unwrap_or_default();
-            return import_study(app, text.as_bytes());
-        }
-        #[cfg(not(target_family = "wasm"))]
-        "import_file" => {
-            if let Some(bytes) = import_file(app)? {
-                return import_study(app, &bytes);
-            }
+        IMPORT_FILE => {
+            let Some((_, bytes)) = app.take_panel_file() else {
+                app.pick_panel_file(IMPORT_FILE);
+                return Ok(None);
+            };
+            return import_study(app, &bytes);
         }
         _ => {}
     }

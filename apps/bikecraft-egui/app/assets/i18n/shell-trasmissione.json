@@ -719,14 +719,6 @@
     "fr": "Longueur",
     "pt": "Comprimento"
   },
-  "p3.load_json": {
-    "en": "Load study JSON",
-    "it": "Carica JSON dello studio",
-    "de": "Studien-JSON laden",
-    "es": "Cargar JSON del estudio",
-    "fr": "Charger le JSON de l’étude",
-    "pt": "Carregar JSON do estudo"
-  },
   "p3.make_active": {
     "en": "Make active",
     "it": "Rendi attivo",
@@ -742,14 +734,6 @@
     "es": "Pieza",
     "fr": "Pièce",
     "pt": "Peça"
-  },
-  "p3.portable_json": {
-    "en": "Study JSON",
-    "it": "JSON dello studio",
-    "de": "Studien-JSON",
-    "es": "JSON del estudio",
-    "fr": "JSON de l’étude",
-    "pt": "JSON do estudo"
   },
   "p3.publisher": {
     "en": "Publisher",
