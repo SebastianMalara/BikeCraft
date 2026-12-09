@@ -70,6 +70,7 @@ name = "bikecraft-presentation"
 version = "1.6.0"
 dependencies = [
  "bikecraft-core",
+ "bikecraft-sheet-pdf",
  "roxmltree 0.21.2",
  "serde",
  "serde_json",

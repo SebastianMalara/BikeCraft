@@ -7,17 +7,23 @@ pub mod component_edit;
 pub mod component_export;
 pub mod construction;
 pub mod direct_edit;
+mod drawing_labels;
+pub mod drawing_parts;
 mod editable_parts;
+pub mod export_variant;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
 pub mod side_dimensions;
 mod special;
+pub mod standard_dimensions;
 mod stay_plane;
 pub mod steering_animation;
+mod svg_tree;
 pub mod tube_bend;
 mod tube_details;
 pub mod tube_editor;
+pub mod tube_shades;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,

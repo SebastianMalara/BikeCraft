@@ -1,0 +1,1322 @@
+{
+ "example": "examples/albarda-custom-m.json",
+ "settings": "all-on",
+ "language": "en",
+ "grid": true,
+ "readings": true,
+ "centerlines": true,
+ "hideParts": false,
+ "hidden_parts": [],
+ "standard_export": true,
+ "screen": {
+  "language": "en",
+  "large_text": false,
+  "narrow": false,
+  "width": 1650,
+  "height": 706.609375,
+  "matrix": [
+   0.7038278288623756,
+   749.4736120668365,
+   469.74738284729085
+  ],
+  "view_box": "-849.243 -667.418 1913.102 1003.952",
+  "widths": {
+   "WB 1049.3": 64.244140625,
+   "Stack 602.4": 71.994140625,
+   "Reach 378.2": 73.36328125,
+   "BBD 85.3": 55.326171875,
+   "FC 632": 42.421875,
+   "CS 426": 43.576171875,
+   "ETT 555.1": 58.48048400878906,
+   "TT 532.9": 53.39453125,
+   "ST 500": 42.732421875,
+   "HT 155": 41.748046875,
+   "LHS 12": 40.91015625,
+   "A-C 410": 47.900390625,
+   "Rake 53": 47.623046875,
+   "Trail 83.1": 53.6875,
+   "SA 73.6°": 51.29296875,
+   "HA 69.1°": 51.54884338378906
+  },
+  "texts": [],
+  "blockers": [
+   {
+    "tag": "polyline",
+    "left": 1057.5059814453125,
+    "top": 155.5804443359375,
+    "right": 1194.27734375,
+    "bottom": 409.678466796875
+   },
+   {
+    "tag": "polyline",
+    "left": 1015.6436767578125,
+    "top": 45.748809814453125,
+    "right": 1054.497802734375,
+    "bottom": 147.687744140625
+   },
+   {
+    "tag": "polyline",
+    "left": 659.4744262695312,
+    "top": 62.19024658203125,
+    "right": 1021.9105834960938,
+    "bottom": 158.71392822265625
+   },
+   {
+    "tag": "polyline",
+    "left": 749.4736328125,
+    "top": 124.66973876953125,
+    "right": 1045.724609375,
+    "bottom": 469.74737548828125
+   },
+   {
+    "tag": "polyline",
+    "left": 650.3225708007812,
+    "top": 132.0902099609375,
+    "right": 749.4736328125,
+    "bottom": 469.74737548828125
+   },
+   {
+    "tag": "polyline",
+    "left": 455.721923828125,
+    "top": 158.71392822265625,
+    "right": 659.4744262695312,
+    "bottom": 409.678466796875
+   },
+   {
+    "tag": "polyline",
+    "left": 455.721923828125,
+    "top": 158.71392822265625,
+    "right": 659.4744262695312,
+    "bottom": 409.678466796875
+   },
+   {
+    "tag": "polyline",
+    "left": 455.721923828125,
+    "top": 409.678466796875,
+    "right": 738.9161987304688,
+    "bottom": 469.814208984375
+   },
+   {
+    "tag": "polyline",
+    "left": 455.721923828125,
+    "top": 409.678466796875,
+    "right": 738.9161987304688,
+    "bottom": 469.814208984375
+   },
+   {
+    "tag": "circle",
+    "left": 731.174072265625,
+    "top": 451.4478759765625,
+    "right": 767.7731323242188,
+    "bottom": 488.046875
+   },
+   {
+    "tag": "circle",
+    "left": 1006.49365234375,
+    "top": 36.598785400390625,
+    "right": 1024.793212890625,
+    "bottom": 54.8983154296875
+   },
+   {
+    "tag": "circle",
+    "left": 1047.4598388671875,
+    "top": 140.6497802734375,
+    "right": 1061.536376953125,
+    "bottom": 154.726318359375
+   },
+   {
+    "tag": "circle",
+    "left": 643.2843017578125,
+    "top": 125.05178833007812,
+    "right": 657.36083984375,
+    "bottom": 139.12835693359375
+   },
+   {
+    "tag": "circle",
+    "left": 1064.5445556640625,
+    "top": 148.5418701171875,
+    "right": 1078.62109375,
+    "bottom": 162.618408203125
+   },
+   {
+    "tag": "circle",
+    "left": 1187.2392578125,
+    "top": 402.64013671875,
+    "right": 1201.3157958984375,
+    "bottom": 416.7166748046875
+   },
+   {
+    "tag": "circle",
+    "left": 742.4353637695312,
+    "top": 462.7091064453125,
+    "right": 756.5119018554688,
+    "bottom": 476.78564453125
+   },
+   {
+    "tag": "circle",
+    "left": 446.572021484375,
+    "top": 400.52862548828125,
+    "right": 464.8715515136719,
+    "bottom": 418.828125
+   },
+   {
+    "tag": "circle",
+    "left": 655.2517700195312,
+    "top": 154.49102783203125,
+    "right": 663.6976928710938,
+    "bottom": 162.93698120117188
+   },
+   {
+    "tag": "circle",
+    "left": 1017.6873779296875,
+    "top": 57.9674072265625,
+    "right": 1026.13330078125,
+    "bottom": 66.41336059570312
+   },
+   {
+    "tag": "circle",
+    "left": 1041.50146484375,
+    "top": 120.44647216796875,
+    "right": 1049.947509765625,
+    "bottom": 128.89242553710938
+   },
+   {
+    "tag": "circle",
+    "left": 669.3283081054688,
+    "top": 154.49102783203125,
+    "right": 677.7742919921875,
+    "bottom": 162.93698120117188
+   },
+   {
+    "tag": "circle",
+    "left": 741.731689453125,
+    "top": 477.7822265625,
+    "right": 750.1776733398438,
+    "bottom": 486.2281494140625
+   },
+   {
+    "tag": "circle",
+    "left": 732.919189453125,
+    "top": 381.1993408203125,
+    "right": 741.3651123046875,
+    "bottom": 389.645263671875
+   }
+  ],
+  "grid": "show"
+ },
+ "dxf_sha256": "65114a607851cffa746f90210b13902ccdf51753fab01fb91425f9328c8f48da",
+ "dxf_bytes": 420137,
+ "dxf_view": "side",
+ "dxf_language": "en",
+ "dxf_document": {
+  "schema_version": 1,
+  "units": {
+   "length": "mm",
+   "angle": "deg"
+  },
+  "conventions": {
+   "coordinates": "bb_origin_x_forward_y_left_z_up",
+   "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+   "name": "Albarda Custom M",
+   "reach": 382,
+   "stack": 600,
+   "head_angle": 69.5,
+   "head_length": 155,
+   "seat_angle": 74,
+   "seat_length": 500,
+   "chainstay": 426,
+   "bb_drop": 88,
+   "rear_old": 142,
+   "bb_width": 68,
+   "bb_od": 52,
+   "bb_bore": 47,
+   "chainstay_layout": "tubular",
+   "head_od": 52,
+   "head_id": 44,
+   "seat_od": 33.2,
+   "seat_wall": 0.8,
+   "seat_bend_height": 120,
+   "seat_bend_offset": 18,
+   "seat_joint_inset": 40,
+   "top_joint_inset": 25,
+   "down_joint_inset": 35,
+   "fork_length": 410,
+   "fork_offset": 53,
+   "lower_headset_stack": 12,
+   "front_bsd": 622,
+   "front_tire_height": 55.88,
+   "rear_bsd": 622,
+   "rear_tire_height": 55.88,
+   "rear_tire_width": 55.88,
+   "top_tube": {
+    "code": "SLFG11600",
+    "trim_start": 20,
+    "reverse": false
+   },
+   "down_tube": {
+    "code": "SLFG12670",
+    "trim_start": 10,
+    "reverse": false
+   },
+   "source_id": "nordest-albarda3"
+  },
+  "constraints": {
+   "mode": "reach_stack",
+   "locked_fields": [],
+   "frame_locked": false,
+   "rear_mode": "chainstay",
+   "bb_mode": "bb_drop"
+  },
+  "evidence": {
+   "bb_drop": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Vincolo del progetto Albarda Custom M."
+   },
+   "chainstay_layout": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Foderi tubolari senza yoke."
+   },
+   "bb_width": {
+    "basis": "declared",
+    "reference": null,
+    "note": "T47-68 come base di progetto."
+   },
+   "chainstay": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "bb_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "bb_bore": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_wall": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_bend_height": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Una sola piega circa 120 mm sopra il movimento centrale, come indicato dal proprietario. Quota approssimativa; il tratto superiore resta rettilineo. Non certifica la profondità utile di inserimento del dropper."
+   },
+   "seat_bend_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "front_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "rear_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "rear_tire_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "fork_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "fork_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "lower_headset_stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "top_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "down_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "name": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "reach": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "stack": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_angle": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_length": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_angle": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_length": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "rear_old": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_od": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "top_joint_inset": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "down_joint_inset": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "front_bsd": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "rear_bsd": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "source_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Demonstration default; not a measured dimension."
+   }
+  },
+  "origin_format": "native_v1",
+  "drawing_annotations": [
+   {
+    "id": "standard-wheelbase",
+    "kind": "horizontal",
+    "label": "WB",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -446.88
+   },
+   {
+    "id": "standard-stack",
+    "kind": "vertical",
+    "label": "Stack",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ],
+    "offset_mm": 389.087
+   },
+   {
+    "id": "standard-reach",
+    "kind": "horizontal",
+    "label": "Reach",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ],
+    "offset_mm": 376.209
+   },
+   {
+    "id": "standard-bb-drop",
+    "kind": "vertical",
+    "label": "BBD",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     }
+    ],
+    "offset_mm": -243.682
+   },
+   {
+    "id": "standard-front-center",
+    "kind": "horizontal",
+    "label": "FC",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -369.207
+   },
+   {
+    "id": "standard-chainstay",
+    "kind": "aligned",
+    "label": "CS",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     },
+     {
+      "kind": "datum",
+      "datum": "bb"
+     }
+    ],
+    "offset_mm": -26
+   },
+   {
+    "id": "standard-effective-top-tube",
+    "kind": "horizontal",
+    "label": "ETT",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": -176.897,
+      "z_mm": 602.418
+     },
+     {
+      "kind": "point",
+      "x_mm": 378.175,
+      "z_mm": 602.418
+     }
+    ],
+    "offset_mm": 35
+   },
+   {
+    "id": "standard-top-tube",
+    "kind": "aligned",
+    "label": "TT",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "top_seat_joint"
+     },
+     {
+      "kind": "datum",
+      "datum": "top_head_joint"
+     }
+    ],
+    "offset_mm": 32
+   },
+   {
+    "id": "standard-seat-length",
+    "kind": "aligned",
+    "label": "ST",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "seat_top"
+     }
+    ],
+    "offset_mm": 93
+   },
+   {
+    "id": "standard-head-length",
+    "kind": "aligned",
+    "label": "HT",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     }
+    ],
+    "offset_mm": 46
+   },
+   {
+    "id": "standard-lower-headset-stack",
+    "kind": "aligned",
+    "label": "LHS",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     },
+     {
+      "kind": "datum",
+      "datum": "fork_crown"
+     }
+    ],
+    "offset_mm": 130
+   },
+   {
+    "id": "standard-fork-length",
+    "kind": "aligned",
+    "label": "A-C",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "fork_crown"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -60
+   },
+   {
+    "id": "standard-fork-offset",
+    "kind": "aligned",
+    "label": "Rake",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 582.454,
+      "z_mm": 66.47
+     },
+     {
+      "kind": "point",
+      "x_mm": 631.978,
+      "z_mm": 85.346
+     }
+    ],
+    "offset_mm": -29
+   },
+   {
+    "id": "standard-trail",
+    "kind": "horizontal",
+    "label": "Trail",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 631.978,
+      "z_mm": -281.534
+     },
+     {
+      "kind": "point",
+      "x_mm": 715.097,
+      "z_mm": -281.534
+     }
+    ],
+    "offset_mm": -15
+   },
+   {
+    "id": "standard-seat-angle",
+    "kind": "angle",
+    "label": "SA",
+    "offset_mm": 110,
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": -100,
+      "z_mm": 0
+     },
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "seat_top"
+     }
+    ]
+   },
+   {
+    "id": "standard-head-angle",
+    "kind": "angle",
+    "label": "HA",
+    "offset_mm": 85,
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 333.379,
+      "z_mm": 457.583
+     },
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ]
+   }
+  ]
+ },
+ "sheet_document": {
+  "schema_version": 1,
+  "units": {
+   "length": "mm",
+   "angle": "deg"
+  },
+  "conventions": {
+   "coordinates": "bb_origin_x_forward_y_left_z_up",
+   "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+   "name": "Albarda Custom M",
+   "reach": 382,
+   "stack": 600,
+   "head_angle": 69.5,
+   "head_length": 155,
+   "seat_angle": 74,
+   "seat_length": 500,
+   "chainstay": 426,
+   "bb_drop": 88,
+   "rear_old": 142,
+   "bb_width": 68,
+   "bb_od": 52,
+   "bb_bore": 47,
+   "chainstay_layout": "tubular",
+   "head_od": 52,
+   "head_id": 44,
+   "seat_od": 33.2,
+   "seat_wall": 0.8,
+   "seat_bend_height": 120,
+   "seat_bend_offset": 18,
+   "seat_joint_inset": 40,
+   "top_joint_inset": 25,
+   "down_joint_inset": 35,
+   "fork_length": 410,
+   "fork_offset": 53,
+   "lower_headset_stack": 12,
+   "front_bsd": 622,
+   "front_tire_height": 55.88,
+   "rear_bsd": 622,
+   "rear_tire_height": 55.88,
+   "rear_tire_width": 55.88,
+   "top_tube": {
+    "code": "SLFG11600",
+    "trim_start": 20,
+    "reverse": false
+   },
+   "down_tube": {
+    "code": "SLFG12670",
+    "trim_start": 10,
+    "reverse": false
+   },
+   "source_id": "nordest-albarda3"
+  },
+  "constraints": {
+   "mode": "reach_stack",
+   "locked_fields": [],
+   "frame_locked": false,
+   "rear_mode": "chainstay",
+   "bb_mode": "bb_drop"
+  },
+  "evidence": {
+   "bb_drop": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Vincolo del progetto Albarda Custom M."
+   },
+   "chainstay_layout": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Foderi tubolari senza yoke."
+   },
+   "bb_width": {
+    "basis": "declared",
+    "reference": null,
+    "note": "T47-68 come base di progetto."
+   },
+   "chainstay": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "bb_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "bb_bore": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_wall": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "seat_bend_height": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Una sola piega circa 120 mm sopra il movimento centrale, come indicato dal proprietario. Quota approssimativa; il tratto superiore resta rettilineo. Non certifica la profondità utile di inserimento del dropper."
+   },
+   "seat_bend_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "front_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "rear_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "rear_tire_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "fork_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "fork_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "lower_headset_stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "top_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "down_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+   },
+   "name": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "reach": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "stack": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_angle": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_length": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_angle": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_length": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "rear_old": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_od": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "head_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "top_joint_inset": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "down_joint_inset": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "front_bsd": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "rear_bsd": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "source_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Provided value; not independently verified."
+   },
+   "seat_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Demonstration default; not a measured dimension."
+   }
+  },
+  "origin_format": "native_v1",
+  "drawing_annotations": [
+   {
+    "id": "standard-wheelbase",
+    "kind": "horizontal",
+    "label": "WB",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -446.88
+   },
+   {
+    "id": "standard-stack",
+    "kind": "vertical",
+    "label": "Stack",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ],
+    "offset_mm": 389.087
+   },
+   {
+    "id": "standard-reach",
+    "kind": "horizontal",
+    "label": "Reach",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ],
+    "offset_mm": 376.209
+   },
+   {
+    "id": "standard-bb-drop",
+    "kind": "vertical",
+    "label": "BBD",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     }
+    ],
+    "offset_mm": -243.682
+   },
+   {
+    "id": "standard-front-center",
+    "kind": "horizontal",
+    "label": "FC",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -369.207
+   },
+   {
+    "id": "standard-chainstay",
+    "kind": "aligned",
+    "label": "CS",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "rear_axle"
+     },
+     {
+      "kind": "datum",
+      "datum": "bb"
+     }
+    ],
+    "offset_mm": -26
+   },
+   {
+    "id": "standard-effective-top-tube",
+    "kind": "horizontal",
+    "label": "ETT",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": -176.897,
+      "z_mm": 602.418
+     },
+     {
+      "kind": "point",
+      "x_mm": 378.175,
+      "z_mm": 602.418
+     }
+    ],
+    "offset_mm": 35
+   },
+   {
+    "id": "standard-top-tube",
+    "kind": "aligned",
+    "label": "TT",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "top_seat_joint"
+     },
+     {
+      "kind": "datum",
+      "datum": "top_head_joint"
+     }
+    ],
+    "offset_mm": 32
+   },
+   {
+    "id": "standard-seat-length",
+    "kind": "aligned",
+    "label": "ST",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "seat_top"
+     }
+    ],
+    "offset_mm": 93
+   },
+   {
+    "id": "standard-head-length",
+    "kind": "aligned",
+    "label": "HT",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     }
+    ],
+    "offset_mm": 46
+   },
+   {
+    "id": "standard-lower-headset-stack",
+    "kind": "aligned",
+    "label": "LHS",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     },
+     {
+      "kind": "datum",
+      "datum": "fork_crown"
+     }
+    ],
+    "offset_mm": 130
+   },
+   {
+    "id": "standard-fork-length",
+    "kind": "aligned",
+    "label": "A-C",
+    "anchors": [
+     {
+      "kind": "datum",
+      "datum": "fork_crown"
+     },
+     {
+      "kind": "datum",
+      "datum": "front_axle"
+     }
+    ],
+    "offset_mm": -60
+   },
+   {
+    "id": "standard-fork-offset",
+    "kind": "aligned",
+    "label": "Rake",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 582.454,
+      "z_mm": 66.47
+     },
+     {
+      "kind": "point",
+      "x_mm": 631.978,
+      "z_mm": 85.346
+     }
+    ],
+    "offset_mm": -29
+   },
+   {
+    "id": "standard-trail",
+    "kind": "horizontal",
+    "label": "Trail",
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 631.978,
+      "z_mm": -281.534
+     },
+     {
+      "kind": "point",
+      "x_mm": 715.097,
+      "z_mm": -281.534
+     }
+    ],
+    "offset_mm": -15
+   },
+   {
+    "id": "standard-seat-angle",
+    "kind": "angle",
+    "label": "SA",
+    "offset_mm": 110,
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": -100,
+      "z_mm": 0
+     },
+     {
+      "kind": "datum",
+      "datum": "bb"
+     },
+     {
+      "kind": "datum",
+      "datum": "seat_top"
+     }
+    ]
+   },
+   {
+    "id": "standard-head-angle",
+    "kind": "angle",
+    "label": "HA",
+    "offset_mm": 85,
+    "anchors": [
+     {
+      "kind": "point",
+      "x_mm": 333.379,
+      "z_mm": 457.583
+     },
+     {
+      "kind": "datum",
+      "datum": "head_bottom"
+     },
+     {
+      "kind": "datum",
+      "datum": "head_top"
+     }
+    ]
+   }
+  ]
+ },
+ "sheet_centerlines": true,
+ "shades": [
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.64 min(c, 0.065) h)",
+   "rgb": [
+    113,
+    151,
+    128
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.58 min(c, 0.065) h)",
+   "rgb": [
+    95,
+    132,
+    110
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.43 min(c, 0.065) h)",
+   "rgb": [
+    53,
+    89,
+    68
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.36 min(c, 0.065) h)",
+   "rgb": [
+    34,
+    70,
+    50
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.53 min(c, 0.065) h)",
+   "rgb": [
+    81,
+    118,
+    96
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.39 min(c, 0.065) h)",
+   "rgb": [
+    42,
+    78,
+    58
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.46 min(c, 0.065) h)",
+   "rgb": [
+    61,
+    97,
+    76
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.49 min(c, 0.065) h)",
+   "rgb": [
+    70,
+    106,
+    85
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.55 min(c, 0.065) h)",
+   "rgb": [
+    87,
+    123,
+    102
+   ]
+  },
+  {
+   "mode": "fill",
+   "css": "oklch(from #40644f 0.32 min(c, 0.065) h)",
+   "rgb": [
+    24,
+    59,
+    40
+   ]
+  }
+ ]
+}
