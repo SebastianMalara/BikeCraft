@@ -1,1 +1,818 @@
-{}
+{
+  "drivetrainLab.adjustment_max_mm": {
+    "en": "Upper adjustment (mm)",
+    "it": "Regolazione massima (mm)",
+    "de": "Obere Einstellgrenze (mm)",
+    "es": "Ajuste máximo (mm)",
+    "fr": "Réglage maximum (mm)",
+    "pt": "Ajuste máximo (mm)"
+  },
+  "drivetrainLab.alignment_gear": {
+    "en": "Alignment gear",
+    "it": "Marcia di allineamento",
+    "de": "Einstellgang",
+    "es": "Marcha de alineación",
+    "fr": "Vitesse d’alignement",
+    "pt": "Mudança de alinhamento"
+  },
+  "drivetrainLab.altOffset": {
+    "en": "Common offset: {value} mm",
+    "it": "Offset comune: {value} mm",
+    "de": "Gemeinsamer Versatz: {value} mm",
+    "es": "Desfase común: {value} mm",
+    "fr": "Décalage commun : {value} mm",
+    "pt": "Desvio comum: {value} mm"
+  },
+  "drivetrainLab.baselineChanged": {
+    "en": "The installed hub or drive type changed since this study was saved.",
+    "it": "Il mozzo montato o il tipo di trasmissione è cambiato dal salvataggio dello studio.",
+    "de": "Nabe oder Antriebsart wurde seit dem Speichern der Studie geändert.",
+    "es": "El buje instalado o el tipo de transmisión ha cambiado desde que se guardó el estudio.",
+    "fr": "Le moyeu installé ou le type de transmission a changé depuis l’enregistrement de cette étude.",
+    "pt": "O cubo instalado ou o tipo de transmissão mudou desde que o estudo foi guardado."
+  },
+  "drivetrainLab.changed": {
+    "en": "Project changed. Reopen the lab to use the current project.",
+    "it": "Il progetto è cambiato. Riapri il laboratorio per usare il progetto corrente.",
+    "de": "Projekt geändert. Labor für das aktuelle Projekt erneut öffnen.",
+    "es": "El proyecto cambió. Vuelve a abrir el laboratorio.",
+    "fr": "Le projet a changé. Rouvrir le laboratoire.",
+    "pt": "O projeto mudou. Volta a abrir o laboratório."
+  },
+  "drivetrainLab.currentGap": {
+    "en": "Nominal reserve (mm)",
+    "it": "Riserva nominale (mm)",
+    "de": "Nennreserve (mm)",
+    "es": "Reserva nominal (mm)",
+    "fr": "Réserve nominale (mm)",
+    "pt": "Reserva nominal (mm)"
+  },
+  "drivetrainLab.custom": {
+    "en": "Other single-cable shifter",
+    "it": "Altro comando a cavo singolo",
+    "de": "Anderer Einzug-Schalthebel",
+    "es": "Otro mando de cable único",
+    "fr": "Autre commande à câble unique",
+    "pt": "Outro comando de cabo único"
+  },
+  "drivetrainLab.datum_gear": {
+    "en": "Setup gear",
+    "it": "Marcia di montaggio",
+    "de": "Montagegang",
+    "es": "Marcha de montaje",
+    "fr": "Vitesse de montage",
+    "pt": "Mudança de montagem"
+  },
+  "drivetrainLab.detentError": {
+    "en": "Click error (mm)",
+    "it": "Scarto allo scatto (mm)",
+    "de": "Abweichung am Klick (mm)",
+    "es": "Error del clic (mm)",
+    "fr": "Écart au clic (mm)",
+    "pt": "Desvio no clique (mm)"
+  },
+  "drivetrainLab.detentHelp": {
+    "en": "Use the fully released pulley stop as 0°. Cable position is radius × angle in radians. The default radius is half the diameter.",
+    "it": "Usa il fine corsa con cavo rilasciato come 0°. La posizione del cavo è il raggio × l’angolo in radianti. Il raggio predefinito è metà del diametro.",
+    "de": "Der gelöste Rollenanschlag ist 0°. Seilposition = Radius × Winkel im Bogenmaß. Standardradius ist der halbe Durchmesser.",
+    "es": "Usa el tope con el cable liberado como 0°. Posición = radio × ángulo en radianes. El radio inicial es la mitad del diámetro.",
+    "fr": "La butée en relâchement complet vaut 0°. Position = rayon × angle en radians. Le rayon par défaut vaut la moitié du diamètre.",
+    "pt": "Usa o batente com o cabo solto como 0°. Posição = raio × ângulo em radianos. O raio inicial é metade do diâmetro."
+  },
+  "drivetrainLab.detent_beyond_stop": {
+    "en": "A click is beyond the pulley stop",
+    "it": "Uno scatto supera il fine corsa della puleggia",
+    "de": "Ein Klick liegt jenseits des Rollenanschlags",
+    "es": "Un clic supera el tope de la polea",
+    "fr": "Un clic dépasse la butée de la poulie",
+    "pt": "Um clique ultrapassa o batente da polia"
+  },
+  "drivetrainLab.detent_deg": {
+    "en": "Pulley angle at click (°)",
+    "it": "Angolo puleggia allo scatto (°)",
+    "de": "Rollenwinkel am Klick (°)",
+    "es": "Ángulo de polea en el clic (°)",
+    "fr": "Angle de poulie au clic (°)",
+    "pt": "Ângulo da polia no clique (°)"
+  },
+  "drivetrainLab.detent_mm": {
+    "en": "Cable at click (mm)",
+    "it": "Cavo allo scatto (mm)",
+    "de": "Seilweg am Klick (mm)",
+    "es": "Cable en el clic (mm)",
+    "fr": "Câble au clic (mm)",
+    "pt": "Cabo no clique (mm)"
+  },
+  "drivetrainLab.diagram": {
+    "en": "Cable travel",
+    "it": "Corsa del cavo",
+    "de": "Seilzugweg",
+    "es": "Recorrido del cable",
+    "fr": "Course du câble",
+    "pt": "Curso do cabo"
+  },
+  "drivetrainLab.diameter_mm": {
+    "en": "Pulley diameter (mm)",
+    "it": "Diametro puleggia (mm)",
+    "de": "Rollendurchmesser (mm)",
+    "es": "Diámetro de polea (mm)",
+    "fr": "Diamètre de poulie (mm)",
+    "pt": "Diâmetro da polia (mm)"
+  },
+  "drivetrainLab.drum": {
+    "en": "Equal pulley",
+    "it": "Puleggia Equal",
+    "de": "Equal-Rolle",
+    "es": "Polea Equal",
+    "fr": "Poulie Equal",
+    "pt": "Polia Equal"
+  },
+  "drivetrainLab.effective_radius_mm": {
+    "en": "Effective winding radius (mm)",
+    "it": "Raggio effettivo di avvolgimento (mm)",
+    "de": "Effektiver Wickelradius (mm)",
+    "es": "Radio eficaz de enrollado (mm)",
+    "fr": "Rayon effectif d’enroulement (mm)",
+    "pt": "Raio efetivo de enrolamento (mm)"
+  },
+  "drivetrainLab.engagement_max_mm": {
+    "en": "Engagement max. (mm)",
+    "it": "Innesto max. (mm)",
+    "de": "Eingriff max. (mm)",
+    "es": "Engranado máx. (mm)",
+    "fr": "Engagement max. (mm)",
+    "pt": "Engate máx. (mm)"
+  },
+  "drivetrainLab.engagement_min_mm": {
+    "en": "Engagement min. (mm)",
+    "it": "Innesto min. (mm)",
+    "de": "Eingriff min. (mm)",
+    "es": "Engranado mín. (mm)",
+    "fr": "Engagement min. (mm)",
+    "pt": "Engate mín. (mm)"
+  },
+  "drivetrainLab.explore": {
+    "en": "Explore in lab",
+    "it": "Esplora nel laboratorio",
+    "de": "Im Labor untersuchen",
+    "es": "Explorar en el laboratorio",
+    "fr": "Explorer dans le laboratoire",
+    "pt": "Explorar no laboratório"
+  },
+  "drivetrainLab.failed": {
+    "en": "Check the study inputs and try again.",
+    "it": "Controlla i dati dello studio e riprova.",
+    "de": "Eingaben prüfen und erneut versuchen.",
+    "es": "Revisa los datos y vuelve a intentarlo.",
+    "fr": "Vérifier les données et réessayer.",
+    "pt": "Verifica os dados e tenta novamente."
+  },
+  "drivetrainLab.fileError": {
+    "en": "Choose a valid drivetrain lab study file.",
+    "it": "Scegli un file di studio valido del laboratorio.",
+    "de": "Eine gültige Antriebslabor-Datei wählen.",
+    "es": "Selecciona un archivo de estudio válido.",
+    "fr": "Choisir un fichier d’étude valide.",
+    "pt": "Escolhe um ficheiro de estudo válido."
+  },
+  "drivetrainLab.fixing_mm": {
+    "en": "Cable fixing dimension (mm)",
+    "it": "Quota di fissaggio del cavo (mm)",
+    "de": "Seilbefestigungsmaß (mm)",
+    "es": "Cota de fijación del cable (mm)",
+    "fr": "Cote de fixation du câble (mm)",
+    "pt": "Cota de fixação do cabo (mm)"
+  },
+  "drivetrainLab.frictionHelp": {
+    "en": "Equal holds the cable by friction. The plate marks each gear with a click. Extra travel can stay unused.",
+    "it": "La Equal tiene il cavo per attrito. La piastrina segnala ogni marcia con uno scatto. La corsa in più può restare inutilizzata.",
+    "de": "Equal hält den Zug durch Reibung. Die Platte markiert jeden Gang durch einen Klick. Überschüssiger Weg kann ungenutzt bleiben.",
+    "es": "Equal sujeta el cable por fricción. La placa marca cada marcha con un clic. El recorrido sobrante puede quedar sin usar.",
+    "fr": "Equal maintient le câble par friction. La plaquette indique chaque vitesse par un clic. La course excédentaire peut rester inutilisée.",
+    "pt": "A Equal segura o cabo por fricção. A placa assinala cada mudança com um clique. O curso em excesso pode ficar por usar."
+  },
+  "drivetrainLab.gear": {
+    "en": "Gear",
+    "it": "Marcia",
+    "de": "Gang",
+    "es": "Marcha",
+    "fr": "Vitesse",
+    "pt": "Mudança"
+  },
+  "drivetrainLab.hub": {
+    "en": "Hub and cassette joint",
+    "it": "Mozzo e giunto",
+    "de": "Nabe und Schalteinheit",
+    "es": "Buje y unión",
+    "fr": "Moyeu et raccord",
+    "pt": "Cubo e união"
+  },
+  "drivetrainLab.inputs": {
+    "en": "Inputs",
+    "it": "Dati",
+    "de": "Eingaben",
+    "es": "Datos",
+    "fr": "Données",
+    "pt": "Dados"
+  },
+  "drivetrainLab.listed2026": {
+    "en": "Listed for 2026",
+    "it": "Indicata per il 2026",
+    "de": "Für 2026 gelistet",
+    "es": "Indicada para 2026",
+    "fr": "Annoncée pour 2026",
+    "pt": "Indicada para 2026"
+  },
+  "drivetrainLab.listed_shifter": {
+    "en": "Listed for this hub or family",
+    "it": "Indicato per il mozzo o la famiglia",
+    "de": "Für Nabe oder Familie gelistet",
+    "es": "Indicado para este buje o familia",
+    "fr": "Indiqué pour ce moyeu ou cette famille",
+    "pt": "Indicado para este cubo ou família"
+  },
+  "drivetrainLab.marginHelp": {
+    "en": "The 7% margin applies only to derailleur range.",
+    "it": "Il margine del 7% vale solo per i limiti del deragliatore.",
+    "de": "Die 7 % gelten nur für den Schaltwerksbereich.",
+    "es": "El 7 % solo se aplica al rango del desviador.",
+    "fr": "Les 7 % concernent uniquement la plage du dérailleur.",
+    "pt": "Os 7% aplicam-se apenas aos limites do desviador."
+  },
+  "drivetrainLab.missing_windows": {
+    "en": "Indexing to verify",
+    "it": "Indicizzazione da verificare",
+    "de": "Indexierung zu prüfen",
+    "es": "Indexado por verificar",
+    "fr": "Indexation à vérifier",
+    "pt": "Indexação a verificar"
+  },
+  "drivetrainLab.modeled_windows": {
+    "en": "Fits the entered engagement windows",
+    "it": "Rientra nelle finestre d’innesto inserite",
+    "de": "Innerhalb der eingegebenen Eingriffsfenster",
+    "es": "Dentro de las ventanas de engranado introducidas",
+    "fr": "Dans les fenêtres d’engagement saisies",
+    "pt": "Dentro das janelas de engate introduzidas"
+  },
+  "drivetrainLab.more": {
+    "en": "Study files",
+    "it": "File dello studio",
+    "de": "Studiendateien",
+    "es": "Archivos del estudio",
+    "fr": "Fichiers de l’étude",
+    "pt": "Ficheiros do estudo"
+  },
+  "drivetrainLab.noPlate": {
+    "en": "No stock plate selected",
+    "it": "Nessuna piastrina di serie selezionata",
+    "de": "Keine Serienplatte gewählt",
+    "es": "Sin placa de serie",
+    "fr": "Aucune plaquette de série",
+    "pt": "Sem placa de série selecionada"
+  },
+  "drivetrainLab.no_alfine_plate": {
+    "en": "No Alfine 11 stock plate listed",
+    "it": "Nessuna piastrina di serie indicata per Alfine 11",
+    "de": "Keine Serienplatte für Alfine 11 gelistet",
+    "es": "No hay placa de serie indicada para Alfine 11",
+    "fr": "Aucune plaquette de série indiquée pour Alfine 11",
+    "pt": "Nenhuma placa de série indicada para Alfine 11"
+  },
+  "drivetrainLab.no_engagement_offset": {
+    "en": "No common offset fits the entered windows",
+    "it": "Nessun offset comune rientra nelle finestre inserite",
+    "de": "Kein gemeinsamer Versatz passt",
+    "es": "Ningún desfase común encaja",
+    "fr": "Aucun décalage commun ne convient",
+    "pt": "Nenhum desvio comum serve"
+  },
+  "drivetrainLab.nominalRadius": {
+    "en": "Half the diameter: {value}",
+    "it": "Metà del diametro: {value}",
+    "de": "Halber Durchmesser: {value}",
+    "es": "Mitad del diámetro: {value}",
+    "fr": "Moitié du diamètre : {value}",
+    "pt": "Metade do diâmetro: {value}"
+  },
+  "drivetrainLab.note": {
+    "en": "Source or note for overrides",
+    "it": "Fonte o nota per le correzioni",
+    "de": "Quelle oder Notiz zu eigenen Werten",
+    "es": "Fuente o nota para las correcciones",
+    "fr": "Source ou note pour les corrections",
+    "pt": "Fonte ou nota para as correções"
+  },
+  "drivetrainLab.offset_mm": {
+    "en": "Offset or lower adjustment (mm)",
+    "it": "Offset o regolazione minima (mm)",
+    "de": "Versatz oder untere Einstellgrenze (mm)",
+    "es": "Desfase o ajuste mínimo (mm)",
+    "fr": "Décalage ou réglage minimum (mm)",
+    "pt": "Desvio ou ajuste mínimo (mm)"
+  },
+  "drivetrainLab.open": {
+    "en": "Open study",
+    "it": "Apri studio",
+    "de": "Studie öffnen",
+    "es": "Abrir estudio",
+    "fr": "Ouvrir une étude",
+    "pt": "Abrir estudo"
+  },
+  "drivetrainLab.original": {
+    "en": "Source value: {value}",
+    "it": "Valore della fonte: {value}",
+    "de": "Quellenwert: {value}",
+    "es": "Valor de la fuente: {value}",
+    "fr": "Valeur de la source : {value}",
+    "pt": "Valor da fonte: {value}"
+  },
+  "drivetrainLab.override": {
+    "en": "User override",
+    "it": "Valore modificato",
+    "de": "Eigener Wert",
+    "es": "Valor modificado",
+    "fr": "Valeur modifiée",
+    "pt": "Valor alterado"
+  },
+  "drivetrainLab.overrides": {
+    "en": "Edit cable positions and setup",
+    "it": "Modifica posizioni e montaggio",
+    "de": "Seilpositionen und Einstellung bearbeiten",
+    "es": "Editar posiciones y montaje",
+    "fr": "Modifier les positions et le montage",
+    "pt": "Editar posições e montagem"
+  },
+  "drivetrainLab.plate": {
+    "en": "Equal click plate",
+    "it": "Piastrina Equal",
+    "de": "Equal-Klickplatte",
+    "es": "Placa de clics Equal",
+    "fr": "Plaquette à crans Equal",
+    "pt": "Placa de cliques Equal"
+  },
+  "drivetrainLab.plateList": {
+    "en": "Stock plate listings",
+    "it": "Piastrine di serie",
+    "de": "Serien-Klickplatten",
+    "es": "Placas de serie",
+    "fr": "Plaquettes de série",
+    "pt": "Placas de série"
+  },
+  "drivetrainLab.plate_outside_lineup": {
+    "en": "This plate is listed for a derailleur",
+    "it": "Questa piastrina è indicata per un cambio a deragliatore",
+    "de": "Diese Platte ist für ein Schaltwerk gelistet",
+    "es": "La placa está indicada para un desviador",
+    "fr": "Cette plaquette est indiquée pour un dérailleur",
+    "pt": "Esta placa é indicada para um desviador"
+  },
+  "drivetrainLab.plot": {
+    "en": "Cable positions by gear",
+    "it": "Posizioni del cavo per marcia",
+    "de": "Seilpositionen je Gang",
+    "es": "Posiciones del cable por marcha",
+    "fr": "Positions de câble par vitesse",
+    "pt": "Posições do cabo por mudança"
+  },
+  "drivetrainLab.portable": {
+    "en": "Download study",
+    "it": "Scarica studio",
+    "de": "Studie herunterladen",
+    "es": "Descargar estudio",
+    "fr": "Télécharger l’étude",
+    "pt": "Descarregar estudo"
+  },
+  "drivetrainLab.positionHelp": {
+    "en": "Enter cumulative positions in both directions on the same datum. A blank restores the source or leaves an unpublished value unknown.",
+    "it": "Usa posizioni cumulative nelle due direzioni sullo stesso riferimento. Un campo vuoto ripristina la fonte o lascia il dato sconosciuto.",
+    "de": "Kumulative Positionen in beiden Richtungen mit gleichem Bezug eingeben. Ein leeres Feld verwendet die Quelle oder bleibt unbekannt.",
+    "es": "Usa posiciones acumuladas en los dos sentidos con la misma referencia. Un campo vacío restaura la fuente o queda desconocido.",
+    "fr": "Saisir les positions cumulées dans les deux sens avec le même repère. Un champ vide reprend la source ou reste inconnu.",
+    "pt": "Indica posições cumulativas nos dois sentidos com a mesma referência. Um campo vazio repõe a fonte ou fica desconhecido."
+  },
+  "drivetrainLab.positionTable": {
+    "en": "Cable travel and errors by gear",
+    "it": "Corsa del cavo ed errori per marcia",
+    "de": "Seilweg und Fehler je Gang",
+    "es": "Recorrido del cable y errores por marcha",
+    "fr": "Course du câble et écarts par vitesse",
+    "pt": "Curso do cabo e erros por mudança"
+  },
+  "drivetrainLab.projectCopy": {
+    "en": "Export project without lab study",
+    "it": "Esporta progetto senza studio",
+    "de": "Projekt ohne Studie exportieren",
+    "es": "Exportar proyecto sin estudio",
+    "fr": "Exporter le projet sans étude",
+    "pt": "Exportar projeto sem estudo"
+  },
+  "drivetrainLab.pullError": {
+    "en": "Pull error (mm)",
+    "it": "Scarto in tiro (mm)",
+    "de": "Zugabweichung (mm)",
+    "es": "Error de tensión (mm)",
+    "fr": "Écart en traction (mm)",
+    "pt": "Desvio em tração (mm)"
+  },
+  "drivetrainLab.pulleyLimit": {
+    "en": "Travel limit (mm)",
+    "it": "Limite corsa (mm)",
+    "de": "Weggrenze (mm)",
+    "es": "Límite de recorrido (mm)",
+    "fr": "Course limite (mm)",
+    "pt": "Limite de curso (mm)"
+  },
+  "drivetrainLab.referenceHelp": {
+    "en": "Unofficial Alfine family sequence. Sheldon Brown also reports about 6.4 mm for the 6→7 step in a separate article. Exact variant windows are unpublished.",
+    "it": "Sequenza non ufficiale per la famiglia Alfine. In un altro articolo Sheldon Brown riporta circa 6,4 mm tra sesta e settima. Le finestre d’innesto delle singole varianti non sono pubblicate.",
+    "de": "Inoffizielle Folge für die Alfine-Familie. Ein weiterer Sheldon-Brown-Artikel nennt etwa 6,4 mm für 6→7. Variantenbezogene Eingriffsfenster sind unveröffentlicht.",
+    "es": "Secuencia no oficial de la familia Alfine. Otro artículo de Sheldon Brown cita unos 6,4 mm de sexta a séptima. No se publican las ventanas por variante.",
+    "fr": "Séquence non officielle de la famille Alfine. Un autre article de Sheldon Brown indique environ 6,4 mm de la sixième à la septième. Les fenêtres par variante sont inédites.",
+    "pt": "Sequência não oficial da família Alfine. Outro artigo de Sheldon Brown refere cerca de 6,4 mm entre a sexta e a sétima. As janelas por variante não são publicadas."
+  },
+  "drivetrainLab.releaseError": {
+    "en": "Release error (mm)",
+    "it": "Scarto in rilascio (mm)",
+    "de": "Freigabeabweichung (mm)",
+    "es": "Error al soltar (mm)",
+    "fr": "Écart au relâchement (mm)",
+    "pt": "Desvio na libertação (mm)"
+  },
+  "drivetrainLab.release_mm": {
+    "en": "Release (mm)",
+    "it": "Rilascio (mm)",
+    "de": "Freigabe (mm)",
+    "es": "Soltado (mm)",
+    "fr": "Relâchement (mm)",
+    "pt": "Libertação (mm)"
+  },
+  "drivetrainLab.reserveShortfall": {
+    "en": "Below the desired extra travel",
+    "it": "Riserva disponibile sotto quella desiderata",
+    "de": "Unter der gewünschten Wegreserve",
+    "es": "Por debajo de la reserva deseada",
+    "fr": "Sous la réserve souhaitée",
+    "pt": "Abaixo da reserva desejada"
+  },
+  "drivetrainLab.reserve_mm": {
+    "en": "Desired extra travel (mm)",
+    "it": "Riserva desiderata (mm)",
+    "de": "Gewünschte Wegreserve (mm)",
+    "es": "Reserva deseada (mm)",
+    "fr": "Réserve souhaitée (mm)",
+    "pt": "Reserva desejada (mm)"
+  },
+  "drivetrainLab.results": {
+    "en": "Results",
+    "it": "Risultati",
+    "de": "Ergebnisse",
+    "es": "Resultados",
+    "fr": "Résultats",
+    "pt": "Resultados"
+  },
+  "drivetrainLab.revision": {
+    "en": "Lever revision",
+    "it": "Versione della leva",
+    "de": "Hebelversion",
+    "es": "Versión de la maneta",
+    "fr": "Version du levier",
+    "pt": "Versão da manete"
+  },
+  "drivetrainLab.revisionHelp": {
+    "en": "For 0101, Growtac specifies the replacement pulley and cover.",
+    "it": "Per la 0101 Growtac indica di sostituire puleggia e coperchio.",
+    "de": "Für 0101 gibt Growtac eine Ersatzrolle und Abdeckung vor.",
+    "es": "Para la 0101, Growtac indica una polea y una tapa de repuesto.",
+    "fr": "Pour la 0101, Growtac préconise une poulie et un capot de remplacement.",
+    "pt": "Para a 0101, a Growtac especifica polia e tampa de substituição."
+  },
+  "drivetrainLab.save": {
+    "en": "Save to project",
+    "it": "Salva nel progetto",
+    "de": "Im Projekt speichern",
+    "es": "Guardar en el proyecto",
+    "fr": "Enregistrer dans le projet",
+    "pt": "Guardar no projeto"
+  },
+  "drivetrainLab.saved": {
+    "en": "Study saved to project",
+    "it": "Studio salvato nel progetto",
+    "de": "Studie im Projekt gespeichert",
+    "es": "Estudio guardado en el proyecto",
+    "fr": "Étude enregistrée dans le projet",
+    "pt": "Estudo guardado no projeto"
+  },
+  "drivetrainLab.shifter": {
+    "en": "Shifter",
+    "it": "Comando",
+    "de": "Schalthebel",
+    "es": "Mando",
+    "fr": "Commande",
+    "pt": "Comando"
+  },
+  "drivetrainLab.shifter_unconfirmed": {
+    "en": "Shifter pairing unconfirmed",
+    "it": "Abbinamento del comando da verificare",
+    "de": "Schalthebelkombination unbestätigt",
+    "es": "Combinación sin confirmar",
+    "fr": "Association de commande à vérifier",
+    "pt": "Combinação por confirmar"
+  },
+  "drivetrainLab.shortfallPercent": {
+    "en": "Shortfall (%)",
+    "it": "Corsa mancante (%)",
+    "de": "Fehlender Weg (%)",
+    "es": "Déficit (%)",
+    "fr": "Course manquante (%)",
+    "pt": "Curso em falta (%)"
+  },
+  "drivetrainLab.sourceYearUnknown": {
+    "en": "Undated",
+    "it": "Senza data",
+    "de": "Undatiert",
+    "es": "Sin fecha",
+    "fr": "Sans date",
+    "pt": "Sem data"
+  },
+  "drivetrainLab.sources": {
+    "en": "Sources",
+    "it": "Fonti",
+    "de": "Quellen",
+    "es": "Fuentes",
+    "fr": "Sources",
+    "pt": "Fontes"
+  },
+  "drivetrainLab.stale": {
+    "en": "Correct the input to refresh these results.",
+    "it": "Correggi il dato per aggiornare i risultati.",
+    "de": "Eingabe korrigieren, um Ergebnisse zu aktualisieren.",
+    "es": "Corrige el dato para actualizar los resultados.",
+    "fr": "Corriger la donnée pour actualiser les résultats.",
+    "pt": "Corrige o dado para atualizar os resultados."
+  },
+  "drivetrainLab.step": {
+    "en": "Next step (mm)",
+    "it": "Scatto successivo (mm)",
+    "de": "Nächster Schritt (mm)",
+    "es": "Paso siguiente (mm)",
+    "fr": "Pas suivant (mm)",
+    "pt": "Passo seguinte (mm)"
+  },
+  "drivetrainLab.take_up_mm": {
+    "en": "Pull (mm)",
+    "it": "Tiro (mm)",
+    "de": "Zug (mm)",
+    "es": "Tensión (mm)",
+    "fr": "Traction (mm)",
+    "pt": "Tração (mm)"
+  },
+  "drivetrainLab.target": {
+    "en": "Target (mm)",
+    "it": "Obiettivo (mm)",
+    "de": "Sollwert (mm)",
+    "es": "Objetivo (mm)",
+    "fr": "Cible (mm)",
+    "pt": "Alvo (mm)"
+  },
+  "drivetrainLab.title": {
+    "en": "Drivetrain lab",
+    "it": "Laboratorio trasmissione",
+    "de": "Antriebslabor",
+    "es": "Laboratorio de transmisión",
+    "fr": "Laboratoire de transmission",
+    "pt": "Laboratório de transmissão"
+  },
+  "drivetrainLab.total": {
+    "en": "Required: {value} mm",
+    "it": "Richiesti: {value} mm",
+    "de": "Benötigt: {value} mm",
+    "es": "Necesarios: {value} mm",
+    "fr": "Requis : {value} mm",
+    "pt": "Necessários: {value} mm"
+  },
+  "drivetrainLab.travelResult": {
+    "en": "Travel check",
+    "it": "Verifica corsa",
+    "de": "Seilwegprüfung",
+    "es": "Comprobación de recorrido",
+    "fr": "Vérification de la course",
+    "pt": "Verificação do curso"
+  },
+  "drivetrainLab.travel_mm": {
+    "en": "Pulley travel limit (mm)",
+    "it": "Limite corsa puleggia (mm)",
+    "de": "Max. Rollenweg (mm)",
+    "es": "Límite de recorrido (mm)",
+    "fr": "Course maximale (mm)",
+    "pt": "Limite de curso (mm)"
+  },
+  "drivetrainLab.travel_too_short": {
+    "en": "Travel too short for every gear",
+    "it": "Corsa insufficiente per tutte le marce",
+    "de": "Zu wenig Weg für alle Gänge",
+    "es": "Recorrido insuficiente para todas las marchas",
+    "fr": "Course insuffisante pour toutes les vitesses",
+    "pt": "Curso insuficiente para todas as mudanças"
+  },
+  "drivetrainLab.travel_within_range": {
+    "en": "Sufficient cable travel",
+    "it": "Corsa del cavo sufficiente",
+    "de": "Ausreichender Seilweg",
+    "es": "Recorrido suficiente",
+    "fr": "Course de câble suffisante",
+    "pt": "Curso do cabo suficiente"
+  },
+  "drivetrainLab.uncertainty_mm": {
+    "en": "Position uncertainty (mm)",
+    "it": "Incertezza della posizione (mm)",
+    "de": "Positionsunsicherheit (mm)",
+    "es": "Incertidumbre de posición (mm)",
+    "fr": "Incertitude de position (mm)",
+    "pt": "Incerteza da posição (mm)"
+  },
+  "p3.apply_preset": {
+    "en": "Apply preset",
+    "it": "Applica preset",
+    "de": "Vorgabe anwenden",
+    "es": "Aplicar ajuste predefinido",
+    "fr": "Appliquer le préréglage",
+    "pt": "Aplicar predefinição"
+  },
+  "p3.center_distance": {
+    "en": "Centre distance",
+    "it": "Interasse",
+    "de": "Achsabstand",
+    "es": "Distancia entre centros",
+    "fr": "Entraxe",
+    "pt": "Distância entre centros"
+  },
+  "p3.chainline_offset": {
+    "en": "Chainline offset",
+    "it": "Offset linea catena",
+    "de": "Kettenlinienversatz",
+    "es": "Desfase de línea de cadena",
+    "fr": "Décalage de ligne de chaîne",
+    "pt": "Desvio da linha de corrente"
+  },
+  "p3.check": {
+    "en": "Check",
+    "it": "Verifica",
+    "de": "Prüfung",
+    "es": "Comprobación",
+    "fr": "Vérification",
+    "pt": "Verificação"
+  },
+  "p3.component": {
+    "en": "Component",
+    "it": "Componente",
+    "de": "Komponente",
+    "es": "Componente",
+    "fr": "Composant",
+    "pt": "Componente"
+  },
+  "p3.export_csv": {
+    "en": "Export CSV report",
+    "it": "Esporta rapporto CSV",
+    "de": "CSV-Bericht exportieren",
+    "es": "Exportar informe CSV",
+    "fr": "Exporter le rapport CSV",
+    "pt": "Exportar relatório CSV"
+  },
+  "p3.export_json": {
+    "en": "Export JSON report",
+    "it": "Esporta rapporto JSON",
+    "de": "JSON-Bericht exportieren",
+    "es": "Exportar informe JSON",
+    "fr": "Exporter le rapport JSON",
+    "pt": "Exportar relatório JSON"
+  },
+  "p3.fit_status": {
+    "en": "Status",
+    "it": "Esito",
+    "de": "Status",
+    "es": "Estado",
+    "fr": "État",
+    "pt": "Estado"
+  },
+  "p3.front_mean": {
+    "en": "Mean front chainline",
+    "it": "Linea catena anteriore media",
+    "de": "Mittlere vordere Kettenlinie",
+    "es": "Línea de cadena delantera media",
+    "fr": "Ligne de chaîne avant moyenne",
+    "pt": "Linha de corrente dianteira média"
+  },
+  "p3.lab_travel": {
+    "en": "Required travel",
+    "it": "Corsa richiesta",
+    "de": "Erforderlicher Weg",
+    "es": "Recorrido requerido",
+    "fr": "Course requise",
+    "pt": "Curso necessário"
+  },
+  "p3.length": {
+    "en": "Length",
+    "it": "Lunghezza",
+    "de": "Länge",
+    "es": "Longitud",
+    "fr": "Longueur",
+    "pt": "Comprimento"
+  },
+  "p3.load_json": {
+    "en": "Load study JSON",
+    "it": "Carica JSON dello studio",
+    "de": "Studien-JSON laden",
+    "es": "Cargar JSON del estudio",
+    "fr": "Charger le JSON de l’étude",
+    "pt": "Carregar JSON do estudo"
+  },
+  "p3.make_active": {
+    "en": "Make active",
+    "it": "Rendi attivo",
+    "de": "Aktivieren",
+    "es": "Activar",
+    "fr": "Activer",
+    "pt": "Ativar"
+  },
+  "p3.part": {
+    "en": "Part",
+    "it": "Componente",
+    "de": "Bauteil",
+    "es": "Pieza",
+    "fr": "Pièce",
+    "pt": "Peça"
+  },
+  "p3.portable_json": {
+    "en": "Study JSON",
+    "it": "JSON dello studio",
+    "de": "Studien-JSON",
+    "es": "JSON del estudio",
+    "fr": "JSON de l’étude",
+    "pt": "JSON do estudo"
+  },
+  "p3.publisher": {
+    "en": "Publisher",
+    "it": "Editore",
+    "de": "Herausgeber",
+    "es": "Editorial",
+    "fr": "Éditeur",
+    "pt": "Editora"
+  },
+  "p3.rear_mean": {
+    "en": "Mean rear chainline",
+    "it": "Linea catena posteriore media",
+    "de": "Mittlere hintere Kettenlinie",
+    "es": "Línea de cadena trasera media",
+    "fr": "Ligne de chaîne arrière moyenne",
+    "pt": "Linha de corrente traseira média"
+  },
+  "p3.reason": {
+    "en": "Reason",
+    "it": "Motivo",
+    "de": "Grund",
+    "es": "Motivo",
+    "fr": "Motif",
+    "pt": "Motivo"
+  },
+  "p3.required": {
+    "en": "Required",
+    "it": "Richiesto",
+    "de": "Erforderlich",
+    "es": "Requerido",
+    "fr": "Requis",
+    "pt": "Necessário"
+  },
+  "p3.reset_lab": {
+    "en": "Reset study inputs",
+    "it": "Ripristina dati dello studio",
+    "de": "Studiendaten zurücksetzen",
+    "es": "Restablecer datos del estudio",
+    "fr": "Réinitialiser les données de l’étude",
+    "pt": "Repor dados do estudo"
+  },
+  "p3.section": {
+    "en": "Section",
+    "it": "Sezione",
+    "de": "Abschnitt",
+    "es": "Sección",
+    "fr": "Section",
+    "pt": "Secção"
+  },
+  "p3.source_url": {
+    "en": "Source URL",
+    "it": "URL della fonte",
+    "de": "Quellen-URL",
+    "es": "URL de la fuente",
+    "fr": "URL de la source",
+    "pt": "URL da fonte"
+  },
+  "p3.wizard_next": {
+    "en": "Use Next to review your setup.",
+    "it": "Usa Avanti per rivedere la configurazione.",
+    "de": "Mit Weiter die Konfiguration prüfen.",
+    "es": "Usa Siguiente para revisar la configuración.",
+    "fr": "Utilisez Suivant pour vérifier la configuration.",
+    "pt": "Use Seguinte para rever a configuração."
+  }
+}
