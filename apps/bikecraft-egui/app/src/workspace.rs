@@ -12,11 +12,12 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 
 use crate::app::{mac, BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP};
 use crate::commands::{self, WORKSPACES};
-use crate::engine::Engine;
+use crate::engine::{Drawing, Engine, Node, Rgba};
 use crate::raster;
 use crate::settings::WheelMode;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
+    apply_pending_component(app, ui.ctx());
     let t = app.tokens;
     let lang = app.lang();
     let ws = &WORKSPACES[app.workspace];
@@ -77,7 +78,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     // The canvas fills the whole work area, between the ribbon and the status bar
     // (§3.7 rule 0). The bottom tables, when open, lie over it like the panels.
     let full_work_h = area.height() - ribbon::height() - history_bar::HEIGHT;
-    let open_h = if app.settings.bottom_open { (full_work_h * history_bar::MAX_OPEN_SHARE).min(260.0) } else { 0.0 };
+    let open_h = if app.settings.bottom_open { (full_work_h * history_bar::MAX_OPEN_SHARE - history_bar::HEIGHT).max(0.0) } else { 0.0 };
     let bar = Rect::from_min_max(pos2(area.left(), area.bottom() - history_bar::HEIGHT - open_h), area.max);
     let work = Rect::from_min_max(pos2(area.left(), ribbon_rect.bottom()), pos2(area.right(), area.bottom() - history_bar::HEIGHT));
     // Panels stay above the open tables.
@@ -293,8 +294,23 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
     // The core's BB-drop dimension gives way to the standard readings (Studio).
     let hide_legacy = app.settings.readings;
     let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits(), shown.map(f32::to_bits), hide_legacy);
-    if app.raster.key != key {
-        if let Some(pm) = raster::render(&app.doc().prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing, hide_legacy) {
+    let show_rider = rider_visible(app);
+    let rider_key = Id::NULL.with("raster-show-rider");
+    let rider_changed = ui.ctx().data_mut(|data| {
+        let last = data.get_temp::<bool>(rider_key);
+        data.insert_temp(rider_key, show_rider);
+        last != Some(show_rider)
+    });
+    if app.raster.key != key || rider_changed {
+        let doc = app.doc();
+        let filtered;
+        let prepared = if !show_rider && doc.drawing.scene["rider_drawing"]["status"] == "ready" {
+            filtered = drawing_without_rider(&doc.drawing);
+            filtered.as_slice()
+        } else {
+            doc.prepared.as_slice()
+        };
+        if let Some(pm) = raster::render(prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing, hide_legacy) {
             let img = egui::ColorImage::from_rgba_premultiplied([px_w as usize, px_h as usize], pm.data());
             match &mut app.raster.texture {
                 Some(tex) => tex.set(img, egui::TextureOptions::LINEAR),
@@ -308,36 +324,56 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
     }
 }
 
-/// A drawing node on screen: where its handle is drawn (spread apart from
-/// coincident nodes, as Studio does), its true position and radii.
+fn rider_visible(app: &BikeCraftApp) -> bool {
+    app.settings.flags.get("show_rider").copied().unwrap_or_default()
+}
+
+fn drawing_without_rider(drawing: &Drawing) -> Vec<raster::Prepared> {
+    // The engine flattens SVG groups. These are the two paint colours used by
+    // presentation's `draw_rider` for the near and far sides of Studio's avatar.
+    fn rider_ink(c: Rgba) -> bool {
+        let rgb = [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8);
+        matches!(rgb, [0x6a, 0x51, 0x64] | [0x94, 0x7f, 0x8f])
+    }
+    let mut drawing = drawing.clone();
+    drawing.prims.retain(|p| !p.fill.is_some_and(rider_ink) && !p.stroke.as_ref().is_some_and(|s| rider_ink(s.color)));
+    raster::prepare(&drawing)
+}
+
+/// A drawing node on screen. As in Studio's drawing-handles.js `mount`, nodes
+/// that would coincide move around the anchor and keep a leader to it.
 struct Handle {
-    id: String,
+    node: Node,
     at: egui::Pos2,
     origin: egui::Pos2,
     radius: f32,
-    drivers: Vec<String>,
 }
 
-/// Studio's handle layout (`drawing-handles.js` `mount`): nominal radius 10 mm for
-/// datums and 6 mm for joints and member stations, never under 3.5 px; a node
-/// that would land on an earlier one moves round it with a leader.
 fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32) -> Vec<Handle> {
-    let spacing = (10.0 * scale).max(11.0);
-    let mut placed: Vec<egui::Pos2> = Vec::new();
-    let mut out = Vec::new();
-    for n in &app.doc().drawing.nodes {
-        let origin = to_screen(n.xy);
+    let drawing = &app.doc().drawing;
+    let mut out: Vec<Handle> = Vec::new();
+    for node in drawing.nodes.iter().chain(&drawing.component_nodes) {
+        if node.component.as_deref() == Some("rider") && !rider_visible(app) {
+            continue;
+        }
+        let origin = to_screen(node.xy);
         let mut at = origin;
+        let component = node.component.is_some();
+        let spacing = (10.0 * scale).max(if component { 22.0 } else { 11.0 });
         let mut k = 0;
-        while placed.iter().any(|p| p.distance(at) < spacing) && k < 36 {
+        while out.iter().any(|h| h.at.distance(at) < spacing) {
             let angle = k as f32 * std::f32::consts::PI / 3.0;
             let distance = (20.0 * scale).max(spacing) * (1.0 + (k / 6) as f32);
             at = origin + vec2(distance * angle.cos(), distance * angle.sin());
             k += 1;
         }
-        placed.push(at);
-        let nominal = if n.id.contains("joint") || n.id.contains(':') { 6.0 } else { 10.0 };
-        out.push(Handle { id: n.id.clone(), at, origin, radius: (nominal * scale).max(4.5), drivers: n.drivers.clone() });
+        let radius = if component {
+            4.5
+        } else {
+            let nominal = if node.id.contains("joint") || node.id.contains(':') { 6.0 } else { 10.0 };
+            (nominal * scale).max(4.5)
+        };
+        out.push(Handle { node: node.clone(), at, origin, radius });
     }
     out
 }
@@ -386,6 +422,148 @@ fn driver_names(lang: crate::i18n::Lang, drivers: &[String]) -> String {
         .join(" / ")
 }
 
+type Selectors = Vec<(&'static str, String)>;
+
+/// The selector keys match the Componenti and drivetrain tree rows.
+fn component_panel(id: &str) -> Option<(&'static str, Selectors)> {
+    let (kind, instance) = id.split_once(':').unwrap_or((id, ""));
+    let (cmd, selectors): (_, &[(&str, &str)]) = match kind {
+        "fork" => ("fork", &[]),
+        "headset" => ("headset", &[]),
+        "stem" => ("stem", &[]),
+        "handlebar" => ("handlebar", &[]),
+        "saddle" => ("saddle", &[]),
+        "post" => ("seatpost", &[]),
+        "wheel.front" => ("wheels", &[("side", "front")]),
+        "wheel.rear" => ("wheels", &[("side", "rear")]),
+        "brake" => ("brakes", &[("side", instance)]),
+        "fender" => ("fenders", &[("side", instance)]),
+        "accessory" => ("bottles", &[("mount", instance)]),
+        "rack" => ("rack", &[]),
+        "pump" => ("pump", &[]),
+        "frame_bag" | "rack_load" | "pannier_left" | "pannier_right" => ("bags", &[("cargo", kind)]),
+        "guide" | "route" => {
+            let item = if kind == "guide" { format!("g:{instance}") } else { format!("r:{instance}") };
+            return Some(("routing", vec![("view", "lines".into()), ("item", item)]));
+        }
+        "bucket" => ("long_john", &[]),
+        "crankset" => ("cranks", &[]),
+        "chain" => ("chain", &[]),
+        "pedals" => ("pedals", &[]),
+        "chainring" => ("chainrings", &[("part", "chainrings"), ("row", instance)]),
+        "cassette" => ("chainrings", &[("part", "cassette"), ("row", instance)]),
+        "front-derailleur" => ("derailleurs", &[("side", "front_derailleur")]),
+        "rear-derailleur" => ("derailleurs", &[("side", "rear_derailleur")]),
+        "rider" => ("posture", &[]),
+        "shoe_left" => ("shoes", &[("side", "left")]),
+        "shoe_right" => ("shoes", &[("side", "right")]),
+        _ => return None,
+    };
+    Some((cmd, selectors.iter().map(|(key, value)| (*key, (*value).to_owned())).collect()))
+}
+
+fn component_name(lang: crate::i18n::Lang, id: &str) -> String {
+    // Studio's component-inspector.js `componentName`.
+    let (kind, instance) = id.split_once(':').unwrap_or((id, ""));
+    let label = match kind {
+        "guide" => "cables.guide.title",
+        "route" => "cables.route.title",
+        "accessory" => "attachment.title",
+        "chainring" => "drive.ring",
+        "cassette" => "drive.cog",
+        "frame_bag" => "cargo.bag.title",
+        "rack_load" => "cargo.load.title",
+        "pannier_left" => "cargo.pannier.left",
+        "pannier_right" => "cargo.pannier.right",
+        "rider" => "rider.title",
+        "bucket" => "vista_cargoBox",
+        "shoe_left" => "drive.leftShoe",
+        "shoe_right" => "drive.rightShoe",
+        "wheel.front" => "drawingLayers.part.front-wheel",
+        "wheel.rear" => "drawingLayers.part.rear-wheel",
+        "post" => "drawingLayers.part.seatpost",
+        "brake" | "fender" => return lang.t(&format!("drawingLayers.part.{instance}-{kind}")).to_owned(),
+        _ => {
+            let key = format!("drawingLayers.part.{id}");
+            return if lang.has(&key) { lang.t(&key).to_owned() } else { id.to_owned() };
+        }
+    };
+    match kind {
+        "chainring" | "cassette" => format!("{} {}", lang.t(label), instance.parse::<usize>().unwrap_or_default() + 1),
+        "guide" | "route" | "accessory" => format!("{} · {instance}", lang.t(label)),
+        _ => lang.t(label).to_owned(),
+    }
+}
+
+fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> String {
+    let lang = app.lang();
+    let prefix = match id {
+        "fork" | "headset" => "geometry.field",
+        part if part.starts_with("wheel.") && key.ends_with("_mm") => "wheel",
+        part if part.starts_with("wheel.") => "geometry.field",
+        part if part.starts_with("chainring:") || part.starts_with("cassette:") => "drive",
+        _ => "",
+    };
+    let label = format!("{prefix}.{key}");
+    let rows = &app.doc().drawing.scene["editable_parts"][id]["primary"];
+    let value = rows.as_array().and_then(|rows| rows.iter().find(|row| row["key"] == key)).and_then(|row| row["value"].as_f64());
+    let Some(value) = value else { return name.to_owned() };
+    let field = if lang.has(&label) { lang.t(&label).to_owned() } else { key.replace('_', " ") };
+    let value = if key == "teeth" {
+        format!("{value:.0}")
+    } else if key.ends_with("_deg") {
+        format!("{value:.1}°")
+    } else {
+        let units = app.settings.units;
+        format!("{} {}", units.format(value), units.suffix())
+    };
+    format!("{name} · {field} · {value}")
+}
+
+fn pending_component() -> Id {
+    Id::NULL.with("drawing-pending-component")
+}
+
+fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
+    if app.pending_cmd.is_some() {
+        return;
+    }
+    let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String)>(pending_component()));
+    if let Some((doc, id)) = pending {
+        if app.doc().id == doc && !app.panel_pending() {
+            if let Some((cmd, selectors)) = component_panel(&id) {
+                if app.panel().is_some_and(|p| p.cmd == cmd) {
+                    set_component_selectors(app, selectors);
+                }
+            }
+        }
+    }
+}
+
+fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
+    if !selectors.is_empty() {
+        if let Some(panel) = app.panel_mut() {
+            panel.sel.extend(selectors.into_iter().map(|(key, value)| (key.to_owned(), value)));
+            app.reset_draft();
+        }
+    }
+}
+
+fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str) {
+    let Some((cmd, selectors)) = component_panel(id) else { return };
+    let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
+    if !same && app.panel_pending() {
+        app.pending_reading = None;
+        app.pending_cmd = Some(cmd);
+        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned())));
+    } else {
+        app.open_command(cmd);
+        if !same {
+            set_component_selectors(app, selectors);
+        }
+    }
+}
+
 /// Progetto: the side drawing on a canvas that fills the work area (grid edge to
 /// edge, running on under the panels), with Studio's standard readings, the
 /// draggable nodes and the selected tube. The view is fitted into `fit_area` only
@@ -410,7 +588,10 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     // on this frame (the labels are placed again as the value changes).
     let released = ui.input(|i| !i.pointer.primary_down());
     if released && app.drag.is_some() {
-        finish_drag(app);
+        if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
+            drag_to(app, ui.ctx(), pos, scale);
+        }
+        finish_drag(app, ui.ctx());
     }
 
     // Tubes on screen, for selection and to keep readings off them.
@@ -514,32 +695,68 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         }
     }
 
+    let locked = app.doc().drawing.scene["constraints"]["frame_locked"] == true;
     for h in &handles {
         if h.at != h.origin {
             painter.line_segment([h.origin, h.at], Stroke::new(1.0, d.handle.gamma_multiply(0.7)));
         }
-        let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(18.0)));
-        let resp = ui.interact(hit, Id::NULL.with(("node", h.id.as_str())), Sense::drag());
-        let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == h.id);
-        let r = if resp.hovered() || dragging { h.radius + 1.5 } else { h.radius };
-        painter.circle(h.at, r, d.handle, Stroke::new(1.5, d.bg));
-        let names = driver_names(lang, &h.drivers);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} · {names}", lang.t("node_move"))));
-        let resp = resp.on_hover_text(format!("{names}\n{}", lang.t("node_hint")));
-        if resp.hovered() || resp.dragged() {
-            ui.ctx().set_cursor_icon(if resp.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
+        let node = &h.node;
+        let component = node.component.as_deref();
+        let movable = !locked && !node.drivers.is_empty();
+        let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
+        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at));
+        let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
+        let sense = match (component.is_some(), movable) {
+            (true, true) => Sense::click_and_drag(),
+            (true, false) => Sense::click(),
+            (false, true) => Sense::drag(),
+            (false, false) => Sense::hover(),
+        };
+        let response = available.then(|| ui.interact(hit, Id::NULL.with(("node", node.id.as_str())), sense));
+        let hovered = response.as_ref().is_some_and(egui::Response::hovered);
+        let r = if hovered || dragging { h.radius + 1.5 } else { h.radius };
+        if component.is_some() {
+            painter.circle(h.at, r + 1.0, d.bg, Stroke::NONE);
+            painter.circle(h.at, r, if dragging { d.handle } else { d.bg }, Stroke::new(1.5, d.handle));
+        } else {
+            painter.circle(h.at, r, d.handle, Stroke::new(1.5, d.bg));
         }
-        if resp.drag_started() {
+        let Some(resp) = response else { continue };
+        let (name, hint, role) = if let Some(id) = component {
+            let name = component_name(lang, id);
+            let key = node.id.rsplit('/').next().unwrap_or("");
+            let title = component_tooltip(app, &name, id, key);
+            let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") };
+            if resp.clicked() {
+                open_component(app, ui.ctx(), id);
+            }
+            (title, hint, egui::Role::Button)
+        } else {
+            let names = driver_names(lang, &node.drivers);
+            let hint = if movable { lang.t("node_hint") } else { lang.t("drawing.sideLocked") };
+            (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
+        };
+        resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
+        let resp = resp.on_hover_text(format!("{name}\n{hint}"));
+        if hovered || dragging {
+            ui.ctx().set_cursor_icon(if dragging {
+                CursorIcon::Grabbing
+            } else if movable {
+                CursorIcon::Grab
+            } else {
+                CursorIcon::PointingHand
+            });
+        }
+        if movable && resp.drag_started() {
             if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
-                let xy = app.doc().drawing.nodes.iter().find(|n| n.id == h.id).map_or([0.0; 2], |n| n.xy);
-                start_drag(app, DragTarget::Node(h.id.clone()), o, 0.0, xy);
+                start_drag(app, DragTarget::Node(node.id.clone()), o, 0.0, node.xy);
             }
         }
     }
 
     // Follow the pointer: every step solves from the state at the start of the drag.
     if let (Some(pos), false) = (ui.input(|i| i.pointer.latest_pos()), released) {
-        drag_to(app, pos, scale);
+        drag_to(app, ui.ctx(), pos, scale);
     }
 }
 
@@ -560,7 +777,7 @@ fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, val
 /// Move the drag to pointer `pos`: a reading scrubs by 0.5 mm per drawing
 /// millimetre of travel (Studio's dimension scrub) or 0.1° per 2 points; a node
 /// follows the pointer in drawing units.
-fn drag_to(app: &mut BikeCraftApp, pos: egui::Pos2, scale: f32) {
+fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: f32) {
     let Some(drag) = app.drag.as_ref() else { return };
     let delta = pos - drag.start;
     let next = match &drag.target {
@@ -579,6 +796,7 @@ fn drag_to(app: &mut BikeCraftApp, pos: egui::Pos2, scale: f32) {
     if drag.last == Some(next) || (drag.last.is_none() && delta.length() < 1.0) {
         return;
     }
+    let component = matches!(&drag.target, DragTarget::Node(id) if id.starts_with("component/"));
     let result = match &drag.target {
         DragTarget::Reading(id) => app.engine.set_reading(&drag.base, &drag.scene, id, next[0]),
         DragTarget::Node(id) => app.engine.move_node(&drag.base, &drag.scene, id, next),
@@ -589,18 +807,48 @@ fn drag_to(app: &mut BikeCraftApp, pos: egui::Pos2, scale: f32) {
         // A value the solver cannot reach keeps the last valid drawing; the user
         // hears about it once, when the drag ends.
         Ok(doc) => {
+            if component {
+                ctx.data_mut(|d| d.remove::<String>(Id::NULL.with("component-drag-error")));
+            }
             app.doc_mut().document = doc;
             app.redraw();
         }
-        Err(_) => drag.limited = true,
+        Err(error) => {
+            drag.limited = true;
+            if component {
+                ctx.data_mut(|d| d.insert_temp(Id::NULL.with("component-drag-error"), error));
+            }
+        }
     }
 }
 
 /// End the drag: one undo step for the whole gesture, if anything changed.
-fn finish_drag(app: &mut BikeCraftApp) {
+fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
     let Some(drag) = app.drag.take() else { return };
     let lang = app.lang();
-    if drag.limited {
+    if let DragTarget::Node(id) = &drag.target {
+        if let Some((part, _)) = id.strip_prefix("component/").and_then(|path| path.rsplit_once('/')) {
+            if let Some(error) = ctx.data_mut(|d| d.remove_temp::<String>(Id::NULL.with("component-drag-error"))) {
+                let key = match error.as_str() {
+                    "Node is fixed in this projection by its attachment" => "vista_fixedProjection",
+                    "Motion is perpendicular to the active driving dimension" => "vista_perpendicular",
+                    "Rear axle must remain behind the bottom bracket" => "vista_rearBehind",
+                    msg if msg.starts_with("Locked geometry fields cannot change: ") => "vista_lockedDimensions",
+                    _ => "",
+                };
+                let message = if key.is_empty() { error } else { lang.t(key).to_owned() };
+                let text = format!("{} · {message}", component_name(lang, part));
+                if let Some((cmd, _)) = component_panel(part) {
+                    if let Some(panel) = app.panel_mut().filter(|p| p.cmd == cmd) {
+                        panel.error = Some(text.clone());
+                    }
+                }
+                app.toast(text, true);
+            }
+        } else if drag.limited {
+            app.toast(lang.t("dim_limited"), false);
+        }
+    } else if drag.limited {
         app.toast(lang.t("dim_limited"), false);
     }
     let doc = app.doc().document.clone();
@@ -613,8 +861,10 @@ fn finish_drag(app: &mut BikeCraftApp) {
             format!("{} {}", crate::dims::code(id), app.value_text(id, v))
         }
         DragTarget::Node(id) => {
-            let drivers = app.doc().drawing.nodes.iter().find(|n| n.id == *id).map(|n| n.drivers.clone()).unwrap_or_default();
-            driver_names(lang, &drivers)
+            let drawing = &app.doc().drawing;
+            drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
+                node.component.as_deref().map_or_else(|| driver_names(lang, &node.drivers), |id| component_name(lang, id))
+            })
         }
     };
     let kind = if matches!(drag.target, DragTarget::Node(_)) { "node" } else { "dimension" };
