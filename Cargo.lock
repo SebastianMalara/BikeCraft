@@ -33,10 +33,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "bikecraft-cad"
+version = "1.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bikecraft-core"
 version = "1.6.0"
 dependencies = [
  "base64",
+ "bikecraft-cad",
  "pdf-writer 0.14.0",
  "serde",
  "serde_json",

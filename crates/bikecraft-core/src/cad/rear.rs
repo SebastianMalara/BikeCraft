@@ -1,0 +1,384 @@
+use super::{
+    alternating, array, number, present, read, rejected, straight, Body, CoreError, CoreResult,
+    Curve, PathSegment, SectionKind, Shape, Station, SweepSegment, Value,
+};
+use crate::{
+    geometry::{cross, scale, sub, unit},
+    interfaces::vector,
+    stay_deformation::{face_direction, press_section, Deformation},
+    stay_section::{frame, path_frame, SectionStation, StaySection},
+    steering::rotation,
+};
+use bikecraft_cad::{section_loft, Bounds, Section};
+use serde_json::json;
+use std::f64::consts::PI;
+
+pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
+    let dropouts = &rear["dropouts"];
+    let stays = &rear["stays"];
+    let roles = ["chain_drive", "chain_left", "seat_drive", "seat_left"];
+    if !fixed_plates(dropouts)
+        || stays.as_object().is_none_or(|o| o.len() != 4)
+        || roles.iter().any(|role| stays.get(role).is_none())
+    {
+        return Err(rejected("CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses."));
+    }
+    let mut bodies = Vec::new();
+    for role in roles {
+        bodies.push(stay_body(&format!("rear_{role}"), &stays[role])?);
+    }
+    if let Some(bridges) = rear["bridges"].as_object() {
+        let mut bridges: Vec<_> = bridges.iter().collect();
+        bridges.sort_by_key(|(role, _)| *role);
+        for (role, bridge) in bridges {
+            bodies.push(bridge_body(&format!("rear_{role}"), bridge)?);
+        }
+    }
+    bodies.extend(plates(dropouts, false)?);
+    Ok(bodies)
+}
+
+pub(super) fn fixed_plates(dropouts: &Value) -> bool {
+    dropouts["mode"] == "fixed"
+        && dropouts["slider_min_mm"] == dropouts["slider_max_mm"]
+        && dropouts["hub_seat_diameter_mm"].is_null()
+}
+
+pub(super) fn plates(dropouts: &Value, beam: bool) -> CoreResult<[Body; 2]> {
+    let carrier = vector(&dropouts["carrier_origin_mm"])?;
+    let axis = |key| dropouts.get(key).filter(|_| !beam).map(vector).transpose();
+    let x_axis = axis("plate_x_axis")?.unwrap_or([1., 0., 0.]);
+    let z_axis = axis("plate_z_axis")?.unwrap_or([0., 0., 1.]);
+    let length = number(dropouts, "plate_length_mm")?;
+    let height = number(dropouts, "plate_height_mm")?;
+    let thickness = number(dropouts, "plate_thickness_mm")?;
+    let hole_diameter = number(dropouts, "axle_diameter_mm")?;
+    let plate = |side, sign| {
+        let y = number(dropouts, &format!("{side}_reference_y_mm"))?;
+        Ok(Body::new(
+            format!("rear_dropout_{side}"),
+            Shape::DropoutPlate {
+                origin: [carrier[0], y, carrier[2]],
+                x_axis,
+                y_axis: scale(z_axis, sign),
+                length,
+                height,
+                thickness,
+                hole_diameter,
+            },
+        ))
+    };
+    Ok([plate("left", -1.)?, plate("drive", 1.)?])
+}
+
+fn section(width_mm: f64, height_mm: f64, wall_mm: f64) -> Section {
+    Section {
+        kind: if width_mm == height_mm {
+            SectionKind::Round
+        } else {
+            SectionKind::Oval
+        },
+        width_mm,
+        height_mm,
+        wall_mm,
+        corner_radius_mm: None,
+        inner: None,
+        outer: None,
+        analytic_profile: None,
+        evidence: Default::default(),
+    }
+}
+
+fn stay_body(name: &str, stay: &Value) -> CoreResult<Body> {
+    let profile = &stay["section_profile"];
+    if present(profile) {
+        if present(&stay["dropout_flange"]) {
+            return Err(rejected(
+                "CAD planning requires explicit rear stays without dropout flanges.",
+            ));
+        }
+        let loft = &profile["loft"];
+        let segments: Vec<PathSegment> = read(&loft["path"]["segments"], "stay loft path")?;
+        let sections: Vec<Station> = read(&loft["sections"], "stay loft planes")?;
+        let knots = stations(loft)?;
+        return section_loft(
+            name,
+            &sections,
+            knots.iter().copied(),
+            &segments,
+            number(loft, "volume_mm3")?,
+            profiled_bounds(stay, &knots, &sections)?,
+        )
+        .map_err(|error| rejected(format!("{name}: {error}")));
+    }
+
+    let diameter = number(stay, "diameter_mm")?;
+    let wall = number(stay, "wall_mm")?;
+    if stay["normal_diameter_mm"].as_f64().unwrap_or(diameter) != diameter
+        || present(&stay["dropout_flange"])
+        || present(&stay["brake_hole"])
+    {
+        return Err(rejected("CAD planning requires explicit rear stays with round sections and without flanges or brake holes."));
+    }
+    let segments: Vec<PathSegment> = read(&stay["segments"], "rear stay path")?;
+    if let [path] = segments.as_slice() {
+        if matches!(path.curve, Curve::Line) {
+            return Ok(straight(name, path.start_mm, path.end_mm, diameter, wall));
+        }
+    }
+    if segments.len() < 3 || !alternating(&segments) {
+        return Err(rejected(
+            "CAD planning requires rear stays with alternating tangent lines and arcs.",
+        ));
+    }
+    let first = array(stay, "sections")?
+        .first()
+        .ok_or_else(|| CoreError::geometry("Missing rear stay section"))?;
+    let (mut u, mut v) = (vector(&first["axis_u"])?, vector(&first["axis_v"])?);
+    let mut sweep = Vec::new();
+    for path in segments {
+        let tangent = match path.curve {
+            Curve::Line => unit(sub(path.end_mm, path.start_mm))?,
+            Curve::Arc {
+                normal,
+                center_mm,
+                radius_mm,
+                angle_rad,
+            } => {
+                if radius_mm <= 0. || !(0. < angle_rad && angle_rad < PI) {
+                    return Err(rejected(
+                        "Rear arc requires a positive radius and an angle in (0, pi).",
+                    ));
+                }
+                unit(cross(normal, sub(path.start_mm, center_mm)))?
+            }
+        };
+        let station = Station {
+            s_mm: path.s0_mm,
+            stock_s_mm: None,
+            origin_mm: path.start_mm,
+            tangent,
+            axis_u: u,
+            axis_v: v,
+            section: section(diameter, diameter, wall),
+        };
+        if let Curve::Arc {
+            normal, angle_rad, ..
+        } = path.curve
+        {
+            let rotate = rotation([0.; 3], normal, angle_rad.to_degrees());
+            (u, v) = (rotate(u), rotate(v));
+        }
+        sweep.push(SweepSegment { path, station });
+    }
+    let volume_mm3 = PI * wall * (diameter - wall) * number(stay, "length_mm")?;
+    Ok(Body::new(
+        name,
+        Shape::CustomFillet {
+            major: None,
+            segments: sweep,
+            volume_mm3,
+        },
+    ))
+}
+
+fn stations(loft: &Value) -> CoreResult<Vec<f64>> {
+    array(loft, "stations")?
+        .iter()
+        .map(|s| number(s, "s_mm"))
+        .collect()
+}
+
+fn profiled_bounds(stay: &Value, knots: &[f64], sections: &[Station]) -> CoreResult<Bounds> {
+    let profile = &stay["section_profile"];
+    let geometry = StaySection {
+        stations: array(profile, "stations")?
+            .iter()
+            .map(|s| {
+                Ok(SectionStation {
+                    from_tip_mm: number(s, "from_tip_mm")?,
+                    side_mm: number(s, "side_mm")?,
+                    plan_mm: number(s, "plan_mm")?,
+                })
+            })
+            .collect::<CoreResult<_>>()?,
+        clock_deg: number(profile, "clock_deg")?,
+        source: None,
+        assumed: Vec::new(),
+    };
+    let length = number(stay, "length_mm")?;
+    let tip_cut = number(profile, "tip_cut_mm")?;
+    let wall = number(profile, "wall_mm")?;
+    let segments = array(stay, "segments")?;
+    let mut pressed = Vec::new();
+    for item in profile["deformations"].as_array().into_iter().flatten() {
+        let fields = [
+            "from_tip_mm",
+            "length_mm",
+            "depth_mm",
+            "shape",
+            "radius_mm",
+            "transition_mm",
+            "face_deg",
+        ];
+        let input = Value::Object(
+            fields
+                .iter()
+                .map(|&field| (field.into(), item[field].clone()))
+                .collect(),
+        );
+        pressed.push((
+            number(item, "s_start_mm")?,
+            number(item, "s_end_mm")?,
+            read::<Deformation>(&input, "stay deformation")?,
+        ));
+    }
+    let mut positions = knots.to_vec();
+    positions.extend(
+        sections
+            .iter()
+            .map(|s| s.s_mm)
+            .filter(|s| pressed.iter().any(|(start, end, _)| start < s && s < end)),
+    );
+    for segment in segments {
+        if segment["kind"] == "arc" {
+            let count = (number(segment, "angle_rad")?.to_degrees() / 0.5)
+                .ceil()
+                .max(2.) as u32;
+            let start = number(segment, "s0_mm")?;
+            let span = number(segment, "s1_mm")? - start;
+            positions.extend((0..=count).map(|i| start + span * f64::from(i) / f64::from(count)));
+        }
+    }
+    let (mut lower, mut upper) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for s in positions {
+        let (origin, tangent) = path_frame(segments, s)?;
+        let (u, v) = frame(tangent, geometry.clock_deg)?;
+        let from_tip = length - s + tip_cut;
+        let (side, plan) = geometry.dims(from_tip);
+        if let Some((_, _, deformation)) = pressed
+            .iter()
+            .find(|(start, end, _)| *start < s && s < *end)
+        {
+            let local = face_direction(
+                tangent,
+                u,
+                v,
+                number(profile, "inboard")?,
+                deformation.face_deg,
+            )?;
+            let depth = deformation.depth_at(from_tip);
+            let outline = press_section(
+                side / 2.,
+                plan / 2.,
+                wall,
+                local,
+                depth,
+                deformation.radius(),
+            );
+            for [x, y] in outline.outer {
+                for k in 0..3 {
+                    let p = origin[k] + x * u[k] + y * v[k];
+                    lower[k] = lower[k].min(p);
+                    upper[k] = upper[k].max(p);
+                }
+            }
+        } else {
+            for k in 0..3 {
+                let extent = (side / 2. * u[k]).hypot(plan / 2. * v[k]);
+                lower[k] = lower[k].min(origin[k] - extent);
+                upper[k] = upper[k].max(origin[k] + extent);
+            }
+        }
+    }
+    Ok([lower, upper])
+}
+
+fn bridge_body(name: &str, bridge: &Value) -> CoreResult<Body> {
+    if present(&bridge["brake_hole"]) {
+        return Err(rejected(
+            "CAD planning requires bridges without brake holes or nut recesses.",
+        ));
+    }
+    let a = number(bridge, "diameter_mm")?;
+    let b = bridge["normal_diameter_mm"].as_f64().unwrap_or(a);
+    let wall = number(bridge, "wall_mm")?;
+    let segments: Vec<PathSegment> = read(&bridge["segments"], "bridge path")?;
+    let mut planes = Vec::<Station>::new();
+    // The reference bridge profile keeps the last segment's endpoints.
+    let last = segments
+        .last()
+        .ok_or_else(|| CoreError::geometry("Missing bridge path"))?;
+    for sample in array(bridge, "sections")? {
+        let s = number(sample, "s_mm")?;
+        if [last.s0_mm, last.s1_mm]
+            .iter()
+            .any(|end| (end - s).abs() < 1e-9)
+        {
+            let mut plane = sample.clone();
+            plane["section"] = json!(section(a, b, wall));
+            planes.push(read(&plane, "bridge section")?);
+        }
+    }
+    let volume =
+        PI * (a * b / 4. - (a / 2. - wall) * (b / 2. - wall)) * number(bridge, "length_mm")?;
+    section_loft(
+        name,
+        &planes,
+        [],
+        &segments,
+        volume,
+        bridge_bounds(bridge, &segments, a / 2., b / 2.)?,
+    )
+    .map_err(|error| rejected(format!("{name}: {error}")))
+}
+
+fn bridge_bounds(bridge: &Value, segments: &[PathSegment], a: f64, b: f64) -> CoreResult<Bounds> {
+    let (mut lower, mut upper) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for segment in segments {
+        let start = segment.start_mm;
+        let end = segment.end_mm;
+        match segment.curve {
+            Curve::Line => {
+                let tangent = unit(sub(end, start))?;
+                let plane = &bridge["sections"][0];
+                for k in 0..3 {
+                    let extent = if bridge.get("normal_diameter_mm").is_some() {
+                        (a * vector(&plane["axis_u"])?[k]).hypot(b * vector(&plane["axis_v"])?[k])
+                    } else {
+                        a * (1. - tangent[k] * tangent[k]).max(0.).sqrt()
+                    };
+                    lower[k] = lower[k].min(start[k].min(end[k]) - extent);
+                    upper[k] = upper[k].max(start[k].max(end[k]) + extent);
+                }
+            }
+            Curve::Arc {
+                center_mm,
+                normal,
+                radius_mm,
+                angle_rad,
+            } => {
+                let radial = unit(sub(start, center_mm))?;
+                let tangent = cross(normal, radial);
+                for k in 0..3 {
+                    let phase = tangent[k].atan2(radial[k]);
+                    let extrema = (-2..4)
+                        .map(|i| phase + f64::from(i) * PI)
+                        .filter(|&t| 0. < t && t < angle_rad);
+                    let (lo, hi) = [0., angle_rad]
+                        .into_iter()
+                        .chain(extrema)
+                        .map(|t| radial[k] * t.cos() + tangent[k] * t.sin())
+                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
+                            (lo.min(p), hi.max(p))
+                        });
+                    lower[k] =
+                        lower[k].min(center_mm[k] + radius_mm * lo - (a * lo).hypot(b * normal[k]));
+                    upper[k] =
+                        upper[k].max(center_mm[k] + radius_mm * hi + (a * hi).hypot(b * normal[k]));
+                }
+            }
+        }
+    }
+    Ok([lower, upper])
+}
