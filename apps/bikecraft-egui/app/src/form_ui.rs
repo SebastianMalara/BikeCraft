@@ -24,7 +24,20 @@ const ROW_STEP: f32 = 34.0;
 const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 
 /// The height the open panel asks for (the §3.7 layout caps it and the body scrolls).
-pub fn content_height(app: &BikeCraftApp) -> f32 {
+/// The open panel's content height, and whether its form opens as a window
+/// (then it takes no side-panel room: Fit view and the dimension labels use the
+/// whole work area).
+pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
+    if let Some(form) = app.form() {
+        if form.window {
+            return (0.0, true);
+        }
+        return (panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT, false);
+    }
+    (content_height(app), false)
+}
+
+fn content_height(app: &BikeCraftApp) -> f32 {
     match app.panel() {
         Some(p) if p.cmd == "primary" => {
             panels::HEADER_HEIGHT
@@ -39,10 +52,8 @@ pub fn content_height(app: &BikeCraftApp) -> f32 {
                 + panels::FOOTER_HEIGHT
         }
         Some(p) if p.cmd == "dimension" => panels::HEADER_HEIGHT + 10.0 + ROW_STEP + 56.0 + panels::FOOTER_HEIGHT,
-        Some(_) => match app.form() {
-            Some(form) => panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT,
-            None => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
-        },
+        // A command without a panel yet (its phase note).
+        Some(_) => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
         None => 0.0,
     }
 }

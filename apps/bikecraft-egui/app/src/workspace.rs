@@ -85,8 +85,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
 
     // Panels (§3.7).
     let prefs = app.prefs();
-    let params_content = crate::form_ui::content_height(app);
-    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open: app.panel().is_some(), params_content });
+    // A form that opens as a window (studies, wizard, lab, catalog) takes no side
+    // panel: the layout, Fit view and the dimension labels ignore it.
+    let (params_content, windowed) = crate::form_ui::panel_content(app);
+    let params_open = app.panel().is_some() && !windowed;
+    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open, params_content });
     app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);
 
@@ -119,6 +122,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     }
     if let Some(p) = layout.params {
         crate::form_ui::params_panel(app, ui, p, layout.params_mode, layout.params_edge, panel_area);
+    } else if windowed {
+        // The window centres itself in the screen; the rect is not used.
+        crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode, layout.params_edge, panel_area);
     }
 
     crate::bottom::bottom_bar(app, ui, bar, open_h);

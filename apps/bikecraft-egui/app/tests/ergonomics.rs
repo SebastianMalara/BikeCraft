@@ -369,3 +369,33 @@ fn screenshots() {
         img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     }
 }
+
+/// A form that opens as a window (studies, wizard, lab, catalog) takes no side
+/// panel: the layout keeps the free drawing area of no panel at all, so Fit view
+/// and the dimension labels use the whole work area.
+#[test]
+fn a_window_takes_no_side_panel_room() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    open_project(&mut h, 0, false);
+    let free = |h: &Harness<'static, State>| h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().free;
+    let bare = free(&h);
+    // A side panel narrows the free area: the check below means something.
+    h.state_mut().as_mut().unwrap().open_command("rear");
+    settle(&mut h);
+    assert!(free(&h).width() < bare.width() - 100.0, "a side panel narrows the free area");
+    let mut windows = 0;
+    for cmd in bikecraft_egui::forms::commands() {
+        let app = h.state_mut().as_mut().unwrap();
+        app.open_command(cmd);
+        if !app.form().is_some_and(|f| f.window) {
+            continue;
+        }
+        windows += 1;
+        settle(&mut h);
+        let app = h.state().as_ref().unwrap();
+        assert_eq!(app.panel().map(|p| p.cmd), Some(cmd));
+        assert!(app.probe.layout.as_ref().unwrap().params.is_none(), "{cmd}: no side panel under the window");
+        assert_eq!(free(&h), bare, "{cmd}: the window leaves the free area as with no panel");
+    }
+    assert!(windows > 0, "some registered form opens as a window");
+}
