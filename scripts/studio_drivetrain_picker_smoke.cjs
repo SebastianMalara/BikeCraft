@@ -183,11 +183,17 @@ async function main() {
   }
   const browser = await chromium.launch({channel: "chrome"});
   try {
-    for (const viewport of [{width:1650, height:962}, {width:844, height:390}]) {
-      const deviceScaleFactor = viewport.width < 1000 ? 3 : 1;
-      const page = await browser.newPage({viewport, locale:"it-IT", deviceScaleFactor});
-      await smoke(page, viewport.width + "x" + viewport.height);
-    }
+    const desktop = await browser.newPage({viewport:{width:1366, height:768}, locale:"it-IT", deviceScaleFactor:2});
+    await smoke(desktop, "1366x768");
+    const phone = await browser.newPage({viewport:{width:390, height:844}, locale:"it-IT", deviceScaleFactor:3, isMobile:true, hasTouch:true});
+    await phone.goto(url);
+    const rotation = phone.locator("#studio-rotate-device");
+    await rotation.waitFor({state:"visible"});
+    await fs.mkdir(output, {recursive:true});
+    await phone.screenshot({path:path.join(output, "390x844-rotate.png")});
+    await phone.setViewportSize({width:844, height:390});
+    await rotation.waitFor({state:"hidden"});
+    await smoke(phone, "844x390");
   } finally {
     await browser.close();
   }

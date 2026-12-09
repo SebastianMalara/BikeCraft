@@ -65,6 +65,7 @@ async function fullSets(page, doc, columns) {
   const layout = await page.locator('.drive-bars').evaluate(bars => {
     const groups = [...bars.querySelectorAll('.drive-bar')];
     return {sideBySide: Math.abs(groups[0].getBoundingClientRect().top - groups[1].getBoundingClientRect().top) < 1,
+      width: bars.clientWidth,
       sets: groups.map(group => {
         const list = group.querySelector('.drive-installed');
         const bounds = list.getBoundingClientRect();
@@ -146,18 +147,30 @@ async function catalogWitness(page) {
   const back = dialog.locator('button[data-l10n="wizard.back"]');
   const apply = dialog.locator('button[data-l10n="special.catalog.apply"]');
   const shot = name => page.screenshot({path:path.join(artifacts, `catalog-${name}.png`), animations:'disabled'});
+  const advance = async () => {
+    await dialog.locator('button[data-l10n="wizard.next"]:enabled').waitFor();
+    await next.press('Enter');
+  };
 
-  await next.press('Enter');
-  await next.press('Enter');
-  await next.press('Enter');
+  await advance();
+  await field('frontTeeth').fill('40 / 24');
+  await advance();
+  await field('rearTeeth').fill('11 / 13 / 15 / 17 / 19 / 21 / 24 / 28 / 32 / 36');
+  await advance();
+  await dialog.locator('[data-drive-wizard="rear_derailleur"]:enabled').waitFor();
+  assert.equal(await field('rear_derailleur').locator('option[value="shimano-rd-r9250"]').count(), 0);
+  await dialog.locator('.drive-compat-toggle input').press('Space');
   await field('rear_derailleur').selectOption('shimano-rd-r9250');
   assert.ok(await dialog.locator('a').count() > 0);
-  await next.press('Enter');
+  await advance();
   await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
-  assert.ok(await apply.isDisabled());
+  assert.ok(await apply.isEnabled());
+  assert.ok(await dialog.locator('[data-fit-status="error"]').count());
   await shot('incompatible-derailleur');
-  await page.keyboard.press('Escape');
+  const incompatible = await changed(page, () => apply.press('Enter'));
+  assert.equal(incompatible.drivetrain.catalog.rear_derailleur_id, 'shimano-rd-r9250');
   await dialog.waitFor({state:'hidden'});
+  await changed(page, () => page.locator('#undo-edit').press('Enter'));
   await page.locator('#open-preferences').press('Enter');
   await page.locator('#preferences-ui-language').selectOption('it');
   await page.locator('#preferences-save').press('Enter');
@@ -168,16 +181,16 @@ async function catalogWitness(page) {
 
   await page.locator('#attach-drivetrain').press('Enter');
   await field('type').selectOption('internal');
-  await next.press('Enter');
-  await next.press('Enter');
+  await advance();
+  await advance();
   await field('product').selectOption('pinion-p1.18');
   await field('internalGear').selectOption('1');
   await field('rearTeeth').fill('20');
-  await next.press('Enter');
+  await advance();
   await field('gearbox_mount').selectOption('none');
-  await next.press('Enter');
+  await advance();
   await dialog.locator('[data-l10n="driveWizard.incompatible"]').waitFor();
-  assert.ok(await apply.isDisabled());
+  assert.ok(await apply.isEnabled());
   await shot('incompatible-gearbox');
   await back.press('Enter');
   await field('gearbox_mount').selectOption('pinion_classic');
