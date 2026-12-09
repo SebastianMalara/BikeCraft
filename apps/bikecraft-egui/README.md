@@ -1,4 +1,4 @@
-# BikeCraft egui app (U2 Progetto core)
+# BikeCraft egui app (U2 Progetto core, U3 tabs)
 
 The new BikeCraft interface in egui, one UI for the native app and Online
 (WebAssembly), in the visual style of SolidCraft. Plan:
@@ -198,7 +198,7 @@ U2c (Telaio and Tubi panels, `forms.rs`):
   (default) or on the frame's own axes; it goes back to the ground when a project
   opens, as in Studio. The project tree follows it.
 
-## U3 (in progress, `docs/u3-split-plan.md`)
+## U3 (`docs/u3-split-plan.md`)
 
 Merged so far on this branch: package 0 (the per-tab panel registry), v1.6.0,
 P2 Componenti (front end, seating, wheels, brakes, accessories, catalog and parts
@@ -294,6 +294,7 @@ U2c: 14.28 MB raw, 4.85 MB gzip, 3.49 MB brotli (+0.15 MB raw for the panels).
 After merging v1.6.0 (U3 step 0.1): 15.64 MB raw, 4.97 MB gzip, 3.57 MB brotli
 (+1.36 MB raw, +0.08 MB brotli: the 1.6 core and catalogue, 117 more Studio messages).
 U3 with P2–P6 and Beam merged: 16.46 MB raw, 5.29 MB gzip, 3.78 MB brotli
+U3 complete (P1–P6, Beam, follow-ups): 16.67 MB raw, 5.36 MB gzip, 3.82 MB brotli
 (+0.82 MB raw, +0.21 MB brotli over the 1.6 merge).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
@@ -316,8 +317,16 @@ runs, brotli served by a local static server. U1 grows by the six message tables
 - Preferences: a re-docked, widened panel survives save/load, is kept per
   workspace and size class, and comes back after a resize to another class.
 - One parameter panel at a time, and the Apply/Discard question on pending changes.
-- Every Telaio and Tubi panel at every window size, at 100 and 150 %: the same
-  rules hold with the panel open (it scrolls when it does not fit).
+- Every registered panel (all U3 tabs) at every window size, at 100 and 150 %: the
+  same rules hold with the panel open (it scrolls when it does not fit); a window
+  form takes no side-panel room; results tables fit the side panel's width.
+- Timed walk-throughs (U3 gate) at 1440 × 900 and 1024 × 768, 100 and 150 %:
+  change stack and reach (4 actions), swap a tube section (6), set up the
+  drivetrain (8); the rules hold after every action, so no panel is moved by hand.
+  Headless, each task takes 15–120 ms. Exporting a sheet waits for U4.
+- Screenshots (`BIKECRAFT_SHOTS`): the plan's six sizes (1280 × 800, 1440 × 900,
+  1650 × 962, 1920 × 1080, 1024 × 768, 1366 × 1024) and 1440 × 900 at 125 and
+  150 %, light and dark.
 - `drawing.rs`: all 16 readings on the sample at 1366 × 768, the eye toggles,
   scrubbing (one step, undo, the solver limit), clicking a reading, dragging a node,
   selecting a tube. `project.rs`: open, edit, undo/redo, save and reopen, refused
