@@ -14,18 +14,22 @@ from bikecraft.server import catalog_validate, catalog_search
 from bikecraft.solidcraft import decode_result
 
 
+def legacy_frame(catalog):
+    return next(row for row in catalog['components'] if row['id'] == 'nordest-albarda3-m')
+
+
 @pytest.mark.parametrize('mutation', [
     lambda c: c['sources'].append(deepcopy(c['sources'][0])),
-    lambda c: c['components'][0].update(id=c['tubes'][0]['code']),
+    lambda c: legacy_frame(c).update(id=c['tubes'][0]['code']),
     lambda c: c['tubes'][0].update(source_id='missing'),
-    lambda c: c['components'][0].update(source_ids=['missing']),
-    lambda c: c['components'][0]['conflicts'][0]['values'][0].update(source_id='seido-mgv410'),
-    lambda c: c['components'][0].update(geometry_status='exact_asset'),
-    lambda c: c['components'][0]['dimensions_mm'].update(reach=float('nan')),
+    lambda c: legacy_frame(c).update(source_ids=['missing']),
+    lambda c: legacy_frame(c)['conflicts'][0]['values'][0].update(source_id='seido-mgv410'),
+    lambda c: legacy_frame(c).update(geometry_status='exact_asset'),
+    lambda c: legacy_frame(c)['dimensions_mm'].update(reach=float('nan')),
     lambda c: c['units'].update(length='in'),
     lambda c: c.update(schema_version=True),
     lambda c: c.update(schema_version=1.0),
-    lambda c: c['components'][0].update(unknown='typo'),
+    lambda c: legacy_frame(c).update(unknown='typo'),
 ])
 def test_bad_catalog_rejected(mutation):
     data=load_catalog()
