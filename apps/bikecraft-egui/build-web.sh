@@ -12,6 +12,10 @@ rm -rf "$out" && mkdir -p "$out"
 wasm-bindgen --target web --no-typescript --out-dir "$out" \
   --out-name bikecraft "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release-wasm/bikecraft.wasm"
 cp web/index.html "$out/"
+# The wasm embeds Italian and English; the other Studio tables are fetched next to the
+# page when the user picks a language (i18n/studio.<code>.json, see app/src/i18n.rs).
+mkdir -p "$out/i18n"
+for l in de es fr pt; do cp "app/assets/i18n/studio.$l.json" "$out/i18n/"; done
 wasm="$out/bikecraft_bg.wasm"
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
   # The features rustc enables by default for wasm32-unknown-unknown.
@@ -21,7 +25,7 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
     -o "$out/opt.wasm" "$wasm"
   mv "$out/opt.wasm" "$wasm"
 fi
-for f in "$wasm" "$out/bikecraft.js"; do
+for f in "$wasm" "$out/bikecraft.js" "$out"/i18n/*.json; do
   gzip -9 -k -f "$f"
   if command -v brotli >/dev/null; then brotli -f -q 11 -k "$f"; fi
 done

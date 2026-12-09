@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::commands::{self, Run, When, WORKSPACES};
 use crate::engine::{Dimension, Drawing, Engine};
-use crate::i18n::Lang;
+use crate::i18n::{self, Lang};
 use crate::io::{self, Action, Msg, Purpose};
 use crate::raster;
 use crate::settings::{self, Settings, ThemeMode};
@@ -234,6 +234,8 @@ pub struct BikeCraftApp {
     rx: Receiver<Msg>,
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
+    /// The fetched-table revision already drawn.
+    applied_i18n: u64,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
     pub frames: u64,
     #[cfg(target_os = "macos")]
@@ -362,12 +364,15 @@ impl BikeCraftApp {
             rx,
             applied_style: None,
             applied_lang: lang,
+            applied_i18n: i18n::revision(),
             frames: 0,
             settings,
             #[cfg(target_os = "macos")]
             menu,
         };
         app.starters = app.localised_starters();
+        // The web build fetches languages it does not embed; native has them all.
+        i18n::ensure_loaded(lang, ctx);
         if env("screen").as_deref() == Some("work") || env("workspace").is_some() || env("panel").is_some() {
             app.open_sample();
         }
@@ -408,19 +413,38 @@ impl BikeCraftApp {
                 d.views = [None; 2];
             }
         }
+        // A fetched web table that failed: say so and keep the interface in English.
+        while let Some((lang, _)) = i18n::take_failure() {
+            if lang == self.settings.lang {
+                self.settings.lang = Lang::En;
+                self.toast(self.lang().f("language_load_failed", &[("language", lang.native_name())]), true);
+            }
+        }
+        let revision = i18n::revision();
         if self.applied_lang != self.settings.lang {
             self.applied_lang = self.settings.lang;
-            self.starters = self.localised_starters();
-            #[cfg(target_os = "macos")]
-            if let Some(m) = &self.menu {
-                m.localise(self.settings.lang);
-            }
-            // The drawing's labels follow the language: redraw every open project.
-            for i in 0..self.docs.len() {
-                self.redraw_doc(i);
-            }
-            self.reset_draft();
+            self.applied_i18n = revision;
+            i18n::ensure_loaded(self.settings.lang, ctx);
+            self.relabel();
+        } else if self.applied_i18n != revision {
+            // A fetched table arrived: draw again with its text.
+            self.applied_i18n = revision;
+            self.relabel();
         }
+    }
+
+    /// Rewrites the texts computed once: starter names, menus, drawing labels.
+    fn relabel(&mut self) {
+        self.starters = self.localised_starters();
+        #[cfg(target_os = "macos")]
+        if let Some(m) = &self.menu {
+            m.localise(self.settings.lang);
+        }
+        // The drawing's labels follow the language: redraw every open project.
+        for i in 0..self.docs.len() {
+            self.redraw_doc(i);
+        }
+        self.reset_draft();
     }
 
     /// Starter projects (id, name, description) in the interface language: Studio's

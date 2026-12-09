@@ -1,6 +1,6 @@
 //! Interface text in Studio's six languages (it, en, de, es, fr, pt).
 //!
-//! Two tables, both plain JSON embedded in the binary:
+//! Two tables, both plain JSON:
 //! - `assets/i18n/shell.json`: the egui shell's own keys (`key -> {it, en, de, es, fr, pt}`),
 //!   including the command, tab and group labels of the command table (`cmd.*`, `tab.*`,
 //!   `group.*`);
@@ -8,11 +8,19 @@
 //!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`. U1 uses a few of
 //!   them (starter names); the rest are loaded for the phases that bring their panels.
 //!
+//! The native app embeds all six Studio tables. The web build embeds only Italian and
+//! English to keep the download small: [`ensure_loaded`] fetches the other four from
+//! `i18n/studio.<code>.json` next to the page when the user picks that language. Until
+//! the table arrives, and when the download fails, lookups fall back to English;
+//! [`take_failure`] hands a failed load to the app, which shows a toast and switches the
+//! interface to English.
+//!
 //! Each table is parsed on first use of its language. Lookup order: the shell table, then
 //! Studio's table, both in the active language, then English, then Italian.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -28,20 +36,43 @@ pub enum Lang {
 }
 
 const SHELL: &str = include_str!("../assets/i18n/shell.json");
-const STUDIO: [&str; 6] = [
-    include_str!("../assets/i18n/studio.it.json"),
-    include_str!("../assets/i18n/studio.en.json"),
-    include_str!("../assets/i18n/studio.de.json"),
-    include_str!("../assets/i18n/studio.es.json"),
-    include_str!("../assets/i18n/studio.fr.json"),
-    include_str!("../assets/i18n/studio.pt.json"),
+
+/// Studio's table per language. Native embeds all six; the web build embeds only
+/// Italian and English and fetches the rest on demand (see [`ensure_loaded`]).
+#[cfg(not(target_family = "wasm"))]
+const STUDIO: [Option<&str>; 6] = [
+    Some(include_str!("../assets/i18n/studio.it.json")),
+    Some(include_str!("../assets/i18n/studio.en.json")),
+    Some(include_str!("../assets/i18n/studio.de.json")),
+    Some(include_str!("../assets/i18n/studio.es.json")),
+    Some(include_str!("../assets/i18n/studio.fr.json")),
+    Some(include_str!("../assets/i18n/studio.pt.json")),
 ];
+#[cfg(target_family = "wasm")]
+const STUDIO: [Option<&str>; 6] =
+    [Some(include_str!("../assets/i18n/studio.it.json")), Some(include_str!("../assets/i18n/studio.en.json")), None, None, None, None];
 
 type Table = HashMap<&'static str, &'static str>;
+
+/// Parsed Studio tables: embedded tables are parsed on first use, fetched web tables
+/// land here when their download finishes.
+static STUDIO_TABLES: [OnceLock<Table>; 6] = [const { OnceLock::new() }; 6];
+
+/// Bumped whenever a fetched table arrives or fails, so the app can redraw and relabel
+/// with the new text.
+static REVISION: AtomicU64 = AtomicU64::new(0);
+
+/// Web loads that failed; the app drains one per frame to toast and to fall back.
+static FAILURES: Mutex<Vec<(Lang, String)>> = Mutex::new(Vec::new());
 
 /// Leak parsed strings once: tables live for the whole run and `t` hands out `&'static str`.
 fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
+}
+
+fn parse_studio(raw: &str) -> Result<Table, String> {
+    let raw: HashMap<String, String> = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    Ok(raw.into_iter().map(|(k, v)| (leak(k), leak(v))).collect())
 }
 
 fn shell(lang: Lang) -> &'static Table {
@@ -61,12 +92,14 @@ fn shell(lang: Lang) -> &'static Table {
     })[lang.index()]
 }
 
-fn studio(lang: Lang) -> &'static Table {
-    static TABLES: [OnceLock<Table>; 6] = [const { OnceLock::new() }; 6];
-    TABLES[lang.index()].get_or_init(|| {
-        let raw: HashMap<String, String> = serde_json::from_str(STUDIO[lang.index()]).expect("studio messages");
-        raw.into_iter().map(|(k, v)| (leak(k), leak(v))).collect()
-    })
+/// The language's Studio table, if this build has it (embedded or already fetched).
+fn studio(lang: Lang) -> Option<&'static Table> {
+    let cell = &STUDIO_TABLES[lang.index()];
+    if let Some(table) = cell.get() {
+        return Some(table);
+    }
+    let raw = STUDIO[lang.index()]?;
+    Some(cell.get_or_init(|| parse_studio(raw).expect("studio messages")))
 }
 
 impl Lang {
@@ -90,23 +123,108 @@ impl Lang {
         ["Italiano", "English", "Deutsch", "Español", "Français", "Português"][self.index()]
     }
 
-    fn lookup(self, key: &str) -> Option<&'static str> {
-        shell(self).get(key).or_else(|| studio(self).get(key)).copied()
+    fn lookup_with(self, key: &str, studio_of: impl Fn(Lang) -> Option<&'static Table>) -> Option<&'static str> {
+        shell(self).get(key).or_else(|| studio_of(self).and_then(|t| t.get(key))).copied()
     }
 
     /// The text for `key`, falling back to English, then Italian, then "?".
     pub fn t(self, key: &str) -> &'static str {
-        self.lookup(key).or_else(|| Lang::En.lookup(key)).or_else(|| Lang::It.lookup(key)).unwrap_or("?")
+        self.t_with(key, studio)
+    }
+
+    fn t_with(self, key: &str, studio_of: impl Fn(Lang) -> Option<&'static Table> + Copy) -> &'static str {
+        self.lookup_with(key, studio_of)
+            .or_else(|| Lang::En.lookup_with(key, studio_of))
+            .or_else(|| Lang::It.lookup_with(key, studio_of))
+            .unwrap_or("?")
     }
 
     /// Whether `key` exists in this language's own tables (no fallback).
     pub fn has(self, key: &str) -> bool {
-        self.lookup(key).is_some()
+        self.has_with(key, studio)
+    }
+
+    fn has_with(self, key: &str, studio_of: impl Fn(Lang) -> Option<&'static Table>) -> bool {
+        self.lookup_with(key, studio_of).is_some()
     }
 
     /// `t(key)` with `{name}` placeholders filled from `values`.
     pub fn f(self, key: &str, values: &[(&str, &str)]) -> String {
         fill(self.t(key), values)
+    }
+}
+
+/// Fetches the Studio table of a language this build does not embed. Native has all six
+/// and does nothing. On the web the download runs in the background; when it finishes,
+/// [`revision`] changes and the context is asked to repaint.
+pub fn ensure_loaded(lang: Lang, ctx: &egui::Context) {
+    #[cfg(target_family = "wasm")]
+    load_web(lang, ctx);
+    #[cfg(not(target_family = "wasm"))]
+    let _ = (lang, ctx);
+}
+
+/// Changes whenever a fetched language table has arrived or failed.
+pub fn revision() -> u64 {
+    REVISION.load(Ordering::Relaxed)
+}
+
+/// A language whose web table could not be loaded, with the reason; one per call.
+pub fn take_failure() -> Option<(Lang, String)> {
+    FAILURES.lock().ok().and_then(|mut failures| failures.pop())
+}
+
+#[cfg(target_family = "wasm")]
+fn load_web(lang: Lang, ctx: &egui::Context) {
+    static IN_FLIGHT: [std::sync::atomic::AtomicBool; 6] = [const { std::sync::atomic::AtomicBool::new(false) }; 6];
+    if studio(lang).is_some() || IN_FLIGHT[lang.index()].swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let ctx = ctx.clone();
+    mark(&format!("bikecraft-i18n-{}-start", lang.code()));
+    wasm_bindgen_futures::spawn_local(async move {
+        let loaded = fetch_studio(lang).await.and_then(|raw| parse_studio(&raw));
+        match loaded {
+            Ok(table) => {
+                let _ = STUDIO_TABLES[lang.index()].set(table);
+            }
+            Err(reason) => {
+                if let Ok(mut failures) = FAILURES.lock() {
+                    failures.push((lang, reason));
+                }
+            }
+        }
+        IN_FLIGHT[lang.index()].store(false, Ordering::SeqCst);
+        REVISION.fetch_add(1, Ordering::SeqCst);
+        mark(&format!("bikecraft-i18n-{}-ready", lang.code()));
+        ctx.request_repaint();
+    });
+}
+
+/// Downloads `i18n/studio.<code>.json`, relative to the page, as the web build script
+/// copies it there.
+#[cfg(target_family = "wasm")]
+async fn fetch_studio(lang: Lang) -> Result<String, String> {
+    use wasm_bindgen::JsCast as _;
+
+    let url = format!("i18n/studio.{}.json", lang.code());
+    let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
+    let response = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str(&url)).await.map_err(|_| format!("{url}: network error"))?;
+    let response: web_sys::Response = response.dyn_into().map_err(|_| format!("{url}: not a response"))?;
+    if !response.ok() {
+        return Err(format!("{url}: HTTP {}", response.status()));
+    }
+    let text = wasm_bindgen_futures::JsFuture::from(response.text().map_err(|_| format!("{url}: unreadable"))?)
+        .await
+        .map_err(|_| format!("{url}: unreadable"))?;
+    text.as_string().ok_or_else(|| format!("{url}: not text"))
+}
+
+/// A performance mark for the browser measurements (`performance.getEntriesByName`).
+#[cfg(target_family = "wasm")]
+fn mark(name: &str) {
+    if let Some(performance) = web_sys::window().and_then(|w| w.performance()) {
+        let _ = performance.mark(name);
     }
 }
 
@@ -171,10 +289,10 @@ mod tests {
 
     #[test]
     fn studio_tables_are_complete_in_every_language() {
-        let it = studio(Lang::It);
+        let it = studio(Lang::It).expect("Italian embedded");
         assert!(it.len() > 4000, "{} Studio messages", it.len());
         for l in Lang::ALL {
-            let table = studio(l);
+            let table = studio(l).expect("all languages embedded natively");
             assert_eq!(table.len(), it.len(), "{} has {} messages", l.code(), table.len());
             for (key, pattern) in it {
                 let other = table.get(key).unwrap_or_else(|| panic!("{} misses {key}", l.code()));
@@ -191,5 +309,19 @@ mod tests {
         assert_eq!(fill("{a} · {b} {", &[("a", "1"), ("b", "2")]), "1 · 2 {");
         assert_eq!(Lang::En.f("close_title", &[("name", "Gravel")]), "Save the changes to “Gravel”?");
         assert_eq!(Lang::from_code("PT"), Some(Lang::Pt));
+    }
+
+    #[test]
+    fn missing_web_table_falls_back_to_english() {
+        // The web build embeds only Italian and English. A German table that has not
+        // arrived yet, or whose download failed, must leave the interface readable.
+        let embedded = |l: Lang| if matches!(l, Lang::It | Lang::En) { studio(l) } else { None };
+        assert!(!Lang::De.has_with("preset.road", embedded));
+        assert_eq!(Lang::De.t_with("preset.road", embedded), "Road");
+        assert_eq!(Lang::De.t_with("preset.road", embedded), Lang::En.t("preset.road"));
+        // Shell text is embedded for every language and keeps its language.
+        assert_eq!(Lang::De.t_with("home", embedded), "Start");
+        // Once the table is there, the language wins over the English fallback.
+        assert_eq!(Lang::De.t_with("preset.road", studio), "Rennrad");
     }
 }
