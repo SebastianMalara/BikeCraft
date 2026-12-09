@@ -561,6 +561,31 @@
       "state": "planned",
       "github_number": 22,
       "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/22"
+    },
+    {
+      "id": "BC-023",
+      "priority": "P3",
+      "area": "ui",
+      "title": "UI themes beyond light and dark",
+      "depends_on": [
+        "BC-018"
+      ],
+      "features": [
+        "More built-in themes, including high contrast and colour-vision variants",
+        "Custom accent colours and user theme files (import and export)",
+        "Per-user viewport and drawing background choices"
+      ],
+      "sources": [
+        "docs/planning/ui-solidcraft-style.md (Q89)"
+      ],
+      "acceptance": [
+        "The 1.0 egui UI ships light and dark following the system plus an accent colour (Q89); this item starts after that",
+        "Every theme keeps drawings, dimensions and exported sheets legible (sheets stay black on white)",
+        "Theme files use one documented format; contrast checked for text and dimension colours"
+      ],
+      "state": "planned",
+      "github_number": null,
+      "github_url": null
     }
   ]
 }

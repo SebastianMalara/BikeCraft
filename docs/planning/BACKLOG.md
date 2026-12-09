@@ -37,6 +37,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-020 — Telai speciali, cargo, tandem ed elettriche](https://github.com/SebastianMalara/BikeCraft/issues/20) | P3 | BC-012, BC-014 | Pianificata |
 | [BC-021 — Personalizzazione, distribuzione e archivio condiviso](https://github.com/SebastianMalara/BikeCraft/issues/21) | P3 | BC-018 | Pianificata |
 | [BC-022 — Analisi avanzate, regole e postprocessor CNC](https://github.com/SebastianMalara/BikeCraft/issues/22) | P3 | BC-003, BC-013, BC-015 | Pianificata |
+| BC-023 — UI themes beyond light and dark (no GitHub issue yet) | P3 | BC-018 | Planned (after the egui UI ships light and dark, Q89) |
 
 ## Ergonomia e qualità visiva di Studio
 
@@ -254,6 +255,15 @@ Il passaggio al nuovo motore richiede parità, compatibilità dei JSON, prove CA
 - G-code con compensazione utensile e macchina
 
 [Issue e criteri di accettazione](https://github.com/SebastianMalara/BikeCraft/issues/22)
+
+### BC-023 — UI themes beyond light and dark (P3)
+
+Recorded 9 December 2026 from decision Q89 ([UI plan](ui-solidcraft-style.md)): the new egui UI starts with light and dark following the system plus an accent colour; richer themes come later.
+
+- More built-in themes, including high contrast and colour-vision variants
+- Custom accent colours and user theme files (import and export)
+- Per-user viewport and drawing background choices
+- Drawings and exported sheets stay legible in every theme
 
 ## Copertura e fonti
 
