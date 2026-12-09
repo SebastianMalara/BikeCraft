@@ -61,6 +61,14 @@ pub enum Kind {
         columns: Vec<String>,
         rows: Vec<Vec<String>>,
     },
+    /// A read-only line chart (`value` unused; the label is its title): the axis
+    /// titles, then named series of (x, y) points in model units. Hovering a point
+    /// shows its values (cable travel, ratios by gear).
+    Plot {
+        x: String,
+        y: String,
+        series: Vec<(String, Vec<[f64; 2]>)>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -373,7 +381,7 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     // the sources stay open, as in Studio.
     if p.frame_lock && c.locked() {
         for f in &mut form.fields {
-            if f.behaviour == Behaviour::Draft && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. }) {
+            if f.behaviour == Behaviour::Draft && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. }) {
                 f.enabled = false;
             }
         }

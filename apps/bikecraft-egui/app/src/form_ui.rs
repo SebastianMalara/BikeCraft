@@ -485,6 +485,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 });
             }
             Kind::Table { columns, rows } => form_table(ui, columns, rows),
+            Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
             Kind::Button => {
                 ui.add_space(4.0);
                 if widgets::button(ui, &f.label, widgets::Kind::Secondary, f.enabled).clicked() {
@@ -551,6 +552,101 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
     ui.add_space(6.0);
 }
 
+const PLOT_HEIGHT: f32 = 150.0;
+
+/// A short number for chart labels: two decimals at most, no trailing zeros.
+fn short(v: f64) -> String {
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" {
+        "0".to_owned()
+    } else {
+        s.to_owned()
+    }
+}
+
+/// A read-only line chart in the panel's width: a framed plot, one line per
+/// series in its own colour, the ranges at the axis ends with the axis titles,
+/// the series names below, and the nearest point's values on hover.
+fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
+    let t = theme::tokens(ui.ctx());
+    let colours = [t.accent, t.warning, t.success, t.error, t.text_dim];
+    let finite = |p: &&[f64; 2]| p[0].is_finite() && p[1].is_finite();
+    let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for p in series.iter().flat_map(|(_, points)| points.iter()).filter(finite) {
+        (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
+    }
+    let small = theme::font(size::FONT_SMALL);
+    if !title.is_empty() {
+        ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
+    }
+    if !x0.is_finite() {
+        ui.label(egui::RichText::new("—").size(size::FONT_SMALL).color(t.text_dim));
+        return;
+    }
+    if x1 - x0 < 1e-9 {
+        x1 = x0 + 1.0;
+    }
+    if y1 - y0 < 1e-9 {
+        (y0, y1) = (y0 - 0.5, y1 + 0.5);
+    }
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), PLOT_HEIGHT), Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("{title}: {y} / {x}")));
+    let plot = Rect::from_min_max(rect.min + vec2(2.0, 2.0), rect.max - vec2(2.0, 18.0));
+    let painter = ui.painter_at(rect);
+    painter.rect_stroke(plot, CornerRadius::same(size::RADIUS_SM), Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let at = |p: &[f64; 2]| {
+        pos2(
+            plot.left() + ((p[0] - x0) / (x1 - x0)) as f32 * plot.width(),
+            plot.bottom() - ((p[1] - y0) / (y1 - y0)) as f32 * plot.height(),
+        )
+    };
+    let mut nearest: Option<(f32, usize, [f64; 2])> = None;
+    let hover = resp.hover_pos();
+    for (i, (_, points)) in series.iter().enumerate() {
+        let colour = colours[i % colours.len()];
+        let line: Vec<_> = points.iter().filter(finite).map(at).collect();
+        match line.len() {
+            0 => {}
+            1 => {
+                painter.circle_filled(line[0], 2.5, colour);
+            }
+            _ => {
+                painter.add(egui::Shape::line(line, Stroke::new(1.5, colour)));
+            }
+        }
+        if let Some(h) = hover {
+            for p in points.iter().filter(finite) {
+                let d = at(p).distance(h);
+                if d < 14.0 && nearest.is_none_or(|(best, ..)| d < best) {
+                    nearest = Some((d, i, *p));
+                }
+            }
+        }
+    }
+    painter.text(pos2(plot.left(), plot.bottom() + 3.0), Align2::LEFT_TOP, short(x0), small.clone(), t.text_dim);
+    painter.text(pos2(plot.center().x, plot.bottom() + 3.0), Align2::CENTER_TOP, x, small.clone(), t.text_dim);
+    painter.text(pos2(plot.right(), plot.bottom() + 3.0), Align2::RIGHT_TOP, short(x1), small.clone(), t.text_dim);
+    painter.text(plot.left_top() + vec2(4.0, 3.0), Align2::LEFT_TOP, format!("{} {y}", short(y1)), small.clone(), t.text_dim);
+    painter.text(plot.left_bottom() + vec2(4.0, -3.0), Align2::LEFT_BOTTOM, short(y0), small, t.text_dim);
+    if let Some((_, i, p)) = nearest {
+        painter.circle_stroke(at(&p), 4.0, Stroke::new(1.5, colours[i % colours.len()]));
+        let name = &series[i].0;
+        let lead = if name.is_empty() { String::new() } else { format!("{name} · ") };
+        resp.on_hover_text(format!("{lead}{x} {} · {y} {}", short(p[0]), short(p[1])));
+    }
+    if series.iter().any(|(name, _)| !name.is_empty()) {
+        ui.horizontal_wrapped(|ui| {
+            for (i, (name, _)) in series.iter().enumerate() {
+                let (swatch, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                ui.painter().rect_filled(swatch.shrink(2.0), CornerRadius::same(2), colours[i % colours.len()]);
+                ui.label(egui::RichText::new(name).size(size::FONT_SMALL).color(t.text));
+            }
+        });
+    }
+    ui.add_space(6.0);
+}
+
 /// The height a form panel's body asks for (the panel scrolls past what fits).
 fn form_height(form: &crate::forms::Form) -> f32 {
     let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
@@ -563,6 +659,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             Kind::Info => 22.0,
             Kind::Button => size::CONTROL_HEIGHT + 8.0,
             Kind::Table { ref rows, .. } => 22.0 * (rows.len() + 1) as f32 + 10.0,
+            Kind::Plot { .. } => PLOT_HEIGHT + 2.0 * 22.0 + 6.0,
             _ => ROW_STEP,
         };
         if f.hint.is_some() {
@@ -750,4 +847,41 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
         }
     }
     clicked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::kittest::Queryable;
+
+    /// A harness that installs the app's fonts on its first frame, then draws the plot.
+    fn plot(title: &str, series: Vec<(String, Vec<[f64; 2]>)>) -> egui_kittest::Harness<'static> {
+        let (title, mut ready) = (title.to_owned(), false);
+        let mut h = egui_kittest::Harness::new_ui(move |ui| {
+            if !ready {
+                theme::install_fonts(ui.ctx(), Some(crate::engine::FONT));
+                ready = true;
+                return;
+            }
+            form_plot(ui, &title, "x", "y", &series);
+        });
+        h.run();
+        h
+    }
+
+    #[test]
+    fn plots_draw_series_and_survive_empty_or_flat_data() {
+        let series =
+            vec![("Rear".to_owned(), vec![[1.0, 2.0], [2.0, 3.5], [3.0, f64::NAN], [4.0, 5.0]]), ("Front".to_owned(), vec![[1.0, 1.0]])];
+        let h = plot("Cable travel", series);
+        assert!(h.query_by_label("Cable travel: y / x").is_some());
+        assert!(h.query_by_label("Rear").is_some() && h.query_by_label("Front").is_some(), "legend");
+        let h = plot("Flat", vec![(String::new(), vec![[0.0, 1.0], [0.0, 1.0]])]);
+        assert!(h.query_by_label("Flat: y / x").is_some());
+        let h = plot("Empty", Vec::new());
+        assert!(h.query_by_label("—").is_some());
+        assert_eq!(short(-0.001), "0");
+        assert_eq!(short(11.8), "11.8");
+        assert_eq!(short(162.0), "162");
+    }
 }

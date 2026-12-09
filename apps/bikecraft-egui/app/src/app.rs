@@ -321,6 +321,8 @@ pub struct BikeCraftApp {
     pub class: SizeClass,
     pub tx: Sender<Msg>,
     rx: Receiver<Msg>,
+    /// The file a panel asked for ([`Self::pick_panel_file`]), while its action runs.
+    panel_file: Option<(String, Vec<u8>)>,
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
@@ -452,6 +454,7 @@ impl BikeCraftApp {
             class: SizeClass::of(ctx.content_rect().width()),
             tx,
             rx,
+            panel_file: None,
             applied_style: None,
             applied_lang: lang,
             frames: 0,
@@ -971,6 +974,20 @@ impl BikeCraftApp {
     }
 
     /// A button of a form panel.
+    /// Ask for a JSON file for the open panel: the native dialog, or the browser's
+    /// file chooser. When the user picks one, the panel's action `key` runs again
+    /// and [`Self::take_panel_file`] returns the file; when they cancel, nothing
+    /// happens. A panel action uses one key for both steps:
+    /// `let Some((name, bytes)) = app.take_panel_file() else { app.pick_panel_file(KEY); return Ok(None) };`
+    pub fn pick_panel_file(&self, key: &'static str) {
+        self.send(Action::PickPanelFile(key));
+    }
+
+    /// The file a panel asked for, while its action runs (`None` otherwise).
+    pub fn take_panel_file(&mut self) -> Option<(String, Vec<u8>)> {
+        self.panel_file.take()
+    }
+
     pub fn form_action(&mut self, key: &str) {
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
         match crate::forms::action(self, cmd, key) {
@@ -1118,6 +1135,7 @@ impl BikeCraftApp {
                 | Action::ZoomIn
                 | Action::ZoomOut
                 | Action::Workspace(_)
+                | Action::PickPanelFile(_)
         );
         if needs_doc && !self.has_doc() {
             return;
@@ -1184,6 +1202,7 @@ impl BikeCraftApp {
             Action::ZoomIn => self.zoom_step(ZOOM_STEP),
             Action::ZoomOut => self.zoom_step(1.0 / ZOOM_STEP),
             Action::About => self.about_open = true,
+            Action::PickPanelFile(key) => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Panel(key), None),
             Action::Quit => {
                 if self.docs.iter().any(Doc::dirty) && !self.quit_confirmed {
                     self.prompt = Some(Prompt::Quit);
@@ -1249,6 +1268,14 @@ impl BikeCraftApp {
                         self.toast(msg, true);
                     }
                 },
+                // The file a panel asked for: its action runs again and takes it.
+                Msg::Opened { purpose: Purpose::Panel(key), label, bytes, .. } => {
+                    if self.panel().is_some() {
+                        self.panel_file = Some((label, bytes));
+                        self.form_action(key);
+                        self.panel_file = None;
+                    }
+                }
                 Msg::Saved { doc, label, path, revision } => {
                     let Some(i) = self.doc_index(doc) else { continue };
                     let shown = path.as_ref().map_or(label, |p| p.display().to_string());

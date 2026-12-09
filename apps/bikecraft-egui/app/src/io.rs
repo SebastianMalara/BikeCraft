@@ -37,6 +37,9 @@ pub enum Action {
     ZoomOut,
     About,
     Quit,
+    /// Pick a JSON file for the open panel; when one is chosen the panel's action
+    /// `key` runs again with the file ([`crate::app::BikeCraftApp::pick_panel_file`]).
+    PickPanelFile(&'static str),
 }
 
 /// What a picked file is for.
@@ -45,6 +48,8 @@ pub enum Purpose {
     Project,
     Bikegeocalc,
     Bcad,
+    /// A JSON file for the open panel's action `key` (a study to load).
+    Panel(&'static str),
 }
 
 pub enum Msg {
@@ -92,6 +97,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Project => ("BikeCraft JSON", &["json"]),
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
         Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
+        Purpose::Panel(_) => ("JSON", &["json"]),
     }
 }
 
@@ -248,6 +254,22 @@ pub mod web {
 #[cfg(not(target_family = "wasm"))]
 pub fn write_now(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+/// Export a file that is not the project (a study, a plan, a report): the native
+/// save dialog, or in the browser a download named `name`. Cancelling is not an
+/// error. Panels call it from their actions.
+#[cfg(not(target_family = "wasm"))]
+pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
+    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
+        write_now(&path, bytes)?;
+    }
+    Ok(())
+}
+
+#[cfg(target_family = "wasm")]
+pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
+    web::download(bytes, name)
 }
 
 /// A file name from a project name: letters, digits, dashes.
