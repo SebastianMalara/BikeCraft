@@ -48,8 +48,8 @@ const chips = (page, key) => bar(page, key).locator('.drive-chip');
 const chip = (page, key, teeth) => bar(page, key).locator(`.drive-chip[data-teeth="${teeth}"]`);
 
 // Scroll the fixed ruler (as a person would) only when `teeth` is out of view, then return its viewport centre.
-async function cell(page, key, teeth) {
-  await bar(page, key).evaluate((node) => node.querySelector('.drive-track').scrollIntoView({block: 'center'}));
+async function cell(page, key, teeth, scrollIntoView = true) {
+  if (scrollIntoView) await bar(page, key).evaluate((node) => node.querySelector('.drive-track').scrollIntoView({block: 'center'}));
   return page.evaluate(([name, count, cellWidth, pad, min]) => {
     const track = document.querySelector(`[data-drive-bar="${name}"] .drive-track`);
     const centre = pad + (count - min) * cellWidth + cellWidth / 2;
@@ -87,8 +87,8 @@ async function fullSets(page, doc, columns) {
   if (columns !== undefined) assert.equal(layout.sideBySide, columns === 2, JSON.stringify(layout));
 }
 
-async function centre(locator) {
-  await locator.evaluate((node) => node.closest('[data-drive-bar]').querySelector('.drive-track').scrollIntoView({block: 'center'}));
+async function centre(locator, scrollIntoView = true) {
+  if (scrollIntoView) await locator.evaluate((node) => node.closest('[data-drive-bar]').querySelector('.drive-track').scrollIntoView({block: 'center'}));
   const box = await locator.boundingBox();
   return {x: box.x + box.width / 2, y: box.y + box.height / 2};
 }
@@ -125,12 +125,12 @@ async function dragNew(page, drag, source, key, teeth) {
   let target = await cell(page, key, teeth);
   let start = await centre(source);
   if (!await source.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), start)) {
-    // Focusing Undo or Redo can scroll a short viewport back to the component strip.
-    // Scroll down again so the sheet header clears the drag handle and ruler together.
-    await page.locator('#drawing').evaluate(el => el.scrollIntoView({block: 'start'}));
+    // At high zoom, centering the ruler can put the drag handle under the sheet tools.
+    // Place the handle at the start of the scrollable content before reading both points.
+    await source.evaluate(el => el.scrollIntoView({block: 'start', inline: 'nearest'}));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    target = await cell(page, key, teeth);
-    start = await centre(source);
+    target = await cell(page, key, teeth, false);
+    start = await centre(source, false);
   }
   assert.ok(await source.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), start));
   return drag(page, start, target);
@@ -256,14 +256,15 @@ async function witness(page, mode) {
   const next = dialog.locator('button[data-l10n="wizard.next"]');
   const apply = dialog.locator('button[data-l10n="special.catalog.apply"]:enabled');
   const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
-  const advance = async name => { await next.press('Enter'); await shot(name); };
+  const pressNext = () => next.and(page.locator(':enabled')).press('Enter');
+  const advance = async name => { await pressNext(); await shot(name); };
   const cancel = async () => { await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'}); };
   for (const [type, nextCount] of [['internal', 2], ['powershift', 2], ['schlumpf', 1]]) {
     await page.locator('#attach-drivetrain').press('Enter');
     await field('type').selectOption(type);
-    for (let step = 0; step < nextCount; step++) await next.press('Enter');
+    for (let step = 0; step < nextCount; step++) await pressNext();
     if (await field('product').isDisabled()) {
-      await next.press('Enter');
+      await pressNext();
       await dialog.locator('[role=status]').filter({hasText:'Scegli un prodotto'}).waitFor();
     }
     await shot(type);
@@ -283,8 +284,8 @@ async function witness(page, mode) {
   await advance('rear');
   await dialog.locator('button[data-l10n="wizard.back"]').press('Enter');
   assert.equal(await field('frontTeeth').inputValue(), '40 / 24');
-  await next.press('Enter');
-  await next.press('Enter');
+  await pressNext();
+  await pressNext();
   await advance('review');
   await apply.waitFor();
   let doc = await changed(page, () => apply.press('Enter'));
@@ -306,8 +307,8 @@ async function witness(page, mode) {
     await advance(type + '-front');
     assert.equal(await field('frontTeeth').inputValue(), '41');
     await advance(type + '-rear');
-    await next.press('Enter');
-    if (type === 'belt') await next.press('Enter');
+    await pressNext();
+    if (type === 'belt') await pressNext();
     await apply.waitFor();
     doc = await changed(page, () => apply.press('Enter'));
     assert.equal(doc.drivetrain.sizing.mode, type);
