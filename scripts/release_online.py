@@ -248,7 +248,12 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
 
     for asset in expected["compiled_assets"]:
         path = asset["path"]
-        status, headers, body = fetch(base + path)
+        # A newly deployed version can be visible before its fingerprinted assets.
+        for attempt in range(attempts):
+            status, headers, body = fetch(base + path)
+            if status != 404 or attempt + 1 == attempts:
+                break
+            time.sleep(5)
         if status != 200 or headers.get("content-type") != "application/wasm":
             raise ReleaseError(f"{path}: status {status}, content-type {headers.get('content-type')}")
         if hashlib.sha256(body).hexdigest() != asset["sha256"]:

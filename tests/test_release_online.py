@@ -151,6 +151,47 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
+@pytest.mark.parametrize('asset_available', [True, False])
+def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, asset_available):
+    manifest = make_bundle(release, monkeypatch)
+    path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
+    wasm = b'\x00asm'
+    cache = 'public, max-age=31536000, immutable'
+    manifest['compiled_assets'] = [{'path': path, 'sha256': hashlib.sha256(wasm).hexdigest()}]
+    manifest['headers'] = {'values': {}, 'runtime_cache': cache}
+    (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
+    browser_calls, requests, delays = [], [], []
+
+    def fetch(url, **kwargs):
+        suffix = url.removeprefix('https://release.example/')
+        if suffix == path:
+            requests.append(suffix)
+            if asset_available and len(requests) == 2:
+                return 200, {'content-type': 'application/wasm', 'cache-control': cache}, wasm
+            return 404, {'content-type': 'text/html'}, b'<html>Missing</html>'
+        if suffix == 'version.json':
+            return 200, {}, (release.BUNDLE / suffix).read_bytes()
+        if suffix == '':
+            return 200, {}, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
+        if suffix == 'privacy.html?lang=de':
+            return 200, {}, b'<html>'
+        assert suffix in ('_headers', 'api/project')
+        return 404, {}, b''
+
+    monkeypatch.setattr(release, 'fetch', fetch)
+    monkeypatch.setattr(release.time, 'sleep', delays.append)
+    monkeypatch.setattr(release, 'run', lambda command, **kwargs: browser_calls.append(command))
+    if asset_available:
+        release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert len(browser_calls) == 1
+    else:
+        with pytest.raises(release.ReleaseError, match='bikecraft_sheet_pdf_bg.wasm: status 404'):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
+    assert requests == [path, path]
+    assert delays == [5]
+
+
 @pytest.mark.parametrize('mode', ['no-deploy', 'live-fails', 'dry-run-mutates'])
 def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
     make_bundle(release, monkeypatch)
