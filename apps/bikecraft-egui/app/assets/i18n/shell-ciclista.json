@@ -1,1 +1,242 @@
-{}
+{
+ "p4.angle": {
+  "en": "Angle",
+  "it": "Angolo",
+  "de": "Winkel",
+  "es": "Ángulo",
+  "fr": "Angle",
+  "pt": "Ângulo"
+ },
+ "p4.article": {
+  "en": "Article",
+  "it": "Articolo",
+  "de": "Artikel",
+  "es": "Artículo",
+  "fr": "Article",
+  "pt": "Artigo"
+ },
+ "p4.calculatePose": {
+  "en": "Calculate pose",
+  "it": "Calcola posa",
+  "de": "Position berechnen",
+  "es": "Calcular posición",
+  "fr": "Calculer la position",
+  "pt": "Calcular posição"
+ },
+ "p4.current": {
+  "en": "Current",
+  "it": "Attuale",
+  "de": "Aktuell",
+  "es": "Actual",
+  "fr": "Actuel",
+  "pt": "Atual"
+ },
+ "p4.delta": {
+  "en": "Change",
+  "it": "Differenza",
+  "de": "Differenz",
+  "es": "Diferencia",
+  "fr": "Écart",
+  "pt": "Diferença"
+ },
+ "p4.fail": {
+  "en": "Fail",
+  "it": "Non conforme",
+  "de": "Nicht bestanden",
+  "es": "No conforme",
+  "fr": "Non conforme",
+  "pt": "Não conforme"
+ },
+ "p4.fitJson": {
+  "en": "Scheme JSON",
+  "it": "JSON dello schema",
+  "de": "Schema-JSON",
+  "es": "JSON del esquema",
+  "fr": "JSON du schéma",
+  "pt": "JSON do esquema"
+ },
+ "p4.fitLoad": {
+  "en": "Load scheme",
+  "it": "Carica schema",
+  "de": "Schema laden",
+  "es": "Cargar esquema",
+  "fr": "Charger le schéma",
+  "pt": "Carregar esquema"
+ },
+ "p4.fitScheme": {
+  "en": "Measurement scheme",
+  "it": "Schema di misurazione",
+  "de": "Messschema",
+  "es": "Esquema de medición",
+  "fr": "Schéma de mesure",
+  "pt": "Esquema de medição"
+ },
+ "p4.gap": {
+  "en": "Reach gap",
+  "it": "Distanza mancante",
+  "de": "Fehlender Abstand",
+  "es": "Distancia faltante",
+  "fr": "Distance manquante",
+  "pt": "Distância em falta"
+ },
+ "p4.group": {
+  "en": "Group",
+  "it": "Gruppo",
+  "de": "Gruppe",
+  "es": "Grupo",
+  "fr": "Groupe",
+  "pt": "Grupo"
+ },
+ "p4.knownMass": {
+  "en": "Known mass",
+  "it": "Massa nota",
+  "de": "Bekannte Masse",
+  "es": "Masa conocida",
+  "fr": "Masse connue",
+  "pt": "Massa conhecida"
+ },
+ "p4.lower": {
+  "en": "Lower bound",
+  "it": "Limite inferiore",
+  "de": "Untergrenze",
+  "es": "Límite inferior",
+  "fr": "Borne inférieure",
+  "pt": "Limite inferior"
+ },
+ "p4.measure": {
+  "en": "Measurement",
+  "it": "Misura",
+  "de": "Messgröße",
+  "es": "Medición",
+  "fr": "Mesure",
+  "pt": "Medição"
+ },
+ "p4.members": {
+  "en": "Members",
+  "it": "Elementi",
+  "de": "Rahmenteile",
+  "es": "Elementos",
+  "fr": "Éléments",
+  "pt": "Elementos"
+ },
+ "p4.noFindings": {
+  "en": "No issues found",
+  "it": "Nessun problema rilevato",
+  "de": "Keine Probleme gefunden",
+  "es": "Sin problemas detectados",
+  "fr": "Aucun problème détecté",
+  "pt": "Sem problemas detetados"
+ },
+ "p4.off": {
+  "en": "Off",
+  "it": "Disattivo",
+  "de": "Aus",
+  "es": "Desactivado",
+  "fr": "Désactivé",
+  "pt": "Desativado"
+ },
+ "p4.on": {
+  "en": "On",
+  "it": "Attivo",
+  "de": "Ein",
+  "es": "Activado",
+  "fr": "Activé",
+  "pt": "Ativado"
+ },
+ "p4.pass": {
+  "en": "Pass",
+  "it": "Conforme",
+  "de": "Bestanden",
+  "es": "Conforme",
+  "fr": "Conforme",
+  "pt": "Conforme"
+ },
+ "p4.range": {
+  "en": "Range",
+  "it": "Intervallo",
+  "de": "Bereich",
+  "es": "Intervalo",
+  "fr": "Plage",
+  "pt": "Intervalo"
+ },
+ "p4.runInputs": {
+  "en": "Calculate with the current inputs first.",
+  "it": "Calcola prima con i dati attuali.",
+  "de": "Zuerst mit den aktuellen Eingaben berechnen.",
+  "es": "Primero, calcula con los datos actuales.",
+  "fr": "Calculez d’abord avec les valeurs actuelles.",
+  "pt": "Calcule primeiro com os dados atuais."
+ },
+ "p4.shoeDistance": {
+  "en": "Axle to reference (mm)",
+  "it": "Asse–riferimento (mm)",
+  "de": "Achse zum Bezugspunkt (mm)",
+  "es": "Eje a referencia (mm)",
+  "fr": "Axe à la référence (mm)",
+  "pt": "Eixo à referência (mm)"
+ },
+ "p4.shoeMounting": {
+  "en": "Shoe mounting",
+  "it": "Attacco della scarpa",
+  "de": "Schuhbefestigung",
+  "es": "Montaje de la zapatilla",
+  "fr": "Fixation de la chaussure",
+  "pt": "Fixação do sapato"
+ },
+ "p4.status": {
+  "en": "Status",
+  "it": "Esito",
+  "de": "Status",
+  "es": "Resultado",
+  "fr": "Résultat",
+  "pt": "Resultado"
+ },
+ "p4.target": {
+  "en": "Target",
+  "it": "Obiettivo",
+  "de": "Ziel",
+  "es": "Objetivo",
+  "fr": "Cible",
+  "pt": "Alvo"
+ },
+ "p4.totalMass": {
+  "en": "Total mass",
+  "it": "Massa totale",
+  "de": "Gesamtmasse",
+  "es": "Masa total",
+  "fr": "Masse totale",
+  "pt": "Massa total"
+ },
+ "p4.touching": {
+  "en": "Touching",
+  "it": "A contatto",
+  "de": "Kontakt",
+  "es": "En contacto",
+  "fr": "En contact",
+  "pt": "Em contacto"
+ },
+ "p4.unknown": {
+  "en": "Indeterminate",
+  "it": "Indeterminato",
+  "de": "Unbestimmt",
+  "es": "Indeterminado",
+  "fr": "Indéterminé",
+  "pt": "Indeterminado"
+ },
+ "p4.upper": {
+  "en": "Upper bound",
+  "it": "Limite superiore",
+  "de": "Obergrenze",
+  "es": "Límite superior",
+  "fr": "Borne supérieure",
+  "pt": "Limite superior"
+ },
+ "p4.worst": {
+  "en": "Worst position",
+  "it": "Posizione peggiore",
+  "de": "Ungünstigste Position",
+  "es": "Peor posición",
+  "fr": "Position la plus défavorable",
+  "pt": "Pior posição"
+ }
+}
