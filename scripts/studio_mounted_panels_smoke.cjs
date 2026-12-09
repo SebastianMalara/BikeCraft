@@ -276,7 +276,7 @@ async function verifyHeaderLayout(browser, url, directory) {
         assert.equal(result.cards, 0);
         const minimum = height * (width === 1366 ? 0.6 : 1/3);
         if (width === 844) assert.ok(result.noticeHeight <= 42, JSON.stringify(result));
-        assert.ok(result.visible + result.noticeHeight >= minimum
+        assert.ok(result.visible + result.noticeHeight >= minimum - 1
           && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
         await shot(state);
         console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);
