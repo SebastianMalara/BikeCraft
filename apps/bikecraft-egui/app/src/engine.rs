@@ -20,6 +20,9 @@ use usvg::tiny_skia_path::{PathSegment, Transform};
 /// (`tools/subset-dejavu.sh`, 244 KB instead of 757 KB) of the PDF exporter's copy;
 /// a test checks it still covers every character the app's texts use.
 pub const FONT: &[u8] = include_bytes!("../assets/fonts/DejaVuSans-subset.ttf");
+/// The core's own dimensions group; the first one is the BB drop.
+const LEGACY_GROUP: &str = "<g data-view-part=\"dimensions\">";
+const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
 /// Reference frame used by every prototype.
 pub const SAMPLE_DOCUMENT: &str = include_str!("../../../../examples/albarda-m.json");
@@ -64,6 +67,28 @@ pub struct Prim {
     pub fill: Option<Rgba>,
     pub even_odd: bool,
     pub stroke: Option<Stroke>,
+    /// Part of the core's own BB-drop dimension, which the standard readings
+    /// replace while they are shown (Studio's `data-standard-replaced`).
+    pub legacy: bool,
+}
+
+/// A draggable node of the drawing (`drawing_nodes`): position in drawing units
+/// and the dimensions that drive it.
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub id: String,
+    pub xy: [f32; 2],
+    pub drivers: Vec<String>,
+}
+
+/// An editable part with a side axis (`editable_parts`): the tube's end points in
+/// drawing units and its outside diameter in mm (0 when unknown).
+#[derive(Clone, Debug)]
+pub struct Part {
+    pub id: String,
+    pub points: Vec<[f32; 2]>,
+    pub diameter: f32,
+    pub length: Option<f64>,
 }
 
 /// A side dimension the user can scrub, placed in drawing units.
@@ -92,6 +117,13 @@ pub struct Drawing {
     /// The drag handles the core draws (head tube top, rear axle): centre and radius
     /// in drawing units. Overlays such as the dimension pill keep clear of them.
     pub handles: Vec<([f32; 2], f32)>,
+    /// Frame nodes the user can drag (component nodes belong to U3 panels).
+    pub nodes: Vec<Node>,
+    /// Frame tubes with a side axis, for selection and to keep readings off them.
+    pub parts: Vec<Part>,
+    /// The solved preview without its SVG: ground readings, controls,
+    /// constraints and points, as Studio's `lastResult`.
+    pub scene: Value,
     pub solve_micros: u128,
     pub convert_micros: u128,
 }
@@ -124,9 +156,11 @@ impl Engine {
         let solve_micros = elapsed_micros(t);
         let t = now();
         let svg = preview["svg"].as_str().ok_or("preview without svg")?;
-        let tree = usvg::Tree::from_str(svg, &self.options).map_err(|e| e.to_string())?;
+        // Studio hides the first dimensions group (the BB drop) under its readings.
+        let marked = svg.replacen(LEGACY_GROUP, &format!("<g id=\"{LEGACY_ID}\" {}", &LEGACY_GROUP[3..]), 1);
+        let tree = usvg::Tree::from_str(&marked, &self.options).map_err(|e| e.to_string())?;
         let mut prims = Vec::new();
-        collect(tree.root(), &mut prims);
+        collect(tree.root(), false, &mut prims);
         let view_box = view_box(svg).ok_or("svg without viewBox")?;
         // usvg maps the view box to (0, 0); move paths back to drawing units so
         // they share coordinates with the engine's structured data.
@@ -171,12 +205,15 @@ impl Engine {
             .filter_map(|k| Some((k, preview["metrics"][k].as_f64()?)))
             .collect(),
             name: preview["effective_geometry"]["name"].as_str().unwrap_or("").to_string(),
-            geometry: preview["document"]["geometry"].clone(),
+            geometry: geometry(&preview["document"]).clone(),
             warnings: preview["project_review"]["findings"]
                 .as_array()
                 .map(|f| f.iter().map(|x| x["message"].as_str().unwrap_or("").to_string()).collect())
                 .unwrap_or_default(),
             handles: handles(svg),
+            nodes: nodes(&preview),
+            parts: parts(&preview),
+            scene: scene(&preview),
             solve_micros,
             convert_micros,
         })
@@ -209,6 +246,77 @@ impl Engine {
         }
         bikecraft_presentation::preview(&next, "side", &self.resources).map_err(|e| e.message.clone())?;
         Ok(next)
+    }
+
+    /// The value a reading or field shows: the posed (ground) reading when the
+    /// solver has one, as Studio's default "Ground" reference, else the frame value.
+    pub fn shown_value(drawing: &Drawing, key: &str) -> Option<f64> {
+        drawing.scene["ground_controls"][key].as_f64().or_else(|| drawing.geometry[key].as_f64())
+    }
+
+    /// Set geometry values as Studio's geometry panel does (`project.geometry`):
+    /// a posed reading becomes a ground target solved through the frame's drivers;
+    /// an active control is passed as a solver value; anything else is a change.
+    pub fn set_values(&self, document: &Value, scene: &Value, changes: &[(&str, f64)]) -> Result<Value, String> {
+        let current = geometry(document);
+        let active = active_controls(scene);
+        let mut values = active_values(scene);
+        let mut edits = serde_json::Map::new();
+        let mut targets = serde_json::Map::new();
+        for &(key, value) in changes {
+            if !value.is_finite() {
+                return Err(format!("{key}: not a number"));
+            }
+            if scene["ground_controls"][key].is_number() {
+                targets.insert(key.to_owned(), json!(value));
+                if !active.contains(&key) {
+                    edits.insert(key.to_owned(), current[key].clone());
+                }
+            } else if active.contains(&key) {
+                values[key] = json!(value);
+            } else {
+                edits.insert(key.to_owned(), json!(value));
+            }
+        }
+        let mut payload = json!({"changes": edits, "mode": scene["constraints"]["mode"], "values": values});
+        let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
+        if !targets.is_empty() || locked {
+            payload["ground_targets"] = Value::Object(targets);
+        }
+        let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| e.message.clone())?;
+        let solved = bikecraft_presentation::preview(&next, "side", &self.resources).map_err(|e| e.message.clone())?;
+        Ok(solved["document"].clone())
+    }
+
+    /// Set one standard reading to `value` (mm or degrees), the way the drawing
+    /// edits it: a member's own length through the side-dimension edit, any other
+    /// reading through [`Engine::set_values`]. Wheelbase and trail are results.
+    pub fn set_reading(&self, document: &Value, scene: &Value, id: &str, value: f64) -> Result<Value, String> {
+        if matches!(id, "wheelbase" | "trail") {
+            return Err(format!("{id}: result"));
+        }
+        if let Some((member, key)) = member_edit(id) {
+            let dim = Dimension { member: member.into(), key: key.into(), value, anchor: [0.0; 2] };
+            return self.set_dimension(document, &dim, value);
+        }
+        self.set_values(document, scene, &[(id, value)])
+    }
+
+    /// Whether the drawing can edit reading `id` in this state.
+    pub fn editable(scene: &Value, document: &Value, id: &str) -> bool {
+        if matches!(id, "wheelbase" | "trail") || scene["constraints"]["frame_locked"] == true {
+            return false;
+        }
+        member_edit(id).is_some() || active_controls(scene).contains(&id) || geometry(document)[id].is_number()
+    }
+
+    /// Drag node `id` to `target` (drawing units), as Studio's drawing handles do
+    /// (`direct_edit.preview` with the active controls).
+    pub fn move_node(&self, document: &Value, scene: &Value, id: &str, target: [f64; 2]) -> Result<Value, String> {
+        let input = json!({"document": document, "view": "side", "node": id, "target": target, "snap": false,
+                           "values": active_values(scene)});
+        let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| e.message.clone())?;
+        Ok(next["document"].clone())
     }
 
     /// Starter projects (id, label, description) in `language`.
@@ -265,6 +373,115 @@ fn top_tube_dimension(preview: &Value) -> Option<Dimension> {
     })
 }
 
+/// The frame of a document: `frame` of an assembly, the document itself otherwise.
+pub fn frame(document: &Value) -> &Value {
+    document.get("frame").filter(|f| f.is_object()).unwrap_or(document)
+}
+
+/// Where a document keeps its frame geometry: a `geometry` object, or the frame
+/// itself for the flat early files.
+pub fn geometry(document: &Value) -> &Value {
+    let f = frame(document);
+    f.get("geometry").filter(|g| g.is_object()).unwrap_or(f)
+}
+
+fn xy(v: &Value) -> Option<[f32; 2]> {
+    let a = v.as_array()?;
+    Some([a.first()?.as_f64()? as f32, a.get(1)?.as_f64()? as f32])
+}
+
+fn nodes(preview: &Value) -> Vec<Node> {
+    let Some(all) = preview["drawing_nodes"].as_object() else { return Vec::new() };
+    all.iter()
+        .filter(|(_, n)| n.get("component").is_none())
+        .filter_map(|(id, n)| {
+            Some(Node {
+                id: id.clone(),
+                xy: xy(&n["xy"])?,
+                drivers: n["drivers"].as_array()?.iter().filter_map(|d| d.as_str().map(str::to_owned)).collect(),
+            })
+        })
+        .collect()
+}
+
+fn parts(preview: &Value) -> Vec<Part> {
+    let Some(all) = preview["editable_parts"].as_object() else { return Vec::new() };
+    all.iter()
+        .filter(|(_, p)| p.get("component").is_none())
+        .filter_map(|(id, p)| {
+            let points: Vec<[f32; 2]> = p["side"]["points"].as_array()?.iter().filter_map(xy).collect();
+            (points.len() >= 2).then(|| Part {
+                id: id.clone(),
+                points,
+                diameter: preview["tube_details"][id]["diameters"][0].as_f64().unwrap_or(0.0) as f32,
+                length: p["side"]["length"].as_f64(),
+            })
+        })
+        .collect()
+}
+
+/// What the interface keeps of a preview besides the drawing.
+fn scene(preview: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    for key in [
+        "ground_controls",
+        "ground_points",
+        "effective_geometry",
+        "metrics",
+        "controls",
+        "constraints",
+        "editable_parts",
+        "reference_frame_controls",
+    ] {
+        out.insert(key.to_owned(), preview[key].clone());
+    }
+    Value::Object(out)
+}
+
+/// Studio's `modeOptions` + rear + BB mode (`activeControls`): the values the
+/// solver holds while the rest of the frame follows.
+pub fn active_controls(scene: &Value) -> Vec<&'static str> {
+    let c = &scene["constraints"];
+    let mut keys: Vec<&'static str> = match c["mode"].as_str().unwrap_or("reach_stack") {
+        "effective_top_tube_stack" => vec!["effective_top_tube", "stack"],
+        "effective_top_tube_angle" => vec!["effective_top_tube", "top_tube_angle"],
+        "front_center_head_length" => vec!["front_center", "head_length"],
+        "handlebar_xy" => vec!["handlebar_x", "handlebar_z"],
+        "handlebar_distances" => vec!["bb_to_handlebar", "saddle_to_handlebar"],
+        "hand_polar" => vec!["bb_to_hands", "bb_to_hands_angle"],
+        _ => vec!["reach", "stack"],
+    };
+    match c["rear_mode"].as_str().unwrap_or("chainstay") {
+        "rear_axle_seat_direct" => keys.extend(["chainstay", "rear_axle_to_seat_tube"]),
+        "rear_axle_seat_horizontal" => keys.extend(["rear_horizontal", "rear_axle_to_seat_tube"]),
+        "rear_horizontal" => keys.push("rear_horizontal"),
+        _ => keys.push("chainstay"),
+    }
+    keys.push(if c["bb_mode"] == "bb_height" { "bb_height" } else { "bb_drop" });
+    keys
+}
+
+fn active_values(scene: &Value) -> Value {
+    let mut values = serde_json::Map::new();
+    for key in active_controls(scene) {
+        if let Some(v) = scene["controls"][key].as_f64() {
+            values.insert(key.to_owned(), json!(v));
+        }
+    }
+    Value::Object(values)
+}
+
+/// The side member and dimension Studio's drawing edits for a reading
+/// (`memberEdits`), when the reading is a member's own length.
+fn member_edit(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        "top_tube" => Some(("top_tube", "length")),
+        "seat_length" => Some(("seat_tube", "length")),
+        "head_length" => Some(("head_tube", "length")),
+        _ => None,
+    }
+}
+
 /// Circles marked `data-drag` in the core's SVG (`<circle cx cy r … data-drag="head"/>`).
 fn handles(svg: &str) -> Vec<([f32; 2], f32)> {
     let attr = |tag: &str, name: &str| -> Option<f32> {
@@ -292,11 +509,12 @@ fn color(c: usvg::Color, opacity: f32) -> Rgba {
     Rgba { r: c.red as f32 / 255.0, g: c.green as f32 / 255.0, b: c.blue as f32 / 255.0, a: opacity }
 }
 
-fn collect(group: &usvg::Group, out: &mut Vec<Prim>) {
+fn collect(group: &usvg::Group, legacy: bool, out: &mut Vec<Prim>) {
+    let legacy = legacy || group.id() == LEGACY_ID;
     for node in group.children() {
         match node {
-            usvg::Node::Group(g) => collect(g, out),
-            usvg::Node::Text(t) => collect(t.flattened(), out),
+            usvg::Node::Group(g) => collect(g, legacy, out),
+            usvg::Node::Text(t) => collect(t.flattened(), legacy, out),
             usvg::Node::Path(p) => {
                 if !p.is_visible() {
                     continue;
@@ -324,7 +542,7 @@ fn collect(group: &usvg::Group, out: &mut Vec<Prim>) {
                 if fill.is_none() && stroke.is_none() {
                     continue;
                 }
-                out.push(Prim { segs: segments(p.data(), p.abs_transform()), fill, even_odd, stroke });
+                out.push(Prim { segs: segments(p.data(), p.abs_transform()), fill, even_odd, stroke, legacy });
             }
             usvg::Node::Image(_) => {}
         }
@@ -416,6 +634,43 @@ mod tests {
         assert!((d3.reach - 390.0).abs() < 0.01);
         assert!((d3.geometry["stack"].as_f64().unwrap() - 610.0).abs() < 0.01);
         assert!(engine.set_geometry(&doc, &[("head_angle", 20.0)]).is_err());
+    }
+
+    #[test]
+    fn readings_edit_like_studio() {
+        let engine = Engine::new().unwrap();
+        let doc = Engine::sample_document();
+        let d = engine.side(&doc, "it").unwrap();
+        assert!(d.prims.iter().any(|p| p.legacy), "the BB drop group is marked");
+        assert!(d.nodes.iter().any(|n| n.id == "head") && d.nodes.iter().all(|n| !n.id.starts_with("component/")));
+        assert!(d.parts.iter().any(|p| p.id == "down_tube" && p.diameter > 30.0));
+        let mut report = Vec::new();
+        for row in crate::dims::readings(&d.scene) {
+            let editable = Engine::editable(&d.scene, &doc, row.id);
+            let step = if crate::dims::is_angle(row.id) { 0.5 } else { 5.0 };
+            let result = engine.set_reading(&doc, &d.scene, row.id, row.value + step);
+            match (editable, result) {
+                (true, Ok(next)) => {
+                    let after = engine.side(&next, "it").unwrap();
+                    let got = crate::dims::readings(&after.scene).into_iter().find(|r| r.id == row.id).unwrap().value;
+                    assert!((got - row.value - step).abs() < 0.01, "{}: {} -> {got}, wanted {}", row.id, row.value, row.value + step);
+                    report.push(row.id);
+                }
+                (false, Err(_)) => {}
+                (e, r) => panic!("{}: editable {e} but {:?}", row.id, r.map(|_| ())),
+            }
+        }
+        assert!(report.len() >= 10, "{report:?}");
+        let head = d.nodes.iter().find(|n| n.id == "head").unwrap();
+        let next = engine.move_node(&doc, &d.scene, "head", [head.xy[0] as f64 + 10.0, head.xy[1] as f64]).unwrap();
+        let after = engine.side(&next, "it").unwrap();
+        let moved = after.nodes.iter().find(|n| n.id == "head").unwrap();
+        assert!((moved.xy[0] - head.xy[0] - 10.0).abs() < 0.05, "{:?} -> {:?}", head.xy, moved.xy);
+        // Primary fields: ground reach and stack set together.
+        let next = engine.set_values(&doc, &d.scene, &[("reach", 380.0), ("stack", 610.0)]).unwrap();
+        let after = engine.side(&next, "it").unwrap();
+        assert!((Engine::shown_value(&after, "reach").unwrap() - 380.0).abs() < 0.01);
+        assert!((Engine::shown_value(&after, "stack").unwrap() - 610.0).abs() < 0.01);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 pub mod app;
 pub mod chrome;
 pub mod commands;
+pub mod dims;
 pub mod engine;
 pub mod home;
 pub mod i18n;

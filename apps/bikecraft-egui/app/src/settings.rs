@@ -88,6 +88,10 @@ pub struct Settings {
     pub recent: Vec<Recent>,
     pub bottom_open: bool,
     pub wheel: WheelMode,
+    /// Standard dimension readings on the side drawing (Studio's preset toggle).
+    pub readings: bool,
+    /// Readings the user hid, by id.
+    pub hidden_readings: Vec<String>,
 }
 
 impl Default for Settings {
@@ -102,6 +106,8 @@ impl Default for Settings {
             recent: Vec::new(),
             bottom_open: false,
             wheel: WheelMode::Zoom,
+            readings: true,
+            hidden_readings: Vec::new(),
         }
     }
 }

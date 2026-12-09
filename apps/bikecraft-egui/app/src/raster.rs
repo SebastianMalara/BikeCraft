@@ -23,6 +23,7 @@ use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pi
 /// Colours stay as the core wrote them and are themed at render time.
 pub struct Prepared {
     path: Path,
+    legacy: bool,
     fill: Option<(Rgba, FillRule)>,
     stroke: Option<(Rgba, Stroke)>,
 }
@@ -131,15 +132,24 @@ pub fn prepare(drawing: &Drawing) -> Vec<Prepared> {
                 }
                 (s.color, st)
             });
-            (fill.is_some() || stroke.is_some()).then_some(Prepared { path, fill, stroke })
+            (fill.is_some() || stroke.is_some()).then_some(Prepared { path, legacy: prim.legacy, fill, stroke })
         })
         .collect()
 }
 
 /// Render the sheet (paper colour, 25 mm grid, all paths) at `w` x `h` pixels in the
 /// theme's drawing colours. `device_px` is the size of one logical point in pixels
-/// (for the 1 pt grid).
-pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px: f32, colors: &DrawingTokens) -> Option<Pixmap> {
+/// (for the 1 pt grid). `hide_legacy`: leave out the core's BB-drop dimension
+/// (the standard readings show it).
+pub fn render(
+    prims: &[Prepared],
+    view_box: [f32; 4],
+    w: u32,
+    h: u32,
+    device_px: f32,
+    colors: &DrawingTokens,
+    hide_legacy: bool,
+) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     pm.fill(skia(colors.bg, 1.0));
     let [x, y, vw, vh] = view_box;
@@ -174,7 +184,7 @@ pub fn render(prims: &[Prepared], view_box: [f32; 4], w: u32, h: u32, device_px:
     }
 
     let min_width = 0.6 * device_px / sx.min(sy);
-    for p in prims {
+    for p in prims.iter().filter(|p| !(hide_legacy && p.legacy)) {
         if let Some((c, rule)) = p.fill {
             let mut paint = Paint::default();
             paint.set_color(themed(c, colors));
@@ -218,7 +228,7 @@ mod tests {
             }
             // 20 px between grid lines, so the paper shows between them.
             let (w, h) = ((d.view_box[2] / 25.0 * 20.0) as u32, (d.view_box[3] / 25.0 * 20.0) as u32);
-            let pm = render(&prepare(&d), d.view_box, w, h, 1.0, &t).unwrap();
+            let pm = render(&prepare(&d), d.view_box, w, h, 1.0, &t, true).unwrap();
             let mut counts = std::collections::HashMap::new();
             for px in pm.pixels() {
                 *counts.entry((px.red(), px.green(), px.blue())).or_insert(0usize) += 1;

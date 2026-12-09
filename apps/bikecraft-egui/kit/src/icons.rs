@@ -50,6 +50,7 @@ icons!(
     "bike",
     "layout-template",
     "eye",
+    "eye-off",
     "file-down",
     "box",
     "rotate-3d",

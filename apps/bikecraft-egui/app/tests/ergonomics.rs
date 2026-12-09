@@ -2,12 +2,14 @@
 //!
 //! - at every window size and UI scale, with the tree and the parameter panel open,
 //!   the free drawing area is at least 55 % of the work-area width, no panel covers
-//!   the drawing sheet or the dragged dimension, and every panel stays in the window;
+//!   the drawing sheet or a standard reading, readings stay clear of the drag handles
+//!   and of each other, and every panel stays in the window;
 //! - panel preferences survive a save/load of the settings (per workspace and size class);
 //! - with `BIKECRAFT_SHOTS=<dir>`, screenshots of Home and Progetto in light and dark at
 //!   the U0 sizes and scales are written there (needs a GPU adapter).
 
 use bikecraft_egui::app::{BikeCraftApp, Screen};
+use bikecraft_egui::engine::Engine;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_ui_kit::panels::{self, SizeClass};
 use egui::Vec2;
@@ -61,6 +63,10 @@ const SIZES: &[(f32, f32)] = &[
     (2560.0, 1440.0),
 ];
 
+/// Standard readings that must find room after Fit view at every size and scale
+/// (of 16; Studio leaves out what has no room, and so does the app).
+const MIN_READINGS: usize = 12;
+
 /// The §3.7 checks on one frame. `fitted`: the view was fitted with the current
 /// panels (a new project or Fit view), so no panel may cover the frame either.
 fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
@@ -87,20 +93,23 @@ fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
         }
         if fitted {
             assert!(!panel.intersects(sheet), "{label}: after fitting, panel {panel:?} covers the drawing {sheet:?}");
-            if let Some(pill) = p.pill {
-                assert!(
-                    !panel.intersects(pill),
-                    "{label}: after fitting, panel {panel:?} covers the edited dimension {pill:?} (free {:?})",
-                    layout.free
-                );
-            }
+        }
+        // The readings are placed on the uncovered canvas: no panel ever covers one.
+        for (id, r) in &p.readings {
+            assert!(!panel.intersects(*r), "{label}: panel {panel:?} covers the reading {id} {r:?} (free {:?})", layout.free);
         }
     }
-    if let Some(pill) = p.pill {
-        assert!(canvas.contains_rect(pill), "{label}: dimension pill {pill:?} off the canvas {canvas:?}");
-        // U1 fix: the pill never covers a drag handle (it hid the head-tube one at 150 %).
+    for (i, (id, r)) in p.readings.iter().enumerate() {
+        assert!(canvas.contains_rect(*r), "{label}: reading {id} {r:?} off the canvas {canvas:?}");
+        if let Some(bar) = p.view_bar {
+            assert!(!r.intersects(bar), "{label}: reading {id} under the view bar");
+        }
+        // U1 fix kept: no dimension covers a drag handle.
         for h in &p.handles {
-            assert!(!pill.intersects(*h), "{label}: dimension pill {pill:?} covers the handle {h:?}");
+            assert!(!r.intersects(*h), "{label}: reading {id} {r:?} covers the handle {h:?}");
+        }
+        for (other, q) in &p.readings[i + 1..] {
+            assert!(!r.intersects(*q), "{label}: readings {id} and {other} overlap");
         }
     }
     share
@@ -109,6 +118,7 @@ fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
 #[test]
 fn panels_float_over_a_full_canvas() {
     let mut report = Vec::new();
+    let mut readings = Vec::new();
     for &(w, h) in SIZES {
         for scale in [1.0, 1.25, 1.5] {
             for workspace in [0, 1, 2] {
@@ -119,6 +129,12 @@ fn panels_float_over_a_full_canvas() {
                 let label = format!("{w}x{h} @{scale} ws{workspace}");
                 let share = check_frame(app, &label, true);
                 let l = app.probe.layout.unwrap();
+                if workspace == 0 {
+                    // After Fit view the frame's readings have room on the uncovered canvas.
+                    let placed = app.probe.readings.len();
+                    assert!(placed >= MIN_READINGS, "{label}: only {placed} readings placed, {:?} without room", app.probe.unplaced);
+                    readings.push(format!("{label}: {placed} placed, without room {:?}", app.probe.unplaced));
+                }
                 report.push(format!(
                     "{label}: work {:.0} pt, uncovered {:.0}% tree {:?} params {:?}{}{}",
                     l.work.width(),
@@ -134,6 +150,7 @@ fn panels_float_over_a_full_canvas() {
     if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(format!("{dir}/overlap-report.txt"), report.join("\n") + "\n");
+        let _ = std::fs::write(format!("{dir}/readings-report.txt"), readings.join("\n") + "\n");
     }
 }
 
@@ -188,12 +205,13 @@ fn one_parameter_panel_at_a_time_and_pending_changes_ask() {
     app.open_command("lock");
     assert_eq!(app.pending_cmd, Some("lock"));
     assert_eq!(app.panel().unwrap().cmd, "primary");
-    // Apply: the reach changes and an undo step is added.
+    // Apply: the (ground) reach changes and an undo step is added.
+    let before = Engine::shown_value(&app.doc().drawing, "reach").unwrap();
     assert!(app.apply_panel());
-    assert!((app.doc().drawing.reach - 395.0).abs() < 0.01);
+    assert!((Engine::shown_value(&app.doc().drawing, "reach").unwrap() - 395.0).abs() < 0.01);
     assert_eq!(app.doc().history.steps().len(), 2);
     app.go_to(0);
-    assert!((app.doc().drawing.reach - 382.0).abs() < 0.01);
+    assert!((Engine::shown_value(&app.doc().drawing, "reach").unwrap() - before).abs() < 1e-9);
 }
 
 /// Opening, closing, widening and collapsing panels or opening the bottom tables never

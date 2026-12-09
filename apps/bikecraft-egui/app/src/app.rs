@@ -12,7 +12,7 @@ use egui::{Pos2, Rect, Ui};
 use serde_json::Value;
 
 use crate::commands::{self, Run, When, WORKSPACES};
-use crate::engine::{Dimension, Drawing, Engine};
+use crate::engine::{Drawing, Engine};
 use crate::i18n::Lang;
 use crate::io::{self, Action, Msg, Purpose};
 use crate::raster;
@@ -34,6 +34,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "imported" => ("imported", "file-input"),
         "params" => ("params_change", "ruler"),
         "dimension" => ("dim_change", "move-horizontal"),
+        "node" => ("node_move", "circle-dot"),
         other => return (other.to_string(), "ruler"),
     };
     let label = lang.t(key);
@@ -74,6 +75,8 @@ pub struct ImportReview {
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
 pub struct ParamPanel {
     pub cmd: &'static str,
+    /// The reading a "dimension" panel edits (a [`crate::dims::LABELS`] id).
+    pub target: Option<&'static str>,
     /// Typed text per field of the primary-dimensions form, in display units.
     pub draft: Vec<String>,
     pub error: Option<String>,
@@ -104,11 +107,28 @@ pub const PRIMARY: &[Field] = &[
     Field { letter: "F", key: "bb_drop", angle: false },
 ];
 
+/// What a drag on the drawing moves.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DragTarget {
+    /// Scrub a standard reading (its id).
+    Reading(&'static str),
+    /// Move a drawing node (its id).
+    Node(String),
+}
+
+/// A drag in progress on the drawing. Every step re-solves from `base`, so the
+/// gesture is one undo step and a value the solver refuses leaves the last good one.
 pub struct Drag {
-    pub start_x: f32,
+    pub target: DragTarget,
+    /// Pointer position where it started, in points.
+    pub start: Pos2,
+    /// The reading's value or the node's position when it started.
     pub start_value: f64,
+    pub start_xy: [f32; 2],
     pub base: Value,
-    pub dimension: Dimension,
+    pub scene: Value,
+    /// The last value or position sent to the solver.
+    pub last: Option<[f64; 2]>,
     /// Some value along the way could not be solved; the last valid one stays.
     pub limited: bool,
 }
@@ -169,7 +189,7 @@ impl ViewXf {
 
 pub struct Raster {
     pub texture: Option<egui::TextureHandle>,
-    pub key: (u64, u32, u32, u32, [u32; 4]),
+    pub key: (u64, u32, u32, u32, [u32; 4], bool),
 }
 
 /// Geometry of the last frame, for tests and the ergonomic checks.
@@ -181,9 +201,14 @@ pub struct Probe {
     pub sheet: Option<Rect>,
     /// The canvas behind the panels: the whole work area.
     pub canvas: Option<Rect>,
-    pub pill: Option<Rect>,
-    /// Screen boxes of the drawing's drag handles (head tube top, rear axle).
+    /// Placed standard readings: id and label box.
+    pub readings: Vec<(&'static str, Rect)>,
+    /// Shown readings that found no room on the uncovered canvas.
+    pub unplaced: Vec<&'static str>,
+    /// Screen boxes of the drawing's drag handles (its nodes).
     pub handles: Vec<Rect>,
+    /// Tube centre lines on screen, by part id (for selection tests).
+    pub parts: Vec<(String, Vec<Pos2>)>,
     pub view_bar: Option<Rect>,
     /// The document tabs in the app bar.
     pub doc_tabs: Vec<Rect>,
@@ -204,6 +229,8 @@ pub struct Doc {
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
     pub views: [Option<ViewXf>; 2],
     pub panel: Option<ParamPanel>,
+    /// The selected tube (an `editable_parts` id), highlighted on the drawing.
+    pub selected: Option<String>,
 }
 
 impl Doc {
@@ -258,6 +285,8 @@ pub struct BikeCraftApp {
     pub raster: Raster,
     pub drag: Option<Drag>,
     pub pending_cmd: Option<&'static str>,
+    /// The reading to open when `pending_cmd` is "dimension".
+    pub pending_reading: Option<&'static str>,
     pub view3d: bool,
     pub settings_open: bool,
     pub settings_page: settings::Page,
@@ -387,9 +416,10 @@ impl BikeCraftApp {
             active: 0,
             next_id: 1,
             generation: 0,
-            raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4]) },
+            raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4], false) },
             drag: None,
             pending_cmd: None,
+            pending_reading: None,
             view3d: false,
             settings_open: false,
             settings_page: settings::Page::General,
@@ -586,6 +616,7 @@ impl BikeCraftApp {
             drawing,
             views: [None; 2],
             panel: None,
+            selected: None,
         };
         self.next_id += 1;
         self.docs.push(doc);
@@ -705,12 +736,33 @@ impl BikeCraftApp {
 
     // ----- parameter panel ------------------------------------------------------------
 
-    pub fn field_text(&self, f: &Field) -> String {
-        let v = self.doc().drawing.geometry[f.key].as_f64().unwrap_or(f64::NAN);
-        if f.angle {
+    /// A value as the fields show it: one decimal for angles, the length unit otherwise.
+    pub fn value_text(&self, key: &str, v: f64) -> String {
+        if key.ends_with("_angle") {
             format!("{v:.1}")
         } else {
             self.settings.units.format(v)
+        }
+    }
+
+    /// A field's value as shown: the posed (ground) reading, as Studio's default
+    /// reference and the drawing's readings, or the frame value without one.
+    pub fn field_text(&self, f: &Field) -> String {
+        self.value_text(f.key, Engine::shown_value(&self.doc().drawing, f.key).unwrap_or(f64::NAN))
+    }
+
+    /// The current value of standard reading `id` on the drawing.
+    pub fn reading_value(&self, id: &str) -> Option<f64> {
+        crate::dims::readings(&self.doc().drawing.scene).into_iter().find(|r| r.id == id).map(|r| r.value)
+    }
+
+    fn panel_texts(&self) -> Vec<String> {
+        match self.panel() {
+            Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| self.field_text(f)).collect(),
+            Some(ParamPanel { cmd: "dimension", target: Some(id), .. }) => {
+                vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -718,13 +770,35 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        let texts: Vec<String> = PRIMARY.iter().map(|f| self.field_text(f)).collect();
+        let texts = self.panel_texts();
         if let Some(p) = &mut self.doc_mut().panel {
-            if p.cmd == "primary" {
-                p.draft = texts;
-                p.error = None;
-            }
+            p.draft = texts;
+            p.error = None;
         }
+    }
+
+    /// Clicking a reading on the drawing or in the tree: the primary-dimensions
+    /// panel on its field (A–F), or a one-field panel for any other reading.
+    pub fn open_reading(&mut self, id: &'static str) {
+        if let Some(i) = PRIMARY.iter().position(|f| f.key == id) {
+            self.open_command("primary");
+            if let Some(p) = self.panel_mut().filter(|p| p.cmd == "primary") {
+                p.focus = Some(i);
+            }
+            return;
+        }
+        if !self.has_doc() || self.panel().is_some_and(|p| p.target == Some(id)) {
+            self.set_params_collapsed(false);
+            return;
+        }
+        if self.panel_pending() {
+            self.pending_cmd = Some("dimension");
+            self.pending_reading = Some(id);
+            return;
+        }
+        self.doc_mut().panel = Some(ParamPanel { cmd: "dimension", target: Some(id), draft: Vec::new(), error: None, focus: Some(0) });
+        self.reset_draft();
+        self.set_params_collapsed(false);
     }
 
     pub fn panel(&self) -> Option<&ParamPanel> {
@@ -737,7 +811,7 @@ impl BikeCraftApp {
 
     /// The panel has typed values that differ from the document.
     pub fn panel_pending(&self) -> bool {
-        self.panel().is_some_and(|p| p.cmd == "primary" && p.draft.iter().zip(PRIMARY).any(|(d, f)| d.trim() != self.field_text(f)))
+        self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -753,9 +827,17 @@ impl BikeCraftApp {
             self.pending_cmd = Some(cmd);
             return;
         }
-        self.doc_mut().panel = Some(ParamPanel { cmd, draft: Vec::new(), error: None, focus: None });
+        self.doc_mut().panel = Some(ParamPanel { cmd, target: None, draft: Vec::new(), error: None, focus: None });
         self.reset_draft();
         self.set_params_collapsed(false);
+    }
+
+    /// Open what was asked while the panel had pending changes (after Apply or Discard).
+    pub fn open_pending(&mut self, next: &'static str) {
+        match (next, self.pending_reading.take()) {
+            ("dimension", Some(id)) => self.open_reading(id),
+            _ => self.open_command(next),
+        }
     }
 
     pub fn close_panel(&mut self) {
@@ -768,6 +850,9 @@ impl BikeCraftApp {
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
         let Some(p) = self.panel() else { return false };
+        if let (Some(id), "dimension") = (p.target, p.cmd) {
+            return self.apply_reading(id);
+        }
         if p.cmd != "primary" {
             return true;
         }
@@ -789,7 +874,8 @@ impl BikeCraftApp {
         if changes.is_empty() {
             return true;
         }
-        match self.engine.set_geometry(&self.doc().document, &changes) {
+        let d = self.doc();
+        match self.engine.set_values(&d.document, &d.drawing.scene, &changes) {
             Ok(next) => {
                 let detail: Vec<&str> =
                     changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
@@ -802,6 +888,48 @@ impl BikeCraftApp {
                 }
                 false
             }
+        }
+    }
+
+    fn apply_reading(&mut self, id: &'static str) -> bool {
+        let lang = self.lang();
+        let Some(text) = self.panel().and_then(|p| p.draft.first()).map(|t| t.trim().to_string()) else { return false };
+        let shown = self.reading_value(id).map(|v| self.value_text(id, v));
+        if shown.as_deref() == Some(text.as_str()) {
+            return true;
+        }
+        let name = lang.t(crate::dims::message(id));
+        let Ok(v) = text.replace(',', ".").parse::<f64>() else {
+            let msg = lang.f("field_invalid", &[("field", name), ("text", &text)]);
+            if let Some(p) = self.panel_mut() {
+                p.error = Some(msg);
+            }
+            return false;
+        };
+        let value = if crate::dims::is_angle(id) { v } else { self.settings.units.parse(v) };
+        let d = self.doc();
+        match self.engine.set_reading(&d.document, &d.drawing.scene, id, value) {
+            Ok(next) => {
+                let detail = format!("{} {}", crate::dims::code(id), self.value_text(id, value));
+                self.commit(next, "dimension", &detail);
+                true
+            }
+            Err(e) => {
+                if let Some(p) = self.panel_mut() {
+                    p.error = Some(e);
+                }
+                false
+            }
+        }
+    }
+
+    /// Show or hide one standard reading on the drawing (remembered, as Studio does).
+    pub fn toggle_reading(&mut self, id: &str) {
+        let hidden = &mut self.settings.hidden_readings;
+        if let Some(i) = hidden.iter().position(|h| h == id) {
+            hidden.remove(i);
+        } else {
+            hidden.push(id.to_owned());
         }
     }
 

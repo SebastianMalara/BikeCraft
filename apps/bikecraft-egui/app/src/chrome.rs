@@ -334,13 +334,13 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 if widgets::button(ui, lang.t("apply"), widgets::Kind::Primary, true).clicked() {
                     if app.apply_panel() {
                         app.doc_mut().panel = None;
-                        app.open_command(next);
+                        app.open_pending(next);
                     }
                     close = true;
                 }
                 if widgets::button(ui, lang.t("discard"), widgets::Kind::Secondary, true).clicked() {
                     app.doc_mut().panel = None;
-                    app.open_command(next);
+                    app.open_pending(next);
                     close = true;
                 }
                 if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {

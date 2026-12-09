@@ -1735,6 +1735,22 @@
   "fr": "Aucun avertissement de la revue du projet.",
   "pt": "Sem avisos da revisão do projeto."
  },
+ "node_hint": {
+  "it": "Trascina per spostare il nodo",
+  "en": "Drag to move the node",
+  "de": "Ziehen, um den Knoten zu verschieben",
+  "es": "Arrastra para mover el nodo",
+  "fr": "Faites glisser pour déplacer le nœud",
+  "pt": "Arraste para mover o nó"
+ },
+ "node_move": {
+  "it": "Nodo",
+  "en": "Node",
+  "de": "Knoten",
+  "es": "Nodo",
+  "fr": "Nœud",
+  "pt": "Nó"
+ },
  "ok": {
   "it": "OK",
   "en": "OK",
@@ -1910,6 +1926,62 @@
   "es": "¿Salir de BikeCraft?",
   "fr": "Quitter BikeCraft ?",
   "pt": "Sair do BikeCraft?"
+ },
+ "reading_hidden": {
+  "it": "Nascosta sul disegno",
+  "en": "Hidden on the drawing",
+  "de": "In der Zeichnung ausgeblendet",
+  "es": "Oculta en el dibujo",
+  "fr": "Masquée sur le dessin",
+  "pt": "Oculta no desenho"
+ },
+ "reading_hint": {
+  "it": "Clic per modificare, trascina per cambiare",
+  "en": "Click to edit, drag to change",
+  "de": "Klicken zum Bearbeiten, ziehen zum Ändern",
+  "es": "Clic para editar, arrastra para cambiar",
+  "fr": "Cliquez pour modifier, faites glisser pour changer",
+  "pt": "Clique para editar, arraste para alterar"
+ },
+ "reading_result": {
+  "it": "Risultato: deriva dalle altre quote",
+  "en": "Result: follows from the other dimensions",
+  "de": "Ergebnis: folgt aus den anderen Maßen",
+  "es": "Resultado: se deriva de las otras cotas",
+  "fr": "Résultat : découle des autres cotes",
+  "pt": "Resultado: resulta das outras cotas"
+ },
+ "reading_show": {
+  "it": "Mostra sul disegno",
+  "en": "Show on the drawing",
+  "de": "In der Zeichnung zeigen",
+  "es": "Mostrar en el dibujo",
+  "fr": "Afficher sur le dessin",
+  "pt": "Mostrar no desenho"
+ },
+ "reading_unplaced": {
+  "it": "Nessuno spazio libero sul disegno",
+  "en": "No free room on the drawing",
+  "de": "Kein freier Platz in der Zeichnung",
+  "es": "Sin espacio libre en el dibujo",
+  "fr": "Pas de place libre sur le dessin",
+  "pt": "Sem espaço livre no desenho"
+ },
+ "readings_hide": {
+  "it": "Nascondi le quote",
+  "en": "Hide dimensions",
+  "de": "Maße ausblenden",
+  "es": "Ocultar cotas",
+  "fr": "Masquer les cotes",
+  "pt": "Ocultar cotas"
+ },
+ "readings_show": {
+  "it": "Mostra le quote",
+  "en": "Show dimensions",
+  "de": "Maße anzeigen",
+  "es": "Mostrar cotas",
+  "fr": "Afficher les cotes",
+  "pt": "Mostrar cotas"
  },
  "recent": {
   "it": "Recenti",

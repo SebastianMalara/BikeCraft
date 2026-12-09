@@ -9,8 +9,9 @@ use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::{icons, widgets};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-use crate::app::{mac, BikeCraftApp, Drag, ViewXf, PRIMARY, ZOOM_STEP};
+use crate::app::{mac, BikeCraftApp, Drag, DragTarget, ViewXf, PRIMARY, ZOOM_STEP};
 use crate::commands::{self, WORKSPACES};
+use crate::engine::Engine;
 use crate::raster;
 use crate::settings::WheelMode;
 
@@ -99,6 +100,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                 + 20.0
                 + panels::FOOTER_HEIGHT
         }
+        Some(p) if p.cmd == "dimension" => panels::HEADER_HEIGHT + 10.0 + ROW_STEP + 56.0 + panels::FOOTER_HEIGHT,
         Some(_) => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
         None => 0.0,
     };
@@ -173,7 +175,7 @@ fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, c
     let t = app.tokens;
     paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
     const A3: [f32; 4] = [0.0, 0.0, 420.0, 297.0];
-    navigate(app, ui, work, covered, 1);
+    let _ = navigate(app, ui, work, covered, 1);
     let xf = *app.doc_mut().views[1].get_or_insert_with(|| ViewXf::fit(A3, fit_area, work));
     let paper = xf.to_screen(work, A3);
     let d = t.drawing;
@@ -221,7 +223,7 @@ fn is_wheel(unit: egui::MouseWheelUnit, delta: egui::Vec2, source: egui::MouseWh
 /// `view` is the document view to move: 0 Progetto, 1 Disegno. Over `covered`
 /// (panels, view bar, bottom bar) and over any window, menu or popup above the
 /// canvas the wheel and drags are left to them.
-fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) {
+fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) -> egui::Response {
     let resp = ui.interact(work, Id::NULL.with("canvas"), Sense::click_and_drag());
     let typing = ui.ctx().egui_wants_keyboard_input();
     let space = !typing && ui.input(|i| i.key_down(egui::Key::Space));
@@ -271,7 +273,7 @@ fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view:
         ui.ctx().set_cursor_icon(CursorIcon::Grab);
     }
     if (zoom - 1.0).abs() < 1e-4 && pan == egui::Vec2::ZERO {
-        return;
+        return resp;
     }
     if let Some(v) = app.doc_mut().views[view].as_mut() {
         if (zoom - 1.0).abs() >= 1e-4 {
@@ -282,6 +284,7 @@ fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view:
         }
     }
     ui.ctx().request_repaint();
+    resp
 }
 
 /// Rasterise the drawing so that the drawing box `vb` lands on `target`, painting
@@ -299,9 +302,11 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
     let sy = vb[3] / target.height();
     let shown =
         [vb[0] + (clip.left() - target.left()) * sx, vb[1] + (clip.top() - target.top()) * sy, clip.width() * sx, clip.height() * sy];
-    let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits(), shown.map(f32::to_bits));
+    // The core's BB-drop dimension gives way to the standard readings (Studio).
+    let hide_legacy = app.settings.readings;
+    let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits(), shown.map(f32::to_bits), hide_legacy);
     if app.raster.key != key {
-        if let Some(pm) = raster::render(&app.doc().prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing) {
+        if let Some(pm) = raster::render(&app.doc().prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing, hide_legacy) {
             let img = egui::ColorImage::from_rgba_premultiplied([px_w as usize, px_h as usize], pm.data());
             match &mut app.raster.texture {
                 Some(tex) => tex.set(img, egui::TextureOptions::LINEAR),
@@ -315,131 +320,317 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
     }
 }
 
+/// A drawing node on screen: where its handle is drawn (spread apart from
+/// coincident nodes, as Studio does), its true position and radii.
+struct Handle {
+    id: String,
+    at: egui::Pos2,
+    origin: egui::Pos2,
+    radius: f32,
+    drivers: Vec<String>,
+}
+
+/// Studio's handle layout (`drawing-handles.js` `mount`): nominal radius 10 mm for
+/// datums and 6 mm for joints and member stations, never under 3.5 px; a node
+/// that would land on an earlier one moves round it with a leader.
+fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32) -> Vec<Handle> {
+    let spacing = (10.0 * scale).max(11.0);
+    let mut placed: Vec<egui::Pos2> = Vec::new();
+    let mut out = Vec::new();
+    for n in &app.doc().drawing.nodes {
+        let origin = to_screen(n.xy);
+        let mut at = origin;
+        let mut k = 0;
+        while placed.iter().any(|p| p.distance(at) < spacing) && k < 36 {
+            let angle = k as f32 * std::f32::consts::PI / 3.0;
+            let distance = (20.0 * scale).max(spacing) * (1.0 + (k / 6) as f32);
+            at = origin + vec2(distance * angle.cos(), distance * angle.sin());
+            k += 1;
+        }
+        placed.push(at);
+        let nominal = if n.id.contains("joint") || n.id.contains(':') { 6.0 } else { 10.0 };
+        out.push(Handle { id: n.id.clone(), at, origin, radius: (nominal * scale).max(4.5), drivers: n.drivers.clone() });
+    }
+    out
+}
+
+fn distance_to_segment(p: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    let ab = b - a;
+    let t = if ab.length_sq() < 1e-6 { 0.0 } else { ((p - a).dot(ab) / ab.length_sq()).clamp(0.0, 1.0) };
+    p.distance(a + ab * t)
+}
+
+/// The reading a tube's own dimension is shown by, if any.
+fn part_reading(part: &str) -> Option<&'static str> {
+    match part {
+        "top_tube" => Some("top_tube"),
+        "seat_tube" => Some("seat_length"),
+        "head_tube" => Some("head_length"),
+        "chainstay_left" | "chainstay_drive" => Some("chainstay"),
+        _ => None,
+    }
+}
+
+/// A part's name in the interface language (Studio's workshop member labels).
+pub fn part_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let key = format!("shop.memberLabels.{id}");
+    if lang.has(&key) || crate::i18n::Lang::En.has(&key) {
+        lang.t(&key).to_string()
+    } else {
+        id.replace('_', " ")
+    }
+}
+
+/// A node's dimensions in words, for its tooltip ("Reach / Stack").
+fn driver_names(lang: crate::i18n::Lang, drivers: &[String]) -> String {
+    drivers
+        .iter()
+        .map(|d| {
+            let key = d.strip_prefix("v/").unwrap_or(d);
+            let message = format!("geometry.field.{key}");
+            if lang.has(&message) {
+                lang.t(&message).to_string()
+            } else {
+                key.replace('_', " ")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
 /// Progetto: the side drawing on a canvas that fills the work area (grid edge to
-/// edge, running on under the panels), with the draggable dimension. The view is
-/// fitted into `fit_area` only when it has none yet (§3.7 rule 2).
-/// `uncovered`: the part of the canvas no panel covers, where the dimension pill stays.
+/// edge, running on under the panels), with Studio's standard readings, the
+/// draggable nodes and the selected tube. The view is fitted into `fit_area` only
+/// when it has none yet (§3.7 rule 2). `uncovered`: the part of the canvas no
+/// panel covers; the readings are placed there, so a panel never hides one.
 fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, uncovered: Rect, covered: &[Rect]) {
     let t = app.tokens;
+    let d = t.drawing;
+    let lang = app.lang();
     let vb = app.doc().drawing.view_box;
-    let [vx, vy, _, _] = vb;
-    navigate(app, ui, work, covered, 0);
+    let canvas_resp = navigate(app, ui, work, covered, 0);
     let xf = *app.doc_mut().views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
     let sheet = xf.to_screen(work, vb);
     paint_raster(app, ui, work, work, xf.visible(work));
     app.probe.sheet = Some(sheet);
     let scale = xf.scale;
+    let origin = sheet.min;
+    let to_screen = move |p: [f32; 2]| origin + vec2((p[0] - vb[0]) * scale, (p[1] - vb[1]) * scale);
+    let painter = ui.painter().with_clip_rect(work);
 
-    let Some(dim) = app.doc().drawing.dimension.clone() else { return };
-    let lang = app.lang();
-    let dragging = app.drag.is_some();
-    // The engine anchors the pill 70 mm above the tube's midpoint; keep at least 26 pt
-    // of clearance so the pill never hides the tube on small or scaled-up drawings.
-    let tube_y = (dim.anchor[1] + 70.0 - vy) * scale;
-    let anchor = sheet.min + vec2((dim.anchor[0] - vx) * scale, tube_y - (70.0 * scale).max(26.0));
-    let label = format!("↔ {} {}", lang.t("top_tube"), app.settings.units.format(dim.value));
-    let font = theme::font_medium(size::FONT_BUTTON);
-    let d = t.drawing;
-    let (fg, fill) = if dragging { (d.handle_ink, d.handle) } else { (d.handle, d.bg) };
-    let g1 = ui.painter().layout_no_wrap(label, font, fg);
-    let g2 = ui.painter().layout_no_wrap(app.settings.units.suffix().into(), theme::font(11.5), fg.gamma_multiply(0.8));
-    let width = 14.0 + g1.size().x + 5.0 + g2.size().x + 14.0;
-    // Keep the pill on the canvas, out from under the panels.
-    let canvas = uncovered.intersect(work).shrink(8.0);
-    let on_canvas = |pill: Rect| {
-        pill.translate(vec2(
-            (canvas.left() - pill.left()).max(0.0) + (canvas.right() - pill.right()).min(0.0),
-            (canvas.top() - pill.top()).max(0.0),
-        ))
-    };
-    // ...and clear of the drawing's drag handles (head tube top, rear axle) with a 6 pt
-    // gap: at UI scale 150 % the drawing is smaller in points than the pill and the
-    // pill covered the head-tube handle. Slide along the tube first, then lift.
-    let handles: Vec<Rect> = app
+    // A drag ends when the button is released, also if its reading found no room
+    // on this frame (the labels are placed again as the value changes).
+    let released = ui.input(|i| !i.pointer.primary_down());
+    if released && app.drag.is_some() {
+        finish_drag(app);
+    }
+
+    // Tubes on screen, for selection and to keep readings off them.
+    let parts: Vec<(String, Vec<egui::Pos2>, f32)> = app
         .doc()
         .drawing
-        .handles
+        .parts
         .iter()
-        .map(|(c, r)| {
-            Rect::from_center_size(
-                sheet.min + vec2((c[0] - vx) * scale, (c[1] - vy) * scale),
-                egui::Vec2::splat((r * scale).max(5.0) * 2.0),
-            )
-        })
+        .map(|p| (p.id.clone(), p.points.iter().map(|q| to_screen(*q)).collect(), (p.diameter * scale / 2.0).max(1.0)))
         .collect();
-    let clear = |r: &Rect| !handles.iter().any(|h| h.expand(6.0).intersects(*r));
-    let base = on_canvas(Rect::from_center_size(anchor, vec2(width, 30.0)));
-    let pill = std::iter::once(base)
-        .chain((1..=16).flat_map(|k| {
-            let dx = 10.0 * k as f32;
-            [base.translate(vec2(-dx, 0.0)), base.translate(vec2(dx, 0.0))]
-        }))
-        .chain((1..=8).map(|k| base.translate(vec2(0.0, -8.0 * k as f32))))
-        .map(on_canvas)
-        .find(clear)
-        .unwrap_or(base);
-    app.probe.pill = Some(pill);
-    app.probe.handles = handles;
-    let resp = ui.interact(pill, Id::NULL.with("top-tube-dimension"), Sense::drag());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} {:.1} mm", lang.t("top_tube"), dim.value)));
-    let resp = resp.on_hover_text(lang.t("drag_dim"));
-    if resp.hovered() || resp.dragged() {
-        ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+    if let Some(sel) = app.doc().selected.clone() {
+        for (_, pts, half) in parts.iter().filter(|(id, _, _)| *id == sel) {
+            painter.add(egui::Shape::line(pts.clone(), Stroke::new(half * 2.0 + 4.0, d.selection.gamma_multiply(0.55))));
+        }
     }
-    let painter = ui.painter();
-    painter.add(
-        egui::Shadow { offset: [0, 1], blur: 4, spread: 0, color: Color32::from_black_alpha(36) }.as_shape(pill, CornerRadius::same(15)),
-    );
-    painter.rect(pill, CornerRadius::same(15), fill, Stroke::new(1.0, d.handle), StrokeKind::Inside);
-    let x0 = pill.min.x + 14.0;
-    let cy = pill.center().y;
-    let w1 = g1.size().x;
-    painter.galley(pos2(x0, cy - g1.size().y / 2.0), g1, fg);
-    painter.galley(pos2(x0 + w1 + 5.0, cy - g2.size().y / 2.0 + 0.5), g2, fg);
+    app.probe.parts = parts.iter().map(|(id, pts, _)| (id.clone(), pts.clone())).collect();
 
-    if resp.drag_started() {
-        if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
-            app.drag = Some(Drag {
-                start_x: o.x,
-                start_value: dim.value,
-                base: app.doc().document.clone(),
-                dimension: dim.clone(),
-                limited: false,
-            });
-        }
-    }
-    if resp.dragged() {
-        if let (Some(pos), Some(drag)) = (ui.input(|i| i.pointer.latest_pos()), app.drag.as_mut()) {
-            // Pointer travel in drawing millimetres, rounded to 0.5 mm like Studio's scrub.
-            let delta = ((pos.x - drag.start_x) / scale.max(1e-3) * 2.0).round() / 2.0;
-            let value = drag.start_value + delta as f64;
-            if (dim.value - value).abs() > 1e-6 {
-                // A value the solver cannot reach keeps the last valid drawing; the
-                // user hears about it once, when the drag ends.
-                match app.engine.set_dimension(&drag.base, &drag.dimension, value) {
-                    Ok(next) => {
-                        app.doc_mut().document = next;
-                        app.redraw();
-                    }
-                    Err(_) => drag.limited = true,
-                }
-            }
-            ui.ctx().request_repaint();
-        }
-    }
-    if resp.drag_stopped() {
-        if let Some(drag) = app.drag.take() {
-            if drag.limited {
-                app.toast(lang.t("dim_limited"), false);
-            }
-            let end = app.doc().drawing.dimension.as_ref().map_or(drag.start_value, |d| d.value);
-            if (end - drag.start_value).abs() > 1e-6 {
-                let doc = app.doc().document.clone();
-                let detail = app.settings.units.format(end);
-                app.commit(doc, "dimension", &detail);
+    // Clicking a tube selects it (and opens its dimension); the empty canvas clears.
+    let handles = handles(app, &to_screen, scale);
+    if canvas_resp.clicked() {
+        if let Some(p) = canvas_resp.interact_pointer_pos() {
+            let hit = parts
+                .iter()
+                .filter_map(|(id, pts, half)| {
+                    let dist = pts.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min);
+                    (dist <= half.max(5.0) + 2.0).then_some((dist, id.clone()))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, id)| id);
+            app.doc_mut().selected = hit.clone();
+            if let Some(reading) = hit.as_deref().and_then(part_reading) {
+                app.open_reading(reading);
             }
         }
     }
+
+    // Standard readings, placed on the uncovered canvas clear of tubes, nodes and
+    // the overlays, then the node handles on top.
+    let mut placed = Vec::new();
+    let mut unplaced = Vec::new();
+    if app.settings.readings {
+        let rows: Vec<_> = crate::dims::readings(&app.doc().drawing.scene)
+            .into_iter()
+            .filter(|r| !app.settings.hidden_readings.iter().any(|h| h == r.id))
+            .collect();
+        let mut blockers: Vec<Rect> = parts
+            .iter()
+            .map(|(_, pts, half)| {
+                let r = Rect::from_points(pts);
+                r.expand(half + 3.0)
+            })
+            .collect();
+        blockers.extend(handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0)).expand(3.0)));
+        blockers.extend(covered.iter().copied());
+        let canvas = uncovered.intersect(work);
+        let font = theme::font_semibold(crate::dims::FONT);
+        let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), d.dimension).size().x;
+        placed = crate::dims::place(&rows, to_screen, canvas, blockers, width, canvas.width() < 600.0);
+        unplaced = rows.iter().filter(|r| !placed.iter().any(|p| p.id == r.id)).map(|r| r.id).collect();
+    }
+    app.probe.readings = placed.iter().map(|p| (p.id, p.rect)).collect();
+    app.probe.unplaced = unplaced;
+    app.probe.handles = handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0))).collect();
+
+    let active = match &app.drag {
+        Some(Drag { target: DragTarget::Reading(id), .. }) => Some(*id),
+        _ => None,
+    };
+    let editing = app.panel().and_then(|p| p.target);
+    let mut interactions = Vec::new();
+    for p in &placed {
+        let resp = ui.interact(p.rect, Id::NULL.with(("reading", p.id)), Sense::click_and_drag());
+        let emphasized = resp.hovered() || resp.dragged() || active == Some(p.id) || editing == Some(p.id);
+        let line = Stroke::new(if emphasized { 1.5 } else { 1.0 }, d.dimension.gamma_multiply(if emphasized { 1.0 } else { 0.8 }));
+        for l in &p.lines {
+            painter.add(egui::Shape::line(l.clone(), line));
+        }
+        interactions.push((p.clone(), resp, emphasized));
+    }
+    for (p, resp, emphasized) in interactions {
+        let editable = Engine::editable(&app.doc().drawing.scene, &app.doc().document, p.id);
+        let (fill, ink, border) = if active == Some(p.id) { (d.handle, d.handle_ink, d.handle) } else { (d.bg, d.dimension, d.guide) };
+        painter.rect(p.rect, CornerRadius::same(4), fill, Stroke::new(if emphasized { 1.5 } else { 0.65 }, border), StrokeKind::Inside);
+        painter.text(p.rect.center(), Align2::CENTER_CENTER, &p.label, theme::font_semibold(crate::dims::FONT), ink);
+        let name = lang.t(crate::dims::message(p.id));
+        let unit = if crate::dims::is_angle(p.id) { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
+        let value = format!("{}{unit}", app.value_text(p.id, p.value));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{name} {value}")));
+        let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
+        let resp = resp.on_hover_text(format!("{name} {value}\n{hint}"));
+        if editable && (resp.hovered() || resp.dragged()) {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+        }
+        if resp.clicked() {
+            app.open_reading(p.id);
+        }
+        if editable && resp.drag_started() {
+            if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
+                start_drag(app, DragTarget::Reading(p.id), o, p.value, [0.0; 2]);
+            }
+        }
+    }
+
+    for h in &handles {
+        if h.at != h.origin {
+            painter.line_segment([h.origin, h.at], Stroke::new(1.0, d.handle.gamma_multiply(0.7)));
+        }
+        let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(18.0)));
+        let resp = ui.interact(hit, Id::NULL.with(("node", h.id.as_str())), Sense::drag());
+        let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == h.id);
+        let r = if resp.hovered() || dragging { h.radius + 1.5 } else { h.radius };
+        painter.circle(h.at, r, d.handle, Stroke::new(1.5, d.bg));
+        let names = driver_names(lang, &h.drivers);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} · {names}", lang.t("node_move"))));
+        let resp = resp.on_hover_text(format!("{names}\n{}", lang.t("node_hint")));
+        if resp.hovered() || resp.dragged() {
+            ui.ctx().set_cursor_icon(if resp.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
+        }
+        if resp.drag_started() {
+            if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
+                let xy = app.doc().drawing.nodes.iter().find(|n| n.id == h.id).map_or([0.0; 2], |n| n.xy);
+                start_drag(app, DragTarget::Node(h.id.clone()), o, 0.0, xy);
+            }
+        }
+    }
+
+    // Follow the pointer: every step solves from the state at the start of the drag.
+    if let (Some(pos), false) = (ui.input(|i| i.pointer.latest_pos()), released) {
+        drag_to(app, pos, scale);
+    }
+}
+
+fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
+    let d = app.doc();
+    app.drag = Some(Drag {
+        target,
+        start,
+        start_value: value,
+        start_xy: xy,
+        base: d.document.clone(),
+        scene: d.drawing.scene.clone(),
+        last: None,
+        limited: false,
+    });
+}
+
+/// Move the drag to pointer `pos`: a reading scrubs by 0.5 mm per drawing
+/// millimetre of travel (Studio's dimension scrub) or 0.1° per 2 points; a node
+/// follows the pointer in drawing units.
+fn drag_to(app: &mut BikeCraftApp, pos: egui::Pos2, scale: f32) {
+    let Some(drag) = app.drag.as_ref() else { return };
+    let delta = pos - drag.start;
+    let next = match &drag.target {
+        DragTarget::Reading(id) => {
+            let step = if crate::dims::is_angle(id) {
+                (delta.x as f64 * 0.05 * 10.0).round() / 10.0
+            } else {
+                ((delta.x / scale.max(1e-3)) as f64 * 2.0).round() / 2.0
+            };
+            [drag.start_value + step, 0.0]
+        }
+        DragTarget::Node(_) => {
+            [(drag.start_xy[0] + delta.x / scale.max(1e-3)) as f64, (drag.start_xy[1] + delta.y / scale.max(1e-3)) as f64]
+        }
+    };
+    if drag.last == Some(next) || (drag.last.is_none() && delta.length() < 1.0) {
+        return;
+    }
+    let result = match &drag.target {
+        DragTarget::Reading(id) => app.engine.set_reading(&drag.base, &drag.scene, id, next[0]),
+        DragTarget::Node(id) => app.engine.move_node(&drag.base, &drag.scene, id, next),
+    };
+    let drag = app.drag.as_mut().expect("drag");
+    drag.last = Some(next);
+    match result {
+        // A value the solver cannot reach keeps the last valid drawing; the user
+        // hears about it once, when the drag ends.
+        Ok(doc) => {
+            app.doc_mut().document = doc;
+            app.redraw();
+        }
+        Err(_) => drag.limited = true,
+    }
+}
+
+/// End the drag: one undo step for the whole gesture, if anything changed.
+fn finish_drag(app: &mut BikeCraftApp) {
+    let Some(drag) = app.drag.take() else { return };
+    let lang = app.lang();
+    if drag.limited {
+        app.toast(lang.t("dim_limited"), false);
+    }
+    let doc = app.doc().document.clone();
+    if doc == drag.base {
+        return;
+    }
+    let detail = match &drag.target {
+        DragTarget::Reading(id) => {
+            let v = app.reading_value(id).unwrap_or(drag.start_value);
+            format!("{} {}", crate::dims::code(id), app.value_text(id, v))
+        }
+        DragTarget::Node(id) => {
+            let drivers = app.doc().drawing.nodes.iter().find(|n| n.id == *id).map(|n| n.drivers.clone()).unwrap_or_default();
+            driver_names(lang, &drivers)
+        }
+    };
+    let kind = if matches!(drag.target, DragTarget::Node(_)) { "node" } else { "dimension" };
+    app.commit(doc, kind, &detail);
 }
 
 fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
@@ -529,64 +720,112 @@ fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMode, f
     egui::ScrollArea::vertical().id_salt("tree-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
         match ws {
-            "progetto" => {
-                tree_group(ui, &t, "ruler", lang.t("geometry"), true);
-                for (i, f) in PRIMARY.iter().enumerate() {
-                    let unit = if f.angle { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
-                    let value = format!("{}{unit}", app.field_text(f));
-                    if tree_row(ui, &t, Some(f.letter), f.label(lang), &value).clicked() {
-                        app.open_command("primary");
-                        if let Some(p) = app.panel_mut() {
-                            p.focus = Some(i);
-                        }
-                    }
-                }
-                tree_group(ui, &t, "pencil-ruler", lang.t("dimensions"), true);
-                let tt = app
-                    .doc()
-                    .drawing
-                    .dimension
-                    .as_ref()
-                    .map(|d| format!("{} {}", app.settings.units.format(d.value), app.settings.units.suffix()))
-                    .unwrap_or_default();
-                tree_row(ui, &t, None, lang.t("top_tube"), &tt);
-                for (icon, key, phase) in [("layers", "tubes", "U2"), ("cog", "components", "U3")] {
-                    tree_group(ui, &t, icon, lang.t(key), false);
-                    let _ = phase;
-                }
-            }
+            "progetto" => project_tree(app, ui, &t),
             "disegno" => {
                 tree_group(ui, &t, "layout-template", lang.t("sheet1"), true);
-                tree_row(ui, &t, None, lang.t("side_view"), "1:5");
-                tree_row(ui, &t, None, lang.t("title_block"), "");
+                tree_row(ui, &t, None, lang.t("side_view"), "1:5", false);
+                tree_row(ui, &t, None, lang.t("title_block"), "", false);
             }
             _ => {
                 tree_group(ui, &t, "box", lang.t("bodies"), true);
                 for name in [lang.t("frame"), lang.t("fork"), lang.t("wheels")] {
-                    tree_row(ui, &t, None, name, "U4");
+                    tree_row(ui, &t, None, name, "U4", false);
                 }
             }
         }
     });
 }
 
-fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) {
+/// The project tree (§3.1): geometry (A–F), the standard readings with their
+/// eye toggles, the frame's tubes and the components (U3). Clicking a row opens
+/// its panel; clicking a tube selects it on the drawing.
+fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
+    let lang = app.lang();
+    let units = app.settings.units;
+    tree_group(ui, t, "ruler", lang.t("geometry"), true);
+    for (i, f) in PRIMARY.iter().enumerate() {
+        let unit = if f.angle { "°".to_string() } else { format!(" {}", units.suffix()) };
+        let value = format!("{}{unit}", app.field_text(f));
+        if tree_row(ui, t, Some(f.letter), f.label(lang), &value, false).clicked() {
+            app.open_command("primary");
+            if let Some(p) = app.panel_mut() {
+                p.focus = Some(i);
+            }
+        }
+    }
+
+    // Dimensions: one eye for all (Studio's preset toggle), one per reading.
+    let on = app.settings.readings;
+    let header = tree_group(ui, t, "pencil-ruler", lang.t("dimensions"), true);
+    let eye = Rect::from_center_size(pos2(header.right() - 16.0, header.center().y), vec2(24.0, 24.0));
+    let tip = lang.t(if on { "readings_hide" } else { "readings_show" });
+    if widgets::icon_button_at(ui, eye, if on { "eye" } else { "eye-off" }, tip, t.icon, t.hover).clicked() {
+        app.settings.readings = !on;
+    }
+    let editing = app.panel().and_then(|p| p.target);
+    let placed: Vec<&str> = app.probe.readings.iter().map(|(id, _)| *id).collect();
+    for row in crate::dims::readings(&app.doc().drawing.scene) {
+        let hidden = app.settings.hidden_readings.iter().any(|h| h == row.id);
+        let unit = if crate::dims::is_angle(row.id) { "°".to_string() } else { format!(" {}", units.suffix()) };
+        let value = format!("{}{unit}", app.value_text(row.id, row.value));
+        let resp = tree_row(ui, t, Some(crate::dims::code(row.id)), lang.t(crate::dims::message(row.id)), &value, editing == Some(row.id));
+        let eye = Rect::from_center_size(pos2(resp.rect.left() + 12.0, resp.rect.center().y), vec2(20.0, 20.0));
+        let shown = on && !hidden;
+        let tip = if !shown {
+            lang.t("reading_hidden")
+        } else if placed.contains(&row.id) {
+            lang.t("reading_show")
+        } else {
+            lang.t("reading_unplaced")
+        };
+        let toggled = widgets::icon_button_at(ui, eye, if shown { "eye" } else { "eye-off" }, tip, t.icon, t.hover).clicked();
+        if toggled {
+            app.toggle_reading(row.id);
+        } else if resp.clicked() {
+            app.open_reading(row.id);
+        }
+    }
+
+    tree_group(ui, t, "layers", lang.t("tubes"), true);
+    let selected = app.doc().selected.clone();
+    let tubes: Vec<(String, Option<f64>)> = app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect();
+    for (id, length) in tubes {
+        let value = length.map_or(String::new(), |l| format!("{} {}", units.format(l), units.suffix()));
+        if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
+            let again = selected.as_deref() == Some(id.as_str());
+            app.doc_mut().selected = (!again).then(|| id.clone());
+            if let (false, Some(reading)) = (again, part_reading(&id)) {
+                app.open_reading(reading);
+            }
+        }
+    }
+    tree_group(ui, t, "cog", lang.t("components"), false);
+    let phase = format!("{} U3", lang.t("phase"));
+    let r = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover()).0;
+    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, phase, theme::font(size::FONT_SMALL), t.text_dim);
+}
+
+fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> Rect {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
     ui.painter().text(pos2(r.left() + 6.0, r.center().y), Align2::LEFT_CENTER, if open { "▾" } else { "▸" }, theme::font(10.0), t.text_dim);
     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 24.0, r.center().y), vec2(14.0, 14.0)), icon, t.icon);
     ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, label, theme::font_semibold(size::FONT_LABEL), t.text);
+    r
 }
 
-fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &str) -> egui::Response {
+fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &str, selected: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{label} {value}")));
-    if resp.hovered() {
+    if selected {
+        ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.accent_soft);
+    } else if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.hover);
     }
     let mut x = r.left() + 26.0;
     if let Some(l) = letter {
-        ui.painter().text(pos2(x + 4.0, r.center().y), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
-        x += 14.0;
+        let w = ui.painter().layout_no_wrap(l.to_owned(), theme::font_semibold(size::FONT_SMALL), t.accent).size().x;
+        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
+        x += w.max(8.0) + 6.0;
     }
     let value_w = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_BODY), t.text).size().x;
     let clip = Rect::from_min_max(pos2(x, r.top()), pos2(r.right() - value_w - 12.0, r.bottom()));
@@ -624,10 +863,12 @@ fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: bool) {
 fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode, edge: Edge, work: Rect) {
     let t = app.tokens;
     let lang = app.lang();
-    let Some(cmd_id) = app.panel().map(|p| p.cmd) else { return };
+    let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
     let cmd = commands::find(cmd_id);
-    let title = cmd.map_or(cmd_id, |c| c.label(lang));
-    let icon = cmd.map_or("sliders-horizontal", |c| c.icon);
+    let (title, icon) = match target {
+        Some(id) => (lang.t(crate::dims::message(id)), "pencil-ruler"),
+        None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
+    };
     widgets::paint_card(ui, rect, &t);
     panel_header(ui, &t, rect, icon, title);
 
@@ -701,6 +942,8 @@ fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMod
     egui::ScrollArea::vertical().id_salt("params-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
+        } else if let Some(id) = target {
+            reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
             let phase = cmd.map_or("", |c| c.phase());
             ui.add_space(6.0);
@@ -782,11 +1025,48 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let drawing = &app.doc().drawing;
     let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
     let len = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{} {}", units.format(v), units.suffix()));
-    let tt = drawing.dimension.as_ref().map(|d| d.value);
+    let tt = drawing.parts.iter().find(|p| p.id == "top_tube").and_then(|p| p.length);
     widgets::value_row(ui, lang.t("top_tube"), &len(tt), 140.0);
     widgets::value_row(ui, lang.t("wheelbase"), &len(m("wheelbase_mm")), 140.0);
     widgets::value_row(ui, lang.t("trail"), &len(m("trail_mm")), 140.0);
     widgets::value_row(ui, lang.t("bb_height"), &len(m("bb_height_mm")), 140.0);
+}
+
+/// The one-field panel a reading opens (clicking it on the drawing or in the tree).
+fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: bool) {
+    let t = app.tokens;
+    let lang = app.lang();
+    let units = app.settings.units;
+    let editable = Engine::editable(&app.doc().drawing.scene, &app.doc().document, id);
+    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    let unit = if crate::dims::is_angle(id) { "°" } else { units.suffix() };
+    let field = Id::NULL.with(("reading-field", id));
+    if app.panel_mut().and_then(|p| p.focus.take()).is_some() {
+        ui.memory_mut(|m| m.request_focus(field));
+    }
+    let mut draft = app.panel().and_then(|p| p.draft.first().cloned()).unwrap_or_default();
+    let row = widgets::Row { letter: None, label: lang.t(crate::dims::message(id)), unit, label_width: label_w, invalid: false };
+    let mut commit = false;
+    if editable {
+        let out = widgets::number_row(ui, field, row, &mut draft);
+        commit = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    } else {
+        widgets::value_row(ui, row.label, &format!("{draft} {unit}"), label_w);
+    }
+    if let Some(p) = app.panel_mut() {
+        if let Some(d) = p.draft.first_mut() {
+            *d = draft;
+        }
+    }
+    if commit {
+        app.apply_panel();
+    }
+    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
+        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+    }
+    ui.add_space(6.0);
+    let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
+    ui.label(egui::RichText::new(hint).size(size::FONT_SMALL).color(t.text_dim));
 }
 
 /// A small lettered side schematic (wheels, frame, A–F); returns the clicked letter's index.

@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::engine::Engine;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
@@ -64,12 +65,13 @@ fn open_edit_undo_redo_save_and_reopen() {
     assert_eq!(a.doc().history.steps().len(), 1);
     let original = a.doc().history.revision().to_string();
 
-    // Edit 1: the primary-dimensions panel (reach + 5 mm).
+    // Edit 1: the primary-dimensions panel (reach + 5 mm, as shown: ground basis).
     a.open_command("primary");
-    let reach = a.doc().drawing.reach;
+    let shown = |a: &BikeCraftApp| Engine::shown_value(&a.doc().drawing, "reach").unwrap();
+    let reach = shown(a);
     a.panel_mut().unwrap().draft[0] = format!("{:.1}", reach + 5.0);
     assert!(a.apply_panel());
-    assert!((a.doc().drawing.reach - reach - 5.0).abs() < 0.01);
+    assert!((shown(a) - (reach * 10.0).round() / 10.0 - 5.0).abs() < 0.01);
     // Edit 2: the top-tube dimension, as a drag commits it.
     let dim = a.doc().drawing.dimension.clone().unwrap();
     let next = a.engine.set_dimension(&a.doc().document, &dim, dim.value + 12.0).unwrap();
@@ -84,7 +86,7 @@ fn open_edit_undo_redo_save_and_reopen() {
     a.run(Action::Undo, &ctx);
     assert_eq!(a.doc().history.revision(), original);
     assert!(!a.doc().dirty());
-    assert!((a.doc().drawing.reach - reach).abs() < 0.01, "the drawing follows the undo");
+    assert!((shown(a) - reach).abs() < 0.01, "the drawing follows the undo");
     a.run(Action::Redo, &ctx);
     a.run(Action::Redo, &ctx);
     assert_eq!(a.doc().history.revision(), edited);
