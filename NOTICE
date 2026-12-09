@@ -16,3 +16,17 @@ OpenFrame DL0009: Copyright (c) 2025 openframe-cc, MIT.
 DejaVu Sans and DejaVu Sans Mono include Bitstream Vera and Arev glyphs.
 See docs/deploy/licenses.md in the source or licenses.md in the distribution,
 THIRD-PARTY-NOTICES.txt, and the notices supplied with the corresponding components.
+
+The egui app (apps/bikecraft-egui) adapts parts of SolidCraft,
+https://github.com/tangency-labs/solidcraft, commit
+2d0d3d4b5f709086ff4c8095a037c50bc3634f92: design tokens, the egui style
+mapping, the ribbon overflow rule and the look of its start page, form
+fields, history bar and cards (crates/theme, crates/ui-kit). Copyright (c)
+2026 SolidCraft contributors, MIT OR Apache-2.0. The adapted files say so in
+their headers and were changed. SolidCraft's name, logo, app icon and
+interface icon artwork (its brand licence) are not used.
+Interface icons: Lucide, Copyright (c) Lucide Contributors (portions Feather,
+Copyright (c) Cole Bemis, MIT), ISC licence
+(apps/bikecraft-egui/kit/assets/icons/LICENSE-lucide.txt).
+IBM Plex Sans: Copyright IBM Corp., SIL Open Font License 1.1
+(apps/bikecraft-egui/kit/assets/fonts/OFL-IBMPlexSans.txt).
