@@ -4386,6 +4386,8 @@ export const french = {
   "driveWizard.rearCog": "Pignon arrière",
   "driveWizard.fit": "Interfaces du cadre",
   "driveWizard.manual": "Configuration manuelle",
+  "driveWizard.speedGroup": "{speeds} vitesses",
+  "driveWizard.otherGroup": "Autre",
   "driveWizard.gear": "Rapport interne",
   "driveWizard.mount": "Fixation sur ce cadre",
   "driveWizard.unknown": "Inconnu",

@@ -136,7 +136,7 @@ function optionSpecs(record, gears, front, parameters) {
     parts.push(front ? teeth.join("/") + text("driveWizard.toothUnit")
       : teeth.length + text("driveWizard.speedUnit") + " · " + Math.min(...teeth) + "–" + Math.max(...teeth) + text("driveWizard.toothUnit"));
     if (front) {
-      const speed = record.interfaces?.drivetrain_configuration?.split("x")[1];
+      const speed = specs.rear_speeds ?? record.interfaces?.drivetrain_configuration?.split("x")[1];
       if (speed) parts.push(speed + text("driveWizard.speedUnit"));
       if (parameters?.crank_length_mm) parts.push(number(parameters.crank_length_mm) + " mm");
     }
@@ -287,14 +287,14 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     };
   }
 
-  function filteredPicker(input, slot, choices, placeholder, selected) {
+  function filteredPicker(input, slot, choices, placeholder, selected, groupFor) {
     const compactGear = ({teeth, chainline_mm}) => ({teeth, chainline_mm});
     const selection = pickerSelection();
     const front = slot === "crankset" || slot === "front_derailleur";
     const rows = choices.map(({value, row}, index) => {
       const record = recordById(row.id) ?? row;
       const gears = row.parameters && catalog.gearRows({drivetrain:selection}, slot, row.parameters);
-      return {id:row.id, value, index, name:productName(row), record, gears:gears?.map(compactGear), parameters:row.parameters};
+      return {id:row.id, value, index, name:productName(row), group:groupFor?.(row), record, gears:gears?.map(compactGear), parameters:row.parameters};
     });
     const details = element(input.parentElement, "small");
     details.className = "drive-option-details";
@@ -305,9 +305,25 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       const visible = rows.filter((row, i) => row.value === value || draft.showIncompatible ||
         !Object.keys(problems?.[i] ?? {}).length);
       input.replaceChildren(localizedOption(placeholder, ""));
-      const excluded = document.createElement("optgroup");
-      excluded.className = "drive-option-excluded";
-      excluded.label = text("driveWizard.otherOptions");
+      const groups = new Map();
+      const excluded = new Map();
+      const appendOption = (option, group, issues) => {
+        if (!group && !issues) {
+          input.append(option);
+          return;
+        }
+        const target = issues ? excluded : groups;
+        if (!target.has(group)) {
+          const node = document.createElement("optgroup");
+          node.label = issues
+            ? [text("driveWizard.otherOptions"), group].filter(Boolean).join(" · ")
+            : group;
+          if (issues) node.className = "drive-option-excluded";
+          target.set(group, node);
+          if (!issues) input.append(node);
+        }
+        target.get(group).append(option);
+      };
       for (const row of visible) {
         const issues = Object.entries(problems?.[row.index] ?? {});
         const first = issues.find(([, check]) => check.status === "incompatible") ?? issues[0];
@@ -316,9 +332,9 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
           name:[row.name, optionSpecs(row.record, row.gears, front, row.parameters),
             first && checkText(...first)].filter(Boolean).join(" · "),
         }));
-        (issues.length ? excluded : input).append(option);
+        appendOption(option, row.group, issues.length > 0);
       }
-      if (excluded.childElementCount) input.append(excluded);
+      input.append(...excluded.values());
       input.value = value;
       const row = rows.find(row => row.value === input.value);
       bindMessage(details, row ? "driveWizard.option" : null, () => ({
@@ -389,7 +405,21 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       return draft.type !== "belt" && (!single || (front && teeth?.length === 1));
     });
     const toothKey = front ? "chainring_teeth" : "cassette_teeth";
-    const names = new Map(choices.map((row, i) => [String(i), row]));
+    // Group by rear speeds, then sort by range so long catalog lists stay scannable.
+    const speedsOf = row => recordById(row.id)?.drivetrain?.rear_speeds ??
+      (front ? undefined : row.parameters.cassette_teeth?.length);
+    const rangeKey = row => {
+      const teeth = row.parameters[toothKey] ?? [];
+      return front ? [-teeth.length, -(teeth[0] ?? 0), -(teeth.at(-1) ?? 0)] : [teeth[0] ?? 0, teeth.at(-1) ?? 0];
+    };
+    const compare = (a, b) => (speedsOf(b) ?? 0) - (speedsOf(a) ?? 0) ||
+      rangeKey(a).map((value, i) => value - rangeKey(b)[i]).find(Boolean) ||
+      productName(a).localeCompare(productName(b), undefined, {numeric:true});
+    const groupFor = row => {
+      const speeds = speedsOf(row);
+      return speeds ? text("driveWizard.speedGroup", {speeds}) : text("driveWizard.otherGroup");
+    };
+    const names = new Map(choices.sort(compare).map((row, i) => [String(i), row]));
     const desired = config[slot];
     const value = [...names.entries()].find(([, row]) => row.id === desired?.id && row.variant === desired.variant)?.[0];
     const requiresCassette = !front && draft.type === "powershift" && !single;
@@ -402,7 +432,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     }) : null;
     if (picker) {
       if (draft.type === "derailleur") toggleCompatibility();
-      filteredPicker(picker, slot, [...names].map(([value, row]) => ({value, row})), placeholder, value);
+      filteredPicker(picker, slot, [...names].map(([value, row]) => ({value, row})), placeholder, value, groupFor);
     }
     if (requiresCassette && !names.size) say("driveWizard.unavailable");
     if (draft.type === "belt") beltSprocket(front, key);

@@ -187,6 +187,26 @@ specifiche dei componenti effettivamente scelti.
   pedivella restano opzioni del modello. Le guarniture SRAM sono nella sezione
   sopra.
 
+## Cassette e corone
+
+Il catalogo comprende 353 cassette da 8 a 13 velocità e 402 combinazioni di
+corone per strada, gravel e MTB. I marchi sono Shimano, SRAM, Campagnolo,
+microSHIFT, SunRace, Garbaruk, e*thirteen, Classified, Rotor, Box Components,
+TRP e FSA.
+
+- Ogni cassetta riporta la sequenza completa dei pignoni, il corpetto, la
+  catena e il sistema o passo di cambiata. Riporta anche il peso, se è
+  ufficiale.
+- Ogni combinazione di corone riporta i denti, il BCD o lo standard direct
+  mount, le velocità e la differenza tra le corone.
+- Tutte le fonti nuove sono documenti ufficiali del produttore, citati per
+  pagina. Nessun valore usa `unofficial_values`.
+
+Nel wizard della trasmissione di Studio le scelte sono ordinate per numero di
+velocità e poi per gamma, raggruppate per velocità. Formato dei record,
+matrice di copertura e lacune sono in
+[`docs/specs/drivetrain-catalog.md`](specs/drivetrain-catalog.md#cassettes-and-chainring-sets).
+
 ## Yoke e forcellini
 
 Per uno yoke servono famiglia, materiale, processo, interfaccia scatola BB,

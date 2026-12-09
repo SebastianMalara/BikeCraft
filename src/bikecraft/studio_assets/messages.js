@@ -4389,6 +4389,8 @@ export const messages = {
   "driveWizard.rearCog": {"it": "Pignone posteriore", "en": "Rear sprocket"},
   "driveWizard.fit": {"it": "Interfacce del telaio", "en": "Frame interfaces"},
   "driveWizard.manual": {"it": "Configurazione manuale", "en": "Manual setup"},
+  "driveWizard.speedGroup": {"it": "{speeds} velocità", "en": "{speeds}-speed"},
+  "driveWizard.otherGroup": {"it": "Altro", "en": "Other"},
   "driveWizard.gear": {"it": "Rapporto interno", "en": "Internal gear"},
   "driveWizard.mount": {"it": "Attacco su questo telaio", "en": "Mount on this frame"},
   "driveWizard.unknown": {"it": "Sconosciuto", "en": "Unknown"},

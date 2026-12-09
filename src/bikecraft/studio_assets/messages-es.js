@@ -4386,6 +4386,8 @@ export const spanish = {
   "driveWizard.rearCog": "Piñón trasero",
   "driveWizard.fit": "Interfaces del cuadro",
   "driveWizard.manual": "Configuración manual",
+  "driveWizard.speedGroup": "{speeds} velocidades",
+  "driveWizard.otherGroup": "Otros",
   "driveWizard.gear": "Marcha interna",
   "driveWizard.mount": "Montaje en este cuadro",
   "driveWizard.unknown": "Desconocido",
