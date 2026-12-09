@@ -3705,13 +3705,18 @@ async function exerciseStudioEnglish(page) {
   assert.match(await page.locator('#wheelbase').textContent(),/\d,\d mm/);
   const svg = page.locator('#drawing > svg');
   await page.locator('#drawing').press('Equal');
-  const zoom = await svg.getAttribute('viewBox');
+  const camera = () => svg.evaluate(node => {
+    const {x, y, width, height} = node.viewBox.baseVal;
+    return [x + width / 2, y + height / 2, node.getScreenCTM().a];
+  });
+  const zoom = await camera();
   await svg.evaluate(node => { window.__languageDrawing = node; });
   await page.context().setOffline(true);
   try {
     await switchLanguage('en');
     assert.equal(await svg.evaluate(node => node === window.__languageDrawing),true);
-    assert.equal(await svg.getAttribute('viewBox'),zoom);
+    const localized = await camera();
+    assert.ok(localized.every((value, index) => Math.abs(value - zoom[index]) < 1e-6));
     assert.equal(await svg.getAttribute('aria-label'),'Frame side view');
   } finally {
     await page.context().setOffline(false);
