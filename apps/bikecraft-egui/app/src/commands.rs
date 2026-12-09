@@ -1,501 +1,435 @@
-//! Commands as static data (SolidCraft's pattern, not its code): every command has
-//! an id, labels, an icon and the plan phase that brings its interface. The ribbon
-//! layout is plain data per workspace and tab (UI plan §3.1–§3.3). In U0 only
-//! `primary` (primary dimensions) is a real panel; the others open a stub panel
-//! that names the phase.
+//! Every command in one static table (SolidCraft's pattern, not its code): id, label
+//! key, icon, environment (app-wide or a workspace), ribbon tab and group, shortcut,
+//! enabled state and what it runs. The ribbon, the command search, the keyboard
+//! shortcuts, the macOS menu and Settings → Shortcuts are all built from [`COMMANDS`];
+//! tab and group order follow the table. Labels are message keys (`cmd.<id>` for
+//! ribbon commands; tabs `tab.<id>`, groups `group.<id>`) in `assets/i18n/shell.json`.
+//!
+//! In U1 only `primary` (primary dimensions) is a real panel; the other ribbon
+//! commands open a stub panel naming the plan phase that brings them.
+
+use egui::{Key, KeyboardShortcut, Modifiers};
 
 use crate::i18n::Lang;
+use crate::io::Action;
+use crate::settings::Page;
 
-pub struct Cmd {
+/// Where a command lives: the whole app (app bar, menus, search) or one workspace's ribbon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Env {
+    App,
+    Progetto,
+    Disegno,
+    Model,
+}
+
+/// When a command can run; the app evaluates it ([`crate::app::BikeCraftApp::enabled`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    Always,
+    /// A project is open.
+    Document,
+    CanUndo,
+    CanRedo,
+    /// More than one project is open.
+    SeveralDocuments,
+}
+
+/// What a command does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    Action(Action),
+    /// Opens the parameter panel; `phase` names the plan phase that brings its
+    /// interface ("" = live now).
+    Panel {
+        phase: &'static str,
+    },
+}
+
+/// A key with command (⌘ / Ctrl), shift or control (⌃ on macOS) held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shortcut {
+    pub command: bool,
+    pub shift: bool,
+    pub ctrl: bool,
+    pub key: Key,
+}
+
+impl Shortcut {
+    pub fn egui(self) -> KeyboardShortcut {
+        let mut m = Modifiers::NONE;
+        if self.command {
+            m |= Modifiers::COMMAND;
+        }
+        if self.shift {
+            m |= Modifiers::SHIFT;
+        }
+        if self.ctrl {
+            m |= Modifiers::CTRL;
+        }
+        KeyboardShortcut::new(m, self.key)
+    }
+
+    /// "⇧⌘S" on macOS, "Ctrl+Shift+S" elsewhere.
+    pub fn text(self, mac: bool) -> String {
+        let names = if mac { egui::ModifierNames::SYMBOLS } else { egui::ModifierNames::NAMES };
+        let key = match self.key {
+            Key::Equals | Key::Plus => "+",
+            Key::Minus => "−",
+            Key::Comma => ",",
+            k => k.symbol_or_name(),
+        };
+        let mut m = Modifiers::NONE;
+        if self.ctrl {
+            m |= Modifiers::CTRL;
+        }
+        if self.shift {
+            m |= Modifiers::SHIFT;
+        }
+        if self.command {
+            m |= if mac { Modifiers::MAC_CMD } else { Modifiers::CTRL };
+        }
+        let mods = names.format(&m, mac);
+        if mods.is_empty() {
+            key.to_string()
+        } else if mac {
+            format!("{mods}{key}")
+        } else {
+            format!("{mods}+{key}")
+        }
+    }
+}
+
+pub struct Command {
     pub id: &'static str,
-    pub it: &'static str,
-    pub en: &'static str,
+    /// Message key of the label.
+    pub label: &'static str,
     pub icon: &'static str,
-    /// The plan phase that brings this command's interface ("" = live in U0).
-    pub phase: &'static str,
+    pub env: Env,
+    /// Ribbon tab and group ids ("" for app commands, which are not on the ribbon).
+    pub tab: &'static str,
+    pub group: &'static str,
+    pub shortcut: Option<Shortcut>,
+    pub when: When,
+    pub run: Run,
 }
 
-pub struct GroupDef {
-    pub it: &'static str,
-    pub en: &'static str,
-    pub cmds: &'static [Cmd],
+const fn sc(command: bool, shift: bool, ctrl: bool, key: Key) -> Option<Shortcut> {
+    Some(Shortcut { command, shift, ctrl, key })
+}
+const fn cmd(key: Key) -> Option<Shortcut> {
+    sc(true, false, false, key)
+}
+const fn cmd_shift(key: Key) -> Option<Shortcut> {
+    sc(true, true, false, key)
 }
 
-pub struct TabDef {
-    pub id: &'static str,
-    pub it: &'static str,
-    pub en: &'static str,
-    pub groups: &'static [GroupDef],
+macro_rules! app {
+    ($id:literal, $label:literal, $icon:literal, $shortcut:expr, $when:ident, $action:expr) => {
+        Command {
+            id: $id,
+            label: $label,
+            icon: $icon,
+            env: Env::App,
+            tab: "",
+            group: "",
+            shortcut: $shortcut,
+            when: When::$when,
+            run: Run::Action($action),
+        }
+    };
 }
+
+macro_rules! rib {
+    ($id:literal, $icon:literal, $env:ident, $tab:literal, $group:literal, $phase:literal) => {
+        Command {
+            id: $id,
+            label: concat!("cmd.", $id),
+            icon: $icon,
+            env: Env::$env,
+            tab: $tab,
+            group: $group,
+            shortcut: None,
+            when: When::Document,
+            run: Run::Panel { phase: $phase },
+        }
+    };
+}
+
+pub const COMMANDS: &[Command] = &[
+    // App-wide: app bar, menus, keyboard, search.
+    app!("home", "home", "house", cmd_shift(Key::H), Always, Action::Home),
+    app!("new", "new", "file-plus", cmd(Key::N), Always, Action::New),
+    app!("open", "open", "folder-open", cmd(Key::O), Always, Action::Open),
+    app!("import", "import", "file-input", cmd(Key::I), Always, Action::ImportBikegeocalc),
+    app!("save", "save", "save", cmd(Key::S), Document, Action::Save),
+    app!("save_as", "save_as", "save", cmd_shift(Key::S), Document, Action::SaveAs),
+    app!("close_tab", "close_tab", "x", cmd(Key::W), Document, Action::CloseTab),
+    app!("next_tab", "next_tab", "chevron-right", sc(false, false, true, Key::Tab), SeveralDocuments, Action::NextTab),
+    app!("prev_tab", "prev_tab", "chevron-left", sc(false, true, true, Key::Tab), SeveralDocuments, Action::PrevTab),
+    app!("undo", "undo", "undo-2", cmd(Key::Z), CanUndo, Action::Undo),
+    app!("redo", "redo", "redo-2", cmd_shift(Key::Z), CanRedo, Action::Redo),
+    app!("ws0", "ws_progetto", "bike", cmd(Key::Num1), Document, Action::Workspace(0)),
+    app!("ws1", "ws_disegno", "layout-template", cmd(Key::Num2), Document, Action::Workspace(1)),
+    app!("ws2", "ws_3d", "box", cmd(Key::Num3), Document, Action::Workspace(2)),
+    app!("toggle_tree", "toggle_tree", "panel-left", cmd(Key::B), Document, Action::ToggleTree),
+    app!("toggle_params", "toggle_params", "panel-right", cmd(Key::E), Document, Action::ToggleParams),
+    app!("fit_view", "fit_view", "scan", cmd(Key::Num0), Document, Action::FitView),
+    app!("zoom_in", "zoom_in", "zoom-in", cmd(Key::Equals), Document, Action::ZoomIn),
+    app!("zoom_out", "zoom_out", "zoom-out", cmd(Key::Minus), Document, Action::ZoomOut),
+    app!("theme_toggle", "theme_toggle", "moon", None, Always, Action::ToggleTheme),
+    app!("settings", "settings", "settings", cmd(Key::Comma), Always, Action::Settings),
+    app!("about", "about", "info", None, Always, Action::About),
+    app!("quit", "quit", "log-out", cmd(Key::Q), Always, Action::Quit),
+    // Progetto (UI plan §3.1).
+    rib!("primary", "ruler", Progetto, "telaio", "geometria", ""),
+    rib!("rear", "triangle", Progetto, "telaio", "geometria", "U2"),
+    rib!("references", "pencil-ruler", Progetto, "telaio", "geometria", "U2"),
+    rib!("topology", "spline", Progetto, "telaio", "forma", "U2"),
+    rib!("special", "bike", Progetto, "telaio", "forma", "U3"),
+    rib!("add_tube", "plus", Progetto, "telaio", "forma", "U2"),
+    rib!("lock", "lock", Progetto, "telaio", "vincoli", "U2"),
+    rib!("solve_modes", "sliders-horizontal", Progetto, "telaio", "vincoli", "U2"),
+    rib!("import_geometry", "file-input", Progetto, "telaio", "dati", "U2"),
+    rib!("sources", "info", Progetto, "telaio", "dati", "U2"),
+    rib!("tube_catalog", "layers", Progetto, "tubi", "tubi", "U2"),
+    rib!("profile", "spline", Progetto, "tubi", "tubi", "U2"),
+    rib!("sections", "circle-dot", Progetto, "tubi", "tubi", "U2"),
+    rib!("sleeves", "layers", Progetto, "tubi", "tubi", "U2"),
+    rib!("seatstays", "spline", Progetto, "tubi", "carro", "U2"),
+    rib!("chainstays", "spline", Progetto, "tubi", "carro", "U2"),
+    rib!("rear_triangle", "triangle", Progetto, "tubi", "carro", "U2"),
+    rib!("material", "layers", Progetto, "tubi", "materiale", "U2"),
+    rib!("miters", "scissors", Progetto, "tubi", "officina", "U4"),
+    rib!("routing", "spline", Progetto, "tubi", "officina", "U3"),
+    rib!("fork", "spline", Progetto, "componenti", "avantreno", "U3"),
+    rib!("headset", "circle-dot", Progetto, "componenti", "avantreno", "U3"),
+    rib!("stem", "ruler", Progetto, "componenti", "avantreno", "U3"),
+    rib!("handlebar", "spline", Progetto, "componenti", "avantreno", "U3"),
+    rib!("saddle", "user", Progetto, "componenti", "seduta", "U3"),
+    rib!("seatpost", "ruler", Progetto, "componenti", "seduta", "U3"),
+    rib!("wheels", "circle-dot", Progetto, "componenti", "ruote_freni", "U3"),
+    rib!("brakes", "circle-dot", Progetto, "componenti", "ruote_freni", "U3"),
+    rib!("bottles", "box", Progetto, "componenti", "accessori", "U3"),
+    rib!("fenders", "spline", Progetto, "componenti", "accessori", "U3"),
+    rib!("rack", "table", Progetto, "componenti", "accessori", "U3"),
+    rib!("bags", "box", Progetto, "componenti", "accessori", "U3"),
+    rib!("from_catalog", "book-open", Progetto, "componenti", "catalogo", "U3"),
+    rib!("parts_library", "layers", Progetto, "componenti", "catalogo", "U3"),
+    rib!("drive_wizard", "sparkles", Progetto, "trasmissione", "impianto", "U3"),
+    rib!("chainrings", "cog", Progetto, "trasmissione", "impianto", "U3"),
+    rib!("cranks", "cog", Progetto, "trasmissione", "impianto", "U3"),
+    rib!("chain", "spline", Progetto, "trasmissione", "trasmissione", "U3"),
+    rib!("chainline", "move-horizontal", Progetto, "trasmissione", "trasmissione", "U3"),
+    rib!("derailleurs", "cog", Progetto, "trasmissione", "trasmissione", "U3"),
+    rib!("drive_lab", "flask-conical", Progetto, "trasmissione", "laboratorio", "U3"),
+    rib!("gear_table", "table", Progetto, "trasmissione", "laboratorio", "U3"),
+    rib!("drive_compat", "shield-check", Progetto, "trasmissione", "verifica", "U3"),
+    rib!("rider_profile", "user", Progetto, "ciclista", "ciclista", "U3"),
+    rib!("posture", "user", Progetto, "ciclista", "ciclista", "U3"),
+    rib!("shoes", "user", Progetto, "ciclista", "ciclista", "U3"),
+    rib!("assisted_fit", "sparkles", Progetto, "ciclista", "fit", "U3"),
+    rib!("show_rider", "eye", Progetto, "ciclista", "fit", "U3"),
+    rib!("mass", "gauge", Progetto, "verifiche", "carichi", "U3"),
+    rib!("tolerances", "ruler", Progetto, "verifiche", "carichi", "U3"),
+    rib!("steering", "rotate-3d", Progetto, "verifiche", "guida", "U3"),
+    rib!("lean", "triangle", Progetto, "verifiche", "guida", "U3"),
+    rib!("fork_travel", "move-horizontal", Progetto, "verifiche", "guida", "U3"),
+    rib!("uci", "shield-check", Progetto, "verifiche", "regole", "U3"),
+    rib!("project_checks", "shield-check", Progetto, "verifiche", "regole", "U3"),
+    rib!("connections", "list-tree", Progetto, "verifiche", "regole", "U3"),
+    rib!("long_john", "bike", Progetto, "studi", "cargo", "U3"),
+    rib!("longtail", "bike", Progetto, "studi", "cargo", "U3"),
+    rib!("tandem", "bike", Progetto, "studi", "altri", "U3"),
+    rib!("power_unit", "cog", Progetto, "studi", "altri", "U3"),
+    rib!("beam", "ruler", Progetto, "studi", "altri", "U3"),
+    // Disegno (§3.2).
+    rib!("paper", "layout-template", Disegno, "tavola", "tavola", "U4"),
+    rib!("title_block", "table", Disegno, "tavola", "tavola", "U4"),
+    rib!("multi_sheet", "layers", Disegno, "tavola", "tavola", "U4"),
+    rib!("view_side", "bike", Disegno, "viste", "viste", "U4"),
+    rib!("view_chainstay", "spline", Disegno, "viste", "viste", "U4"),
+    rib!("view_seatstay", "spline", Disegno, "viste", "viste", "U4"),
+    rib!("view_cockpit", "layout-template", Disegno, "viste", "viste", "U4"),
+    rib!("separate_window", "panel-right", Disegno, "viste", "viste", "U4"),
+    rib!("standard_dims", "ruler", Disegno, "quote", "quote", "U4"),
+    rib!("add_dim", "plus", Disegno, "quote", "quote", "U4"),
+    rib!("reset_dims", "undo-2", Disegno, "quote", "quote", "U4"),
+    rib!("add_note", "file-plus", Disegno, "quote", "note", "U4"),
+    rib!("visible_parts", "eye", Disegno, "quote", "note", "U4"),
+    rib!("drawing_settings", "settings", Disegno, "quote", "note", "U4"),
+    rib!("vs_revision", "git-compare-arrows", Disegno, "confronta", "confronta", "U4"),
+    rib!("vs_photo", "image", Disegno, "confronta", "confronta", "U4"),
+    rib!("deltas", "table", Disegno, "confronta", "confronta", "U4"),
+    rib!("cut_list", "scissors", Disegno, "officina", "officina", "U4"),
+    rib!("miter_templates", "scissors", Disegno, "officina", "officina", "U4"),
+    rib!("cnc", "wrench", Disegno, "officina", "officina", "U4"),
+    rib!("frame_bag", "layout-template", Disegno, "officina", "officina", "U4"),
+    rib!("export_svg", "file-down", Disegno, "esporta", "disegno", "U4"),
+    rib!("export_dxf", "file-down", Disegno, "esporta", "disegno", "U4"),
+    rib!("export_png", "image", Disegno, "esporta", "disegno", "U4"),
+    rib!("export_pdf", "file-down", Disegno, "esporta", "disegno", "U4"),
+    rib!("export_csv", "table", Disegno, "esporta", "dati", "U4"),
+    rib!("export_components", "box", Disegno, "esporta", "dati", "U4"),
+    // 3D (§3.3).
+    rib!("export_bom", "list-tree", Disegno, "esporta", "dati", "U4"),
+    rib!("generate_step", "box", Model, "genera", "genera", "U4"),
+    rib!("open_solidcraft", "file-up", Model, "genera", "genera", "U4"),
+    rib!("open_freecad", "file-up", Model, "genera", "genera", "U4"),
+    rib!("orbit", "rotate-3d", Model, "vista3d", "vista", "U4"),
+    rib!("section", "scissors", Model, "vista3d", "vista", "U4"),
+    rib!("measure3d", "ruler", Model, "vista3d", "vista", "U4"),
+    rib!("export_step", "file-down", Model, "esporta3d", "esporta", "U4"),
+    rib!("export_bodies", "box", Model, "esporta3d", "esporta", "U4"),
+    rib!("export_mesh", "file-down", Model, "esporta3d", "esporta", "U4"),
+    rib!("export_reports", "file-json", Model, "esporta3d", "esporta", "U4"),
+    rib!("colours", "sun", Model, "aspetto", "aspetto", "U4"),
+    rib!("decals", "image", Model, "aspetto", "aspetto", "U4"),
+];
 
 pub struct WorkspaceDef {
     pub id: &'static str,
     pub icon: &'static str,
-    pub tabs: &'static [TabDef],
+    pub env: Env,
     /// The workspace shows a tree panel (project, sheets or bodies).
     pub tree: bool,
 }
 
-macro_rules! cmd {
-    ($id:literal, $it:literal, $en:literal, $icon:literal, $phase:literal) => {
-        Cmd { id: $id, it: $it, en: $en, icon: $icon, phase: $phase }
-    };
-}
-
-const fn g(it: &'static str, en: &'static str, cmds: &'static [Cmd]) -> GroupDef {
-    GroupDef { it, en, cmds }
-}
-
-pub const PROGETTO: &[TabDef] = &[
-    TabDef {
-        id: "telaio",
-        it: "Telaio",
-        en: "Frame",
-        groups: &[
-            g(
-                "Geometria",
-                "Geometry",
-                &[
-                    cmd!("primary", "Dimensioni principali", "Primary dimensions", "ruler", ""),
-                    cmd!("rear", "Carro posteriore", "Rear end", "triangle", "U2"),
-                    cmd!("references", "Riferimenti", "References", "pencil-ruler", "U2"),
-                ],
-            ),
-            g(
-                "Forma",
-                "Shape",
-                &[
-                    cmd!("topology", "Topologie", "Topologies", "spline", "U2"),
-                    cmd!("special", "Telai speciali", "Special frames", "bike", "U3"),
-                    cmd!("add_tube", "Aggiungi tubo", "Add tube", "plus", "U2"),
-                ],
-            ),
-            g(
-                "Vincoli",
-                "Constraints",
-                &[
-                    cmd!("lock", "Blocca telaio", "Lock frame", "lock", "U2"),
-                    cmd!("solve_modes", "Modi di calcolo", "Solve modes", "sliders-horizontal", "U2"),
-                ],
-            ),
-            g(
-                "Dati",
-                "Data",
-                &[
-                    cmd!("import_geometry", "Importa geometria", "Import geometry", "file-input", "U2"),
-                    cmd!("sources", "Fonti delle quote", "Dimension sources", "info", "U2"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "tubi",
-        it: "Tubi",
-        en: "Tubes",
-        groups: &[
-            g(
-                "Tubi",
-                "Tubes",
-                &[
-                    cmd!("tube_catalog", "Catalogo tubi", "Tube catalog", "layers", "U2"),
-                    cmd!("profile", "Profilo e curve", "Profile and bends", "spline", "U2"),
-                    cmd!("sections", "Sezioni", "Sections", "circle-dot", "U2"),
-                    cmd!("sleeves", "Manicotti", "Sleeves", "layers", "U2"),
-                ],
-            ),
-            g(
-                "Carro",
-                "Rear",
-                &[
-                    cmd!("seatstays", "Foderi verticali", "Seatstays", "spline", "U2"),
-                    cmd!("chainstays", "Foderi orizzontali", "Chainstays", "spline", "U2"),
-                    cmd!("rear_triangle", "Triangolo posteriore", "Rear triangle", "triangle", "U2"),
-                ],
-            ),
-            g("Materiale", "Material", &[cmd!("material", "Materiale per tubo", "Tube material", "layers", "U2")]),
-            g(
-                "Officina",
-                "Workshop",
-                &[
-                    cmd!("miters", "Intestature", "Miters", "scissors", "U4"),
-                    cmd!("routing", "Passaggio cavi", "Cable routing", "spline", "U3"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "componenti",
-        it: "Componenti",
-        en: "Components",
-        groups: &[
-            g(
-                "Avantreno",
-                "Front end",
-                &[
-                    cmd!("fork", "Forcella", "Fork", "spline", "U3"),
-                    cmd!("headset", "Serie sterzo", "Headset", "circle-dot", "U3"),
-                    cmd!("stem", "Attacco", "Stem", "ruler", "U3"),
-                    cmd!("handlebar", "Manubrio", "Handlebar", "spline", "U3"),
-                ],
-            ),
-            g(
-                "Seduta",
-                "Seating",
-                &[cmd!("saddle", "Sella", "Saddle", "user", "U3"), cmd!("seatpost", "Reggisella", "Seatpost", "ruler", "U3")],
-            ),
-            g(
-                "Ruote e freni",
-                "Wheels and brakes",
-                &[cmd!("wheels", "Ruote", "Wheels", "circle-dot", "U3"), cmd!("brakes", "Freni", "Brakes", "circle-dot", "U3")],
-            ),
-            g(
-                "Accessori",
-                "Accessories",
-                &[
-                    cmd!("bottles", "Borracce", "Bottles", "box", "U3"),
-                    cmd!("fenders", "Parafanghi", "Fenders", "spline", "U3"),
-                    cmd!("rack", "Portapacchi", "Rack", "table", "U3"),
-                    cmd!("bags", "Borse e carichi", "Bags and loads", "box", "U3"),
-                ],
-            ),
-            g(
-                "Catalogo",
-                "Catalog",
-                &[
-                    cmd!("from_catalog", "Dal catalogo", "From catalog", "book-open", "U3"),
-                    cmd!("parts_library", "Libreria parti", "Parts library", "layers", "U3"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "trasmissione",
-        it: "Trasmissione",
-        en: "Drivetrain",
-        groups: &[
-            g(
-                "Impianto",
-                "Setup",
-                &[
-                    cmd!("drive_wizard", "Configura", "Configure", "sparkles", "U3"),
-                    cmd!("chainrings", "Corone e pignoni", "Chainrings and cogs", "cog", "U3"),
-                    cmd!("cranks", "Pedivelle", "Cranks", "cog", "U3"),
-                ],
-            ),
-            g(
-                "Trasmissione",
-                "Drivetrain",
-                &[
-                    cmd!("chain", "Catena o cinghia", "Chain or belt", "spline", "U3"),
-                    cmd!("chainline", "Linea catena", "Chainline", "move-horizontal", "U3"),
-                    cmd!("derailleurs", "Deragliatori", "Derailleurs", "cog", "U3"),
-                ],
-            ),
-            g(
-                "Laboratorio",
-                "Lab",
-                &[
-                    cmd!("drive_lab", "Laboratorio", "Lab", "flask-conical", "U3"),
-                    cmd!("gear_table", "Tabella rapporti", "Gear table", "table", "U3"),
-                ],
-            ),
-            g("Verifica", "Check", &[cmd!("drive_compat", "Compatibilità", "Compatibility", "shield-check", "U3")]),
-        ],
-    },
-    TabDef {
-        id: "ciclista",
-        it: "Ciclista",
-        en: "Rider",
-        groups: &[
-            g(
-                "Ciclista",
-                "Rider",
-                &[
-                    cmd!("rider_profile", "Profilo", "Profile", "user", "U3"),
-                    cmd!("posture", "Postura e pedalata", "Posture and pedalling", "user", "U3"),
-                    cmd!("shoes", "Scarpe e tacchette", "Shoes and cleats", "user", "U3"),
-                ],
-            ),
-            g(
-                "Fit",
-                "Fit",
-                &[
-                    cmd!("assisted_fit", "Fit assistito", "Assisted fit", "sparkles", "U3"),
-                    cmd!("show_rider", "Mostra ciclista", "Show rider", "eye", "U3"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "verifiche",
-        it: "Verifiche",
-        en: "Checks",
-        groups: &[
-            g(
-                "Carichi",
-                "Loads",
-                &[
-                    cmd!("mass", "Massa e carichi", "Mass and loads", "gauge", "U3"),
-                    cmd!("tolerances", "Tolleranze appoggi", "Support tolerances", "ruler", "U3"),
-                ],
-            ),
-            g(
-                "Guida",
-                "Handling",
-                &[
-                    cmd!("steering", "Sterzo", "Steering", "rotate-3d", "U3"),
-                    cmd!("lean", "Luce in piega", "Lean clearance", "triangle", "U3"),
-                    cmd!("fork_travel", "Escursione forcella", "Fork travel", "move-horizontal", "U3"),
-                ],
-            ),
-            g(
-                "Regole",
-                "Rules",
-                &[
-                    cmd!("uci", "UCI", "UCI", "shield-check", "U3"),
-                    cmd!("project_checks", "Verifiche progetto", "Project checks", "shield-check", "U3"),
-                    cmd!("connections", "Report connessioni", "Connections report", "list-tree", "U3"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "studi",
-        it: "Studi",
-        en: "Studies",
-        groups: &[
-            g(
-                "Cargo",
-                "Cargo",
-                &[cmd!("long_john", "Long John", "Long John", "bike", "U3"), cmd!("longtail", "Longtail", "Longtail", "bike", "U3")],
-            ),
-            g(
-                "Altri",
-                "Other",
-                &[
-                    cmd!("tandem", "Tandem", "Tandem", "bike", "U3"),
-                    cmd!("power_unit", "Motore e cambio", "Power unit and gearbox", "cog", "U3"),
-                    cmd!("beam", "Trave", "Beam", "ruler", "U3"),
-                ],
-            ),
-        ],
-    },
-];
-
-pub const DISEGNO: &[TabDef] = &[
-    TabDef {
-        id: "tavola",
-        it: "Tavola",
-        en: "Sheet",
-        groups: &[g(
-            "Tavola",
-            "Sheet",
-            &[
-                cmd!("paper", "Carta e scala", "Paper and scale", "layout-template", "U4"),
-                cmd!("title_block", "Cartiglio", "Title block", "table", "U4"),
-                cmd!("multi_sheet", "Più progetti", "Multi-project sheets", "layers", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "viste",
-        it: "Viste",
-        en: "Views",
-        groups: &[g(
-            "Viste",
-            "Views",
-            &[
-                cmd!("view_side", "Laterale", "Side", "bike", "U4"),
-                cmd!("view_chainstay", "Piano foderi orizz.", "Chainstay plane", "spline", "U4"),
-                cmd!("view_seatstay", "Piano foderi vert.", "Seatstay plane", "spline", "U4"),
-                cmd!("view_cockpit", "Pianta cockpit", "Cockpit plan", "layout-template", "U4"),
-                cmd!("separate_window", "Finestra separata", "Separate window", "panel-right", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "quote",
-        it: "Quote e note",
-        en: "Dimensions and notes",
-        groups: &[
-            g(
-                "Quote",
-                "Dimensions",
-                &[
-                    cmd!("standard_dims", "Quote standard", "Standard dimensions", "ruler", "U4"),
-                    cmd!("add_dim", "Aggiungi quota", "Add dimension", "plus", "U4"),
-                    cmd!("reset_dims", "Ripristina layout", "Reset layout", "undo-2", "U4"),
-                ],
-            ),
-            g(
-                "Note",
-                "Notes",
-                &[
-                    cmd!("add_note", "Aggiungi nota", "Add note", "file-plus", "U4"),
-                    cmd!("visible_parts", "Parti visibili", "Visible parts", "eye", "U4"),
-                    cmd!("drawing_settings", "Impostazioni disegno", "Drawing settings", "settings", "U4"),
-                ],
-            ),
-        ],
-    },
-    TabDef {
-        id: "confronta",
-        it: "Confronta",
-        en: "Compare",
-        groups: &[g(
-            "Confronta",
-            "Compare",
-            &[
-                cmd!("vs_revision", "Con una revisione", "Against a revision", "git-compare-arrows", "U4"),
-                cmd!("vs_photo", "Con una foto", "Against a photo", "image", "U4"),
-                cmd!("deltas", "Differenze", "Deltas", "table", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "officina",
-        it: "Officina",
-        en: "Workshop",
-        groups: &[g(
-            "Officina",
-            "Workshop",
-            &[
-                cmd!("cut_list", "Distinta di taglio", "Cut list", "scissors", "U4"),
-                cmd!("miter_templates", "Dime intestature", "Miter templates", "scissors", "U4"),
-                cmd!("cnc", "CNC", "CNC", "wrench", "U4"),
-                cmd!("frame_bag", "Dima borsa telaio", "Frame-bag template", "layout-template", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "esporta",
-        it: "Esporta",
-        en: "Export",
-        groups: &[
-            g(
-                "Disegno",
-                "Drawing",
-                &[
-                    cmd!("export_svg", "SVG", "SVG", "file-down", "U4"),
-                    cmd!("export_dxf", "DXF", "DXF", "file-down", "U4"),
-                    cmd!("export_png", "PNG/JPG", "PNG/JPG", "image", "U4"),
-                    cmd!("export_pdf", "PDF", "PDF", "file-down", "U4"),
-                ],
-            ),
-            g(
-                "Dati",
-                "Data",
-                &[
-                    cmd!("export_csv", "Tabella CSV", "Construction table", "table", "U4"),
-                    cmd!("export_components", "Solo componenti", "Components only", "box", "U4"),
-                    cmd!("export_bom", "Distinta base", "Bill of materials", "list-tree", "U4"),
-                ],
-            ),
-        ],
-    },
-];
-
-pub const MODEL: &[TabDef] = &[
-    TabDef {
-        id: "genera",
-        it: "Genera",
-        en: "Generate",
-        groups: &[g(
-            "Genera",
-            "Generate",
-            &[
-                cmd!("generate_step", "Genera STEP", "Generate STEP", "box", "U4"),
-                cmd!("open_solidcraft", "Apri in CAD esterno", "Open in external CAD", "file-up", "U4"),
-                cmd!("open_freecad", "FreeCAD", "FreeCAD", "file-up", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "vista3d",
-        it: "Vista",
-        en: "View",
-        groups: &[g(
-            "Vista",
-            "View",
-            &[
-                cmd!("orbit", "Orbita", "Orbit", "rotate-3d", "U4"),
-                cmd!("section", "Sezione", "Section", "scissors", "U4"),
-                cmd!("measure3d", "Misura", "Measure", "ruler", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "esporta3d",
-        it: "Esporta",
-        en: "Export",
-        groups: &[g(
-            "Esporta",
-            "Export",
-            &[
-                cmd!("export_step", "STEP", "STEP", "file-down", "U4"),
-                cmd!("export_bodies", "Corpi singoli", "Individual bodies", "box", "U4"),
-                cmd!("export_mesh", "Mesh anteprima", "Preview mesh", "file-down", "U4"),
-                cmd!("export_reports", "Report", "Reports", "file-json", "U4"),
-            ],
-        )],
-    },
-    TabDef {
-        id: "aspetto",
-        it: "Aspetto",
-        en: "Appearance",
-        groups: &[g(
-            "Aspetto",
-            "Appearance",
-            &[cmd!("colours", "Colori", "Colours", "sun", "U4"), cmd!("decals", "Decalcomanie", "Decals", "image", "U4")],
-        )],
-    },
-];
-
 pub const WORKSPACES: &[WorkspaceDef] = &[
-    WorkspaceDef { id: "progetto", icon: "bike", tabs: PROGETTO, tree: true },
-    WorkspaceDef { id: "disegno", icon: "layout-template", tabs: DISEGNO, tree: true },
-    WorkspaceDef { id: "3d", icon: "box", tabs: MODEL, tree: true },
+    WorkspaceDef { id: "progetto", icon: "bike", env: Env::Progetto, tree: true },
+    WorkspaceDef { id: "disegno", icon: "layout-template", env: Env::Disegno, tree: true },
+    WorkspaceDef { id: "3d", icon: "box", env: Env::Model, tree: true },
 ];
 
-pub fn find(id: &str) -> Option<(usize, usize, &'static Cmd)> {
-    for (wi, ws) in WORKSPACES.iter().enumerate() {
-        for (ti, tab) in ws.tabs.iter().enumerate() {
-            for group in tab.groups {
-                if let Some(c) = group.cmds.iter().find(|c| c.id == id) {
-                    return Some((wi, ti, c));
-                }
-            }
+pub fn find(id: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|c| c.id == id)
+}
+
+/// The workspace index of an environment (None for app commands).
+pub fn workspace_of(env: Env) -> Option<usize> {
+    WORKSPACES.iter().position(|w| w.env == env)
+}
+
+/// The ribbon tabs of a workspace, in table order.
+pub fn tabs(env: Env) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for c in COMMANDS.iter().filter(|c| c.env == env && !c.tab.is_empty()) {
+        if !out.contains(&c.tab) {
+            out.push(c.tab);
         }
     }
-    None
+    out
 }
 
-impl Cmd {
+/// The groups of one ribbon tab with their commands, in table order.
+pub fn groups(env: Env, tab: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
+    let mut out: Vec<(&'static str, Vec<&'static Command>)> = Vec::new();
+    for c in COMMANDS.iter().filter(|c| c.env == env && c.tab == tab) {
+        match out.iter_mut().find(|(g, _)| *g == c.group) {
+            Some((_, cmds)) => cmds.push(c),
+            None => out.push((c.group, vec![c])),
+        }
+    }
+    out
+}
+
+impl Command {
     pub fn label(&self, lang: Lang) -> &'static str {
-        lang.pick(self.it, self.en)
+        lang.t(self.label)
+    }
+
+    /// The plan phase of a stub panel ("" when the command is live).
+    pub fn phase(&self) -> &'static str {
+        match self.run {
+            Run::Panel { phase } => phase,
+            Run::Action(_) => "",
+        }
     }
 }
 
-/// Commands whose label matches `query` (command search), at most `limit`.
-pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<(usize, usize, &'static Cmd)> {
-    let q = query.trim().to_lowercase();
+/// One command-search result.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hit {
+    Command(&'static Command),
+    /// A ribbon tab: workspace index and tab index.
+    Tab(usize, usize),
+    Setting(Page),
+}
+
+impl std::fmt::Debug for Command {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id)
+    }
+}
+
+impl PartialEq for Command {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+fn fold(s: &str) -> String {
+    // Lowercase and drop the accents of the six languages, so "eta" finds "età".
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' => 'a',
+            'è' | 'é' | 'ê' | 'ë' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            'ß' => 's',
+            c => c,
+        })
+        .collect()
+}
+
+/// Rank of `label` for `q`: 0 starts with it, 1 a word starts with it, 2 contains it.
+fn rank(label: &str, q: &str) -> Option<u8> {
+    let l = fold(label);
+    if l.starts_with(q) {
+        Some(0)
+    } else if l.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(q)) {
+        Some(1)
+    } else if l.contains(q) {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+/// Command search (S): commands, ribbon tabs and Settings pages whose label (in the
+/// active language or in English) or id matches `query`, best first, at most `limit`.
+pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
+    let q = fold(query.trim());
     if q.is_empty() {
         return Vec::new();
     }
-    let mut out = Vec::new();
+    let best = |key: &str, id: &str| {
+        [rank(lang.t(key), &q), rank(Lang::En.t(key), &q).map(|r| r + 3), rank(id, &q).map(|r| r + 6)].into_iter().flatten().min()
+    };
+    let mut hits: Vec<(u8, usize, Hit)> = Vec::new();
+    for (i, c) in COMMANDS.iter().enumerate() {
+        if let Some(r) = best(c.label, c.id) {
+            hits.push((r, i, Hit::Command(c)));
+        }
+    }
     for (wi, ws) in WORKSPACES.iter().enumerate() {
-        for (ti, tab) in ws.tabs.iter().enumerate() {
-            for group in tab.groups {
-                for c in group.cmds {
-                    if c.label(lang).to_lowercase().contains(&q) || c.id.contains(&q) {
-                        out.push((wi, ti, c));
-                    }
-                }
+        for (ti, tab) in tabs(ws.env).into_iter().enumerate() {
+            if let Some(r) = best(&format!("tab.{tab}"), tab) {
+                hits.push((r, 1000 + wi * 100 + ti, Hit::Tab(wi, ti)));
             }
         }
     }
-    out.truncate(limit);
-    out
+    for (i, page) in Page::ALL.iter().enumerate() {
+        if let Some(r) = best(page.key(), page.key()) {
+            hits.push((r, 2000 + i, Hit::Setting(*page)));
+        }
+    }
+    hits.sort_by_key(|(r, i, _)| (*r, *i));
+    hits.into_iter().take(limit).map(|(_, _, h)| h).collect()
 }
 
 #[cfg(test)]
@@ -503,20 +437,67 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_are_unique_and_icons_exist() {
+    fn ids_are_unique_and_icons_labels_exist() {
         let mut seen = std::collections::HashSet::new();
-        for ws in WORKSPACES {
-            for tab in ws.tabs {
-                for group in tab.groups {
-                    assert!(!group.cmds.is_empty());
-                    for c in group.cmds {
-                        assert!(seen.insert(c.id), "duplicate {}", c.id);
-                        assert!(bikecraft_ui_kit::icons::NAMES.contains(&c.icon), "{} icon {}", c.id, c.icon);
-                    }
+        for c in COMMANDS {
+            assert!(seen.insert(c.id), "duplicate {}", c.id);
+            assert!(bikecraft_ui_kit::icons::NAMES.contains(&c.icon), "{} icon {}", c.id, c.icon);
+            for l in Lang::ALL {
+                assert!(l.has(c.label), "{} has no {} label", c.id, l.code());
+            }
+            assert_eq!(c.env == Env::App, c.tab.is_empty(), "{}: app commands have no tab", c.id);
+            if c.env != Env::App {
+                for l in Lang::ALL {
+                    assert!(l.has(&format!("tab.{}", c.tab)), "tab.{} in {}", c.tab, l.code());
+                    assert!(l.has(&format!("group.{}", c.group)), "group.{} in {}", c.group, l.code());
                 }
             }
         }
-        assert!(find("primary").is_some_and(|(w, t, c)| w == 0 && t == 0 && c.phase.is_empty()));
-        assert_eq!(search("sterzo", Lang::It, 10).len(), 2);
+        // Shortcuts are unique.
+        let mut keys = std::collections::HashSet::new();
+        for c in COMMANDS.iter().filter_map(|c| c.shortcut) {
+            assert!(keys.insert(format!("{c:?}")), "shortcut {c:?} twice");
+        }
+    }
+
+    #[test]
+    fn ribbon_layout_follows_the_table() {
+        assert_eq!(tabs(Env::Progetto), ["telaio", "tubi", "componenti", "trasmissione", "ciclista", "verifiche", "studi"]);
+        assert_eq!(tabs(Env::Disegno).len(), 6);
+        assert_eq!(tabs(Env::Model).len(), 4);
+        let g = groups(Env::Progetto, "telaio");
+        assert_eq!(g.iter().map(|(id, _)| *id).collect::<Vec<_>>(), ["geometria", "forma", "vincoli", "dati"]);
+        assert_eq!(g[0].1[0].id, "primary");
+        assert_eq!(find("primary").unwrap().phase(), "");
+        assert_eq!(find("rear").unwrap().phase(), "U2");
+    }
+
+    #[test]
+    fn search_finds_commands_tabs_and_settings_in_any_language() {
+        let ids = |q: &str, l: Lang| {
+            search(q, l, 20)
+                .into_iter()
+                .map(|h| match h {
+                    Hit::Command(c) => c.id.to_string(),
+                    Hit::Tab(w, t) => format!("tab:{}", tabs(WORKSPACES[w].env)[t]),
+                    Hit::Setting(p) => format!("page:{}", p.key()),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(ids("sterzo", Lang::It).contains(&"steering".to_string()));
+        assert!(ids("salva", Lang::It).iter().take(2).any(|i| i == "save"));
+        assert!(ids("save", Lang::It).contains(&"save".to_string()), "English labels match in Italian too");
+        assert!(ids("tubi", Lang::It).contains(&"tab:tubi".to_string()));
+        assert!(ids("lingua", Lang::It).is_empty() || !ids("aspetto", Lang::It).is_empty());
+        assert!(ids("appearance", Lang::En).contains(&"page:appearance".to_string()));
+        assert!(!ids("zoom", Lang::En).is_empty());
+    }
+
+    #[test]
+    fn shortcut_text() {
+        let s = find("save_as").unwrap().shortcut.unwrap();
+        assert_eq!(s.text(true), "⇧⌘S");
+        assert_eq!(s.text(false), "Ctrl+Shift+S");
+        assert_eq!(find("zoom_in").unwrap().shortcut.unwrap().text(true), "⌘+");
     }
 }

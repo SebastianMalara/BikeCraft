@@ -86,6 +86,9 @@ pub struct Drawing {
     pub geometry: Value,
     /// Findings of the project review (count shown in the bottom bar).
     pub warnings: Vec<String>,
+    /// The drag handles the core draws (head tube top, rear axle): centre and radius
+    /// in drawing units. Overlays such as the dimension pill keep clear of them.
+    pub handles: Vec<([f32; 2], f32)>,
     pub solve_micros: u128,
     pub convert_micros: u128,
 }
@@ -170,6 +173,7 @@ impl Engine {
                 .as_array()
                 .map(|f| f.iter().map(|x| x["message"].as_str().unwrap_or("").to_string()).collect())
                 .unwrap_or_default(),
+            handles: handles(svg),
             solve_micros,
             convert_micros,
         })
@@ -263,6 +267,22 @@ fn top_tube_dimension(preview: &Value) -> Option<Dimension> {
     })
 }
 
+/// Circles marked `data-drag` in the core's SVG (`<circle cx cy r … data-drag="head"/>`).
+fn handles(svg: &str) -> Vec<([f32; 2], f32)> {
+    let attr = |tag: &str, name: &str| -> Option<f32> {
+        let start = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+        tag[start..].split('"').next()?.parse().ok()
+    };
+    svg.match_indices("data-drag=\"")
+        .filter_map(|(at, _)| {
+            let open = svg[..at].rfind('<')?;
+            let tag = &svg[open..at];
+            tag.starts_with("<circle").then_some(())?;
+            Some(([attr(tag, "cx")?, attr(tag, "cy")?], attr(tag, "r")?))
+        })
+        .collect()
+}
+
 fn view_box(svg: &str) -> Option<[f32; 4]> {
     let start = svg.find("viewBox=\"")? + 9;
     let end = start + svg[start..].find('"')?;
@@ -349,10 +369,12 @@ fn elapsed_micros(t: std::time::Instant) -> u128 {
     t.elapsed().as_micros()
 }
 #[cfg(target_family = "wasm")]
-fn now() {}
+fn now() -> f64 {
+    crate::app::now_ms()
+}
 #[cfg(target_family = "wasm")]
-fn elapsed_micros(_: ()) -> u128 {
-    0
+fn elapsed_micros(t: f64) -> u128 {
+    ((crate::app::now_ms() - t).max(0.0) * 1000.0) as u128
 }
 
 #[cfg(test)]
@@ -365,6 +387,7 @@ mod tests {
         let doc = Engine::sample_document();
         let d = engine.side(&doc, "it").unwrap();
         assert!(d.prims.len() > 30, "{} prims", d.prims.len());
+        assert_eq!(d.handles.len(), 2, "head and rear handles: {:?}", d.handles);
         let dim = d.dimension.clone().unwrap();
         let next = engine.set_dimension(&doc, &dim, dim.value + 10.0).unwrap();
         let d2 = engine.side(&next, "en").unwrap();

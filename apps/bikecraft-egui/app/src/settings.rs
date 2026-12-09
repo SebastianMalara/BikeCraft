@@ -1,5 +1,6 @@
 //! Settings (UI plan §3.6): one serde struct with defaults, stored by eframe
-//! (a `ron` file on native, `localStorage` on the web), and the Settings window.
+//! (a `ron` file on native, `localStorage` on the web) as soon as it changes, and
+//! the Settings window.
 
 use crate::i18n::Lang;
 use bikecraft_ui_kit::panels::LayoutMemory;
@@ -57,6 +58,15 @@ impl Units {
     }
 }
 
+/// What a mouse wheel does on the canvas (trackpads always pan with two fingers and
+/// zoom with a pinch; ⌘/Ctrl + wheel always zooms).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WheelMode {
+    #[default]
+    Zoom,
+    Pan,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Recent {
     pub name: String,
@@ -77,6 +87,7 @@ pub struct Settings {
     pub layout: LayoutMemory,
     pub recent: Vec<Recent>,
     pub bottom_open: bool,
+    pub wheel: WheelMode,
 }
 
 impl Default for Settings {
@@ -90,6 +101,7 @@ impl Default for Settings {
             layout: LayoutMemory::default(),
             recent: Vec::new(),
             bottom_open: false,
+            wheel: WheelMode::Zoom,
         }
     }
 }
@@ -111,6 +123,35 @@ pub enum Page {
     Appearance,
     Layout,
     Units,
+    Navigation,
+    Shortcuts,
+}
+
+impl Page {
+    pub const ALL: [Page; 6] = [Page::General, Page::Appearance, Page::Layout, Page::Units, Page::Navigation, Page::Shortcuts];
+
+    /// The page's message key (its title).
+    pub fn key(self) -> &'static str {
+        match self {
+            Page::General => "general",
+            Page::Appearance => "appearance",
+            Page::Layout => "layout",
+            Page::Units => "units",
+            Page::Navigation => "navigation",
+            Page::Shortcuts => "shortcuts",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Page::General => "settings",
+            Page::Appearance => "sun",
+            Page::Layout => "panel-right",
+            Page::Units => "ruler",
+            Page::Navigation => "mouse",
+            Page::Shortcuts => "keyboard",
+        }
+    }
 }
 
 /// What the Settings window asks the app to do.
@@ -163,13 +204,8 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
         let list = Rect::from_min_max(pos2(rect.left(), head.bottom()), pos2(rect.left() + 180.0, rect.bottom() - 52.0));
         p.rect_filled(list.shrink2(vec2(0.0, 0.5)), CornerRadius::ZERO, t.toolbar);
         p.vline(list.right(), list.y_range(), Stroke::new(1.0, t.border));
-        let pages = [
-            (Page::General, "general", "settings"),
-            (Page::Appearance, "appearance", "sun"),
-            (Page::Layout, "layout", "panel-right"),
-            (Page::Units, "units", "ruler"),
-        ];
-        for (i, (pg, key, icon)) in pages.iter().enumerate() {
+        for (i, pg) in Page::ALL.iter().enumerate() {
+            let (key, icon) = (pg.key(), pg.icon());
             let r = Rect::from_min_size(pos2(list.left() + 8.0, list.top() + 10.0 + i as f32 * 34.0), vec2(list.width() - 16.0, 30.0));
             let resp = ui.interact(r, egui::Id::NULL.with(("settings-page", key)), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, *page == *pg, lang.t(key)));
@@ -205,13 +241,14 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
             Page::General => {
                 widgets::section(body_ui, lang.t("general"));
                 widgets::setting_row(body_ui, lang.t("language"), Some(lang.t("language_hint")), |ui| {
-                    widgets::segmented(
-                        ui,
-                        egui::Id::NULL.with("set-lang"),
-                        &mut s.lang,
-                        &[(Lang::It, "Italiano".into()), (Lang::En, "English".into())],
-                    );
+                    egui::ComboBox::from_id_salt("set-lang").selected_text(s.lang.native_name()).width(160.0).show_ui(ui, |ui| {
+                        for l in Lang::ALL {
+                            ui.selectable_value(&mut s.lang, l, l.native_name());
+                        }
+                    });
                 });
+                body_ui.add_space(10.0);
+                body_ui.label(RichText::new(lang.t("settings_auto")).size(size::FONT_SMALL).color(t.text_dim));
             }
             Page::Appearance => {
                 widgets::section(body_ui, lang.t("appearance"));
@@ -260,6 +297,37 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
                 body_ui.add_space(8.0);
                 body_ui.label(RichText::new(format!("{}: {layout_note}", lang.t("layout_now"))).size(size::FONT_SMALL).color(t.text_dim));
             }
+            Page::Navigation => {
+                widgets::section(body_ui, lang.t("navigation"));
+                widgets::setting_row(body_ui, lang.t("wheel"), Some(lang.t("wheel_hint")), |ui| {
+                    widgets::segmented(
+                        ui,
+                        egui::Id::NULL.with("set-wheel"),
+                        &mut s.wheel,
+                        &[(WheelMode::Zoom, lang.t("wheel_zoom").into()), (WheelMode::Pan, lang.t("wheel_pan").into())],
+                    );
+                });
+                widgets::setting_row(body_ui, lang.t("pan_how"), None, |ui| {
+                    ui.label(RichText::new(lang.t("pan_how_body")).size(size::FONT_BODY).color(t.text_dim));
+                });
+                widgets::setting_row(body_ui, lang.t("zoom_how"), None, |ui| {
+                    ui.label(RichText::new(lang.t("zoom_how_body")).size(size::FONT_BODY).color(t.text_dim));
+                });
+            }
+            Page::Shortcuts => {
+                widgets::section(body_ui, lang.t("shortcuts"));
+                body_ui.label(RichText::new(lang.t("shortcuts_hint")).size(size::FONT_SMALL).color(t.text_dim));
+                body_ui.add_space(6.0);
+                let mac = body_ui.ctx().os() == egui::os::OperatingSystem::Mac;
+                egui::ScrollArea::vertical().id_salt("shortcuts-scroll").auto_shrink([false, false]).show(body_ui, |ui| {
+                    for c in crate::commands::COMMANDS {
+                        let Some(sc) = c.shortcut else { continue };
+                        widgets::value_row(ui, c.label(lang), &sc.text(mac), 260.0);
+                    }
+                    widgets::value_row(ui, lang.t("search").trim_end_matches(" (S)"), "S", 260.0);
+                    widgets::value_row(ui, lang.t("close"), "Esc", 260.0);
+                });
+            }
             Page::Units => {
                 widgets::section(body_ui, lang.t("units"));
                 widgets::setting_row(body_ui, lang.t("length_unit"), Some(lang.t("length_hint")), |ui| {
@@ -282,8 +350,8 @@ pub fn window(ui: &mut Ui, s: &mut Settings, page: &mut Page, layout_note: &str)
             out.push(Out::Close);
         }
         if widgets::button(&mut f, lang.t("restore_defaults"), widgets::Kind::Quiet, true).clicked() {
-            let keep = (s.recent.clone(), s.layout.clone());
-            *s = Settings { recent: keep.0, layout: keep.1, ..Settings::default() };
+            let keep = (s.recent.clone(), s.layout.clone(), s.lang);
+            *s = Settings { recent: keep.0, layout: keep.1, lang: keep.2, ..Settings::default() };
         }
     });
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {

@@ -80,6 +80,12 @@ icons!(
     "arrow-left",
     "keyboard",
     "file-up",
+    "zoom-in",
+    "zoom-out",
+    "mouse",
+    "log-out",
+    "monitor",
+    "arrow-right",
 );
 
 type Cache = Arc<Mutex<HashMap<(&'static str, u32), TextureHandle>>>;

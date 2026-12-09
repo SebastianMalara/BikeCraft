@@ -1,12 +1,15 @@
-//! Native macOS menu bar through `muda` (from the Phase 0 prototype; egui has no
-//! menu bar of its own). Items are re-localised in place when the language
-//! changes; events reach the UI as `Msg::Action`.
+//! Native macOS menu bar through `muda` (egui has no menu bar of its own). Items,
+//! titles and key equivalents come from the command table ([`crate::commands`]);
+//! items are re-localised in place when the language changes and enabled from each
+//! command's `When`. Events reach the UI as `Msg::Command` / `Msg::Action`.
 
+use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
 use muda::accelerator::{Accelerator, Code, Modifiers};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 
+use crate::commands::{self, Shortcut, When};
 use crate::i18n::Lang;
 use crate::io::{Action, Msg};
 
@@ -14,111 +17,120 @@ pub struct NativeMenu {
     _menu: Menu,
     items: Vec<(MenuItem, &'static str)>,
     subs: Vec<(Submenu, &'static str)>,
-    it: CheckMenuItem,
-    en: CheckMenuItem,
+    langs: Vec<(CheckMenuItem, Lang)>,
     hide: PredefinedMenuItem,
+    enabled: std::cell::RefCell<HashMap<&'static str, bool>>,
 }
 
-fn acc(mods: Modifiers, code: Code) -> Option<Accelerator> {
-    Some(Accelerator::new(mods, code))
+fn code(key: egui::Key) -> Option<Code> {
+    use egui::Key as K;
+    Some(match key {
+        K::A => Code::KeyA,
+        K::B => Code::KeyB,
+        K::E => Code::KeyE,
+        K::H => Code::KeyH,
+        K::I => Code::KeyI,
+        K::N => Code::KeyN,
+        K::O => Code::KeyO,
+        K::Q => Code::KeyQ,
+        K::S => Code::KeyS,
+        K::W => Code::KeyW,
+        K::Z => Code::KeyZ,
+        K::Num0 => Code::Digit0,
+        K::Num1 => Code::Digit1,
+        K::Num2 => Code::Digit2,
+        K::Num3 => Code::Digit3,
+        K::Comma => Code::Comma,
+        K::Equals | K::Plus => Code::Equal,
+        K::Minus => Code::Minus,
+        K::Tab => Code::Tab,
+        _ => return None,
+    })
 }
 
-const ACTIONS: &[(&str, Action)] = &[
-    ("about", Action::About),
-    ("settings", Action::Settings),
-    ("quit", Action::Quit),
-    ("home", Action::Home),
-    ("new", Action::New),
-    ("open", Action::Open),
-    ("save", Action::Save),
-    ("save_as", Action::SaveAs),
-    ("import", Action::ImportBikegeocalc),
-    ("undo", Action::Undo),
-    ("redo", Action::Redo),
-    ("ws0", Action::Workspace(0)),
-    ("ws1", Action::Workspace(1)),
-    ("ws2", Action::Workspace(2)),
-    ("toggle_tree", Action::ToggleTree),
-    ("toggle_params", Action::ToggleParams),
-    ("fit_view", Action::FitView),
-    ("theme_toggle", Action::ToggleTheme),
-    ("it", Action::LangIt),
-    ("en", Action::LangEn),
+fn accelerator(s: Shortcut) -> Option<Accelerator> {
+    let mut m = Modifiers::empty();
+    if s.command {
+        m |= Modifiers::META;
+    }
+    if s.shift {
+        m |= Modifiers::SHIFT;
+    }
+    if s.ctrl {
+        m |= Modifiers::CONTROL;
+    }
+    Some(Accelerator::new(m, code(s.key)?))
+}
+
+/// The menus and the commands in them, in order ("-" is a separator).
+const LAYOUT: &[(&str, &[&str])] = &[
+    ("", &["about", "-", "settings", "-", "hide", "-", "quit"]),
+    ("file", &["home", "-", "new", "open", "import", "-", "save", "save_as", "-", "close_tab"]),
+    ("edit", &["undo", "redo", "-", "cut", "copy", "paste", "select_all"]),
+    ("view", &["ws0", "ws1", "ws2", "-", "toggle_tree", "toggle_params", "-", "zoom_in", "zoom_out", "fit_view", "-", "theme_toggle"]),
+    ("window", &["next_tab", "prev_tab", "-", "minimize"]),
 ];
 
 impl NativeMenu {
     pub fn install(lang: Lang, tx: Sender<Msg>, ctx: egui::Context) -> Self {
-        let cmd = Modifiers::META;
-        let shift = Modifiers::META | Modifiers::SHIFT;
-        let item = |id: &'static str, a: Option<Accelerator>| (MenuItem::with_id(id, "", true, a), id);
-        let items = vec![
-            item("about", None),
-            item("settings", acc(cmd, Code::Comma)),
-            item("quit", acc(cmd, Code::KeyQ)),
-            item("home", acc(shift, Code::KeyH)),
-            item("new", acc(cmd, Code::KeyN)),
-            item("open", acc(cmd, Code::KeyO)),
-            item("save", acc(cmd, Code::KeyS)),
-            item("save_as", acc(shift, Code::KeyS)),
-            item("import", acc(cmd, Code::KeyI)),
-            item("undo", acc(cmd, Code::KeyZ)),
-            item("redo", acc(shift, Code::KeyZ)),
-            item("ws0", acc(cmd, Code::Digit1)),
-            item("ws1", acc(cmd, Code::Digit2)),
-            item("ws2", acc(cmd, Code::Digit3)),
-            item("toggle_tree", acc(cmd, Code::KeyB)),
-            item("toggle_params", acc(cmd, Code::KeyE)),
-            item("fit_view", acc(cmd, Code::Digit0)),
-            item("theme_toggle", None),
-        ];
-        let get = |id: &str| &items.iter().find(|(_, i)| *i == id).expect("menu item").0;
-        let app = Submenu::new("BikeCraft", true);
-        let file = Submenu::new("", true);
-        let edit = Submenu::new("", true);
-        let view = Submenu::new("", true);
-        let it = CheckMenuItem::with_id("it", "Italiano", true, lang == Lang::It, None);
-        let en = CheckMenuItem::with_id("en", "English", true, lang == Lang::En, None);
-        let sep = PredefinedMenuItem::separator;
+        let mut items = Vec::new();
+        let mut subs = Vec::new();
         let hide = PredefinedMenuItem::hide(Some(lang.t("hide")));
-        app.append_items(&[get("about"), &sep(), get("settings"), &sep(), &hide, &sep(), get("quit")]).ok();
-        file.append_items(&[get("home"), &sep(), get("new"), get("open"), get("import"), &sep(), get("save"), get("save_as")]).ok();
-        edit.append_items(&[
-            get("undo"),
-            get("redo"),
-            &sep(),
-            &PredefinedMenuItem::cut(None),
-            &PredefinedMenuItem::copy(None),
-            &PredefinedMenuItem::paste(None),
-            &PredefinedMenuItem::select_all(None),
-        ])
-        .ok();
-        view.append_items(&[
-            get("ws0"),
-            get("ws1"),
-            get("ws2"),
-            &sep(),
-            get("toggle_tree"),
-            get("toggle_params"),
-            get("fit_view"),
-            &sep(),
-            get("theme_toggle"),
-            &sep(),
-            &it,
-            &en,
-        ])
-        .ok();
         let menu = Menu::new();
-        menu.append_items(&[&app, &file, &edit, &view]).ok();
+        let mut langs = Vec::new();
+        for (title, ids) in LAYOUT {
+            let sub = Submenu::new(if title.is_empty() { "BikeCraft" } else { "" }, true);
+            for id in *ids {
+                match *id {
+                    "-" => drop(sub.append(&PredefinedMenuItem::separator())),
+                    "hide" => drop(sub.append(&hide)),
+                    "cut" => drop(sub.append(&PredefinedMenuItem::cut(None))),
+                    "copy" => drop(sub.append(&PredefinedMenuItem::copy(None))),
+                    "paste" => drop(sub.append(&PredefinedMenuItem::paste(None))),
+                    "select_all" => drop(sub.append(&PredefinedMenuItem::select_all(None))),
+                    "minimize" => drop(sub.append(&PredefinedMenuItem::minimize(None))),
+                    id => {
+                        let c = commands::find(id).expect("menu command in the table");
+                        let item = MenuItem::with_id(c.id, "", true, c.shortcut.and_then(accelerator));
+                        sub.append(&item).ok();
+                        items.push((item, c.id));
+                    }
+                }
+            }
+            if *title == "view" {
+                sub.append(&PredefinedMenuItem::separator()).ok();
+                let lang_menu = Submenu::new("", true);
+                for l in Lang::ALL {
+                    let item = CheckMenuItem::with_id(format!("lang-{}", l.code()), l.native_name(), true, l == lang, None);
+                    lang_menu.append(&item).ok();
+                    langs.push((item, l));
+                }
+                sub.append(&lang_menu).ok();
+                subs.push((lang_menu, "language"));
+            }
+            menu.append(&sub).ok();
+            if !title.is_empty() {
+                subs.push((sub, title));
+            }
+        }
         menu.init_for_nsapp();
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
-            if let Some((_, action)) = ACTIONS.iter().find(|(id, _)| *id == e.id.0.as_str()) {
-                let _ = tx.send(Msg::Action(*action));
-                ctx.request_repaint();
-            }
+            let id = e.id.0.as_str();
+            let msg = match id.strip_prefix("lang-").and_then(Lang::from_code) {
+                Some(l) => Msg::Action(Action::SetLang(l)),
+                None => Msg::Command(id.to_string()),
+            };
+            let _ = tx.send(msg);
+            ctx.request_repaint();
         })));
-        let this = Self { _menu: menu, items, subs: vec![(file, "file"), (edit, "edit"), (view, "view")], it, en, hide };
+        let this = Self { _menu: menu, items, subs, langs, hide, enabled: Default::default() };
         this.localise(lang);
         this
+    }
+
+    /// The menu has `id` with a key equivalent (the app then leaves that shortcut to it).
+    pub fn has(&self, id: &str) -> bool {
+        self.items.iter().any(|(_, i)| *i == id) && commands::find(id).is_some_and(|c| c.shortcut.is_some())
     }
 
     pub fn localise(&self, lang: Lang) {
@@ -126,17 +138,26 @@ impl NativeMenu {
             sub.set_text(lang.t(key));
         }
         for (item, id) in &self.items {
-            let text = match *id {
-                "ws0" => lang.t("ws_progetto"),
-                "ws1" => lang.t("ws_disegno"),
-                "ws2" => lang.t("ws_3d"),
-                "home" => lang.t("home"),
-                other => lang.t(other),
-            };
-            item.set_text(text);
+            if let Some(c) = commands::find(id) {
+                item.set_text(c.label(lang));
+            }
         }
         self.hide.set_text(lang.t("hide"));
-        self.it.set_checked(lang == Lang::It);
-        self.en.set_checked(lang == Lang::En);
+        for (item, l) in &self.langs {
+            item.set_checked(*l == lang);
+        }
+    }
+
+    /// Grey out commands that cannot run now (only touching items whose state changed).
+    pub fn update_enabled(&self, enabled: impl Fn(When) -> bool) {
+        let mut cache = self.enabled.borrow_mut();
+        for (item, id) in &self.items {
+            let Some(c) = commands::find(id) else { continue };
+            let on = enabled(c.when);
+            if cache.get(id) != Some(&on) {
+                item.set_enabled(on);
+                cache.insert(id, on);
+            }
+        }
     }
 }

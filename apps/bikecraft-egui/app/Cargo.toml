@@ -1,6 +1,6 @@
 [package]
 name = "bikecraft-egui"
-description = "BikeCraft desktop and Online app in egui (U0 skeleton)"
+description = "BikeCraft desktop and Online app in egui (U1 shell)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -35,8 +35,10 @@ muda = "0.22"
 [target.'cfg(target_family = "wasm")'.dependencies]
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Performance", "Location", "Storage"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Performance", "Location", "Storage"] }
 js-sys = "0.3"
 
 [dev-dependencies]
 egui_kittest.workspace = true
+# The format eframe stores settings in (settings_survive_a_restart).
+ron = "0.12"

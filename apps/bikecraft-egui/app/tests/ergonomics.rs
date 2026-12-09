@@ -37,6 +37,9 @@ fn settle(h: &mut Harness<'static, State>) {
 fn open_project(h: &mut Harness<'static, State>, workspace: usize, panel: bool) {
     h.step();
     let app = h.state_mut().as_mut().expect("app");
+    if !app.has_doc() {
+        app.open_sample();
+    }
     app.screen = Screen::Work;
     app.workspace = workspace;
     if panel {
@@ -95,6 +98,10 @@ fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
     }
     if let Some(pill) = p.pill {
         assert!(canvas.contains_rect(pill), "{label}: dimension pill {pill:?} off the canvas {canvas:?}");
+        // U1 fix: the pill never covers a drag handle (it hid the head-tube one at 150 %).
+        for h in &p.handles {
+            assert!(!pill.intersects(*h), "{label}: dimension pill {pill:?} covers the handle {h:?}");
+        }
     }
     share
 }
@@ -173,20 +180,20 @@ fn one_parameter_panel_at_a_time_and_pending_changes_ask() {
     open_project(&mut hs, 0, true);
     let app = hs.state_mut().as_mut().unwrap();
     app.open_command("rear");
-    assert_eq!(app.panel.as_ref().unwrap().cmd, "rear", "replaces, no stacking");
+    assert_eq!(app.panel().unwrap().cmd, "rear", "replaces, no stacking");
     app.open_command("primary");
     // Type a new reach: switching now asks first.
-    app.panel.as_mut().unwrap().draft[0] = "395".into();
+    app.panel_mut().unwrap().draft[0] = "395".into();
     assert!(app.panel_pending());
     app.open_command("lock");
     assert_eq!(app.pending_cmd, Some("lock"));
-    assert_eq!(app.panel.as_ref().unwrap().cmd, "primary");
+    assert_eq!(app.panel().unwrap().cmd, "primary");
     // Apply: the reach changes and an undo step is added.
     assert!(app.apply_panel());
-    assert!((app.drawing.reach - 395.0).abs() < 0.01);
-    assert_eq!(app.history.len(), 2);
+    assert!((app.doc().drawing.reach - 395.0).abs() < 0.01);
+    assert_eq!(app.doc().history.len(), 2);
     app.go_to(0);
-    assert!((app.drawing.reach - 382.0).abs() < 0.01);
+    assert!((app.doc().drawing.reach - 382.0).abs() < 0.01);
 }
 
 /// Opening, closing, widening and collapsing panels or opening the bottom tables never

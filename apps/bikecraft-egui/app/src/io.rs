@@ -16,17 +16,23 @@ pub enum Action {
     Save,
     SaveAs,
     ImportBikegeocalc,
+    /// Close the active project's tab (asks when it has unsaved changes).
+    CloseTab,
+    NextTab,
+    PrevTab,
     Undo,
     Redo,
     Settings,
     ToggleTheme,
-    LangIt,
-    LangEn,
+    SetLang(crate::i18n::Lang),
     Workspace(usize),
     ToggleTree,
     ToggleParams,
-    /// Fit the frame into the area the panels leave uncovered (the only thing that moves the view).
+    /// Fit the frame into the area the panels leave uncovered (the only thing that
+    /// moves the view besides the user's own zoom and pan).
     FitView,
+    ZoomIn,
+    ZoomOut,
     About,
     Quit,
 }
@@ -40,8 +46,24 @@ pub enum Purpose {
 
 pub enum Msg {
     Action(Action),
-    Opened { purpose: Purpose, label: String, path: Option<PathBuf>, bytes: Vec<u8> },
-    Saved { label: String, path: Option<PathBuf> },
+    /// A command of the table by id (the macOS menu).
+    Command(String),
+    Opened {
+        purpose: Purpose,
+        label: String,
+        path: Option<PathBuf>,
+        bytes: Vec<u8>,
+    },
+    /// Document `doc` (its tab id) was written.
+    Saved {
+        doc: u64,
+        label: String,
+        path: Option<PathBuf>,
+    },
+    /// The save dialog for `doc` was dismissed.
+    SaveCancelled {
+        doc: u64,
+    },
     Failed(String),
 }
 
@@ -85,20 +107,21 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current
     });
 }
 
-pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, current: Option<PathBuf>, name: String, bytes: Vec<u8>) {
+pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<PathBuf>, name: String, bytes: Vec<u8>) {
     let file_name = current.as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or(name);
     let dialog = rfd::AsyncFileDialog::new().add_filter("JSON", &["json"]).set_file_name(file_name);
     #[cfg(not(target_family = "wasm"))]
     let dialog = dialog.set_directory(default_dir(current.as_ref()));
     spawn(async move {
-        if let Some(handle) = dialog.save_file().await {
-            let msg = match handle.write(&bytes).await {
-                Ok(()) => Msg::Saved { label: handle.file_name(), path: path_of(&handle) },
+        let msg = match dialog.save_file().await {
+            Some(handle) => match handle.write(&bytes).await {
+                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: path_of(&handle) },
                 Err(e) => Msg::Failed(e.to_string()),
-            };
-            let _ = tx.send(msg);
-            ctx.request_repaint();
-        }
+            },
+            None => Msg::SaveCancelled { doc },
+        };
+        let _ = tx.send(msg);
+        ctx.request_repaint();
     });
 }
 

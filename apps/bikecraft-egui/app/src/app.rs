@@ -1,15 +1,15 @@
-//! The app state and the frame: app bar, Start page or work area (ribbon, panels,
-//! drawing, bottom bar), Settings window and dialogs.
+//! The app state and the frame: app bar with document tabs, Start page or work area
+//! (ribbon, panels, drawing, bottom bar), Settings window, dialogs and toasts.
 
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 use bikecraft_ui_kit::panels::{Layout, PanelPrefs, SizeClass};
 use bikecraft_ui_kit::theme::{self, Tokens};
-use egui::{Rect, Ui};
+use egui::{Pos2, Rect, Ui};
 use serde_json::Value;
 
-use crate::commands::{self, WORKSPACES};
+use crate::commands::{self, Run, When, WORKSPACES};
 use crate::engine::{Dimension, Drawing, Engine};
 use crate::i18n::Lang;
 use crate::io::{self, Action, Msg, Purpose};
@@ -38,22 +38,27 @@ pub struct ParamPanel {
     pub focus: Option<usize>,
 }
 
-/// One field of the primary-dimensions form: schematic letter, geometry key, labels, angle?
+/// One field of the primary-dimensions form: schematic letter, geometry key, angle?
+/// The label is the message `field.<key>`.
 pub struct Field {
     pub letter: &'static str,
     pub key: &'static str,
-    pub it: &'static str,
-    pub en: &'static str,
     pub angle: bool,
 }
 
+impl Field {
+    pub fn label(&self, lang: Lang) -> &'static str {
+        lang.t(&format!("field.{}", self.key))
+    }
+}
+
 pub const PRIMARY: &[Field] = &[
-    Field { letter: "A", key: "reach", it: "Reach", en: "Reach", angle: false },
-    Field { letter: "B", key: "stack", it: "Stack", en: "Stack", angle: false },
-    Field { letter: "C", key: "head_angle", it: "Angolo sterzo", en: "Head angle", angle: true },
-    Field { letter: "D", key: "seat_angle", it: "Angolo sella", en: "Seat angle", angle: true },
-    Field { letter: "E", key: "chainstay", it: "Foderi orizzontali", en: "Chainstay", angle: false },
-    Field { letter: "F", key: "bb_drop", it: "Drop movimento", en: "BB drop", angle: false },
+    Field { letter: "A", key: "reach", angle: false },
+    Field { letter: "B", key: "stack", angle: false },
+    Field { letter: "C", key: "head_angle", angle: true },
+    Field { letter: "D", key: "seat_angle", angle: true },
+    Field { letter: "E", key: "chainstay", angle: false },
+    Field { letter: "F", key: "bb_drop", angle: false },
 ];
 
 pub struct Drag {
@@ -65,9 +70,16 @@ pub struct Drag {
     pub limited: bool,
 }
 
+/// Zoom limits of the canvas, in points per drawing millimetre.
+pub const MIN_SCALE: f32 = 0.02;
+pub const MAX_SCALE: f32 = 40.0;
+/// One keyboard zoom step (⌘+ / ⌘−) and one mouse-wheel notch.
+pub const ZOOM_STEP: f32 = 1.25;
+
 /// Where the drawing sits on the canvas: the drawing point (mm) shown at the centre
 /// of the work area and the zoom (points per mm). Panels never change it (§3.7);
-/// only Fit view, a new or opened project and a UI scale change do.
+/// only Fit view, a new or opened project, a UI scale change and the user's own
+/// zoom and pan do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewXf {
     pub center: [f32; 2],
@@ -95,6 +107,21 @@ impl ViewXf {
         let (w, h) = (work.width() / self.scale, work.height() / self.scale);
         [self.center[0] - w / 2.0, self.center[1] - h / 2.0, w, h]
     }
+
+    /// Zoom by `factor` keeping the drawing point under `at` (screen) where it is.
+    pub fn zoom_at(&mut self, work: Rect, at: Pos2, factor: f32) {
+        let new_scale = (self.scale * factor).clamp(MIN_SCALE, MAX_SCALE);
+        let d = at - work.center();
+        let p = [self.center[0] + d.x / self.scale, self.center[1] + d.y / self.scale];
+        self.center = [p[0] - d.x / new_scale, p[1] - d.y / new_scale];
+        self.scale = new_scale;
+    }
+
+    /// Move the drawing by `delta` screen points.
+    pub fn pan(&mut self, delta: egui::Vec2) {
+        self.center[0] -= delta.x / self.scale;
+        self.center[1] -= delta.y / self.scale;
+    }
 }
 
 pub struct Raster {
@@ -112,7 +139,64 @@ pub struct Probe {
     /// The canvas behind the panels: the whole work area.
     pub canvas: Option<Rect>,
     pub pill: Option<Rect>,
+    /// Screen boxes of the drawing's drag handles (head tube top, rear axle).
+    pub handles: Vec<Rect>,
     pub view_bar: Option<Rect>,
+    /// The document tabs in the app bar.
+    pub doc_tabs: Vec<Rect>,
+}
+
+/// One open project: its document, file, history, drawing, view and panel.
+pub struct Doc {
+    /// Stable id for the tab (egui ids, saves that finish after a tab switch).
+    pub id: u64,
+    pub document: Value,
+    pub path: Option<PathBuf>,
+    pub history: Vec<HistoryEntry>,
+    pub current: usize,
+    pub saved_at: Option<usize>,
+    pub drawing: Drawing,
+    pub prepared: Vec<raster::Prepared>,
+    /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
+    pub views: [Option<ViewXf>; 2],
+    pub panel: Option<ParamPanel>,
+}
+
+impl Doc {
+    pub fn dirty(&self) -> bool {
+        self.saved_at != Some(self.current)
+    }
+
+    pub fn name(&self, lang: Lang) -> String {
+        if self.drawing.name.is_empty() {
+            lang.t("untitled").to_string()
+        } else {
+            self.drawing.name.clone()
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToastKind {
+    Info,
+    Success,
+    Error,
+}
+
+#[derive(Clone, Debug)]
+pub struct Toast {
+    pub text: String,
+    pub kind: ToastKind,
+    pub at: f64,
+}
+
+/// A question waiting in a modal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Prompt {
+    /// Save the changes of this document before closing its tab?
+    Close(u64),
+    /// Quit with unsaved projects?
+    Quit,
 }
 
 pub struct BikeCraftApp {
@@ -122,19 +206,13 @@ pub struct BikeCraftApp {
     pub screen: Screen,
     pub workspace: usize,
     pub tabs: [usize; 3],
-    pub document: Value,
-    pub path: Option<PathBuf>,
-    pub history: Vec<HistoryEntry>,
-    pub current: usize,
-    pub saved_at: Option<usize>,
-    pub drawing: Drawing,
-    pub prepared: Vec<raster::Prepared>,
+    pub docs: Vec<Doc>,
+    pub active: usize,
+    next_id: u64,
+    /// Bumped whenever the drawing to rasterise changes (redraw, theme, tab switch).
     pub generation: u64,
     pub raster: Raster,
     pub drag: Option<Drag>,
-    /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
-    pub views: [Option<ViewXf>; 2],
-    pub panel: Option<ParamPanel>,
     pub pending_cmd: Option<&'static str>,
     pub view3d: bool,
     pub settings_open: bool,
@@ -142,7 +220,12 @@ pub struct BikeCraftApp {
     pub search: String,
     pub link_dialog: Option<String>,
     pub about_open: bool,
-    pub toast: Option<(String, bool, f64)>,
+    pub toasts: Vec<Toast>,
+    pub prompt: Option<Prompt>,
+    /// Close this document as soon as its save finishes.
+    pub close_after_save: Option<u64>,
+    /// The user confirmed quitting with unsaved changes.
+    quit_confirmed: bool,
     pub starters: Vec<(String, String, String)>,
     pub examples: Vec<(&'static str, Value)>,
     pub probe: Probe,
@@ -151,6 +234,8 @@ pub struct BikeCraftApp {
     rx: Receiver<Msg>,
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
+    /// Set after the first frame has been drawn (web: tells the page to drop its loader).
+    pub frames: u64,
     #[cfg(target_os = "macos")]
     menu: Option<crate::menu::NativeMenu>,
 }
@@ -214,26 +299,31 @@ pub fn env(name: &str) -> Option<String> {
     }
 }
 
+/// Shortcut texts use macOS symbols on macOS (native, or a Mac browser).
+pub fn mac(ctx: &egui::Context) -> bool {
+    ctx.os() == egui::os::OperatingSystem::Mac
+}
+
 impl BikeCraftApp {
-    /// A new app. `native_menu` installs the macOS menu bar (not in tests).
+    /// A new app on the Start page with no project open. `native_menu` installs the
+    /// macOS menu bar (not in tests).
     pub fn new(ctx: &egui::Context, mut settings: Settings, native_menu: bool) -> Self {
         theme::install_fonts(ctx, Some(crate::engine::FONT));
+        // The app has its own UI scale setting; ⌘+ / ⌘− zoom the drawing instead.
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
         match env("theme").as_deref() {
             Some("dark") => settings.theme = ThemeMode::Dark,
             Some("light") => settings.theme = ThemeMode::Light,
+            Some("system") => settings.theme = ThemeMode::System,
             _ => {}
         }
-        match env("lang").as_deref() {
-            Some("en") => settings.lang = Lang::En,
-            Some("it") => settings.lang = Lang::It,
-            _ => {}
+        if let Some(l) = env("lang").as_deref().and_then(Lang::from_code) {
+            settings.lang = l;
         }
         if let Some(s) = env("scale").and_then(|s| s.parse::<f32>().ok()) {
             settings.ui_scale = s;
         }
         let engine = Engine::new().expect("engine");
-        let document = Engine::sample_document();
-        let drawing = engine.side(&document, settings.lang.code()).expect("sample drawing");
         let (tx, rx) = channel();
         #[cfg(target_os = "macos")]
         let menu = native_menu.then(|| crate::menu::NativeMenu::install(settings.lang, tx.clone(), ctx.clone()));
@@ -242,24 +332,18 @@ impl BikeCraftApp {
         let examples = EXAMPLES.iter().filter_map(|(n, s)| Some((*n, serde_json::from_str(s).ok()?))).collect();
         let lang = settings.lang;
         let mut app = Self {
-            starters: engine.starters(),
+            starters: Vec::new(),
             engine,
             tokens: Tokens::light(),
-            screen: if env("screen").as_deref() == Some("work") { Screen::Work } else { Screen::Home },
+            screen: Screen::Home,
             workspace: 0,
             tabs: [0; 3],
-            history: vec![HistoryEntry { label: lang.t("opened_step").into(), icon: "folder-open", document: document.clone() }],
-            document,
-            path: None,
-            current: 0,
-            saved_at: Some(0),
-            prepared: raster::prepare(&drawing),
-            drawing,
+            docs: Vec::new(),
+            active: 0,
+            next_id: 1,
             generation: 0,
             raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4]) },
             drag: None,
-            views: [None; 2],
-            panel: None,
             pending_cmd: None,
             view3d: false,
             settings_open: false,
@@ -267,7 +351,10 @@ impl BikeCraftApp {
             search: String::new(),
             link_dialog: None,
             about_open: false,
-            toast: None,
+            toasts: Vec::new(),
+            prompt: None,
+            close_after_save: None,
+            quit_confirmed: false,
             examples,
             probe: Probe::default(),
             class: SizeClass::of(ctx.content_rect().width()),
@@ -275,17 +362,20 @@ impl BikeCraftApp {
             rx,
             applied_style: None,
             applied_lang: lang,
+            frames: 0,
             settings,
             #[cfg(target_os = "macos")]
             menu,
         };
+        app.starters = app.localised_starters();
+        if env("screen").as_deref() == Some("work") || env("workspace").is_some() || env("panel").is_some() {
+            app.open_sample();
+        }
         if let Some(ws) = env("workspace").and_then(|w| w.parse::<usize>().ok()) {
             app.workspace = ws.min(WORKSPACES.len() - 1);
-            app.screen = Screen::Work;
         }
         if let Some(cmd) = env("panel") {
-            if let Some((_, _, c)) = commands::find(&cmd) {
-                app.screen = Screen::Work;
+            if let Some(c) = commands::find(&cmd) {
                 app.open_command(c.id);
             }
         }
@@ -314,89 +404,239 @@ impl BikeCraftApp {
         }
         if (ctx.zoom_factor() - self.settings.ui_scale).abs() > 1e-3 {
             ctx.set_zoom_factor(self.settings.ui_scale);
-            self.views = [None; 2];
+            for d in &mut self.docs {
+                d.views = [None; 2];
+            }
         }
         if self.applied_lang != self.settings.lang {
             self.applied_lang = self.settings.lang;
-            self.starters = self.engine.starters();
+            self.starters = self.localised_starters();
             #[cfg(target_os = "macos")]
             if let Some(m) = &self.menu {
                 m.localise(self.settings.lang);
             }
-            self.redraw();
+            // The drawing's labels follow the language: redraw every open project.
+            for i in 0..self.docs.len() {
+                self.redraw_doc(i);
+            }
             self.reset_draft();
         }
     }
 
-    // ----- document ---------------------------------------------------------------
+    /// Starter projects (id, name, description) in the interface language: Studio's
+    /// `preset.<id>` messages, else the core's own text.
+    fn localised_starters(&self) -> Vec<(String, String, String)> {
+        let lang = self.lang();
+        self.engine
+            .starters()
+            .into_iter()
+            .map(|(id, label, desc)| {
+                let name = format!("preset.{id}");
+                let help = format!("preset.{id}Help");
+                let pick = |key: &str, fallback: String| if lang.has(key) { lang.t(key).to_string() } else { fallback };
+                (id.clone(), pick(&name, label), pick(&help, desc))
+            })
+            .collect()
+    }
+
+    // ----- documents ------------------------------------------------------------------
 
     pub fn lang(&self) -> Lang {
         self.settings.lang
     }
 
+    pub fn has_doc(&self) -> bool {
+        !self.docs.is_empty()
+    }
+
+    /// The active project. Only call with a project open ([`Self::has_doc`]).
+    pub fn doc(&self) -> &Doc {
+        &self.docs[self.active]
+    }
+
+    pub fn doc_mut(&mut self) -> &mut Doc {
+        &mut self.docs[self.active]
+    }
+
+    pub fn doc_index(&self, id: u64) -> Option<usize> {
+        self.docs.iter().position(|d| d.id == id)
+    }
+
     pub fn dirty(&self) -> bool {
-        self.saved_at != Some(self.current)
+        self.has_doc() && self.doc().dirty()
     }
 
     pub fn doc_name(&self) -> String {
-        if self.drawing.name.is_empty() {
-            self.lang().t("untitled").to_string()
+        if self.has_doc() {
+            self.doc().name(self.lang())
         } else {
-            self.drawing.name.clone()
+            self.lang().t("no_project").to_string()
         }
     }
 
     pub fn toast(&mut self, text: impl Into<String>, error: bool) {
-        self.toast = Some((text.into(), error, now_ms()));
+        self.notify(text, if error { ToastKind::Error } else { ToastKind::Success });
     }
 
-    pub fn redraw(&mut self) {
-        match self.engine.side(&self.document, self.lang().code()) {
+    pub fn notify(&mut self, text: impl Into<String>, kind: ToastKind) {
+        let text = text.into();
+        // The same message again restarts its timer instead of stacking.
+        self.toasts.retain(|t| t.text != text);
+        self.toasts.push(Toast { text, kind, at: now_ms() });
+        if self.toasts.len() > 4 {
+            self.toasts.remove(0);
+        }
+    }
+
+    fn redraw_doc(&mut self, i: usize) {
+        let lang = self.lang().code();
+        match self.engine.side(&self.docs[i].document, lang) {
             Ok(d) => {
-                self.prepared = raster::prepare(&d);
+                self.docs[i].prepared = raster::prepare(&d);
+                self.docs[i].drawing = d;
                 self.generation += 1;
-                self.drawing = d;
             }
             Err(e) => self.toast(e, true),
         }
     }
 
-    /// Replace the document and start a new history.
+    pub fn redraw(&mut self) {
+        if self.has_doc() {
+            self.redraw_doc(self.active);
+        }
+    }
+
+    /// Open `document` in a new tab (or switch to the tab that already has `path`).
     pub fn load(&mut self, document: Value, path: Option<PathBuf>, label: &str, icon: &'static str) {
+        if let Some(i) = path.as_ref().and_then(|p| self.docs.iter().position(|d| d.path.as_ref() == Some(p))) {
+            self.switch_to(i);
+            self.screen = Screen::Work;
+            return;
+        }
         if let Err(e) = self.engine.validate(&document) {
             self.toast(e, true);
             return;
         }
-        self.document = document.clone();
-        self.path = path;
-        self.history = vec![HistoryEntry { label: label.to_string(), icon, document }];
-        self.current = 0;
-        self.saved_at = if self.path.is_some() { Some(0) } else { None };
-        self.panel = None;
+        let drawing = match self.engine.side(&document, self.lang().code()) {
+            Ok(d) => d,
+            Err(e) => {
+                self.toast(e, true);
+                return;
+            }
+        };
+        // A project with no edits since it was opened or created closes without asking,
+        // even before it has a file.
+        let saved_at = Some(0);
+        let doc = Doc {
+            id: self.next_id,
+            history: vec![HistoryEntry { label: label.to_string(), icon, document: document.clone() }],
+            document,
+            path,
+            current: 0,
+            saved_at,
+            prepared: raster::prepare(&drawing),
+            drawing,
+            views: [None; 2],
+            panel: None,
+        };
+        self.next_id += 1;
+        self.docs.push(doc);
+        self.active = self.docs.len() - 1;
         self.drag = None;
-        self.views = [None; 2];
-        self.redraw();
+        self.generation += 1;
         self.screen = Screen::Work;
         self.workspace = 0;
     }
 
+    /// The bundled reference frame in a new tab (smokes, tests, `BIKECRAFT_SCREEN=work`).
+    pub fn open_sample(&mut self) {
+        let label = self.lang().t("opened_step");
+        self.load(Engine::sample_document(), None, label, "folder-open");
+    }
+
+    pub fn switch_to(&mut self, i: usize) {
+        if i < self.docs.len() && i != self.active {
+            self.active = i;
+            self.drag = None;
+            self.pending_cmd = None;
+            self.generation += 1;
+        }
+        if self.has_doc() {
+            self.screen = Screen::Work;
+        }
+    }
+
+    /// Close tab `i`, asking first when it has unsaved changes.
+    pub fn request_close(&mut self, i: usize) {
+        let Some((id, dirty)) = self.docs.get(i).map(|d| (d.id, d.dirty())) else { return };
+        if dirty {
+            self.switch_to(i);
+            self.prompt = Some(Prompt::Close(id));
+        } else {
+            self.close_doc(i);
+        }
+    }
+
+    /// Close tab `i` without asking.
+    pub fn close_doc(&mut self, i: usize) {
+        if i >= self.docs.len() {
+            return;
+        }
+        self.docs.remove(i);
+        if self.active > i || self.active >= self.docs.len() {
+            self.active = self.active.saturating_sub(1);
+        }
+        self.drag = None;
+        self.pending_cmd = None;
+        self.generation += 1;
+        if self.docs.is_empty() {
+            self.screen = Screen::Home;
+            self.active = 0;
+        }
+    }
+
+    /// Save document `i`: straight to its file on native, else through the dialog
+    /// (a download in the browser). The result arrives as `Msg::Saved`.
+    pub fn save_doc(&mut self, i: usize, ctx: &egui::Context, ask: bool) {
+        let Some(d) = self.docs.get(i) else { return };
+        let bytes = serde_json::to_vec_pretty(&d.document).unwrap_or_default();
+        let id = d.id;
+        #[cfg(not(target_family = "wasm"))]
+        if !ask {
+            if let Some(path) = d.path.clone() {
+                match io::write_now(&path, &bytes) {
+                    Ok(()) => {
+                        let _ = self.tx.send(Msg::Saved { doc: id, label: String::new(), path: Some(path) });
+                    }
+                    Err(e) => self.toast(e, true),
+                }
+                return;
+            }
+        }
+        let _ = ask;
+        let name = io::file_name_for(&d.name(self.lang()));
+        io::pick_save(self.tx.clone(), ctx.clone(), id, d.path.clone(), name, bytes);
+    }
+
     /// Record a change as a new undo step (dropping any redo steps).
     pub fn commit(&mut self, document: Value, label: String, icon: &'static str) {
-        self.history.truncate(self.current + 1);
-        if self.saved_at.is_some_and(|s| s > self.current) {
-            self.saved_at = None;
+        let d = self.doc_mut();
+        d.history.truncate(d.current + 1);
+        if d.saved_at.is_some_and(|s| s > d.current) {
+            d.saved_at = None;
         }
-        self.history.push(HistoryEntry { label, icon, document: document.clone() });
-        self.current = self.history.len() - 1;
-        self.document = document;
+        d.history.push(HistoryEntry { label, icon, document: document.clone() });
+        d.current = d.history.len() - 1;
+        d.document = document;
         self.redraw();
         self.reset_draft();
     }
 
     pub fn go_to(&mut self, index: usize) {
-        if index < self.history.len() && index != self.current {
-            self.current = index;
-            self.document = self.history[index].document.clone();
+        let d = self.doc_mut();
+        if index < d.history.len() && index != d.current {
+            d.current = index;
+            d.document = d.history[index].document.clone();
             self.redraw();
             self.reset_draft();
         }
@@ -405,7 +645,7 @@ impl BikeCraftApp {
     // ----- parameter panel ------------------------------------------------------------
 
     pub fn field_text(&self, f: &Field) -> String {
-        let v = self.drawing.geometry[f.key].as_f64().unwrap_or(f64::NAN);
+        let v = self.doc().drawing.geometry[f.key].as_f64().unwrap_or(f64::NAN);
         if f.angle {
             format!("{v:.1}")
         } else {
@@ -414,8 +654,11 @@ impl BikeCraftApp {
     }
 
     pub fn reset_draft(&mut self) {
+        if !self.has_doc() {
+            return;
+        }
         let texts: Vec<String> = PRIMARY.iter().map(|f| self.field_text(f)).collect();
-        if let Some(p) = &mut self.panel {
+        if let Some(p) = &mut self.doc_mut().panel {
             if p.cmd == "primary" {
                 p.draft = texts;
                 p.error = None;
@@ -423,14 +666,25 @@ impl BikeCraftApp {
         }
     }
 
+    pub fn panel(&self) -> Option<&ParamPanel> {
+        self.docs.get(self.active).and_then(|d| d.panel.as_ref())
+    }
+
+    pub fn panel_mut(&mut self) -> Option<&mut ParamPanel> {
+        self.docs.get_mut(self.active).and_then(|d| d.panel.as_mut())
+    }
+
     /// The panel has typed values that differ from the document.
     pub fn panel_pending(&self) -> bool {
-        self.panel.as_ref().is_some_and(|p| p.cmd == "primary" && p.draft.iter().zip(PRIMARY).any(|(d, f)| d.trim() != self.field_text(f)))
+        self.panel().is_some_and(|p| p.cmd == "primary" && p.draft.iter().zip(PRIMARY).any(|(d, f)| d.trim() != self.field_text(f)))
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
     pub fn open_command(&mut self, cmd: &'static str) {
-        if self.panel.as_ref().is_some_and(|p| p.cmd == cmd) {
+        if !self.has_doc() {
+            return;
+        }
+        if self.panel().is_some_and(|p| p.cmd == cmd) {
             self.set_params_collapsed(false);
             return;
         }
@@ -438,30 +692,33 @@ impl BikeCraftApp {
             self.pending_cmd = Some(cmd);
             return;
         }
-        self.panel = Some(ParamPanel { cmd, draft: Vec::new(), error: None, focus: None });
+        self.doc_mut().panel = Some(ParamPanel { cmd, draft: Vec::new(), error: None, focus: None });
         self.reset_draft();
         self.set_params_collapsed(false);
     }
 
     pub fn close_panel(&mut self) {
-        self.panel = None;
+        if self.has_doc() {
+            self.doc_mut().panel = None;
+        }
         self.pending_cmd = None;
     }
 
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
-        let Some(p) = &self.panel else { return false };
+        let Some(p) = self.panel() else { return false };
         if p.cmd != "primary" {
             return true;
         }
+        let lang = self.lang();
         let mut changes = Vec::new();
         for (text, f) in p.draft.iter().zip(PRIMARY) {
             if text.trim() == self.field_text(f) {
                 continue;
             }
             let Ok(v) = text.trim().replace(',', ".").parse::<f64>() else {
-                let msg = format!("{}: «{}» ?", self.lang().pick(f.it, f.en), text.trim());
-                if let Some(p) = &mut self.panel {
+                let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
+                if let Some(p) = self.panel_mut() {
                     p.error = Some(msg);
                 }
                 return false;
@@ -471,14 +728,14 @@ impl BikeCraftApp {
         if changes.is_empty() {
             return true;
         }
-        match self.engine.set_geometry(&self.document, &changes) {
+        match self.engine.set_geometry(&self.doc().document, &changes) {
             Ok(next) => {
-                let label = self.lang().t("params_change").to_string();
+                let label = lang.t("params_change").to_string();
                 self.commit(next, label, "ruler");
                 true
             }
             Err(e) => {
-                if let Some(p) = &mut self.panel {
+                if let Some(p) = self.panel_mut() {
                     p.error = Some(e);
                 }
                 false
@@ -505,45 +762,111 @@ impl BikeCraftApp {
         }
     }
 
-    // ----- actions --------------------------------------------------------------------------
+    // ----- view ------------------------------------------------------------------------------
 
-    pub fn run(&mut self, action: Action, ctx: &egui::Context) {
-        let lang = self.lang();
-        match action {
-            Action::Home => self.screen = if self.screen == Screen::Home { Screen::Work } else { Screen::Home },
-            Action::New => {
-                self.screen = Screen::Home;
-            }
-            Action::Open => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Project, self.path.clone()),
-            Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, self.path.clone()),
-            Action::Save | Action::SaveAs => {
-                let bytes = serde_json::to_vec_pretty(&self.document).unwrap_or_default();
-                #[cfg(not(target_family = "wasm"))]
-                if action == Action::Save {
-                    if let Some(path) = self.path.clone() {
-                        match io::write_now(&path, &bytes) {
-                            Ok(()) => {
-                                let _ = self.tx.send(Msg::Saved { label: String::new(), path: Some(path) });
-                            }
-                            Err(e) => self.toast(e, true),
-                        }
-                        return;
+    /// The view of the active workspace, if it has a 2D canvas and has been fitted.
+    pub fn view_mut(&mut self) -> Option<&mut ViewXf> {
+        let ws = self.workspace;
+        let view3d = self.view3d;
+        let d = self.docs.get_mut(self.active)?;
+        match ws {
+            0 if !view3d => d.views[0].as_mut(),
+            1 => d.views[1].as_mut(),
+            _ => None,
+        }
+    }
+
+    /// Keyboard zoom: around the centre of the area the panels leave uncovered.
+    fn zoom_step(&mut self, factor: f32) {
+        let (Some(work), Some(layout)) = (self.probe.canvas, self.probe.layout) else { return };
+        let at = layout.drawing_area().center();
+        if let Some(v) = self.view_mut() {
+            v.zoom_at(work, at, factor);
+        }
+    }
+
+    // ----- commands ----------------------------------------------------------------------------
+
+    /// Whether a command can run now (its `When` in the command table).
+    pub fn enabled(&self, when: When) -> bool {
+        match when {
+            When::Always => true,
+            When::Document => self.has_doc(),
+            When::CanUndo => self.has_doc() && self.doc().current > 0,
+            When::CanRedo => self.has_doc() && self.doc().current + 1 < self.doc().history.len(),
+            When::SeveralDocuments => self.docs.len() > 1,
+        }
+    }
+
+    /// Run a command of the table by id (ribbon, search, menu).
+    pub fn run_command(&mut self, id: &str, ctx: &egui::Context) {
+        let Some(c) = commands::find(id) else { return };
+        if !self.enabled(c.when) {
+            return;
+        }
+        match c.run {
+            Run::Action(a) => self.run(a, ctx),
+            Run::Panel { .. } => {
+                if let Some(wi) = commands::workspace_of(c.env) {
+                    self.workspace = wi;
+                    if let Some(ti) = commands::tabs(c.env).iter().position(|t| *t == c.tab) {
+                        self.tabs[wi] = ti;
                     }
                 }
-                io::pick_save(self.tx.clone(), ctx.clone(), self.path.clone(), io::file_name_for(&self.doc_name()), bytes);
+                self.screen = Screen::Work;
+                self.open_command(c.id);
             }
-            Action::Undo => {
-                if self.current > 0 {
-                    self.go_to(self.current - 1);
+        }
+    }
+
+    pub fn run(&mut self, action: Action, ctx: &egui::Context) {
+        let needs_doc = matches!(
+            action,
+            Action::Save
+                | Action::SaveAs
+                | Action::Undo
+                | Action::Redo
+                | Action::CloseTab
+                | Action::ToggleTree
+                | Action::ToggleParams
+                | Action::FitView
+                | Action::ZoomIn
+                | Action::ZoomOut
+                | Action::Workspace(_)
+        );
+        if needs_doc && !self.has_doc() {
+            return;
+        }
+        match action {
+            Action::Home => {
+                self.screen = if self.screen == Screen::Home && self.has_doc() { Screen::Work } else { Screen::Home };
+            }
+            Action::New => self.screen = Screen::Home,
+            Action::Open => {
+                io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Project, self.docs.get(self.active).and_then(|d| d.path.clone()))
+            }
+            Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, None),
+            Action::Save => self.save_doc(self.active, ctx, false),
+            Action::SaveAs => self.save_doc(self.active, ctx, true),
+            Action::CloseTab => self.request_close(self.active),
+            Action::NextTab | Action::PrevTab => {
+                let n = self.docs.len();
+                if n > 1 {
+                    let i = if action == Action::NextTab { (self.active + 1) % n } else { (self.active + n - 1) % n };
+                    self.switch_to(i);
                 }
             }
-            Action::Redo => self.go_to(self.current + 1),
+            Action::Undo => {
+                if self.doc().current > 0 {
+                    self.go_to(self.doc().current - 1);
+                }
+            }
+            Action::Redo => self.go_to(self.doc().current + 1),
             Action::Settings => self.settings_open = !self.settings_open,
             Action::ToggleTheme => {
                 self.settings.theme = if self.dark(ctx) { ThemeMode::Light } else { ThemeMode::Dark };
             }
-            Action::LangIt => self.settings.lang = Lang::It,
-            Action::LangEn => self.settings.lang = Lang::En,
+            Action::SetLang(l) => self.settings.lang = l,
             Action::Workspace(i) => {
                 self.workspace = i.min(WORKSPACES.len() - 1);
                 self.screen = Screen::Work;
@@ -554,7 +877,7 @@ impl BikeCraftApp {
                 self.set_prefs(p);
             }
             Action::ToggleParams => {
-                if self.panel.is_none() {
+                if self.panel().is_none() {
                     self.screen = Screen::Work;
                     self.workspace = 0;
                     self.open_command("primary");
@@ -566,12 +889,27 @@ impl BikeCraftApp {
             }
             Action::FitView => {
                 self.screen = Screen::Work;
-                self.views = [None; 2];
+                self.doc_mut().views = [None; 2];
             }
+            Action::ZoomIn => self.zoom_step(ZOOM_STEP),
+            Action::ZoomOut => self.zoom_step(1.0 / ZOOM_STEP),
             Action::About => self.about_open = true,
-            Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Quit => {
+                if self.docs.iter().any(Doc::dirty) && !self.quit_confirmed {
+                    self.prompt = Some(Prompt::Quit);
+                } else {
+                    self.quit_confirmed = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
         }
-        let _ = lang;
+    }
+
+    /// The user chose "Quit without saving".
+    pub fn quit_now(&mut self, ctx: &egui::Context) {
+        self.quit_confirmed = true;
+        self.prompt = None;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     pub fn send(&self, action: Action) {
@@ -583,11 +921,13 @@ impl BikeCraftApp {
             let lang = self.lang();
             match msg {
                 Msg::Action(a) => self.run(a, ctx),
+                Msg::Command(id) => self.run_command(&id, ctx),
                 Msg::Opened { purpose: Purpose::Project, label, path, bytes } => match serde_json::from_slice::<Value>(&bytes) {
                     Ok(doc) => {
                         let shown = path.as_ref().map_or(label.clone(), |p| p.display().to_string());
+                        let before = self.docs.len();
                         self.load(doc, path.clone(), lang.t("opened_step"), "folder-open");
-                        if self.screen == Screen::Work {
+                        if self.docs.len() > before {
                             self.toast(format!("{}: {shown}", lang.t("opened")), false);
                             if let Some(p) = &path {
                                 let name = self.doc_name();
@@ -595,7 +935,7 @@ impl BikeCraftApp {
                             }
                         }
                     }
-                    Err(e) => self.toast(e.to_string(), true),
+                    Err(e) => self.toast(format!("{label}: {e}"), true),
                 },
                 Msg::Opened { purpose: Purpose::Bikegeocalc, label, bytes, .. } => {
                     let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -607,17 +947,31 @@ impl BikeCraftApp {
                         Err(e) => self.toast(e, true),
                     }
                 }
-                Msg::Saved { label, path } => {
+                Msg::Saved { doc, label, path } => {
+                    let Some(i) = self.doc_index(doc) else { continue };
                     let shown = path.as_ref().map_or(label, |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
-                    self.saved_at = Some(self.current);
+                    let d = &mut self.docs[i];
+                    d.saved_at = Some(d.current);
                     if let Some(p) = path {
-                        let name = self.doc_name();
+                        let name = d.name(lang);
+                        d.path = Some(p.clone());
                         self.settings.add_recent(&name, &p.display().to_string(), unix_now());
-                        self.path = Some(p);
+                    }
+                    if self.close_after_save == Some(doc) {
+                        self.close_after_save = None;
+                        self.close_doc(i);
                     }
                 }
-                Msg::Failed(e) => self.toast(e, true),
+                Msg::SaveCancelled { doc } => {
+                    if self.close_after_save == Some(doc) {
+                        self.close_after_save = None;
+                    }
+                }
+                Msg::Failed(e) => {
+                    self.close_after_save = None;
+                    self.toast(e, true);
+                }
             }
         }
     }
@@ -660,47 +1014,43 @@ impl BikeCraftApp {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
-        // Covered by the native menu on macOS (its key equivalents win there).
-        #[cfg(not(target_os = "macos"))]
-        {
-            let cmd = Modifiers::COMMAND;
-            let shift = Modifiers::COMMAND | Modifiers::SHIFT;
-            let table: [(Modifiers, Key, Action); 15] = [
-                (cmd, Key::N, Action::New),
-                (cmd, Key::O, Action::Open),
-                (shift, Key::S, Action::SaveAs),
-                (cmd, Key::S, Action::Save),
-                (cmd, Key::I, Action::ImportBikegeocalc),
-                (shift, Key::Z, Action::Redo),
-                (cmd, Key::Z, Action::Undo),
-                (cmd, Key::Comma, Action::Settings),
-                (cmd, Key::Num1, Action::Workspace(0)),
-                (cmd, Key::Num2, Action::Workspace(1)),
-                (cmd, Key::Num3, Action::Workspace(2)),
-                (cmd, Key::B, Action::ToggleTree),
-                (cmd, Key::E, Action::ToggleParams),
-                (cmd, Key::Num0, Action::FitView),
-                (shift, Key::H, Action::Home),
-            ];
-            for (m, k, a) in table {
-                if matches!(a, Action::Undo | Action::Redo) && typing {
-                    continue;
-                }
-                if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(m, k))) {
-                    self.run(a, ctx);
-                }
+        // From the command table. On macOS the native menu has the same key
+        // equivalents and wins; the app still handles the ones the menu lacks.
+        for c in commands::COMMANDS {
+            let Some(s) = c.shortcut else { continue };
+            if cfg!(target_os = "macos") && self.menu_handles(c.id) {
+                continue;
+            }
+            if typing && matches!(c.id, "undo" | "redo") {
+                continue;
+            }
+            if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
+                self.run_command(c.id, ctx);
             }
         }
-        if !typing && ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::Escape))) {
-            if self.settings_open {
+        // ⌘+ also arrives as Plus on some layouts.
+        if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+            self.run(Action::ZoomIn, ctx);
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::Escape))) {
+            if self.prompt.is_some() {
+                self.prompt = None;
+                self.close_after_save = None;
+            } else if self.settings_open {
                 self.settings_open = false;
             } else if self.about_open {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {
                 self.link_dialog = None;
-            } else if self.screen == Screen::Home {
+            } else if typing {
+                ctx.memory_mut(|m| {
+                    if let Some(id) = m.focused() {
+                        m.surrender_focus(id);
+                    }
+                });
+            } else if self.screen == Screen::Home && self.has_doc() {
                 self.screen = Screen::Work;
-            } else if self.panel.is_some() {
+            } else if self.panel().is_some() {
                 // Esc closes the parameter panel (= Cancel).
                 self.close_panel();
             }
@@ -710,14 +1060,36 @@ impl BikeCraftApp {
         }
     }
 
+    /// Commands whose key equivalents the macOS menu bar owns.
+    fn menu_handles(&self, id: &str) -> bool {
+        #[cfg(target_os = "macos")]
+        if let Some(m) = &self.menu {
+            return m.has(id);
+        }
+        let _ = id;
+        false
+    }
+
     // ----- frame ----------------------------------------------------------------------------------
 
     /// Draw one frame into `ui` (the whole window).
     pub fn ui(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        // The window's close button or ⌘Q: ask first when projects have unsaved changes.
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quit_confirmed && self.docs.iter().any(Doc::dirty) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.prompt = Some(Prompt::Quit);
+        }
         self.pump(&ctx);
+        #[cfg(target_os = "macos")]
+        if let Some(m) = &self.menu {
+            m.update_enabled(|w| self.enabled(w));
+        }
         self.sync_style(&ctx);
         self.shortcuts(&ctx);
+        if !self.has_doc() {
+            self.screen = Screen::Home;
+        }
         let screen = ctx.content_rect();
         self.class = SizeClass::of(screen.width());
         self.probe = Probe { screen_size: screen.size(), ..Default::default() };
@@ -736,7 +1108,7 @@ impl BikeCraftApp {
                 let p = self.prefs();
                 format!(
                     "{} · {:?} · {} {:.0} pt, {} {:.0} pt",
-                    WORKSPACES[self.workspace].id,
+                    self.lang().t(&format!("ws_{}", WORKSPACES[self.workspace].id)),
                     self.class,
                     self.lang().t("tree"),
                     p.tree_width,
@@ -754,7 +1126,8 @@ impl BikeCraftApp {
             self.settings_page = page;
         }
         crate::chrome::dialogs(self, ui);
-        crate::chrome::toast(self, ui);
+        crate::chrome::toasts(self, ui);
+        self.frames += 1;
     }
 }
 
@@ -775,5 +1148,25 @@ mod tests {
             let doc: Value = serde_json::from_str(src).unwrap();
             engine.validate(&doc).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
+    }
+
+    #[test]
+    fn zoom_keeps_the_point_under_the_pointer() {
+        let work = Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 600.0));
+        let mut v = ViewXf { center: [100.0, 50.0], scale: 0.5 };
+        let at = egui::pos2(800.0, 100.0);
+        let before = v.visible(work);
+        let p = |v: &ViewXf| [v.center[0] + (at.x - 500.0) / v.scale, v.center[1] + (at.y - 300.0) / v.scale];
+        let p0 = p(&v);
+        v.zoom_at(work, at, 2.0);
+        let p1 = p(&v);
+        assert!((p0[0] - p1[0]).abs() < 1e-3 && (p0[1] - p1[1]).abs() < 1e-3);
+        assert!((v.scale - 1.0).abs() < 1e-6);
+        assert!(v.visible(work)[2] < before[2]);
+        v.zoom_at(work, at, 1e6);
+        assert_eq!(v.scale, MAX_SCALE);
+        let c = v.center;
+        v.pan(egui::vec2(40.0, -20.0));
+        assert!((c[0] - v.center[0] - 1.0).abs() < 1e-4 && (v.center[1] - c[1] - 0.5).abs() < 1e-4);
     }
 }

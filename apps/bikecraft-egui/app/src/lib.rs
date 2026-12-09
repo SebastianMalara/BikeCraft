@@ -1,5 +1,5 @@
-//! BikeCraft's egui app (UI plan U0: skeleton). One UI for the native app and
-//! Online (WebAssembly); see `docs/planning/ui-solidcraft-style.md`.
+//! BikeCraft's egui app (UI plan U1: shell). One UI for the native app and Online
+//! (WebAssembly); see `docs/planning/ui-solidcraft-style.md`.
 
 pub mod app;
 pub mod chrome;
@@ -16,26 +16,59 @@ pub mod workspace;
 
 pub use app::BikeCraftApp;
 
-/// The eframe wrapper: loads and saves [`settings::Settings`] through eframe's storage.
-pub struct EframeApp(pub BikeCraftApp);
+/// The eframe wrapper: loads [`settings::Settings`] from eframe's storage (a `ron`
+/// file on native, `localStorage` in the browser) and writes them back as soon as
+/// they change, so a crash or a closed tab keeps them.
+pub struct EframeApp {
+    pub app: BikeCraftApp,
+    stored: settings::Settings,
+}
 
 impl EframeApp {
     pub fn new(cc: &eframe::CreationContext<'_>, native_menu: bool) -> Self {
-        let settings = cc.storage.and_then(|s| eframe::get_value(s, settings::STORAGE_KEY)).unwrap_or_default();
-        Self(BikeCraftApp::new(&cc.egui_ctx, settings, native_menu))
+        let settings: settings::Settings = cc.storage.and_then(|s| eframe::get_value(s, settings::STORAGE_KEY)).unwrap_or_default();
+        let stored = settings.clone();
+        // Environment overrides (theme, lang, scale) differ from `stored` and get written.
+        Self { app: BikeCraftApp::new(&cc.egui_ctx, settings, native_menu), stored }
     }
 }
 
 impl eframe::App for EframeApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.0.ui(ui);
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.app.ui(ui);
+        // Write changed settings once no pointer button is held (not on every frame of a
+        // panel resize).
+        let idle = !ui.input(|i| i.pointer.any_down());
+        if idle && self.app.settings != self.stored {
+            if let Some(storage) = frame.storage_mut() {
+                eframe::set_value(storage, settings::STORAGE_KEY, &self.app.settings);
+                storage.flush();
+                self.stored = self.app.settings.clone();
+            }
+        }
+        #[cfg(target_family = "wasm")]
+        if self.app.frames == 1 {
+            first_frame_mark();
+        }
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::set_value(storage, settings::STORAGE_KEY, &self.0.settings);
+        eframe::set_value(storage, settings::STORAGE_KEY, &self.app.settings);
     }
 
     fn persist_egui_memory(&self) -> bool {
         false
+    }
+}
+
+/// Tell the page the first frame is drawn: `window.bikecraftFirstFrame` (ms since
+/// navigation start) for the load measurements, and the loader goes away.
+#[cfg(target_family = "wasm")]
+fn first_frame_mark() {
+    let Some(w) = web_sys::window() else { return };
+    let now = w.performance().map_or(0.0, |p| p.now());
+    let _ = js_sys::Reflect::set(&w, &"bikecraftFirstFrame".into(), &now.into());
+    if let Some(el) = w.document().and_then(|d| d.get_element_by_id("loading")) {
+        el.remove();
     }
 }

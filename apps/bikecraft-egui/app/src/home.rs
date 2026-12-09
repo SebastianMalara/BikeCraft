@@ -19,21 +19,25 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     ui.painter().rect_filled(rail, 0.0, t.file_rail);
     let mut y = rail.top() + 10.0;
     let item = |y: f32| Rect::from_min_size(pos2(rail.left() + 8.0, y), vec2(rail.width() - 16.0, size::FILE_NAV_HEIGHT));
-    let back = format!("{} {}", lang.t("back_to"), app.doc_name());
-    let back_label: String = if back.chars().count() > 26 { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
-    if sp::rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
-        app.screen = Screen::Work;
+    if app.has_doc() {
+        let back = format!("{} {}", lang.t("back_to"), app.doc_name());
+        let back_label: String = if back.chars().count() > 26 { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
+        if sp::rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
+            app.screen = Screen::Work;
+        }
+        y += size::FILE_NAV_HEIGHT + 8.0;
+        sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     }
-    y += size::FILE_NAV_HEIGHT + 8.0;
-    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
+    let mac = crate::app::mac(ui.ctx());
+    let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
     let entries: [(&str, &str, &str, Option<Action>); 4] = [
         ("house", "start", "", None),
-        ("file-plus", "new", "⌘N", None),
-        ("folder-open", "open", "⌘O", Some(Action::Open)),
-        ("file-input", "import", "⌘I", Some(Action::ImportBikegeocalc)),
+        ("file-plus", "new", "new", None),
+        ("folder-open", "open", "open", Some(Action::Open)),
+        ("file-input", "import", "import", Some(Action::ImportBikegeocalc)),
     ];
-    for (icon, key, sc, action) in entries {
-        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, key == "start").clicked() {
+    for (icon, key, cmd, action) in entries {
+        if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
             if let Some(a) = action {
                 app.send(a);
             }
@@ -42,16 +46,20 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     }
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
-    for (icon, key, sc, action) in [("save", "save", "⌘S", Action::Save), ("save", "save_as", "⇧⌘S", Action::SaveAs)] {
-        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, false).clicked() {
-            app.send(action);
+    let mac = crate::app::mac(ui.ctx());
+    let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
+    if app.has_doc() {
+        for (icon, key, action) in [("save", "save", Action::Save), ("save", "save_as", Action::SaveAs)] {
+            if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
+                app.send(action);
+            }
+            y += size::FILE_NAV_HEIGHT;
         }
-        y += size::FILE_NAV_HEIGHT;
     }
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
-    for (icon, key, sc, action) in [("settings", "settings", "⌘,", Action::Settings), ("info", "about", "", Action::About)] {
-        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, false).clicked() {
+    for (icon, key, action) in [("settings", "settings", Action::Settings), ("info", "about", Action::About)] {
+        if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
             app.send(action);
         }
         y += size::FILE_NAV_HEIGHT;

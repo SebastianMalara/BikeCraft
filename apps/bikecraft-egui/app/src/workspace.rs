@@ -1,5 +1,6 @@
-//! The work area: ribbon, floating panels placed by the §3.7 rules, the view of
-//! the active workspace and the bottom bar.
+//! The work area: ribbon (built from the command table), floating panels placed by
+//! the §3.7 rules, the view of the active workspace with zoom and pan, and the
+//! bottom bar.
 
 use bikecraft_ui_kit::history_bar::{self, Chip};
 use bikecraft_ui_kit::panels::{self, Edge, ParamsMode, Request, TreeMode};
@@ -8,9 +9,10 @@ use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::{icons, widgets};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-use crate::app::{BikeCraftApp, Drag, ViewXf, PRIMARY};
+use crate::app::{mac, BikeCraftApp, Drag, ViewXf, PRIMARY, ZOOM_STEP};
 use crate::commands::{self, WORKSPACES};
 use crate::raster;
+use crate::settings::WheelMode;
 
 /// Panel body heights used to size the parameter panel before drawing it.
 const SCHEMATIC_HEIGHT: f32 = 120.0;
@@ -21,8 +23,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let lang = app.lang();
     let ws = &WORKSPACES[app.workspace];
 
-    // Ribbon (two levels).
+    // Ribbon (two levels), from the command table.
     let ribbon_rect = Rect::from_min_size(area.min, vec2(area.width(), ribbon::height()));
+    let mac = mac(ui.ctx());
     let workspaces: Vec<ribbon::Workspace> = WORKSPACES
         .iter()
         .enumerate()
@@ -31,29 +34,28 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             label: lang.t(&format!("ws_{}", w.id)).to_string(),
             icon: w.icon,
             accent: [t.ws_project, t.ws_drawing, t.ws_model][i],
-            shortcut: format!("⌘{}", i + 1),
+            shortcut: commands::find(&format!("ws{i}")).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default(),
         })
         .collect();
-    let tab_index = app.tabs[app.workspace].min(ws.tabs.len() - 1);
-    let tabs: Vec<ribbon::Tab> = ws.tabs.iter().map(|tb| ribbon::Tab { id: tb.id, label: lang.pick(tb.it, tb.en).to_string() }).collect();
-    let groups: Vec<ribbon::Group> = ws.tabs[tab_index]
-        .groups
-        .iter()
-        .map(|g| ribbon::Group {
-            label: lang.pick(g.it, g.en).to_string(),
-            buttons: g
-                .cmds
-                .iter()
-                .map(|c| ribbon::Button {
-                    id: c.id,
-                    label: c.label(lang).to_string(),
-                    icon: c.icon,
-                    enabled: true,
-                    tooltip: if c.phase.is_empty() {
-                        c.label(lang).to_string()
-                    } else {
-                        format!("{} · {} {}", c.label(lang), lang.t("phase"), c.phase)
-                    },
+    let tab_ids = commands::tabs(ws.env);
+    let tab_index = app.tabs[app.workspace].min(tab_ids.len().saturating_sub(1));
+    let tabs: Vec<ribbon::Tab> = tab_ids.iter().map(|id| ribbon::Tab { id, label: lang.t(&format!("tab.{id}")).to_string() }).collect();
+    let groups: Vec<ribbon::Group> = commands::groups(ws.env, tab_ids.get(tab_index).copied().unwrap_or(""))
+        .into_iter()
+        .map(|(gid, cmds)| ribbon::Group {
+            label: lang.t(&format!("group.{gid}")).to_string(),
+            buttons: cmds
+                .into_iter()
+                .map(|c| {
+                    let label = c.label(lang).to_string();
+                    let mut tooltip = label.clone();
+                    if let Some(s) = c.shortcut {
+                        tooltip = format!("{tooltip} ({})", s.text(mac));
+                    }
+                    if !c.phase().is_empty() {
+                        tooltip = format!("{tooltip} · {} {}", lang.t("phase"), c.phase());
+                    }
+                    ribbon::Button { id: c.id, label, icon: c.icon, enabled: app.enabled(c.when), tooltip }
                 })
                 .collect(),
         })
@@ -70,7 +72,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         match action {
             ribbon::Action::Workspace(i) => app.workspace = i,
             ribbon::Action::Tab(i) => app.tabs[app.workspace] = i,
-            ribbon::Action::Command(id) => app.open_command(id),
+            ribbon::Action::Command(id) => app.run_command(id, &ui.ctx().clone()),
         }
     }
 
@@ -85,7 +87,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
 
     // Panels (§3.7).
     let prefs = app.prefs();
-    let params_content = match &app.panel {
+    let params_content = match app.panel() {
         Some(p) if p.cmd == "primary" => {
             panels::HEADER_HEIGHT
                 + 12.0
@@ -100,7 +102,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         Some(_) => panels::HEADER_HEIGHT + 190.0 + panels::FOOTER_HEIGHT,
         None => 0.0,
     };
-    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open: app.panel.is_some(), params_content });
+    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open: app.panel().is_some(), params_content });
     app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);
 
@@ -109,13 +111,19 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let mut fit_area = layout.drawing_area();
     fit_area.max.y -= 34.0;
     let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
+    // What lies over the canvas: the wheel and drags there belong to it, not to the view.
+    let mut covered = layout.panels();
+    covered.push(bar);
+    if ws.id == "progetto" {
+        covered.push(view_bar);
+    }
     match (ws.id, app.view3d) {
-        ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free),
+        ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free, &covered),
         ("progetto", true) | ("3d", _) => {
             paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
             app.probe.sheet = Some(placeholder(ui, &t, fit_area, "box", lang.t("preview_3d"), lang.t("preview_3d_body")))
         }
-        _ => sheet_view(app, ui, work, fit_area),
+        _ => sheet_view(app, ui, work, fit_area, &covered),
     }
     if ws.id == "progetto" {
         view_bar_ui(app, ui, view_bar);
@@ -161,11 +169,12 @@ fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &
 
 /// Disegno placeholder: an A3 sheet with a title block and the side view in it, on
 /// the desk. The paper keeps its place when panels open (§3.7); Fit view re-centres it.
-fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect) {
+fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, covered: &[Rect]) {
     let t = app.tokens;
     paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
     const A3: [f32; 4] = [0.0, 0.0, 420.0, 297.0];
-    let xf = *app.views[1].get_or_insert_with(|| ViewXf::fit(A3, fit_area, work));
+    navigate(app, ui, work, covered, 1);
+    let xf = *app.doc_mut().views[1].get_or_insert_with(|| ViewXf::fit(A3, fit_area, work));
     let paper = xf.to_screen(work, A3);
     let d = t.drawing;
     let painter = ui.painter().with_clip_rect(work);
@@ -184,13 +193,95 @@ fn sheet_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect) {
         d.frame,
     );
     let view = Rect::from_min_max(frame.min + vec2(12.0 * s, 12.0 * s), pos2(frame.right() - 12.0 * s, block.top() - 6.0 * s));
-    let [_, _, vw, vh] = app.drawing.view_box;
-    let sheet = panels::fit_drawing(view, vw, vh);
-    let vb = app.drawing.view_box;
+    let vb = app.doc().drawing.view_box;
+    let sheet = panels::fit_drawing(view, vb[2], vb[3]);
     paint_raster(app, ui, sheet.intersect(work), sheet, vb);
     let note = Rect::from_min_size(pos2(paper.left(), paper.bottom() + 8.0), vec2(paper.width(), 18.0));
     painter.text(note.center_top(), Align2::CENTER_TOP, app.lang().t("sheet_body"), theme::font(size::FONT_CAPTION), t.text_dim);
     app.probe.sheet = Some(paper);
+}
+
+/// Does this wheel event come from a mouse wheel (zoom) rather than a trackpad (pan)?
+/// macOS reports the source; elsewhere line-based deltas are wheels, and in the browser
+/// (always pixels) whole, vertical-only steps of 50 points or more are taken as notches.
+fn is_wheel(unit: egui::MouseWheelUnit, delta: egui::Vec2, source: egui::MouseWheelSource) -> bool {
+    use egui::{MouseWheelSource as S, MouseWheelUnit as U};
+    match source {
+        S::Wheel => true,
+        S::Trackpad | S::Momentum => false,
+        S::Unknown => {
+            unit != U::Point || (cfg!(target_family = "wasm") && delta.x == 0.0 && delta.y.abs() >= 50.0 && delta.y.fract() == 0.0)
+        }
+    }
+}
+
+/// Canvas navigation (the view no longer follows the panels, so the user moves it):
+/// mouse wheel or pinch zoom around the pointer (⌘/Ctrl + wheel too), two-finger
+/// scroll pans, and so does dragging with the middle button or with Space held.
+/// `view` is the document view to move: 0 Progetto, 1 Disegno. Over `covered`
+/// (panels, view bar, bottom bar) and over any window, menu or popup above the
+/// canvas the wheel and drags are left to them.
+fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) {
+    let resp = ui.interact(work, Id::NULL.with("canvas"), Sense::click_and_drag());
+    let typing = ui.ctx().egui_wants_keyboard_input();
+    let space = !typing && ui.input(|i| i.key_down(egui::Key::Space));
+    let wheel_zooms = app.settings.wheel == WheelMode::Zoom;
+    let hover = ui.input(|i| i.pointer.hover_pos());
+    let pointer = hover.unwrap_or(work.center());
+    let on_canvas = |p: egui::Pos2| {
+        work.contains(p) && !covered.iter().any(|r| r.contains(p)) && ui.ctx().layer_id_at(p).is_none_or(|l| l == ui.layer_id())
+    };
+    let free = hover.is_some_and(on_canvas);
+    // A drag pans only when it started on the free canvas.
+    let from_canvas = ui.input(|i| i.pointer.press_origin()).is_some_and(on_canvas);
+    let mut zoom = 1.0f32;
+    let mut pan = egui::Vec2::ZERO;
+    if free {
+        ui.input(|i| {
+            // Pinch, and ⌘/Ctrl + wheel (egui folds both into the zoom delta).
+            zoom *= i.zoom_delta();
+            for e in &i.events {
+                let egui::Event::MouseWheel { unit, delta, source, modifiers, .. } = e else { continue };
+                if modifiers.command || modifiers.ctrl || modifiers.mac_cmd {
+                    continue;
+                }
+                if wheel_zooms && is_wheel(*unit, *delta, *source) {
+                    let notches = match unit {
+                        egui::MouseWheelUnit::Line => delta.y,
+                        egui::MouseWheelUnit::Page => delta.y * 3.0,
+                        egui::MouseWheelUnit::Point => delta.y / 100.0,
+                    };
+                    zoom *= ZOOM_STEP.powf(notches.clamp(-4.0, 4.0));
+                } else {
+                    pan += match unit {
+                        egui::MouseWheelUnit::Point => *delta,
+                        egui::MouseWheelUnit::Line => *delta * 40.0,
+                        egui::MouseWheelUnit::Page => *delta * work.height(),
+                    };
+                }
+            }
+        });
+    }
+    let grabbing =
+        from_canvas && (resp.dragged_by(egui::PointerButton::Middle) || (space && resp.dragged_by(egui::PointerButton::Primary)));
+    if grabbing {
+        pan += resp.drag_delta();
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    } else if space && free {
+        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+    }
+    if (zoom - 1.0).abs() < 1e-4 && pan == egui::Vec2::ZERO {
+        return;
+    }
+    if let Some(v) = app.doc_mut().views[view].as_mut() {
+        if (zoom - 1.0).abs() >= 1e-4 {
+            v.zoom_at(work, pointer, zoom);
+        }
+        if pan != egui::Vec2::ZERO {
+            v.pan(pan);
+        }
+    }
+    ui.ctx().request_repaint();
 }
 
 /// Rasterise the drawing so that the drawing box `vb` lands on `target`, painting
@@ -210,7 +301,7 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
         [vb[0] + (clip.left() - target.left()) * sx, vb[1] + (clip.top() - target.top()) * sy, clip.width() * sx, clip.height() * sy];
     let key = (app.generation, px_w as u32, px_h as u32, ppp.to_bits(), shown.map(f32::to_bits));
     if app.raster.key != key {
-        if let Some(pm) = raster::render(&app.prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing) {
+        if let Some(pm) = raster::render(&app.doc().prepared, shown, px_w as u32, px_h as u32, ppp, &app.tokens.drawing) {
             let img = egui::ColorImage::from_rgba_premultiplied([px_w as usize, px_h as usize], pm.data());
             match &mut app.raster.texture {
                 Some(tex) => tex.set(img, egui::TextureOptions::LINEAR),
@@ -228,42 +319,69 @@ fn paint_raster(app: &mut BikeCraftApp, ui: &Ui, clip: Rect, target: Rect, vb: [
 /// edge, running on under the panels), with the draggable dimension. The view is
 /// fitted into `fit_area` only when it has none yet (§3.7 rule 2).
 /// `uncovered`: the part of the canvas no panel covers, where the dimension pill stays.
-fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, uncovered: Rect) {
+fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, uncovered: Rect, covered: &[Rect]) {
     let t = app.tokens;
-    let vb = app.drawing.view_box;
+    let vb = app.doc().drawing.view_box;
     let [vx, vy, _, _] = vb;
-    let xf = *app.views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
+    navigate(app, ui, work, covered, 0);
+    let xf = *app.doc_mut().views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
     let sheet = xf.to_screen(work, vb);
     paint_raster(app, ui, work, work, xf.visible(work));
     app.probe.sheet = Some(sheet);
     let scale = xf.scale;
 
-    let Some(dim) = app.drawing.dimension.clone() else { return };
+    let Some(dim) = app.doc().drawing.dimension.clone() else { return };
     let lang = app.lang();
     let dragging = app.drag.is_some();
     // The engine anchors the pill 70 mm above the tube's midpoint; keep at least 26 pt
     // of clearance so the pill never hides the tube on small or scaled-up drawings.
     let tube_y = (dim.anchor[1] + 70.0 - vy) * scale;
     let anchor = sheet.min + vec2((dim.anchor[0] - vx) * scale, tube_y - (70.0 * scale).max(26.0));
-    let label = format!("↔ {} {}", lang.pick("Tubo orizzontale", "Top tube"), app.settings.units.format(dim.value));
+    let label = format!("↔ {} {}", lang.t("top_tube"), app.settings.units.format(dim.value));
     let font = theme::font_medium(size::FONT_BUTTON);
     let d = t.drawing;
     let (fg, fill) = if dragging { (d.handle_ink, d.handle) } else { (d.handle, d.bg) };
     let g1 = ui.painter().layout_no_wrap(label, font, fg);
     let g2 = ui.painter().layout_no_wrap(app.settings.units.suffix().into(), theme::font(11.5), fg.gamma_multiply(0.8));
     let width = 14.0 + g1.size().x + 5.0 + g2.size().x + 14.0;
-    let mut pill = Rect::from_center_size(anchor, vec2(width, 30.0));
     // Keep the pill on the canvas, out from under the panels.
     let canvas = uncovered.intersect(work).shrink(8.0);
-    pill = pill.translate(vec2(
-        (canvas.left() - pill.left()).max(0.0) + (canvas.right() - pill.right()).min(0.0),
-        (canvas.top() - pill.top()).max(0.0),
-    ));
+    let on_canvas = |pill: Rect| {
+        pill.translate(vec2(
+            (canvas.left() - pill.left()).max(0.0) + (canvas.right() - pill.right()).min(0.0),
+            (canvas.top() - pill.top()).max(0.0),
+        ))
+    };
+    // ...and clear of the drawing's drag handles (head tube top, rear axle) with a 6 pt
+    // gap: at UI scale 150 % the drawing is smaller in points than the pill and the
+    // pill covered the head-tube handle. Slide along the tube first, then lift.
+    let handles: Vec<Rect> = app
+        .doc()
+        .drawing
+        .handles
+        .iter()
+        .map(|(c, r)| {
+            Rect::from_center_size(
+                sheet.min + vec2((c[0] - vx) * scale, (c[1] - vy) * scale),
+                egui::Vec2::splat((r * scale).max(5.0) * 2.0),
+            )
+        })
+        .collect();
+    let clear = |r: &Rect| !handles.iter().any(|h| h.expand(6.0).intersects(*r));
+    let base = on_canvas(Rect::from_center_size(anchor, vec2(width, 30.0)));
+    let pill = std::iter::once(base)
+        .chain((1..=16).flat_map(|k| {
+            let dx = 10.0 * k as f32;
+            [base.translate(vec2(-dx, 0.0)), base.translate(vec2(dx, 0.0))]
+        }))
+        .chain((1..=8).map(|k| base.translate(vec2(0.0, -8.0 * k as f32))))
+        .map(on_canvas)
+        .find(clear)
+        .unwrap_or(base);
     app.probe.pill = Some(pill);
+    app.probe.handles = handles;
     let resp = ui.interact(pill, Id::NULL.with("top-tube-dimension"), Sense::drag());
-    resp.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} {:.1} mm", lang.pick("Tubo orizzontale", "Top tube"), dim.value))
-    });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{} {:.1} mm", lang.t("top_tube"), dim.value)));
     let resp = resp.on_hover_text(lang.t("drag_dim"));
     if resp.hovered() || resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
@@ -281,8 +399,13 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
 
     if resp.drag_started() {
         if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
-            app.drag =
-                Some(Drag { start_x: o.x, start_value: dim.value, base: app.document.clone(), dimension: dim.clone(), limited: false });
+            app.drag = Some(Drag {
+                start_x: o.x,
+                start_value: dim.value,
+                base: app.doc().document.clone(),
+                dimension: dim.clone(),
+                limited: false,
+            });
         }
     }
     if resp.dragged() {
@@ -295,7 +418,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
                 // user hears about it once, when the drag ends.
                 match app.engine.set_dimension(&drag.base, &drag.dimension, value) {
                     Ok(next) => {
-                        app.document = next;
+                        app.doc_mut().document = next;
                         app.redraw();
                     }
                     Err(_) => drag.limited = true,
@@ -309,9 +432,9 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             if drag.limited {
                 app.toast(lang.t("dim_limited"), false);
             }
-            let end = app.drawing.dimension.as_ref().map_or(drag.start_value, |d| d.value);
+            let end = app.doc().drawing.dimension.as_ref().map_or(drag.start_value, |d| d.value);
             if (end - drag.start_value).abs() > 1e-6 {
-                let doc = app.document.clone();
+                let doc = app.doc().document.clone();
                 let label = format!("{} {}", lang.t("dim_change"), app.settings.units.format(end));
                 app.commit(doc, label, "move-horizontal");
             }
@@ -339,7 +462,7 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let resp = widgets::icon_button_at(ui, fit, "scan", &tip, t.icon, t.hover);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("fit_view")));
     if resp.clicked() {
-        app.views = [None; 2];
+        app.doc_mut().views = [None; 2];
     }
 }
 
@@ -411,34 +534,35 @@ fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMode, f
                 for (i, f) in PRIMARY.iter().enumerate() {
                     let unit = if f.angle { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
                     let value = format!("{}{unit}", app.field_text(f));
-                    if tree_row(ui, &t, Some(f.letter), lang.pick(f.it, f.en), &value).clicked() {
+                    if tree_row(ui, &t, Some(f.letter), f.label(lang), &value).clicked() {
                         app.open_command("primary");
-                        if let Some(p) = &mut app.panel {
+                        if let Some(p) = app.panel_mut() {
                             p.focus = Some(i);
                         }
                     }
                 }
                 tree_group(ui, &t, "pencil-ruler", lang.t("dimensions"), true);
                 let tt = app
+                    .doc()
                     .drawing
                     .dimension
                     .as_ref()
                     .map(|d| format!("{} {}", app.settings.units.format(d.value), app.settings.units.suffix()))
                     .unwrap_or_default();
-                tree_row(ui, &t, None, lang.pick("Tubo orizzontale", "Top tube"), &tt);
+                tree_row(ui, &t, None, lang.t("top_tube"), &tt);
                 for (icon, key, phase) in [("layers", "tubes", "U2"), ("cog", "components", "U3")] {
                     tree_group(ui, &t, icon, lang.t(key), false);
                     let _ = phase;
                 }
             }
             "disegno" => {
-                tree_group(ui, &t, "layout-template", lang.pick("Tavola 1 · A3", "Sheet 1 · A3"), true);
-                tree_row(ui, &t, None, lang.pick("Vista laterale", "Side view"), "1:5");
-                tree_row(ui, &t, None, lang.pick("Cartiglio", "Title block"), "");
+                tree_group(ui, &t, "layout-template", lang.t("sheet1"), true);
+                tree_row(ui, &t, None, lang.t("side_view"), "1:5");
+                tree_row(ui, &t, None, lang.t("title_block"), "");
             }
             _ => {
                 tree_group(ui, &t, "box", lang.t("bodies"), true);
-                for name in [lang.pick("Telaio", "Frame"), lang.pick("Forcella", "Fork"), lang.pick("Ruote", "Wheels")] {
+                for name in [lang.t("frame"), lang.t("fork"), lang.t("wheels")] {
                     tree_row(ui, &t, None, name, "U4");
                 }
             }
@@ -500,8 +624,8 @@ fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: bool) {
 fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode, edge: Edge, work: Rect) {
     let t = app.tokens;
     let lang = app.lang();
-    let Some(cmd_id) = app.panel.as_ref().map(|p| p.cmd) else { return };
-    let cmd = commands::find(cmd_id).map(|(_, _, c)| c);
+    let Some(cmd_id) = app.panel().map(|p| p.cmd) else { return };
+    let cmd = commands::find(cmd_id);
     let title = cmd.map_or(cmd_id, |c| c.label(lang));
     let icon = cmd.map_or("sliders-horizontal", |c| c.icon);
     widgets::paint_card(ui, rect, &t);
@@ -578,7 +702,7 @@ fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMod
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else {
-            let phase = cmd.map_or("", |c| c.phase);
+            let phase = cmd.map_or("", |c| c.phase());
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.label(
@@ -619,18 +743,18 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     if body_h >= sch_h + 20.0 + PRIMARY.len() as f32 * ROW_STEP {
         let (sch, _) = ui.allocate_exact_size(vec2(sch_w, sch_h), Sense::hover());
         if let Some(i) = schematic(ui, &t, sch) {
-            if let Some(p) = &mut app.panel {
+            if let Some(p) = app.panel_mut() {
                 p.focus = Some(i);
             }
         }
         ui.label(egui::RichText::new(lang.t("letter_hint")).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(4.0);
     }
-    let focus = app.panel.as_mut().and_then(|p| p.focus.take());
+    let focus = app.panel_mut().and_then(|p| p.focus.take());
     let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
     let units = app.settings.units;
     let mut commit = false;
-    let mut draft = app.panel.as_ref().map(|p| p.draft.clone()).unwrap_or_default();
+    let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     for (i, f) in PRIMARY.iter().enumerate() {
         let id = Id::NULL.with(("primary-field", f.key));
         if focus == Some(i) {
@@ -638,30 +762,31 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         }
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
-        let row = widgets::Row { letter: Some(f.letter), label: lang.pick(f.it, f.en), unit, label_width: label_w, invalid: false };
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
         let out = widgets::number_row(ui, id, row, text);
         if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             commit = true;
         }
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
     }
-    if let Some(p) = &mut app.panel {
+    if let Some(p) = app.panel_mut() {
         p.draft = draft;
     }
     if commit {
         app.apply_panel();
     }
-    if let Some(err) = app.panel.as_ref().and_then(|p| p.error.clone()) {
+    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
         ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
     }
     widgets::section(ui, lang.t("results"));
-    let m = |k: &str| app.drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+    let drawing = &app.doc().drawing;
+    let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
     let len = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{} {}", units.format(v), units.suffix()));
-    let tt = app.drawing.dimension.as_ref().map(|d| d.value);
-    widgets::value_row(ui, lang.pick("Tubo orizzontale", "Top tube"), &len(tt), 140.0);
-    widgets::value_row(ui, lang.pick("Passo", "Wheelbase"), &len(m("wheelbase_mm")), 140.0);
-    widgets::value_row(ui, "Trail", &len(m("trail_mm")), 140.0);
-    widgets::value_row(ui, lang.pick("Altezza movimento", "BB height"), &len(m("bb_height_mm")), 140.0);
+    let tt = drawing.dimension.as_ref().map(|d| d.value);
+    widgets::value_row(ui, lang.t("top_tube"), &len(tt), 140.0);
+    widgets::value_row(ui, lang.t("wheelbase"), &len(m("wheelbase_mm")), 140.0);
+    widgets::value_row(ui, lang.t("trail"), &len(m("trail_mm")), 140.0);
+    widgets::value_row(ui, lang.t("bb_height"), &len(m("bb_height_mm")), 140.0);
 }
 
 /// A small lettered side schematic (wheels, frame, A–F); returns the clicked letter's index.
@@ -735,21 +860,23 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
     let t = app.tokens;
     let lang = app.lang();
     let units = app.settings.units;
-    let chips: Vec<Chip> = app.history.iter().map(|h| Chip { label: h.label.clone(), icon: h.icon }).collect();
-    let m = |k: &str| app.drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+    let doc = app.doc();
+    let chips: Vec<Chip> = doc.history.iter().map(|h| Chip { label: h.label.clone(), icon: h.icon }).collect();
+    let m = |k: &str| doc.drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
     let mut measures = Vec::new();
-    for (k, it, en) in [("wheelbase_mm", "Passo", "Wheelbase"), ("trail_mm", "Trail", "Trail"), ("bb_height_mm", "Alt. MC", "BB height")] {
+    for (k, label) in [("wheelbase_mm", "wheelbase_short"), ("trail_mm", "trail"), ("bb_height_mm", "bb_height_short")] {
         if let Some(v) = m(k) {
-            measures.push((lang.pick(it, en).to_string(), format!("{} {}", units.format(v), units.suffix())));
+            measures.push((lang.t(label).to_string(), format!("{} {}", units.format(v), units.suffix())));
         }
     }
+    let (current, warnings) = (doc.current, doc.drawing.warnings.len());
     let bar_rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - history_bar::HEIGHT), rect.max);
     let bar = history_bar::Bar {
         history_label: lang.t("history"),
         chips: &chips,
-        current: app.current,
+        current,
         measures: &measures,
-        warnings: app.drawing.warnings.len(),
+        warnings,
         warnings_label: lang.t("warnings"),
         open: app.settings.bottom_open,
         open_label: lang.t("measures_open"),
@@ -773,7 +900,7 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
         child.vertical(|ui| {
             ui.set_width(col_w);
             widgets::section(ui, lang.t("results"));
-            for (k, v) in &app.drawing.metrics {
+            for (k, v) in &app.doc().drawing.metrics {
                 let angle = k.ends_with("_deg");
                 let value = if angle { format!("{v:.1}°") } else { format!("{} {}", units.format(*v), units.suffix()) };
                 widgets::value_row(ui, &metric_label(k, lang), &value, col_w * 0.6);
@@ -783,10 +910,10 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
         child.vertical(|ui| {
             ui.set_width(col_w);
             widgets::section(ui, lang.t("warnings"));
-            if app.drawing.warnings.is_empty() {
+            if app.doc().drawing.warnings.is_empty() {
                 ui.label(egui::RichText::new(lang.t("no_warnings")).size(size::FONT_BODY).color(t.text_dim));
             }
-            for w in &app.drawing.warnings {
+            for w in &app.doc().drawing.warnings {
                 ui.label(egui::RichText::new(format!("• {w}")).size(size::FONT_BODY));
             }
         });
@@ -794,16 +921,16 @@ fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) {
 }
 
 fn metric_label(key: &str, lang: crate::i18n::Lang) -> String {
-    let (it, en) = match key {
-        "wheelbase_mm" => ("Passo", "Wheelbase"),
-        "trail_mm" => ("Trail", "Trail"),
-        "bb_height_mm" => ("Altezza movimento", "BB height"),
-        "stack_mm" => ("Stack effettivo", "Effective stack"),
-        "reach_mm" => ("Reach effettivo", "Effective reach"),
-        "standover_mm" => ("Standover", "Standover"),
-        "effective_head_angle_deg" => ("Angolo sterzo effettivo", "Effective head angle"),
-        "effective_seat_angle_deg" => ("Angolo sella effettivo", "Effective seat angle"),
+    let k = match key {
+        "wheelbase_mm" => "wheelbase",
+        "trail_mm" => "trail",
+        "bb_height_mm" => "bb_height",
+        "stack_mm" => "eff_stack",
+        "reach_mm" => "eff_reach",
+        "standover_mm" => "standover",
+        "effective_head_angle_deg" => "eff_head_angle",
+        "effective_seat_angle_deg" => "eff_seat_angle",
         other => return other.to_string(),
     };
-    lang.pick(it, en).to_string()
+    lang.t(k).to_string()
 }
