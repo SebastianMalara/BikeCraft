@@ -1,0 +1,157 @@
+[
+  {
+    "name": "tapered-head-and-bored-bb",
+    "example": "explicit-beam-study.json",
+    "replace": {
+      "/reference_assembly/frame/geometry/head_upper_od": 56,
+      "/reference_assembly/frame/geometry/bb_bore": 32
+    }
+  },
+  {
+    "name": "missing-reference-assembly",
+    "example": "explicit-beam-study.json",
+    "remove": [
+      "/reference_assembly"
+    ],
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "missing-saddle-reference",
+    "example": "explicit-beam-study.json",
+    "remove": [
+      "/reference_assembly/seating/independent_fit_datum"
+    ],
+    "error": "Beam study requires an independent saddle reference"
+  },
+  {
+    "name": "unsupported-host",
+    "example": "explicit-beam-study.json",
+    "replace": {
+      "/reference_assembly/frame/geometry/topology/extra_tubes/0/start/tube": "seat_tube"
+    },
+    "error": "Beam study does not support the selected host tube."
+  },
+  {
+    "name": "unsupported-joint-host",
+    "example": "beam-hosted-joint-study.json",
+    "replace": {
+      "/reference_assembly/frame/geometry/topology/joints/0/host/tube": "seat_tube"
+    },
+    "error": "Beam study does not support the selected joint host."
+  },
+  {
+    "name": "bad-version",
+    "example": "explicit-beam-study.json",
+    "replace": {
+      "/study_document_version": true
+    },
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "float-version",
+    "example": "explicit-beam-study.json",
+    "replace": {
+      "/study_document_version": 1.0
+    },
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "profile-mismatch",
+    "example": "beam-rear-support-study.json",
+    "remove": [
+      "/rear_support"
+    ],
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "bad-dropout-spacing",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/dropouts/left_reference_y_mm": 80
+    },
+    "error": "Beam dropout inner faces must match the declared rear OLD"
+  },
+  {
+    "name": "undersized-axle-span",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/axle_length_mm": 125
+    },
+    "error": "Beam axle must span both dropout plates"
+  },
+  {
+    "name": "inadequate-clearance",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/axle_diameter_mm": 12.4
+    },
+    "error": "Beam axle requires at least 0.2 mm diametral clearance in the holes"
+  },
+  {
+    "name": "off-plate",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/connections/0/side": "drive"
+    },
+    "error": "Beam rear connection center and tube radius must lie on plate material outside the axle hole"
+  },
+  {
+    "name": "unknown-endpoint-member",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/connections/0/member": "not-declared"
+    },
+    "error": "Beam rear connections must reference distinct existing tube endpoints"
+  },
+  {
+    "name": "wrong-axle-type",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/axle_length_mm": "165"
+    },
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "hole-outside-plate",
+    "example": "beam-rear-support-study.json",
+    "replace": {
+      "/rear_support/dropouts/plate_length_mm": 10
+    },
+    "error": "Check the selected file and input values, then retry."
+  },
+  {
+    "name": "axle-is-only-a-datum",
+    "example": "explicit-beam-study.json",
+    "replace": {
+      "/reference_assembly/frame/geometry/topology/extra_tubes": [
+        {
+          "id": "bb-rear",
+          "start": {
+            "tube": "bb_shell",
+            "fraction": 0.5
+          },
+          "end": {
+            "tube": "rear_axle",
+            "fraction": 0.5
+          },
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2
+        },
+        {
+          "id": "head-rear",
+          "start": {
+            "tube": "head_tube",
+            "fraction": 0.5
+          },
+          "end": {
+            "tube": "rear_axle",
+            "fraction": 0.5
+          },
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2
+        }
+      ]
+    },
+    "error": "Beam study requires a declared nominal path between head tube and BB shell"
+  }
+]

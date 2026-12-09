@@ -20,16 +20,16 @@ const STANDARD_HOSTS: [&str; 10] = [
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Attachment {
-    tube: String,
+    pub(crate) tube: String,
     fraction: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExtraTube {
-    id: String,
-    start: Attachment,
-    end: Attachment,
+    pub(crate) id: String,
+    pub(crate) start: Attachment,
+    pub(crate) end: Attachment,
     diameter_mm: f64,
     wall_mm: f64,
     /// A declared stock material opts this member into fitted ends.
@@ -48,11 +48,11 @@ enum TubeMaterial {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NominalJoint {
-    id: String,
+    pub(crate) id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     position_mm: Option<[f64; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    host: Option<Attachment>,
+    pub(crate) host: Option<Attachment>,
     #[serde(default, skip_serializing_if = "JointReference::is_bb")]
     reference: JointReference,
 }
@@ -115,6 +115,14 @@ pub struct FrameTopology {
     pub joints: Vec<NominalJoint>,
 }
 
+pub(crate) fn valid_member_id(id: &str) -> bool {
+    (1..=24).contains(&id.len())
+        && id.as_bytes()[0].is_ascii_lowercase()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 impl FrameTopology {
     pub(crate) fn seat_connections(
         &self,
@@ -160,12 +168,7 @@ impl FrameTopology {
         }
         let mut joint_ids = BTreeSet::new();
         for joint in &self.joints {
-            if !(1..=24).contains(&joint.id.len())
-                || !joint.id.as_bytes()[0].is_ascii_lowercase()
-                || !joint
-                    .id
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            if !valid_member_id(&joint.id)
                 || joint.position_mm.is_some() == joint.host.is_some()
                 || joint.position_mm.is_some_and(|position| {
                     !position.iter().all(|x| x.is_finite() && x.abs() <= 10000.)
@@ -189,12 +192,7 @@ impl FrameTopology {
         let mut ids = BTreeSet::new();
         for tube in &self.extra_tubes {
             if STANDARD_HOSTS.contains(&tube.id.as_str())
-                || !(1..=24).contains(&tube.id.len())
-                || !tube.id.as_bytes()[0].is_ascii_lowercase()
-                || !tube
-                    .id
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                || !valid_member_id(&tube.id)
                 || !ids.insert(&tube.id)
             {
                 return Err(CoreError::validation(

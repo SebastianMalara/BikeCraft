@@ -37,12 +37,12 @@ fn close(a: &Value, b: &Value, path: &str, diffs: &mut Vec<String>) {
         }
         (Value::Object(m), Value::Object(n)) => {
             for k in m.keys().chain(n.keys().filter(|k| !m.contains_key(*k))) {
-                close(
-                    m.get(k).unwrap_or(&Value::Null),
-                    n.get(k).unwrap_or(&Value::Null),
-                    &format!("{path}/{k}"),
-                    diffs,
-                );
+                let path = format!("{path}/{k}");
+                match (m.get(k), n.get(k)) {
+                    (Some(a), Some(b)) => close(a, b, &path, diffs),
+                    (None, _) => diffs.push(format!("{path}: missing from Rust output")),
+                    (_, None) => diffs.push(format!("{path}: missing from Python output")),
+                }
             }
         }
         (Value::Array(m), Value::Array(n)) if m.len() == n.len() => {
@@ -312,4 +312,106 @@ fn files_saved_by_studio_open_and_save_identically() {
             "{name}"
         );
     }
+}
+
+fn read_json(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn check_beam_parity(name: &str, study: &Value, expected: &Value, resources: &Resources) -> usize {
+    use bikecraft_host::beam;
+
+    let loaded = beam::load(study, resources).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let created = beam::create(
+        &study["reference_assembly"],
+        study.get("rear_support"),
+        resources,
+    )
+    .unwrap_or_else(|e| panic!("{name}: {e}"));
+    let plan = beam::compile(study, resources).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let mut diffs = Vec::new();
+    close(&created, &expected["study"], "/create", &mut diffs);
+    close(
+        &loaded,
+        &serde_json::json!({"study":expected["study"],"beam":expected["plan"]["beam"]}),
+        "/load",
+        &mut diffs,
+    );
+    // Commands and array-valued parameters retain their order.
+    close(&plan, &expected["plan"], "/plan", &mut diffs);
+    assert!(diffs.is_empty(), "{name}: {diffs:#?}");
+    assert_eq!(beam::load(&loaded["study"], resources).unwrap(), loaded);
+    plan["commands"].as_array().unwrap().len()
+}
+
+#[test]
+fn beam_documents_and_plans_match_python() {
+    use bikecraft_host::beam;
+
+    let resources = resources();
+    let examples = root().join("examples");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/beam");
+    let mut example_count = 0;
+    let mut command_count = 0;
+    for entry in std::fs::read_dir(&examples).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        if name.contains("beam") && name.ends_with("study.json") {
+            command_count += check_beam_parity(
+                name,
+                &read_json(&path),
+                &read_json(&fixtures.join(name)),
+                &resources,
+            );
+            example_count += 1;
+        }
+    }
+
+    let edges = read_json(&fixtures.join("edges.json"));
+    let mut errors = 0;
+    for case in edges.as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut study = read_json(&examples.join(case["example"].as_str().unwrap()));
+        for (pointer, replacement) in case["replace"].as_object().into_iter().flatten() {
+            if let Some(value) = study.pointer_mut(pointer) {
+                *value = replacement.clone();
+            } else {
+                let (parent, key) = pointer.rsplit_once('/').unwrap();
+                study.pointer_mut(parent).unwrap()[key] = replacement.clone();
+            }
+        }
+        for pointer in case["remove"].as_array().into_iter().flatten() {
+            let (parent, key) = pointer.as_str().unwrap().rsplit_once('/').unwrap();
+            assert!(study
+                .pointer_mut(parent)
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .remove(key)
+                .is_some());
+        }
+        if let Some(error) = case["error"].as_str() {
+            for result in [
+                beam::load(&study, &resources),
+                beam::compile(&study, &resources),
+            ] {
+                assert_eq!(result.expect_err(name).message, error, "{name}");
+            }
+            errors += 1;
+        } else {
+            command_count += check_beam_parity(
+                name,
+                &study,
+                &read_json(&fixtures.join(format!("{name}.json"))),
+                &resources,
+            );
+        }
+    }
+    let source = read_json(&examples.join("explicit-beam-study.json"));
+    let expected = read_json(&fixtures.join("create-errors.json"));
+    let error = beam::create(&source["reference_assembly"]["frame"], None, &resources).unwrap_err();
+    assert_eq!(error.message, expected["frame_only"]);
+    errors += 1;
+    assert_eq!(example_count, 5);
+    eprintln!("{example_count} beam examples, 1 valid edge case, {errors} errors, {command_count} commands");
 }

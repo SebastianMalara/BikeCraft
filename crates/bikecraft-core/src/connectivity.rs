@@ -3,6 +3,22 @@ use crate::{models::FrameSpec, CoreError, CoreResult};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) type Links = BTreeSet<(String, String, String)>;
+
+pub(crate) fn link(links: &mut Links, a: &str, b: &str, basis: &str) {
+    let (a, b) = if a < b { (a, b) } else { (b, a) };
+    links.insert((a.into(), b.into(), basis.into()));
+}
+
+pub(crate) fn adjacency(links: &Links) -> BTreeMap<String, BTreeSet<String>> {
+    let mut adjacency = BTreeMap::<String, BTreeSet<String>>::new();
+    for (a, b, _) in links {
+        adjacency.entry(a.clone()).or_default().insert(b.clone());
+        adjacency.entry(b.clone()).or_default().insert(a.clone());
+    }
+    adjacency
+}
+
 pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
     build(spec, true)
 }
@@ -16,15 +32,11 @@ pub fn front_report(spec: &FrameSpec) -> CoreResult<Value> {
 fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
     spec.validate()?;
     let mut members = BTreeMap::<String, Value>::new();
-    let mut links = BTreeSet::<(String, String, String)>::new();
+    let mut links = Links::new();
     let mut anchors = Vec::<Value>::new();
     let mut non_material = Vec::<Value>::new();
     fn add(members: &mut BTreeMap<String, Value>, id: &str, body: &str, basis: &str) {
         members.insert(id.into(), json!({"id":id,"cad_body":body,"basis":basis}));
-    }
-    fn link(links: &mut BTreeSet<(String, String, String)>, a: &str, b: &str, basis: &str) {
-        let (a, b) = if a < b { (a, b) } else { (b, a) };
-        links.insert((a.into(), b.into(), basis.into()));
     }
     add(&mut members, "bb_shell", "BB_shell_PROXY", "study_proxy");
     add(&mut members, "head_tube", "Head_tube_PROXY", "study_proxy");
@@ -381,7 +393,7 @@ struct Common {
     canonical: BTreeMap<(String, String), String>,
     shared: BTreeSet<String>,
     shared_ids: BTreeMap<String, String>,
-    connections: BTreeSet<(String, String, String)>,
+    connections: Links,
     anchors: Vec<Value>,
     groups: BTreeMap<String, BTreeSet<String>>,
     positions: BTreeMap<String, Value>,
@@ -698,11 +710,7 @@ impl Common {
             });
             member["sources"] = Value::Array(sources);
         }
-        let mut adjacency = BTreeMap::<String, BTreeSet<String>>::new();
-        for (a, b, _) in &self.connections {
-            adjacency.entry(a.clone()).or_default().insert(b.clone());
-            adjacency.entry(b.clone()).or_default().insert(a.clone());
-        }
+        let adjacency = adjacency(&self.connections);
         let mut todo: BTreeSet<String> = self.members.keys().cloned().collect();
         let mut components = Vec::<Vec<String>>::new();
         while let Some(first) = todo.iter().next().cloned() {

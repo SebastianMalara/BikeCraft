@@ -1361,6 +1361,59 @@ pub fn interface_check(hole: f64, wheel_axle: Option<f64>) -> Value {
         "axle_status":match wheel_axle {None=>"unknown",Some(x) if x>hole+1e-6=>"diameter_mismatch",Some(_)=>"diameter_only"},
         "hub_seat_fit":"unknown","note":"Diameter comparison only; axle standard, threads and hub endcap fit are not certified."})
 }
+impl Dropouts {
+    fn carrier_origin(&self, rear: P) -> P {
+        [rear[0] + self.slider_position_mm, 0., rear[2]]
+    }
+
+    fn seat_depths(&self, old: f64) -> [f64; 2] {
+        [
+            old / 2. - self.left_reference_y_mm,
+            old / 2. + self.drive_reference_y_mm,
+        ]
+    }
+}
+
+/// Resolve dropout plates independently of stay bodies.
+pub(crate) fn resolve_dropouts(d: &Dropouts, rear: P, old: f64) -> CoreResult<Value> {
+    let carrier = d.carrier_origin(rear);
+    let [left, drive] = d.seat_depths(old);
+    if d.hub_seat_diameter_mm.is_some()
+        && (left >= d.plate_thickness_mm - 1e-8 || drive >= d.plate_thickness_mm - 1e-8)
+    {
+        return geometry("Hub seat recess exceeds dropout thickness");
+    }
+    let mut dropouts = json!({
+        "carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,
+        "left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,
+        "reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,
+        "slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,
+        "mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,
+        "plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,
+        "hub_seat_diameter_mm":d.hub_seat_diameter_mm,
+        "hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},
+        "hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},
+        "hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)},
+        "interface_check":interface_check(d.axle_diameter_mm, None),
+    });
+    if !d.hoods.is_empty() {
+        let hoods: BTreeMap<_, _> = d
+            .hoods
+            .iter()
+            .map(|(side, hood)| {
+                let (reference, sign) = if side == "left" {
+                    (d.left_reference_y_mm, 1.)
+                } else {
+                    (d.drive_reference_y_mm, -1.)
+                };
+                (side, hood.envelope(carrier, reference, sign))
+            })
+            .collect();
+        dropouts["hood_envelopes"] = json!(hoods);
+    }
+    Ok(dropouts)
+}
+
 /// Position of a declared stay start host: a modeled member axis point.
 pub type StartHosts<'a> = &'a dyn Fn(&str, f64) -> CoreResult<P>;
 
@@ -1375,14 +1428,9 @@ pub fn resolve(
 ) -> CoreResult<Value> {
     spec.validate()?;
     let d = &spec.dropouts;
-    let carrier = [rear[0] + d.slider_position_mm, 0., rear[2]];
-    let left = old / 2. - d.left_reference_y_mm;
-    let drive = old / 2. + d.drive_reference_y_mm;
-    if d.hub_seat_diameter_mm.is_some()
-        && (left >= d.plate_thickness_mm - 1e-8 || drive >= d.plate_thickness_mm - 1e-8)
-    {
-        return geometry("Hub seat recess exceeds dropout thickness");
-    }
+    let dropouts = resolve_dropouts(d, rear, old)?;
+    let carrier = d.carrier_origin(rear);
+    let [left, drive] = d.seat_depths(old);
     let mut stays = serde_json::Map::new();
     let mut paths = BTreeMap::new();
     for (role, stay) in &spec.stays {
@@ -1450,8 +1498,7 @@ pub fn resolve(
         }
         stays.insert(role.clone(), resolved);
     }
-    let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","The stay envelope report concerns the analytic path. Sampled lofts and complete component clearance are not certified."]});
-    result["dropouts"]["interface_check"] = interface_check(d.axle_diameter_mm, None);
+    let mut result = json!({"dropouts":dropouts,"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","The stay envelope report concerns the analytic path. Sampled lofts and complete component clearance are not certified."]});
     if !spec.bridges.is_empty() {
         let bridges = spec
             .bridges
@@ -1474,21 +1521,6 @@ pub fn resolve(
         result["warnings"].as_array_mut().unwrap().push(json!(
             "Bridge tubes are uncoped stock envelopes between stay centerlines. Their ends and joint overlap require trimming."
         ));
-    }
-    if !d.hoods.is_empty() {
-        let hoods: BTreeMap<_, _> = d
-            .hoods
-            .iter()
-            .map(|(side, hood)| {
-                let (reference, sign) = if side == "left" {
-                    (d.left_reference_y_mm, 1.)
-                } else {
-                    (d.drive_reference_y_mm, -1.)
-                };
-                (side, hood.envelope(carrier, reference, sign))
-            })
-            .collect();
-        result["dropouts"]["hood_envelopes"] = json!(hoods);
     }
     if !d.hoods.is_empty()
         || spec.stays.values().any(|s| {
