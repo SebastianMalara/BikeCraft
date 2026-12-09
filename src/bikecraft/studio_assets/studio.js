@@ -5889,8 +5889,8 @@ function clearCsvReview() {
   setCsvError();
 }
 
-const importErrors = {"Il file BCAD supera 500 kB.": "import.error.bcadSize", "Il file BCAD deve essere codificato in UTF-8.": "import.error.encoding", "I file di importazione superano 512 kB.": "import.error.totalSize", "Il preset di mappatura deve essere un file JSON valido.": "import.error.json", "File BCAD XML non valido.": "import.error.xml", "Seleziona un file BCAD di testo.": "import.error.select", "Il file BCAD deve avere una dimensione fra 1 byte e 500 kB.": "import.error.bounds", "Dichiarazione XML BCAD non supportata.": "import.error.declaration", "Il file BCAD deve contenere proprietà Java XML.": "import.error.properties", "Proprietà XML BCAD non valida.": "import.error.property", "Il file BCAD contiene proprietà vuote o duplicate.": "import.error.duplicates", "Il file BCAD non contiene quote telaio riconosciute.": "import.error.noGeometry"};
-const importWarnings = {"Tabular import only; this is not a BCAD parser.": "import.warning.table", "Vertical CSV import only; this is not a BCAD parser.": "import.warning.vertical", "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "import.warning.seat", "Assumed fields remain demonstration defaults and require review.": "import.warning.assumed", "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.": "import.warning.rear", "Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.": "import.warning.joint", "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.": "import.warning.seatLength", "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.": "import.warning.seatAngle", "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.": "import.warning.wheels", "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.": "import.warning.front", "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.": "import.warning.bb", "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.": "import.warning.outside", "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.": "import.warning.derived"};
+const importErrors = {"Il file .bcad supera 500 kB.": "import.error.bcadSize", "Il file .bcad deve essere codificato in UTF-8.": "import.error.encoding", "I file di importazione superano 512 kB.": "import.error.totalSize", "Il preset di mappatura deve essere un file JSON valido.": "import.error.json", "File .bcad XML non valido.": "import.error.xml", "Seleziona un file .bcad di testo.": "import.error.select", "Il file .bcad deve avere una dimensione fra 1 byte e 500 kB.": "import.error.bounds", "Dichiarazione XML .bcad non supportata.": "import.error.declaration", "Il file .bcad deve contenere proprietà Java XML.": "import.error.properties", "Proprietà XML .bcad non valida.": "import.error.property", "Il file .bcad contiene proprietà vuote o duplicate.": "import.error.duplicates", "Il file .bcad non contiene quote telaio riconosciute.": "import.error.noGeometry"};
+const importWarnings = {"Tabular import only; this is not a .bcad parser.": "import.warning.table", "Vertical CSV import only; this is not a .bcad parser.": "import.warning.vertical", "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "import.warning.seat", "Assumed fields remain demonstration defaults and require review.": "import.warning.assumed", "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.": "import.warning.rear", "Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.": "import.warning.joint", "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.": "import.warning.seatLength", "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.": "import.warning.seatAngle", "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.": "import.warning.wheels", "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.": "import.warning.front", "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.": "import.warning.bb", "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.": "import.warning.outside", "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.": "import.warning.derived"};
 const importFieldKeys = new Set(["name", "front_outer_diameter", "rear_outer_diameter", "effective_top_tube", "top_tube_angle", "front_center", "bb_height"]);
 function importFieldLabel(field) {
   return fieldLabel(field) ?? (importFieldKeys.has(field) ? text(`import.field.${field}`) : field);
@@ -5899,7 +5899,7 @@ function setCsvError(message = "", focus = false, copy, lazyReason) {
   if (!message) bindMessage(csvError, null);
   else if (copy) bindMessage(csvError, copy.id, copy.values);
   else {
-    const numeric = message.match(/^Valore numerico BCAD non valido per «(.+)»\.$/);
+    const numeric = message.match(/^Valore numerico \.bcad non valido per «(.+)»\.$/);
     bindMessage(csvError, importErrors[message] ?? (numeric ? "import.error.number" : "import.unknownError"),
       numeric ? {key: numeric[1]} : {detail: message});
   }
@@ -6016,12 +6016,12 @@ csvForm.addEventListener("submit", async (event) => {
   try {
     let preset, result;
     if (format === "bcad") {
-      if (file.size > MAX_BCAD_BYTES) throw new Error("Il file BCAD supera 500 kB.");
+      if (file.size > MAX_BCAD_BYTES) throw new Error("Il file .bcad supera 500 kB.");
       let bcad_text;
       try {
         bcad_text = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(await file.arrayBuffer());
       } catch {
-        throw new Error("Il file BCAD deve essere codificato in UTF-8.");
+        throw new Error("Il file .bcad deve essere codificato in UTF-8.");
       }
       result = await api("/api/import-bcad", {bcad_text, preset: bcadPreset.value, view: "side"});
     } else {

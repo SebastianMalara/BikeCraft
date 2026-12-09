@@ -452,7 +452,7 @@ Incluso
 - Modifica della geometria, anteprima SVG, viste laterale/dall'alto/cockpit.
 - Wizard bici e procedura guidata classica.
 - Apri/Salva progetto JSON, archivio locale del browser, copia cifrata locale.
-- Importazione CSV (preset di mappatura) e BCAD.
+- Importazione CSV (preset di mappatura) e .bcad.
 - Studi tandem, long john, longtail e motore/batteria: calcolo 2D, file dello
   studio salvato e riaperto. Studio beam: apertura e verifica del documento.
 - Export disegno SVG/PDF/DXF e immagini prodotti dal browser.

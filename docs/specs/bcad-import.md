@@ -1,4 +1,4 @@
-# Importazione offline di quote BCAD
+# Importazione offline di quote da file .bcad
 
 In Studio, open **Import**, choose **.bcad file** and select a preset for missing dimensions. **Check import** shows the candidate side view, declared version, recognised dimensions, assumptions and count of properties that could not be converted. Confirm to replace the open project. Save and reopen the imported project as BikeCraft JSON.
 
@@ -8,7 +8,7 @@ Run `bikecraft import-bcad model.bcad --preset road` to print the import report,
 
 | Gruppo | Perimetro |
 | --- | --- |
-| Avantreno | Le modalità BCAD 0, 1 e 3 mappano rispettivamente orizzontale effettivo e angolo, avancentro e lunghezza sterzo, reach e stack. Le coppie devono essere complete. I modi basati sul cockpit conservano il preset e generano un avviso. |
+| Avantreno | Le modalità .bcad 0, 1 e 3 mappano rispettivamente orizzontale effettivo e angolo, avancentro e lunghezza sterzo, reach e stack. Le coppie devono essere complete. I modi basati sul cockpit conservano il preset e generano un avviso. |
 | Movimento centrale | Il valore è interpretato come BB drop o altezza da terra solo con il selettore corrispondente. Il risolutore conserva il modo scelto. |
 | Carro e piantone | Lunghezza carro solo in modalità lunghezza. Lunghezza piantone solo in modalità centro–sommità. Angolo del piantone, estensione e forme speciali restano assunzioni. |
 | Ruote | Diametri esterni e larghezza posteriore dal file quando presenti. Il diametro interno di riferimento del cerchio rimane quello del preset. |

@@ -25,36 +25,36 @@ FRONT_MODES = {
 
 def read_properties(text):
     if not isinstance(text, str):
-        raise PublicInputError('Seleziona un file BCAD di testo.')
+        raise PublicInputError('Seleziona un file .bcad di testo.')
     encoded = text.encode('utf-8')
     if not 0 < len(encoded) <= MAX_BYTES:
-        raise PublicInputError('Il file BCAD deve avere una dimensione fra 1 byte e 500 kB.')
+        raise PublicInputError('Il file .bcad deve avere una dimensione fra 1 byte e 500 kB.')
     text = text.removeprefix('\ufeff')
     encoding = ENCODING.match(text)
     if encoding and encoding[1].lower() not in {'utf-8', 'utf8'}:
-        raise PublicInputError('Il file BCAD deve essere codificato in UTF-8.')
+        raise PublicInputError('Il file .bcad deve essere codificato in UTF-8.')
     without_dtd = JAVA_DTD.sub('', text, count=1)
     if FORBIDDEN.search(without_dtd) or '\x00' in text:
-        raise PublicInputError('Dichiarazione XML BCAD non supportata.')
+        raise PublicInputError('Dichiarazione XML .bcad non supportata.')
     try:
         root = ET.fromstring(without_dtd)
     except (ET.ParseError, RecursionError) as exc:
-        raise PublicInputError('File BCAD XML non valido.') from exc
+        raise PublicInputError('File .bcad XML non valido.') from exc
     if root.tag != 'properties' or set(root.attrib) - {'version'} or (root.text or '').strip():
-        raise PublicInputError('Il file BCAD deve contenere proprietà Java XML.')
+        raise PublicInputError('Il file .bcad deve contenere proprietà Java XML.')
     properties = {}
     comment = False
     for child in root:
         if len(child) or (child.tail or '').strip():
-            raise PublicInputError('Proprietà XML BCAD non valida.')
+            raise PublicInputError('Proprietà XML .bcad non valida.')
         if child.tag == 'comment' and not child.attrib and not comment and not properties:
             comment = True
             continue
         if child.tag != 'entry' or set(child.attrib) != {'key'}:
-            raise PublicInputError('Proprietà XML BCAD non valida.')
+            raise PublicInputError('Proprietà XML .bcad non valida.')
         key = child.attrib['key']
         if not key or key in properties:
-            raise PublicInputError('Il file BCAD contiene proprietà vuote o duplicate.')
+            raise PublicInputError('Il file .bcad contiene proprietà vuote o duplicate.')
         properties[key] = (child.text or '').strip()
     return properties, hashlib.sha256(encoded).hexdigest()
 
@@ -62,13 +62,13 @@ def read_properties(text):
 def numeric(properties, key):
     text = properties[key]
     if len(text) > 50 or not NUMBER.fullmatch(text) or not math.isfinite(value := float(text)):
-        raise PublicInputError(f'Valore numerico BCAD non valido per «{key}».')
+        raise PublicInputError(f'Valore numerico .bcad non valido per «{key}».')
     return value
 
 
 def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     properties, digest = read_properties(text)
-    base = run('project.new', {'preset': preset, 'name': 'Progetto BCAD' if name is None else name})['document']
+    base = run('project.new', {'preset': preset, 'name': 'Progetto .bcad' if name is None else name})['document']
     geometry = base['geometry']
     changes = {}
     values = {}
@@ -137,7 +137,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
         warnings.append('La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.')
 
     if not mapped:
-        raise PublicInputError('Il file BCAD non contiene quote telaio riconosciute.')
+        raise PublicInputError('Il file .bcad non contiene quote telaio riconosciute.')
     document = run('project.geometry', {'document':base, 'changes':changes, 'mode':mode, 'values':values})['document']
     document['origin_format'] = 'bikecad_bcad'
     document['geometry']['source_id'] = 'user-bcad'

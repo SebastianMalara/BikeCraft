@@ -139,4 +139,4 @@ Le modifiche agli asset e al routing sono nel commit `547a104`.
 ## Promesse dell’interfaccia
 
 - **P1, corretto in sei lingue.** Il dialogo Sgolature in Online invita a scegliere una giunzione per studiare i contorni di taglio. In Self-hosted la seconda frase spiega come applicare la sgolatura al modello 3D. La sua visibilità segue la stessa capacità CAD del comando.
-- **Verificati guida, bootstrap e smoke.** Guida e nota di edizione indicano calcolo 2D nel browser e salvataggio JSON. Il bootstrap dichiara CAD indisponibile e studi disponibili. Lo smoke esercita import BCAD e CSV, archivio locale e studi. CAD/STEP, MCP e archivi su relay richiedono un host con le relative capacità. Nel flusso provato i controlli CAD restano nascosti.
+- **Verificati guida, bootstrap e smoke.** Guida e nota di edizione indicano calcolo 2D nel browser e salvataggio JSON. Il bootstrap dichiara CAD indisponibile e studi disponibili. Lo smoke esercita import `.bcad` e CSV, archivio locale e studi. CAD/STEP, MCP e archivi su relay richiedono un host con le relative capacità. Nel flusso provato i controlli CAD restano nascosti.

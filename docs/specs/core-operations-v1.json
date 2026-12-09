@@ -733,7 +733,7 @@
       "boundary": "host-compatibility",
       "required_payload_fields": ["bcad_text", "preset"],
       "optional_payload_fields": ["name"],
-      "result": "native project and report of mapped BCAD controls, preset assumptions and source hash",
+      "result": "native project and report of mapped .bcad controls, preset assumptions and source hash",
       "fixtures": ["bcad_geometry.bcad"],
       "proof_suite": "tests/test_bcad.py",
       "independent_proof": "Mode-qualified Java properties, provenance, malformed and unsafe XML rejection, and the solved native frame.",

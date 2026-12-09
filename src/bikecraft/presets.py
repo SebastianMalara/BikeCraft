@@ -215,7 +215,7 @@ def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowInd
                         'assumed_fields':sorted(k for k,v in document.evidence.items() if v.basis=='assumed')})
     return {'preset_id':identifier,'csv_sha256':digest,'results':results,
             'ignored_columns':sorted(set(headers)-required),'units':{'length':'mm','angle':'deg'},
-            'warnings':['Tabular import only; this is not a BCAD parser.',
+            'warnings':['Tabular import only; this is not a .bcad parser.',
                         'Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.',
                         'Assumed fields remain demonstration defaults and require review.']}
 
@@ -282,6 +282,6 @@ def import_vertical(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex]
     return {'preset_id':identifier, 'csv_sha256':digest, 'results':[{'row':0, 'document':document.model_dump(),
             'assumed_fields':sorted(k for k,v in document.evidence.items() if v.basis=='assumed')}],
             'ignored_columns':sorted(set(headers)-required), 'units':{'length':'mm','angle':'deg'},
-            'warnings':([f'Identical duplicate labels retained: {sorted(duplicates)}'] if duplicates else []) + ['Vertical CSV import only; this is not a BCAD parser.',
+            'warnings':([f'Identical duplicate labels retained: {sorted(duplicates)}'] if duplicates else []) + ['Vertical CSV import only; this is not a .bcad parser.',
                         'Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.',
                         'Assumed fields remain demonstration defaults and require review.']}

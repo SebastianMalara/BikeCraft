@@ -63,7 +63,7 @@ termine della verifica, con le impronte SHA-256 del binario nativo e dei quattro
 file WASM installati e i limiti espliciti dei confronti.
 
 La verifica ripete il confronto CLI/MCP anche per tre progetti precedenti
-e per un BCAD e un CSV: gli importatori host forniscono lo stesso documento
+e per un file `.bcad` e un CSV: gli importatori host forniscono lo stesso documento
 alla CLI e a MCP; il browser confronta il documento e le tre misure sopra.
 Il preset MCP del CSV usa una cartella temporanea isolata. Il rapporto
 indica i singoli casi verificati, non la compatibilità di ogni progetto.
@@ -332,7 +332,7 @@ albero, con output Cargo privato. Dal pacchetto runtime sono
 esclusi `reference_engine.py`, `_reference_geometry.py` e
 `_reference_assembly.py`.
 Rimangono gli adattatori Python per CLI e MCP, il server locale di Studio,
-gli importatori BCAD e CSV, il catalogo, l’archivio, l’I/O e l’orchestrazione
+gli importatori `.bcad` e CSV, il catalogo, l’archivio, l’I/O e l’orchestrazione
 del CAD. Restano anche i modelli, la validazione e gli helper condivisi.
 Il solve nativo e quello nel browser usano il core Rust. SolidCraft resta
 una dipendenza esterna. La wheel ha lo stesso nome e tag della variante
@@ -361,10 +361,10 @@ Le due wheel verificate provengono da `1d3b1ebaf29055ffc7316fad66a92b5b3171cdee`
 
 Entrambe contengono i cinque asset dello stesso commit, escludono i tre
 moduli di riferimento e passano modifica, salvataggio e riapertura offline
-in Studio, confronto con CLI e MCP, import legacy BCAD/CSV, PDF di sgolatura
+in Studio, confronto con CLI e MCP, import legacy `.bcad`/CSV, PDF di sgolatura
 e condivisione cifrata nelle fixture del verificatore. Il confronto nativo/WASM
 della revisione ha 542 casi e 266 anteprime, con testimoni per tutte le 51
-operazioni del core. CSV e BCAD hanno prove host separate. Le due
+operazioni del core. CSV e `.bcad` hanno prove host separate. Le due
 compilazioni producono WASM con hash diversi. In Chrome su macOS,
 il WASM estratto dalla wheel Debian ha superato gli stessi 542 casi
 e 266 anteprime usando come confronto la CLI macOS della stessa revisione.
@@ -413,7 +413,7 @@ identificano i report riassunti. L’autenticità dipende dalla fonte
 da cui si è ottenuta la wheel.
 
 I casi registrati sono prove circoscritte, non una certificazione di parità
-complessiva o una decisione di rimuovere il riferimento Python. BCAD e CSV,
+complessiva o una decisione di rimuovere il riferimento Python. `.bcad` e CSV,
 catalogo, orchestrazione CAD e i percorsi host indicati restano Python; un
 flusso che passa anche dal core non elimina tale dipendenza.
 
@@ -425,7 +425,7 @@ Sul candidato `cd16d586`, una prova isolata ha bloccato `geometry.solve`,
 prima di caricare i consumatori. I controlli negativi hanno confermato il
 blocco del solve Python diretto e di `core-run --reference`. I percorsi
 predefiniti provati hanno completato creazione, modifica, solve, SVG,
-dima PDF, schema CLI, import host CSV e BCAD e generazione CAD con
+dima PDF, schema CLI, import host CSV e `.bcad` e generazione CAD con
 riapertura SolidCraft e STEP, via CLI o MCP secondo il percorso.
 Il risultato riguarda questi flussi. Gli adattatori host Python sono
 rimasti attivi e il comando esplicito di riferimento richiede ancora
@@ -442,7 +442,7 @@ manifesto l’impronta del suo sorgente.
 
 Restano nell’host i modelli e la validazione dei documenti in `assembly.py`,
 il calcolo delle dimensioni montate e i profili condivisi, il parsing
-CSV/BCAD, l’I/O di CLI, MCP e Studio e la preparazione e orchestrazione CAD
+CSV/.bcad, l’I/O di CLI, MCP e Studio e la preparazione e orchestrazione CAD
 (`build_jobs.py` e `solidcraft.py`). Questi sono distinti dal solve di
 riferimento. La prova riguarda i percorsi citati e non l’assenza di ogni
 helper Python di geometria o calcolo dal pacchetto.

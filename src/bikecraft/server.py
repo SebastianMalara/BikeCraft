@@ -1835,7 +1835,7 @@ def geometry_import_bikegeocalc(source: str, kind: Literal['file', 'link']) -> d
 
 @mcp.tool()
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
-    """Import a tabular CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
+    """Import a tabular CSV using explicit column-to-field mapping, mm and degrees. Does not parse .bcad files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)
 
 

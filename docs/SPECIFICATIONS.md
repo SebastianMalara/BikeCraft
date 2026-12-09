@@ -55,6 +55,6 @@ In Studio apri **Progetto → Fonti delle quote**. Seleziona una quota numerica 
 
 ## Formati di scambio e archivio
 
-Per il CSV usa i [preset di importazione](IMPORT_PRESETS.md). Per il BCAD usa l’[importazione offline delle quote supportate](specs/bcad-import.md). Dopo la revisione, salva il risultato come progetto JSON BikeCraft. I riferimenti alla fonte rimangono nelle evidenze del progetto.
+Per il CSV usa i [preset di importazione](IMPORT_PRESETS.md). Per i file `.bcad` usa l’[importazione offline delle quote supportate](specs/bcad-import.md). Dopo la revisione, salva il risultato come progetto JSON BikeCraft. I riferimenti alla fonte rimangono nelle evidenze del progetto.
 
 L’[archivio locale](specs/project-archive.md) conserva revisioni del JSON risolto. Per trasferire una revisione fra installazioni, scarica il suo JSON e riaprilo con **Apri JSON**. Template, preferenze e tavole hanno formati e comandi separati.

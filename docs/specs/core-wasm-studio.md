@@ -36,8 +36,8 @@ il runner confronta i risultati nativo/WASM, con il riferimento Python per
 risoluzione e modifica. Gli stessi flussi ricevono anche la versione normalizzata
 e devono restituire lo stesso risultato. Il rapporto elenca questi soli tre flussi; non copre
 tutti i progetti storici. Il runner di parità non prova la riapertura di file con
-l’interfaccia Studio né confronta i parser host BCAD/CSV o le build CAD.
-Per una fixture BCAD e una riga CSV già importate dal parser host Python,
+l’interfaccia Studio né confronta i parser host `.bcad`/CSV o le build CAD.
+Per una fixture `.bcad` e una riga CSV già importate dal parser host Python,
 il runner confronta nativo/WASM anche su normalizzazione, solve, modifica del
 reach e sagoma PDF; solve, normalizzazione e modifica sono confrontati anche
 con il riferimento Python. La modifica conserva l'evidenza dell'angolo piantone.
@@ -84,7 +84,7 @@ I parser di importazione host restano separati e il riferimento Python resta
 parte del percorso di rollback.
 
 La prova separata `hostImportReplay` usa gli endpoint HTTP locali per
-un BCAD 15.0 e per la seconda riga di un CSV con preset di mappatura v1.
+un file `.bcad` 15.0 e per la seconda riga di un CSV con preset di mappatura v1.
 Controlla il rifiuto dei file malformati, l’impronta del file sorgente,
 l’origine del documento e la provenienza delle quote. Il parser è un
 adattatore Python dell’host. Dopo l’anteprima d’importazione il browser

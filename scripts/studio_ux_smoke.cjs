@@ -1465,7 +1465,7 @@ async function exerciseBcadImport(page) {
   const title = dialog.getByRole('heading',{name:'Anteprima importazione'});
   await title.waitFor();
   assert.equal(await title.evaluate(el => el === document.activeElement), true);
-  await dialog.getByText(/BCAD 15.0/).waitFor();
+  await dialog.getByText(/\.bcad 15\.0/).waitFor();
   await dialog.getByText(/392,3 mm/).waitFor();
   await dialog.locator('#bcad-preview svg').waitFor();
   const assumptions = dialog.getByText(/Quote del preset e derivate/);
@@ -1525,14 +1525,14 @@ async function exerciseImportEnglish(page) {
   await file.setInputFiles({name:'invalid.bcad', mimeType:'application/xml', buffer:Buffer.from('<properties>')});
   await verify.press('Enter');
   const alert = dialog.getByRole('alert');
-  await alert.getByText('Invalid BCAD XML file.').waitFor();
+  await alert.getByText('Invalid .bcad XML file.').waitFor();
   assert.equal(await alert.evaluate(el => el === document.activeElement), true);
   await file.setInputFiles(path.join(__dirname, '../tests/fixtures/core_contract/v1/bcad_geometry.bcad'));
   await verify.press('Enter');
   const title = dialog.getByRole('heading', {name:'Import preview'});
   await title.waitFor();
   assert.equal(await title.evaluate(el => el === document.activeElement), true);
-  await dialog.getByText(/BCAD 15.0/).waitFor();
+  await dialog.getByText(/\.bcad 15\.0/).waitFor();
   await dialog.getByText(/392\.3 mm/).waitFor();
   await dialog.getByText(/Unconverted properties/).waitFor();
   const svg = dialog.locator('#bcad-preview svg');

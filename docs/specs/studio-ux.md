@@ -263,7 +263,7 @@ Prove eseguite: inserimento, inclinazione negativa, compressione completa, cache
 
 Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è annunciato nello stato del progetto; in caso di errore l’azione **Riprova** resta raggiungibile con tastiera e in una finestra stretta. L’ultima geometria valida e le modifiche inserite sono conservate. Il riavvio ripete la richiesta interrotta, mentre le risposte superate non cambiano il disegno. I file JSON non validi sono rifiutati senza sostituire il progetto aperto. Non c’è un ripiego silenzioso sul motore server.
 
-Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e BCAD e la generazione CAD richiedono il servizio locale. La suite standard automatizzata copre desktop, 390 CSS px, tastiera e reflow a 720 × 500.
+Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e `.bcad` e la generazione CAD richiedono il servizio locale. La suite standard automatizzata copre desktop, 390 CSS px, tastiera e reflow a 720 × 500.
 
 Con Studio in esecuzione, una prova automatizzata separata usa Chrome
 con interfaccia grafica e un profilo temporaneo. Richiede Chrome
@@ -621,7 +621,7 @@ In **Borse e carichi → Borse laterali**, ogni lato ha un editor con tre dimens
 
 A 390 px sono stati verificati correzione di un campo avanzato, copia fra lati, selezione in pianta, esito della scarpa prima e dopo la configurazione, annullamento e riapertura JSON. A zoom reale 200% in Chrome sono stati verificati apertura, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Pianta](../images/panniers-studio.png) · [Editor mobile](../images/pannier-mobile.png) · [Zoom 200%](../images/pannier-zoom200.png) · [Contratto](cargo-envelopes.md)
 
-## Importazione BCAD
+## Importazione `.bcad`
 
 In **Importa → File .bcad**, si sceglie il file e il preset per le quote mancanti. L’anteprima mostra il disegno e le quote riconosciute. Le quote ereditate o ricalcolate sono in un dettaglio richiudibile. Un file rifiutato può essere sostituito nella stessa finestra. Il progetto corrente resta aperto durante la verifica e viene sostituito solo dopo conferma.
 
@@ -1077,7 +1077,7 @@ zoom reale del 200%. La verifica con screen reader resta da fare.
 
 ### Lingua di importazione, generazione 3D e dime
 
-La revisione CSV e BCAD localizza le quote associate, gli avvisi riconosciuti e le indicazioni di recupero. I titoli della revisione preservano i nomi del file e del progetto. La generazione 3D localizza avanzamento, ripresa e risultati precedenti. La prova dei job simula le risposte del server e controlla identificativi, contenuto inviato e download.
+La revisione CSV e `.bcad` localizza le quote associate, gli avvisi riconosciuti e le indicazioni di recupero. I titoli della revisione preservano i nomi del file e del progetto. La generazione 3D localizza avanzamento, ripresa e risultati precedenti. La prova dei job simula le risposte del server e controlla identificativi, contenuto inviato e download.
 
 Studio genera l’anteprima e le istruzioni di stampa delle dime SVG e PDF nella lingua dell’interfaccia. Il core accetta il campo facoltativo `template_language` in `frame.miter` e usa l’italiano quando il campo manca. Le prove verificano tracciati, riferimento da 100 mm, allineamento delle pagine e DXF identico. Resta da misurare una stampa fisica.
 
