@@ -189,10 +189,10 @@ specifiche dei componenti effettivamente scelti.
 
 ## Cassette e corone
 
-Il catalogo comprende 353 cassette da 8 a 13 velocità e 402 combinazioni di
+Il catalogo comprende 355 cassette da 8 a 13 velocità e 824 combinazioni di
 corone per strada, gravel e MTB. I marchi sono Shimano, SRAM, Campagnolo,
 microSHIFT, SunRace, Garbaruk, e*thirteen, Classified, Rotor, Box Components,
-TRP e FSA.
+TRP, Praxis, Wolf Tooth, Race Face, absoluteBLACK e FSA.
 
 - Ogni cassetta riporta la sequenza completa dei pignoni, il corpetto, la
   catena e il sistema o passo di cambiata. Riporta anche il peso, se è
@@ -203,7 +203,8 @@ TRP e FSA.
   pagina. Nessun valore usa `unofficial_values`.
 
 Nel wizard della trasmissione di Studio le scelte sono ordinate per numero di
-velocità e poi per gamma, raggruppate per velocità. Formato dei record,
+velocità e poi per gamma, raggruppate per velocità. Le corone vendute per più
+velocità hanno un gruppo con l'elenco stampato, per esempio `10/11/12`. Formato dei record,
 matrice di copertura e lacune sono in
 [`docs/specs/drivetrain-catalog.md`](specs/drivetrain-catalog.md#cassettes-and-chainring-sets).
 

@@ -56,6 +56,27 @@ def test_every_listed_maker_has_cassettes(brand):
     assert any(row['brand'] == brand for row in _records('cassette'))
 
 
+@pytest.mark.parametrize('brand', ['Shimano', 'SRAM', 'Campagnolo', 'Rotor', 'microSHIFT', 'TRP',
+                                   'Wolf Tooth', 'Praxis', 'Race Face', 'absoluteBLACK'])
+def test_every_listed_maker_has_chainring_sets(brand):
+    assert any(row['brand'] == brand for row in _records('crankset'))
+
+
+def test_chainring_speed_ranges_keep_the_printed_list():
+    for row in _records('crankset'):
+        printed = row['interfaces'].get('speeds')
+        rear = row['drivetrain'].get('rear_speeds')
+        if printed is None:
+            assert rear is None, row['id']
+            continue
+        values = [int(value) for value in re.findall(r'\d+', printed)]
+        if rear is None:
+            # Rings sold for several speeds keep the printed list ("10/11/12") and no single rear count.
+            assert len(set(values)) > 1, row['id']
+        else:
+            assert rear in values, row['id']
+
+
 def test_every_value_is_traceable_and_unofficial_values_are_marked():
     sources = _sources()
     for row in _records('cassette') + _records('crankset'):

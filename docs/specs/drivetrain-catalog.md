@@ -104,12 +104,18 @@ A chainring set is a `crankset` record with:
   `drivetrain.rear_speeds`.
 
 Each crankset model and ring combination is one record. Crank lengths stay
-options of the model.
+options of the model. Single rings are one record per mount, shape (round
+or oval) and tooth count. A ring sold for several speeds keeps the printed
+list in `interfaces.speeds` (`10/11/12`) and has no `rear_speeds`. One ring
+of a 2x pair sold on its own is not listed.
 
 Each field cites the page or product sheet it was read from. Every new
 source is an official manufacturer document; no value in this set uses
 `unofficial_values`. Some official pages are only reachable as Web Archive
-snapshots (e*thirteen, Box Components, TRP), and the snapshot URL is cited.
+snapshots (e*thirteen, Box Components, TRP, older Praxis and SRAM pages),
+and the snapshot URL is cited. Some Wolf Tooth and Race Face ring sizes were
+read from the store data behind the official product page, and the source
+says so.
 One Campagnolo 2017 catalogue is the manufacturer's PDF hosted by an
 authorised distributor. Shimano rows come from the 2026–2027
 Specifications Handbook v3.0, cited by PDF page.
@@ -118,40 +124,55 @@ Specifications Handbook v3.0, cited by PDF page.
 
 | Maker | 8s | 9s | 10s | 11s | 12s | 13s | Chainring sets |
 |---|---:|---:|---:|---:|---:|---:|---:|
+| absoluteBLACK |  |  |  |  |  |  | 79 |
 | Box Components | 2 | 6 |  |  |  |  |  |
-| Campagnolo |  |  | 7 | 6 | 7 | 16 | 56 |
+| Campagnolo |  |  | 7 | 6 | 7 | 17 | 56 |
 | Classified |  |  |  | 2 | 7 | 2 |  |
 | e*thirteen |  |  |  | 2 | 7 |  |  |
 | Garbaruk |  |  |  | 6 | 9 | 1 |  |
 | microSHIFT | 14 | 11 | 18 | 16 |  |  | 8 |
+| Praxis |  |  | 1 |  |  |  | 120 |
+| Race Face |  |  |  |  |  |  | 53 |
 | Rotor |  |  |  |  |  | 4 | 18 |
 | Shimano | 20 | 22 | 21 | 28 | 20 |  | 239 |
-| SRAM | 2 | 8 | 24 | 17 | 23 | 2 | 68 |
+| SRAM | 2 | 9 | 23 | 17 | 23 | 2 | 68 |
 | SunRace | 2 | 6 | 1 | 5 | 6 |  |  |
 | TRP |  |  |  |  | 1 |  | 8 |
+| Wolf Tooth |  |  |  |  |  |  | 170 |
 
 FSA has two chainring sets without a `drivetrain` block; they are not
 counted in the matrix.
 
 Studio's drivetrain wizard sorts these records by speeds, then by range.
-It groups them under a localized speed heading.
+It groups them under a localized speed heading; a printed speed list such
+as `10/11/12` gets its own heading.
 
 ### Cassette and chainring gaps
 
 A model is left out when its maker publishes only the range, or when the
 printed sequence cannot be checked. The open gaps:
 
-- SRAM PG-990 11–32 prints a sequence that skips 13 and 16 (11, 12, 14,
-  15, 18 …).
-- SRAM XG-1080 and XG-1099 11–36 print 21, 26, 28 at the top. No second
-  official source confirms these sequences, so they are left out.
-- Campagnolo Ekar 10–44 (non-GT): the sources disagree, so only the Ekar
-  GT 10–44 is listed.
+- SRAM PG-990 11–32: the current product page skips 13 and 16. SRAM's
+  2006 Technical Specifications and 2010 Technical Manual both print
+  11-12-14-16-18-21-24-28-32, and the catalog uses that sequence.
+- SRAM XG-1080 and XG-1099 11–36 print 21, 26, 28 at the top. Only
+  sram.com product pages print a sequence, so they are left out.
+- SRAM XG-1099 11–32 is left out: the current and the 2015 product pages
+  print different sequences.
+- SRAM PG-990 11–34 follows the product page and the 2006 sheet; the 2010
+  manual prints 21 as the fifth cog. The record notes this.
+- Campagnolo Ekar CS21-EK13 10–44 uses the sequence printed by three
+  spare-parts catalogues. The product page prints 20-23-27 in place of
+  19-22-26, and the record notes this.
 - SunRace: many models publish only the range.
 - Rotor 12-speed: range only. TRP VISTAR: range only.
-- Praxis cassettes are not listed.
-- microSHIFT has no 12-speed cassette.
-- Chainrings from Wolf Tooth, FSA, Absolute Black and Race Face are not yet
+- Praxis lists one discontinued cassette (10-speed 11–40); its site shows
+  no other cassette.
+- microSHIFT makes no 12-speed cassette.
+- absoluteBLACK: the Race Face CINCH, SRAM direct-mount, SRAM AXS and round
+  road ring pages could not be read. Race Face publishes no 2x or gravel
+  rings, and its cranksets are sold without rings.
+- Wolf Tooth sells no 2x road or gravel sets. FSA chainrings are not
   listed.
 - Shimano FC-M8000-B1, FC-M640 and FC-M645: their handbook cells are not
   read.
