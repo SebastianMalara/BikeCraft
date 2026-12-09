@@ -4356,7 +4356,9 @@ async function api(path, payload) {
       || path.startsWith("/api/public-archive/")
       || path.startsWith("/api/drivetrain-lab/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document", "/api/project-wizard"].includes(path)) options.signal = AbortSignal.timeout(25_000);
-  else if (path === "/api/beam-build" || path === "/api/freecad-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
+  // FreeCAD STEP can spend 300 seconds in each of two verification workers.
+  else if (path === "/api/freecad-build") options.signal = AbortSignal.timeout(615_000);
+  else if (path === "/api/beam-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
