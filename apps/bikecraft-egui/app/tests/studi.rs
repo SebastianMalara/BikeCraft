@@ -252,7 +252,7 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
                         continue;
                     }
                     let before = app.probe.sheet;
-                    let id = Id::new(("form-window", app.doc().id, Some(cmd)));
+                    let id = Id::unique(("form-window", app.doc().id, Some(cmd)));
                     settle(&mut h);
                     let window = h.ctx.memory(|m| m.area_rect(id)).expect(cmd);
                     let screen = h.ctx.content_rect();

@@ -172,7 +172,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
 
 fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate::forms::Form) {
     let ctx = ui.ctx();
-    let id = Id::new(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
+    let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
     let area = egui::Modal::default_area(id).fade_in(false);
     // The shell consumes Esc first. An active editor normally just loses
     // focus there, so also honor the original event for the study window.
@@ -222,7 +222,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
             let galley = ui.painter().layout(error.clone(), theme::font(size::FONT_SMALL), t.error, body.width());
             let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
             ui.painter().with_clip_rect(status).galley(status.min, galley, t.error);
-            let response = ui.interact(status, ui.id().with("window-error"), Sense::hover());
+            let response = ui.interact(status, ui.scope_id().with("window-error"), Sense::hover());
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, error));
             response.on_hover_text(error);
             body.min.y = status.bottom() + 6.0;
