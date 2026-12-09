@@ -36,7 +36,13 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
 }
 
 fn choice(c: &Ctx, key: &str, label: &str, pairs: &[(&str, &str)], default: &str) -> Field {
-    let choices = pairs.iter().map(|(value, label)| (value.to_string(), c.t(label))).collect();
+    let choices = pairs
+        .iter()
+        .map(|(value, label)| {
+            let label = if label.contains('.') { c.t(label) } else { (*label).to_owned() };
+            ((*value).to_owned(), label)
+        })
+        .collect();
     c.choice(key, label, choices, &c.sel(key, default)).behaviour(Behaviour::Instant)
 }
 
@@ -56,7 +62,7 @@ fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
 fn current_settings(c: &Ctx, form: &mut Form) {
     let options = sheet::Options::for_app(c.app);
     form.info("paper", &c.t("common.format"), options.paper_label().into());
-    form.info("scale", &c.t("sheet.scale"), options.scale.map_or_else(|| c.t("sheet.auto"), |n| format!("1:{n}")));
+    form.info("scale", &c.t("sheet.scale"), options.scale.map_or_else(|| c.t("sheet.auto"), |n| n.to_string()));
 }
 
 fn drawing_scope(c: &Ctx, form: &mut Form, viewport: bool) -> String {

@@ -91,6 +91,9 @@ fn studio_sheet_and_dxf_encoders_match_on_three_projects() {
         assert_eq!(pdf.name, "sheet-side-view.pdf");
         assert_eq!(pdf.bytes, sheet_pdf::encode(&[sheet_pdf::Sheet { svg: svg.into(), page_mm: page_mm.map(|n| n as f32) }]).unwrap());
         app.open_command("export_png");
+        let form = app.form().unwrap();
+        let Kind::Choice(formats) = &form.field("format").unwrap().kind else { panic!("Missing raster format selector") };
+        assert_eq!(formats.iter().map(|(_, label)| label.as_str()).collect::<Vec<_>>(), ["PNG", "JPG", "BMP"]);
         for (ext, format) in [("png", raster::Format::Png), ("jpg", raster::Format::Jpg)] {
             select(app, "format", ext);
             edit(app, "dpi", "72");
