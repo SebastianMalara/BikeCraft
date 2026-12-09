@@ -692,6 +692,9 @@ def _validate_section_loft(name, label, body):
             _unit_direction(piece.get('normal'), f'{plabel} normal')
         elif mode not in ('ruled', 'smooth'):
             _unsupported(f'{plabel}: unsupported piece mode {mode!r}.')
+        if piece.get('linear') and (mode != 'ruled' or any(
+                planes[i].get('kind') != 'blend' for i in range(piece['first'], piece['last'] + 1))):
+            _unsupported(f'{plabel}: only a ruled shape change is lofted between its end planes.')
         expected = piece['last']
     if expected != len(planes) - 1:
         _unsupported(f'{label}: pieces must reach the last plane.')
@@ -1148,7 +1151,7 @@ def _make_section_loft(ocp, spec):
             else:
                 maker = ocp['BRepOffsetAPI_ThruSections'](False, piece['mode'] == 'ruled')
                 maker.CheckCompatibility(False)
-                for plane in chain:
+                for plane in (chain[0], chain[-1]) if piece.get('linear') else chain:
                     maker.AddWire(_outline_wire(ocp, plane, key))
                 maker.Build()
                 add(_checked(maker, spec.name, 'loft the section planes'))

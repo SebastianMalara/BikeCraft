@@ -301,6 +301,24 @@ fn projected_knots(resolved: &Value, roll_deg: f64) -> Result<Vec<(f64, Supports
     if stations[0]["section"]["kind"] == "aero" {
         return Ok(aero_knots(stations, cos));
     }
+    if stations[0]["section"]["kind"] == "blend" {
+        // A blended tube (#181) moves each outline point linearly between
+        // stations, so its support in a fixed direction stays below the
+        // linear interpolation of the station supports.
+        return Ok(stations
+            .iter()
+            .map(|station| {
+                let projected = station["section"]["outer"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|q| q[0].as_f64().unwrap() * sin + q[1].as_f64().unwrap() * cos);
+                let (low, high) =
+                    projected.fold((0_f64, 0_f64), |(lo, hi), x| (lo.max(-x), hi.max(x)));
+                (station["s_mm"].as_f64().unwrap(), [[low, 0.], [high, 0.]])
+            })
+            .collect());
+    }
     let (sin, cos) = (sin.abs(), cos.abs());
     stations
         .iter()

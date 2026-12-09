@@ -43,10 +43,63 @@ def _local_placement(station):
     return origin, local, axis, angle
 
 
+def _rotate(vector, axis, angle):
+    """Rodrigues rotation of a vector about a unit axis."""
+    c, s = math.cos(angle), math.sin(angle)
+    dot = sum(a * b for a, b in zip(axis, vector))
+    cross = [axis[1]*vector[2]-axis[2]*vector[1], axis[2]*vector[0]-axis[0]*vector[2],
+             axis[0]*vector[1]-axis[1]*vector[0]]
+    return [v*c + k*s + a*dot*(1-c) for v, k, a in zip(vector, cross, axis)]
+
+
+def _dense_blends(tube):
+    """The resolved planes, with planes added inside blends (#181).
+
+    A blend is interpolated point by point between its stations, and each
+    plane's frame follows the path (a translation on a straight, a rotation
+    about the bend axis on an arc), so every added plane is exact. SolidCraft
+    pairs the outlines of a two-plane loft by its own matching, which slides
+    a teardrop's tip along a round outline, and refuses two-plane lofts across
+    part of a bend; through eight or more planes it keeps the vertex order.
+    """
+    sections = tube['sections']
+    segments = tube.get('path', {}).get('segments', [])
+    result = [sections[0]]
+    for a, b in zip(sections, sections[1:]):
+        segment = next((seg for seg in segments
+                        if seg['s0_mm'] - 1e-9 <= a['s_mm'] and b['s_mm'] <= seg['s1_mm'] + 1e-9), None)
+        if segment is not None and a['section']['kind'] == b['section']['kind'] == 'blend' and \
+                a['section']['outer'] != b['section']['outer']:
+            count = min(48, max(8, math.ceil((b['s_mm'] - a['s_mm']) / 10)))
+            if segment['kind'] == 'arc':
+                angle = (b['s_mm'] - a['s_mm']) / segment['radius_mm']
+                center, axis = segment['center_mm'], segment['normal']
+                offset = [x - c for x, c in zip(a['origin_mm'], center)]
+                target = [x - c for x, c in zip(b['origin_mm'], center)]
+                if math.dist(_rotate(offset, axis, angle), target) > math.dist(_rotate(offset, axis, -angle), target):
+                    angle = -angle
+            for j in range(1, count):
+                f = j / count
+                mix = lambda p, q: [x + (y - x) * f for x, y in zip(p, q)]
+                section = dict(a['section'], outer=[mix(p, q) for p, q in zip(a['section']['outer'], b['section']['outer'])],
+                               inner=[mix(p, q) for p, q in zip(a['section']['inner'], b['section']['inner'])])
+                plane = dict(a, s_mm=a['s_mm'] + (b['s_mm'] - a['s_mm']) * f, section=section)
+                if segment['kind'] == 'arc':
+                    turn = angle * f
+                    plane['origin_mm'] = [c + x for c, x in zip(center, _rotate(offset, axis, turn))]
+                    for key in ('tangent', 'axis_u', 'axis_v'):
+                        plane[key] = _rotate(a[key], axis, turn)
+                else:
+                    plane['origin_mm'] = mix(a['origin_mm'], b['origin_mm'])
+                result.append(plane)
+        result.append(b)
+    return result
+
+
 def loft_commands(role, tube, name=None):
     """Select only the annular profile: selecting both regions fills the bore."""
     name = name or body_name(role)
-    sections = tube['sections']
+    sections = _dense_blends(tube)
     if len(sections) < 2:
         raise ValueError('Custom tube requires at least two resolved sections')
     origin, local, axis, angle = _local_placement(sections[0])
@@ -99,6 +152,14 @@ def loft_commands(role, tube, name=None):
             for key in ('outer', 'inner'):
                 emit('sketch.spline.fit_point', points=section[key], periodic=True)
             entities = ['s1', 's2']
+        elif section['kind'] == 'blend':
+            # A shape change between stations (#181): the core's radial
+            # polygons, one vertex count on every plane, outer then inner.
+            entities = []
+            for key in ('outer', 'inner'):
+                ids = [f'{key}_{i}' for i in range(len(section[key]))]
+                emit('sketch.line', points=section[key], ids=ids, closed=True, infer=False)
+                entities.extend(ids)
         else:
             raise ValueError('Unsupported custom tube section')
         emit('sketch.constraint.fix', entities=entities, fixed=True)

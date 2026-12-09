@@ -5,6 +5,10 @@
 - Studio fills the viewport in both editions. The Measurements and results bar starts collapsed and opens upward without scrolling the page.
 - Move standard side-view dimensions with a pointer, touch, or arrow keys. The project saves the lane adjustments and supports Undo and Reset dimension layout. Studio drawing and scaled-sheet exports use the saved layout when standard dimensions are included.
 
+- Authored tube sections (#181): the top, down and seat tube profiles are now authored at the tube's own nodes. Studio's profile editor sets the shape and sizes at the start, middle and end nodes and at up to 13 more stations, which can be added, moved and removed along the developed centreline. The shape presets are round, square, rectangular, oval and teardrop, and each illustrates its parameters and the section axes. Consecutive stations of different shapes are joined by a ruled point-by-point loft; one section along the whole tube is a sweep. The editor previews the join, its transitions and a longitudinal section with the inner profile, and explains each refusal: a wall that closes the bore, a shape change too abrupt for the distance between its stations, or a teardrop bore that leaves the axis. A material (steel, aluminium, titanium or generic carbon) is saved per tube and gives an estimated mass. The inspector shows a dimensioned cross-section at each station, the longitudinal section, the join, the material and the sampled minimum wall. Views, drawings, the cut list, SolidCraft, OCP STEP and FreeCAD all use the same resolved sections. Profiles measured on the stock remain available and open unchanged.
+- Curved teardrop volume: a teardrop tube on a bend reported a volume about 0.005 % too large, because the integration windows next to a bend took the bend's correction for the off-axis centroid. Each window now uses the segment that holds its midpoint. Round, oval and rectangular tubes are unchanged.
+- OCP STEP and FreeCAD loft a straight shape change between its end planes only, which keeps exports of authored tubes within the FreeCAD time limit.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.

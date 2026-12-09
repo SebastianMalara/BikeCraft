@@ -451,7 +451,11 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .tube-row { margin: 10px 0; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .tube-row legend { padding: 0; font-weight: 650; font-size: 13px; }
 .tube-row button { margin-top: 6px; }
-#tube-section-diagram { display: block; width: 100%; height: 116px; margin-top: 8px; background: var(--canvas); border-radius: 6px; }
+#tube-section-diagram { display: block; width: 100%; height: 168px; margin-top: 8px; background: var(--canvas); border-radius: 6px; color: var(--ink, currentColor); }
+.tube-long-section { display: block; width: 100%; height: auto; max-height: 160px; margin-top: 8px; background: var(--canvas); border-radius: 6px; }
+.tube-join-preview { margin-top: 12px; }
+.tube-join-preview h3, #tube-long-title { margin: 12px 0 4px; font-size: 0.95rem; }
+#tube-join-transitions { margin: 4px 0; padding-left: 1.4em; }
 #discard-notice, .discard-notice { padding: 8px 10px; border: 1px solid #e4d2ac; border-radius: 5px; background: #fff7e5; color: #674719; }
 #csv-dialog, #bikegeocalc-dialog { width: min(530px, calc(100% - 24px)); }
 #csv-review, #bikegeocalc-review { padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -1351,6 +1355,7 @@ dialog p { color: var(--muted); }
 #front-end-components > button { padding: 5px 8px; }
 .tube-edit-grid.dimension-card { grid-template-columns: minmax(0, 1fr); }
 .tube-edit-grid.dimension-card > label { display: grid; grid-template-columns: 18px minmax(0, 1fr) 67px 23px; align-items: center; }
+.tube-edit-grid.dimension-card > label.tube-row-shape { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .dimension-card input:read-only::-webkit-inner-spin-button { appearance: none; }
 .dimension-card .group { margin-top: 8px; }
 @media(max-height:700px),(max-width:760px) { .component-diagram { height: 148px; } }
