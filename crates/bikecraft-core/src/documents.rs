@@ -215,6 +215,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "evidence",
                 "origin_format",
                 "drawing_annotations",
+                "dimension_layout",
                 "appearance",
                 "special_frame",
             ],
@@ -327,6 +328,41 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         }
     }
     let mut document = json!({"schema_version":1,"units":{"length":"mm","angle":"deg"},"conventions":{"coordinates":"bb_origin_x_forward_y_left_z_up","seat_angle_reference":"bb_to_seat_top_chord"},"geometry":geometry,"constraints":cons,"evidence":evidence,"origin_format":origin});
+    if let Some(value) = p.get("dimension_layout") {
+        let layout = object(value, "Dimension layout must be an object")?;
+        only(
+            layout,
+            &[
+                "effective_top_tube",
+                "top_tube",
+                "stack",
+                "reach",
+                "seat_length",
+                "head_length",
+                "lower_headset_stack",
+                "fork_length",
+                "fork_offset",
+                "bb_drop",
+                "chainstay",
+                "wheelbase",
+                "front_center",
+                "trail",
+                "seat_angle",
+                "head_angle",
+            ],
+        )?;
+        let mut steps = serde_json::Map::new();
+        for (id, value) in layout {
+            let step = value
+                .as_i64()
+                .filter(|step| (-20..=20).contains(step))
+                .ok_or_else(|| invalid("Dimension layout steps must be integers from -20 to 20"))?;
+            steps.insert(id.clone(), json!(step));
+        }
+        if !steps.is_empty() {
+            document["dimension_layout"] = Value::Object(steps);
+        }
+    }
     if let Some(value) = p.get("drawing_annotations") {
         let rows = crate::annotations::read(value)?;
         if !rows.is_empty() {
@@ -472,5 +508,37 @@ mod tests {
         doc["evidence"]["reach"] = json!({"basis":"measured","reference":"drawing"});
         doc["constraints"]["locked_fields"] = json!(["reach", "reach"]);
         assert!(load_document(&doc).is_err());
+    }
+}
+
+#[cfg(test)]
+mod dimension_layout_tests {
+    use super::*;
+
+    #[test]
+    fn layout_is_optional_and_round_trips() {
+        let baseline = load_document(&json!({})).unwrap();
+        assert!(baseline.get("dimension_layout").is_none());
+        let mut edited = baseline.clone();
+        edited["dimension_layout"] = json!({"stack": -3, "wheelbase": 0, "seat_angle": 20});
+        assert_eq!(load_document(&edited).unwrap(), edited);
+        edited["dimension_layout"] = json!({});
+        assert_eq!(load_document(&edited).unwrap(), baseline);
+    }
+
+    #[test]
+    fn layout_rejects_unknown_dimensions_and_invalid_steps() {
+        let mut document = load_document(&json!({})).unwrap();
+        for layout in [
+            json!({"invalid": 1}),
+            json!({"reach": 1.0}),
+            json!({"reach": true}),
+            json!({"reach": 21}),
+            json!({"reach": -21}),
+            json!(null),
+        ] {
+            document["dimension_layout"] = layout;
+            assert!(load_document(&document).is_err());
+        }
     }
 }

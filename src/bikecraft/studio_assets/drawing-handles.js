@@ -245,7 +245,8 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     pump(g);
   }
   function touchedHandle(event) {
-    const direct = event.target.closest("[data-drag]");
+    const exact = event.pointerType === "touch" && document.elementFromPoint(event.clientX, event.clientY);
+    const direct = (exact || event.target).closest("[data-drag]") ?? event.target.closest("[data-drag]");
     if (direct || event.pointerType !== "touch") return direct;
     // Extend a finger target into empty canvas. Keep tube, wheel and component
     // taps available immediately beside a node.

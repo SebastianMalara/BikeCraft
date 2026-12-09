@@ -160,7 +160,7 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
         }
         accepted
     };
-    for key in ["appearance", "drawing_annotations"] {
+    for key in ["appearance", "drawing_annotations", "dimension_layout"] {
         if let Some(value) = source.get(key) {
             let mut next = result.clone();
             next[key] = value.clone();

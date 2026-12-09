@@ -231,6 +231,7 @@ async function run(browser, width, height) {
     await capture("quota-focus");
     await page.locator("#drawing").focus();
     await checkEmphasis("reach",.8);
+    await page.locator("#drawing-details-toggle").click();
     const legend = page.locator("details:has(#standard-geometry-metrics)");
     await legend.locator("summary").click();
     assert.match(await legend.locator('[data-l10n="drawing.standardDimensions.units"]').innerText(), /mm.*°.*LHS/);
@@ -239,6 +240,7 @@ async function run(browser, width, height) {
       /Stack serie sterzo inferiore\s*LHS/);
     await capture("legenda");
     await legend.locator("summary").click();
+    await page.locator("#drawing-details-toggle").click();
     if (phone) {
       await checkPhoneAngle("gravel");
       await open(gravel);
@@ -255,7 +257,8 @@ async function run(browser, width, height) {
     assert.deepEqual(await canvas(),beforePalette);
     await checkReadings(expected);
     await capture("scheda-galleggiante");
-    await parts.click();
+    if (phone) await parts.press("Enter");
+    else await parts.click();
     await centerlines.click();
     await axis.first().waitFor({state:"hidden"});
     await centerlines.click();
@@ -272,7 +275,8 @@ async function run(browser, width, height) {
     await capture("scheda-e-opzioni-quote");
     await option("stack").press("Space");
     await closeSettings();
-    await parts.click();
+    if (phone) await parts.press("Enter");
+    else await parts.click();
     await drivetrain.press("Escape");
     await page.locator("#panel-drivetrain[open]").waitFor({state:"hidden"});
     await checkReadings(expected);
@@ -411,7 +415,8 @@ async function run(browser, width, height) {
     const reach = Number(await reading("reach").getAttribute("data-value"));
     await page.mouse.move(x,y);
     await page.mouse.down();
-    await page.mouse.move(x + 4,y - 2,{steps:3});
+    const scale = await handle.evaluate(el => el.getScreenCTM().a);
+    await page.mouse.move(x + 12 * scale,y - 6 * scale,{steps:3});
     await capture("trascinamento");
     await render(() => page.mouse.up());
     await page.waitForFunction(value => Number(document.querySelector('[data-standard-dimension=reach]')?.dataset.value) !== value &&

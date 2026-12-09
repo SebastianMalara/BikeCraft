@@ -235,6 +235,12 @@ async function exerciseLaunchers(page, label) {
 }
 
 // Genera 3D opens a dialog with three formats; SolidCraft is the existing build job.
+async function revealBuildResults(page) {
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#review-build').press('Enter');
+  }
+}
+
 async function startSolidCraft(page) {
   await page.locator('#build').press('Enter');
   await page.locator('#build-solidcraft').press('Enter');
@@ -920,7 +926,7 @@ async function exerciseSeating(page) {
   assert.ok(higher.seating.metrics.saddle_height_mm > attached.seating.metrics.saddle_height_mm);
 
   await openPanel(page, 'panel-project');
-  await sideSaddle.click();
+  await sideSaddle.locator('..').press('Enter');
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
   await assertOpenPanel(page, 'panel-seating');
   assert.ok(await page.locator('#seating-saddle_tilt_deg').isVisible());
@@ -1406,6 +1412,9 @@ async function exerciseAnalysisEnglish(page) {
   assert.equal(await entry.evaluate(button => document.activeElement === button),true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
 
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics summary').press('Enter');
   await page.locator('#view-more').press('Enter');
   await page.getByRole('button',{name:'Study lean clearance'}).press('Enter');
@@ -3225,6 +3234,9 @@ async function exerciseUci(page, capture = 'mobile') {
     return fs.readFile(await file.path());
   }
   const projectBefore = await save(page.locator('#save'));
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
   const dialog = page.getByRole('dialog',{name:'Controlli geometrici UCI'});
@@ -5198,6 +5210,7 @@ async function exerciseTandemStudyDocument(page) {
   },{times:1});
   await dialog.locator('#tandem-build').press('Enter');
   await dialog.waitFor({state:'hidden'});
+  await revealBuildResults(page);
   await page.locator('#build-revision').filter({hasText:'Tandem'}).waitFor();
   assert.deepEqual(payload.document,expected.document);
   assert.deepEqual(payload.study.configuration,fixture.configuration);
@@ -5267,6 +5280,7 @@ async function exerciseBakfietsStudyDocument(page) {
   },{times:1});
   await dialog.locator('#bakfiets-build').press('Enter');
   await dialog.waitFor({state:'hidden'});
+  await revealBuildResults(page);
   await page.locator('#build-revision').filter({hasText:'Cargo a passo lungo'}).waitFor();
   assert.deepEqual(payload.document,expected.document);
   assert.deepEqual(payload.study.configuration,fixture.configuration);
@@ -5580,7 +5594,7 @@ async function exerciseSpecialCadJobs(page) {
       await assertNoHorizontalOverflow(page);
       await build.press('Enter');
       await dialog.waitFor({state:'hidden'});
-      await page.locator('#build-revision').filter({hasText:new RegExp(entryName + '.*' + count)}).waitFor();
+      await page.locator('#build-revision').filter({hasText:new RegExp(entryName + '.*' + count)}).waitFor({state:'attached'});
       assert.equal(await page.locator('#build-status').evaluate(node => node === document.activeElement),true);
       assert.equal(await page.locator('#step').getAttribute('href'),'/fake-study-step');
       const request = pending.at(-1);
@@ -5669,6 +5683,9 @@ async function exerciseSpecialStudiesEnglish(page) {
 
 async function exerciseLean(page) {
   const ground = page.locator('#ground-metrics');
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Enter');
   const entry = page.locator('#open-lean');
   const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
@@ -6541,6 +6558,9 @@ async function exerciseHistoryAndGround(page) {
   assert.equal(await historyUndo.isDisabled(), true);
   const ground = page.locator('#ground-metrics');
   assert.equal(await ground.getAttribute('open'), null);
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Space');
   for (const [id, key, unit] of [
     ['trail', 'trail_mm', ' mm'], ['standover', 'standover_mm', ' mm'],
@@ -6554,6 +6574,9 @@ async function exerciseHistoryAndGround(page) {
   assert.match(await ground.innerText(), /tangente ai due pneumatici/);
   await ground.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-ground-reflow.png') });
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await ground.locator('summary').press('Enter');
 
   const first = await editAndReadPreview(page, () => reach.fill(String(previousReach + 2)));
@@ -6719,6 +6742,8 @@ async function exerciseBuildJobs(page, english = false) {
   await page.reload();
   await waitUntilReady(page);
   await review.waitFor();
+  assert.equal(await page.locator('#downloads').isVisible(), false);
+  await review.press('Enter');
   assert.match(await page.locator('#build-artifact-state').innerText(), label(/revisione precedente/, /earlier revision/));
   assert.equal(await page.getByRole('link', { name: label('File STEP', 'STEP file') }).getAttribute('href'), links.step);
   assert.equal(missingToken, false);
@@ -6760,6 +6785,7 @@ async function exerciseCadPreview(page) {
   const entry = page.getByRole('button',{name:'Explore 3D model'});
   assert.equal(await entry.count(),0);
   await startSolidCraft(page);
+  await revealBuildResults(page);
   await entry.waitFor();
   assert.equal(meshRequests,0);
   await entry.press('Enter');
@@ -6866,6 +6892,7 @@ async function exerciseCadBodyMeasurement(page) {
   }));
   await page.route('**/download/body-test/mesh', route => route.fulfill({body:mesh}));
   await startSolidCraft(page);
+  await revealBuildResults(page);
   const entry = page.locator('#open-cad-preview');
   await entry.waitFor();
   await entry.press('Enter');
@@ -6969,6 +6996,7 @@ async function exerciseBuildUpdates(page, english = false) {
     ? label('Aggiorna con SolidCraft', 'Update with SolidCraft') : label('Genera con SolidCraft', 'Generate with SolidCraft') }).waitFor({ state: 'attached' });
   await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
   await startSolidCraft(page);
+  await revealBuildResults(page);
   await revision.filter({ hasText: /aaaaaaaaaaaa/ }).waitFor();
   assert.equal(starts[0].source_job_id, undefined);
   const edited = await editAndReadPreview(page, () => angle.fill(String(baseline + 0.25)));
@@ -6995,6 +7023,7 @@ async function exerciseBuildUpdates(page, english = false) {
   const retry = page.locator('#retry-build');
   await retry.waitFor();
   await retry.press('Enter');
+  await revealBuildResults(page);
   await page.locator('#build-update-summary').waitFor();
   assert.equal(await page.locator('#build-update-summary').textContent(), label('Parti CAD · 1 conservate · 1 aggiunte · 0 rimosse · 2 sostituite', 'CAD parts · 1 preserved · 1 added · 0 removed · 2 replaced'));
   assert.equal(await page.locator('#build-update-report').getAttribute('href'), updated.download.update_report);
@@ -7021,6 +7050,7 @@ async function exerciseBuildUpdates(page, english = false) {
   statuses.original = makeJob('original', 'a', { attempt: 2, download: { native: '/download/original/attempt-2/native' } });
   await page.reload();
   await waitUntilReady(page);
+  await revealBuildResults(page);
   await page.locator('#build-update-summary').waitFor();
   await page.locator('#build-source-artifacts summary').press('Space');
   assert.equal(await page.locator('#build-source-step').getAttribute('href'), updated.download.source_step);
@@ -7055,6 +7085,7 @@ async function exerciseBuildUpdates(page, english = false) {
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
   assert.equal(await page.locator('#retry-build').isVisible(), false);
   await page.locator('#fresh-build-recovery').press('Enter');
+  await revealBuildResults(page);
   await revision.filter({ hasText: /cccccccccccc/ }).waitFor();
   assert.equal(starts[5].source_job_id, undefined);
   assert.notEqual(starts[5].idempotency_key, starts[4].idempotency_key);
@@ -8069,6 +8100,9 @@ async function exerciseWorkshopEnglish(page) {
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);
 
+  if (await page.locator('#drawing-details-content').isHidden()) {
+    await page.locator('#drawing-details-toggle').press('Enter');
+  }
   await page.locator('#ground-metrics > summary').press('Enter');
   const uciEntry = page.locator('#open-uci');
   await page.locator('#view-more').press('Enter');

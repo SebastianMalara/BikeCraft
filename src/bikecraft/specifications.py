@@ -1,5 +1,5 @@
 """Versioned documents; legacy migration preserves geometry, not invented provenance."""
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 from .models import FrameSpec, StrictModel
 from .annotations import AnnotationList
@@ -61,6 +61,14 @@ class AppliedSpecialFrame(StrictModel):
     configuration: dict
 
 
+DimensionId = Literal[
+    'effective_top_tube', 'top_tube', 'stack', 'reach', 'seat_length', 'head_length',
+    'lower_headset_stack', 'fork_length', 'fork_offset', 'bb_drop', 'chainstay',
+    'wheelbase', 'front_center', 'trail', 'seat_angle', 'head_angle',
+]
+DimensionStep = Annotated[int, Field(strict=True, ge=-20, le=20)]
+
+
 class SpecDocument(StrictModel):
     schema_version: Literal[1]
     units: Units
@@ -68,6 +76,7 @@ class SpecDocument(StrictModel):
     geometry: FrameSpec
     special_frame: AppliedSpecialFrame | None = Field(default=None, exclude_if=lambda value: value is None)
     appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
+    dimension_layout: dict[DimensionId, DimensionStep] = Field(default_factory=dict, exclude_if=lambda layout: not layout)
     drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)

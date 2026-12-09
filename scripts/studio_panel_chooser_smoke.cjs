@@ -20,6 +20,8 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(url);
+        const banner = page.locator("#static-demo-banner button");
+        if (await banner.isVisible()) await banner.press("Enter");
         await page.locator('#save:enabled').waitFor();
         const screenshot = async state => {
           if (artifacts) await page.screenshot({path: path.join(artifacts, `${locale}-${width}x${height}-${state}.png`)});

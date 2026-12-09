@@ -1761,3 +1761,34 @@ and front-cargo variants use their family-specific member and joint layouts.
 
 Run `scripts/studio_step_through_smoke.cjs` on both editions with
 `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_EDITION` and `BIKECRAFT_UX_ARTIFACTS`.
+
+### Full-window drawing and dimension layout
+
+Studio uses the browser viewport and scrolls inside open panels. The
+**Measurements and results** bar starts collapsed every time Studio loads.
+Click or tap the bar, press Enter or Space on it, or use Alt+Shift+D to
+toggle it. On short viewports, the contents open over the lower drawing to keep its scale.
+Build status and recovery remain by the project controls, and
+**Review results** opens the bar and focuses the 3D results. Mobile portrait
+still requires rotation to landscape.
+
+To make crowded standard side-view dimensions readable, drag the dimension
+line or focus its value and use an arrow key. The line moves along its normal;
+angle arcs move radially. The drag snaps to the stacking grid, while labels
+can use a leader to reach clear space. Escape or a two-finger gesture cancels
+the drag. Custom entries in **Dimensions and notes** keep their existing
+placement controls. **Drawing settings** includes **Reset dimension layout**.
+Each completed move or reset is one project edit that Undo can restore.
+
+The optional frame-level `dimension_layout` object stores signed integer
+lane offsets by standard dimension ID. An absent or empty object uses the
+automatic layout; older readers apply their existing unknown-field rules.
+Studio drawing SVG and raster exports use the on-screen lanes. Scaled SVG
+and PDF sheets and the Studio drawing DXF apply the same step count to their
+paper/model lanes in 30 mm increments. Visibility and ground/frame reference
+settings continue to determine which readings are drawn. Presentation-only
+offsets do not drive the geometry or change the values.
+
+Run `scripts/studio_fullwindow_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL` to verify the viewport, disclosure, drag, exports,
+persistence, and accessibility.

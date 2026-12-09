@@ -76,8 +76,9 @@ async function exercise(browser, phone) {
       const {x,y} = new DOMPoint(n.cx.baseVal.value,n.cy.baseVal.value).matrixTransform(n.getScreenCTM());
       return {x,y,id:0};
     });
+    const scale = await node.evaluate(el => el.getScreenCTM().a);
     await touch("touchStart",p);
-    await touch("touchMove",{...p,x:p.x+18,y:p.y-12});
+    await touch("touchMove",{...p,x:p.x+30*scale,y:p.y-20*scale});
     await page.locator("#drawing-handle-values:not([hidden])").waitFor();
     await shot("cancelling-preview");
     await touch("touchCancel");
@@ -88,7 +89,7 @@ async function exercise(browser, phone) {
     await shot("cancelled");
 
     await touch("touchStart",p);
-    const movedHead = {...p,x:p.x+10};
+    const movedHead = {...p,x:p.x+30*scale};
     await touch("touchMove",movedHead);
     await page.locator("#drawing-handle-values:not([hidden])").waitFor();
     const second = {id:1,x:p.x-100,y:p.y};
@@ -128,13 +129,14 @@ async function exercise(browser, phone) {
       const r = svg.getBoundingClientRect();
       return {x:r.left+16,y:r.top+r.height*.7,id:0};
     });
-    const yBeforeScroll = await page.evaluate(() => window.scrollY);
+    const beforeEmptyTouch = await box();
     await touch("touchStart",empty);
     for (let i=1;i<=8;i++) await touch("touchMove",{...empty,y:empty.y-i*12});
     await touch("touchEnd");
-    await page.waitForFunction(y => window.scrollY > y+20,yBeforeScroll);
+    assert.equal(await page.evaluate(() => window.scrollY),0);
+    assert.deepEqual(await box(), beforeEmptyTouch);
     assert.deepEqual(await snapshot(),before);
-    await shot("page-scroll");
+    await shot("no-page-scroll");
   } finally { await context.close(); }
 }
 

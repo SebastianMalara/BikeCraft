@@ -85,7 +85,11 @@ let workspace, workspaceModule, accountName, activeArchive;
 
 const drawing = $("#drawing");
 const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
-  $("#open-drawing-settings"), $("#drawing-settings"));
+  $("#open-drawing-settings"), $("#drawing-settings"), {
+    apply: (document, before) => commitProjectEdit(undefined, {document},
+      {id:"drawing.layout.updated"}, undefined, undefined, before),
+    canEdit: () => !replacing && !drag && coreState === "ready" && previewState === "ready",
+  });
 const centerlines = $("#drawing-centerlines");
 const centerlinePreference = "bikecraft.drawing.centerlines";
 try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}
@@ -99,7 +103,7 @@ centerlines.addEventListener("change", () => {
   applyCenterlines();
   try { localStorage.setItem(centerlinePreference, centerlines.checked ? "on" : "off"); } catch {}
 });
-const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel(), positionHeadsetTarget);
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => { drawingHandles.cancel(); standardDimensions.cancel(); }, positionHeadsetTarget);
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing,
   paint:svg => applyTubeShades(svg, lastResult?.document)});
 const fields = $("#fields");
@@ -1105,12 +1109,27 @@ new ResizeObserver(() => {
   drawingStage.style.setProperty("--gesture-space", (gestureNote.offsetHeight + 6) + "px");
 }).observe(gestureNote);
 const drawingToolButtons = $(".drawing-tool-buttons");
-drawingToolButtons.addEventListener("toggle", event => {
-  const tool = event.target;
-  if (tool.parentElement === drawingToolButtons && tool.open && matchMedia("(max-width: 760px)").matches) {
-    tool.querySelector(".drawing-tool-content").scrollIntoView({block: "nearest"});
-  }
-}, true);
+const detailsToggle = $("#drawing-details-toggle");
+const drawingDetails = $("#drawing-details-content");
+function setDrawingDetails(open) {
+  if (!open && drawingDetails.contains(document.activeElement)) detailsToggle.focus();
+  detailsToggle.setAttribute("aria-expanded", String(open));
+  drawingDetails.hidden = !open;
+}
+detailsToggle.addEventListener("click", () => setDrawingDetails(drawingDetails.hidden));
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.isComposing || event.repeat || !event.altKey || !event.shiftKey ||
+      event.ctrlKey || event.metaKey || event.code !== "KeyD" || $("dialog:modal") ||
+      event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  setDrawingDetails(drawingDetails.hidden);
+  detailsToggle.focus({preventScroll:true});
+});
+$("#review-build").addEventListener("click", event => {
+  event.preventDefault();
+  setDrawingDetails(true);
+  $("#downloads").focus();
+});
 drawingToolButtons.addEventListener("keydown", event => {
   const tool = event.target.closest(".drawing-tool-buttons > details[open]");
   if (event.key !== "Escape" || !tool || event.defaultPrevented) return;
@@ -4489,6 +4508,7 @@ function syncProjectChecks(result, reset) {
 }
 
 function render(result, resetInputs, originalDrawing) {
+  const focusedDimension = !resetInputs && document.activeElement?.dataset.standardDimension;
   const previousControls = lastResult && new Map([...pairedFields].map(key =>
     [key, geometryReading(lastResult, key, geometryBasis(key))]));
   clearInvalidControls();
@@ -4545,7 +4565,7 @@ function render(result, resetInputs, originalDrawing) {
   for (const controller of panelControllers.values()) controller.update?.(result, resetInputs);
   drawingParts.render(renderedView, resetInputs);
   $("#drawing-standard-options").hidden = renderedView !== "side";
-  standardDimensions.render(result);
+  standardDimensions.render(result, focusedDimension);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
@@ -6076,13 +6096,14 @@ $("#recovery-discard").addEventListener("click", () => {
 $("#keep-reload").addEventListener("click", keepAndReload);
 // Exports are static drawings (#139): editor handles, focus, selection and
 // button semantics stay in Studio. Named groups keep their names as groups.
-const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby"];
+const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-orientation"];
 const svgNS = "http://www.w3.org/2000/svg";
 function staticDrawing(svg) {
-  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader], [data-headset-target]")) handle.remove();
+  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader], [data-headset-target],[data-dimension-grip]")) handle.remove();
   for (const node of [svg, ...svg.querySelectorAll("*")]) {
     for (const name of editorAttributes) node.removeAttribute(name);
     if (node.getAttribute("role") === "button") node.removeAttribute("role");
+    if (node.getAttribute("role") === "slider") node.setAttribute("role", "img");
     const state = [...node.classList].filter(name => /^(selected|hover|focus|active)(-|$)/.test(name));
     if (state.length) node.classList.remove(...state);
     if (node.hasAttribute("class") && !node.classList.length) node.removeAttribute("class");

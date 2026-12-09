@@ -305,6 +305,10 @@ def main():
                                                 'template_format':'pdf', 'paper':'a4'})
     normalized_legacy = execute({'contract_version':1, 'operation':'document.normalize',
                                  'payload':{'document':legacy_road}})['result']['document']
+    layout_document = {**normalized_legacy, 'dimension_layout': {'reach': -3, 'wheelbase': 2}}
+    add('dimension-layout-normalize', 'document.normalize', {'document':layout_document})
+    add('dimension-layout-bad-step', 'document.normalize',
+        {'document':{**layout_document, 'dimension_layout':{'reach': 1.5}}})
     add('legacy-normalized-solve', 'frame.solve', {'document':normalized_legacy})
     add('legacy-normalized-edit', 'project.geometry', {'document':normalized_legacy, 'changes':{'reach':390}})
     add('legacy-normalized-miter-pdf', 'frame.miter', {'document':normalized_legacy, 'joint':'top_head',
@@ -2272,6 +2276,8 @@ def main():
     review_document['cargo'] = {'frame_bag':{'offset_z_mm':-24}}
     previews.append({'label':'project-review-side','document':review_document,'view':'side',
                      'reference':native_preview(review_document,'side'), 'reference_engine':'rust-native'})
+    previews.append({'label':'dimension-layout-side','document':layout_document,'view':'side',
+                     'reference':native_preview(layout_document,'side'), 'reference_engine':'rust-native'})
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'reference':native_preview(annotated,'side'), 'reference_engine':'rust-native'})
     painted = by_label['appearance-assembly']['result']['document']
