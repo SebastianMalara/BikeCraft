@@ -26,6 +26,9 @@ impl Engine {
     pub fn execute(&self, request_json: &str) -> String {
         let mut response = bikecraft_core::execute_json(request_json, &self.resources);
         response["engine"]["id"] = json!("rust-wasm");
+        if let Some(engine) = response.pointer_mut("/result/engine_metadata/engine/id") {
+            *engine = json!("rust-wasm");
+        }
         response.to_string()
     }
     pub fn preview(&self, document_json: &str, view: &str, language: Option<String>) -> String {
@@ -173,4 +176,51 @@ fn presentation_response(outcome: bikecraft_core::CoreResult<Value>) -> String {
         Err(error) => response["errors"] = json!([error]),
     }
     response.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engine_exposes_beam_operations() {
+        let engine = Engine::new(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let capabilities: Value = serde_json::from_str(&engine.capabilities()).unwrap();
+        for operation in ["beam.document.create", "beam.document.load", "beam.compile"] {
+            assert!(capabilities["operations"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(operation)));
+        }
+        let study: Value =
+            serde_json::from_str(include_str!("../../../examples/beam-plate-path-study.json"))
+                .unwrap();
+        let execute = |operation, payload| {
+            let request = json!({"contract_version":1,"operation":operation,"payload":payload});
+            serde_json::from_str::<Value>(&engine.execute(&request.to_string())).unwrap()
+        };
+        let created = execute(
+            "beam.document.create",
+            json!({"document":study["reference_assembly"],"rear_support":study["rear_support"]}),
+        );
+        assert_eq!(created["ok"], true, "{created}");
+        let mut document = created["result"].clone();
+        let loaded = execute("beam.document.load", json!({"study":document}));
+        assert_eq!(loaded["ok"], true, "{loaded}");
+        let plan = execute("beam.compile", json!({"study":document}));
+        assert_eq!(plan["ok"], true, "{plan}");
+        assert_eq!(
+            plan["result"]["engine_metadata"]["engine"]["id"],
+            "rust-wasm"
+        );
+        assert_eq!(plan["result"]["beam"], loaded["result"]["beam"]);
+
+        document["rear_support"]["axle_length_mm"] = json!(1);
+        let invalid = execute("beam.document.load", json!({"study":document}));
+        assert_eq!(invalid["ok"], false);
+        assert_eq!(
+            invalid["errors"][0]["message"],
+            "Beam axle must span both dropout plates"
+        );
+    }
 }

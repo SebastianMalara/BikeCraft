@@ -1,0 +1,2091 @@
+{
+  "study": {
+    "study_document_version": 1,
+    "kind": "beam",
+    "cad_profile": "explicit-tube-graph-rear-v1",
+    "reference_assembly": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Studio beam con piastre e asse nominali",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 153.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "topology": {
+            "omit_top_tube": true,
+            "omit_down_tube": true,
+            "extra_tubes": [
+              {
+                "id": "beam-base",
+                "start": {
+                  "tube": "bb_shell",
+                  "fraction": 0.5
+                },
+                "end": {
+                  "tube": "joint:beam-knee",
+                  "fraction": 0.0
+                },
+                "diameter_mm": 40.0,
+                "wall_mm": 1.2
+              },
+              {
+                "id": "beam-front",
+                "start": {
+                  "tube": "joint:beam-knee",
+                  "fraction": 0.0
+                },
+                "end": {
+                  "tube": "head_tube",
+                  "fraction": 0.5
+                },
+                "diameter_mm": 40.0,
+                "wall_mm": 1.2
+              },
+              {
+                "id": "chain-left",
+                "start": {
+                  "tube": "bb_shell",
+                  "fraction": 1.0
+                },
+                "end": {
+                  "tube": "joint:rear-left",
+                  "fraction": 0.0
+                },
+                "diameter_mm": 12.0,
+                "wall_mm": 1.0
+              },
+              {
+                "id": "chain-drive",
+                "start": {
+                  "tube": "bb_shell",
+                  "fraction": 0.0
+                },
+                "end": {
+                  "tube": "joint:rear-drive",
+                  "fraction": 0.0
+                },
+                "diameter_mm": 12.0,
+                "wall_mm": 1.0
+              },
+              {
+                "id": "rear-left",
+                "start": {
+                  "tube": "joint:beam-knee",
+                  "fraction": 0.0
+                },
+                "end": {
+                  "tube": "joint:rear-left",
+                  "fraction": 0.0
+                },
+                "diameter_mm": 12.0,
+                "wall_mm": 1.0
+              },
+              {
+                "id": "rear-drive",
+                "start": {
+                  "tube": "joint:beam-knee",
+                  "fraction": 0.0
+                },
+                "end": {
+                  "tube": "joint:rear-drive",
+                  "fraction": 0.0
+                },
+                "diameter_mm": 12.0,
+                "wall_mm": 1.0
+              }
+            ],
+            "joints": [
+              {
+                "id": "beam-knee",
+                "position_mm": [
+                  200.0,
+                  0.0,
+                  320.0
+                ]
+              },
+              {
+                "id": "rear-left",
+                "position_mm": [
+                  14.0,
+                  71.0,
+                  0.0
+                ],
+                "reference": "rear_axle"
+              },
+              {
+                "id": "rear-drive",
+                "position_mm": [
+                  14.0,
+                  -71.0,
+                  0.0
+                ],
+                "reference": "rear_axle"
+              }
+            ]
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_upper_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "tube_overrides": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_triangle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "topology": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": null,
+      "seating": {
+        "post_kind": "rigid",
+        "post_diameter_mm": 27.2,
+        "insertion_mm": 120.0,
+        "minimum_insertion_mm": 80.0,
+        "free_insertion_depth_mm": null,
+        "exposed_length_mm": 220.0,
+        "dropper_travel_mm": 0.0,
+        "dropper_compression_mm": 0.0,
+        "post_setback_mm": 20.0,
+        "saddle_length_mm": 270.0,
+        "saddle_width_mm": 145.0,
+        "saddle_thickness_mm": 24.0,
+        "rail_to_top_mm": 45.0,
+        "saddle_tilt_deg": 0.0,
+        "saddle_fore_aft_mm": 0.0,
+        "independent_fit_datum": {
+          "origin_mm": [
+            50.0,
+            30.0,
+            600.0
+          ],
+          "axis": [
+            -0.5,
+            0.0,
+            1.0
+          ]
+        }
+      },
+      "drivetrain": null,
+      "mass_properties": null
+    },
+    "rear_support": {
+      "dropouts": {
+        "left_reference_y_mm": 71.0,
+        "drive_reference_y_mm": -71.0,
+        "plate_length_mm": 45.0,
+        "plate_height_mm": 30.0,
+        "plate_thickness_mm": 8.0,
+        "hole_diameter_mm": 12.0
+      },
+      "axle_diameter_mm": 11.8,
+      "axle_length_mm": 162.0,
+      "connections": [
+        {
+          "member": "chain-left",
+          "endpoint": "end",
+          "side": "left"
+        },
+        {
+          "member": "rear-left",
+          "endpoint": "end",
+          "side": "left"
+        },
+        {
+          "member": "chain-drive",
+          "endpoint": "end",
+          "side": "drive"
+        },
+        {
+          "member": "rear-drive",
+          "endpoint": "end",
+          "side": "drive"
+        }
+      ]
+    }
+  },
+  "plan": {
+    "schema_version": 1,
+    "spec": {
+      "name": "Studio beam con piastre e asse nominali",
+      "reach": 395.0,
+      "stack": 590.0,
+      "head_angle": 71.0,
+      "head_length": 153.0,
+      "seat_angle": 73.0,
+      "seat_length": 490.0,
+      "chainstay": 435.0,
+      "bb_drop": 75.0,
+      "rear_old": 142.0,
+      "bb_width": 68.0,
+      "bb_od": 40.0,
+      "bb_bore": null,
+      "chainstay_layout": "tubular",
+      "head_od": 52.0,
+      "head_id": 44.0,
+      "seat_od": 28.6,
+      "seat_wall": 0.8,
+      "seat_bend_height": 130.0,
+      "seat_bend_offset": 0.0,
+      "seat_joint_inset": 40,
+      "top_joint_inset": 25.0,
+      "down_joint_inset": 35.0,
+      "fork_length": 400.0,
+      "fork_offset": 50.0,
+      "lower_headset_stack": 12.0,
+      "front_bsd": 622.0,
+      "front_tire_height": 42.0,
+      "rear_bsd": 622.0,
+      "rear_tire_height": 42.0,
+      "rear_tire_width": 42.0,
+      "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+      },
+      "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+      },
+      "topology": {
+        "omit_top_tube": true,
+        "omit_down_tube": true,
+        "extra_tubes": [
+          {
+            "id": "beam-base",
+            "start": {
+              "tube": "bb_shell",
+              "fraction": 0.5
+            },
+            "end": {
+              "tube": "joint:beam-knee",
+              "fraction": 0.0
+            },
+            "diameter_mm": 40.0,
+            "wall_mm": 1.2
+          },
+          {
+            "id": "beam-front",
+            "start": {
+              "tube": "joint:beam-knee",
+              "fraction": 0.0
+            },
+            "end": {
+              "tube": "head_tube",
+              "fraction": 0.5
+            },
+            "diameter_mm": 40.0,
+            "wall_mm": 1.2
+          },
+          {
+            "id": "chain-left",
+            "start": {
+              "tube": "bb_shell",
+              "fraction": 1.0
+            },
+            "end": {
+              "tube": "joint:rear-left",
+              "fraction": 0.0
+            },
+            "diameter_mm": 12.0,
+            "wall_mm": 1.0
+          },
+          {
+            "id": "chain-drive",
+            "start": {
+              "tube": "bb_shell",
+              "fraction": 0.0
+            },
+            "end": {
+              "tube": "joint:rear-drive",
+              "fraction": 0.0
+            },
+            "diameter_mm": 12.0,
+            "wall_mm": 1.0
+          },
+          {
+            "id": "rear-left",
+            "start": {
+              "tube": "joint:beam-knee",
+              "fraction": 0.0
+            },
+            "end": {
+              "tube": "joint:rear-left",
+              "fraction": 0.0
+            },
+            "diameter_mm": 12.0,
+            "wall_mm": 1.0
+          },
+          {
+            "id": "rear-drive",
+            "start": {
+              "tube": "joint:beam-knee",
+              "fraction": 0.0
+            },
+            "end": {
+              "tube": "joint:rear-drive",
+              "fraction": 0.0
+            },
+            "diameter_mm": 12.0,
+            "wall_mm": 1.0
+          }
+        ],
+        "joints": [
+          {
+            "id": "beam-knee",
+            "position_mm": [
+              200.0,
+              0.0,
+              320.0
+            ]
+          },
+          {
+            "id": "rear-left",
+            "position_mm": [
+              14.0,
+              71.0,
+              0.0
+            ],
+            "reference": "rear_axle"
+          },
+          {
+            "id": "rear-drive",
+            "position_mm": [
+              14.0,
+              -71.0,
+              0.0
+            ],
+            "reference": "rear_axle"
+          }
+        ]
+      },
+      "source_id": "user-project"
+    },
+    "geometry": {
+      "coordinates": "BB origin; X forward, Y left, Z up; millimetres",
+      "points": {
+        "bb": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head_bottom": [
+          444.81192763194497,
+          0.0,
+          445.33565793330456
+        ],
+        "head_top": [
+          395.0,
+          0.0,
+          590.0
+        ]
+      },
+      "tubes": {},
+      "extra_tubes": [
+        {
+          "id": "beam-base",
+          "start": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "length_mm": 377.35924528226417,
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2,
+          "volume_mm3": 55197.300564511745
+        },
+        {
+          "id": "beam-front",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            419.9059638159725,
+            0.0,
+            517.6678289666522
+          ],
+          "length_mm": 295.6876790301237,
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2,
+          "volume_mm3": 43250.99198362137
+        },
+        {
+          "id": "chain-left",
+          "start": [
+            0.0,
+            34.0,
+            0.0
+          ],
+          "end": [
+            -414.485705712571,
+            71.0,
+            75.0
+          ],
+          "length_mm": 422.83850373404744,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 14612.249706843619
+        },
+        {
+          "id": "chain-drive",
+          "start": [
+            0.0,
+            -34.0,
+            0.0
+          ],
+          "end": [
+            -414.485705712571,
+            -71.0,
+            75.0
+          ],
+          "length_mm": 422.83850373404744,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 14612.249706843619
+        },
+        {
+          "id": "rear-left",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            -414.485705712571,
+            71.0,
+            75.0
+          ],
+          "length_mm": 665.3259971811385,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 22992.015914852247
+        },
+        {
+          "id": "rear-drive",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            -414.485705712571,
+            -71.0,
+            75.0
+          ],
+          "length_mm": 665.3259971811385,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 22992.015914852247
+        }
+      ],
+      "warnings": [
+        "Only the declared head shell, BB shell, extra tubes and optional rear support are modeled; no standard seat tube, top/down tube, standard rear stays, seatpost or wheel bodies.",
+        "Declared generic dropout plates and a simple axle are study solids, not a hub, wheel or certified mounting.",
+        "No fit, collision, weld, miter or construction qualification is modeled.",
+        "Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength."
+      ],
+      "rear_triangle": {
+        "dropouts": {
+          "carrier_origin_mm": [
+            -428.485705712571,
+            0,
+            75.0
+          ],
+          "rear_axle_mm": [
+            -428.485705712571,
+            0.0,
+            75.0
+          ],
+          "old_mm": 142.0,
+          "left_reference_y_mm": 71.0,
+          "drive_reference_y_mm": -71.0,
+          "reference_spacing_mm": 142.0,
+          "slider_position_mm": 0,
+          "slider_min_mm": 0,
+          "slider_max_mm": 0,
+          "mode": "fixed",
+          "plate_length_mm": 45.0,
+          "plate_height_mm": 30.0,
+          "plate_thickness_mm": 8.0,
+          "axle_diameter_mm": 12.0,
+          "hub_seat_diameter_mm": null,
+          "hub_seat_status": "unknown",
+          "hub_seat_recess_depth_mm": {
+            "left": null,
+            "drive": null
+          },
+          "hub_seat_plane_gap_mm": {
+            "left": 0,
+            "drive": 0
+          },
+          "interface_check": {
+            "axle_hole_diameter_mm": 12.0,
+            "wheel_axle_diameter_mm": null,
+            "axle_status": "unknown",
+            "hub_seat_fit": "unknown",
+            "note": "Diameter comparison only; axle standard, threads and hub endcap fit are not certified."
+          }
+        },
+        "stays": {}
+      }
+    },
+    "engine_metadata": {
+      "contract_version": 1,
+      "engine": {
+        "id": "rust-native",
+        "version": "1.6.0"
+      },
+      "generator_versions": {
+        "geometry": "rust-0.4.0",
+        "tubes": "rust-0.1.0",
+        "wheels": "rust-0.1.0",
+        "front_end": "rust-0.2.0",
+        "seating": "rust-0.3.0",
+        "drivetrain": "rust-0.1.0",
+        "brakes": "rust-0.2.0",
+        "accessories": "rust-0.1.0",
+        "fenders": "rust-0.1.0",
+        "pump": "rust-0.1.0",
+        "rack": "rust-0.1.0",
+        "cables": "rust-0.1.0",
+        "cargo": "rust-0.2.0",
+        "mass_properties": "rust-0.1.0",
+        "component_library": "rust-0.1.0"
+      },
+      "host_adapter": {}
+    },
+    "commands": [
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              444.81192763194497,
+              0.0,
+              445.33565793330456
+            ],
+            "x_dir": [
+              -0.3255681544571567,
+              0.0,
+              0.9455185755993167
+            ],
+            "y_dir": [
+              -0.945518575599317,
+              0.0,
+              -0.32556815445715676
+            ]
+          },
+          "name": "Head_tube_PROXY_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              26.0
+            ],
+            [
+              153.0,
+              26.0
+            ],
+            [
+              153.0,
+              22.0
+            ],
+            [
+              0,
+              22.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "Head_tube_PROXY_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "Head_tube_PROXY",
+          "name": "Head_tube_PROXY_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              -34.0,
+              0
+            ],
+            "x_dir": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "y_dir": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "name": "BB_shell_PROXY_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              20.0
+            ],
+            [
+              68.0,
+              20.0
+            ],
+            [
+              68.0,
+              18.0
+            ],
+            [
+              0,
+              18.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "BB_shell_PROXY_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "BB_shell_PROXY",
+          "name": "BB_shell_PROXY_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "x_dir": [
+              0.52999894000318,
+              0.0,
+              0.847998304005088
+            ],
+            "y_dir": [
+              -0.847998304005088,
+              0.0,
+              0.52999894000318
+            ]
+          },
+          "name": "extra_tube_beam_base_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              20.0
+            ],
+            [
+              377.35924528226417,
+              20.0
+            ],
+            [
+              377.35924528226417,
+              18.8
+            ],
+            [
+              0,
+              18.8
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_beam_base_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_beam_base",
+          "name": "extra_tube_beam_base_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              200.0,
+              0.0,
+              320.0
+            ],
+            "x_dir": [
+              0.7437102707061702,
+              0.0,
+              0.6685020817066728
+            ],
+            "y_dir": [
+              -0.6685020817066728,
+              0.0,
+              0.7437102707061702
+            ]
+          },
+          "name": "extra_tube_beam_front_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              20.0
+            ],
+            [
+              295.6876790301237,
+              20.0
+            ],
+            [
+              295.6876790301237,
+              18.8
+            ],
+            [
+              0,
+              18.8
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_beam_front_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_beam_front",
+          "name": "extra_tube_beam_front_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              0.0,
+              34.0,
+              0.0
+            ],
+            "x_dir": [
+              -0.980245890694169,
+              0.08750385708315692,
+              0.17737268327666944
+            ],
+            "y_dir": [
+              -0.1780556726546385,
+              0.0,
+              -0.9840204151517916
+            ]
+          },
+          "name": "extra_tube_chain_left_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              6.0
+            ],
+            [
+              422.83850373404744,
+              6.0
+            ],
+            [
+              422.83850373404744,
+              5.0
+            ],
+            [
+              0,
+              5.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_chain_left_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_chain_left",
+          "name": "extra_tube_chain_left_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              0.0,
+              -34.0,
+              0.0
+            ],
+            "x_dir": [
+              -0.980245890694169,
+              -0.08750385708315692,
+              0.17737268327666944
+            ],
+            "y_dir": [
+              -0.1780556726546385,
+              0.0,
+              -0.9840204151517916
+            ]
+          },
+          "name": "extra_tube_chain_drive_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              6.0
+            ],
+            [
+              422.83850373404744,
+              6.0
+            ],
+            [
+              422.83850373404744,
+              5.0
+            ],
+            [
+              0,
+              5.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_chain_drive_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_chain_drive",
+          "name": "extra_tube_chain_drive_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              200.0,
+              0.0,
+              320.0
+            ],
+            "x_dir": [
+              -0.9235858937062909,
+              0.10671460351889703,
+              -0.3682405332694334
+            ],
+            "y_dir": [
+              0.3703553762058226,
+              0.0,
+              -0.928890141682774
+            ]
+          },
+          "name": "extra_tube_rear_left_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              6.0
+            ],
+            [
+              665.3259971811385,
+              6.0
+            ],
+            [
+              665.3259971811385,
+              5.0
+            ],
+            [
+              0,
+              5.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_rear_left_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_rear_left",
+          "name": "extra_tube_rear_left_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              200.0,
+              0.0,
+              320.0
+            ],
+            "x_dir": [
+              -0.9235858937062909,
+              -0.10671460351889703,
+              -0.3682405332694334
+            ],
+            "y_dir": [
+              0.3703553762058226,
+              0.0,
+              -0.928890141682774
+            ]
+          },
+          "name": "extra_tube_rear_drive_wall_profile"
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              0,
+              6.0
+            ],
+            [
+              665.3259971811385,
+              6.0
+            ],
+            [
+              665.3259971811385,
+              5.0
+            ],
+            [
+              0,
+              5.0
+            ]
+          ],
+          "closed": true,
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "l1",
+            "l2",
+            "l3",
+            "l4"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.revolve",
+        "params": {
+          "sketch": "extra_tube_rear_drive_wall_profile",
+          "axis": "x",
+          "angle": "360 deg",
+          "operation": "new",
+          "body_name": "extra_tube_rear_drive",
+          "name": "extra_tube_rear_drive_revolve"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              -428.485705712571,
+              71.0,
+              75.0
+            ],
+            "x_dir": [
+              1,
+              0,
+              0
+            ],
+            "y_dir": [
+              0,
+              0,
+              -1
+            ]
+          },
+          "name": "rear_dropout_left_profile"
+        }
+      },
+      {
+        "command": "sketch.circle.center",
+        "params": {
+          "center": [
+            0,
+            0
+          ],
+          "radius": 6.0
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              -22.5,
+              -15.0
+            ],
+            [
+              22.5,
+              -15.0
+            ],
+            [
+              22.5,
+              15.0
+            ],
+            [
+              -22.5,
+              15.0
+            ]
+          ],
+          "closed": true,
+          "ids": [
+            "outer_0",
+            "outer_1",
+            "outer_2",
+            "outer_3"
+          ],
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "c1",
+            "outer_0",
+            "outer_1",
+            "outer_2",
+            "outer_3"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.extrude",
+        "params": {
+          "sketch": "rear_dropout_left_profile",
+          "profiles": [
+            {
+              "point": [
+                14.25,
+                0
+              ]
+            }
+          ],
+          "distance": 8.0,
+          "direction": "positive",
+          "operation": "new",
+          "body_name": "rear_dropout_left",
+          "name": "rear_dropout_left_extrude"
+        }
+      },
+      {
+        "command": "sketch.create",
+        "params": {
+          "plane": {
+            "origin": [
+              -428.485705712571,
+              -71.0,
+              75.0
+            ],
+            "x_dir": [
+              1,
+              0,
+              0
+            ],
+            "y_dir": [
+              0,
+              0,
+              1
+            ]
+          },
+          "name": "rear_dropout_drive_profile"
+        }
+      },
+      {
+        "command": "sketch.circle.center",
+        "params": {
+          "center": [
+            0,
+            0
+          ],
+          "radius": 6.0
+        }
+      },
+      {
+        "command": "sketch.line",
+        "params": {
+          "points": [
+            [
+              -22.5,
+              -15.0
+            ],
+            [
+              22.5,
+              -15.0
+            ],
+            [
+              22.5,
+              15.0
+            ],
+            [
+              -22.5,
+              15.0
+            ]
+          ],
+          "closed": true,
+          "ids": [
+            "outer_0",
+            "outer_1",
+            "outer_2",
+            "outer_3"
+          ],
+          "infer": false
+        }
+      },
+      {
+        "command": "sketch.constraint.fix",
+        "params": {
+          "entities": [
+            "c1",
+            "outer_0",
+            "outer_1",
+            "outer_2",
+            "outer_3"
+          ],
+          "fixed": true
+        }
+      },
+      {
+        "command": "sketch.finish",
+        "params": {}
+      },
+      {
+        "command": "solid.extrude",
+        "params": {
+          "sketch": "rear_dropout_drive_profile",
+          "profiles": [
+            {
+              "point": [
+                14.25,
+                0
+              ]
+            }
+          ],
+          "distance": 8.0,
+          "direction": "positive",
+          "operation": "new",
+          "body_name": "rear_dropout_drive",
+          "name": "rear_dropout_drive_extrude"
+        }
+      },
+      {
+        "command": "solid.cylinder",
+        "params": {
+          "base": [
+            -428.485705712571,
+            -81.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "diameter": 11.8,
+          "height": 162.0,
+          "operation": "new",
+          "body_name": "beam_rear_axle",
+          "name": "beam_rear_axle"
+        }
+      },
+      {
+        "command": "browser.visibility",
+        "params": {
+          "folder": "sketches",
+          "visible": false
+        }
+      },
+      {
+        "command": "material.assign",
+        "params": {
+          "bodies": [
+            "Head_tube_PROXY",
+            "BB_shell_PROXY",
+            "extra_tube_beam_base",
+            "extra_tube_beam_front",
+            "extra_tube_chain_left",
+            "extra_tube_chain_drive",
+            "extra_tube_rear_left",
+            "extra_tube_rear_drive",
+            "rear_dropout_left",
+            "rear_dropout_drive",
+            "beam_rear_axle"
+          ],
+          "material": "Steel"
+        }
+      },
+      {
+        "command": "appearance.assign",
+        "params": {
+          "bodies": [
+            "Head_tube_PROXY",
+            "BB_shell_PROXY",
+            "extra_tube_beam_base",
+            "extra_tube_beam_front",
+            "extra_tube_chain_left",
+            "extra_tube_chain_drive",
+            "extra_tube_rear_left",
+            "extra_tube_rear_drive",
+            "rear_dropout_left",
+            "rear_dropout_drive",
+            "beam_rear_axle"
+          ],
+          "color": "#b9c98e"
+        }
+      }
+    ],
+    "limitations": [
+      "Only the declared head shell, BB shell, extra tubes and optional rear support are modeled; no standard seat tube, top/down tube, standard rear stays, seatpost or wheel bodies.",
+      "Declared generic dropout plates and a simple axle are study solids, not a hub, wheel or certified mounting.",
+      "No fit, collision, weld, miter or construction qualification is modeled.",
+      "Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength."
+    ],
+    "beam": {
+      "coordinates": "BB origin; X forward, Y left, Z up; millimetres",
+      "head_bottom_mm": [
+        444.81192763194497,
+        0.0,
+        445.33565793330456
+      ],
+      "head_top_mm": [
+        395.0,
+        0.0,
+        590.0
+      ],
+      "bb_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rear_axle_datum_mm": [
+        -428.485705712571,
+        0.0,
+        75.0
+      ],
+      "seat_fit": {
+        "seat_axis_origin": [
+          50.0,
+          30.0,
+          600.0
+        ],
+        "seat_axis": [
+          -0.4472135954999579,
+          0.0,
+          0.8944271909999159
+        ],
+        "post_top": [
+          -48.38699100999074,
+          30.0,
+          796.7739820199815
+        ],
+        "clamp": [
+          -68.38699100999074,
+          30.0,
+          796.7739820199815
+        ],
+        "saddle_reference": [
+          -68.38699100999074,
+          30.0,
+          841.7739820199815
+        ],
+        "saddle_top": [
+          -68.38699100999074,
+          30.0,
+          841.7739820199815
+        ],
+        "extended_clamp": [
+          -68.38699100999074,
+          30.0,
+          796.7739820199815
+        ],
+        "extended_saddle_reference": [
+          -68.38699100999074,
+          30.0,
+          841.7739820199815
+        ]
+      },
+      "members": [
+        {
+          "id": "beam-base",
+          "start": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "length_mm": 377.35924528226417,
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2,
+          "volume_mm3": 55197.300564511745
+        },
+        {
+          "id": "beam-front",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            419.9059638159725,
+            0.0,
+            517.6678289666522
+          ],
+          "length_mm": 295.6876790301237,
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2,
+          "volume_mm3": 43250.99198362137
+        },
+        {
+          "id": "chain-left",
+          "start": [
+            0.0,
+            34.0,
+            0.0
+          ],
+          "end": [
+            -414.485705712571,
+            71.0,
+            75.0
+          ],
+          "length_mm": 422.83850373404744,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 14612.249706843619
+        },
+        {
+          "id": "chain-drive",
+          "start": [
+            0.0,
+            -34.0,
+            0.0
+          ],
+          "end": [
+            -414.485705712571,
+            -71.0,
+            75.0
+          ],
+          "length_mm": 422.83850373404744,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 14612.249706843619
+        },
+        {
+          "id": "rear-left",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            -414.485705712571,
+            71.0,
+            75.0
+          ],
+          "length_mm": 665.3259971811385,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 22992.015914852247
+        },
+        {
+          "id": "rear-drive",
+          "start": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end": [
+            -414.485705712571,
+            -71.0,
+            75.0
+          ],
+          "length_mm": 665.3259971811385,
+          "diameter_mm": 12.0,
+          "wall_mm": 1.0,
+          "volume_mm3": 22992.015914852247
+        }
+      ],
+      "modeled_bodies": [
+        "Head_tube_PROXY",
+        "BB_shell_PROXY",
+        "extra_tube_beam_base",
+        "extra_tube_beam_front",
+        "extra_tube_chain_left",
+        "extra_tube_chain_drive",
+        "extra_tube_rear_left",
+        "extra_tube_rear_drive",
+        "rear_dropout_left",
+        "rear_dropout_drive",
+        "beam_rear_axle"
+      ],
+      "limitations": [
+        "Only the declared head shell, BB shell, extra tubes and optional rear support are modeled; no standard seat tube, top/down tube, standard rear stays, seatpost or wheel bodies.",
+        "Declared generic dropout plates and a simple axle are study solids, not a hub, wheel or certified mounting.",
+        "No fit, collision, weld, miter or construction qualification is modeled.",
+        "Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength."
+      ],
+      "connectivity": {
+        "head_to_bb_path": [
+          "head_tube",
+          "tube:beam-front",
+          "joint:beam-knee",
+          "tube:beam-base",
+          "bb_shell"
+        ],
+        "connections": [
+          {
+            "a": "bb_shell",
+            "b": "tube:beam-base",
+            "basis": "declared_member_host"
+          },
+          {
+            "a": "bb_shell",
+            "b": "tube:chain-drive",
+            "basis": "declared_member_host"
+          },
+          {
+            "a": "bb_shell",
+            "b": "tube:chain-left",
+            "basis": "declared_member_host"
+          },
+          {
+            "a": "dropout:drive",
+            "b": "tube:chain-drive",
+            "basis": "validated_declared_end_on_plate"
+          },
+          {
+            "a": "dropout:drive",
+            "b": "tube:rear-drive",
+            "basis": "validated_declared_end_on_plate"
+          },
+          {
+            "a": "dropout:left",
+            "b": "tube:chain-left",
+            "basis": "validated_declared_end_on_plate"
+          },
+          {
+            "a": "dropout:left",
+            "b": "tube:rear-left",
+            "basis": "validated_declared_end_on_plate"
+          },
+          {
+            "a": "head_tube",
+            "b": "tube:beam-front",
+            "basis": "declared_member_host"
+          },
+          {
+            "a": "joint:beam-knee",
+            "b": "tube:beam-base",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:beam-knee",
+            "b": "tube:beam-front",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:beam-knee",
+            "b": "tube:rear-drive",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:beam-knee",
+            "b": "tube:rear-left",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:rear-drive",
+            "b": "tube:chain-drive",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:rear-drive",
+            "b": "tube:rear-drive",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:rear-left",
+            "b": "tube:chain-left",
+            "basis": "shared_nominal_joint"
+          },
+          {
+            "a": "joint:rear-left",
+            "b": "tube:rear-left",
+            "basis": "shared_nominal_joint"
+          }
+        ],
+        "scope": "Declared nominal links only; no physical joint, contact or strength is certified. The axle does not connect the plates."
+      },
+      "rear_support": {
+        "dropouts": {
+          "carrier_origin_mm": [
+            -428.485705712571,
+            0,
+            75.0
+          ],
+          "rear_axle_mm": [
+            -428.485705712571,
+            0.0,
+            75.0
+          ],
+          "old_mm": 142.0,
+          "left_reference_y_mm": 71.0,
+          "drive_reference_y_mm": -71.0,
+          "reference_spacing_mm": 142.0,
+          "slider_position_mm": 0,
+          "slider_min_mm": 0,
+          "slider_max_mm": 0,
+          "mode": "fixed",
+          "plate_length_mm": 45.0,
+          "plate_height_mm": 30.0,
+          "plate_thickness_mm": 8.0,
+          "axle_diameter_mm": 12.0,
+          "hub_seat_diameter_mm": null,
+          "hub_seat_status": "unknown",
+          "hub_seat_recess_depth_mm": {
+            "left": null,
+            "drive": null
+          },
+          "hub_seat_plane_gap_mm": {
+            "left": 0,
+            "drive": 0
+          },
+          "interface_check": {
+            "axle_hole_diameter_mm": 12.0,
+            "wheel_axle_diameter_mm": null,
+            "axle_status": "unknown",
+            "hub_seat_fit": "unknown",
+            "note": "Diameter comparison only; axle standard, threads and hub endcap fit are not certified."
+          }
+        },
+        "axle": {
+          "start_mm": [
+            -428.485705712571,
+            -81.0,
+            75.0
+          ],
+          "end_mm": [
+            -428.485705712571,
+            81.0,
+            75.0
+          ],
+          "diameter_mm": 11.8,
+          "length_mm": 162.0,
+          "diametral_clearance_mm": 0.1999999999999993
+        },
+        "connections": [
+          {
+            "member": "chain-left",
+            "endpoint": "end",
+            "side": "left",
+            "point_mm": [
+              -414.485705712571,
+              71.0,
+              75.0
+            ],
+            "tube_radius_mm": 6.0
+          },
+          {
+            "member": "rear-left",
+            "endpoint": "end",
+            "side": "left",
+            "point_mm": [
+              -414.485705712571,
+              71.0,
+              75.0
+            ],
+            "tube_radius_mm": 6.0
+          },
+          {
+            "member": "chain-drive",
+            "endpoint": "end",
+            "side": "drive",
+            "point_mm": [
+              -414.485705712571,
+              -71.0,
+              75.0
+            ],
+            "tube_radius_mm": 6.0
+          },
+          {
+            "member": "rear-drive",
+            "endpoint": "end",
+            "side": "drive",
+            "point_mm": [
+              -414.485705712571,
+              -71.0,
+              75.0
+            ],
+            "tube_radius_mm": 6.0
+          }
+        ]
+      }
+    }
+  }
+}

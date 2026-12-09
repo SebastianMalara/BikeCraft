@@ -6,6 +6,7 @@ pub mod anthropometry;
 pub mod appearance;
 pub mod assembly;
 mod bakfiets;
+mod beam;
 mod bikegeocalc;
 mod boss_access;
 mod brakes;
@@ -50,6 +51,7 @@ pub mod rear_triangle;
 mod rider;
 pub mod seat_sleeve;
 mod seating;
+mod solidcraft_plan;
 pub mod special_frames;
 pub mod stay_deformation;
 pub mod stay_section;
@@ -224,6 +226,9 @@ pub const OPERATIONS: &[&str] = &[
     "project.longtail.apply",
     "project.tandem",
     "project.power_unit",
+    "beam.document.create",
+    "beam.document.load",
+    "beam.compile",
     "drivetrain.lab.analyze",
     "drivetrain.lab.export",
     "project.drivetrain_lab.save",
@@ -362,6 +367,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.longtail" | "project.tandem" | "project.power_unit" => {
             &["document", "configuration"]
         }
+        "beam.document.create" => &["document", "rear_support"],
+        "beam.document.load" | "beam.compile" => &["study"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -442,6 +449,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             ))
         }
     };
+    if operation == "beam.document.load"
+        && (p.get("study").is_none() || p.as_object().expect("validated payload").len() != 1)
+    {
+        return Err(CoreError::validation("Documento beam non valido."));
+    }
     check_payload(p, fields)?;
     if operation == "project.geometry" && p["document"]["special_frame"].is_object() {
         let no_edits = p
@@ -486,6 +498,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 | "document.compare"
                 | "project.tandem"
                 | "project.bakfiets"
+                | "beam.document.create"
                 | "project.evidence"
                 | "drivetrain.lab.analyze"
                 | "drivetrain.lab.export"
@@ -510,6 +523,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
+        "beam.document.create" => {
+            beam::create(member(p, "document")?, &p["rear_support"], resources)
+        }
+        "beam.document.load" => beam::load(member(p, "study")?, resources),
+        "beam.compile" => beam::compile(member(p, "study")?, resources),
         "drivetrain.lab.analyze" => drivetrain_lab::analyze(p),
         "drivetrain.lab.export" => drivetrain_lab::export(p),
         "project.drivetrain_lab.save" => drivetrain_lab::save(p),
@@ -1406,10 +1424,17 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
     }
 }
 
-fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
-    let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
+fn engine_metadata() -> Value {
+    json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
         "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.2.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
-        "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
+        "host_adapter":{}})
+}
+
+fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
+    let mut result = engine_metadata();
+    result["request_id"] = request_id;
+    result["ok"] = json!(outcome.is_ok());
+    result["errors"] = json!([]);
     match outcome {
         Ok(value) => {
             result["result"] = value;

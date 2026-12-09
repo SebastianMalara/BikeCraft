@@ -17,6 +17,7 @@
 //!   core's `import.bikegeocalc`.
 
 pub mod bcad;
+pub mod beam;
 pub mod bikegeocalc;
 pub mod changes;
 pub mod history;
