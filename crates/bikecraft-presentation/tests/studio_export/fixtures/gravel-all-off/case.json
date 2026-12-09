@@ -1,0 +1,630 @@
+{
+ "example": "tests/fixtures/core_contract/v1/gravel.json",
+ "settings": "all-off",
+ "language": "en",
+ "grid": false,
+ "readings": false,
+ "centerlines": false,
+ "hideParts": true,
+ "hidden_parts": [
+  "top-tube",
+  "down-tube",
+  "seat-tube",
+  "head-tube",
+  "bb-shell",
+  "seat-stays",
+  "chain-stays",
+  "seat-left",
+  "seat-drive",
+  "chain-left",
+  "chain-drive",
+  "front-wheel",
+  "rear-wheel",
+  "fork",
+  "grid",
+  "dimensions",
+  "handles"
+ ],
+ "standard_export": false,
+ "screen": {
+  "language": "en",
+  "large_text": false,
+  "narrow": false,
+  "width": 1650,
+  "height": 706.609375,
+  "matrix": [
+   0.7168183044419426,
+   754.6969860148198,
+   468.74395719510585
+  ],
+  "view_box": "-846.280 -653.923 1888.713 985.758",
+  "widths": {
+   "WB 1052.7": 63.146484375,
+   "Stack 588.9": 71.771484375,
+   "Reach 396.6": 74.400390625,
+   "BBD 76.2": 54.310546875,
+   "FC 624.4": 54.10154724121094,
+   "CS 435": 43.640625,
+   "ETT 574.9": 59.73826599121094,
+   "TT 551.7": 50.609375,
+   "ST 490": 43.037109375,
+   "HT 150": 41.96484375,
+   "LHS 12": 40.91015625,
+   "A-C 400": 50.087890625,
+   "Rake 50": 47.763671875,
+   "Trail 67.6": 54.02537536621094,
+   "SA 73.2°": 51.20703125,
+   "HA 71.2°": 50.853515625
+  },
+  "texts": [],
+  "blockers": [],
+  "grid": "hide"
+ },
+ "dxf_sha256": "9f6879d5759f5a4f74773bfa391e21739ed86ff13fd0e004de2c08faf78ef832",
+ "dxf_bytes": 229039,
+ "dxf_view": "side",
+ "dxf_language": "en",
+ "dxf_document": {
+  "schema_version": 1,
+  "units": {
+   "length": "mm",
+   "angle": "deg"
+  },
+  "conventions": {
+   "coordinates": "bb_origin_x_forward_y_left_z_up",
+   "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+   "name": "Gravel",
+   "reach": 395,
+   "stack": 590,
+   "head_angle": 71,
+   "head_length": 150,
+   "seat_angle": 73,
+   "seat_length": 490,
+   "chainstay": 435,
+   "bb_drop": 75,
+   "rear_old": 142,
+   "bb_width": 68,
+   "bb_od": 40,
+   "bb_bore": null,
+   "chainstay_layout": "tubular",
+   "head_od": 52,
+   "head_id": 44,
+   "seat_od": 28.6,
+   "seat_wall": 0.8,
+   "seat_bend_height": 130,
+   "seat_bend_offset": 0,
+   "seat_joint_inset": 40,
+   "top_joint_inset": 25,
+   "down_joint_inset": 35,
+   "fork_length": 400,
+   "fork_offset": 50,
+   "lower_headset_stack": 12,
+   "front_bsd": 622,
+   "front_tire_height": 42,
+   "rear_bsd": 622,
+   "rear_tire_height": 42,
+   "rear_tire_width": 42,
+   "top_tube": {
+    "code": "ZONL12670",
+    "trim_start": 15,
+    "reverse": false
+   },
+   "down_tube": {
+    "code": "ZONA12750",
+    "trim_start": 10,
+    "reverse": false
+   },
+   "source_id": "user-project"
+  },
+  "constraints": {
+   "mode": "reach_stack",
+   "locked_fields": [],
+   "frame_locked": false,
+   "rear_mode": "chainstay",
+   "bb_mode": "bb_drop"
+  },
+  "evidence": {
+   "name": {
+    "basis": "assumed",
+    "reference": null,
+    "note": ""
+   },
+   "reach": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_angle": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_angle": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "chainstay": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_drop": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_old": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_bore": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "chainstay_layout": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_id": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_wall": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_bend_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_bend_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "top_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "down_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "fork_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "fork_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "lower_headset_stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "front_bsd": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "front_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_bsd": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_tire_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "top_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "down_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "source_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Created as a new project."
+   },
+   "seat_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Demonstration default; not a measured dimension."
+   }
+  },
+  "origin_format": "native_v1"
+ },
+ "sheet_document": {
+  "schema_version": 1,
+  "units": {
+   "length": "mm",
+   "angle": "deg"
+  },
+  "conventions": {
+   "coordinates": "bb_origin_x_forward_y_left_z_up",
+   "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+   "name": "Gravel",
+   "reach": 395,
+   "stack": 590,
+   "head_angle": 71,
+   "head_length": 150,
+   "seat_angle": 73,
+   "seat_length": 490,
+   "chainstay": 435,
+   "bb_drop": 75,
+   "rear_old": 142,
+   "bb_width": 68,
+   "bb_od": 40,
+   "bb_bore": null,
+   "chainstay_layout": "tubular",
+   "head_od": 52,
+   "head_id": 44,
+   "seat_od": 28.6,
+   "seat_wall": 0.8,
+   "seat_bend_height": 130,
+   "seat_bend_offset": 0,
+   "seat_joint_inset": 40,
+   "top_joint_inset": 25,
+   "down_joint_inset": 35,
+   "fork_length": 400,
+   "fork_offset": 50,
+   "lower_headset_stack": 12,
+   "front_bsd": 622,
+   "front_tire_height": 42,
+   "rear_bsd": 622,
+   "rear_tire_height": 42,
+   "rear_tire_width": 42,
+   "top_tube": {
+    "code": "ZONL12670",
+    "trim_start": 15,
+    "reverse": false
+   },
+   "down_tube": {
+    "code": "ZONA12750",
+    "trim_start": 10,
+    "reverse": false
+   },
+   "source_id": "user-project"
+  },
+  "constraints": {
+   "mode": "reach_stack",
+   "locked_fields": [],
+   "frame_locked": false,
+   "rear_mode": "chainstay",
+   "bb_mode": "bb_drop"
+  },
+  "evidence": {
+   "name": {
+    "basis": "assumed",
+    "reference": null,
+    "note": ""
+   },
+   "reach": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_angle": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_angle": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "chainstay": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_drop": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_old": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "bb_bore": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "chainstay_layout": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "head_id": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_od": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_wall": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_bend_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "seat_bend_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "top_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "down_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "fork_length": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "fork_offset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "lower_headset_stack": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "front_bsd": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "front_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_bsd": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_tire_height": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "rear_tire_width": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "top_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "down_tube": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Illustrative starting value; not a measured dimension."
+   },
+   "source_id": {
+    "basis": "declared",
+    "reference": null,
+    "note": "Created as a new project."
+   },
+   "seat_joint_inset": {
+    "basis": "assumed",
+    "reference": null,
+    "note": "Demonstration default; not a measured dimension."
+   }
+  },
+  "origin_format": "native_v1"
+ },
+ "sheet_centerlines": false,
+ "shades": [
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.64 min(c, 0.065) h)",
+   "rgb": [
+    113,
+    151,
+    128
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.58 min(c, 0.065) h)",
+   "rgb": [
+    95,
+    132,
+    110
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.43 min(c, 0.065) h)",
+   "rgb": [
+    53,
+    89,
+    68
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.36 min(c, 0.065) h)",
+   "rgb": [
+    34,
+    70,
+    50
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.53 min(c, 0.065) h)",
+   "rgb": [
+    81,
+    118,
+    96
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.39 min(c, 0.065) h)",
+   "rgb": [
+    42,
+    78,
+    58
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.46 min(c, 0.065) h)",
+   "rgb": [
+    61,
+    97,
+    76
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.49 min(c, 0.065) h)",
+   "rgb": [
+    70,
+    106,
+    85
+   ]
+  },
+  {
+   "mode": "stroke",
+   "css": "oklch(from #40644f 0.55 min(c, 0.065) h)",
+   "rgb": [
+    87,
+    123,
+    102
+   ]
+  },
+  {
+   "mode": "fill",
+   "css": "oklch(from #40644f 0.32 min(c, 0.065) h)",
+   "rgb": [
+    24,
+    59,
+    40
+   ]
+  }
+ ]
+}
