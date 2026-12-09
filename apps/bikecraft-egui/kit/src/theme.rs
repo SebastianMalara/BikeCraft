@@ -1,0 +1,383 @@
+//! Design tokens (light and dark), fonts and the egui style built from them.
+//!
+//! Adapted from SolidCraft (https://github.com/tangency-labs/solidcraft, commit
+//! 2d0d3d4b5f709086ff4c8095a037c50bc3634f92): token values from
+//! `crates/theme/src/palettes.rs` (`Tokens::light()` / `Tokens::dark()`), the
+//! `visuals()` / `apply()` mapping from `crates/theme/src/lib.rs`, and the IBM Plex
+//! Sans face from `crates/look/fonts/ibm-plex-sans`. Copyright (c) 2026 SolidCraft
+//! contributors, MIT OR Apache-2.0. Changed: reduced to the tokens BikeCraft uses,
+//! BikeCraft-specific tokens added (drawing sheet, workspace accents), accent presets.
+
+use egui::{
+    epaint::Shadow, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Vec2,
+};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+pub fn medium() -> FontFamily {
+    FontFamily::Name("medium".into())
+}
+pub fn semibold() -> FontFamily {
+    FontFamily::Name("semibold".into())
+}
+pub fn font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Proportional)
+}
+pub fn font_medium(size: f32) -> FontId {
+    FontId::new(size, medium())
+}
+pub fn font_semibold(size: f32) -> FontId {
+    FontId::new(size, semibold())
+}
+
+/// The accent colour the user picks in Settings (Q89: light and dark plus an accent).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Accent {
+    #[default]
+    Blue,
+    Teal,
+    Green,
+    Orange,
+    Violet,
+}
+
+impl Accent {
+    pub const ALL: [Accent; 5] = [Accent::Blue, Accent::Teal, Accent::Green, Accent::Orange, Accent::Violet];
+
+    /// (accent, soft) for light and dark. Blue is SolidCraft's own accent; the others
+    /// follow SolidCraft's workspace accents (sheet, sketch, surface, form).
+    fn colors(self, dark: bool) -> (Color32, Color32) {
+        match (self, dark) {
+            (Accent::Blue, false) => (rgb(38, 120, 218), rgb(214, 230, 250)),
+            (Accent::Blue, true) => (rgb(58, 136, 238), rgb(42, 70, 110)),
+            (Accent::Teal, false) => (rgb(30, 111, 150), rgb(225, 240, 247)),
+            (Accent::Teal, true) => (rgb(79, 179, 217), rgb(31, 58, 71)),
+            (Accent::Green, false) => (rgb(5, 127, 69), rgb(222, 242, 230)),
+            (Accent::Green, true) => (rgb(46, 170, 98), rgb(30, 64, 46)),
+            (Accent::Orange, false) => (rgb(164, 80, 0), rgb(251, 235, 216)),
+            (Accent::Orange, true) => (rgb(224, 138, 52), rgb(74, 52, 30)),
+            (Accent::Violet, false) => (rgb(115, 73, 205), rgb(238, 232, 250)),
+            (Accent::Violet, true) => (rgb(150, 124, 230), rgb(56, 46, 88)),
+        }
+    }
+}
+
+/// A workspace's colour stripe and its soft fill (SolidCraft's `TabAccent`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TabAccent {
+    pub color: Color32,
+    pub soft: Color32,
+    pub ink: Color32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tokens {
+    pub dark: bool,
+    // Chrome
+    pub app_bar: Color32,
+    pub app_bar_line: Color32,
+    pub app_bar_text: Color32,
+    pub app_bar_dim: Color32,
+    pub toolbar: Color32,
+    pub panel: Color32,
+    pub panel_header: Color32,
+    pub border: Color32,
+    pub control_border: Color32,
+    pub field: Color32,
+    pub text: Color32,
+    pub text_dim: Color32,
+    pub icon: Color32,
+    pub accent: Color32,
+    pub accent_soft: Color32,
+    pub on_accent: Color32,
+    pub hover: Color32,
+    pub press: Color32,
+    pub timeline: Color32,
+    pub viewport_top: Color32,
+    pub viewport_bottom: Color32,
+    pub error: Color32,
+    pub warning: Color32,
+    pub success: Color32,
+    // Start page (SolidCraft `file_*`)
+    pub file_background: Color32,
+    pub file_surface: Color32,
+    pub file_border: Color32,
+    pub file_rail: Color32,
+    pub file_rail_hover: Color32,
+    pub file_rail_ink: Color32,
+    pub file_primary: Color32,
+    pub file_primary_ink: Color32,
+    pub file_primary_border: Color32,
+    pub file_dim: Color32,
+    // Workspaces: Progetto, Disegno, 3D
+    pub ws_project: TabAccent,
+    pub ws_drawing: TabAccent,
+    pub ws_model: TabAccent,
+    // BikeCraft drawing sheet (the same paper in both themes, as Studio)
+    pub sheet: Color32,
+    pub sheet_grid: Color32,
+}
+
+const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
+    Color32::from_rgb(r, g, b)
+}
+
+/// Sizes, in logical points at 100 % UI scale (SolidCraft's spacing and type scale).
+pub mod size {
+    pub const RADIUS_SM: u8 = 4;
+    pub const RADIUS_MD: u8 = 6;
+    pub const RADIUS_LG: u8 = 8;
+    pub const RADIUS_XL: u8 = 10;
+    pub const CONTROL_HEIGHT: f32 = 28.0;
+    pub const ROW_HEIGHT: f32 = 28.0;
+    pub const FONT_SMALL: f32 = 11.0;
+    pub const FONT_CAPTION: f32 = 11.5;
+    pub const FONT_BODY: f32 = 12.0;
+    pub const FONT_LABEL: f32 = 12.5;
+    pub const FONT_BUTTON: f32 = 13.0;
+    pub const FONT_HEADING: f32 = 14.0;
+    pub const FONT_SUBTITLE: f32 = 15.0;
+    pub const FONT_PAGE_HEADING: f32 = 20.0;
+    pub const FONT_START_TITLE: f32 = 28.0;
+    pub const SPACE_4: f32 = 4.0;
+    pub const SPACE_6: f32 = 6.0;
+    pub const SPACE_8: f32 = 8.0;
+    pub const SPACE_12: f32 = 12.0;
+    pub const SPACE_16: f32 = 16.0;
+    pub const SPACE_24: f32 = 24.0;
+    /// App bar (brand, file commands, document) and the two ribbon rows.
+    pub const APP_BAR_HEIGHT: f32 = 36.0;
+    pub const TAB_ROW_HEIGHT: f32 = 30.0;
+    pub const GROUP_ROW_HEIGHT: f32 = 78.0;
+    /// Start page rail width and tile sizes (SolidCraft `file_nav_width`, `file_tile_height`).
+    pub const FILE_NAV_WIDTH: f32 = 248.0;
+    pub const FILE_NAV_HEIGHT: f32 = 38.0;
+    pub const FILE_TILE_HEIGHT: f32 = 84.0;
+    pub const FILE_RECENT_HEIGHT: f32 = 52.0;
+}
+
+impl Tokens {
+    pub fn new(dark: bool, accent: Accent) -> Self {
+        let mut t = if dark { Self::dark() } else { Self::light() };
+        let (a, soft) = accent.colors(dark);
+        t.accent = a;
+        t.accent_soft = soft;
+        t.ws_project = TabAccent { color: a, soft, ink: if dark { t.text } else { a } };
+        t
+    }
+
+    pub fn light() -> Self {
+        let text = rgb(38, 42, 50);
+        Self {
+            dark: false,
+            app_bar: rgb(52, 56, 64),
+            app_bar_line: rgb(72, 77, 86),
+            app_bar_text: rgb(236, 239, 244),
+            app_bar_dim: rgb(170, 177, 190),
+            toolbar: rgb(246, 247, 249),
+            panel: rgb(250, 251, 252),
+            panel_header: rgb(236, 238, 242),
+            border: rgb(208, 212, 220),
+            control_border: rgb(195, 203, 214),
+            field: Color32::WHITE,
+            text,
+            text_dim: rgb(110, 116, 128),
+            icon: rgb(70, 78, 92),
+            accent: rgb(38, 120, 218),
+            accent_soft: rgb(214, 230, 250),
+            on_accent: Color32::WHITE,
+            hover: rgb(226, 234, 246),
+            press: rgb(220, 226, 234),
+            timeline: rgb(232, 235, 240),
+            viewport_top: rgb(240, 243, 247),
+            viewport_bottom: rgb(203, 210, 221),
+            error: rgb(214, 54, 54),
+            warning: rgb(222, 150, 30),
+            success: rgb(39, 107, 44),
+            file_background: rgb(247, 249, 251),
+            file_surface: Color32::WHITE,
+            file_border: rgb(224, 229, 236),
+            file_rail: rgb(35, 110, 173),
+            file_rail_hover: rgb(43, 118, 180),
+            file_rail_ink: Color32::WHITE,
+            file_primary: rgb(227, 240, 251),
+            file_primary_ink: rgb(26, 80, 127),
+            file_primary_border: rgb(50, 139, 211),
+            file_dim: rgb(58, 70, 86),
+            ws_project: TabAccent { color: rgb(38, 120, 218), soft: rgb(214, 230, 250), ink: rgb(38, 120, 218) },
+            ws_drawing: TabAccent { color: rgb(30, 111, 150), soft: rgb(225, 240, 247), ink: rgb(30, 111, 150) },
+            ws_model: TabAccent { color: rgb(115, 73, 205), soft: rgb(238, 232, 250), ink: rgb(115, 73, 205) },
+            sheet: rgb(0xf7, 0xfa, 0xf6),
+            sheet_grid: rgb(0xdc, 0xe6, 0xdc),
+        }
+    }
+
+    pub fn dark() -> Self {
+        let text = rgb(222, 226, 232);
+        Self {
+            dark: true,
+            app_bar: rgb(28, 31, 38),
+            app_bar_line: rgb(47, 52, 62),
+            app_bar_text: text,
+            app_bar_dim: rgb(148, 155, 168),
+            toolbar: rgb(39, 43, 52),
+            panel: rgb(39, 43, 52),
+            panel_header: rgb(47, 52, 62),
+            border: rgb(63, 69, 82),
+            control_border: rgb(74, 82, 98),
+            field: rgb(30, 34, 41),
+            text,
+            text_dim: rgb(148, 155, 168),
+            icon: rgb(208, 214, 226),
+            accent: rgb(58, 136, 238),
+            accent_soft: rgb(42, 70, 110),
+            on_accent: Color32::WHITE,
+            hover: rgb(54, 61, 74),
+            press: rgb(70, 78, 96),
+            timeline: rgb(33, 37, 45),
+            viewport_top: rgb(46, 52, 64),
+            viewport_bottom: rgb(38, 43, 53),
+            error: rgb(240, 100, 96),
+            warning: rgb(236, 170, 70),
+            success: rgb(92, 184, 110),
+            file_background: rgb(31, 35, 43),
+            file_surface: rgb(39, 43, 52),
+            file_border: rgb(63, 69, 82),
+            file_rail: rgb(30, 80, 128),
+            file_rail_hover: rgb(46, 99, 149),
+            file_rail_ink: Color32::WHITE,
+            file_primary: rgb(27, 48, 72),
+            file_primary_ink: rgb(156, 199, 245),
+            file_primary_border: rgb(58, 136, 238),
+            file_dim: rgb(180, 187, 200),
+            ws_project: TabAccent { color: rgb(58, 136, 238), soft: rgb(42, 70, 110), ink: text },
+            ws_drawing: TabAccent { color: rgb(42, 127, 168), soft: rgb(31, 58, 71), ink: rgb(79, 179, 217) },
+            ws_model: TabAccent { color: rgb(123, 99, 166), soft: rgb(56, 46, 88), ink: rgb(190, 170, 240) },
+            sheet: rgb(0xf7, 0xfa, 0xf6),
+            sheet_grid: rgb(0xdc, 0xe6, 0xdc),
+        }
+    }
+
+    /// Hairline used between groups and under rows.
+    pub fn line(&self) -> Stroke {
+        Stroke::new(1.0, self.border)
+    }
+}
+
+/// IBM Plex Sans (SIL OFL 1.1), instanced to three static weights, Latin + arrows subset.
+/// `fallback` covers the symbols the subset lacks (such as the Command and Shift signs
+/// and small triangles); the app passes the DejaVu Sans face it already bundles for the
+/// drawing, so it is not embedded twice.
+pub fn install_fonts(ctx: &Context, fallback: Option<&'static [u8]>) {
+    let mut fonts = FontDefinitions::empty();
+    let faces: [(&str, &[u8]); 3] = [
+        ("Plex", include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf")),
+        ("Plex-Medium", include_bytes!("../assets/fonts/IBMPlexSans-Medium.ttf")),
+        ("Plex-SemiBold", include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf")),
+    ];
+    for (name, data) in faces {
+        fonts.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(data)));
+    }
+    let mut tail = vec!["Plex".to_owned()];
+    if let Some(data) = fallback {
+        fonts.font_data.insert("Fallback".to_owned(), Arc::new(FontData::from_static(data)));
+        tail.push("Fallback".to_owned());
+    }
+    let with = |first: &str| std::iter::once(first.to_owned()).chain(tail.iter().cloned()).collect::<Vec<_>>();
+    fonts.families.insert(FontFamily::Proportional, tail.clone());
+    fonts.families.insert(FontFamily::Monospace, tail.clone());
+    fonts.families.insert(medium(), with("Plex-Medium"));
+    fonts.families.insert(semibold(), with("Plex-SemiBold"));
+    ctx.set_fonts(fonts);
+}
+
+/// Store the tokens in the context (read back with [`tokens`]) and build the egui style.
+pub fn apply(ctx: &Context, t: &Tokens) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("bikecraft-tokens"), *t));
+    // Style is stored per theme: select the matching one first, or the dark
+    // visuals would land in the slot the system theme is not using.
+    ctx.set_theme(if t.dark { egui::Theme::Dark } else { egui::Theme::Light });
+    let mut style = (*ctx.global_style()).clone();
+    style.text_styles = [
+        (TextStyle::Heading, FontId::new(size::FONT_HEADING, semibold())),
+        (TextStyle::Body, FontId::new(size::FONT_LABEL, FontFamily::Proportional)),
+        (TextStyle::Button, FontId::new(size::FONT_BUTTON, medium())),
+        (TextStyle::Small, FontId::new(size::FONT_SMALL, FontFamily::Proportional)),
+        (TextStyle::Monospace, FontId::new(size::FONT_LABEL, FontFamily::Monospace)),
+    ]
+    .into();
+    style.spacing.item_spacing = Vec2::new(6.0, 4.0);
+    style.spacing.button_padding = Vec2::new(8.0, 3.0);
+    style.spacing.interact_size = Vec2::new(28.0, size::CONTROL_HEIGHT);
+    style.spacing.window_margin = Margin::same(12);
+    style.interaction.tooltip_delay = 0.3;
+
+    let mut v = if t.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    v.panel_fill = t.panel;
+    v.window_fill = t.panel;
+    v.window_stroke = Stroke::new(1.0, t.border);
+    v.extreme_bg_color = t.field;
+    v.faint_bg_color = t.panel_header;
+    v.override_text_color = Some(t.text);
+    v.hyperlink_color = t.accent;
+    v.widgets.inactive.weak_bg_fill = t.panel_header;
+    v.widgets.inactive.bg_fill = t.panel_header;
+    v.widgets.active.weak_bg_fill = t.accent_soft;
+    v.widgets.active.bg_fill = t.accent_soft;
+    v.selection.bg_fill = t.accent_soft;
+    v.selection.stroke = Stroke::new(1.0, t.accent);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, t.border);
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, t.text);
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0, t.text);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.0, t.text);
+    v.widgets.active.fg_stroke = Stroke::new(1.0, t.text);
+    v.widgets.hovered.weak_bg_fill = t.hover;
+    v.widgets.hovered.bg_fill = t.hover;
+    v.widgets.open.weak_bg_fill = t.panel_header;
+    for state in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        state.bg_stroke = Stroke::new(1.0, t.control_border);
+    }
+    v.window_corner_radius = CornerRadius::same(size::RADIUS_LG);
+    v.menu_corner_radius = CornerRadius::same(size::RADIUS_MD);
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.hovered] {
+        w.corner_radius = CornerRadius::same(size::RADIUS_MD);
+    }
+    v.window_shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(if t.dark { 110 } else { 50 }) };
+    v.popup_shadow = Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 40 }) };
+    style.visuals = v;
+    ctx.set_global_style(style);
+}
+
+/// The tokens last passed to [`apply`] (light tokens before the first call).
+pub fn tokens(ctx: &Context) -> Tokens {
+    ctx.data(|d| d.get_temp(egui::Id::NULL.with("bikecraft-tokens"))).unwrap_or_else(Tokens::light)
+}
+
+/// A floating card's shadow (SolidCraft's panel cards).
+pub fn card_shadow(t: &Tokens) -> Shadow {
+    Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 28 }) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accents_change_only_accent_tokens() {
+        let a = Tokens::new(false, Accent::Blue);
+        let b = Tokens::new(false, Accent::Orange);
+        assert_ne!(a.accent, b.accent);
+        assert_eq!(a.panel, b.panel);
+        assert_eq!(Tokens::new(true, Accent::Blue).accent, Tokens::dark().accent);
+    }
+
+    #[test]
+    fn text_contrasts_with_panels() {
+        // Rough luminance check: body text stays far from its panel in both themes.
+        let lum = |c: Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        for t in [Tokens::light(), Tokens::dark()] {
+            assert!((lum(t.text) - lum(t.panel)).abs() > 120.0);
+            assert!((lum(t.app_bar_text) - lum(t.app_bar)).abs() > 120.0);
+        }
+    }
+}

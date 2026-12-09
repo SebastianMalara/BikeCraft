@@ -1,0 +1,445 @@
+//! The two-level top bar (Q83): the workspace tile (level 1: Progetto · Disegno · 3D)
+//! and, beside it, the tab row and the command groups of the active workspace
+//! (level 2). The app describes everything as plain data; [`show`] draws it and
+//! returns what was clicked.
+//!
+//! The overflow rule ([`fit`]) and the button/tab metrics are adapted from
+//! SolidCraft's `crates/ui-kit/src/ribbon.rs` (commit 2d0d3d4b, MIT OR Apache-2.0,
+//! Copyright (c) 2026 SolidCraft contributors). Changed: no galleries, no drag and
+//! drop, no widget registry; label wrapping reduced to two lines.
+
+use crate::icons;
+use crate::theme::{self, size, TabAccent, Tokens};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Rect, Sense, Stroke, Ui};
+
+pub const COLLAPSED_WIDTH: f32 = 72.0;
+pub const PANEL_GAP: f32 = 1.0;
+pub const BUTTON_GAP: f32 = 3.0;
+pub const BUTTON_MIN_WIDTH: f32 = 54.0;
+pub const BUTTON_MAX_WIDTH: f32 = 76.0;
+pub const BUTTON_HEIGHT: f32 = 56.0;
+pub const MORE_ROOM: f32 = 40.0;
+pub const TILE_WIDTH: f32 = 132.0;
+
+/// How a group is drawn on a row that may be too narrow for every button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fit {
+    /// Its first `shown` buttons; the caption's drop-down lists every command.
+    Buttons,
+    /// One button that opens the group's drop-down.
+    Collapsed,
+    /// In the » menu at the end of the row.
+    More,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    pub fit: Fit,
+    pub shown: usize,
+    pub widths: Vec<f32>,
+}
+
+impl Plan {
+    fn full(widths: &[f32]) -> Self {
+        Self { fit: Fit::Buttons, shown: widths.len(), widths: widths.to_vec() }
+    }
+    fn more() -> Self {
+        Self { fit: Fit::More, shown: 0, widths: Vec::new() }
+    }
+    pub fn width(&self) -> f32 {
+        match self.fit {
+            Fit::Buttons => panel_width(self.widths.get(..self.shown).unwrap_or_default()),
+            Fit::Collapsed => COLLAPSED_WIDTH,
+            Fit::More => 0.0,
+        }
+    }
+}
+
+pub fn panel_width(buttons: &[f32]) -> f32 {
+    (buttons.iter().sum::<f32>() + buttons.len().saturating_sub(1) as f32 * BUTTON_GAP + 8.0).max(COLLAPSED_WIDTH)
+}
+
+fn used(plans: &[Plan]) -> f32 {
+    plans.iter().filter(|p| p.fit != Fit::More).map(|p| p.width() + PANEL_GAP).sum()
+}
+
+/// Fit groups (each a list of preferred button widths) into `room`, giving up as
+/// little as it takes: buttons narrow to their minimum, then groups hand their last
+/// buttons to their drop-down (the group showing most first, rightmost of equals)
+/// and collapse, then the last groups go into the » menu. Depends only on `room`,
+/// so it never flickers; nothing is dropped.
+pub fn fit(groups: &[Vec<f32>], room: f32) -> Vec<Plan> {
+    let room = if room.is_finite() { room } else { 0.0 };
+    if let Some(plans) = shrink(groups, room) {
+        return plans;
+    }
+    for kept in (0..groups.len()).rev() {
+        if let Some(mut plans) = shrink(groups.get(..kept).unwrap_or_default(), room - MORE_ROOM) {
+            plans.extend(groups.iter().skip(kept).map(|_| Plan::more()));
+            return plans;
+        }
+    }
+    groups.iter().map(|_| Plan::more()).collect()
+}
+
+fn shrink(groups: &[Vec<f32>], room: f32) -> Option<Vec<Plan>> {
+    let mut plans: Vec<Plan> = groups.iter().map(|g| Plan::full(g)).collect();
+    if used(&plans) <= room {
+        return Some(plans);
+    }
+    for reduction in 1..=((BUTTON_MAX_WIDTH - BUTTON_MIN_WIDTH) as usize) {
+        for (plan, group) in plans.iter_mut().zip(groups) {
+            for (w, pref) in plan.widths.iter_mut().zip(group) {
+                *w = (pref - reduction as f32).max(BUTTON_MIN_WIDTH);
+            }
+        }
+        if used(&plans) <= room {
+            return Some(plans);
+        }
+    }
+    while used(&plans) > room {
+        let (i, _) = plans
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.fit == Fit::Buttons && (p.shown > 1 || p.width() > COLLAPSED_WIDTH))
+            .max_by(|(i, a), (j, b)| a.shown.cmp(&b.shown).then(i.cmp(j)))?;
+        if let Some(p) = plans.get_mut(i) {
+            p.shown = p.shown.saturating_sub(1).max(1);
+            if p.shown == 1 {
+                p.fit = Fit::Collapsed;
+            }
+        }
+    }
+    Some(plans)
+}
+
+// ----- data -------------------------------------------------------------------
+
+#[derive(Clone, Debug)]
+pub struct Workspace {
+    pub id: &'static str,
+    pub label: String,
+    pub icon: &'static str,
+    pub accent: TabAccent,
+    pub shortcut: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Tab {
+    pub id: &'static str,
+    pub label: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Button {
+    pub id: &'static str,
+    pub label: String,
+    pub icon: &'static str,
+    pub enabled: bool,
+    pub tooltip: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Group {
+    pub label: String,
+    pub buttons: Vec<Button>,
+}
+
+pub struct Ribbon<'a> {
+    pub workspaces: &'a [Workspace],
+    pub active_workspace: usize,
+    pub tabs: &'a [Tab],
+    pub active_tab: usize,
+    pub groups: &'a [Group],
+    /// Text of the "more" (») button tooltip.
+    pub more_label: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    Workspace(usize),
+    Tab(usize),
+    Command(&'static str),
+}
+
+// ----- drawing ----------------------------------------------------------------
+
+fn label_width(ui: &Ui, text: &str) -> f32 {
+    ui.painter().layout_no_wrap(text.to_owned(), theme::font(size::FONT_SMALL), Color32::WHITE).size().x
+}
+
+/// A button's preferred width: its longest label line plus padding (labels wrap at
+/// a space into at most two lines).
+pub fn button_width(ui: &Ui, label: &str) -> f32 {
+    let lines = two_lines(ui, label, BUTTON_MAX_WIDTH - 10.0);
+    let widest = lines.iter().map(|l| label_width(ui, l)).fold(0.0, f32::max);
+    (widest + 14.0).clamp(BUTTON_MIN_WIDTH, BUTTON_MAX_WIDTH)
+}
+
+fn two_lines(ui: &Ui, label: &str, width: f32) -> Vec<String> {
+    if label_width(ui, label) <= width || !label.contains(' ') {
+        return vec![label.to_owned()];
+    }
+    // The split that makes the wider line narrowest.
+    let words: Vec<&str> = label.split(' ').collect();
+    (1..words.len())
+        .map(|k| (words[..k].join(" "), words[k..].join(" ")))
+        .min_by(|a, b| {
+            let wa = label_width(ui, &a.0).max(label_width(ui, &a.1));
+            let wb = label_width(ui, &b.0).max(label_width(ui, &b.1));
+            wa.total_cmp(&wb)
+        })
+        .map(|(a, b)| vec![a, b])
+        .unwrap_or_else(|| vec![label.to_owned()])
+}
+
+fn truncate(ui: &Ui, text: &str, width: f32) -> String {
+    if label_width(ui, text) <= width {
+        return text.to_owned();
+    }
+    let mut s: String = text.to_owned();
+    while !s.is_empty() && label_width(ui, &format!("{s}…")) > width {
+        s.pop();
+    }
+    format!("{s}…")
+}
+
+/// Total height of the ribbon (tab row + group row).
+pub fn height() -> f32 {
+    size::TAB_ROW_HEIGHT + size::GROUP_ROW_HEIGHT
+}
+
+/// Draw the ribbon into `rect` (full width, [`height`] tall).
+pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
+    let t = theme::tokens(ui.ctx());
+    let mut actions = Vec::new();
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, t.toolbar);
+    painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, t.border));
+
+    // Level 1: the workspace tile, one row per workspace, spanning both rows.
+    let tile = Rect::from_min_size(rect.min, vec2(TILE_WIDTH, rect.height()));
+    workspace_tile(ui, &t, r, tile, &mut actions);
+
+    // Level 2a: the tab row.
+    let accent = r.workspaces.get(r.active_workspace).map(|w| w.accent).unwrap_or(t.ws_project);
+    let tabs_row = Rect::from_min_max(pos2(tile.right() + 8.0, rect.top()), pos2(rect.right() - 8.0, rect.top() + size::TAB_ROW_HEIGHT));
+    let mut x = tabs_row.left();
+    for (i, tab) in r.tabs.iter().enumerate() {
+        let w = ui.painter().layout_no_wrap(tab.label.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
+        let tr = Rect::from_min_size(pos2(x, tabs_row.top() + 4.0), vec2(w, tabs_row.height() - 6.0));
+        if tr.right() > tabs_row.right() {
+            break;
+        }
+        let resp = ui.interact(tr, ui.scope_id().with(("ribbon-tab", tab.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, i == r.active_tab, &tab.label));
+        let active = i == r.active_tab;
+        let (fill, ink) = if active {
+            (accent.soft, accent.ink)
+        } else if resp.hovered() {
+            (t.hover, t.text)
+        } else {
+            (Color32::TRANSPARENT, t.text)
+        };
+        ui.painter().rect_filled(tr, CornerRadius::same(size::RADIUS_MD), fill);
+        let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
+        ui.painter().text(tr.center(), Align2::CENTER_CENTER, &tab.label, f, ink);
+        if resp.clicked() {
+            actions.push(Action::Tab(i));
+        }
+        x += w + 2.0;
+    }
+    ui.painter().hline(tabs_row.left()..=rect.right(), tabs_row.bottom() - 0.5, Stroke::new(1.0, t.toolbar.lerp_to_gamma(t.border, 0.6)));
+
+    // Level 2b: the command groups.
+    let groups_row = Rect::from_min_max(pos2(tile.right() + 6.0, tabs_row.bottom() + 2.0), pos2(rect.right() - 6.0, rect.bottom() - 2.0));
+    let widths: Vec<Vec<f32>> = r.groups.iter().map(|g| g.buttons.iter().map(|b| button_width(ui, &b.label)).collect()).collect();
+    let plans = fit(&widths, groups_row.width());
+    let mut x = groups_row.left();
+    let mut overflow: Vec<usize> = Vec::new();
+    for (gi, (group, plan)) in r.groups.iter().zip(&plans).enumerate() {
+        match plan.fit {
+            Fit::More => {
+                overflow.push(gi);
+                continue;
+            }
+            Fit::Buttons => {
+                let mut bx = x + 4.0;
+                for (b, w) in group.buttons.iter().zip(&plan.widths).take(plan.shown) {
+                    let br = Rect::from_min_size(pos2(bx, groups_row.top() + 2.0), vec2(*w, BUTTON_HEIGHT));
+                    if command_button(ui, &t, b, br, false).clicked() && b.enabled {
+                        actions.push(Action::Command(b.id));
+                    }
+                    bx += w + BUTTON_GAP;
+                }
+            }
+            Fit::Collapsed => {
+                let br = Rect::from_min_size(pos2(x + 4.0, groups_row.top() + 2.0), vec2(COLLAPSED_WIDTH - 8.0, BUTTON_HEIGHT));
+                let first = group.buttons.first();
+                let fake = Button {
+                    id: first.map_or("", |b| b.id),
+                    label: group.label.clone(),
+                    icon: first.map_or("layers", |b| b.icon),
+                    enabled: true,
+                    tooltip: group.label.clone(),
+                };
+                let resp = command_button(ui, &t, &fake, br, true);
+                group_menu(&resp, std::slice::from_ref(group), &mut actions);
+            }
+        }
+        let gw = plan.width();
+        // Group caption with its drop-down when some buttons are hidden.
+        let cap = Rect::from_min_max(pos2(x, groups_row.bottom() - 16.0), pos2(x + gw, groups_row.bottom()));
+        let hidden = plan.fit == Fit::Buttons && plan.shown < group.buttons.len();
+        let caption = if hidden { format!("{} ▾", group.label) } else { group.label.clone() };
+        let cap_text = truncate(ui, &caption, gw - 6.0);
+        ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text_dim);
+        if hidden {
+            let resp = ui.interact(cap, ui.scope_id().with(("group-caption", gi)), Sense::click());
+            group_menu(&resp, std::slice::from_ref(group), &mut actions);
+        }
+        x += gw;
+        ui.painter().vline(x, groups_row.top() + 6.0..=groups_row.bottom() - 6.0, Stroke::new(1.0, t.border));
+        x += PANEL_GAP;
+    }
+    if !overflow.is_empty() {
+        let mr = Rect::from_min_size(pos2(x + 4.0, groups_row.top() + 14.0), vec2(30.0, 30.0));
+        let resp = ui.interact(mr, ui.scope_id().with("ribbon-more"), Sense::click()).on_hover_text(r.more_label);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, r.more_label));
+        if resp.hovered() {
+            ui.painter().rect_filled(mr, CornerRadius::same(size::RADIUS_MD), t.hover);
+        }
+        ui.painter().text(mr.center(), Align2::CENTER_CENTER, "»", theme::font_semibold(16.0), t.icon);
+        let groups: Vec<Group> = overflow.iter().filter_map(|i| r.groups.get(*i).cloned()).collect();
+        group_menu(&resp, &groups, &mut actions);
+    }
+    actions
+}
+
+fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>) {
+    egui::Popup::menu(resp).show(|ui| {
+        ui.set_min_width(200.0);
+        for g in groups {
+            if groups.len() > 1 {
+                ui.label(egui::RichText::new(g.label.to_uppercase()).size(size::FONT_SMALL - 1.0).color(theme::tokens(ui.ctx()).text_dim));
+            }
+            for b in &g.buttons {
+                let t = theme::tokens(ui.ctx());
+                let r = ui.add_enabled(b.enabled, egui::Button::new(&b.label).frame(false).min_size(vec2(190.0, 26.0)));
+                icons::paint(ui, Rect::from_min_size(r.rect.left_center() - vec2(-4.0, 8.0), vec2(16.0, 16.0)), b.icon, t.icon);
+                if r.clicked() {
+                    actions.push(Action::Command(b.id));
+                }
+            }
+        }
+    });
+}
+
+fn command_button(ui: &Ui, t: &Tokens, b: &Button, rect: Rect, dropdown: bool) -> egui::Response {
+    let sense = if b.enabled { Sense::click() } else { Sense::hover() };
+    let resp = ui.interact(rect, ui.scope_id().with(("ribbon-cmd", b.id, dropdown)), sense);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, b.enabled, &b.label));
+    let resp = if b.tooltip.is_empty() { resp } else { resp.on_hover_text(&b.tooltip) };
+    if b.enabled && (resp.hovered() || resp.is_pointer_button_down_on()) {
+        let fill = if resp.is_pointer_button_down_on() { t.press } else { t.hover };
+        ui.painter().rect_filled(rect, CornerRadius::same(size::RADIUS_MD), fill);
+    }
+    let ink = if b.enabled { t.icon } else { t.text_dim.gamma_multiply(0.6) };
+    let icon = Rect::from_center_size(pos2(rect.center().x, rect.top() + 15.0), vec2(22.0, 22.0));
+    icons::paint(ui, icon, b.icon, ink);
+    let lines = two_lines(ui, &b.label, rect.width() - 8.0);
+    let text_ink = if b.enabled { t.text } else { t.text_dim.gamma_multiply(0.7) };
+    for (i, line) in lines.iter().enumerate() {
+        let mut l = truncate(ui, line, rect.width() - 6.0);
+        if dropdown && i + 1 == lines.len() {
+            l.push_str(" ▾");
+        }
+        ui.painter().text(
+            pos2(rect.center().x, rect.top() + 36.0 + i as f32 * 12.5),
+            Align2::CENTER_CENTER,
+            l,
+            theme::font(size::FONT_SMALL),
+            text_ink,
+        );
+    }
+    if resp.hovered() && b.enabled {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    resp
+}
+
+fn workspace_tile(ui: &Ui, t: &Tokens, r: &Ribbon, tile: Rect, actions: &mut Vec<Action>) {
+    let painter = ui.painter();
+    painter.rect_filled(tile, 0.0, t.panel);
+    painter.vline(tile.right() - 0.5, tile.y_range(), Stroke::new(1.0, t.border));
+    let n = r.workspaces.len().max(1) as f32;
+    let row_h = ((tile.height() - 8.0) / n).floor();
+    for (i, ws) in r.workspaces.iter().enumerate() {
+        let row = Rect::from_min_size(pos2(tile.left() + 6.0, tile.top() + 4.0 + i as f32 * row_h), vec2(tile.width() - 12.0, row_h - 2.0));
+        let resp = ui
+            .interact(row, ui.scope_id().with(("workspace", ws.id)), Sense::click())
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .on_hover_text(&ws.shortcut);
+        let active = i == r.active_workspace;
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, active, &ws.label));
+        let fill = if active {
+            ws.accent.soft
+        } else if resp.hovered() {
+            t.hover
+        } else {
+            Color32::TRANSPARENT
+        };
+        painter.rect_filled(row, CornerRadius::same(size::RADIUS_MD), fill);
+        // The workspace's colour stripe.
+        let stripe = Rect::from_min_size(row.min + vec2(0.0, 5.0), vec2(3.0, row.height() - 10.0));
+        painter.rect_filled(stripe, CornerRadius::same(2), if active { ws.accent.color } else { ws.accent.color.gamma_multiply(0.45) });
+        let ink = if active { ws.accent.ink } else { t.text };
+        icons::paint(
+            ui,
+            Rect::from_center_size(pos2(row.left() + 20.0, row.center().y), vec2(17.0, 17.0)),
+            ws.icon,
+            if active { ws.accent.color } else { t.icon },
+        );
+        let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
+        painter.text(pos2(row.left() + 36.0, row.center().y), Align2::LEFT_CENTER, &ws.label, f, ink);
+        if resp.clicked() {
+            actions.push(Action::Workspace(i));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_fits_when_there_is_room() {
+        let plans = fit(&[vec![60.0, 70.0], vec![64.0]], 1000.0);
+        assert!(plans.iter().all(|p| p.fit == Fit::Buttons && p.shown == p.widths.len()));
+    }
+
+    #[test]
+    fn buttons_narrow_before_anything_hides() {
+        let groups = vec![vec![76.0; 3], vec![76.0; 3]];
+        let full = used(&[Plan::full(&groups[0]), Plan::full(&groups[1])]);
+        let plans = fit(&groups, full - 20.0);
+        assert!(plans.iter().all(|p| p.fit == Fit::Buttons && p.shown == 3));
+        assert!(used(&plans) <= full - 20.0);
+    }
+
+    #[test]
+    fn groups_collapse_then_overflow_never_exceeding_room() {
+        let groups = vec![vec![70.0; 4], vec![70.0; 3], vec![70.0; 5], vec![70.0; 2]];
+        let mut last_used = f32::MAX;
+        for room in (40..1200).rev().step_by(7) {
+            let plans = fit(&groups, room as f32);
+            assert_eq!(plans.len(), groups.len());
+            let more = plans.iter().any(|p| p.fit == Fit::More);
+            let u = used(&plans) + if more { MORE_ROOM } else { 0.0 };
+            assert!(u <= room as f32 + 0.01 || plans.iter().all(|p| p.fit == Fit::More), "room {room} used {u}");
+            // Monotone: less room never shows more.
+            assert!(used(&plans) <= last_used + 0.01);
+            last_used = used(&plans);
+        }
+    }
+}

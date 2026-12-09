@@ -1,0 +1,160 @@
+//! The Start page (Q84, UI plan §3.5): blue rail on the left, then "New" tiles,
+//! recent projects, starter projects and examples.
+
+use bikecraft_ui_kit::start_page as sp;
+use bikecraft_ui_kit::theme::{self, size};
+use egui::{pos2, vec2, Rect, Ui};
+
+use crate::app::{date, BikeCraftApp, Screen};
+use crate::io::Action;
+
+pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
+    let t = app.tokens;
+    let lang = app.lang();
+    ui.painter().rect_filled(area, 0.0, t.file_background);
+
+    // The rail; narrower on tablets so the content keeps room.
+    let rail_w = if area.width() < 1100.0 { 208.0 } else { size::FILE_NAV_WIDTH };
+    let rail = Rect::from_min_size(area.min, vec2(rail_w, area.height()));
+    ui.painter().rect_filled(rail, 0.0, t.file_rail);
+    let mut y = rail.top() + 10.0;
+    let item = |y: f32| Rect::from_min_size(pos2(rail.left() + 8.0, y), vec2(rail.width() - 16.0, size::FILE_NAV_HEIGHT));
+    let back = format!("{} {}", lang.t("back_to"), app.doc_name());
+    let back_label: String = if back.chars().count() > 26 { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
+    if sp::rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
+        app.screen = Screen::Work;
+    }
+    y += size::FILE_NAV_HEIGHT + 8.0;
+    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
+    let entries: [(&str, &str, &str, Option<Action>); 4] = [
+        ("house", "start", "", None),
+        ("file-plus", "new", "⌘N", None),
+        ("folder-open", "open", "⌘O", Some(Action::Open)),
+        ("file-input", "import", "⌘I", Some(Action::ImportBikegeocalc)),
+    ];
+    for (icon, key, sc, action) in entries {
+        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, key == "start").clicked() {
+            if let Some(a) = action {
+                app.send(a);
+            }
+        }
+        y += size::FILE_NAV_HEIGHT;
+    }
+    y += 8.0;
+    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
+    for (icon, key, sc, action) in [("save", "save", "⌘S", Action::Save), ("save", "save_as", "⇧⌘S", Action::SaveAs)] {
+        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, false).clicked() {
+            app.send(action);
+        }
+        y += size::FILE_NAV_HEIGHT;
+    }
+    y += 8.0;
+    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
+    for (icon, key, sc, action) in [("settings", "settings", "⌘,", Action::Settings), ("info", "about", "", Action::About)] {
+        if sp::rail_item(ui, item(y), icon, lang.t(key), sc, false).clicked() {
+            app.send(action);
+        }
+        y += size::FILE_NAV_HEIGHT;
+    }
+
+    // The content, scrolling.
+    let content = Rect::from_min_max(pos2(rail.right(), area.top()), area.max);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::top_down(egui::Align::Min)));
+    egui::ScrollArea::vertical().id_salt("home-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+        let inset_x = if content.width() < 900.0 { 24.0 } else { 40.0 };
+        let width = (content.width() - 2.0 * inset_x).min(1100.0);
+        let left = content.left() + inset_x;
+        let top = ui.min_rect().top() + 28.0;
+        let mut y = top;
+        let title = ui.painter().layout_no_wrap(lang.t("start").into(), theme::font_semibold(size::FONT_START_TITLE), t.text);
+        let th = title.size().y;
+        ui.painter().galley(pos2(left, y), title, t.text);
+        y += th + 22.0;
+
+        // New
+        sp::section_title(ui, pos2(left, y), lang.t("new_section"));
+        y += 30.0;
+        let cols = if width > 900.0 { 4 } else { 2 };
+        let gap = 14.0;
+        let tw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
+        let tiles: [(&str, &str, &str, bool); 4] = [
+            ("file-plus", "blank_title", "blank_sub", true),
+            ("sparkles", "wizard_title", "wizard_sub", false),
+            ("folder-open", "open", "open_sub", false),
+            ("file-input", "import", "import_sub", false),
+        ];
+        for (i, (icon, title, sub, primary)) in tiles.iter().enumerate() {
+            let r = Rect::from_min_size(
+                pos2(left + (i % cols) as f32 * (tw + gap), y + (i / cols) as f32 * (size::FILE_TILE_HEIGHT + gap)),
+                vec2(tw, size::FILE_TILE_HEIGHT),
+            );
+            let resp = sp::tile(ui, r, icon, lang.t(title).trim_end_matches('…'), lang.t(sub), *primary);
+            match *title {
+                "blank_title" if resp.clicked() => app.new_from_starter("blank"),
+                "wizard_title" if resp.clicked() => app.toast(lang.t("wizard_sub"), false),
+                "open" if resp.clicked() => app.send(Action::Open),
+                "import" => {
+                    egui::Popup::menu(&resp).show(|ui| {
+                        ui.set_min_width(260.0);
+                        if ui.button(lang.t("import_bgc_file")).clicked() {
+                            app.send(Action::ImportBikegeocalc);
+                        }
+                        if ui.button(lang.t("import_bgc_link")).clicked() {
+                            app.link_dialog = Some(String::new());
+                        }
+                        if ui.button(lang.t("import_bcad")).clicked() {
+                            app.toast(lang.t("bcad_later"), false);
+                        }
+                    });
+                }
+                _ => {}
+            }
+        }
+        y += (tiles.len().div_ceil(cols)) as f32 * (size::FILE_TILE_HEIGHT + gap) + 14.0;
+
+        // Recent
+        sp::section_title(ui, pos2(left, y), lang.t("recent"));
+        y += 30.0;
+        if app.settings.recent.is_empty() {
+            ui.painter().text(pos2(left, y + 4.0), egui::Align2::LEFT_TOP, lang.t("no_recent"), theme::font(size::FONT_BODY), t.text_dim);
+            y += 34.0;
+        } else {
+            let recent = app.settings.recent.clone();
+            for r in recent.iter().take(5) {
+                let row = Rect::from_min_size(pos2(left, y), vec2(width, size::FILE_RECENT_HEIGHT));
+                if sp::recent_row(ui, row, &r.name, &r.path, &date(r.when), lang.t("project")).clicked() {
+                    app.open_recent(&r.path);
+                }
+                y += size::FILE_RECENT_HEIGHT + 2.0;
+            }
+            y += 12.0;
+        }
+
+        // Starters
+        sp::section_title(ui, pos2(left, y), lang.t("starters"));
+        y += 30.0;
+        let cols = if width > 900.0 { 3 } else { 2 };
+        let cw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
+        let starters = app.starters.clone();
+        for (i, (id, label, desc)) in starters.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (72.0 + gap)), vec2(cw, 72.0));
+            if sp::tile(ui, r, "bike", label, desc, false).clicked() {
+                app.new_from_starter(id);
+            }
+        }
+        y += starters.len().div_ceil(cols) as f32 * (72.0 + gap) + 14.0;
+
+        // Examples
+        sp::section_title(ui, pos2(left, y), lang.t("examples"));
+        y += 30.0;
+        let examples: Vec<(&str, serde_json::Value)> = app.examples.clone();
+        for (i, (name, doc)) in examples.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (72.0 + gap)), vec2(cw, 72.0));
+            if sp::tile(ui, r, "book-open", name, lang.t("example"), false).clicked() {
+                app.load(doc.clone(), None, lang.t("opened_step"), "book-open");
+            }
+        }
+        y += examples.len().div_ceil(cols) as f32 * (72.0 + gap) + 24.0;
+        ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + width, y)), egui::Sense::hover());
+    });
+}
