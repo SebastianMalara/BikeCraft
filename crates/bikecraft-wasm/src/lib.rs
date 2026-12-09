@@ -183,6 +183,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn engine_exposes_kinematics_operations() {
+        let engine = Engine::new(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let capabilities: Value = serde_json::from_str(&engine.capabilities()).unwrap();
+        for operation in [
+            "kinematics.solve",
+            "kinematics.pose",
+            "project.kinematics.apply",
+        ] {
+            assert!(capabilities["operations"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(operation)));
+        }
+        let study: Value = serde_json::from_str(include_str!(
+            "../../bikecraft-core/src/kinematics/fixtures/horst_four_bar.json"
+        ))
+        .unwrap();
+        let execute = |operation, payload| {
+            let request = json!({"contract_version":1,"operation":operation,"payload":payload});
+            let response: Value =
+                serde_json::from_str(&engine.execute(&request.to_string())).unwrap();
+            assert_eq!(response["ok"], true, "{response}");
+            response["result"].clone()
+        };
+        let sweep = execute(
+            "kinematics.solve",
+            json!({"study": study, "sample_count": 3}),
+        );
+        let pose = execute("kinematics.pose", json!({"study": study, "fraction": 0.5}));
+        assert_eq!(sweep["poses"][1], pose);
+        let document = execute("project.new", json!({"preset": "gravel"}));
+        let applied = execute(
+            "project.kinematics.apply",
+            json!({"document": document["document"], "study": study}),
+        );
+        let saved = execute("document.normalize", applied);
+        let reopened = &saved["document"]["suspension_kinematics"];
+        assert_eq!(
+            execute(
+                "kinematics.pose",
+                json!({"study": reopened, "fraction": 0.5})
+            ),
+            pose
+        );
+    }
+
+    #[test]
     fn engine_exposes_beam_operations() {
         let engine = Engine::new(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
         let capabilities: Value = serde_json::from_str(&engine.capabilities()).unwrap();

@@ -32,6 +32,7 @@ mod general_graph;
 pub mod geometry;
 pub mod ground;
 pub mod interfaces;
+pub mod kinematics;
 mod lean;
 mod longtail;
 mod longtail_project;
@@ -229,6 +230,9 @@ pub const OPERATIONS: &[&str] = &[
     "beam.document.create",
     "beam.document.load",
     "beam.compile",
+    "kinematics.solve",
+    "kinematics.pose",
+    "project.kinematics.apply",
     "drivetrain.lab.analyze",
     "drivetrain.lab.export",
     "project.drivetrain_lab.save",
@@ -369,6 +373,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "beam.document.create" => &["document", "rear_support"],
         "beam.document.load" | "beam.compile" => &["study"],
+        "kinematics.solve" => &["study", "sample_count"],
+        "kinematics.pose" => &["study", "fraction"],
+        "project.kinematics.apply" => &["document", "study"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -528,6 +535,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "beam.document.load" => beam::load(member(p, "study")?, resources),
         "beam.compile" => beam::compile(member(p, "study")?, resources),
+        "kinematics.solve" => kinematics::solve_request(p),
+        "kinematics.pose" => kinematics::pose_request(p),
+        "project.kinematics.apply" => Ok(json!({
+            "document": assembly::set_kinematics(object_member(p, "document")?, member(p, "study")?)?,
+        })),
         "drivetrain.lab.analyze" => drivetrain_lab::analyze(p),
         "drivetrain.lab.export" => drivetrain_lab::export(p),
         "project.drivetrain_lab.save" => drivetrain_lab::save(p),
