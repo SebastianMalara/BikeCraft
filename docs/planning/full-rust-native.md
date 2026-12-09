@@ -1,7 +1,8 @@
 # Full Rust and a native app (Rust + GPUI): study and plan
 
-Status: decided 9 December 2026 (answers below, §6); Phase 0 prototypes
-next. Research and planning only: nothing here changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
+Status: decided 9 December 2026 (answers below, §6), updated the same day
+with Q81 (two editions: Online and the native app) and Q82 (GPUI and egui
+compared in Phase 0); Phase 0 prototypes in progress. Research and planning only: nothing here changes the product. Baseline: BikeCraft 1.5.0 (`7dd436f6`, equal to `main`).
 Decision page (Italian): Live page `bikecraft-rust/plan` (questions Q73–Q80).
 
 ## Short answer
@@ -243,18 +244,27 @@ crates/
   bikecraft-cad            (new)     body plan (from freecad_plan.py), STEP via cadrum/OCCT,
                                      preview mesh; optional feature
   bikecraft-cli            (new)     one binary: `bikecraft` CLI (clap) + `bikecraft mcp`
-                                     (rmcp stdio); replaces cli.py and server.py
+                                     (rmcp stdio); replaces cli.py and server.py; shipped
+                                     inside the native app bundle (no server)
   bikecraft-wasm           (exists)  grows to expose bikecraft-host to the web Studio
 apps/
-  bikecraft-native         (new)     GPUI app (+ gpui-component), own workspace so the
-                                     root workspace still builds without GPU libraries
+  bikecraft-native         (new)     native app (GPUI or egui, chosen in Phase 0, Q82),
+                                     own workspace so the root workspace still builds
+                                     without GPU libraries
 web/ (today src/bikecraft/studio_assets + static_demo)
-                                     web Studio stays JS + WASM until the web gate (Phase 6)
+                                     web Studio stays JS + WASM until the web gate (Phase 6);
+                                     its static folder is also the "host it yourself" download
 ```
+
+Editions (Q81, 9 December 2026): **Online** (Cloudflare, static assets plus
+WebAssembly) and the **native app**. There is no server edition any more:
+anyone who wants to host BikeCraft downloads Online's static folder and puts
+it on any web server. CLI, MCP and CAD (STEP) live in the native app.
 
 Rules: the core stays UI-free; the native app and the web Studio call the
 same `bikecraft-host` functions, so behaviour cannot drift; every phase keeps
-Online and Self-hosted releasable.
+Online releasable, and today's Self-hosted keeps working until its own
+removal phase (Phase R).
 
 ## 4. Phased migration
 
@@ -263,14 +273,15 @@ months, **XL** > 3 months.
 
 | Phase | Content | Ships | Size | Main risks |
 | --- | --- | --- | --- | --- |
-| **0. Prototypes and gates** | (a) GPUI window on macOS + Linux + Windows: side drawing from `bikecraft-presentation`, one draggable dimension, one number field, open/save dialog, menu, Italian/English. (b) Same drawing with `gpui_web` in a browser. (c) cadrum: export one complete frame to STEP and compare solids and volumes with `step_ocp` (≤ 0.1 %). Write measured results and a go/no-go. | Nothing to users; a decision record | S–M | GPUI snapshot churn; Windows/Linux builds; cadrum build size |
-| **1. Host logic in Rust** | `bikecraft-host`: archive/revisions, imports, wizard, study documents, settings. Online adapters call it through WASM instead of JS copies; Python calls it through the native CLI. | Online and Self-hosted with less duplicated logic | M | Byte-for-byte parity with Python outputs; localStorage limits |
-| **2. CLI and MCP in Rust** | `bikecraft` binary: CLI commands and all 163 MCP tools with the same names and JSON. Golden tests compare Rust and Python answers tool by tool. | Self-hosted ships the Rust MCP (first optional, then default) | M | Tool-by-tool parity; MCP clients' expectations |
-| **3. CAD in Rust** | `bikecraft-cad`: body plan + STEP via cadrum + preview mesh. OCP stays as test oracle until every body type matches. Decide SolidCraft/FreeCAD (Q77). | STEP without Python on Self-hosted; native app ready to use it | L | OCCT build on 3 OSes; numerical differences; loft approximations |
-| **4. Native GPUI app** (starts only when the product's features are stable) | 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build; the web Studio stays the reference. | Desktop previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); keeping two UIs in step; GPUI breaking changes; a plain look (the reason the egui app was dropped) |
+| **0. Prototypes and gates** | (a) GPUI window on macOS (+ `cargo check` for Linux and Windows): side drawing from `bikecraft-presentation`, one draggable dimension, one number field, open/save dialog, menu, Italian/English, light/dark, polished look. (a′) The same prototype with egui/eframe (Q82). (b) The same drawing in a browser with `gpui_web` and with eframe's web runner. (c) cadrum: export one complete frame to STEP and compare solids and volumes with `step_ocp` (≤ 0.1 %), plus the Open CASCADE licence check. Go/no-go: GPUI vs egui side by side (screenshots, smoothness, lines of code, build times, binary size, web maturity, API stability). | Nothing to users; a decision record | S–M | GPUI snapshot churn; Windows/Linux builds; cadrum build size |
+| **1. Host logic in Rust** | `bikecraft-host`: archive/revisions, imports, wizard, study documents, settings. Online adapters call it through WASM instead of JS copies; Python calls it through the native CLI. | Online (and today's Self-hosted) with less duplicated logic | M | Byte-for-byte parity with Python outputs; localStorage limits |
+| **2. CLI and MCP in Rust** | `bikecraft` binary: CLI commands and all 163 MCP tools with the same names and JSON. Golden tests compare Rust and Python answers tool by tool. | A standalone `bikecraft` binary (CLI + MCP) for early users; later bundled in the native app | M | Tool-by-tool parity; MCP clients' expectations |
+| **3. CAD in Rust** | `bikecraft-cad`: body plan + STEP via cadrum + preview mesh. OCP stays as test oracle until every body type matches. Decide SolidCraft/FreeCAD (Q77). | STEP without Python in the `bikecraft` binary; native app ready to use it | L | OCCT build on 3 OSes; numerical differences; loft approximations |
+| **4. Native app** (GPUI or egui per Phase 0; starts only when the product's features are stable) | 4a shell + drawing + save/open + undo (alpha). 4b frame, tubes, components, catalogs, presets, imports. 4c exports, sheets, 3D preview. 4d studies and the newer features (#175, #181, #182, #183). Each step is a downloadable preview build; the web Studio stays the reference. | Desktop previews, then 1.0 of the native app | XL (≈ 4–6 months) | UI scope (125 modules, 55 dialogs); keeping two UIs in step; toolkit breaking changes; a plain look (the reason the egui app was dropped) |
 | **5. Packaging** | macOS signing and notarisation, Windows signing, Linux AppImage or Flatpak, updates, CI matrix. | Signed installers | M | Certificates and costs; Linux GPU drivers |
 | **6. Web gate** | Re-measure GPUI web (accessibility, zoom, text input, size, start time). Either move Online to the GPUI app on the web, or keep the JS Studio on the shared WASM host. | Online either unchanged or on GPUI | M–L if moving | Canvas-only UI loses browser features |
-| **7. Retire Python** | Freeze the Python reference results as JSON fixtures, port the 47 oracle tests to Rust, remove `src/bikecraft` Python, pydantic and FastMCP. Self-hosted becomes a Rust binary (if kept, Q78). | Repo with no Python at runtime or in tests | M | Losing an independent oracle; fixture maintenance |
+| **7. Retire Python** | Freeze the Python reference results as JSON fixtures, port the 47 oracle tests to Rust, remove `src/bikecraft` Python, pydantic and FastMCP. | Repo with no Python at runtime or in tests | M | Losing an independent oracle; fixture maintenance |
+| **R. Retire Self-hosted** (own phase, Q81) | Offer Online's static folder as a download with a short "put it on any web server" note and one smoke that serves it from a generic static server. Then remove the Python HTTP host, Docker Compose, the Self-hosted package, its docs and its separate release checks. | One web edition plus the native app | S–M | Today Self-hosted is the only place with MCP, CLI and CAD: removing it before Phases 2–3 ship the `bikecraft` binary leaves those users without them, so the code removal follows Phases 2–3 (the static download can ship at any time) |
 
 Phases 1–3 are useful even if the native app is cancelled: they remove
 duplicated logic and Python from the existing editions.
@@ -290,8 +301,8 @@ prototype and, if useful, keeping it compiling against new snapshots.
 | OCP / `step_ocp.py` | Test oracle until cadrum matches, then removed or kept as optional sidecar (Q76) |
 | FreeCAD driver | Kept as an optional integration, outside the main path (Q77, §5.1) |
 | SolidCraft driver | Kept as optional, through MCP from Rust (Q77) |
-| Online on Cloudflare | Kept unchanged; moves to the shared WASM host in Phase 1; UI decided in Phase 6 (Q75) |
-| Self-hosted (archive / Docker) | Kept, rebuilt as one Rust program that serves the web Studio, CLI and MCP (Q78) |
+| Online on Cloudflare | Kept; moves to the shared WASM host in Phase 1; UI decided in Phase 6 (Q75); its static folder is the self-hosting download (Q81) |
+| Self-hosted (archive / Docker) | Retired as an edition (Q81): no server, Docker or dedicated package; code removed in Phase R |
 | Web Studio (JS) | Kept as reference until the native app reaches parity, and on Online until Phase 6 |
 | SQLite catalog export | Kept only if someone uses it; `rusqlite` if so |
 | Leptos pilot | Removed once a decision on the web UI is taken |
@@ -323,13 +334,15 @@ for it; FreeCAD brings its own.
 | Tag | Question | Decision |
 | --- | --- | --- |
 | Q73 | Start a native desktop edition after 1.5? | Yes, after the Phase 0 prototypes and their go/no-go |
-| Q74 | UI framework for the native app | GPUI, confirmed by the Phase 0 prototype |
+| Q74 | UI framework for the native app | GPUI, confirmed by the Phase 0 prototype; reopened by Q82 as a GPUI vs egui comparison |
 | Q75 | Online's UI | Keep the web Studio (JS + WASM); re-evaluate GPUI web at the Phase 6 gate |
 | Q76 | STEP without Python | cadrum over Open CASCADE |
 | Q77 | SolidCraft and FreeCAD | Both kept as optional integrations; the main path stays cadrum / Open CASCADE. FreeCAD is kept because it is far more mature than SolidCraft (§5.1) |
-| Q78 | Self-hosted edition | Kept, rebuilt as one Rust program |
+| Q78 | Self-hosted edition | ~~Kept, rebuilt as one Rust program~~ — replaced by Q81 |
 | Q79 | Python reference engine and tests | Freeze its results into reference files, then remove Python |
 | Q80 | Platform order | macOS first, then Windows and Linux (they still compile from day one) |
+| Q81 | Editions (replaces Q78) | Two editions: Online (Cloudflare) and the native app. Self-hosted is no longer an edition with its own server: only Online's static folder is offered for download, to put on any web server (no Docker or dedicated package, no separate Self-hosted release checks; at most one smoke that the folder works from a generic static server). Removing Self-hosted from the code is its own phase (Phase R) |
+| Q82 | Toolkit comparison | Phase 0 builds the same prototype with egui/eframe (wgpu, optionally vello for 2D, as SolidCraft does with egui + winit + wgpu + vello) and on the web; the go/no-go compares GPUI and egui side by side: screenshots, smoothness, lines of code, build times, binary size, web maturity, API stability. Exact egui version pinned |
 
 Further guidance from the user (9 December 2026):
 
@@ -340,6 +353,9 @@ Further guidance from the user (9 December 2026):
   with today's web Studio.
 - **Timing.** Phase 4 (the full native app) starts only when the product's
   features have stabilised; the shared Rust core is ported first.
+- **iOS and iPadOS** come later, after macOS (GPUI has an iOS platform crate;
+  eframe's iOS support is to be checked then). Until then iPad users use
+  Online.
 
 ## Sources
 
