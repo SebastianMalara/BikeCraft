@@ -11787,7 +11787,9 @@ async function exerciseRearTriangle(page) {
   assert.equal(await page.getByLabel('Mostra sella e trasmissione in pianta').isVisible(), false);
   assert.match(await page.locator('#drawing [data-rear-measure="old"]').textContent(), /OLD 142 mm/);
   assert.match(await page.locator('#drawing [data-rear-measure="references"]').textContent(), /DS 135 mm/);
+  await closeOpenPanels(page);
   await page.locator('#drawing [data-rear-part="dropout_left"] rect').click();
+  await assertOpenPanel(page, 'panel-chain-stays');
   assert.equal(await member.inputValue(), 'dropout_left');
   await member.selectOption('chain_drive');
   assert.equal(await page.locator('#drawing [data-rear-part="chain_drive"].selected-rear').count(), 1);
