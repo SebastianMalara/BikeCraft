@@ -266,6 +266,8 @@ struct Assembly {
     previous_drivetrain: Option<PreviousDrivetrain>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     drivetrain_lab: Option<crate::drivetrain_lab::Study>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    suspension_kinematics: Option<crate::kinematics::Study>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -347,6 +349,7 @@ impl Assembly {
             component_presets: Default::default(),
             previous_drivetrain: None,
             drivetrain_lab: None,
+            suspension_kinematics: None,
         };
         assembly.validate()?;
         Ok(assembly)
@@ -360,6 +363,9 @@ impl Assembly {
         }
 
         if let Some(study) = &self.drivetrain_lab {
+            study.validate()?;
+        }
+        if let Some(study) = &self.suspension_kinematics {
             study.validate()?;
         }
         if let Some(rider) = &self.rider {
@@ -901,6 +907,26 @@ pub fn set_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
     assembly.rider = (!configuration.is_null())
         .then(|| crate::rider::Configuration::read(configuration))
         .transpose()?;
+    Ok(json!(assembly))
+}
+
+pub(crate) fn set_kinematics(document: &Value, study: &Value) -> CoreResult<Value> {
+    let study = (!study.is_null())
+        .then(|| crate::kinematics::Study::read(study))
+        .transpose()?;
+    if let Some(study) = &study {
+        study.validate()?;
+    }
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        let frame = documents::load_document(document)?;
+        if study.is_none() {
+            return Ok(frame);
+        }
+        Assembly::promote(frame)?
+    };
+    assembly.suspension_kinematics = study;
     Ok(json!(assembly))
 }
 

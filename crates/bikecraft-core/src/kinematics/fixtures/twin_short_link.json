@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "layout": {
+    "kind": "four_bar",
+    "a": {
+      "x": 46,
+      "z": -5.9
+    },
+    "b": {
+      "x": 71.4,
+      "z": 12.6
+    },
+    "c": {
+      "x": 60.7,
+      "z": 53.1
+    },
+    "d": {
+      "x": -42.3,
+      "z": 6.1
+    }
+  },
+  "axle": {
+    "body": "coupler",
+    "top_out": {
+      "x": -441,
+      "z": 6.9
+    }
+  },
+  "shock_eyes": [
+    {
+      "body": "frame",
+      "top_out": {
+        "x": 24,
+        "z": 225
+      }
+    },
+    {
+      "body": "rocker",
+      "top_out": {
+        "x": 60.7,
+        "z": 53.1
+      }
+    }
+  ],
+  "end_angle_deg": 20,
+  "provenance": "CA3127688C, claim 5. Published at-rest pivot and axle dimensions. Shock mounts and sweep angle are authored."
+}

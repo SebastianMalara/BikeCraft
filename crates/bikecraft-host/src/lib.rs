@@ -22,6 +22,7 @@ pub mod bikegeocalc;
 pub mod changes;
 pub mod history;
 pub mod json;
+pub mod kinematics;
 pub mod project;
 
 use bikecraft_core::{CoreError, Resources};

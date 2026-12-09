@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "layout": {
+    "kind": "four_bar",
+    "a": {
+      "x": 0,
+      "z": 0
+    },
+    "b": {
+      "x": -394,
+      "z": -10
+    },
+    "c": {
+      "x": -184,
+      "z": 296
+    },
+    "d": {
+      "x": -93,
+      "z": 285
+    }
+  },
+  "axle": {
+    "body": "coupler",
+    "top_out": {
+      "x": -422,
+      "z": 0
+    }
+  },
+  "shock_eyes": [
+    {
+      "body": "frame",
+      "top_out": {
+        "x": 0,
+        "z": 0
+      }
+    },
+    {
+      "body": "rocker",
+      "top_out": {
+        "x": -108,
+        "z": 333
+      }
+    }
+  ],
+  "end_angle_deg": -15,
+  "provenance": "Aalborg University, Modelling and Dimensioning the Rear Suspension of a Mountain Bike, Fig. 7.1, configuration A. Digitized estimate. The lower frame joint is the test origin and the sweep angle is authored."
+}

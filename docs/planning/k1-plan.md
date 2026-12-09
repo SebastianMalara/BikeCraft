@@ -28,9 +28,9 @@ end of the configured sweep. Draw the finite axle-carrier instant-centre
 locus and the current centre, clipping centres far outside the drawing.
 Break the trace at infinity and indicate the instant-centre direction there.
 
-Use a keyboard-operable travel slider. Index it by wheel travel when the
-relationship is monotone and by sweep position when a wheel height has more
-than one pose. Keep its cursor, the drawing and both plots on the same solved
+Use a keyboard-operable travel slider. Index it by wheel travel on an
+increasing sampled sweep and by sweep position when the samples show
+stationary or reversing wheel travel. Keep its cursor, the drawing and both plots on the same solved
 pose. The axle path plots horizontal shift against vertical travel. The
 leverage curve plots signed wheel mm per shock mm against wheel travel, with
 gaps at unavailable samples. Include current travel, fore/aft shift,
@@ -61,7 +61,9 @@ and shock eyes, optional shock stroke limit, optional drive and optional
 provenance text. The top-out eye-to-eye is derived from the two eyes.
 Coordinates and pitch radii are explicit study inputs. A frame or gearing
 edit leaves the study dimensions as authored. Reconcile datums explicitly
-before using a changed project as a dimensional reference.
+before using a changed project as a dimensional reference. See the portable
+[Horst-type](../../crates/bikecraft-core/src/kinematics/fixtures/horst_four_bar.json)
+and [twin short-link](../../crates/bikecraft-core/src/kinematics/fixtures/twin_short_link.json) fixtures.
 
 The tensioned drive run goes from the BB ring pitch circle to the axle cog
 pitch circle, optionally via one idler attached to any available body.
@@ -81,7 +83,11 @@ route in mm. It also reports BB-to-axle distance as a separate reading.
   2–1001). `kinematics.pose` takes `{study, fraction}`.
   `project.kinematics.apply` takes `{document, study}` and returns
   `{document}`. Use `Engine::execute`, `Engine::operation` in egui,
-  or `bikecraft_host::kinematics` on native.
+  or `bikecraft_host::kinematics` on native. The sweep returns
+  `poses`, `sampled_wheel_travel_increasing` and `progression_percent`.
+  Each pose includes A or A–D in `pivots`, `axle`, `axle_shift_mm`,
+  `shock_eyes`, `shock_length_mm`, `compression_mm`, `leverage_ratio`,
+  `instant_centre`, `bb_to_axle_mm`, optional `drive` and `diagnostics`.
 - The driver rotates analytically. The four-bar closes by intersecting the
   B-centred coupler circle with the D-centred rocker circle on the top-out
   side. Test endpoint and interior extrema of the B–D distance to reject
@@ -100,15 +106,20 @@ route in mm. It also reports BB-to-axle distance as a separate reading.
 - Ingenlath, *Multibody Simulation Based Bicycle Design*, RWTH Aachen (2019),
   §4.1, classifies the single-pivot, rocker-driven, Horst-type and twin-link
   layouts. [Figure 4.2](https://publications.rwth-aachen.de/record/780159/files/780159.pdf#page=92).
-- Morsbøl et al., *Modelling and Dimensioning the Rear Suspension of a
+- Damgaard et al., *Modelling and Dimensioning the Rear Suspension of a
   Mountain Bike*, Aalborg University (2009), §6.1, gives the four-bar
-  position and velocity constraints. [Kinematic model](https://kann.dk/files/53b_I6.pdf#page=26).
-- *Path Analysis*, §2.3 and Chapter 4 (2003), gives the Kennedy construction
-  and independent published axle-path and instant-centre references. Use
-  two digitized layout fixtures with tracing tolerances. Label illustrative
-  shock mounts as authored where the figures omit them. [Instant centres](https://www.cykelkram.dk/wp-content/uploads/2023/09/Path-Analysis-A-Bicycle-Rear-Suspension-Analysis-Method.pdf#page=28) · [Layout studies](https://www.cykelkram.dk/wp-content/uploads/2023/09/Path-Analysis-A-Bicycle-Rear-Suspension-Analysis-Method.pdf#page=67).
+  position and velocity constraints used in the independent check. Fig. 7.1
+  provides the Horst-type fixture. Its joint centres and shock eye are traced
+  from the vector chart grid at millimetre resolution. The lower frame joint
+  serves as a translated test origin. The test prescribes its own interval. [Kinematic model](https://kann.dk/files/53b_I6.pdf#page=26) · [Configuration A](https://kann.dk/files/53b_I6.pdf#page=76).
+- CA3127688C claim 5 provides the second fixture, with dimensioned top-out
+  pivots and axle for a twin short-link layout. The test prescribes its own
+  shock mounts and sweep. Compare the two fixtures with independently solved
+  closure and finite-difference leverage. [Claim 5](https://patents.google.com/patent/CA3127688C/en#claims).
+- Sasaki and Ejvinsson, *Path Analysis*, §2.3 and Chapter 4 (2001), gives the Kennedy construction
+  and compares the resulting paths for published layouts. [Instant centres](https://www.cykelkram.dk/wp-content/uploads/2023/09/Path-Analysis-A-Bicycle-Rear-Suspension-Analysis-Method.pdf#page=28) · [Layout studies](https://www.cykelkram.dk/wp-content/uploads/2023/09/Path-Analysis-A-Bicycle-Rear-Suspension-Analysis-Method.pdf#page=67).
 - *Bicycle Idler Drivetrain Analysis*, BCIT, documents high-pivot routing.
-  [Drivetrain study](https://circuit.bcit.ca/repository/islandora/object/repository%3A905/datastream/PDF/download/citation.pdf#page=22).
+  [Drivetrain study](https://repository.lib.bcit.ca/islandora/bicycle-idler-drivetrain-analysis-association-norco-bicycles).
 
 ## Rules for every package
 
@@ -145,9 +156,8 @@ preservation through edits and save/reopen, operation parity and a WASM build.
 **Goal.** Build the schematic, plotting, editor, preset data and slider.
 Expose a study-window controller to P2.
 
-**Owns:** `apps/bikecraft-egui/app/src/kinematics/`,
-`app/assets/i18n/shell-kinematics.json` and `app/tests/kinematics.rs`
-(paths under `apps/bikecraft-egui/`).
+**Owns** (under `apps/bikecraft-egui/`) `app/src/kinematics/`,
+`app/assets/i18n/shell-kinematics.json` and `app/tests/kinematics.rs`.
 
 **Must not touch:** The shared app registry/host files and core files.
 
@@ -164,9 +174,8 @@ scrubbing create no revisions. Validate compact and wide layouts in both themes.
 **Goal.** Register the command and route activation/focus/save through the
 shared U3 shell. Attach only validated inputs through the core transaction.
 
-**Owns:** `apps/bikecraft-egui/app/src/{app,commands,form_ui,i18n}.rs`,
-`app/src/forms/{mod,studi}.rs`, `app/tests/kinematics_shell.rs` and
-`README.md` under `apps/bikecraft-egui/`.
+**Owns** (under `apps/bikecraft-egui/`) `app/src/{app,commands,form_ui,i18n}.rs`,
+`app/src/forms/{mod,studi}.rs`, `app/tests/kinematics_shell.rs` and `README.md`.
 
 **Must not touch:** P1 and P0 files.
 
