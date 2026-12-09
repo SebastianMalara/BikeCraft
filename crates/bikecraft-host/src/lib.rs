@@ -1,0 +1,82 @@
+//! BikeCraft host logic with no server, no HTTP and no file-system assumptions
+//! (Rust plan, Phase 1). Callers hand in bytes and get bytes and documents back;
+//! the egui app (native and WebAssembly) uses it today, and the Online adapters
+//! can call the same functions through `bikecraft-wasm` later.
+//!
+//! What is here (the pieces the egui app's U2 phase needs):
+//!
+//! - [`json`]: project files and revision ids written exactly as the web Studio
+//!   and the Online archive write them.
+//! - [`project`]: open (size, JSON and object checks, then the core's own
+//!   normalisation, as Studio's Open does) and save.
+//! - [`history`]: undo and redo over every edit, each step named by its revision.
+//! - [`changes`]: the "changed dimensions" summary between two revisions.
+//! - [`bcad`]: BikeCAD `.bcad` import (port of `bikecraft.bcad` and
+//!   `static_demo/host-imports.js`).
+//! - [`bikegeocalc`]: geometry-calculator import (file or share link) around the
+//!   core's `import.bikegeocalc`.
+
+pub mod bcad;
+pub mod bikegeocalc;
+pub mod changes;
+pub mod history;
+pub mod json;
+pub mod project;
+
+use bikecraft_core::{CoreError, Resources};
+use serde_json::{json, Value};
+
+/// A failure the user can act on. `key` names the message in Studio's tables
+/// (`project.badJson`, `import.error.xml`, …) when there is one, else the core's
+/// error code; `message` is the text Studio's host gives (Italian for the import
+/// errors, as in Python and the Online adapter) or the core's message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HostError {
+    pub key: String,
+    pub message: String,
+}
+
+impl HostError {
+    pub fn new(key: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<CoreError> for HostError {
+    fn from(e: CoreError) -> Self {
+        Self {
+            key: e.code,
+            message: e.message,
+        }
+    }
+}
+
+impl std::fmt::Display for HostError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for HostError {}
+
+/// Run one core operation through the versioned contract, as the Python host's
+/// `native_runtime.run` and the Online adapter's `run` do.
+pub fn run(operation: &str, payload: Value, resources: &Resources) -> Result<Value, HostError> {
+    let out = bikecraft_core::execute(
+        &json!({"contract_version": 1, "operation": operation, "payload": payload}),
+        resources,
+    );
+    if out["ok"] == json!(true) {
+        return Ok(out["result"].clone());
+    }
+    let e = &out["errors"][0];
+    Err(HostError::new(
+        e["code"].as_str().unwrap_or("core_error"),
+        e["message"]
+            .as_str()
+            .unwrap_or("The core rejected the request."),
+    ))
+}

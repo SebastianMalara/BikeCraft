@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties version="1.0">
+  <comment>BikeCAD Pro</comment>
+  <!-- a comment -->
+  <entry key="Head angle"> 71.5 </entry>
+  <entry key="Version">bad version</entry>
+  <entry key="Wheel diameter front">700</entry>
+</properties>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+  <entry key="Version">15.0</entry>
+  <entry key="Head angle">73.0</entry>
+  <entry key="Top tube front center measure style">3</entry>
+  <entry key="FCD textfield">392.3</entry>
+  <entry key="Stack">565.6</entry>
+  <entry key="BB measure style">0</entry>
+  <entry key="BB textfield">70.0</entry>
+  <entry key="CS measure style">0</entry>
+  <entry key="CS textfield">405.0</entry>
+  <entry key="ST measure style">0</entry>
+  <entry key="Seat tube length">466.0</entry>
+  <entry key="Seat angle">74.0</entry>
+  <entry key="Wheel diameter front">674.0</entry>
+  <entry key="Wheel diameter rear">674.0</entry>
+  <entry key="Wheel width rear">23.0</entry>
+</properties>

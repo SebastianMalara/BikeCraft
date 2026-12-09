@@ -1,0 +1,319 @@
+{
+ "preset": "road",
+ "result": {
+  "document": {
+   "schema_version": 1,
+   "units": {
+    "length": "mm",
+    "angle": "deg"
+   },
+   "conventions": {
+    "coordinates": "bb_origin_x_forward_y_left_z_up",
+    "seat_angle_reference": "bb_to_seat_top_chord"
+   },
+   "geometry": {
+    "name": "Progetto BCAD",
+    "reach": 397.22759100145674,
+    "stack": 555.0,
+    "head_angle": 73.0,
+    "head_length": 150.0,
+    "seat_angle": 73.5,
+    "seat_length": 500.0,
+    "chainstay": 410.0,
+    "bb_drop": 78.7596143909285,
+    "rear_old": 142.0,
+    "bb_width": 68.0,
+    "bb_od": 40.0,
+    "bb_bore": null,
+    "chainstay_layout": "tubular",
+    "head_od": 52.0,
+    "head_id": 44.0,
+    "seat_od": 28.6,
+    "seat_wall": 0.8,
+    "seat_bend_height": 130.0,
+    "seat_bend_offset": 0.0,
+    "seat_joint_inset": 40.0,
+    "top_joint_inset": 25.0,
+    "down_joint_inset": 35.0,
+    "fork_length": 370.0,
+    "fork_offset": 45.0,
+    "lower_headset_stack": 12.0,
+    "front_bsd": 622.0,
+    "front_tire_height": 28.0,
+    "rear_bsd": 622.0,
+    "rear_tire_height": 28.0,
+    "rear_tire_width": 28.0,
+    "top_tube": {
+     "code": "ZONL12670",
+     "trim_start": 15.0,
+     "reverse": false
+    },
+    "down_tube": {
+     "code": "ZONA12750",
+     "trim_start": 10.0,
+     "reverse": false
+    },
+    "source_id": "user-bcad"
+   },
+   "constraints": {
+    "mode": "front_center_head_length",
+    "locked_fields": [],
+    "frame_locked": false,
+    "rear_mode": "chainstay",
+    "bb_mode": "bb_height"
+   },
+   "evidence": {
+    "name": {
+     "basis": "declared",
+     "reference": null,
+     "note": ""
+    },
+    "reach": {
+     "basis": "assumed",
+     "reference": "bcad-sha256:240b7d0ecb96a854705011070a16ff98f4b58483dcabe09b7947412749589f14",
+     "note": "Solved from source controls and preset assumptions."
+    },
+    "stack": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "head_angle": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "head_length": {
+     "basis": "imported",
+     "reference": "bcad-sha256:240b7d0ecb96a854705011070a16ff98f4b58483dcabe09b7947412749589f14;property=Head tube length textfield;selector=Top tube front center measure style=1",
+     "note": ""
+    },
+    "seat_angle": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_length": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "chainstay": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "bb_drop": {
+     "basis": "assumed",
+     "reference": "bcad-sha256:240b7d0ecb96a854705011070a16ff98f4b58483dcabe09b7947412749589f14",
+     "note": "Solved from source controls and preset assumptions."
+    },
+    "rear_old": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "bb_width": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "bb_od": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "bb_bore": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "chainstay_layout": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "head_od": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "head_id": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_od": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_wall": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_bend_height": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_bend_offset": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "seat_joint_inset": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Demonstration default; not a measured dimension."
+    },
+    "top_joint_inset": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "down_joint_inset": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "fork_length": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "fork_offset": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "lower_headset_stack": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "front_bsd": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "front_tire_height": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "rear_bsd": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "rear_tire_height": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "rear_tire_width": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "top_tube": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "down_tube": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "source_id": {
+     "basis": "imported",
+     "reference": "bcad-sha256:240b7d0ecb96a854705011070a16ff98f4b58483dcabe09b7947412749589f14",
+     "note": ""
+    },
+    "head_upper_od": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "tube_overrides": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    },
+    "rear_triangle": {
+     "basis": "assumed",
+     "reference": null,
+     "note": "Illustrative starting value; not a measured dimension."
+    }
+   },
+   "origin_format": "bikecad_bcad"
+  },
+  "source_version": null,
+  "bcad_sha256": "240b7d0ecb96a854705011070a16ff98f4b58483dcabe09b7947412749589f14",
+  "preset": "road",
+  "mapped_fields": [
+   {
+    "key": "FCD textfield",
+    "field": "front_center",
+    "value": 595.0,
+    "unit": "mm"
+   },
+   {
+    "key": "Head tube length textfield",
+    "field": "head_length",
+    "value": 150.0,
+    "unit": "mm"
+   },
+   {
+    "key": "BB textfield",
+    "field": "bb_height",
+    "value": 267.0,
+    "unit": "mm"
+   }
+  ],
+  "assumed_fields": [
+   "bb_bore",
+   "bb_drop",
+   "bb_od",
+   "bb_width",
+   "chainstay",
+   "chainstay_layout",
+   "down_joint_inset",
+   "down_tube",
+   "fork_length",
+   "fork_offset",
+   "front_bsd",
+   "front_tire_height",
+   "head_angle",
+   "head_id",
+   "head_od",
+   "head_upper_od",
+   "lower_headset_stack",
+   "reach",
+   "rear_bsd",
+   "rear_old",
+   "rear_tire_height",
+   "rear_tire_width",
+   "rear_triangle",
+   "seat_angle",
+   "seat_bend_height",
+   "seat_bend_offset",
+   "seat_joint_inset",
+   "seat_length",
+   "seat_od",
+   "seat_wall",
+   "stack",
+   "top_joint_inset",
+   "top_tube",
+   "tube_overrides"
+  ],
+  "ignored_count": 2,
+  "warnings": [
+   "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.",
+   "Alcune quote vengono ricalcolate dalle modalità importate usando il preset."
+  ]
+ }
+}

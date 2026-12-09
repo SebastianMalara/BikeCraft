@@ -1,0 +1,293 @@
+//! Parity with the Python host and Studio, on the repository's fixtures and
+//! examples (read only):
+//!
+//! - `.bcad` imports give the Python reference's document and report
+//!   (`tests/fixtures/bcad`, written by `make_bcad_fixtures.py`) and its errors;
+//! - geometry-calculator files and links import as the Python tests expect;
+//! - every project in `examples/` opens, saves and reopens with the same values,
+//!   and a second save writes the same bytes.
+
+use std::path::{Path, PathBuf};
+
+use bikecraft_core::Resources;
+use bikecraft_host::{bcad, bikegeocalc, history::History, json, project};
+use serde_json::Value;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn resources() -> Resources {
+    let catalog: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("src/bikecraft/data/catalog.json")).unwrap(),
+    )
+    .unwrap();
+    Resources::from_catalog(&catalog).unwrap()
+}
+
+/// Numbers equal to 1e-9 relative (Python and Rust share the solver, so this only
+/// absorbs the last bit of float printing).
+fn close(a: &Value, b: &Value, path: &str, diffs: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => {
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            if (x - y).abs() > 1e-9 * x.abs().max(y.abs()).max(1.0) {
+                diffs.push(format!("{path}: {x} != {y}"));
+            }
+        }
+        (Value::Object(m), Value::Object(n)) => {
+            for k in m.keys().chain(n.keys().filter(|k| !m.contains_key(*k))) {
+                close(
+                    m.get(k).unwrap_or(&Value::Null),
+                    n.get(k).unwrap_or(&Value::Null),
+                    &format!("{path}/{k}"),
+                    diffs,
+                );
+            }
+        }
+        (Value::Array(m), Value::Array(n)) if m.len() == n.len() => {
+            for (i, (x, y)) in m.iter().zip(n).enumerate() {
+                close(x, y, &format!("{path}/{i}"), diffs);
+            }
+        }
+        _ if a == b => {}
+        _ => diffs.push(format!("{path}: {a} != {b}")),
+    }
+}
+
+#[test]
+fn bcad_imports_match_the_python_reference() {
+    let resources = resources();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bcad");
+    let mut cases: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "bcad"))
+        .collect();
+    cases.sort();
+    assert!(cases.len() >= 15, "{} cases", cases.len());
+    for case in cases {
+        let name = case.file_stem().unwrap().to_string_lossy().into_owned();
+        let expected: Value =
+            serde_json::from_str(&std::fs::read_to_string(case.with_extension("json")).unwrap())
+                .unwrap();
+        let preset = expected["preset"].as_str().unwrap();
+        let text = bcad::decode(&std::fs::read(&case).unwrap()).unwrap();
+        let got = bcad::import(&text, preset, None, &resources);
+        if let Some(error) = expected["error"].as_str() {
+            let e = got.expect_err(&name);
+            assert_eq!(e.message, error, "{name}");
+            continue;
+        }
+        let got = got.unwrap_or_else(|e| panic!("{name}: {e}"));
+        let result = &expected["result"];
+        let mut diffs = Vec::new();
+        close(&got.document, &result["document"], "document", &mut diffs);
+        for key in [
+            "source_version",
+            "bcad_sha256",
+            "preset",
+            "mapped_fields",
+            "assumed_fields",
+            "ignored_count",
+            "warnings",
+        ] {
+            close(&got.report[key], &result[key], key, &mut diffs);
+        }
+        assert!(diffs.is_empty(), "{name}: {diffs:#?}");
+        // The key order of the document is Python's too (Studio shows the file as is).
+        assert_eq!(
+            got.document.as_object().unwrap().keys().collect::<Vec<_>>(),
+            result["document"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .collect::<Vec<_>>(),
+            "{name}"
+        );
+        // Every warning has a Studio message.
+        for w in got.report["warnings"].as_array().unwrap() {
+            assert!(
+                bcad::message_key(w.as_str().unwrap()).is_some(),
+                "{name}: {w}"
+            );
+        }
+    }
+}
+
+#[test]
+fn bikegeocalc_files_and_links_import_the_same_project() {
+    let resources = resources();
+    let dir = root().join("tests/fixtures/bikegeocalc");
+    for bike in ["road", "gravel", "touring"] {
+        let raw = std::fs::read(dir.join(format!("{bike}.json"))).unwrap();
+        let text = bikegeocalc::decode(&raw).unwrap();
+        let mut file = bikegeocalc::import(bikegeocalc::Source::File, &text, &resources).unwrap();
+        let link = std::fs::read_to_string(dir.join(format!("{bike}.url"))).unwrap();
+        let mut shared = bikegeocalc::import(bikegeocalc::Source::Link, &link, &resources).unwrap();
+        assert_eq!(
+            shared.as_object_mut().unwrap().remove("shadow"),
+            Some(Value::Bool(bike == "touring"))
+        );
+        assert_eq!(
+            file.as_object_mut().unwrap().remove("shadow"),
+            Some(Value::Bool(false))
+        );
+        assert!(json::same(&file, &shared), "{bike}");
+        let source: Value = serde_json::from_slice(&raw).unwrap();
+        let geometry = &file["document"]["frame"]["geometry"];
+        assert_eq!(geometry["name"], source["name"]);
+        assert_eq!(geometry["source_id"], "user-bikegeocalc");
+        // The imported document opens as a project.
+        project::normalize(&file["document"], &resources).unwrap();
+    }
+    assert_eq!(
+        bikegeocalc::decode(&vec![b' '; bikegeocalc::MAX_FILE_BYTES + 1])
+            .unwrap_err()
+            .key,
+        "bikegeocalc.error.size"
+    );
+    assert_eq!(
+        bikegeocalc::decode(&[0xff, 0xfe]).unwrap_err().key,
+        "bikegeocalc.error.file"
+    );
+    let bad = bikegeocalc::import(
+        bikegeocalc::Source::Link,
+        "https://example.org/?x",
+        &resources,
+    )
+    .unwrap_err();
+    assert!(bad.key.starts_with("bikegeocalc.error."), "{bad:?}");
+}
+
+/// Example files that are not projects (MCP configuration, CSV) and why.
+fn not_a_project(name: &str, doc: &Value) -> Option<&'static str> {
+    if name == "mcp-server.json" {
+        return Some("MCP client configuration");
+    }
+    if !name.ends_with(".json") {
+        return Some("not JSON");
+    }
+    let _ = doc;
+    None
+}
+
+/// Examples the core's side preview refuses, so Studio's Open refuses them as well:
+/// study documents and configurations (tandem, bakfiets, beam, power unit, longtail
+/// study, appearance, cable steering, frame graphs), which Studio opens in their own
+/// dialogs, and seat-tube-less frames (connectivity operations only).
+const REFUSED: &[&str] = &[
+    "appearance-study.json",
+    "bakfiets-bucket-study-document.json",
+    "bakfiets-long-john-study.json",
+    "bakfiets-study-document.json",
+    "bakfiets-tie-interface-steered-study.json",
+    "bakfiets-tie-interface-study.json",
+    "beam-hosted-joint-study.json",
+    "beam-plate-path-study.json",
+    "beam-rear-support-study.json",
+    "beam-seatless-export-study.json",
+    "cable-steering-study.json",
+    "explicit-beam-study.json",
+    "general-graph-coaxial-joint-study.json",
+    "general-graph-study.json",
+    "longtail-559-406-study.json",
+    "open-branched-frame-graph.json",
+    "power-unit-mount-interface-study.json",
+    "power-unit-study-document.json",
+    "power-unit-study.json",
+    "seat-tube-less-connectivity-study.json",
+    "seat-tube-less-rear-connected-study.json",
+    "seat-tube-less-rear-hosted-study.json",
+    "seat-tube-less-rear-study.json",
+    "tandem-rear-bb-study.json",
+    "tandem-step-through-study-document.json",
+    "tandem-study-document.json",
+    "tandem-two-station-study.json",
+];
+
+#[test]
+fn every_example_project_round_trips() {
+    let resources = resources();
+    let mut names: Vec<String> = std::fs::read_dir(root().join("examples"))
+        .unwrap()
+        .filter_map(|e| {
+            let e = e.unwrap();
+            e.file_type()
+                .unwrap()
+                .is_file()
+                .then(|| e.file_name().to_string_lossy().into_owned())
+        })
+        .collect();
+    names.sort();
+    let mut opened = 0;
+    let mut report = Vec::new();
+    let mut refused: Vec<&str> = Vec::new();
+    for name in &names {
+        let bytes = std::fs::read(root().join("examples").join(name)).unwrap();
+        let parsed = project::parse(&bytes);
+        if let Some(why) = parsed
+            .as_ref()
+            .ok()
+            .and_then(|d| not_a_project(name, d))
+            .or(parsed.is_err().then_some("not a JSON object"))
+        {
+            report.push(format!("skip {name}: {why}"));
+            continue;
+        }
+        let first = match project::open(&bytes, &resources) {
+            Ok(d) => d,
+            Err(e) => {
+                // Studio's Open refuses these too (same core call): listed, not round-tripped.
+                refused.push(name.as_str());
+                report.push(format!("refused {name}: {e} ({})", e.key));
+                continue;
+            }
+        };
+        let saved = project::save(&first);
+        let second =
+            project::open(&saved, &resources).unwrap_or_else(|e| panic!("{name} reopened: {e}"));
+        assert!(
+            json::same(&first, &second),
+            "{name}: reopening the saved file changed the document"
+        );
+        assert_eq!(
+            project::save(&second),
+            saved,
+            "{name}: a second save wrote different bytes"
+        );
+        // The saved text parses back to the same values (no lost precision).
+        let reparsed: Value = serde_json::from_slice(&saved).unwrap();
+        assert!(json::same(&reparsed, &first), "{name}");
+        // A history over the opened file starts clean and stays clean after a no-op.
+        let mut h = History::new(second, "opened", "", true);
+        assert!(!h.commit(reparsed, "params", "") && !h.dirty(), "{name}");
+        // For the Studio cross-check (`tests/studio_files.cjs`): what the WebAssembly
+        // core hands to JavaScript (compact) and what this crate saves.
+        if let Ok(dir) = std::env::var("BIKECRAFT_ROUNDTRIP_DIR") {
+            let dir = Path::new(&dir);
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(
+                dir.join(format!("{name}.compact")),
+                serde_json::to_string(&first).unwrap(),
+            )
+            .unwrap();
+            std::fs::write(dir.join(format!("{name}.saved")), &saved).unwrap();
+        }
+        opened += 1;
+        report.push(format!(
+            "ok   {name}: {} bytes, revision {}",
+            saved.len(),
+            &h.revision()[..12]
+        ));
+    }
+    if let Ok(out) = std::env::var("BIKECRAFT_ROUNDTRIP_REPORT") {
+        std::fs::write(out, report.join("\n") + "\n").unwrap();
+    }
+    assert_eq!(refused, REFUSED, "{}", report.join("\n"));
+    assert!(
+        opened >= 27,
+        "only {opened} example projects opened:\n{}",
+        report.join("\n")
+    );
+}
