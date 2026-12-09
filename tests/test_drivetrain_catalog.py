@@ -273,3 +273,44 @@ async def test_mcp_lists_and_binds_an_internal_drive():
             })
             assert not result.isError
             assert decode_result(result)['document']['drivetrain']['catalog'] == binding
+
+
+@pytest.mark.parametrize(('largest', 'status'), [(36, 'compatible'), (37, 'warning'), (40, 'incompatible')])
+def test_picker_and_saved_fit_agree_without_blocking(largest, status):
+    original = json.loads(Path('tests/fixtures/core_contract/v1/assembly_flat.json').read_text())
+    document = native_runtime.run('assembly.drivetrain', {'document': original})['document']
+    document['drivetrain']['cassette'][-1]['teeth'] = largest
+    selection = {
+        slot: [{key: row[key] for key in ('teeth', 'chainline_mm')} for row in document['drivetrain'][slot]]
+        for slot in ('chainrings', 'cassette')
+    }
+    candidate = {'id': 'shimano-rd-rx400'}
+    result = native_runtime.run('drivetrain.picker', {
+        'slot': 'rear_derailleur', 'selection': selection, 'candidates': [candidate],
+    })
+    applied = native_runtime.run('component.catalog_apply', {
+        'document': document, 'slot': 'rear_derailleur', 'snapshot': candidate,
+    })
+    checks = applied['fit']['checks']
+    assert checks['largest_cog']['status'] == status
+    assert checks['largest_cog']['required'] == largest
+    assert checks['largest_cog']['component'] == {'min': 32, 'max': 36}
+    assert result['problems'][0].get('largest_cog') == (None if status == 'compatible' else checks['largest_cog'])
+    reopened = load_project(json.loads(json.dumps(applied['document'])))
+    assert resolve_assembly(reopened)['drivetrain']['catalog']['rear_derailleur']['checks'] == checks
+
+
+def test_chain_family_check_survives_apply_and_reopen():
+    source = json.loads(Path('tests/fixtures/core_contract/v1/assembly_flat.json').read_text())
+    applied = native_runtime.run('assembly.drivetrain', {'document': source, 'changes': {
+        'catalog': {'rear_derailleur_id': 'shimano-rd-rx400', 'chain_id': 'shimano-cn-lg500'},
+    }})
+    reopened = load_project(json.loads(json.dumps(applied['document'])))
+    assert reopened.drivetrain.catalog.chain_id == 'shimano-cn-lg500'
+    catalog = native_runtime.run('assembly.solve', applied)['drivetrain']['catalog']
+    assert catalog['chain']['checks']['chain_speeds']['status'] == 'compatible'
+    assert catalog['chain']['checks']['rear_derailleur_chain'] == {
+        'required': ['HG-X 10-speed'], 'component': ['LINKGLIDE', 'HG 11-speed'],
+        'status': 'incompatible', 'reason': 'differs_from_published_requirement',
+    }
+    assert resolve_assembly(reopened)['drivetrain']['catalog'] == catalog

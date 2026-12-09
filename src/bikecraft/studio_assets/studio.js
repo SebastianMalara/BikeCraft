@@ -1344,9 +1344,9 @@ const attachDrivetrain = $("#attach-drivetrain");
 const driveWizard = bindDrivetrainWizard({
   attach: attachDrivetrain, grid: $("#drive-grid"), catalog: componentCatalog,
   current: () => documentState,
-  request: async (operation, payload) => {
+  request: async (operation, payload, resultOnly) => {
     try {
-      return await core.request(++revision, {operation, payload, view: "side"});
+      return await core.request(++revision, {operation, payload, view: "side", resultOnly});
     } catch (error) {
       onExportCoreError(error);
       throw error;
@@ -2566,7 +2566,7 @@ function showDrivetrainGears(drivetrain, metrics, ratioEvidence) {
 function syncDrivetrain(resolved, resetInputs) {
   const drivetrain = documentState.drivetrain;
   drivetrainDetails.hidden = !drivetrain;
-  driveWizard.sync(documentState, resetInputs);
+  driveWizard.sync(documentState, resetInputs, resolved);
   if (resetInputs || !drivetrain) {
     for (const details of [...drivetrainDetails.querySelectorAll("details"), $(".drive-dimensions")]) details.open = false;
   }

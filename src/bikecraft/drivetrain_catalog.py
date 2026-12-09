@@ -43,6 +43,7 @@ def bounded(actual, minimum, maximum):
 def report(record, checks):
     statuses = {value['status'] for value in checks.values()}
     status = ('incompatible' if 'incompatible' in statuses else
+              'warning' if 'warning' in statuses else
               'compatible' if statuses == {'compatible'} else 'unknown')
     result = {'id': record['id'], 'status': status, 'checks': checks}
     if fields := record.get('unofficial_values'):
@@ -50,7 +51,47 @@ def report(record, checks):
     return result
 
 
-def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette):
+def fit_member(actual, allowed):
+    return {**member(actual, allowed), 'required': actual, 'component': allowed}
+
+
+def fit_range(actual, minimum, maximum, tooth_margin=True):
+    result = bounded(actual, minimum, maximum)
+    if tooth_margin and result['status'] == 'incompatible' and minimum != maximum:
+        limit = minimum if minimum is not None and actual < minimum - 1e-8 else maximum
+        if limit is not None and limit > 0 and abs(actual - limit) <= .07 * limit + 1e-8:
+            result = {'status': 'warning', 'reason': 'within_derailleur_margin'}
+    return {**result, 'required': actual, 'component': {'min': minimum, 'max': maximum}}
+
+
+def crankset_fit(record, rear_speeds):
+    declared = record.get('drivetrain', {}).get('rear_speeds')
+    if declared is None:
+        config = record.get('interfaces', {}).get('drivetrain_configuration', '')
+        speeds = config.partition('x')[2]
+        if speeds.isascii() and speeds.isdigit():
+            declared = int(speeds)
+    checks = {'crankset_rear_speeds': fit_member(rear_speeds, [declared])} if declared else {}
+    return report(record, checks)
+
+
+def chain_fit(record, rear_speeds, parts):
+    checks = {'chain_speeds': fit_member(rear_speeds, record['drivetrain'].get('rear_speed_options', []))}
+
+    def systems(part):
+        value = (part or {}).get('interfaces', {}).get('chain_systems')
+        return [system.strip() for system in value.split(',')] if value else []
+
+    component = systems(record)
+    for key, part in parts:
+        required = systems(part)
+        if component and required:
+            checks[key] = {**check(any(system in required for system in component)),
+                           'required': required, 'component': component}
+    return report(record, checks)
+
+
+def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette, cassette_record=None):
     specs = record['drivetrain']
     mounts = specs.get('mounts', [])
     front = record['kind'] == 'front_derailleur'
@@ -58,31 +99,35 @@ def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette):
     cogs = [sprocket.teeth for sprocket in cassette]
     front_difference = max(rings) - min(rings)
     rear_speeds = specs.get('rear_speed_options', []) + [specs.get('rear_speeds')]
-    checks = {'mount': member(mount, mounts),
-              'rear_speeds': member(len(cogs), [x for x in rear_speeds if x is not None])}
+    checks = {'mount': fit_member(mount, mounts),
+              'rear_speeds': fit_member(len(cogs), [x for x in rear_speeds if x is not None])}
+    ecosystem = record.get('interfaces', {}).get('shift_ecosystem')
+    cassette_system = (cassette_record or {}).get('interfaces', {}).get('shift_ecosystem')
+    if ecosystem and cassette_system:
+        checks['shift_ecosystem'] = fit_member(cassette_system, [ecosystem])
     preset = {}
     if front or 'front_speeds' in specs:
-        checks['front_speeds'] = member(len(rings), [specs['front_speeds']] if 'front_speeds' in specs else [])
+        checks['front_speeds'] = fit_member(len(rings), [specs['front_speeds']] if 'front_speeds' in specs else [])
     if front:
         lines = sorted(ring.chainline_mm for ring in chainrings)
         actual_chainline = sum(lines) / 2 if len(lines) == 2 else lines[len(lines) // 2]
         chainline = record.get('dimensions_mm', {}).get('chainline')
         checks.update(
-            largest_ring=bounded(max(rings), specs.get('largest_ring_min_teeth'), specs.get('largest_ring_max_teeth')),
-            capacity=bounded(front_difference, None, specs.get('capacity_teeth')),
-            chainline=bounded(actual_chainline, chainline, chainline),
+            largest_ring=fit_range(max(rings), specs.get('largest_ring_min_teeth'), specs.get('largest_ring_max_teeth')),
+            capacity=fit_range(front_difference, None, specs.get('capacity_teeth')),
+            chainline=fit_range(actual_chainline, chainline, chainline, tooth_margin=False),
         )
         if mount == 'clamp_band':
-            checks['clamp_diameter'] = member(clamp_diameter_mm, specs.get('clamp_diameters_mm', []))
+            checks['clamp_diameter'] = fit_member(clamp_diameter_mm, specs.get('clamp_diameters_mm', []))
         preset_mount = mount if mount in mounts else mounts[0] if mount is None and len(mounts) == 1 else None
         if family := {'braze_on': 'braze_on', 'clamp_band': 'clamp', 'direct_mount': 'direct'}.get(preset_mount):
             preset['mount_family'] = family
     else:
         checks.update(
-            largest_cog=bounded(max(cogs), specs.get('largest_cog_min_teeth'), specs.get('largest_cog_max_teeth')),
-            smallest_cog=bounded(min(cogs), specs.get('smallest_cog_min_teeth'), specs.get('smallest_cog_max_teeth')),
-            capacity=bounded(front_difference + max(cogs) - min(cogs), None, specs.get('capacity_teeth')),
-            front_difference=bounded(front_difference, None, specs.get('max_front_difference_teeth')),
+            largest_cog=fit_range(max(cogs), specs.get('largest_cog_min_teeth'), specs.get('largest_cog_max_teeth')),
+            smallest_cog=fit_range(min(cogs), specs.get('smallest_cog_min_teeth'), specs.get('smallest_cog_max_teeth')),
+            capacity=fit_range(front_difference + max(cogs) - min(cogs), None, specs.get('capacity_teeth')),
+            front_difference=fit_range(front_difference, None, specs.get('max_front_difference_teeth')),
         )
         preset.update({field: specs[field] for field in ('guide_teeth', 'tension_teeth') if field in specs})
     return {**report(record, checks), 'study_preset': preset, 'manufacturer_geometry_status': 'unknown'}

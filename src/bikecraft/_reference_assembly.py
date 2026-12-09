@@ -44,6 +44,7 @@ def resolve_assembly(document, *, geometry=None):
     rear_brake_kind = ('rim' if getattr(rear_brake, 'kind', 'disc') == 'rim' else 'disc') if rear_brake is not None else None
     rear_brake_mount = getattr(rear_brake, 'mount_family', None) if rear_brake_kind == 'disc' else None
     drive_ctx = {
+        'component_presets': document.component_presets,
         'rear_hub_old_mm': document.wheels.rear.hub_old_mm,
         'rear_axle_diameter_mm': document.wheels.rear.axle_diameter_mm,
         'rear_brake_kind': rear_brake_kind,

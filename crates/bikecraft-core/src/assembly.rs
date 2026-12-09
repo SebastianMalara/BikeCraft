@@ -718,6 +718,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             .as_ref()
             .map_or((None, None), |b| b.rear_summary());
         let fit_ctx = drivetrain::DriveFitContext {
+            component_presets: &assembly.component_presets,
             rear_hub_old_mm: Some(assembly.wheels.rear.hub_old_mm),
             rear_axle_diameter_mm: Some(assembly.wheels.rear.axle_diameter_mm),
             rear_brake_kind,

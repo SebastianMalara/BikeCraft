@@ -819,7 +819,7 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 #drive-grid { position: relative; min-width: 0; padding: 0; border-top: 0; }
 #attach-drivetrain, #drivetrain-configuration button { min-height: 44px; }
 #drivetrain-configuration { justify-content: flex-start; margin: 0 0 6px; }
-#drivetrain-wizard { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#drivetrain-wizard { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
 #drivetrain-wizard[open] { display: flex; flex-direction: column; }
 #drivetrain-wizard h2, #drivetrain-wizard h3 { margin: 0 0 8px; }
 .drive-wizard-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
@@ -829,6 +829,28 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 .drive-wizard-body dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
 .drive-wizard-body dd { margin: 0; }
 .drive-wizard-body p:empty { display: none; }
+.drive-wizard-body .drive-compat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.drive-compat-toggle input[type="checkbox"] { width: auto; min-height: auto; }
+.drive-compat-toggle + label { margin-top: 0; }
+.drive-wizard-body label:has(select) { grid-template-columns: minmax(0, 1fr); }
+.drive-option-details:empty, .drive-wizard-body small:empty { display: none; }
+.drive-option-excluded, .drive-option-excluded option { color: var(--muted); }
+.drive-fit-checks { list-style: none; padding: 0; margin: 4px 0 12px; }
+.drive-fit-checks li { padding: 4px 8px; border-inline-start: 3px solid transparent; }
+.drive-fit-issues { margin: 6px 0; overflow-wrap: anywhere; }
+.drive-fit-issues summary { cursor: pointer; font-weight: 600; padding: 6px 8px; }
+.drive-fit-issues h4, .drive-wizard-body h4 { margin: 8px 0 4px; }
+.drive-fit-checks li[data-fit-status="error"], .drive-fit-issues[data-fit-status="error"] > summary {
+  background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning);
+}
+.drive-fit-checks li[data-fit-status="warning"], .drive-fit-issues[data-fit-status="warning"] > summary {
+  background: var(--caution-soft); color: var(--caution); border-inline-start: 3px solid var(--caution);
+}
 #drivetrain-wizard > .actions { margin-top: 8px; }
 #drivetrain-wizard button { min-height: 44px; }
 .drive-edit-teeth { width: 6rem; min-height: 44px; margin-block: 4px; }
