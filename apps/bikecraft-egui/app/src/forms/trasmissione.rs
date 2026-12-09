@@ -528,6 +528,7 @@ fn chainline(c: &Ctx) -> Form {
     f.info("offset", &c.t("p3.chainline_offset"), c.mm(metrics["chainline_offset_mm"].as_f64()));
     f.info("front_mean", &c.t("p3.front_mean"), c.mm(metrics["front_chainline_mean_mm"].as_f64()));
     f.info("rear_mean", &c.t("p3.rear_mean"), c.mm(metrics["rear_chainline_mean_mm"].as_f64()));
+    f.notes.push(c.t("drive.chainlineHelp"));
     f
 }
 
@@ -934,11 +935,11 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec
             let copy = check_label(key);
             let label = if copy.is_empty() { key.replace('_', " ") } else { c.t(copy) };
             result.push(vec![
-                value(&report["id"]),
                 label,
+                c.t(&format!("driveWizard.verdict.{verdict}")),
+                value(&report["id"]),
                 fit_value(&check["required"]),
                 fit_value(&check["component"]),
-                c.t(&format!("driveWizard.verdict.{verdict}")),
                 if check["reason"] == "within_derailleur_margin" { c.t("driveWizard.margin") } else { value(&check["reason"]) },
             ]);
         }
@@ -961,11 +962,11 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec
         };
         let pair = c.lang.f("sizing.pair", &[("front", &value(&sizing["front_teeth"])), ("rear", &value(&sizing["rear_teeth"]))]);
         result.push(vec![
-            "—".into(),
             c.t(label),
+            c.t("driveWizard.verdict.error"),
+            "—".into(),
             required,
             actual,
-            c.t("driveWizard.verdict.error"),
             c.lang.f(message, &[("pair", &pair)]),
         ]);
     }
@@ -976,7 +977,7 @@ fn checks_table(c: &Ctx, f: &mut Form, result: Vec<Vec<String>>) {
     if result.is_empty() {
         f.notes.push(c.t("driveWizard.fitUnknown"));
     } else {
-        f.push(rows(c, &["p3.part", "p3.check", "p3.required", "p3.component", "p3.fit_status", "p3.reason"], result));
+        f.push(rows(c, &["p3.check", "p3.fit_status", "p3.part", "p3.required", "p3.component", "p3.reason"], result));
     }
 }
 
@@ -986,7 +987,7 @@ fn compatibility(c: &Ctx) -> Form {
         let drivetrain = &c.scene()["drivetrain"];
         let problems = compatibility_rows(c, drivetrain, true);
         let all = compatibility_rows(c, drivetrain, false);
-        if problems.is_empty() && !all.is_empty() && all.iter().all(|row| row[4] == c.lang.t("driveWizard.verdict.pass")) {
+        if problems.is_empty() && !all.is_empty() && all.iter().all(|row| row[1] == c.lang.t("driveWizard.verdict.pass")) {
             f.notes.push(c.t("driveWizard.compatible"));
         } else {
             checks_table(c, &mut f, problems);
@@ -2100,7 +2101,7 @@ fn lab(c: &Ctx) -> Form {
     f.push(
         c.choice(
             "view",
-            "drivetrainLab.title",
+            "view",
             options(
                 c,
                 &[

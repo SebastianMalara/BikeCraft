@@ -214,7 +214,7 @@ fn compatibility_displays_known_catalog_mismatches() {
     let error = app.lang().t("driveWizard.verdict.error");
     let table = observed_table(app);
     for label in ["driveWizard.mount", "driveWizard.rearSpeeds"] {
-        assert!(table.iter().any(|r| r[1] == app.lang().t(label) && r[4] == error), "{table:?}");
+        assert!(table.iter().any(|r| r[0] == app.lang().t(label) && r[1] == error), "{table:?}");
     }
 }
 
