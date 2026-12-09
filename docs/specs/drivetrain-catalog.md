@@ -347,3 +347,45 @@ At 128T the pitch length follows the technical manual and MY27 module.
 For a combined catalog after integrating parallel work, regenerate both
 SQLite files from the merged JSON with `bikecraft export-db <new-path>`.
 The CLI deliberately refuses to overwrite an existing destination.
+
+## Single-cable drivetrain lab
+
+The post-1.5.0 lab stores an optional `drivetrain_lab` study on an
+assembly v1, or downloads it as `bikecraft-drivetrain-lab-v1` for a bare
+frame or a portable comparison. One study is active per project. It
+keeps the hub/joint, selected control and Equal hardware, personal
+margin and explicit overrides. Saving records the installed hub and
+drive type as a baseline for review on reopen. A project copy can omit
+the lab for earlier readers. Study saves leave installed parts unchanged.
+
+`drivetrain.lab.analyze` supplies the exact equipment selection, linked
+provenance and the evidence snapshot selected by `evidence_version`.
+The original Alfine sequence is a separately sourced family reference.
+Numeric overrides retain their original reference, and the same
+adjustment offset is shared across available pull and release data.
+Both engagement windows and uncertainty are required for an affirmative
+modeled engagement result. The pulley check compares the total available stroke with the
+first-to-last gear cable span. Any shortfall fails and surplus travel
+is usable headroom. The optional desired reserve is informational.
+The 7% policy applies to derailleur range only. Existing studies
+retain their saved margin for that use.
+
+The Equal is friction-held and the click plate provides tactile gear
+positions. Enter `overrides.detent_deg` per gear as cumulative pulley
+rotation from the released stop. The solver converts each known angle
+to cable take-up using `effective_radius_mm` or half the nominal pulley
+diameter and the angle in radians. It checks lever stops and fits one
+offset for all available positions before comparing the uncertainty
+intervals with engagement windows. Validating supplied positions is
+separate from generating a plate. Incomplete indexing data returns
+“Indexing to verify”, even when the pulley has sufficient travel.
+A Growtac stock listing describes the published application separately.
+
+The Self-hosted MCP wrappers are `drivetrain_lab_analyze`,
+`drivetrain_lab_save` and `drivetrain_lab_export`. Save returns a new
+assembly without writing a file. Export returns portable study JSON,
+a report with source details, or per-gear CSV. The two Studio editions
+use those same Rust operations. The source snapshot is local to the
+engine and the calculations do not make network requests.
+
+[Implementation sequence and decisions](../planning/epic-183-drivetrain-lab.md)

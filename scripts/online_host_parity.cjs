@@ -142,7 +142,22 @@ function bcadFile(entries) {
 // [label, path, payload, options]. A case is expected to succeed unless its
 // options say the host must refuse it: { refused: true } compares the status,
 // { message: true } also the error text (the messages Studio translates).
+const labStudy = {hub:"s7001_belt", shifter:"equal", drum:"4", overrides:{fixing_mm:184, note:"Documented correction"}};
+const alfine = [52.9,47.8,42.6,37.8,32.5,27.7,21.1,15.8,11.1,5.9,0];
+const detents = {shifter:"equal", drum:"5", overrides:{
+  detent_deg:alfine.map(value => (value + 0.5) * 180 / (12 * Math.PI)),
+  engagement_min_mm:alfine.map(value => value - 0.15), engagement_max_mm:alfine.map(value => value + 0.15),
+  uncertainty_mm:0.1, offset_mm:-0.5}};
 const cases = [
+  ["Alfine sufficient travel, unknown indexing", "/api/drivetrain-lab/analyze", {study:{shifter:"equal",drum:"5"}}],
+  ["Alfine matching detents with unused travel", "/api/drivetrain-lab/analyze", {study:detents}],
+  ["Alfine detent export", "/api/drivetrain-lab/export", {study:detents,format:"csv"}],
+  ["Alfine reference", "/api/drivetrain-lab/analyze", {}],
+  ["Alfine belt scenario", "/api/drivetrain-lab/analyze", {study:labStudy}],
+  ["Alfine stock derailleur plate listing", "/api/drivetrain-lab/analyze", {study:{...labStudy,plate:"002"}}],
+  ["Alfine invalid target", "/api/drivetrain-lab/analyze", {study:{overrides:{target_mm:Array(11).fill(0)}}}, {message:true}],
+  ["Alfine save", "/api/drivetrain-lab/save", {document:assembly,study:labStudy}],
+  ["Alfine export", "/api/drivetrain-lab/export", {study:labStudy,format:"csv"}],
   ["new road", "/api/new", { preset: "road", name: "Parità", view: "side" }],
   ["new Gravel, lowered seatstays", "/api/new", { preset: "gravel", view: "side" }],
   ["lowered seatstay plane", "/api/preview", { document: frame, changes: { seat_stay_drop: 75 }, view: "seat_plan" }],

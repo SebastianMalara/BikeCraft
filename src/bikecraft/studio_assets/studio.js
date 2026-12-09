@@ -1,6 +1,7 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
 import {bindAriaLabel, bindMessage, decimal, fileName, localizedOption, number, serverErrorCopy, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
+import {bindDrivetrainLab} from "./drivetrain-lab.js";
 import {bindDrivetrainWizard} from "./drivetrain-wizard.js";
 import {acceptDecimalComma} from "./decimal-input.js";
 import {limitFor, withinLimit} from "./geometry-limits.js";
@@ -1376,6 +1377,19 @@ const pedalFit = bindPedalFit($("#drivetrain-pedals"));
 $("#rider-shoes-slot").append($("#drivetrain-shoe-controls"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
+const driveLabTask = document.createElement("button");
+driveLabTask.id = "task-drivetrain-lab";
+driveLabTask.type = "button";
+driveLabTask.disabled = true;
+bindMessage(driveLabTask, "drivetrainLab.title");
+studioTasks.querySelector(".studio-task-list").append(driveLabTask);
+const driveLab = bindDrivetrainLab({
+  entry: $("#open-drivetrain-lab"), task: driveLabTask, current: () => documentState,
+  request: (operation, payload) => api("/api/drivetrain-lab/" + operation, payload),
+  commit: (source, study, onError) => commitProjectEdit("project.drivetrain_lab.save", {study},
+    {id:"drivetrainLab.saved"}, undefined, onError, source),
+  download,
+});
 const driveWizard = bindDrivetrainWizard({
   attach: attachDrivetrain, grid: $("#drive-grid"), catalog: componentCatalog,
   current: () => documentState,
@@ -1390,6 +1404,7 @@ const driveWizard = bindDrivetrainWizard({
   commit: (source, document, onError) => commitProjectEdit(undefined, {document},
     {id: source.drivetrain ? "drive.updated" : "drive.added"}, undefined, onError, source),
   focusGrid: () => openDriveGrid(),
+  exploreLab: (source, resume, candidate) => driveLab.open(source, undefined, resume, candidate),
   setError: setDrivetrainError,
 });
 $("#topology-studies").append(powerUnitEntry);
@@ -4190,6 +4205,7 @@ function syncControls() {
   else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
   driveWizard.setReady(ready && !appliedSpecial);
+  driveLab.setReady(ready);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
   bossAccess.setReady(ready && !appliedSpecial);
@@ -4338,6 +4354,7 @@ async function api(path, payload) {
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
+      || path.startsWith("/api/drivetrain-lab/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document", "/api/project-wizard"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (path === "/api/beam-build" || path === "/api/freecad-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
@@ -4363,6 +4380,7 @@ async function api(path, payload) {
     error.status = response.status;
     error.code = result.code;
     error.reason = result.reason;
+    error.path = result.errors?.[0]?.path;
     error.copy = copy;
     throw error;
   }

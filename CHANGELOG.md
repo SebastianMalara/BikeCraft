@@ -17,6 +17,10 @@
 
 - Metal starters (#182) add six editable aluminium and steel archetypes in sizes S, M and L to Studio's purpose, archetype and size chooser. Both editions use the same nominal wheel and fork dimensions and save the assumptions with the project. The CLI and MCP expose the same projects.
 
+## Unreleased
+
+- Drivetrain lab (#183): compare the Alfine 11 cable sequence, Shimano, Jtek and Microshift controls, and Equal pulleys and stock click plates. Both editions keep sourced data separate from saved study overrides, and check full hub cable travel separately from click-plate indexing.
+
 ## 1.5.0
 
 - Use format names in Studio import labels and documentation.

@@ -58,6 +58,20 @@ class PreviousDrivetrain(StrictModel):
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
 
+class DrivetrainLabDocument(StrictModel):
+    # The Rust core owns numerical and equipment validation.
+    format: Literal["bikecraft-drivetrain-lab-v1"]
+    evidence_version: Literal[1]
+    baseline: dict | None = Field(default=None, exclude_if=lambda value: value is None)
+    hub: str
+    shifter: str
+    drum: str
+    plate: str | None = None
+    lever_revision: str | None = None
+    personal_margin_percent: float
+    overrides: dict
+
+
 class AssemblyDocument(StrictModel):
     assembly_version: Literal[1] = 1
     frame: SpecDocument
@@ -76,6 +90,7 @@ class AssemblyDocument(StrictModel):
     accessories: list[AccessoryMount] = Field(default_factory=list, exclude_if=lambda value: not value)
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
     previous_drivetrain: PreviousDrivetrain | None = Field(default=None, exclude_if=lambda value: value is None)
+    drivetrain_lab: DrivetrainLabDocument | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def check_rear_spacing(self):

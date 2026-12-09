@@ -15,6 +15,36 @@
   },
   "operations": [
     {
+      "id": "drivetrain.lab.analyze",
+      "proof_suite": "tests/test_drivetrain_lab.py",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": ["document", "study"],
+      "result": "Alfine cable positions, separate support/engagement/travel verdicts, study inputs and their source snapshot",
+      "fixtures": [],
+      "independent_proof": "Alfine 11 sequence, growtac reference margins and missing indexed positions are verified against documented values."
+    },
+    {
+      "id": "drivetrain.lab.export",
+      "proof_suite": "tests/test_drivetrain_lab.py",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": ["document", "study", "format"],
+      "result": "JSON study or report, or per-gear CSV, with media type and filename",
+      "fixtures": [],
+      "independent_proof": "Reopen the exported study and compare every analyzed result."
+    },
+    {
+      "id": "project.drivetrain_lab.save",
+      "proof_suite": "tests/test_drivetrain_lab.py",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "study"],
+      "optional_payload_fields": [],
+      "result": "Updated assembly with a validated study and unchanged installed drivetrain",
+      "fixtures": [],
+      "independent_proof": "Round-trip through assembly and project normalization, retaining the study and installed components."
+    },
+    {
       "id": "project.special_frame.catalog",
       "proof_suite": "tests/test_special_frames.py",
       "boundary": "core-target",

@@ -335,6 +335,25 @@ def core_execute(request: dict) -> dict:
 
 
 @mcp.tool()
+def drivetrain_lab_analyze(study: dict | None = None, document: dict | None = None) -> dict:
+    """Compare single-cable hub positions, evidence, and available pulley travel."""
+    payload = {key: value for key, value in (("study", study), ("document", document)) if value is not None}
+    return native_runtime.run("drivetrain.lab.analyze", payload)
+
+
+@mcp.tool()
+def drivetrain_lab_export(study: dict, format: Literal["study", "json", "csv"] = "json") -> dict:
+    """Return portable study JSON, full results JSON or per-gear CSV with metadata."""
+    return native_runtime.run("drivetrain.lab.export", {"study": study, "format": format})
+
+
+@mcp.tool()
+def drivetrain_lab_save(document: dict, study: dict) -> dict:
+    """Return an updated assembly document, retaining the installed components."""
+    return native_runtime.run("project.drivetrain_lab.save", {"document": document, "study": study})
+
+
+@mcp.tool()
 def project_presets() -> dict:
     """List generic editable starting geometries."""
     return native_runtime.run("project.presets", {})

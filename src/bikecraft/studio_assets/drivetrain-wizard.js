@@ -48,7 +48,7 @@ function element(parent, tag, copy) {
   return child;
 }
 
-export function bindDrivetrainWizard({attach, grid, catalog, current, request, commit, focusGrid, setError}) {
+export function bindDrivetrainWizard({attach, grid, catalog, current, request, commit, focusGrid, exploreLab, setError}) {
   const change = document.querySelector("#change-drivetrain");
   const restore = document.querySelector("#restore-drivetrain");
   const configuration = document.querySelector("#drivetrain-configuration");
@@ -71,10 +71,13 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
   actions.className = "actions";
   const cancel = element(actions, "button", "common.cancel");
   const back = element(actions, "button", "wizard.back");
+  const explore = element(actions, "button", "drivetrainLab.explore");
+  explore.type = "button";
+  explore.hidden = true;
   const next = element(actions, "button", "wizard.next");
   next.className = "primary";
 
-  let records = [], sources = new Map(), ready = false, draft, step, busy = false, preview, trigger, saved;
+  let records = [], sources = new Map(), ready = false, draft, step, busy = false, preview, trigger, saved, labCandidate;
 
   const say = (key, values) => bindMessage(notice, key, values);
   const showError = errorValue => {
@@ -99,6 +102,8 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const review = steps()[step] === "review";
     bindMessage(next, review ? "special.catalog.apply" : "wizard.next");
     next.disabled = busy || (review && !preview);
+    explore.hidden = !review || !labCandidate;
+    explore.disabled = busy || !labCandidate;
   }
 
   function field(key, copy, control = "input") {
@@ -530,7 +535,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const source = current();
     draft = {source, type:typeOf(source.drivetrain), configs:new Map()};
     draft.configs.set(draft.type, initialConfig(source));
-    preview = undefined;
+    preview = labCandidate = undefined;
     trigger = entry;
     step = 0;
     dialog.showModal();
@@ -579,7 +584,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     }
     if (stage === "fit" && ![...fields.querySelectorAll("input")].every(input => input.reportValidity())) return;
     step++;
-    preview = undefined;
+    preview = labCandidate = undefined;
     render();
     if (steps()[step] !== "review") return;
     busy = true;
@@ -587,6 +592,8 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     say("project.updating");
     try {
       const result = await buildPreview();
+      const id = stageId(result.document.drivetrain);
+      if (id === "shimano-sg-s700" || id === "shimano-sg-s7001-11") labCandidate = result.document;
       if (review(result)) preview = result;
     } catch (failure) {
       say(null);
@@ -612,7 +619,17 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     event.preventDefault();
     if (!busy) dialog.close("cancel");
   });
+  explore.addEventListener("click", () => {
+    if (busy || !labCandidate) return;
+    dialog.close("lab");
+    exploreLab(draft.source, () => {
+      dialog.returnValue = "";
+      dialog.showModal();
+      explore.focus();
+    }, labCandidate);
+  });
   dialog.addEventListener("close", () => {
+    if (dialog.returnValue === "lab") return;
     if (dialog.returnValue !== "apply") trigger?.focus();
     draft = preview = undefined;
   });
