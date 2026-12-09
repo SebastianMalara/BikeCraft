@@ -1,0 +1,167 @@
+//! Exercise the CAD operation through the same envelope as the native host.
+use bikecraft_core::{cad, Resources};
+use serde_json::{json, Value};
+use std::path::Path;
+
+const PROTOTYPE_CASES: [&str; 11] = [
+    "advanced-tubing",
+    "albarda-custom-m",
+    "bakfiets-bucket-study-document",
+    "constant-fillet-frame",
+    "custom-profile-frame",
+    "mixte-curved-host-study",
+    "power-unit-mount-interface-study",
+    "pressed-stay-dimple",
+    "rear-chain-braced-study",
+    "rect-bend",
+    "rect-taper-bend",
+];
+
+fn resources() -> Resources {
+    let catalog =
+        serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+    Resources::from_catalog(&catalog).unwrap()
+}
+
+fn parse_file(path: &Path) -> Value {
+    let input = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_slice(&input).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn compare(actual: &Value, expected: &Value, path: &str, max_delta: &mut f64) {
+    match (actual, expected) {
+        (Value::Number(a), Value::Number(b)) => {
+            let delta = (a.as_f64().unwrap() - b.as_f64().unwrap()).abs();
+            *max_delta = max_delta.max(delta);
+            assert!(delta <= 1e-6, "{path}: {a} differs from {b} by {delta:e}");
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            assert_eq!(
+                a.len(),
+                b.len(),
+                "{path}: object fields differ: {:?} vs {:?}",
+                a.keys(),
+                b.keys()
+            );
+            for (key, value) in b {
+                let child = format!("{path}/{key}");
+                compare(
+                    a.get(key).unwrap_or_else(|| panic!("{child}: missing")),
+                    value,
+                    &child,
+                    max_delta,
+                );
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            assert_eq!(a.len(), b.len(), "{path}: array length");
+            for (i, (a, b)) in a.iter().zip(b).enumerate() {
+                compare(a, b, &format!("{path}/{i}"), max_delta);
+            }
+        }
+        (a, b) => assert_eq!(a, b, "{path}"),
+    }
+}
+
+fn compare_cases(cases: &[&str]) -> (usize, f64) {
+    let resources = resources();
+    let host = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = host.join("tests/fixtures/cad");
+    let examples = host.join("../../examples");
+    let mut max_delta = 0.;
+    let mut count = 0;
+    for name in cases {
+        let local = fixtures.join(format!("{name}.json"));
+        let document = parse_file(&if local.is_file() {
+            local
+        } else {
+            examples.join(format!("{name}.json"))
+        });
+        let expected = parse_file(&fixtures.join(format!("{name}.plan.json")));
+        let result =
+            bikecraft_host::run("project.cad_plan", json!({"document":document}), &resources)
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
+        compare(&result, &expected, name, &mut max_delta);
+        // The same public representation can also read existing plan files.
+        let typed: cad::Plan = serde_json::from_value(expected.clone()).unwrap();
+        compare(
+            &serde_json::to_value(&typed).unwrap(),
+            &expected,
+            name,
+            &mut max_delta,
+        );
+        count += typed.bodies.len();
+    }
+    (count, max_delta)
+}
+
+#[test]
+fn plans_match_all_cadrum_prototype_fixtures() {
+    let (bodies, max_delta) = compare_cases(&PROTOTYPE_CASES);
+    assert_eq!(bodies, 107);
+    eprintln!(
+        "{} Python fixtures, {bodies} bodies, maximum absolute numeric error {max_delta:e}",
+        PROTOTYPE_CASES.len()
+    );
+}
+
+#[test]
+fn plans_match_python_for_additional_profiles_and_cuts() {
+    let cases = [
+        "aero-straight",
+        "assembly-flat",
+        "bakfiets-tie-interface-steered-study",
+        "beam-plate-path-study",
+        "fitted-frame",
+        "general-graph-coaxial-joint-study",
+        "oval-bridges",
+        "seat-tube-less-connectivity-study",
+        "seat-tube-less-rear-connected-study",
+        "tandem-rear-bb-study",
+        "tandem-step-through-study-document",
+        "tandem-study-document",
+    ];
+    let (bodies, max_delta) = compare_cases(&cases);
+    eprintln!("{} supplemental Python fixtures, {bodies} bodies, maximum absolute numeric error {max_delta:e}", cases.len());
+}
+
+#[test]
+fn operation_resolves_base_and_role_paint_without_editing_the_document() {
+    let project =
+        serde_json::from_str(include_str!("../../../examples/advanced-tubing.json")).unwrap();
+    let resources = resources();
+    let changed = bikecraft_host::run(
+        "project.appearance",
+        json!({
+            "document":project,
+            "appearance":{"base":"#A1B2C3","colors":{
+                "top_tube":"#221100","seat_stays":"#335577","chain_stays":"#663300",
+                "head_tube":"#111122","bb_shell":"#111133","seat_tube":"#111144"
+            }}
+        }),
+        &resources,
+    )
+    .unwrap()["document"]
+        .clone();
+    let before = changed.clone();
+    let plan = cad::plan(&changed, cad::Space::Ground, &resources).unwrap();
+    let mut unpainted = cad::plan(&project, cad::Space::Ground, &resources).unwrap();
+    for (body, reference) in plan.bodies.iter().zip(&mut unpainted.bodies) {
+        let expected = match body.name.as_str() {
+            "top_tube" => "#221100",
+            "seatstay_left" | "seatstay_drive" => "#335577",
+            "chainstay_left" | "chainstay_drive" => "#663300",
+            "head_tube" => "#111122",
+            "bb_shell" => "#111133",
+            "seat_tube" => "#111144",
+            _ => "#a1b2c3",
+        };
+        assert_eq!(body.color.as_deref(), Some(expected), "{}", body.name);
+        reference.color = body.color.clone();
+    }
+    assert_eq!(
+        serde_json::to_value(plan).unwrap(),
+        serde_json::to_value(unpainted).unwrap()
+    );
+    assert_eq!(changed, before);
+}

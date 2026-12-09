@@ -1,0 +1,637 @@
+//! Resolve a saved project to a typed, kernel-independent CAD plan.
+//!
+//! The `project.cad_plan` core operation accepts a `document` and optional
+//! `space` (`"ground"` by default, or `"frame"`). Its result is the plan itself.
+//! Native and WASM hosts can send the same request envelope. Rust callers can
+//! call [plan] directly to pass typed bodies to a geometry backend.
+
+mod rear;
+mod studies;
+
+use crate::{
+    appearance, dispatch, documents,
+    geometry::{norm, sub},
+    interfaces::vector,
+    CoreError, CoreResult, Resources,
+};
+use bikecraft_cad::{
+    section_envelope, section_loft, Curve, Datum, MajorAxis, PathSegment, SectionKind, Station,
+    SweepSegment, Vector,
+};
+pub use bikecraft_cad::{Body, Plan, Shape};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+
+const FRAME_SCOPE: &str =
+    "CAD planning requires tubular chainstays without sleeves. Custom profiles require distinct stations and a separated planar sweep; sections the exact sweeps cannot describe are lofted through their resolved planes.";
+
+/// Placement of a regular frame or assembly. Saved study profiles use their
+/// solver's nominal frame coordinates.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum Space {
+    Frame,
+    #[default]
+    Ground,
+}
+
+impl Space {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Frame => "frame",
+            Self::Ground => "ground",
+        }
+    }
+}
+
+fn rejected(message: impl Into<String>) -> CoreError {
+    CoreError::new("validation_error", "/payload/document", message)
+}
+
+fn read<T: DeserializeOwned>(value: &Value, field: &str) -> CoreResult<T> {
+    T::deserialize(value).map_err(|error| CoreError::geometry(format!("Invalid {field}: {error}")))
+}
+
+fn array<'a>(value: &'a Value, field: &str) -> CoreResult<&'a [Value]> {
+    value[field]
+        .as_array()
+        .map(Vec::as_slice)
+        .ok_or_else(|| CoreError::geometry(format!("Missing {field} array")))
+}
+
+fn number(value: &Value, key: &str) -> CoreResult<f64> {
+    value[key]
+        .as_f64()
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| CoreError::geometry(format!("Missing finite {key}")))
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> CoreResult<&'a str> {
+    value[key]
+        .as_str()
+        .ok_or_else(|| CoreError::geometry(format!("Missing {key}")))
+}
+
+fn present(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::Array(values) => !values.is_empty(),
+        Value::Object(values) => !values.is_empty(),
+        _ => true,
+    }
+}
+
+fn new_plan(label: &Value, profile: &str, datums: &Value, bodies: Vec<Body>) -> CoreResult<Plan> {
+    Ok(Plan {
+        version: 1,
+        units: "mm".into(),
+        label: read(label, "plan label")?,
+        profile: profile.into(),
+        datums: read(datums, "datums")?,
+        bodies,
+        limitations: Vec::new(),
+        study: Default::default(),
+    })
+}
+
+fn datum(origin_mm: Vector, x_axis: Vector, z_axis: Vector) -> Datum {
+    Datum {
+        origin_mm,
+        x_axis,
+        z_axis,
+        evidence: Default::default(),
+    }
+}
+
+/// Resolve the same nominal bodies as Python's `make_freecad_plan`, with
+/// optional paint from the normalized frame appearance.
+pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
+    if !document.is_object() {
+        return Err(rejected("Expected a project document"));
+    }
+    if present(&document["special_frame"]) {
+        return Err(rejected(
+            "Use the applied special frame family study CAD exporter",
+        ));
+    }
+    let mut plan = match document["kind"].as_str() {
+        Some("tandem") => studies::tandem(document, resources),
+        Some("bakfiets") => studies::bakfiets(document, resources),
+        Some("beam") => studies::beam(document, resources),
+        Some("graph") => studies::graph(document, resources),
+        Some("power_unit") => studies::power_unit(document, resources),
+        _ if document["geometry"]["topology"]["omit_seat_tube"] == true => {
+            studies::seatless(document, resources)
+        }
+        _ => frame_plan(document, space, resources),
+    }?;
+    let look = document
+        .get("appearance")
+        .or_else(|| document.pointer("/frame/appearance"))
+        .or_else(|| document.pointer("/document/appearance"))
+        .or_else(|| document.pointer("/reference_assembly/frame/appearance"));
+    if let Some(look) = look {
+        let look = appearance::read(look)?;
+        apply_paint(&mut plan.bodies, &look);
+    }
+    Ok(plan)
+}
+
+fn apply_paint(bodies: &mut [Body], look: &appearance::Appearance) {
+    // solidcraft.frame_color_commands runs on frame bodies before wheel,
+    // front-end and study extras are appended. CAD plan names differ for
+    // the proxy and stayed members.
+    for body in bodies {
+        let role = match body.name.as_str() {
+            "top_tube" => "top_tube",
+            "down_tube" => "down_tube",
+            "seat_tube" => "seat_tube",
+            "head_tube" | "Head_tube_PROXY" => "head_tube",
+            "bb_shell" | "BB_shell_PROXY" => "bb_shell",
+            "seatstay_left" | "seatstay_drive" | "rear_seat_left" | "rear_seat_drive" => {
+                "seat_stays"
+            }
+            "chainstay_left" | "chainstay_drive" | "rear_chain_left" | "rear_chain_drive" => {
+                "chain_stays"
+            }
+            name if name.starts_with("front_end_")
+                || name.starts_with("front_wheel_")
+                || name.starts_with("rear_wheel_")
+                || name.starts_with("bakfiets_")
+                || name.starts_with("tandem_")
+                || name == "power_unit_mount_plate" =>
+            {
+                continue
+            }
+            _ => "",
+        };
+        body.color = look.colors.get(role).or(look.base.as_ref()).cloned();
+    }
+}
+
+fn revolution(name: &str, start: Vector, end: Vector, profile: Vec<[f64; 2]>) -> Body {
+    Body::new(
+        name,
+        Shape::Revolution {
+            start,
+            end: Some(end),
+            axis: None,
+            profile,
+        },
+    )
+}
+
+fn round_profile(length: f64, diameter: f64, walls: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let radius = diameter / 2.;
+    let mut profile = vec![[0., radius], [length, radius]];
+    profile.extend(walls.iter().rev().map(|&[s, wall]| [s, radius - wall]));
+    profile
+}
+
+fn straight(name: &str, start: Vector, end: Vector, diameter: f64, wall: f64) -> Body {
+    let length = norm(sub(end, start));
+    revolution(
+        name,
+        start,
+        end,
+        round_profile(length, diameter, &[[0., wall], [length, wall]]),
+    )
+}
+
+fn constant_tube(name: &str, path: &Value, diameter: f64, wall: f64) -> CoreResult<Body> {
+    if let Some(radius) = path["radius"].as_f64() {
+        return Ok(Body::new(
+            name,
+            Shape::BentTube {
+                samples: read(&path["samples"], "bend samples")?,
+                radius,
+                diameter,
+                wall,
+            },
+        ));
+    }
+    let points = array(path, "points")?;
+    let [first, .., last] = points else {
+        return Err(CoreError::geometry("A tube requires two endpoints"));
+    };
+    Ok(straight(
+        name,
+        vector(first)?,
+        vector(last)?,
+        diameter,
+        wall,
+    ))
+}
+
+fn catalog_tube(name: &str, tube: &Value) -> CoreResult<Body> {
+    let walls: Vec<[f64; 2]> = read(&tube["profile"], "wall profile")?;
+    Ok(revolution(
+        name,
+        vector(&tube["start"])?,
+        vector(&tube["end"])?,
+        round_profile(
+            number(tube, "length")?,
+            number(&tube["stock"], "od")?,
+            &walls,
+        ),
+    ))
+}
+
+fn extra_tube(name: &str, tube: &Value) -> CoreResult<Body> {
+    Ok(straight(
+        name,
+        vector(&tube["start"])?,
+        vector(&tube["end"])?,
+        number(tube, "diameter_mm")?,
+        number(tube, "wall_mm")?,
+    ))
+}
+
+fn head(name: &str, geometry: &Value, start: Vector, end: Vector, length: f64) -> CoreResult<Body> {
+    let lower = number(geometry, "head_od")? / 2.;
+    let upper = geometry["head_upper_od"].as_f64().unwrap_or(lower * 2.) / 2.;
+    let bore = number(geometry, "head_id")? / 2.;
+    Ok(revolution(
+        name,
+        start,
+        end,
+        vec![[0., lower], [length, upper], [length, bore], [0., bore]],
+    ))
+}
+
+fn bb(name: &str, geometry: &Value, wall: f64) -> CoreResult<Body> {
+    let diameter = number(geometry, "bb_od")?;
+    Ok(Body::new(
+        name,
+        Shape::BbShell {
+            width: number(geometry, "bb_width")?,
+            diameter,
+            bore: geometry["bb_bore"].as_f64().unwrap_or(diameter - 2. * wall),
+        },
+    ))
+}
+
+fn oval_major(stations: &[Station], separation: f64) -> Option<MajorAxis> {
+    if stations
+        .iter()
+        .all(|s| s.section.width_mm - s.section.height_mm > separation)
+    {
+        Some(MajorAxis::U)
+    } else if stations
+        .iter()
+        .all(|s| s.section.height_mm - s.section.width_mm > separation)
+    {
+        Some(MajorAxis::V)
+    } else {
+        None
+    }
+}
+
+fn alternating(segments: &[PathSegment]) -> bool {
+    segments.len() % 2 == 1
+        && segments
+            .iter()
+            .enumerate()
+            .all(|(i, s)| matches!(s.curve, Curve::Line) == (i % 2 == 0))
+}
+
+fn custom_tube(name: &str, tube: &Value, stock: &Value) -> CoreResult<Body> {
+    let path = &tube["path"];
+    let trim = number(tube, "trim_start_mm")?;
+    let length = number(path, "length_mm")?;
+    let interior = if present(&stock["centreline_stations"]) {
+        array(stock, "centreline_stations")?
+            .iter()
+            .map(|s| Ok(number(s, "at")? * length))
+            .collect::<CoreResult<Vec<_>>>()?
+    } else {
+        let stock_length = number(stock, "stock_length_mm")?;
+        array(stock, "stations")?
+            .iter()
+            .map(|s| {
+                let at = number(s, "s_mm")?;
+                Ok(if stock["reverse"] == true {
+                    stock_length - at
+                } else {
+                    at
+                })
+            })
+            .collect::<CoreResult<Vec<_>>>()?
+    }
+    .iter()
+    .filter(|&&s| trim < s && s < trim + length)
+    .count();
+    let stations: Vec<Station> = read(&tube["stations"], "material stations")?;
+    if tube["continuous_envelope"]["status"] != "separated" || stations.len() != 2 + interior {
+        return Err(rejected(FRAME_SCOPE));
+    }
+
+    let segments: Vec<PathSegment> = read(&path["segments"], "tube path")?;
+    let volume_mm3 = number(tube, "volume_mm3")?;
+    let kind = stations[0].section.kind;
+    if let [segment] = segments.as_slice() {
+        if matches!(segment.curve, Curve::Line) && kind == SectionKind::Round {
+            let outer = stations.iter().map(|s| [s.s_mm, s.section.width_mm / 2.]);
+            let inner = stations
+                .iter()
+                .rev()
+                .map(|s| [s.s_mm, s.section.width_mm / 2. - s.section.wall_mm]);
+            return Ok(revolution(
+                name,
+                segment.start_mm,
+                segment.end_mm,
+                outer.chain(inner).collect(),
+            ));
+        }
+    }
+
+    let samples: Vec<Station> = read(&tube["sections"], "resolved tube sections")?;
+    if let [segment] = segments.as_slice() {
+        if matches!(segment.curve, Curve::Line) && kind == SectionKind::Oval {
+            if let Some(major) = oval_major(&stations, 0.) {
+                return Ok(Body::new(
+                    name,
+                    Shape::OvalLoft {
+                        major,
+                        stations,
+                        volume_mm3,
+                        bbox_mm: section_envelope(&samples),
+                    },
+                ));
+            }
+        }
+    } else if alternating(&segments) && !tube["minimum_section_wall_exact_mm"].is_null() {
+        let major = oval_major(&stations[..1], 1e-6);
+        if (kind == SectionKind::Round
+            && stations[0].section.width_mm == stations[0].section.height_mm)
+            || (kind == SectionKind::Oval && major.is_some())
+        {
+            let segments = segments
+                .into_iter()
+                .map(|path| {
+                    let station = samples
+                        .iter()
+                        .rfind(|sample| sample.s_mm == path.s0_mm)
+                        .ok_or_else(|| rejected(FRAME_SCOPE))?
+                        .clone();
+                    Ok(SweepSegment { path, station })
+                })
+                .collect::<CoreResult<Vec<_>>>()?;
+            return Ok(Body::new(
+                name,
+                Shape::CustomFillet {
+                    major,
+                    segments,
+                    volume_mm3,
+                },
+            ));
+        }
+    }
+    section_loft(
+        name,
+        &samples,
+        stations.iter().map(|s| s.s_mm),
+        &segments,
+        volume_mm3,
+        section_envelope(&samples),
+    )
+    .map_err(|error| rejected(format!("{name}: {error}")))
+}
+
+fn fitted_ends(
+    body: Body,
+    document: &Value,
+    tube: &Value,
+    space: Space,
+    resources: &Resources,
+) -> CoreResult<Body> {
+    let id = text(tube, "id")?;
+    let mut cuts = Vec::new();
+    let mut volume_mm3 = number(tube, "volume_mm3")?;
+    let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    for end in ["start", "end"] {
+        let report = dispatch(
+            "frame.miter",
+            &json!({
+                "document": document, "space": space.name(),
+                "joint": format!("extra:{id}:{end}"), "measure_volume":true,
+            }),
+            resources,
+        )?;
+        let overlap = &report["solid_overlap"];
+        let removed = number(overlap, "volume_mm3")?;
+        if report["status"] == "incomplete"
+            || removed <= 0.
+            || number(overlap, "refinement_delta_mm3")? > 0.2_f64.max(removed * 0.001)
+        {
+            return Err(rejected(format!("{id}: incomplete end cut")));
+        }
+        cuts.push(read(&report["target"], "end cut target")?);
+        volume_mm3 -= removed;
+        for row in array(&report, "samples")? {
+            for skin in ["outer", "inner"] {
+                for (i, p) in vector(&row[skin]["point_mm"])?.into_iter().enumerate() {
+                    bounds[0][i] = bounds[0][i].min(p);
+                    bounds[1][i] = bounds[1][i].max(p);
+                }
+            }
+        }
+    }
+    let Shape::Revolution {
+        start,
+        end: Some(end),
+        profile,
+        ..
+    } = body.shape
+    else {
+        return Err(CoreError::geometry("A fitted tube requires straight stock"));
+    };
+    Ok(Body::new(
+        body.name,
+        Shape::FittedTube {
+            start,
+            end,
+            profile,
+            cuts,
+            volume_mm3,
+            bbox_mm: bounds,
+        },
+    ))
+}
+
+fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
+    let assembly = document.get("assembly_version").is_some();
+    let normalized = if assembly {
+        crate::assembly::normalize(document)?
+    } else {
+        documents::load_document(document)?
+    };
+    let frame = if assembly {
+        &normalized["frame"]
+    } else {
+        &normalized
+    };
+    if present(&frame["geometry"]["front_cargo"]) {
+        return Err(rejected(
+            "Front cargo CAD requires modeled steering linkage pivots",
+        ));
+    }
+    if assembly
+        && [
+            "seating",
+            "drivetrain",
+            "brakes",
+            "accessories",
+            "fenders",
+            "pump",
+            "rack",
+            "cables",
+            "cargo",
+        ]
+        .iter()
+        .any(|key| present(&normalized[key]))
+    {
+        return Err(rejected("CAD planning supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy."));
+    }
+    let geometry = if assembly {
+        crate::assembly::effective_geometry(&normalized)?
+    } else {
+        frame["geometry"].clone()
+    };
+    if geometry["chainstay_layout"] != "tubular"
+        || (assembly && present(&geometry["rear_triangle"]))
+        || present(&geometry["seat_sleeve"])
+        || present(&geometry["seat_sleeve_lower"])
+    {
+        return Err(rejected(FRAME_SCOPE));
+    }
+
+    let solved = if assembly {
+        dispatch(
+            "assembly.solve",
+            &json!({"document":normalized,"space":space.name()}),
+            resources,
+        )?
+    } else {
+        dispatch(
+            "frame.solve",
+            &json!({"document":frame,"space":space.name()}),
+            resources,
+        )?
+    };
+    let resolved = if assembly {
+        &solved["geometry"]
+    } else {
+        &solved
+    };
+    let mut frame = frame.clone();
+    frame["geometry"] = geometry.clone();
+    let interfaces = dispatch(
+        "frame.interfaces",
+        &json!({"document":frame,"space":space.name()}),
+        resources,
+    )?;
+    let points = &resolved["points"];
+    let proxies = &resolved["study_proxies"];
+    let custom = &resolved["tubing"];
+    let mut bodies = Vec::new();
+    for (name, tube) in resolved["tubes"].as_object().into_iter().flatten() {
+        if custom.get(name).is_none() {
+            bodies.push(catalog_tube(name, tube)?);
+        }
+    }
+    for (name, tube) in custom.as_object().into_iter().flatten() {
+        bodies.push(custom_tube(name, tube, &geometry["tube_overrides"][name])?);
+    }
+    for tube in resolved["extra_tubes"].as_array().into_iter().flatten() {
+        let name = format!("extra_{}", text(tube, "id")?);
+        let mut body = extra_tube(&name, tube)?;
+        if present(&tube["material"]) {
+            body = fitted_ends(body, document, tube, space, resources)?;
+        }
+        bodies.push(body);
+    }
+    bodies.push(head(
+        "head_tube",
+        &geometry,
+        vector(&points["head_bottom"])?,
+        vector(&points["head_top"])?,
+        number(&geometry, "head_length")?,
+    )?);
+    bodies.push(bb(
+        "bb_shell",
+        &geometry,
+        number(proxies, "bb_default_wall")?,
+    )?);
+    if custom.get("seat_tube").is_none() {
+        bodies.push(constant_tube(
+            "seat_tube",
+            &resolved["seat_curve"],
+            number(&geometry, "seat_od")?,
+            number(&geometry, "seat_wall")?,
+        )?);
+    }
+    if present(&resolved["rear_triangle"]) {
+        bodies.extend(rear::bodies(&resolved["rear_triangle"])?);
+    } else {
+        for (side, path) in resolved["chainstay_paths"]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            let role = side.to_ascii_lowercase();
+            let chain = &proxies["chainstay"];
+            let seat = &proxies["seatstays"][side];
+            bodies.push(constant_tube(
+                &format!("chainstay_{role}"),
+                path,
+                number(chain, "od")?,
+                number(chain, "wall")?,
+            )?);
+            bodies.push(straight(
+                &format!("seatstay_{role}"),
+                vector(&seat["start"])?,
+                vector(&seat["end"])?,
+                number(seat, "od")?,
+                number(seat, "wall")?,
+            ));
+        }
+    }
+
+    let mut profile = "frame";
+    if assembly {
+        profile = "frame_and_wheels";
+        for (side, wheel) in solved["wheels"].as_object().into_iter().flatten() {
+            for (role, profile) in wheel["profiles"].as_object().into_iter().flatten() {
+                bodies.push(Body::new(
+                    format!("{side}_wheel_{role}"),
+                    Shape::Revolution {
+                        start: vector(&wheel["center_mm"])?,
+                        end: None,
+                        axis: Some(vector(&wheel["axis"])?),
+                        profile: read(profile, "wheel profile")?,
+                    },
+                ));
+            }
+        }
+        if present(&solved["front_end"]) {
+            profile = "frame_wheels_and_front_end";
+            for primitive in array(&solved["front_end"], "primitives")? {
+                if primitive["kind"] != "cylinder" {
+                    return Err(rejected("Unsupported CAD front-end primitive"));
+                }
+                let start = vector(&primitive["start_mm"])?;
+                let end = vector(&primitive["end_mm"])?;
+                let radius = number(primitive, "diameter_mm")? / 2.;
+                let length = norm(sub(end, start));
+                let name = format!("front_end_{}", text(primitive, "id")?);
+                bodies.push(revolution(
+                    &name,
+                    start,
+                    end,
+                    vec![[0., 0.], [0., radius], [length, radius], [length, 0.]],
+                ));
+            }
+        }
+    }
+    new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)
+}

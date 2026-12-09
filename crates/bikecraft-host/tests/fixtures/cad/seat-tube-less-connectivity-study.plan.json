@@ -1,0 +1,252 @@
+{
+ "version": 1,
+ "units": "mm",
+ "label": "Telaio senza piantone materiale",
+ "profile": "seat-tube-less-frame-members-v1",
+ "datums": {
+  "bb_axis": {
+   "origin_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "x_axis": [
+    1,
+    0,
+    0
+   ],
+   "z_axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  "head_bottom": {
+   "origin_mm": [
+    426.4290705592118,
+    0.0,
+    419.4916160800379
+   ],
+   "x_axis": [
+    0.9563047559630353,
+    0.0,
+    0.29237170472273694
+   ],
+   "z_axis": [
+    -0.29237170472273694,
+    0.0,
+    0.9563047559630354
+   ]
+  },
+  "head_top": {
+   "origin_mm": [
+    385.0,
+    0.0,
+    555.0
+   ],
+   "x_axis": [
+    0.9563047559630353,
+    0.0,
+    0.29237170472273694
+   ],
+   "z_axis": [
+    -0.29237170472273694,
+    0.0,
+    0.9563047559630354
+   ]
+  },
+  "rear_axle": {
+   "origin_mm": [
+    -403.9801975344831,
+    0.0,
+    70.0
+   ],
+   "x_axis": [
+    1,
+    0,
+    0
+   ],
+   "z_axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  "seat_top": {
+   "origin_mm": [
+    -142.0076723519614,
+    0.0,
+    479.40986743409655
+   ],
+   "x_axis": [
+    1,
+    0,
+    0
+   ],
+   "z_axis": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "name": "head_tube",
+   "kind": "revolution",
+   "start": [
+    426.4290705592118,
+    0.0,
+    419.4916160800379
+   ],
+   "end": [
+    385.0,
+    0.0,
+    555.0
+   ],
+   "profile": [
+    [
+     0,
+     26.0
+    ],
+    [
+     141.7,
+     26.0
+    ],
+    [
+     141.7,
+     22.0
+    ],
+    [
+     0,
+     22.0
+    ]
+   ]
+  },
+  {
+   "name": "bb_shell",
+   "kind": "bb_shell",
+   "width": 68.0,
+   "diameter": 40.0,
+   "bore": 36.0
+  },
+  {
+   "name": "down_tube",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    416.196060893916,
+    0.0,
+    452.96228253874415
+   ],
+   "profile": [
+    [
+     0,
+     19.0
+    ],
+    [
+     615.1373753124755,
+     19.0
+    ],
+    [
+     615.1373753124755,
+     18.3
+    ],
+    [
+     540.0,
+     18.3
+    ],
+    [
+     500.0,
+     18.5
+    ],
+    [
+     90.0,
+     18.5
+    ],
+    [
+     50.0,
+     18.3
+    ],
+    [
+     0.0,
+     18.3
+    ]
+   ]
+  },
+  {
+   "name": "extra_beam_base",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    405.7145352796059,
+    0.0,
+    487.2458080400189
+   ],
+   "profile": [
+    [
+     0,
+     20.0
+    ],
+    [
+     634.0447630804291,
+     20.0
+    ],
+    [
+     634.0447630804291,
+     18.8
+    ],
+    [
+     0,
+     18.8
+    ]
+   ]
+  },
+  {
+   "name": "extra_brace",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    -13.600000000000001,
+    0.0
+   ],
+   "end": [
+    202.85726763980296,
+    0.0,
+    243.62290402000946
+   ],
+   "profile": [
+    [
+     0,
+     10.0
+    ],
+    [
+     317.31396186967476,
+     10.0
+    ],
+    [
+     317.31396186967476,
+     9.0
+    ],
+    [
+     0,
+     9.0
+    ]
+   ]
+  }
+ ],
+ "limitations": [
+  "Seat-tube-less frame profile exports only material members that the connectivity policy resolves.",
+  "Seat tube, simplified rear-stay proxies and abstract axle are not exported; no proxy seat tube is created.",
+  "No rear triangle is exported because the document declares none.",
+  "No fit, preview, workshop, miter, strength, weld or fabrication operation is covered by this profile."
+ ]
+}

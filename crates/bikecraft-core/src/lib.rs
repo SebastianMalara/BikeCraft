@@ -11,6 +11,7 @@ mod bikegeocalc;
 mod boss_access;
 mod brakes;
 mod cables;
+pub mod cad;
 mod cargo;
 pub mod catalog;
 pub mod catalog_stay;
@@ -203,6 +204,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.miter",
     "frame.miter_cnc",
     "frame.workshop",
+    "project.cad_plan",
     "project.geometry",
     "project.annotations",
     "project.appearance",
@@ -341,6 +343,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "drivetrain.lab.export" => &["document", "study", "format"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
+        "project.cad_plan" => &["document", "space"],
         "project.evidence" => &["document", "changes"],
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
@@ -704,6 +707,15 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 ));
             }
             geometry::solve_connectivity(&spec, resources)
+        }
+        "project.cad_plan" => {
+            let space = if p.get("space").is_none() || ground_space(p)? {
+                cad::Space::Ground
+            } else {
+                cad::Space::Frame
+            };
+            let plan = cad::plan(object_member(p, "document")?, space, resources)?;
+            serde_json::to_value(plan).map_err(|e| CoreError::geometry(e.to_string()))
         }
         "frame.solve" | "frame.interfaces" => {
             let doc = documents::load_document(object_member(p, "document")?)?;

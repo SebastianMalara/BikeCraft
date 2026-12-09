@@ -1,0 +1,519 @@
+{
+ "version": 1,
+ "units": "mm",
+ "label": "Step-through di studio",
+ "profile": "nominal-planar-tandem-v1",
+ "datums": {
+  "bb_axis": {
+   "name": "bb_axis",
+   "origin_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  },
+  "head_top": {
+   "name": "head_top",
+   "origin_mm": [
+    382.0,
+    0.0,
+    575.0
+   ],
+   "x_axis": [
+    0.9455185755993168,
+    -0.0,
+    0.3255681544571568
+   ],
+   "z_axis": [
+    -0.32556815445715676,
+    0.0,
+    0.9455185755993167
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  },
+  "head_bottom": {
+   "name": "head_bottom",
+   "origin_mm": [
+    417.68226972850437,
+    0.0,
+    471.37116411431487
+   ],
+   "x_axis": [
+    0.9455185755993168,
+    -0.0,
+    0.3255681544571568
+   ],
+   "z_axis": [
+    -0.32556815445715676,
+    0.0,
+    0.9455185755993167
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  },
+  "rear_axle": {
+   "name": "rear_axle",
+   "origin_mm": [
+    -1216.3088863615762,
+    0.0,
+    85.0
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  },
+  "front_axle": {
+   "name": "front_axle",
+   "origin_mm": [
+    604.0645475116254,
+    0.0,
+    92.87006036871166
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  },
+  "seatpost_axis": {
+   "name": "seatpost_axis",
+   "origin_mm": [
+    -137.81867790849958,
+    0.0,
+    480.63084796915945
+   ],
+   "x_axis": [
+    0.9612616959383189,
+    -0.0,
+    0.27563735581699916
+   ],
+   "z_axis": [
+    -0.27563735581699916,
+    0.0,
+    0.9612616959383189
+   ],
+   "basis": "proxy",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": "Upper tangent of the provisional bent seat tube, not an OEM seat-angle claim."
+  },
+  "stoker_bb_axis": {
+   "name": "stoker_bb_axis",
+   "origin_mm": [
+    -805.0,
+    0.0,
+    0.0
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "bikecraft-study"
+   ],
+   "note": ""
+  }
+ },
+ "bodies": [
+  {
+   "name": "down_tube",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    406.2873843225039,
+    0.0,
+    504.46431426029096
+   ],
+   "profile": [
+    [
+     0,
+     19.0
+    ],
+    [
+     647.7296372883733,
+     19.0
+    ],
+    [
+     647.7296372883733,
+     18.3
+    ],
+    [
+     540.0,
+     18.3
+    ],
+    [
+     500.0,
+     18.5
+    ],
+    [
+     90.0,
+     18.5
+    ],
+    [
+     50.0,
+     18.3
+    ],
+    [
+     0.0,
+     18.3
+    ]
+   ]
+  },
+  {
+   "name": "head_tube",
+   "kind": "revolution",
+   "start": [
+    417.68226972850437,
+    0.0,
+    471.37116411431487
+   ],
+   "end": [
+    382.0,
+    0.0,
+    575.0
+   ],
+   "profile": [
+    [
+     0,
+     26.0
+    ],
+    [
+     109.6,
+     26.0
+    ],
+    [
+     109.6,
+     22.0
+    ],
+    [
+     0,
+     22.0
+    ]
+   ]
+  },
+  {
+   "name": "bb_shell",
+   "kind": "bb_shell",
+   "width": 68.0,
+   "diameter": 40.0,
+   "bore": 36.0
+  },
+  {
+   "name": "seat_tube",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    -137.81867790849958,
+    0.0,
+    480.63084796915945
+   ],
+   "profile": [
+    [
+     0,
+     14.3
+    ],
+    [
+     500.0,
+     14.3
+    ],
+    [
+     500.0,
+     13.5
+    ],
+    [
+     0,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "extra_tube_traverso_basso",
+   "kind": "revolution",
+   "start": [
+    -66.1529653960798,
+    0.0,
+    230.70280702519653
+   ],
+   "end": [
+    292.52691671220276,
+    0.0,
+    363.2143062674095
+   ],
+   "profile": [
+    [
+     0,
+     14.3
+    ],
+    [
+     382.37488837609413,
+     14.3
+    ],
+    [
+     382.37488837609413,
+     13.3
+    ],
+    [
+     0,
+     13.3
+    ]
+   ]
+  },
+  {
+   "name": "tandem_boom",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    -805.0,
+    0.0,
+    0.0
+   ],
+   "profile": [
+    [
+     0,
+     19.0
+    ],
+    [
+     805.0,
+     19.0
+    ],
+    [
+     805.0,
+     18.0
+    ],
+    [
+     0,
+     18.0
+    ]
+   ]
+  },
+  {
+   "name": "tandem_stoker_seat",
+   "kind": "revolution",
+   "start": [
+    -805.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    -945.3384182669137,
+    0.0,
+    459.026282862257
+   ],
+   "profile": [
+    [
+     0,
+     14.3
+    ],
+    [
+     480.0,
+     14.3
+    ],
+    [
+     480.0,
+     13.5
+    ],
+    [
+     0,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "tandem_stoker_top",
+   "kind": "revolution",
+   "start": [
+    -126.79318367581962,
+    0.0,
+    442.1803801316267
+   ],
+   "end": [
+    -933.6435500780042,
+    0.0,
+    420.7740926237356
+   ],
+   "profile": [
+    [
+     0,
+     15.9
+    ],
+    [
+     807.1342781149925,
+     15.9
+    ],
+    [
+     807.1342781149925,
+     15.0
+    ],
+    [
+     0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "name": "tandem_seat_stay",
+   "kind": "revolution",
+   "start": [
+    -933.6435500780042,
+    0.0,
+    420.7740926237356
+   ],
+   "end": [
+    -1216.3088863615762,
+    0.0,
+    85.0
+   ],
+   "profile": [
+    [
+     0,
+     8.0
+    ],
+    [
+     438.9122162956938,
+     8.0
+    ],
+    [
+     438.9122162956938,
+     7.2
+    ],
+    [
+     0,
+     7.2
+    ]
+   ]
+  },
+  {
+   "name": "tandem_chain_stay",
+   "kind": "revolution",
+   "start": [
+    -805.0,
+    0.0,
+    0.0
+   ],
+   "end": [
+    -1216.3088863615762,
+    0.0,
+    85.0
+   ],
+   "profile": [
+    [
+     0,
+     9.5
+    ],
+    [
+     420.00000000000006,
+     9.5
+    ],
+    [
+     420.00000000000006,
+     8.6
+    ],
+    [
+     0,
+     8.6
+    ]
+   ]
+  },
+  {
+   "name": "tandem_stoker_bb",
+   "kind": "revolution",
+   "start": [
+    -805.0,
+    -34.0,
+    0.0
+   ],
+   "end": [
+    -805.0,
+    34.0,
+    0.0
+   ],
+   "profile": [
+    [
+     0,
+     20.0
+    ],
+    [
+     68.0,
+     20.0
+    ],
+    [
+     68.0,
+     18.0
+    ],
+    [
+     0,
+     18.0
+    ]
+   ]
+  }
+ ],
+ "limitations": [
+  "Nominal tandem study: stoker tubes and second BB dimensions are assumed circular sections; both stays are single centre-plane members.",
+  "Separate unmitered intersecting bodies; no welds, joints, dropouts, fork, wheels, chain or construction/structural qualification.",
+  "Native CAD is a fixed study; edit BikeCraft inputs and rebuild to change the geometry."
+ ]
+}

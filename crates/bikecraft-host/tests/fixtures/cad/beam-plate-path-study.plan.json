@@ -1,0 +1,399 @@
+{
+ "version": 1,
+ "units": "mm",
+ "label": "Studio beam con piastre e asse nominali",
+ "profile": "explicit-beam-graph-rear-v1",
+ "datums": {
+  "bb_axis": {
+   "name": "bb_axis",
+   "origin_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": ""
+  },
+  "head_top": {
+   "name": "head_top",
+   "origin_mm": [
+    395.0,
+    0.0,
+    590.0
+   ],
+   "x_axis": [
+    0.9455185755993168,
+    -0.0,
+    0.3255681544571568
+   ],
+   "z_axis": [
+    -0.32556815445715676,
+    0.0,
+    0.9455185755993167
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": ""
+  },
+  "head_bottom": {
+   "name": "head_bottom",
+   "origin_mm": [
+    444.81192763194497,
+    0.0,
+    445.33565793330456
+   ],
+   "x_axis": [
+    0.9455185755993168,
+    -0.0,
+    0.3255681544571568
+   ],
+   "z_axis": [
+    -0.32556815445715676,
+    0.0,
+    0.9455185755993167
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": ""
+  },
+  "rear_axle": {
+   "name": "rear_axle",
+   "origin_mm": [
+    -428.485705712571,
+    0.0,
+    75.0
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": ""
+  },
+  "front_axle": {
+   "name": "front_axle",
+   "origin_mm": [
+    625.200529989782,
+    0.0,
+    75.02679109479813
+   ],
+   "x_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "z_axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "basis": "derived",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": ""
+  },
+  "seatpost_axis": {
+   "name": "seatpost_axis",
+   "origin_mm": [
+    -143.262135314141,
+    0.0,
+    468.5893304218874
+   ],
+   "x_axis": [
+    0.9563047559630355,
+    -0.0,
+    0.29237170472273677
+   ],
+   "z_axis": [
+    -0.29237170472273677,
+    0.0,
+    0.9563047559630355
+   ],
+   "basis": "proxy",
+   "source_ids": [
+    "user-project"
+   ],
+   "note": "Upper tangent of the provisional bent seat tube, not an OEM seat-angle claim."
+  }
+ },
+ "bodies": [
+  {
+   "name": "Head_tube_PROXY",
+   "kind": "revolution",
+   "start": [
+    444.81192763194497,
+    0.0,
+    445.33565793330456
+   ],
+   "end": [
+    395.0,
+    0.0,
+    590.0
+   ],
+   "profile": [
+    [
+     0,
+     26.0
+    ],
+    [
+     152.99999999999997,
+     26.0
+    ],
+    [
+     152.99999999999997,
+     22.0
+    ],
+    [
+     0,
+     22.0
+    ]
+   ]
+  },
+  {
+   "name": "BB_shell_PROXY",
+   "kind": "bb_shell",
+   "width": 68.0,
+   "diameter": 40.0,
+   "bore": 36.0
+  },
+  {
+   "name": "extra_tube_beam_front",
+   "kind": "revolution",
+   "start": [
+    200.0,
+    0.0,
+    320.0
+   ],
+   "end": [
+    419.9059638159725,
+    0.0,
+    517.6678289666522
+   ],
+   "profile": [
+    [
+     0,
+     20.0
+    ],
+    [
+     295.6876790301237,
+     20.0
+    ],
+    [
+     295.6876790301237,
+     18.8
+    ],
+    [
+     0,
+     18.8
+    ]
+   ]
+  },
+  {
+   "name": "extra_tube_chain_left",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    34.0,
+    0.0
+   ],
+   "end": [
+    -414.485705712571,
+    71.0,
+    75.0
+   ],
+   "profile": [
+    [
+     0,
+     6.0
+    ],
+    [
+     422.83850373404744,
+     6.0
+    ],
+    [
+     422.83850373404744,
+     5.0
+    ],
+    [
+     0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "name": "extra_tube_chain_drive",
+   "kind": "revolution",
+   "start": [
+    0.0,
+    -34.0,
+    0.0
+   ],
+   "end": [
+    -414.485705712571,
+    -71.0,
+    75.0
+   ],
+   "profile": [
+    [
+     0,
+     6.0
+    ],
+    [
+     422.83850373404744,
+     6.0
+    ],
+    [
+     422.83850373404744,
+     5.0
+    ],
+    [
+     0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "name": "extra_tube_rear_left",
+   "kind": "revolution",
+   "start": [
+    200.0,
+    0.0,
+    320.0
+   ],
+   "end": [
+    -414.485705712571,
+    71.0,
+    75.0
+   ],
+   "profile": [
+    [
+     0,
+     6.0
+    ],
+    [
+     665.3259971811385,
+     6.0
+    ],
+    [
+     665.3259971811385,
+     5.0
+    ],
+    [
+     0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "name": "extra_tube_rear_drive",
+   "kind": "revolution",
+   "start": [
+    200.0,
+    0.0,
+    320.0
+   ],
+   "end": [
+    -414.485705712571,
+    -71.0,
+    75.0
+   ],
+   "profile": [
+    [
+     0,
+     6.0
+    ],
+    [
+     665.3259971811385,
+     6.0
+    ],
+    [
+     665.3259971811385,
+     5.0
+    ],
+    [
+     0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "name": "rear_dropout_left",
+   "kind": "dropout_plate",
+   "origin": [
+    -428.485705712571,
+    71.0,
+    75.0
+   ],
+   "x_axis": [
+    1,
+    0,
+    0
+   ],
+   "y_axis": [
+    0,
+    0,
+    -1
+   ],
+   "length": 45.0,
+   "height": 30.0,
+   "thickness": 8.0,
+   "hole_diameter": 12.0
+  },
+  {
+   "name": "rear_dropout_drive",
+   "kind": "dropout_plate",
+   "origin": [
+    -428.485705712571,
+    -71.0,
+    75.0
+   ],
+   "x_axis": [
+    1,
+    0,
+    0
+   ],
+   "y_axis": [
+    0,
+    0,
+    1
+   ],
+   "length": 45.0,
+   "height": 30.0,
+   "thickness": 8.0,
+   "hole_diameter": 12.0
+  }
+ ],
+ "limitations": [
+  "Only the declared head shell, BB shell, extra tubes and optional rear support are modeled; no standard seat tube, top/down tube, standard rear stays, seatpost or wheel bodies.",
+  "Declared generic dropout plates and a simple axle are study solids, not a hub, wheel or certified mounting.",
+  "No fit, collision, weld, miter or construction qualification is modeled.",
+  "Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength."
+ ]
+}
