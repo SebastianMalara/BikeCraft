@@ -66,15 +66,21 @@ async function checkPanelOverNotice(page) {
   const panel = page.locator("#panel-geometry");
   await panel.locator(":scope > summary").click();
   await page.locator("#panel-geometry.palette-front[open]").waitFor();
+  const reach = panel.locator("#field-reach");
+  await reach.scrollIntoViewIfNeeded();
+  await reach.focus();
+  if (!await reach.evaluate(field => {
+    const {x,y,width,height} = field.getBoundingClientRect();
+    return document.activeElement === field && field === document.elementFromPoint(x + width / 2, y + height / 2);
+  })) throw new Error("The reach field is not reachable with the edition notice visible");
   const accessible = await panel.evaluate(card => {
     const banner = document.querySelector("#static-demo-banner");
-    banner.scrollIntoView({block:"end"});
     const a = card.getBoundingClientRect();
     const b = banner.getBoundingClientRect();
-    const x = (Math.max(a.left,b.left) + Math.min(a.right,b.right)) / 2;
-    const y = (Math.max(a.top,b.top) + Math.min(a.bottom,b.bottom)) / 2;
-    return y >= a.top && y <= a.bottom && y >= b.top && y <= b.bottom
-      && card.contains(document.elementFromPoint(x,y));
+    const left = Math.max(a.left,b.left), right = Math.min(a.right,b.right);
+    const top = Math.max(a.top,b.top), bottom = Math.min(a.bottom,b.bottom);
+    if (left >= right || top >= bottom) return true;
+    return card.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
   });
   if (!accessible) throw new Error("The edition notice covers the open component panel");
   await page.keyboard.press("Escape");

@@ -12630,6 +12630,8 @@ async function run() {
       const copy = svg.cloneNode(true);
       // Dimension labels move around floating panels without changing the solved drawing.
       copy.querySelectorAll('[data-standard-dimension-layer]').forEach(layer => layer.remove());
+      // The headset hit target keeps a constant screen size as the view rescales.
+      copy.querySelector('[data-headset-target]')?.removeAttribute('transform');
       return {
         markup: copy.outerHTML.replace(/ aria-disabled="[^"]*"/g, ''),
         preview: window.__lastPreview,
