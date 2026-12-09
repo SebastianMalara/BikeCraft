@@ -1,0 +1,21 @@
+[package]
+name = "proto-native"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bikecraft-gpui-proto"
+path = "src/main.rs"
+
+[dependencies]
+proto-adapter = { path = "../adapter" }
+serde_json.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+gpui-component.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen = "0.2"
+js-sys = "0.3"

@@ -1,0 +1,19 @@
+[package]
+name = "cadrum-step"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Phase 0(c) prototype: BikeCraft STEP body plan -> cadrum (OCCT 8.0.2) -> STEP"
+license = "MIT OR Apache-2.0"
+
+# Own workspace: the repository root workspace is untouched.
+[workspace]
+
+[dependencies]
+# `png` (default) only renders preview images; the exporter does not need it.
+cadrum = { version = "=0.9.3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
