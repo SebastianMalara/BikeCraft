@@ -265,15 +265,16 @@ async function verifyHeaderLayout(browser, url, directory) {
           const notice = document.querySelector('#static-demo-banner')?.getBoundingClientRect();
           return {
             visible: Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0),
+            available: innerHeight - (notice?.height ?? 0),
             clear: svg.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
               (Math.max(0, bounds.top) + Math.min(bounds.bottom, innerHeight)) / 2)),
             hintClear: hint.height > 0 && hint.bottom <= bounds.top + 1,
-            noticeClear: !notice || notice.top >= bounds.bottom - 1,
+            noticeClear: !notice || notice.bottom <= bounds.top + 1 || notice.top >= bounds.bottom - 1,
             cards: document.querySelectorAll('.inspector-section[open]').length,
           };
         });
         assert.equal(result.cards, 0);
-        assert.ok(result.visible >= height * (width === 1366 ? 0.6 : 1/3)
+        assert.ok(result.visible >= result.available * (width === 1366 ? 0.6 : 1/3)
           && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
         await shot(state);
         console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);
@@ -302,6 +303,11 @@ async function verifyHeaderLayout(browser, url, directory) {
         await page.goto(url);
         await page.locator('#save:enabled').waitFor();
         await checkDrawing('first-visit');
+        const notice = page.locator('#static-demo-banner button');
+        if (await notice.isVisible()) {
+          await notice.press('Enter');
+          await checkDrawing('first-visit-dismissed');
+        }
         await page.locator('#panel-drivetrain > summary').press('Enter');
         await check('clean');
         await addDefaultDrivetrain(page);
