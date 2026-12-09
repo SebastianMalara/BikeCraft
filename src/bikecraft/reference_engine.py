@@ -268,6 +268,9 @@ def _dispatch(operation, payload):
         if edits:
             doc = apply_project_changes(doc, {}, {}, brake_changes=edits)
         return {'document': doc.model_dump(mode='json')}
+    if operation == 'drivetrain.picker':
+        from . import native_runtime
+        return native_runtime.run(operation, payload.model_dump(mode='json', exclude_unset=True))
     if operation == 'assembly.drivetrain':
         from .project_edits import apply_project_changes
         doc = add_drivetrain(load_project(payload.document))

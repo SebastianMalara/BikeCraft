@@ -17,7 +17,7 @@ def load_catalog():
 
 def core_resources(catalog):
     return {'tubes': catalog['tubes'],
-            'components': [row for row in catalog['components'] if 'drivetrain' in row or row.get('kind') == 'cassette'],
+            'components': [row for row in catalog['components'] if 'drivetrain' in row or row.get('kind') in ('cassette', 'crankset')],
             'sources': [source for source in catalog['sources'] if source.get('official') is False]}
 
 

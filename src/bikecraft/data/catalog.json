@@ -7,6 +7,26 @@
   },
   "sources": [
     {
+      "id": "shimano-chain-specifications",
+      "title": "Shimano chain specifications",
+      "url": "https://productinfo.shimano.com/en/spec/general-chain",
+      "reviewed_on": "2026-12-09",
+      "page_numbering": "Web edition (year not stated), chain type table",
+      "official": true,
+      "publisher": "Shimano",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "shimano-cn-lg500-product",
+      "title": "Shimano CN-LG500 product specifications",
+      "url": "https://bike.shimano.com/en-UK/products/components/pdp.P-CN-LG500.html",
+      "reviewed_on": "2026-12-09",
+      "page_numbering": "Web edition (year not stated), overview",
+      "official": true,
+      "publisher": "Shimano",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
       "id": "columbus-2021",
       "url": "https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf",
       "title": "Columbus Steel Catalogue 2021",
@@ -7232,6 +7252,92 @@
     }
   ],
   "components": [
+    {
+      "id": "shimano-cn-hg54",
+      "kind": "chain",
+      "brand": "Shimano",
+      "name": "CN-HG54",
+      "model": "CN-HG54",
+      "source_ids": [
+        "shimano-chain-specifications"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "drivetrain": [
+          "shimano-chain-specifications"
+        ],
+        "interfaces.chain_systems": [
+          "shimano-chain-specifications"
+        ]
+      },
+      "drivetrain": {
+        "family": "HG-X 10-speed",
+        "rear_speed_options": [
+          10
+        ]
+      },
+      "interfaces": {
+        "chain_systems": "HG-X 10-speed"
+      }
+    },
+    {
+      "id": "shimano-cn-lg500",
+      "kind": "chain",
+      "brand": "Shimano",
+      "name": "CN-LG500",
+      "model": "CN-LG500",
+      "source_ids": [
+        "shimano-cn-lg500-product",
+        "shimano-chain-specifications"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "drivetrain": [
+          "shimano-cn-lg500-product"
+        ],
+        "interfaces.chain_systems": [
+          "shimano-chain-specifications"
+        ]
+      },
+      "drivetrain": {
+        "family": "LINKGLIDE, HG 11-speed",
+        "rear_speed_options": [
+          10,
+          11
+        ]
+      },
+      "interfaces": {
+        "chain_systems": "LINKGLIDE, HG 11-speed"
+      }
+    },
+    {
+      "id": "shimano-cn-m8100",
+      "kind": "chain",
+      "brand": "Shimano",
+      "name": "CN-M8100",
+      "model": "CN-M8100",
+      "source_ids": [
+        "shimano-chain-specifications"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "drivetrain": [
+          "shimano-chain-specifications"
+        ],
+        "interfaces.chain_systems": [
+          "shimano-chain-specifications"
+        ]
+      },
+      "drivetrain": {
+        "family": "HG 12-speed",
+        "rear_speed_options": [
+          12
+        ]
+      },
+      "interfaces": {
+        "chain_systems": "HG 12-speed"
+      }
+    },
     {
       "id": "nordest-albarda3-m",
       "kind": "frame",
@@ -22504,9 +22610,17 @@
         "component-134-shimano-hg710"
       ],
       "interfaces": {
+        "chain_systems": "HG 12-speed",
+        "shift_ecosystem": "HYPERGLIDE",
         "sprocket_teeth": "11,12,13,14,15,17,19,21,24,28,32,36"
       },
       "field_sources": {
+        "interfaces.chain_systems": [
+          "component-134-shimano-hg710"
+        ],
+        "interfaces.shift_ecosystem": [
+          "component-134-shimano-hg710"
+        ],
         "interfaces.sprocket_teeth": [
           "component-134-shimano-hg710"
         ]
@@ -26181,6 +26295,12 @@
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
+        "interfaces.chain_systems": [
+          "shimano-spec-2027-p32"
+        ],
+        "interfaces.shift_ecosystem": [
+          "shimano-spec-2027-p32"
+        ],
         "model": [
           "shimano-spec-2027-p32"
         ],
@@ -26210,6 +26330,8 @@
         ]
       },
       "interfaces": {
+        "chain_systems": "LINKGLIDE, HG 11-speed",
+        "shift_ecosystem": "LINKGLIDE",
         "mount": "hanger, udh_with_hanger"
       }
     },
@@ -28005,6 +28127,9 @@
       ],
       "geometry_status": "published_dimensions_only",
       "field_sources": {
+        "interfaces.chain_systems": [
+          "shimano-spec-2027-p94"
+        ],
         "model": [
           "shimano-spec-2027-p94"
         ],
@@ -28033,6 +28158,7 @@
         ]
       },
       "interfaces": {
+        "chain_systems": "HG 12-speed",
         "mount": "braze_on"
       },
       "dimensions_mm": {
@@ -28097,6 +28223,9 @@
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
+        "interfaces.chain_systems": [
+          "shimano-spec-2027-p93"
+        ],
         "model": [
           "shimano-spec-2027-p93"
         ],
@@ -28121,6 +28250,9 @@
         "smallest_cog_min_teeth": 11,
         "guide_teeth": 11,
         "tension_teeth": 11
+      },
+      "interfaces": {
+        "chain_systems": "HG-X 10-speed"
       }
     },
     {

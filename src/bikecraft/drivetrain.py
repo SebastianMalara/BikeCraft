@@ -97,6 +97,7 @@ class DrivetrainCatalogSelection(StrictModel):
     rear_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
     front_clamp_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
     cassette_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    chain_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     frame_fit: FrameFit | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -432,16 +433,37 @@ def resolve_drivetrain(spec, geometry, frame, context=None):
         derailleur['catalog'] = {'internal_drive': internal_fit(
             record, spec.catalog.frame_fit, frame, spec.chainrings, spec.cassette, spec.selected_cog, bool(ratios),
         )}
+    def gear_preset(kind):
+        presets = (context or {}).get('component_presets', {})
+        component_id = presets.get(kind, {}).get('id')
+        if component_id:
+            try:
+                return catalog_component(kind, component_id)
+            except ValueError:
+                return None
+        return None
+
+    if record is None and (crankset := gear_preset('crankset')):
+        from .drivetrain_catalog import crankset_fit
+        derailleur.setdefault('catalog', {})['crankset'] = crankset_fit(crankset, len(spec.cassette))
+    fit_cassette = cassette_record or gear_preset('cassette')
     if spec.catalog:
         from .drivetrain_catalog import derailleur as derailleur_fit
+        installed = {}
         for kind in ('front_derailleur', 'rear_derailleur'):
             if (component_id := getattr(spec.catalog, f'{kind}_id')) is not None:
-                component = catalog_component(kind, component_id)
+                component = installed[kind] = catalog_component(kind, component_id)
                 mount = getattr(spec.catalog, f'{kind}_mount')
                 diameter = spec.catalog.front_clamp_diameter_mm if kind == 'front_derailleur' else None
                 derailleur.setdefault('catalog', {})[kind] = derailleur_fit(
-                    component, mount, diameter, spec.chainrings, spec.cassette,
+                    component, mount, diameter, spec.chainrings, spec.cassette, fit_cassette,
                 )
+        if spec.catalog.chain_id:
+            from .drivetrain_catalog import chain_fit
+            component = catalog_component('chain', spec.catalog.chain_id)
+            parts = [('cassette_chain', fit_cassette), ('crankset_chain', gear_preset('crankset')),
+                     *[(f'{kind}_chain', part) for kind, part in installed.items()]]
+            derailleur.setdefault('catalog', {})['chain'] = chain_fit(component, len(spec.cassette), parts)
     catalog_out = derailleur.get('catalog', {})
     if uses_drive_system_fit:
         entry = {'id': record['id'], 'gearing_status': 'published' if ratios else 'unknown'}

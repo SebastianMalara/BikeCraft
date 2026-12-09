@@ -166,7 +166,7 @@ class DrivetrainComponent(StrictModel):
 
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive', 'front_derailleur', 'rear_derailleur', 'belt', 'belt_sprocket']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive', 'front_derailleur', 'rear_derailleur', 'belt', 'belt_sprocket', 'chain']
     brand: Name
     name: Name
     model: Name | None = None

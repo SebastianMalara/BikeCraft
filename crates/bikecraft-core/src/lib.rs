@@ -136,7 +136,7 @@ impl Resources {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|record| record["drivetrain"].is_object() || record["kind"] == "cassette")
+            .filter(|record| record["drivetrain"].is_object() || matches!(record["kind"].as_str(), Some("cassette" | "crankset")))
             .filter_map(|record| {
                 let id = record["id"].as_str()?.to_owned();
                 let mut record = record.clone();
@@ -228,6 +228,7 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.front_end",
     "assembly.seating",
     "assembly.drivetrain",
+    "drivetrain.picker",
     "assembly.brakes",
     "assembly.accessories",
     "assembly.fenders",
@@ -389,6 +390,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         | "assembly.drivetrain"
         | "assembly.brakes"
         | "assembly.mass_properties" => &["document", "changes"],
+        "drivetrain.picker" => &["selection", "slot", "candidates"],
         "component.place" => &["request"],
         "component.library" => &[],
         "component.validate" => &["preset"],
@@ -1242,6 +1244,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             Ok(json!({"document": apply(document, changes, resources)?}))
         }
+        "drivetrain.picker" => drivetrain::drivetrain_catalog::picker(p, resources),
         "component.place" => interfaces::place(object_member(p, "request")?),
         "component.library" => Ok(component_library::library()),
         "component.validate" => {
