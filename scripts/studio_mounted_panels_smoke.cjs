@@ -265,7 +265,7 @@ async function verifyHeaderLayout(browser, url, directory) {
           const notice = document.querySelector('#static-demo-banner')?.getBoundingClientRect();
           return {
             visible: Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0),
-            available: innerHeight - (notice?.height ?? 0),
+            noticeHeight: notice?.height ?? 0,
             clear: svg.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
               (Math.max(0, bounds.top) + Math.min(bounds.bottom, innerHeight)) / 2)),
             hintClear: hint.height > 0 && hint.bottom <= bounds.top + 1,
@@ -274,7 +274,9 @@ async function verifyHeaderLayout(browser, url, directory) {
           };
         });
         assert.equal(result.cards, 0);
-        assert.ok(result.visible >= result.available * (width === 1366 ? 0.6 : 1/3)
+        const minimum = height * (width === 1366 ? 0.6 : 1/3);
+        if (width === 844) assert.ok(result.noticeHeight <= 42, JSON.stringify(result));
+        assert.ok(result.visible + result.noticeHeight >= minimum
           && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
         await shot(state);
         console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);

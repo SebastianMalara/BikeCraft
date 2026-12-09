@@ -78,3 +78,15 @@
   outline: 2px solid #14508f;
   outline-offset: 2px;
 }
+
+@media (max-height: 600px) {
+  #studio > .topbar { padding-block: 2px; }
+  #studio > .static-demo-banner {
+    max-height: 42px;
+    padding-block: 2px;
+  }
+  .static-demo-banner strong { display: inline; margin-inline-end: .45em; }
+  .static-demo-banner br { display: none; }
+  .static-demo-banner a { margin-inline-start: .55em; }
+  .static-demo-banner-close { margin-block: 0; }
+}
