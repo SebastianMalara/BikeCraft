@@ -217,7 +217,7 @@ impl Engine {
         }
         let tree = usvg::Tree::from_str(&marked, &self.options).map_err(|e| e.to_string())?;
         let mut prims = Vec::new();
-        collect(tree.root(), false, false, &mut prims);
+        collect(tree.root(), None, false, false, &mut prims);
         let view_box = view_box(svg).ok_or("svg without viewBox")?;
         // usvg maps the view box to (0, 0); move paths back to drawing units so
         // they share coordinates with the engine's structured data.
@@ -660,17 +660,24 @@ fn color(c: usvg::Color, opacity: f32) -> Rgba {
     Rgba { r: c.red as f32 / 255.0, g: c.green as f32 / 255.0, b: c.blue as f32 / 255.0, a: opacity }
 }
 
-fn collect(group: &usvg::Group, legacy: bool, rider: bool, out: &mut Vec<Prim>) {
+/// `text` is the transform to the drawing inside a text's outlines: usvg leaves
+/// their `abs_transform` at identity (resvg draws them through the text's own
+/// transform), so a label in a transformed group would land, scaled, near the origin.
+fn collect(group: &usvg::Group, text: Option<Transform>, legacy: bool, rider: bool, out: &mut Vec<Prim>) {
     let legacy = legacy || group.id() == LEGACY_ID;
     let rider = rider || group.id().starts_with(RIDER_ID);
     for node in group.children() {
         match node {
-            usvg::Node::Group(g) => collect(g, legacy, rider, out),
-            usvg::Node::Text(t) => collect(t.flattened(), legacy, rider, out),
+            usvg::Node::Group(g) => collect(g, text.map(|t| t.pre_concat(g.transform())), legacy, rider, out),
+            usvg::Node::Text(t) => {
+                let flat = t.flattened();
+                collect(flat, Some(t.abs_transform().pre_concat(flat.transform())), legacy, rider, out)
+            }
             usvg::Node::Path(p) => {
                 if !p.is_visible() {
                     continue;
                 }
+                let to_drawing = text.unwrap_or_else(|| p.abs_transform());
                 let opacity = group_opacity(p);
                 let fill = p.fill().and_then(|f| match f.paint() {
                     usvg::Paint::Color(c) => Some(color(*c, f.opacity().get() * opacity)),
@@ -680,7 +687,7 @@ fn collect(group: &usvg::Group, legacy: bool, rider: bool, out: &mut Vec<Prim>) 
                 let stroke = p.stroke().and_then(|s| match s.paint() {
                     usvg::Paint::Color(c) => Some(Stroke {
                         color: color(*c, s.opacity().get() * opacity),
-                        width: s.width().get() * scale(p.abs_transform()),
+                        width: s.width().get() * scale(to_drawing),
                         cap: match s.linecap() {
                             usvg::LineCap::Butt => Cap::Butt,
                             usvg::LineCap::Round => Cap::Round,
@@ -694,7 +701,7 @@ fn collect(group: &usvg::Group, legacy: bool, rider: bool, out: &mut Vec<Prim>) 
                 if fill.is_none() && stroke.is_none() {
                     continue;
                 }
-                out.push(Prim { segs: segments(p.data(), p.abs_transform()), fill, even_odd, stroke, legacy, rider });
+                out.push(Prim { segs: segments(p.data(), to_drawing), fill, even_odd, stroke, legacy, rider });
             }
             usvg::Node::Image(_) => {}
         }
@@ -748,6 +755,33 @@ fn elapsed_micros(t: f64) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_in_a_transformed_group_keeps_its_place_and_size() {
+        // Like cable_drawing's route tags: a label inside the drawing's transformed group.
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><g transform="translate(100 50) scale(2)"><text x="10" y="20" font-size="10">HT-1</text></g></svg>"#;
+        let mut db = usvg::fontdb::Database::new();
+        db.load_font_data(FONT.to_vec());
+        let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
+        let tree = usvg::Tree::from_str(svg, &options).unwrap();
+        let mut prims = Vec::new();
+        collect(tree.root(), None, false, false, &mut prims);
+        let points: Vec<[f32; 2]> = prims
+            .iter()
+            .flat_map(|p| &p.segs)
+            .filter_map(|s| match s {
+                Seg::Move(p) | Seg::Line(p) | Seg::Quad(_, p) | Seg::Cubic(_, _, p) => Some(*p),
+                Seg::Close => None,
+            })
+            .collect();
+        let (min_x, max_x) = points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+        let (min_y, max_y) = points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
+        // Starts at x 100 + 2 * 10, baseline at y 50 + 2 * 20 (no descenders), cap height about 2 * 7.
+        assert!((min_x - 120.0).abs() < 3.0, "left {min_x}");
+        assert!(max_y <= 91.0 && max_y > 85.0, "baseline {max_y}");
+        assert!(max_y - min_y > 12.0, "height {}", max_y - min_y);
+        assert!(max_x - min_x > 30.0, "width {}", max_x - min_x);
+    }
 
     #[test]
     fn the_font_subset_covers_every_text() {

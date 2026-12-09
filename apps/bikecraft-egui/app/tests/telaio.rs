@@ -491,6 +491,37 @@ fn cable_routing_applies() {
     assert!(doc(a)["cables"]["guides"].as_array().unwrap().is_empty());
 }
 
+/// Studio's Move up / Move down on a line's points: the order changes in the panel
+/// (typed values follow their point) and lands with Apply as one step.
+#[test]
+fn cable_points_move_up_and_down_before_apply() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("routing");
+    press_one(a, "add_route");
+    // Saved points [0,0,0], [100,0,0]; add a third and type into the first.
+    a.form_action("add_point");
+    set(a, "nw0.x", "300");
+    set(a, "w0.z", "15");
+    assert!(!a.form().unwrap().field("w0.up").unwrap().enabled, "the first point cannot go up");
+    assert!(!a.form().unwrap().field("nw0.down").unwrap().enabled, "the last point cannot go down");
+    // The new point to the front, then the first saved point to the end.
+    a.form_action("nw0.up");
+    a.form_action("nw0.up");
+    a.form_action("w0.down");
+    let order: Vec<String> = a.form().unwrap().fields.iter().filter_map(|f| f.key.strip_suffix(".type").map(str::to_string)).collect();
+    assert_eq!(order, ["nw0", "w1", "w0"]);
+    let typed = |a: &BikeCraftApp, key: &str| {
+        let form = a.form().unwrap();
+        let i = form.fields.iter().position(|f| f.key == key).unwrap();
+        a.panel().unwrap().draft[i].clone()
+    };
+    assert_eq!((typed(a, "nw0.x"), typed(a, "w0.z")), ("300".to_string(), "15".to_string()), "typed values follow their point");
+    apply_one(a);
+    let route = doc(a)["cables"]["routes"][0].clone();
+    assert_eq!(route["waypoints"], json!([[300.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 0.0, 15.0]]));
+}
+
 #[test]
 fn boss_access_runs_on_a_mount() {
     let mut h = with_sample();
@@ -503,7 +534,8 @@ fn boss_access_runs_on_a_mount() {
     assert!(a.form().unwrap().notes.contains(&a.lang().t("bossAccess.unavailable").to_string()));
     a.close_panel();
     // Studio's `assembly.accessories` payload (`{mounts}`), core defaults for the rest.
-    let next = a.engine.operation("assembly.accessories", json!({"document": d, "mounts": [{"id": "bottle-1", "tube": "down_tube"}]})).unwrap();
+    let next =
+        a.engine.operation("assembly.accessories", json!({"document": d, "mounts": [{"id": "bottle-1", "tube": "down_tube"}]})).unwrap();
     a.commit(next, "test", "");
     a.open_command("routing");
     a.form_select("view", "boss".into());

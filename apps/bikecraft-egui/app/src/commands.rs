@@ -475,7 +475,8 @@ mod tests {
         assert_eq!(g[0].1[0].id, "primary");
         assert_eq!(find("primary").unwrap().phase(), "");
         assert_eq!(find("rear").unwrap().phase(), "", "a registered panel is live");
-        assert_eq!(find("special").unwrap().phase(), "U3");
+        assert_eq!(find("special").unwrap().phase(), "", "P1 made the special frames live");
+        assert_eq!(find("miters").unwrap().phase(), "U4", "a command still waiting shows its phase");
     }
 
     #[test]

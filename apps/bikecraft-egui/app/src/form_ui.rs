@@ -521,34 +521,81 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
 }
 
-/// A read-only results table: the first column left, the others right-aligned,
-/// in a horizontal scroll when it is wider than the panel.
+/// A read-only results table in the panel's width (§3.7): the first column left,
+/// the others right-aligned. Columns keep their natural width when the table fits;
+/// otherwise they give up room down to their longest word and the text wraps. Only
+/// when even that is too wide does the table scroll sideways, with its scroll bar
+/// always shown and each cell's text on hover.
 fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
+    const GAP: f32 = 12.0;
     let t = theme::tokens(ui.ctx());
-    egui::ScrollArea::horizontal().id_salt(ui.next_auto_id()).auto_shrink([false, true]).show(ui, |ui| {
-        egui::Grid::new(ui.next_auto_id()).striped(true).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+    let count = rows.iter().map(Vec::len).chain([columns.len()]).max().unwrap_or(0);
+    if count == 0 {
+        return;
+    }
+    let (head, body) = (theme::font(size::FONT_SMALL), theme::font(size::FONT_BODY));
+    let width = |text: &str, font: &egui::FontId| ui.painter().layout_no_wrap(text.to_owned(), font.clone(), t.text).size().x;
+    let (mut natural, mut least) = (vec![0.0f32; count], vec![0.0f32; count]);
+    let lines = std::iter::once((columns, &head)).chain(rows.iter().map(|r| (r.as_slice(), &body)));
+    for (line, font) in lines {
+        for (i, text) in line.iter().enumerate() {
+            natural[i] = natural[i].max(width(text, font));
+            let word = text.split_whitespace().map(|w| width(w, font)).fold(0.0, f32::max);
+            least[i] = least[i].max(word);
+        }
+    }
+    let room = ui.available_width() - GAP * (count - 1) as f32;
+    let sum = |w: &[f32]| w.iter().sum::<f32>();
+    let fits = sum(&least) <= room;
+    let widths: Vec<f32> = if sum(&natural) <= room {
+        natural.clone()
+    } else if fits {
+        // Shrink each column in proportion to the room it can give up.
+        let spare = sum(&natural) - sum(&least);
+        let cut = (sum(&natural) - room) / spare.max(1.0);
+        natural.iter().zip(&least).map(|(n, l)| n - (n - l) * cut).collect()
+    } else {
+        least.clone()
+    };
+    let draw = |ui: &mut Ui| {
+        let cell = |ui: &mut Ui, i: usize, text: &str, rich: egui::RichText| {
+            let align = if i == 0 { egui::Align::Min } else { egui::Align::Max };
+            ui.allocate_ui_with_layout(vec2(widths[i], 0.0), egui::Layout::top_down(align), |ui| {
+                ui.set_width(widths[i]);
+                let label = ui.add(egui::Label::new(rich).wrap());
+                if !fits && !text.is_empty() {
+                    label.on_hover_text(text);
+                }
+            });
+        };
+        ui.spacing_mut().item_spacing = vec2(GAP, 4.0);
+        ui.horizontal_top(|ui| {
             for (i, c) in columns.iter().enumerate() {
-                let text = egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim);
-                if i == 0 {
-                    ui.label(text);
-                } else {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text));
-                }
-            }
-            ui.end_row();
-            for row in rows {
-                for (i, cell) in row.iter().enumerate() {
-                    let text = egui::RichText::new(cell).size(size::FONT_BODY);
-                    if i == 0 {
-                        ui.label(text);
-                    } else {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text));
-                    }
-                }
-                ui.end_row();
+                cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim));
             }
         });
-    });
+        for (n, row) in rows.iter().enumerate() {
+            let stripe = ui.painter().add(egui::Shape::Noop);
+            let line = ui.horizontal_top(|ui| {
+                for (i, text) in row.iter().enumerate() {
+                    cell(ui, i, text, egui::RichText::new(text).size(size::FONT_BODY));
+                }
+            });
+            if n % 2 == 0 {
+                let r = line.response.rect.expand2(vec2(4.0, 2.0));
+                ui.painter().set(stripe, egui::Shape::rect_filled(r, CornerRadius::same(2), ui.visuals().faint_bg_color));
+            }
+        }
+    };
+    if fits {
+        ui.vertical(|ui| draw(ui));
+    } else {
+        egui::ScrollArea::horizontal()
+            .id_salt(ui.next_auto_id())
+            .auto_shrink([false, true])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .show(ui, |ui| draw(ui));
+    }
     ui.add_space(6.0);
 }
 

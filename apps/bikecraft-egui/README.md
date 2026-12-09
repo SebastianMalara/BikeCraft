@@ -204,9 +204,10 @@ Merged so far on this branch: package 0 (the per-tab panel registry), v1.6.0,
 P2 Componenti (front end, seating, wheels, brakes, accessories, catalog and parts
 library), P3 Trasmissione (wizard, chainrings, cranks, chain, chainline,
 derailleurs, pedals, lab, gear table, compatibility), P4 Ciclista and Verifiche,
-P5 Studi with the window host, the Rust port of the Beam study, and P6 (component
+P5 Studi with the window host, the Rust port of the Beam study, P6 (component
 handles and rider outline on the drawing, history and measurements in the bottom
-bar, 52 BikeCraft icons). P1 (Telaio and Tubi completion) is still open.
+bar, 52 BikeCraft icons) and P1 (tube stations, material per tube, special
+frames, cable guides and routing with the steering sweep and boss access).
 
 Shared pieces added while merging (package 0 follow-ups):
 
@@ -235,6 +236,15 @@ Shared pieces added while merging (package 0 follow-ups):
   `io::export_file`, and the results show Studio's cable-position chart (target,
   then pull, release and detent moved by the offset; missing values skipped) above
   the tables.
+- **Drawing text**: text in a transformed SVG group (the cable tags `guida-1`,
+  `percorso-1`) keeps its place and size; usvg leaves the outlines of a text at
+  identity, so the import now applies the text's own transform.
+- **Tables**: a results table fits the side panel's width. Columns keep their
+  natural width when they fit, otherwise give room down to their longest word and
+  wrap; only then does the table scroll sideways, with its bar always shown and
+  each cell's text on hover.
+- **Cable points**: Move up / Move down (Studio's) reorder a line's points in the
+  panel, typed values following their point; Apply saves the order as one step.
 - **High-DPI web**: eframe sizes the canvas from ResizeObserver's
   `devicePixelContentBoxSize`, so at DPR 2 the backing store is twice the CSS size
   and egui draws at 2 pixels per point. The 2x enlarged, blurry frame seen in

@@ -6,7 +6,7 @@
 //!   and of each other, and every panel stays in the window;
 //! - panel preferences survive a save/load of the settings (per workspace and size class);
 //! - with `BIKECRAFT_SHOTS=<dir>`, screenshots of Home and Progetto in light and dark at
-//!   the U0 sizes and scales are written there (needs a GPU adapter).
+//!   the plan's six sizes and at 125 % and 150 % are written there (needs a GPU adapter).
 
 use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::engine::Engine;
@@ -302,7 +302,8 @@ fn screenshots() {
     let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
     std::fs::create_dir_all(&dir).unwrap();
     let mut shots = Vec::new();
-    for &(w, h) in &[(1366.0, 768.0), (1920.0, 1080.0), (2560.0, 1440.0), (1024.0, 768.0)] {
+    // The plan's six sizes (§3.7): four native, two tablet (Online).
+    for &(w, h) in &[(1280.0, 800.0), (1440.0, 900.0), (1650.0, 962.0), (1920.0, 1080.0), (1024.0, 768.0), (1366.0, 1024.0)] {
         for dark in [false, true] {
             let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
             let name = if dark { "dark" } else { "light" };
@@ -318,10 +319,10 @@ fn screenshots() {
     for scale in [1.25, 1.5] {
         for dark in [false, true] {
             let theme = if dark { ThemeMode::Dark } else { ThemeMode::Light };
-            let mut hs = harness(Vec2::new(1366.0, 768.0), Settings { theme, ui_scale: scale, ..Settings::default() }, true);
+            let mut hs = harness(Vec2::new(1440.0, 900.0), Settings { theme, ui_scale: scale, ..Settings::default() }, true);
             open_project(&mut hs, 0, true);
             let name = if dark { "dark" } else { "light" };
-            shots.push((format!("{dir}/progetto-1366x768-scale{}-{name}.png", (scale * 100.0) as u32), hs.render().expect("render")));
+            shots.push((format!("{dir}/progetto-1440x900-scale{}-{name}.png", (scale * 100.0) as u32), hs.render().expect("render")));
         }
     }
     // Disegno, 3D, Settings and the open bottom bar at 1650x962.
@@ -398,4 +399,147 @@ fn a_window_takes_no_side_panel_room() {
         assert_eq!(free(&h), bare, "{cmd}: the window leaves the free area as with no panel");
     }
     assert!(windows > 0, "some registered form opens as a window");
+}
+
+/// §3.7: a results table in the side panel fits its width (it wraps) instead of
+/// running past the panel's right edge.
+#[test]
+fn tables_fit_the_side_panel() {
+    let mut checked = 0;
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(1024.0, 768.0)] {
+        let mut h = harness(size, Settings::default(), false);
+        open_project(&mut h, 0, false);
+        for cmd in bikecraft_egui::forms::commands() {
+            let app = h.state_mut().as_mut().unwrap();
+            app.open_command(cmd);
+            let Some(form) = app.form().filter(|f| !f.window) else { continue };
+            let texts: Vec<String> = form
+                .fields
+                .iter()
+                .filter_map(|f| match &f.kind {
+                    bikecraft_egui::forms::Kind::Table { columns, rows } => Some(columns.iter().chain(rows.iter().flatten()).cloned()),
+                    _ => None,
+                })
+                .flatten()
+                .filter(|t| !t.is_empty())
+                .collect();
+            if texts.is_empty() {
+                continue;
+            }
+            settle(&mut h);
+            let app = h.state().as_ref().unwrap();
+            let params = app.probe.layout.as_ref().unwrap().params.unwrap_or_else(|| panic!("{cmd}: side panel"));
+            for text in &texts {
+                for node in h.query_all_by_label(text) {
+                    let r = node.rect();
+                    if r.left() >= params.left() && r.top() >= params.top() && r.bottom() <= params.bottom() {
+                        assert!(
+                            r.right() <= params.right() + 0.5,
+                            "{cmd} at {size:?}: {text:?} ends at {} past {}",
+                            r.right(),
+                            params.right()
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0, "some table cell was in view");
+}
+
+/// The plan's timed walk-throughs (§3.7) on the real frame: change stack and reach,
+/// swap a tube section, set up the drivetrain. Every action is one command, one typed
+/// value or one button, and after each one the frame keeps the rules, so no step needs
+/// moving a panel by hand. With `BIKECRAFT_SHOTS` the actions and times are written
+/// to `walkthroughs.txt`. (Exporting a sheet is U4.)
+#[test]
+fn timed_walk_throughs() {
+    type Step = Box<dyn Fn(&mut BikeCraftApp)>;
+    /// A task: its name, its actions and the check that it is done.
+    type Task = (&'static str, Vec<Step>, fn(&BikeCraftApp) -> bool);
+    fn typed(key: &'static str, text: &'static str) -> Step {
+        Box::new(move |a: &mut BikeCraftApp| {
+            let i = match a.panel().map(|p| p.cmd) {
+                Some("primary") => bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == key),
+                _ => a.form().and_then(|f| f.fields.iter().position(|f| f.key == key)),
+            }
+            .unwrap_or_else(|| panic!("no field {key}"));
+            a.panel_mut().unwrap().draft[i] = text.into();
+        })
+    }
+    fn command(cmd: &'static str) -> Step {
+        Box::new(move |a: &mut BikeCraftApp| a.open_command(cmd))
+    }
+    fn button(key: &'static str) -> Step {
+        Box::new(move |a: &mut BikeCraftApp| a.form_action(key))
+    }
+    fn select(key: &'static str, value: &'static str) -> Step {
+        Box::new(move |a: &mut BikeCraftApp| a.form_select(key, value.into()))
+    }
+    let apply: fn() -> Step = || Box::new(|a: &mut BikeCraftApp| assert!(a.apply_panel(), "{:?}", a.panel().and_then(|p| p.error.clone())));
+    let tasks: Vec<Task> = vec![
+        ("change stack and reach", vec![command("primary"), typed("stack", "590"), typed("reach", "380"), apply()], |a| {
+            (a.reading_value("stack").unwrap() - 590.0).abs() < 0.05 && (a.reading_value("reach").unwrap() - 380.0).abs() < 0.05
+        }),
+        (
+            "swap a tube section",
+            vec![
+                command("profile"),
+                select("member", "down_tube"),
+                typed("s0.shape", "oval"),
+                typed("s0.width_mm", "40"),
+                typed("s0.height_mm", "30"),
+                apply(),
+            ],
+            |a| {
+                bikecraft_egui::engine::geometry(&a.doc().document)["tube_overrides"]["down_tube"]["centreline_stations"][0]["kind"]
+                    == "oval"
+            },
+        ),
+        (
+            "set up the drivetrain",
+            vec![
+                command("drive_wizard"),
+                button("next"),
+                typed("frontTeeth", "46 / 30"),
+                typed("length", "172.5"),
+                button("next"),
+                button("next"),
+                button("next"),
+                button("install"),
+            ],
+            |a| a.doc().document["drivetrain"]["crank_length_mm"] == 172.5,
+        ),
+    ];
+    let mut report = Vec::new();
+    for &(w, h) in &[(1440.0, 900.0), (1024.0, 768.0)] {
+        for scale in [1.0, 1.5] {
+            for (name, steps, done) in &tasks {
+                let settings = Settings { ui_scale: scale, ..Settings::default() };
+                let mut hs = harness(Vec2::new(w, h), settings, false);
+                open_project(&mut hs, 0, false);
+                let start = std::time::Instant::now();
+                for (n, step) in steps.iter().enumerate() {
+                    step(hs.state_mut().as_mut().unwrap());
+                    settle(&mut hs);
+                    let app = hs.state().as_ref().unwrap();
+                    assert!(
+                        app.panel().is_none_or(|p| p.error.is_none()),
+                        "{name} step {n}: {:?}",
+                        app.panel().and_then(|p| p.error.clone())
+                    );
+                    check_frame(app, &format!("{w}x{h} @{scale} {name} step {n}"), false);
+                }
+                let ms = start.elapsed().as_secs_f64() * 1000.0;
+                assert!(done(hs.state().as_ref().unwrap()), "{name} at {w}x{h} @{scale}: not done");
+                report.push(format!("{w}x{h} @{scale}: {name}: {} actions, {ms:.0} ms", steps.len()));
+            }
+        }
+    }
+    eprintln!("{}", report.join("\n"));
+    if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(format!("{dir}/walkthroughs.txt"), report.join("\n") + "\n");
+    }
 }

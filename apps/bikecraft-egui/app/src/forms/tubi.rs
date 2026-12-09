@@ -953,6 +953,25 @@ fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 
 /// Where the history stands: rows added to a draft belong to this step only, so an
 /// undo, or an edit that brings the same profile back, does not bring them back.
+/// The route's points in panel order: saved `w{i}` then added `nw{k}`, or the order
+/// Move up / Move down left in `route.order` while the panel still shows that route.
+fn point_order(sel: &BTreeMap<String, String>, base: &str, saved: usize, added: usize) -> Vec<String> {
+    let mut keys: Vec<String> = (0..saved).map(|i| format!("w{i}")).chain((0..added).map(|k| format!("nw{k}"))).collect();
+    if sel.get("route.base").map(String::as_str) == Some(base) {
+        if let Some(order) = sel.get("route.order") {
+            let chosen: Vec<String> = order.split(',').map(str::to_string).collect();
+            let mut sorted = chosen.clone();
+            sorted.sort();
+            let mut all = keys.clone();
+            all.sort();
+            if sorted == all {
+                keys = chosen;
+            }
+        }
+    }
+    keys
+}
+
 fn step_mark(app: &BikeCraftApp) -> String {
     let h = &app.doc().history;
     format!("{}/{}", h.current(), h.steps().len())
@@ -1460,11 +1479,12 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
         ));
         f.push(c.check(&format!("{key}.remove"), "cables.point.remove", false));
     };
-    for (i, p) in points.iter().enumerate() {
-        point(f, format!("w{i}"), Some(p));
-    }
-    for k in 0..added("route.points") {
-        point(f, format!("nw{k}"), None);
+    let order = point_order(c.sel, &base, points.len(), added("route.points"));
+    for (at, key) in order.iter().enumerate() {
+        let p = key.strip_prefix('w').and_then(|i| i.parse::<usize>().ok()).and_then(|i| points.get(i).copied());
+        point(f, key.clone(), p);
+        f.push(Field::new(format!("{key}.up"), c.t("cables.point.moveUp"), Kind::Button, "").enabled(at > 0));
+        f.push(Field::new(format!("{key}.down"), c.t("cables.point.moveDown"), Kind::Button, "").enabled(at + 1 < order.len()));
     }
     f.push(Field::new("add_point", c.t("cables.route.addPoint"), Kind::Button, "").enabled(points.len() + added("route.points") < 32));
     // Mixed routing: its internal sections between two ports.
@@ -1597,14 +1617,17 @@ fn apply_routing(d: &Draft) -> Outcome {
         }
         let mut waypoints = Vec::new();
         let old_points = list(old, "waypoints");
-        let keys: Vec<(String, Option<&Value>)> = (0..old_points.len())
-            .map(|i| (format!("w{i}"), Some(old_points[i])))
-            .chain(
-                d.form
-                    .fields
-                    .iter()
-                    .filter_map(|f| f.key.strip_suffix(".type").filter(|k| k.starts_with("nw")).map(|k| (k.to_string(), None))),
-            )
+        // The points in the panel's order (Move up / Move down), each with its saved value.
+        let keys: Vec<(String, Option<&Value>)> = d
+            .form
+            .fields
+            .iter()
+            .filter_map(|f| {
+                f.key
+                    .strip_suffix(".type")
+                    .filter(|k| k.strip_prefix('w').or_else(|| k.strip_prefix("nw")).is_some_and(|n| n.parse::<usize>().is_ok()))
+            })
+            .map(|k| (k.to_string(), k.strip_prefix('w').and_then(|i| i.parse::<usize>().ok()).and_then(|i| old_points.get(i).copied())))
             .collect();
         for (key, p) in keys {
             if d.text(&format!("{key}.remove")).as_deref() == Some("true") {
@@ -1720,11 +1743,43 @@ fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                     if s.get("route.base") != Some(&base) {
                         s.remove("route.points");
                         s.remove("route.spans");
+                        s.remove("route.order");
                         s.insert("route.base".into(), base.clone());
                     }
                     s.insert(counter.into(), (n + 1).to_string());
+                    if let Some(order) = s.get("route.order").cloned() {
+                        if key == "add_point" {
+                            s.insert("route.order".into(), format!("{order},nw{n}"));
+                        }
+                    }
                 },
                 &extra,
+            );
+            Ok(None)
+        }
+        k if k.ends_with(".up") || k.ends_with(".down") => {
+            let Some(id) = item.strip_prefix("r:") else { return Ok(None) };
+            let Some(r) = routes.iter().find(|r| r["id"] == id) else { return Ok(None) };
+            let base = format!("{}:{id}:{r}", step_mark(app));
+            let same = sel.get("route.base") == Some(&base);
+            let added = if same { sel.get("route.points").and_then(|n| n.parse::<usize>().ok()).unwrap_or(0) } else { 0 };
+            let mut order = point_order(&sel, &base, list(r, "waypoints").len(), added);
+            let (point, up) = k.strip_suffix(".up").map_or_else(|| (k.trim_end_matches(".down"), false), |p| (p, true));
+            let Some(at) = order.iter().position(|p| p == point) else { return Ok(None) };
+            let other = if up { at.checked_sub(1) } else { Some(at + 1).filter(|n| *n < order.len()) };
+            let Some(other) = other else { return Ok(None) };
+            order.swap(at, other);
+            restructure(
+                app,
+                |s| {
+                    if !same {
+                        s.remove("route.points");
+                        s.remove("route.spans");
+                        s.insert("route.base".into(), base.clone());
+                    }
+                    s.insert("route.order".into(), order.join(","));
+                },
+                &[],
             );
             Ok(None)
         }
