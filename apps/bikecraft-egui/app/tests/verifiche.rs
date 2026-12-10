@@ -149,10 +149,12 @@ fn study_tables_match_the_core_on_two_examples() {
         app.open_command("connections");
         let report = core(&app, "project.connectivity", json!({"kind":"frame"}));
         assert_eq!(rows(&app, "groups").len(), report["graph"]["components"].as_array().unwrap().len());
-        assert_eq!(
-            rows(&app, "anchors").len(),
-            report["graph"]["anchors"].as_array().unwrap().iter().filter(|row| row["host_kind"] == "abstract_datum").count()
-        );
+        let datums = report["graph"]["anchors"].as_array().unwrap().iter().filter(|row| row["host_kind"] == "abstract_datum").count();
+        if datums > 0 {
+            assert_eq!(rows(&app, "anchors").len(), datums);
+        } else {
+            assert!(app.form().unwrap().field("anchors").is_none());
+        }
 
         app.open_command("project_checks");
         let findings = app.doc().drawing.scene["project_review"]["findings"].as_array().unwrap().len();
@@ -163,6 +165,24 @@ fn study_tables_match_the_core_on_two_examples() {
         assert_eq!(app.doc().history.steps().len(), 1);
     }
     assert!(failed > 0);
+}
+
+#[test]
+fn disconnected_starter_reports_groups_and_their_abstract_references() {
+    let mut app = app();
+    app.new_from_starter("metal_aluminium_gravel_m");
+    assert_eq!(app.doc().drawing.scene["project_review"]["findings"], json!([]));
+    app.open_command("connections");
+    let groups = rows(&app, "groups");
+    assert_eq!(groups.len(), 3);
+    assert!(groups.iter().all(|row| row.len() == 2));
+    let anchors = rows(&app, "anchors");
+    for group in ["2", "3"] {
+        assert!(anchors.iter().any(|row| row.len() == 3 && row[0] == group));
+    }
+    let form = app.form().unwrap();
+    assert!(form.fields.iter().any(|field| field.label == app.lang().t("connectivity.separateGroups")));
+    assert!(form.notes.iter().any(|note| note.contains("Project checks")));
 }
 
 #[test]
