@@ -105,8 +105,8 @@ fn datum(origin_mm: Vector, x_axis: Vector, z_axis: Vector) -> Datum {
     }
 }
 
-/// Resolve the same nominal bodies as Python's `make_freecad_plan`, with
-/// optional paint from the normalized frame appearance.
+/// Resolve the nominal bodies from Python's `make_freecad_plan` and Studio's
+/// legacy yoke study envelope, with optional paint from the frame appearance.
 pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
     if !document.is_object() {
         return Err(rejected("Expected a project document"));
@@ -510,7 +510,9 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     } else {
         frame["geometry"].clone()
     };
-    if geometry["chainstay_layout"] != "tubular"
+    let legacy_yoke =
+        geometry["chainstay_layout"] == "legacy_yoke" && !present(&geometry["rear_triangle"]);
+    if (!legacy_yoke && geometry["chainstay_layout"] != "tubular")
         || (assembly && present(&geometry["rear_triangle"]))
         || present(&geometry["seat_sleeve"])
         || present(&geometry["seat_sleeve_lower"])
@@ -594,12 +596,26 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
             let role = side.to_ascii_lowercase();
             let chain = &proxies["chainstay"];
             let seat = &proxies["seatstays"][side];
-            bodies.push(constant_tube(
-                &format!("chainstay_{role}"),
-                path,
-                number(chain, "od")?,
-                number(chain, "wall")?,
-            )?);
+            let chain_name = format!("chainstay_{role}");
+            let diameter = number(chain, "od")?;
+            let wall = number(chain, "wall")?;
+            if legacy_yoke && side == "Drive" {
+                // Studio's _compile_frame uses the first leg as a solid
+                // clearance cylinder and starts the hollow stay at its end.
+                let [start, junction, end]: [Vector; 3] =
+                    read(&path["points"], "legacy drive chainstay points")?;
+                let length = norm(sub(junction, start));
+                let radius = number(&proxies["legacy_yoke"], "diameter")? / 2.;
+                bodies.push(revolution(
+                    "Drive_yoke_ENVELOPE_ONLY",
+                    start,
+                    junction,
+                    vec![[0., 0.], [0., radius], [length, radius], [length, 0.]],
+                ));
+                bodies.push(straight(&chain_name, junction, end, diameter, wall));
+            } else {
+                bodies.push(constant_tube(&chain_name, path, diameter, wall)?);
+            }
             bodies.push(straight(
                 &format!("seatstay_{role}"),
                 vector(&seat["start"])?,
@@ -646,5 +662,12 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
             }
         }
     }
-    new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)
+    let mut plan = new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)?;
+    if legacy_yoke {
+        plan.limitations.push(
+            "Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted."
+                .into(),
+        );
+    }
+    Ok(plan)
 }
