@@ -7,7 +7,7 @@
 
 use crate::icons;
 use crate::theme::{self, size};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 /// One rail entry; a `None` label draws a separator.
 pub fn rail_item(ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, selected: bool) -> Response {
@@ -16,7 +16,7 @@ pub fn rail_item(ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, s
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     let p = ui.painter();
     if selected {
-        p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), Color32::from_white_alpha(38));
+        p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.bar_highlight(38));
     } else if resp.hovered() {
         p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.file_rail_hover);
     }

@@ -28,8 +28,6 @@ const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
 /// `data-*` attributes, so each rider group gets an id that marks its paths.
 const RIDER_GROUP: &str = "<g data-rider=";
 const RIDER_ID: &str = "bikecraft-rider";
-const PAINT_ID: &str = "bikecraft-paint-";
-const ARTWORK_ID: &str = "bikecraft-artwork-";
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
 /// Reference frame used by every prototype.
 pub const SAMPLE_DOCUMENT: &str = include_str!("../../../../examples/albarda-m.json");
@@ -40,7 +38,6 @@ pub struct Rgba {
     pub g: f32,
     pub b: f32,
     pub a: f32,
-    pub authored: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,6 +201,17 @@ impl Engine {
     /// Solve and draw the side view in `language` ("it", "en", ...).
     pub fn side(&self, document: &Value, language: &str) -> Result<Drawing, String> {
         let t = now();
+        let mut technical;
+        let document = if frame(document).get("appearance").is_some() {
+            technical = document.clone();
+            let frame = if technical.get("frame").is_some_and(Value::is_object) { &mut technical["frame"] } else { &mut technical };
+            if let Some(fields) = frame.as_object_mut() {
+                fields.remove("appearance");
+            }
+            &technical
+        } else {
+            document
+        };
         let preview = bikecraft_presentation::preview_in_language(document, "side", &self.resources, Some(&json!(language)), None)
             .map_err(|e| e.message.clone())?;
         let solve_micros = elapsed_micros(t);
@@ -219,13 +227,9 @@ impl Engine {
             }
             marked.push_str(part);
         }
-        if let Some(value) = frame(document).get("appearance") {
-            let look = appearance::read(value).map_err(|e| e.message)?;
-            mark_appearance(&mut marked, &look)?;
-        }
         let tree = usvg::Tree::from_str(&marked, &self.options).map_err(|e| e.to_string())?;
         let mut prims = Vec::new();
-        collect(tree.root(), None, false, false, false, &mut prims);
+        collect(tree.root(), None, false, false, &mut prims);
         let view_box = view_box(svg).ok_or("svg without viewBox")?;
         // usvg maps the view box to (0, 0); move paths back to drawing units so
         // they share coordinates with the engine's structured data.
@@ -683,35 +687,30 @@ fn view_box(svg: &str) -> Option<[f32; 4]> {
     (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
 }
 
-/// The side SVG labels its parts and decal groups. Give authored paint paths
-/// and artwork IDs so they can be recognized after usvg drops the data attributes.
-fn mark_appearance(svg: &mut String, look: &appearance::Appearance) -> Result<(), String> {
+/// Mark the paint attribute actually supplied by the project for the Aspetto
+/// preview. The SVG already identifies groups that contain decals.
+pub(crate) fn mark_appearance(svg: &mut String, look: &appearance::Appearance) -> Result<(), String> {
     let xml = Document::parse(svg).map_err(|e| e.to_string())?;
-    let mut ids = Vec::new();
-    for node in xml.descendants().filter(XmlNode::is_element) {
-        let prefix = if node.has_attribute("data-artwork") {
-            ARTWORK_ID
-        } else if painted_shape(node, look) {
-            PAINT_ID
-        } else {
-            continue;
-        };
-        let start = node.range().start;
-        ids.push((start + 1 + node.tag_name().name().len(), prefix));
-    }
-    for (at, prefix) in ids.into_iter().rev() {
-        svg.insert_str(at, &format!(" id=\"{prefix}{at}\""));
+    let attrs: Vec<_> = xml
+        .descendants()
+        .filter_map(|node| {
+            let attr = painted_attribute(node, look)?;
+            Some((node.range().start + 1 + node.tag_name().name().len(), attr))
+        })
+        .collect();
+    for (at, attr) in attrs.into_iter().rev() {
+        svg.insert_str(at, &format!(" data-authored-paint=\"{attr}\""));
     }
     Ok(())
 }
 
-fn painted_shape(node: XmlNode<'_, '_>, look: &appearance::Appearance) -> bool {
+fn painted_attribute(node: XmlNode<'_, '_>, look: &appearance::Appearance) -> Option<&'static str> {
     if !matches!(node.tag_name().name(), "path" | "polyline" | "polygon" | "circle") || node.has_attribute("data-tube-centerline") {
-        return false;
+        return None;
     }
-    let Some(parent) = node.parent_element() else { return false };
+    let parent = node.parent_element()?;
     if parent.has_attribute("data-seat-sleeve") {
-        return false;
+        return None;
     }
     let part = if let Some(role) = parent.attribute("data-rear-part") {
         if role.starts_with("seat_") {
@@ -730,37 +729,44 @@ fn painted_shape(node: XmlNode<'_, '_>, look: &appearance::Appearance) -> bool {
             .or_else(|| parent.attribute("data-component").filter(|part| *part == "fork"))
             .unwrap_or_default()
     };
-    let paint = match part {
-        "bb_shell" => node.attribute("stroke"),
+    let attr = match part {
+        "bb_shell" => "stroke",
         "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "seat_stays" | "chain_stays" | "fork" | "extra_tubes" => {
-            node.attribute("fill").filter(|value| *value != "none").or_else(|| node.attribute("stroke"))
+            if node.attribute("fill").is_some_and(|value| value != "none") {
+                "fill"
+            } else {
+                "stroke"
+            }
         }
         // A custom tube is painted by the base color through tube_projection.
         _ if parent.has_attribute("data-tube") => {
-            node.attribute("fill").filter(|value| *value != "none").or_else(|| node.attribute("stroke"))
+            if node.attribute("fill").is_some_and(|value| value != "none") {
+                "fill"
+            } else {
+                "stroke"
+            }
         }
-        _ => return false,
+        _ => return None,
     };
-    paint.is_some_and(|paint| !paint.is_empty() && paint == look.color(part, ""))
+    node.attribute(attr).filter(|paint| !paint.is_empty() && *paint == look.color(part, "")).map(|_| attr)
 }
 
-fn color(c: usvg::Color, opacity: f32, authored: bool) -> Rgba {
-    Rgba { r: c.red as f32 / 255.0, g: c.green as f32 / 255.0, b: c.blue as f32 / 255.0, a: opacity, authored }
+fn color(c: usvg::Color, opacity: f32) -> Rgba {
+    Rgba { r: c.red as f32 / 255.0, g: c.green as f32 / 255.0, b: c.blue as f32 / 255.0, a: opacity }
 }
 
 /// `text` is the transform to the drawing inside a text's outlines: usvg leaves
 /// their `abs_transform` at identity (resvg draws them through the text's own
 /// transform), so a label in a transformed group would land, scaled, near the origin.
-fn collect(group: &usvg::Group, text: Option<Transform>, legacy: bool, rider: bool, artwork: bool, out: &mut Vec<Prim>) {
+fn collect(group: &usvg::Group, text: Option<Transform>, legacy: bool, rider: bool, out: &mut Vec<Prim>) {
     let legacy = legacy || group.id() == LEGACY_ID;
     let rider = rider || group.id().starts_with(RIDER_ID);
-    let artwork = artwork || group.id().starts_with(ARTWORK_ID);
     for node in group.children() {
         match node {
-            usvg::Node::Group(g) => collect(g, text.map(|t| t.pre_concat(g.transform())), legacy, rider, artwork, out),
+            usvg::Node::Group(g) => collect(g, text.map(|t| t.pre_concat(g.transform())), legacy, rider, out),
             usvg::Node::Text(t) => {
                 let flat = t.flattened();
-                collect(flat, Some(t.abs_transform().pre_concat(flat.transform())), legacy, rider, artwork, out)
+                collect(flat, Some(t.abs_transform().pre_concat(flat.transform())), legacy, rider, out)
             }
             usvg::Node::Path(p) => {
                 if !p.is_visible() {
@@ -768,16 +774,14 @@ fn collect(group: &usvg::Group, text: Option<Transform>, legacy: bool, rider: bo
                 }
                 let to_drawing = text.unwrap_or_else(|| p.abs_transform());
                 let opacity = group_opacity(p);
-                let painted = p.id().starts_with(PAINT_ID);
-                let has_stroke = p.stroke().is_some();
                 let fill = p.fill().and_then(|f| match f.paint() {
-                    usvg::Paint::Color(c) => Some(color(*c, f.opacity().get() * opacity, artwork || (painted && !has_stroke))),
+                    usvg::Paint::Color(c) => Some(color(*c, f.opacity().get() * opacity)),
                     _ => None, // the background grid pattern is drawn by the UI
                 });
                 let even_odd = p.fill().is_some_and(|f| f.rule() == usvg::FillRule::EvenOdd);
                 let stroke = p.stroke().and_then(|s| match s.paint() {
                     usvg::Paint::Color(c) => Some(Stroke {
-                        color: color(*c, s.opacity().get() * opacity, artwork || painted),
+                        color: color(*c, s.opacity().get() * opacity),
                         width: s.width().get() * scale(to_drawing),
                         cap: match s.linecap() {
                             usvg::LineCap::Butt => Cap::Butt,
@@ -856,7 +860,7 @@ mod tests {
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
         let tree = usvg::Tree::from_str(svg, &options).unwrap();
         let mut prims = Vec::new();
-        collect(tree.root(), None, false, false, false, &mut prims);
+        collect(tree.root(), None, false, false, &mut prims);
         let points: Vec<[f32; 2]> = prims
             .iter()
             .flat_map(|p| &p.segs)

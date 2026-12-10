@@ -581,7 +581,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
                 photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
-            Kind::Svg { svg, height } => form_svg(ui, app.engine.svg_options(), &f.label, svg, *height),
+            Kind::Svg { svg, height } => {
+                form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW)
+            }
             Kind::Button => {
                 ui.add_space(4.0);
                 if widgets::button(ui, &f.label, widgets::Kind::Secondary, f.enabled).clicked() {
@@ -711,23 +713,23 @@ fn short(v: f64) -> String {
     }
 }
 
-/// A read-only SVG preview on light paper, across the panel width (Kind::Svg).
-fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32) {
+/// A read-only SVG preview in the active theme, across the panel width (Kind::Svg).
+fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) {
     let t = theme::tokens(ui.ctx());
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
     }
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(24.0)), Sense::hover());
     let p = ui.painter();
-    p.rect(rect, CornerRadius::same(size::RADIUS_MD), crate::preview::PAPER, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let inner = rect.shrink(4.0);
     let ppp = ui.ctx().pixels_per_point();
     let (w, h) = ((inner.width() * ppp).round() as u32, (inner.height() * ppp).round() as u32);
-    match crate::preview::svg_texture(ui.ctx(), options, svg, w, h) {
+    match crate::preview::themed_texture(ui.ctx(), options, svg, [w, h], appearance) {
         Ok(tex) => {
             let size = tex.resolution_vec2() / ppp;
             let img = Rect::from_center_size(inner.center(), size);
-            p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+            p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), theme::TEXTURE_TINT);
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, title));
         }
         Err(e) => {

@@ -188,17 +188,14 @@ pub fn window(
     // Dim the app behind and catch its clicks.
     egui::Area::new(egui::Id::NULL.with("settings-dim")).order(egui::Order::Middle).fixed_pos(screen.min).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click());
-        ui.painter().rect_filled(r, 0.0, egui::Color32::from_black_alpha(if t.dark { 120 } else { 70 }));
+        ui.painter().rect_filled(r, 0.0, t.modal_scrim());
     });
     let rect = bikecraft_ui_kit::panels::window_rect(screen, win, 600.0);
     egui::Area::new(egui::Id::NULL.with("settings-window")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         ui.set_min_size(rect.size());
         ui.set_max_size(rect.size());
         let p = ui.painter();
-        p.add(
-            egui::epaint::Shadow { offset: [0, 10], blur: 30, spread: 0, color: egui::Color32::from_black_alpha(80) }
-                .as_shape(rect, CornerRadius::same(size::RADIUS_XL)),
-        );
+        p.add(theme::card_shadow(&t).as_shape(rect, CornerRadius::same(size::RADIUS_XL)));
         p.rect(rect, CornerRadius::same(size::RADIUS_XL), t.panel, Stroke::new(1.0, t.border), StrokeKind::Inside);
         // Header
         let head = Rect::from_min_size(rect.min, vec2(rect.width(), 48.0));

@@ -120,7 +120,7 @@ pub struct Tokens {
 }
 
 /// The drawing's colours (sheet, grid, bike, dimensions, handles). The on-screen
-/// drawing follows the theme; exports (PDF, SVG) keep their own white paper.
+/// drawing follows the theme. Exports use the light palette on white paper.
 /// No decorative green: handles and selection use the accent, the rest is neutral.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawingTokens {
@@ -146,6 +146,60 @@ pub struct DrawingTokens {
     pub selection: Color32,
     /// The dashed tube centre lines drawn over the tubes.
     pub centerline: Color32,
+}
+
+/// An unmodified texture multiplier and an empty fill are renderer sentinels.
+pub const TEXTURE_TINT: Color32 = Color32::WHITE;
+pub const NO_FILL: Color32 = Color32::TRANSPARENT;
+pub const PAPER: Color32 = Color32::WHITE;
+
+pub fn hex(color: Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b())
+}
+
+pub fn srgb(color: Color32) -> [f32; 3] {
+    [color.r(), color.g(), color.b()].map(|channel| f32::from(channel) / 255.0)
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
+}
+
+/// Translate the shared Studio drawing's source swatches at the egui boundary.
+pub fn drawing_ink(rgb: [u8; 3], d: &DrawingTokens) -> Color32 {
+    match rgb {
+        // Sheet, axle caps, the background rectangle.
+        [0xf7, 0xfa, 0xf6] | [0xff, 0xff, 0xff] | [0xf8, 0xfb, 0xf7] => d.bg,
+        // Bottom-bracket shell inside.
+        [0xed, 0xf3, 0xef] | [0xee, 0xf3, 0xed] => mix(d.bg, d.frame, 0.06),
+        // Main tubes and outlines.
+        [0x24, 0x39, 0x2d] | [0x1c, 0x30, 0x2a] | [0x33, 0x3b, 0x37] => d.frame,
+        // The halo round a drag handle separates it from the tubes.
+        [0x25, 0x3e, 0x32] => d.bg,
+        // Drag handles (Studio's lime).
+        [0xd3, 0xff, 0x78] => d.handle,
+        // Stays and fork.
+        [0x54, 0x73, 0x5e] | [0x49, 0x69, 0x56] | [0x8b, 0x9f, 0x92] => d.frame_muted,
+        [0x36, 0x51, 0x49] | [0x17, 0x2d, 0x26] => d.frame,
+        [0x63, 0x7d, 0x8e] => d.dimension,
+        // Dimension lines and their text.
+        [0x65, 0x75, 0x68] | [0x32, 0x45, 0x39] => d.dimension,
+        // Ground and rim reference lines.
+        [0xa5, 0xb6, 0xa8] | [0xdc, 0xe5, 0xde] | [0xa4, 0xb9, 0xa9] => d.guide,
+        // Tyres.
+        [0xbc, 0xca, 0xc1] => d.wheel,
+        // Tube centre lines.
+        [0xf8, 0xff, 0xf9] => d.centerline,
+        // Grid.
+        [0xdc, 0xe6, 0xdc] => d.grid,
+        _ => {
+            // Studio's sheet is about 0.98 light and its darkest ink about 0.2.
+            let [r, g, b] = rgb.map(|channel| f32::from(channel) / 255.0);
+            let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            mix(d.bg, d.frame, ((0.98 - lum) / 0.78).clamp(0.0, 1.0))
+        }
+    }
 }
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
@@ -192,10 +246,42 @@ impl Tokens {
         let (a, soft) = accent.colors(dark);
         t.accent = a;
         t.accent_soft = soft;
-        t.ws_project = TabAccent { color: a, soft, ink: if dark { t.text } else { a } };
+        let tab = TabAccent { color: a, soft, ink: if dark { t.text } else { a } };
+        t.ws_project = tab;
+        t.ws_drawing = tab;
+        t.ws_model = tab;
+        t.file_primary = soft;
+        t.file_primary_ink = tab.ink;
+        t.file_primary_border = a;
+        t.file_rail = if dark { soft } else { a };
+        t.file_rail_hover = mix(t.file_rail, t.file_rail_ink, 0.12);
         t.drawing.handle = a;
         t.drawing.selection = a;
         t
+    }
+
+    /// The workshop SVG signals edge contact in amber.
+    pub fn svg_ink(&self, source: [u8; 3], drawing: &DrawingTokens) -> Color32 {
+        match source {
+            [0x96, 0x3a, 0x00] => self.warning,
+            _ => drawing_ink(source, drawing),
+        }
+    }
+
+    pub fn bar_highlight(&self, opacity: u8) -> Color32 {
+        Color32::from_rgba_unmultiplied(self.app_bar_text.r(), self.app_bar_text.g(), self.app_bar_text.b(), opacity)
+    }
+
+    pub fn modal_scrim(&self) -> Color32 {
+        Color32::from_black_alpha(if self.dark { 120 } else { 70 })
+    }
+
+    pub fn model_materials(&self) -> [Color32; 3] {
+        if self.dark {
+            [rgb(165, 177, 197), rgb(84, 92, 107), rgb(191, 199, 212)]
+        } else {
+            [rgb(89, 105, 129), rgb(57, 65, 80), rgb(148, 159, 177)]
+        }
     }
 
     pub fn light() -> Self {
@@ -225,7 +311,7 @@ impl Tokens {
             viewport_top: rgb(240, 243, 247),
             viewport_bottom: rgb(203, 210, 221),
             error: rgb(214, 54, 54),
-            warning: rgb(222, 150, 30),
+            warning: rgb(156, 95, 10),
             success: rgb(39, 107, 44),
             file_background: rgb(247, 249, 251),
             file_surface: Color32::WHITE,
@@ -375,7 +461,15 @@ pub fn apply(ctx: &Context, t: &Tokens) {
     v.extreme_bg_color = t.field;
     v.faint_bg_color = t.panel_header;
     v.override_text_color = Some(t.text);
+    v.weak_text_color = Some(t.text_dim);
     v.hyperlink_color = t.accent;
+    v.warn_fg_color = t.warning;
+    v.error_fg_color = t.error;
+    v.text_edit_bg_color = Some(t.field);
+    v.widgets.noninteractive.bg_fill = t.panel;
+    v.widgets.noninteractive.weak_bg_fill = t.panel;
+    v.widgets.open.bg_fill = t.panel_header;
+    v.widgets.open.fg_stroke = Stroke::new(1.0, t.text);
     v.widgets.inactive.weak_bg_fill = t.panel_header;
     v.widgets.inactive.bg_fill = t.panel_header;
     v.widgets.active.weak_bg_fill = t.accent_soft;

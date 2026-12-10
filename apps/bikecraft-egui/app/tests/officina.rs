@@ -183,7 +183,7 @@ fn miter_templates_equal_studio_bytes() {
     // SVG: the template itself.
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "miter-down-tube-bottom-bracket-only.svg");
-    assert_eq!(bytes, result["template_svg"].as_str().unwrap().as_bytes());
+    assert_eq!(bytes, bikecraft_egui::preview::paper_svg(&a, result["template_svg"].as_str().unwrap()).unwrap().as_bytes());
 
     // PDF per paper, tiled as Studio's: same bytes, same page count.
     for paper in ["a4", "a3", "letter"] {
@@ -192,6 +192,7 @@ fn miter_templates_equal_studio_bytes() {
         let mut payload = request.clone();
         payload["template_format"] = json!("pdf");
         payload["paper"] = json!(paper);
+        payload["template_palette"] = json!(officina::miter_print_palette(&a));
         let export = studio(&a.engine, "frame.miter", payload)["template_export"].clone();
         let (name, bytes) = file(&mut a, "download");
         assert_eq!(name, format!("miter-down-tube-bottom-bracket-only-{paper}.pdf"));
@@ -235,7 +236,7 @@ fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
     let result = studio(&a.engine, "frame.miter", request);
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "sgolatura-orizzontale-sterzo.svg");
-    assert_eq!(bytes, result["template_svg"].as_str().unwrap().as_bytes());
+    assert_eq!(bytes, bikecraft_egui::preview::paper_svg(&a, result["template_svg"].as_str().unwrap()).unwrap().as_bytes());
     let study = a.lang().f("miter.measure.studyHead", &[("diameters", "36 / 44")]);
     assert!(texts(&a).iter().any(|t| t.contains(&study)), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
@@ -482,6 +483,8 @@ fn frame_bag_pdf_equals_studio_frame_bag_pdf() {
 
     let (name, bytes) = file(&mut a, "svg");
     assert_eq!(name, "frame-bag-template.svg");
+    let mut template = template;
+    template["svg"] = json!(bikecraft_egui::preview::paper_svg(&a, template["svg"].as_str().unwrap()).unwrap());
     assert_eq!(bytes, template["svg"].as_str().unwrap().as_bytes());
 
     let (name, bytes) = file(&mut a, "pdf");

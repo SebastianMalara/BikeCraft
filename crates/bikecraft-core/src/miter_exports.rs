@@ -213,7 +213,7 @@ const FOOTER: f64 = 33.;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Export {
-    Pdf(Paper),
+    Pdf(Paper, Option<PrintInk>),
     Dxf,
 }
 
@@ -223,8 +223,20 @@ pub(crate) struct Options {
     pub(crate) language: Language,
 }
 
+/// RGB bytes for contour and text, guide lines, and registration marks.
+type PrintInk = [[u8; 3]; 3];
+
 impl Export {
-    pub(crate) fn parse(format: Option<&Value>, paper: Option<&Value>) -> CoreResult<Option<Self>> {
+    pub(crate) fn parse(
+        format: Option<&Value>,
+        paper: Option<&Value>,
+        ink: Option<&Value>,
+    ) -> CoreResult<Option<Self>> {
+        if ink.is_some() && !format.is_some_and(|value| value == "pdf") {
+            return Err(CoreError::validation(
+                "The template palette applies only to PDF",
+            ));
+        }
         match (
             format.filter(|v| !v.is_null()),
             paper.filter(|v| !v.is_null()),
@@ -239,7 +251,14 @@ impl Export {
                     Some(v) if v == "letter" => Paper::Letter,
                     _ => return Err(CoreError::validation("PDF paper must be a4, a3 or letter")),
                 };
-                Ok(Some(Self::Pdf(paper)))
+                let ink = ink
+                    .map(|value| {
+                        serde_json::from_value(value.clone()).map_err(|_| {
+                            CoreError::validation("Expected three RGB triplets for the PDF palette")
+                        })
+                    })
+                    .transpose()?;
+                Ok(Some(Self::Pdf(paper, ink)))
             }
             _ => Err(CoreError::validation(
                 "Template format must be pdf or dxf; paper applies only to PDF",
@@ -385,7 +404,7 @@ impl<'a> Template<'a> {
         [width, height]: Point,
     ) -> Value {
         match format {
-            Export::Pdf(paper) => {
+            Export::Pdf(paper, ink) => {
                 let section = if let Some([a, b]) = self.cone_diameters {
                     format!(
                         "{} {} / {} mm",
@@ -422,7 +441,7 @@ impl<'a> Template<'a> {
                         self.language.number(height, 2)
                     )
                 };
-                let (bytes, tiles) = self.pdf(paper, stock, &section);
+                let (bytes, tiles) = self.pdf(paper, stock, &section, ink);
                 json!({
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
@@ -604,7 +623,13 @@ impl<'a> Template<'a> {
         out
     }
 
-    fn pdf(&self, paper: Paper, stock: &str, section: &str) -> (Vec<u8>, Tiles) {
+    fn pdf(
+        &self,
+        paper: Paper,
+        stock: &str,
+        section: &str,
+        ink: Option<PrintInk>,
+    ) -> (Vec<u8>, Tiles) {
         let tiles = Tiles::new(paper, self.width, self.depth + 5.);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
@@ -639,14 +664,26 @@ impl<'a> Template<'a> {
                 .contents(stream_ref);
             page.resources().fonts().pair(Name(b"F1"), font);
             page.finish();
-            let content = self.pdf_page(&tiles, index, stock, section);
+            let content = self.pdf_page(&tiles, index, stock, section, ink);
             pdf.stream(stream_ref, &content);
         }
         (pdf.finish(), tiles)
     }
 
-    fn pdf_page(&self, tiles: &Tiles, index: usize, stock: &str, section: &str) -> pdf_writer::Buf {
+    fn pdf_page(
+        &self,
+        tiles: &Tiles,
+        index: usize,
+        stock: &str,
+        section: &str,
+        ink: Option<PrintInk>,
+    ) -> pdf_writer::Buf {
         let mut content = Content::new();
+        let ink =
+            ink.map(|palette| palette.map(|rgb| rgb.map(|channel| f32::from(channel) / 255.)));
+        if let Some([[r, g, b], ..]) = ink {
+            content.set_fill_rgb(r, g, b);
+        }
         let [width, height] = tiles.paper.size();
         let col = index % tiles.columns;
         let row = index / tiles.columns;
@@ -765,17 +802,26 @@ impl<'a> Template<'a> {
             .rect(pt(MARGIN), pt(top - view_h), pt(view_w), pt(view_h))
             .clip_nonzero()
             .end_path();
+        if let Some([_, [r, g, b], _]) = ink {
+            content.set_stroke_rgb(r, g, b);
+        } else {
+            content.set_stroke_gray(0.55);
+        }
         content
-            .set_stroke_gray(0.55)
             .set_line_width(pt(0.18))
             .set_dash_pattern([pt(1.), pt(1.)], 0.);
         for line in self.clock {
             pdf_path(&mut content, line.map(project));
         }
-        content
-            .set_stroke_gray(0.05)
-            .set_line_width(pt(0.27))
-            .set_dash_pattern([], 0.);
+        let outline = |content: &mut Content| {
+            if let Some([[r, g, b], ..]) = ink {
+                content.set_stroke_rgb(r, g, b);
+            } else {
+                content.set_stroke_gray(0.05);
+            }
+        };
+        outline(&mut content);
+        content.set_line_width(pt(0.27)).set_dash_pattern([], 0.);
         pdf_path(&mut content, self.outer.iter().copied().map(project));
         content.set_dash_pattern([pt(1.5), pt(1.)], 0.);
         pdf_path(&mut content, self.inner.iter().copied().map(project));
@@ -804,9 +850,8 @@ impl<'a> Template<'a> {
             }
         }
         if tiles.count() > 1 {
-            content
-                .set_line_width(pt(0.22))
-                .set_stroke_rgb(0.19, 0.36, 0.55);
+            let [r, g, b] = ink.map_or([0.19, 0.36, 0.55], |palette| palette[2]);
+            content.set_line_width(pt(0.22)).set_stroke_rgb(r, g, b);
             for mark in tiles.marks(col, row).into_iter().map(project) {
                 let [x, y] = mark;
                 pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
@@ -827,7 +872,8 @@ impl<'a> Template<'a> {
                 ),
             );
         }
-        content.set_stroke_gray(0.05).set_line_width(pt(0.25));
+        outline(&mut content);
+        content.set_line_width(pt(0.25));
         pdf_path(&mut content, [[MARGIN, 19.], [MARGIN + 100., 19.]]);
         for x in [MARGIN, MARGIN + 100.] {
             pdf_path(&mut content, [[x, 17.], [x, 21.]]);

@@ -64,6 +64,21 @@ fn fit(h: &mut Harness<'static, State>) {
 }
 
 #[test]
+fn sheet_checkbox_changes_the_visible_assembly() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    assert!(sheet::current_page(app(&mut h)).unwrap().svg.contains("data-wheel="));
+    h.get_by_label("Components").click();
+    settle(&mut h);
+    assert!(!Options::for_app(app(&mut h)).show_components);
+    assert!(!sheet::current_page(app(&mut h)).unwrap().svg.contains("data-wheel="));
+    h.get_by_label("Components").click();
+    settle(&mut h);
+    assert!(sheet::current_page(app(&mut h)).unwrap().svg.contains("data-wheel="));
+}
+
+#[test]
 fn studio_sheet_payload_and_svg_match() {
     let mut h = harness((1440., 900.), ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
@@ -96,6 +111,7 @@ fn studio_sheet_payload_and_svg_match() {
                             grid: true,
                             font: "mono".into(),
                             language: "en".into(),
+                            ..Options::default()
                         };
                         assert_eq!(sheet::payload(&doc, &options, view, Lang::En, true), studio);
                         let actual = sheet::render_project(&a.engine, &doc, &options, view, Lang::En, true, file.into());
@@ -383,7 +399,8 @@ fn separate_window_registers_a_deferred_native_viewport() {
     initial_child.textures_delta.clear();
     assert!(rendered);
     let original = sheet::current_page(&app).unwrap();
-    sheet::apply_options(&app, Options { title: "Live revision".into(), ..Options::for_app(&app) }).unwrap();
+    app.settings.flags.insert(sheet::COMPONENTS_FLAG.into(), false);
+    assert!(!sheet::current_page(&app).unwrap().svg.contains("data-wheel="));
     let mut updated = ctx.run_ui(input(), |ui| app.ui(ui));
     updated.textures_delta.clear();
     let callback = updated.viewport_output[&id].viewport_ui_cb.as_ref().unwrap();

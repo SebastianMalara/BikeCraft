@@ -6,6 +6,7 @@ use bikecraft_egui::{
     app::BikeCraftApp,
     forms::{esporta, tavola, Kind},
     i18n::Lang,
+    preview::paper_svg,
     settings::{Settings, ThemeMode},
     sheet::{self, Options, View},
     sheet_pdf::{self, batch, dxf, raster},
@@ -83,7 +84,8 @@ fn sheet_and_dxf_exports_match_the_shared_encoders() {
             "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":true,
             "settings":{"paper":paper,"orientation":orientation,"scale":20,"language":"en","units":"mm","font":"sans","grid":false,"title":"","subtitle":""},
         }), app.engine.resources()).unwrap();
-        let svg = studio["svg"].as_str().unwrap();
+        let svg = paper_svg(app, studio["svg"].as_str().unwrap()).unwrap();
+        let svg = svg.as_str();
         let page_mm: [f64; 2] = serde_json::from_value(studio["sheet"]["page_mm"].clone()).unwrap();
         assert_eq!(page_mm, dims);
         app.open_command("export_pdf");
@@ -119,6 +121,92 @@ fn sheet_and_dxf_exports_match_the_shared_encoders() {
 }
 
 #[test]
+fn frame_only_updates_every_sheet_export_and_keeps_individual_choices() {
+    use bikecraft_egui::export_job::Export;
+    use sheet_pdf::job::Job;
+
+    let mut h = harness((1650., 962.), ThemeMode::Dark, 1., false);
+    let app = app(&mut h);
+    load(app, "gravel-drivetrain.json");
+    tavola::import(app, "gravel-drivetrain.json".into(), &example("gravel-drivetrain.json"), View::Chainstay).unwrap();
+    let before = revision(app);
+
+    let has_front_wheel = |svg: &str| svg.contains("data-wheel=\"wheel.front\"");
+    let no_components = |svg: &str| {
+        for attribute in ["data-wheel=", "data-drivetrain=", "data-front-end=", "data-seating=", "data-accessory="] {
+            assert!(!svg.contains(attribute), "{attribute} survived");
+        }
+    };
+    let page = sheet::current_page(app).unwrap();
+    assert!(has_front_wheel(&page.svg) && page.svg.contains("data-drivetrain="));
+
+    app.open_command("visible_parts");
+    app.form_instant("p:rear-wheel", "false");
+    assert!(!sheet::current_page(app).unwrap().svg.contains("data-wheel=\"wheel.rear\""));
+    app.close_panel();
+
+    app.settings.flags.insert(sheet::COMPONENTS_FLAG.into(), false);
+    let page = sheet::current_page(app).unwrap();
+    no_components(&page.svg);
+    assert!(page.svg.contains("data-tube-outline"));
+    assert!(page.svg.contains("data-tube-centerline"));
+    let options = Options::for_app(app);
+    let payload = sheet::payload(&app.doc().document, &options, View::Side, Lang::En, true);
+    assert_eq!(payload["show_components"], false);
+    let result = bikecraft_presentation::sheet::from_payload(&payload, app.engine.resources()).unwrap();
+    no_components(result["svg"].as_str().unwrap());
+
+    app.open_command("export_svg");
+    for scope in ["sheet", "view", "viewport"] {
+        select(app, "scope", scope);
+        let svg = esporta::encode(app, "download_svg").unwrap();
+        no_components(std::str::from_utf8(&svg.bytes).unwrap());
+    }
+    app.open_command("export_dxf");
+    no_components(&esporta::preview_svg(app).unwrap());
+    assert!(String::from_utf8(esporta::encode(app, "download_dxf").unwrap().bytes).unwrap().contains("CONTOURS"));
+
+    app.open_command("export_png");
+    for format in ["png", "jpg"] {
+        select(app, "format", format);
+        edit(app, "dpi", "72");
+        let export = esporta::export(app, "download_image").unwrap();
+        let Export::Encode { job: Job::Raster { ref svg, .. }, .. } = export else { panic!("Raster job") };
+        no_components(svg);
+        assert!(export.into_bytes().unwrap().1.len() > 1000);
+    }
+    app.open_command("export_pdf");
+    for (action, count) in [("download_pdf", 1), ("download_multi_pdf", 2)] {
+        let export = esporta::export(app, action).unwrap();
+        let Export::Encode { job: Job::Pdf { ref sheets }, .. } = export else { panic!("PDF job") };
+        assert_eq!(sheets.len(), count);
+        for page in sheets {
+            no_components(&page.svg);
+            assert!(page.svg.contains(&format!("fill=\"{}\"", bikecraft_ui_kit::theme::hex(bikecraft_ui_kit::theme::PAPER))));
+        }
+        assert!(export.into_bytes().unwrap().1.starts_with(b"%PDF-"));
+    }
+    let export = esporta::export(app, "download_zip").unwrap();
+    let Export::Encode { job: Job::Archive { ref entries, .. }, .. } = export else { panic!("Archive job") };
+    assert_eq!(entries.len(), 2);
+    for entry in entries {
+        no_components(&entry.svg);
+    }
+    assert!(export.into_bytes().unwrap().1.starts_with(b"PK"));
+
+    let saved = ron::to_string(&app.settings).unwrap();
+    app.settings = ron::from_str(&saved).unwrap();
+    assert!(!Options::for_app(app).show_components);
+
+    app.settings.flags.insert(sheet::COMPONENTS_FLAG.into(), true);
+    let pages = sheet::batch_pages(app).unwrap();
+    assert!(has_front_wheel(&pages[0].svg));
+    assert!(!pages[0].svg.contains("data-wheel=\"wheel.rear\""));
+    assert!(pages[1].svg.contains("data-wheel=\"wheel.rear\""));
+    assert_eq!(revision(app), before);
+}
+
+#[test]
 fn painted_projects_export_only_technical_frame_linework() {
     let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
     let app = app(&mut h);
@@ -139,7 +227,7 @@ fn painted_projects_export_only_technical_frame_linework() {
     let preview = preview["svg"].as_str().unwrap();
     assert!(preview.contains("#d62ab5") && preview.contains("Painted Gravel"));
 
-    let check_sheet = |svg: &str| {
+    let check_sheet = |svg: &str, outline_ink: &str| {
         let xml = usvg::roxmltree::Document::parse(svg).unwrap();
         for group in [
             ("data-tube", "top_tube"),
@@ -151,7 +239,7 @@ fn painted_projects_export_only_technical_frame_linework() {
             let member = xml.descendants().find(|node| node.attribute(group.0) == Some(group.1)).unwrap_or_else(|| panic!("{group:?}"));
             let outline = member.descendants().find(|node| node.has_attribute("data-tube-outline")).expect("tube outline");
             assert_eq!(outline.attribute("fill"), Some("none"));
-            assert_eq!(outline.attribute("stroke"), Some("#365149"));
+            assert_eq!(outline.attribute("stroke"), Some(outline_ink));
             let axis = member.descendants().find(|node| node.has_attribute("data-tube-centerline")).expect("tube centreline");
             assert_eq!(axis.attribute("stroke-dasharray"), Some("11 4 2 4"));
         }
@@ -160,24 +248,26 @@ fn painted_projects_export_only_technical_frame_linework() {
             assert!(!svg.contains(paint), "{paint} leaked into the sheet");
         }
     };
-    check_sheet(&sheet::current_page(app).unwrap().svg);
+    check_sheet(&sheet::current_page(app).unwrap().svg, "#365149");
+    let ink = bikecraft_ui_kit::theme::hex(bikecraft_ui_kit::theme::Tokens::light().drawing.frame);
     app.open_command("export_svg");
     for scope in ["sheet", "view"] {
         select(app, "scope", scope);
         let svg = esporta::encode(app, "download_svg").unwrap();
-        check_sheet(std::str::from_utf8(&svg.bytes).unwrap());
+        check_sheet(std::str::from_utf8(&svg.bytes).unwrap(), &ink);
     }
 
     let page = sheet::plain_page(app).unwrap();
-    check_sheet(&page.svg);
+    check_sheet(&page.svg, "#365149");
+    let paper = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: page.page_mm };
     app.open_command("export_pdf");
     let pdf = esporta::encode(app, "download_pdf").unwrap();
-    assert_eq!(pdf.bytes, sheet_pdf::encode(&[page.pdf()]).unwrap());
+    assert_eq!(pdf.bytes, sheet_pdf::encode(std::slice::from_ref(&paper)).unwrap());
     app.open_command("export_png");
     edit(app, "dpi", "72");
     let png = esporta::encode(app, "download_image").unwrap();
     let page_mm = page.page_mm.map(f64::from);
-    assert_eq!(png.bytes, raster::encode(&page.svg, raster::Format::Png, raster::Size::Paper { dpi: 72, page_mm }).unwrap().bytes);
+    assert_eq!(png.bytes, raster::encode(&paper.svg, raster::Format::Png, raster::Size::Paper { dpi: 72, page_mm }).unwrap().bytes);
     app.reset_draft();
 
     app.open_command("export_dxf");
@@ -205,7 +295,13 @@ fn p1_collection_produces_three_pages_and_a_zip_in_order() {
     let pages = sheet::batch_pages(app).unwrap();
     let pdf = esporta::encode(app, "download_multi_pdf").unwrap();
     assert_eq!(pdf.name, "bikecraft-sheets.pdf");
-    assert_eq!(pdf.bytes, sheet_pdf::encode(&pages.iter().map(|p| p.pdf()).collect::<Vec<_>>()).unwrap());
+    assert_eq!(
+        pdf.bytes,
+        sheet_pdf::encode(
+            &pages.iter().map(|p| sheet_pdf::Sheet { svg: paper_svg(app, &p.svg).unwrap(), page_mm: p.page_mm }).collect::<Vec<_>>()
+        )
+        .unwrap()
+    );
     assert!(String::from_utf8_lossy(&pdf.bytes).contains("/Count 3"));
     for (key, format) in [("svg", batch::Format::Svg), ("pdf", batch::Format::Pdf)] {
         select(app, "archive", key);
@@ -214,7 +310,7 @@ fn p1_collection_produces_three_pages_and_a_zip_in_order() {
             .map(|page| batch::Entry {
                 label: page.label.trim_end_matches(".json").into(),
                 sheet: page.metadata.clone(),
-                svg: page.svg.clone(),
+                svg: paper_svg(app, &page.svg).unwrap(),
             })
             .collect();
         let archive = esporta::encode(app, "download_zip").unwrap();
@@ -267,7 +363,7 @@ fn studio_construction_and_component_selection_match() {
     let selected = json!(["front_wheel"]);
     let expected = component_export::filter_svg(&plain, &selected).unwrap();
     let svg = esporta::encode(app, "download_components_svg").unwrap();
-    assert_eq!(svg.bytes, expected.as_bytes());
+    assert_eq!(svg.bytes, paper_svg(app, &expected).unwrap().as_bytes());
     let report = component_export::filter_inventory(&app.doc().drawing.scene["mass_properties"], &selected).unwrap();
     let list = esporta::encode(app, "download_components_bom").unwrap();
     assert_eq!(list.name, "bikecraft-components.csv");

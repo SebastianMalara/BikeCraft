@@ -187,7 +187,8 @@ pub fn import(app: &mut BikeCraftApp, name: String, bytes: &[u8], view: View) ->
         let text = if error.key == "project.tooLarge" { lang.t("project.tooLarge") } else { lang.t("sheet.unreadable") };
         format!("{name} · {text}")
     })?;
-    let page = sheet::render_project(&app.engine, &doc, &Options::for_app(app), view, lang, app.doc().sheet.centerlines, name.clone())
+    let options = Options { show_components: true, ..Options::for_app(app) };
+    let page = sheet::render_project(&app.engine, &doc, &options, view, lang, app.doc().sheet.centerlines, name.clone())
         .map_err(|error| format!("{name} · {error}"))?;
     app.doc_mut().sheet.push_import(page);
     Ok(())

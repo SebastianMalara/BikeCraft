@@ -79,9 +79,9 @@ pub struct Drawn {
 
 fn tab_fill(t: &Tokens, selected: bool, hovered: bool) -> Option<Color32> {
     if selected {
-        Some(Color32::from_white_alpha(if t.dark { 26 } else { 34 }))
+        Some(t.bar_highlight(if t.dark { 26 } else { 34 }))
     } else if hovered {
-        Some(Color32::from_white_alpha(14))
+        Some(t.bar_highlight(14))
     } else {
         None
     }
@@ -165,7 +165,7 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
         cresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} {}", strip.labels.close, tb.name)));
         if selected || resp.hovered() || cresp.hovered() {
             if cresp.hovered() {
-                ui.painter().rect_filled(close, CornerRadius::same(size::RADIUS_SM), Color32::from_white_alpha(30));
+                ui.painter().rect_filled(close, CornerRadius::same(size::RADIUS_SM), t.bar_highlight(30));
             }
             icons::paint(ui, Rect::from_center_size(close.center(), vec2(12.0, 12.0)), "x", ink);
         }
@@ -188,7 +188,7 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
         let resp = ui.interact(more, Id::NULL.with("app-tab-more"), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, strip.labels.more));
         if resp.hovered() {
-            ui.painter().rect_filled(more, CornerRadius::same(size::RADIUS_MD), Color32::from_white_alpha(14));
+            ui.painter().rect_filled(more, CornerRadius::same(size::RADIUS_MD), t.bar_highlight(14));
         }
         ui.painter().text(
             more.center(),
@@ -211,7 +211,7 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
     }
     // + : a new project (opens Start).
     let new = Rect::from_center_size(pos2(x + NEW_TAB / 2.0 + 2.0, cy), vec2(NEW_TAB - 4.0, NEW_TAB - 4.0));
-    if crate::widgets::icon_button_at(ui, new, "plus", strip.labels.new, t.app_bar_dim, Color32::from_white_alpha(22)).clicked() {
+    if crate::widgets::icon_button_at(ui, new, "plus", strip.labels.new, t.app_bar_dim, t.bar_highlight(22)).clicked() {
         out.push(TabAction::New);
     }
     drawn.new = new;

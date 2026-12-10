@@ -19,11 +19,11 @@ use bikecraft_presentation::{
     drawing_parts::{self, Profile, Profiles, PART_GROUPS, WHEEL_MODES},
     standard_dimensions::{self as standards, Choice},
 };
-use egui::{pos2, Align2, Color32, Painter, Stroke};
+use egui::{pos2, Align2, Painter, Stroke};
 use serde_json::{json, Value};
 use usvg::roxmltree::{Document, Node};
 
-use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{no_instant, Behaviour, Ctx, Draft, Eye, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::{BikeCraftApp, Doc, Pick};
 use crate::settings::Settings;
 use crate::sheet::{self, PaperTransform, View};
@@ -106,6 +106,10 @@ impl Look {
     /// Whether the sheet carries standard readings (side view, switch on).
     pub fn has_readings(&self) -> bool {
         self.choice.as_ref().is_some_and(|choice| choice.active)
+    }
+
+    pub(crate) fn apply_visibility(&self, svg: &mut String) {
+        self.finish(svg, false);
     }
 
     pub fn without_readings(mut self) -> Self {
@@ -545,6 +549,18 @@ fn set_status(app: &mut BikeCraftApp, key: &str) {
     }
 }
 
+fn set_part_visible(app: &mut BikeCraftApp, part: &str, visible: bool) {
+    let doc = app.doc();
+    let view = doc.sheet.view.id();
+    with_profiles(doc.id, &app.settings, |profiles| active_mut(profiles, view).set_visible(part, visible));
+}
+
+fn set_eye(app: &mut BikeCraftApp, values: &[(String, String)], visible: bool) {
+    if let Some((_, part)) = values.iter().find(|(key, _)| key == "part") {
+        set_part_visible(app, part, visible);
+    }
+}
+
 fn parts_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let doc = app.doc().id;
     let view = app.doc().sheet.view.id();
@@ -556,11 +572,10 @@ fn parts_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
             let shared = p.shared.clone();
             p.separate.entry(view.into()).or_insert((shared, on)).1 = on;
         }),
+        _ if key.starts_with("p:") => set_part_visible(app, &key[2..], value == "true"),
         _ => with_profiles(doc, &settings, |p| {
             let profile = active_mut(p, view);
-            if let Some(id) = key.strip_prefix("p:") {
-                profile.set_visible(id, value == "true");
-            } else if let Some(position) = key.strip_prefix("w:") {
+            if let Some(position) = key.strip_prefix("w:") {
                 if WHEEL_MODES.contains(&value) {
                     profile.wheels.insert(position.into(), value.into());
                 }
@@ -1007,14 +1022,14 @@ fn overlay(app: &BikeCraftApp, painter: &Painter, paper: PaperTransform) {
         let xz =
             if source == POINT { number(&format!("x{i}")).zip(number(&format!("z{i}"))).map(|(x, z)| [x, z]) } else { coordinates(source) };
         let Some(at) = xz.and_then(to_screen) else { continue };
-        painter.circle(at, 7.0, t.accent, Stroke::new(1.5, Color32::WHITE));
+        painter.circle(at, 7.0, t.accent, Stroke::new(1.5, t.on_accent));
         painter.text(pos2(at.x, at.y), Align2::CENTER_CENTER, (b'A' + i as u8) as char, egui::FontId::proportional(9.0), t.on_accent);
     }
 }
 
 // ----- tree ------------------------------------------------------------------------------------
 
-/// The Annotations group: every added dimension and note, opening its editor.
+/// Drawing parts and annotations in the sheet tree.
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let lang = app.lang();
     let rows: Vec<TreeRow> = items(&app.doc().document)
@@ -1037,10 +1052,28 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             })
         })
         .collect();
-    if rows.is_empty() {
-        return Vec::new();
+    let mut groups = Vec::new();
+    if !rows.is_empty() {
+        groups.push(TreeGroup { icon: "bc-dimension", label: lang.t("quote.annotations").into(), rows });
     }
-    vec![TreeGroup { icon: "bc-dimension", label: lang.t("quote.annotations").into(), rows }]
+    let parts = present(app);
+    let doc = app.doc();
+    let profile = with_profiles(doc.id, &app.settings, |profiles| profiles.active(doc.sheet.view.id()).clone());
+    let rows: Vec<_> = parts
+        .into_iter()
+        .filter(|id| sheet_part(id) && !id.ends_with(".detail"))
+        .map(|id| TreeRow {
+            label: lang.t(&drawing_parts::part_message(id)).into(),
+            value: String::new(),
+            cmd: "visible_parts",
+            sel: vec![("part".into(), id.into())],
+            eye: Some(Eye { shown: !profile.is_hidden(id), set: set_eye }),
+        })
+        .collect();
+    if !rows.is_empty() {
+        groups.push(TreeGroup { icon: "bc-drawing-parts", label: lang.t("cmd.visible_parts").into(), rows });
+    }
+    groups
 }
 
 #[cfg(test)]

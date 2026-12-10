@@ -32,51 +32,10 @@ fn skia(c: Color32, alpha: f32) -> Color {
     Color::from_rgba8(c.r(), c.g(), c.b(), (alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
-    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
-}
-
 /// The theme colour for one of the core's colours, keeping its opacity.
-///
-/// Known colours of the side view map to a role; anything else is placed on the
-/// ramp from the sheet to the frame by its lightness, so a new core colour still
-/// reads in both themes and stays neutral.
 pub fn themed(c: Rgba, d: &DrawingTokens) -> Color {
-    let rgb = [(c.r * 255.0).round() as u8, (c.g * 255.0).round() as u8, (c.b * 255.0).round() as u8];
-    if c.authored {
-        return skia(Color32::from_rgb(rgb[0], rgb[1], rgb[2]), c.a);
-    }
-    let role = match rgb {
-        // Sheet, axle caps, the background rectangle.
-        [0xf7, 0xfa, 0xf6] | [0xff, 0xff, 0xff] | [0xf8, 0xfb, 0xf7] => d.bg,
-        // Bottom-bracket shell inside.
-        [0xed, 0xf3, 0xef] | [0xee, 0xf3, 0xed] => mix(d.bg, d.frame, 0.06),
-        // Main tubes and outlines.
-        [0x24, 0x39, 0x2d] | [0x1c, 0x30, 0x2a] | [0x33, 0x3b, 0x37] => d.frame,
-        // The halo round a drag handle separates it from the tubes.
-        [0x25, 0x3e, 0x32] => d.bg,
-        // Drag handles (Studio's lime).
-        [0xd3, 0xff, 0x78] => d.handle,
-        // Stays and fork.
-        [0x54, 0x73, 0x5e] | [0x49, 0x69, 0x56] | [0x8b, 0x9f, 0x92] => d.frame_muted,
-        // Dimension lines and their text.
-        [0x65, 0x75, 0x68] | [0x32, 0x45, 0x39] => d.dimension,
-        // Ground and rim reference lines.
-        [0xa5, 0xb6, 0xa8] | [0xdc, 0xe5, 0xde] | [0xa4, 0xb9, 0xa9] => d.guide,
-        // Tyres.
-        [0xbc, 0xca, 0xc1] => d.wheel,
-        // Tube centre lines.
-        [0xf8, 0xff, 0xf9] => d.centerline,
-        // Grid.
-        [0xdc, 0xe6, 0xdc] => d.grid,
-        _ => {
-            // Studio's sheet is about 0.98 light and its darkest ink about 0.2.
-            let lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-            mix(d.bg, d.frame, ((0.98 - lum) / 0.78).clamp(0.0, 1.0))
-        }
-    };
-    skia(role, c.a)
+    let rgb = [c.r, c.g, c.b].map(|channel| (channel * 255.0).round() as u8);
+    skia(bikecraft_ui_kit::theme::drawing_ink(rgb, d), c.a)
 }
 
 /// The full-view background rectangle is painted as the sheet itself.
@@ -213,7 +172,7 @@ mod tests {
     use bikecraft_ui_kit::theme::Tokens;
 
     #[test]
-    fn side_view_keeps_authored_paint_and_decals_in_both_themes() {
+    fn project_canvas_ignores_authored_paint_and_decals() {
         let engine = Engine::new().unwrap();
         let appearance = serde_json::json!({
             "base": "#eb3b47",
@@ -231,19 +190,12 @@ mod tests {
             .query("project.appearance", serde_json::json!({"document": Engine::sample_document(), "appearance": appearance}))
             .unwrap();
         let drawing = engine.side(&applied["document"], "en").unwrap();
-        let colors: Vec<_> = drawing.prims.iter().flat_map(|p| p.fill.iter().chain(p.stroke.iter().map(|s| &s.color))).collect();
-        let rgb = |c: &Rgba| [c.r, c.g, c.b].map(|channel| (channel * 255.0).round() as u8);
-        for expected in [[235, 59, 71], [237, 243, 239], [248, 255, 249], [56, 180, 232], [208, 131, 40]] {
-            let paint = colors.iter().find(|c| c.authored && rgb(c) == expected).expect("authored paint");
-            for tokens in [Tokens::light(), Tokens::dark()] {
-                let px = themed(**paint, &tokens.drawing).to_color_u8();
-                assert_eq!([px.red(), px.green(), px.blue()], expected);
-            }
-        }
-        // The BB interior and centre lines use the same SVG colours as these
-        // overrides, but still provide their usual contrast in both themes.
-        for expected in [[237, 243, 239], [248, 255, 249]] {
-            assert!(colors.iter().any(|c| !c.authored && rgb(c) == expected));
+        let unpainted = engine.side(&Engine::sample_document(), "en").unwrap();
+        assert_eq!(drawing.view_box, unpainted.view_box);
+        let rendered =
+            |drawing, tokens: Tokens| render(&prepare(drawing), drawing.view_box, 640, 480, 1.0, &tokens.drawing, false).unwrap().take();
+        for tokens in [Tokens::light(), Tokens::dark()] {
+            assert_eq!(rendered(&drawing, tokens), rendered(&unpainted, tokens));
         }
     }
 
@@ -254,7 +206,17 @@ mod tests {
         let d = engine.side(&Engine::sample_document(), "it").unwrap();
         for tokens in [Tokens::light(), Tokens::dark()] {
             let t = tokens.drawing;
-            let allowed = [t.bg, mix(t.bg, t.frame, 0.06), t.frame, t.frame_muted, t.dimension, t.guide, t.wheel, t.centerline, t.handle];
+            let allowed = [
+                t.bg,
+                bikecraft_ui_kit::theme::drawing_ink([237, 243, 239], &t),
+                t.frame,
+                t.frame_muted,
+                t.dimension,
+                t.guide,
+                t.wheel,
+                t.centerline,
+                t.handle,
+            ];
             for p in &d.prims {
                 for c in p.fill.iter().chain(p.stroke.iter().map(|s| &s.color)) {
                     let got = themed(*c, &t).to_color_u8();

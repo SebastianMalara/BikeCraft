@@ -442,6 +442,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "template_format",
             "paper",
             "template_language",
+            "template_palette",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
@@ -886,7 +887,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
             let output = miter_exports::Options {
-                format: miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?,
+                format: miter_exports::Export::parse(
+                    p.get("template_format"),
+                    p.get("paper"),
+                    p.get("template_palette"),
+                )?,
                 language: miter_exports::Language::parse(p.get("template_language"))?,
             };
             let solved = geometry::solve(&spec, resources)?;

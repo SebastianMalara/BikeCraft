@@ -3,7 +3,7 @@
 //!
 //! - **Mesh:** `project.cad_mesh` (core package C2) for the tab's current revision,
 //!   one entry per body of the plan (C1) with its colour; bodies without a colour
-//!   take Studio's materials (`cad-preview.js: bodyColor`).
+//!   take the theme's materials.
 //! - **Renderer:** with eframe's wgpu state ([`BikeCraftApp::wgpu`]) a paint
 //!   callback renders the bodies into an offscreen texture with its own depth
 //!   buffer and 4× MSAA (`gpu.rs`), shown as an egui image; WebGPU and WebGL2 both
@@ -643,7 +643,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
         section: st.section,
         outline: outline.clone(),
         view,
-        accent: t.accent,
+        tokens: t,
     };
     let painter = ui.painter().with_clip_rect(work);
     let drawn_on_gpu = app.wgpu.as_ref().is_some_and(|rs| gpu::paint(ui, &painter, rs, work, &frame));
@@ -690,15 +690,16 @@ pub(crate) struct Frame {
     pub section: Section,
     pub outline: Option<Arc<Vec<[f32; 3]>>>,
     pub view: View,
-    pub accent: Color32,
+    pub tokens: Tokens,
 }
 
 impl Frame {
     /// A body's colour in sRGB fractions: its own, toward the accent when selected.
     pub fn color(&self, b: usize) -> [f32; 3] {
-        let c = self.model.bodies[b].color;
+        let body = &self.model.bodies[b];
+        let c = body.color.unwrap_or_else(|| theme::srgb(self.tokens.model_materials()[mesh::material(&body.id)]));
         if self.selected == Some(b) {
-            let a = [self.accent.r(), self.accent.g(), self.accent.b()].map(|v| f32::from(v) / 255.0);
+            let a = theme::srgb(self.tokens.accent);
             [0, 1, 2].map(|i| c[i] * 0.45 + a[i] * 0.55)
         } else {
             c
@@ -1001,11 +1002,8 @@ fn compass(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, view: &View) {
     let lang = app.lang();
     let painter = ui.painter();
     painter.circle(rect.center(), rect.width() / 2.0, t.floating.gamma_multiply(0.9), Stroke::new(1.0, t.border));
-    let axes: [([f32; 3], &str, Color32); 3] = [
-        ([1.0, 0.0, 0.0], "X", Color32::from_rgb(0xd9, 0x4a, 0x3d)),
-        ([0.0, 1.0, 0.0], "Y", Color32::from_rgb(0x3f, 0x9a, 0x4f)),
-        ([0.0, 0.0, 1.0], "Z", Color32::from_rgb(0x3b, 0x74, 0xd6)),
-    ];
+    let axes: [([f32; 3], &str, Color32); 3] =
+        [([1.0, 0.0, 0.0], "X", t.drawing.frame_muted), ([0.0, 1.0, 0.0], "Y", t.drawing.dimension), ([0.0, 0.0, 1.0], "Z", t.accent)];
     let r = rect.width() / 2.0 - 14.0;
     // Farther tips first, so the nearer ones stay on top.
     let mut tips: Vec<(f32, [f32; 3], String, Color32, bool)> = Vec::new();
@@ -1033,7 +1031,7 @@ fn compass(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, view: &View) {
         let alpha = if *depth < -0.2 { 0.55 } else { 1.0 };
         painter.circle(tip, if *neg { 6.0 } else { 8.0 }, fill.gamma_multiply(alpha), Stroke::new(1.0, c.gamma_multiply(alpha)));
         if !neg {
-            painter.text(tip, Align2::CENTER_CENTER, label, theme::font_semibold(10.0), Color32::WHITE);
+            painter.text(tip, Align2::CENTER_CENTER, label, theme::font_semibold(10.0), t.drawing.bg);
         }
         if resp.hovered() {
             painter.circle_stroke(tip, 10.0, Stroke::new(1.5, t.accent));

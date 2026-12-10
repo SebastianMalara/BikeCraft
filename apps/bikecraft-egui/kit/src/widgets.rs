@@ -73,7 +73,7 @@ pub fn button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
             (f, Stroke::NONE, t.on_accent)
         }
         Kind::Secondary => (if hovered { t.hover } else { t.field }, Stroke::new(1.0, t.control_border), t.text),
-        Kind::Quiet => (if hovered { t.hover } else { Color32::TRANSPARENT }, Stroke::NONE, t.text),
+        Kind::Quiet => (if hovered { t.hover } else { theme::NO_FILL }, Stroke::NONE, t.text),
     };
     let (fill, ink) = if enabled { (fill, ink) } else { (fill.gamma_multiply(0.5), ink.gamma_multiply(0.5)) };
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), fill, stroke, StrokeKind::Inside);
@@ -174,7 +174,7 @@ pub fn number_row(ui: &mut Ui, id: Id, row: Row, text: &mut String) -> FieldOut 
 
 /// `text` shortened with "…" to fit `width` (unchanged when it fits).
 pub fn elide(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> String {
-    let w = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), Color32::WHITE).size().x;
+    let w = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), theme::TEXTURE_TINT).size().x;
     if w(text) <= width {
         return text.to_owned();
     }

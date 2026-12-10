@@ -30,6 +30,14 @@ pub struct Animation {
 }
 
 pub fn encode(frames: &[String], options: Options) -> Result<Animation, String> {
+    encode_with_background(frames, options, None)
+}
+
+pub(crate) fn encode_with_background(
+    frames: &[String],
+    options: Options,
+    background: Option<[u8; 4]>,
+) -> Result<Animation, String> {
     if !(2..=48).contains(&frames.len())
         || frames.iter().map(String::len).sum::<usize>() > super::MAX_EXPORT_INPUT_BYTES
     {
@@ -51,7 +59,7 @@ pub fn encode(frames: &[String], options: Options) -> Result<Animation, String> 
         width_px: options.width_px,
     };
     let render = |index: usize| {
-        render_pixmap(&frames[index], size, &svg_options)
+        render_pixmap(&frames[index], size, &svg_options, background)
             .map(|(pixmap, _)| pixmap)
             .map_err(|error| format!("Fotogramma {}. {error}", index + 1))
     };

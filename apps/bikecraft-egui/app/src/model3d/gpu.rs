@@ -113,7 +113,7 @@ struct Target {
 
 struct Mesh {
     /// The tab, the model and its style generation.
-    key: (u64, Arc<super::Model>, u64),
+    key: (u64, Arc<super::Model>, u64, super::Tokens),
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
@@ -275,10 +275,14 @@ impl Gpu {
 
     /// Upload the visible bodies with their colours when the mesh or its style changed.
     fn ensure_mesh(&mut self, device: &wgpu::Device, f: &Frame) {
-        if self.mesh.as_ref().is_some_and(|m| m.key.0 == f.doc && Arc::ptr_eq(&m.key.1, &f.model) && m.key.2 == f.style) {
+        if self
+            .mesh
+            .as_ref()
+            .is_some_and(|m| m.key.0 == f.doc && Arc::ptr_eq(&m.key.1, &f.model) && m.key.2 == f.style && m.key.3 == f.tokens)
+        {
             return;
         }
-        let key = (f.doc, f.model.clone(), f.style);
+        let key = (f.doc, f.model.clone(), f.style, f.tokens);
         let m = &*f.model;
         let mut colors = vec![[0u8; 4]; m.vertices.len()];
         let mut indices: Vec<u32> = Vec::with_capacity(m.indices.len());
@@ -465,8 +469,8 @@ pub(crate) fn paint(ui: &egui::Ui, painter: &egui::Painter, rs: &RenderState, wo
         renderer.callback_resources.insert(gpu);
         (id, lines)
     };
-    let draw = Draw { uniforms: uniforms(f, work, px, ppp, f.accent), mesh: true, lines: texture.1 };
+    let draw = Draw { uniforms: uniforms(f, work, px, ppp, f.tokens.accent), mesh: true, lines: texture.1 };
     painter.add(egui_wgpu::Callback::new_paint_callback(work, draw));
-    painter.image(texture.0, work, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+    painter.image(texture.0, work, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), super::theme::TEXTURE_TINT);
     true
 }

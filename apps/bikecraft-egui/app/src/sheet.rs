@@ -8,7 +8,7 @@ use std::{
 
 use bikecraft_sheet_pdf::raster::{self, Size};
 use bikecraft_ui_kit::theme::{self, size};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -17,6 +17,8 @@ use crate::engine::Engine;
 use crate::forms::quote::Look;
 use crate::i18n::Lang;
 use crate::workspace::{navigate, paint_gradient};
+
+pub const COMPONENTS_FLAG: &str = "sheet.show_components";
 
 pub const MAX_PAGES: usize = 20;
 pub const VIEWS: [View; 4] = [View::Side, View::Chainstay, View::Seatstay, View::Cockpit];
@@ -71,6 +73,8 @@ pub struct Options {
     pub grid: bool,
     pub font: String,
     pub language: String,
+    #[serde(skip)]
+    pub show_components: bool,
 }
 
 impl Default for Options {
@@ -85,18 +89,26 @@ impl Default for Options {
             grid: false,
             font: "sans".into(),
             language: "it".into(),
+            show_components: true,
         }
     }
 }
 
 impl Options {
     pub fn for_app(app: &BikeCraftApp) -> Self {
-        app.doc().sheet.options.borrow().clone().unwrap_or_else(|| Self {
-            units: app.settings.units.suffix().into(),
-            language: app.lang().code().into(),
-            ..Self::default()
-        })
+        Self::for_doc(&app.settings, app.doc())
     }
+
+    fn for_doc(settings: &crate::settings::Settings, doc: &Doc) -> Self {
+        let mut options = doc.sheet.options.borrow().clone().unwrap_or_else(|| Self {
+            units: settings.units.suffix().into(),
+            language: settings.lang.code().into(),
+            ..Self::default()
+        });
+        options.show_components = settings.flags.get(COMPONENTS_FLAG) != Some(&false);
+        options
+    }
+
     pub fn paper_label(&self) -> &str {
         match self.paper.as_str() {
             "a4" => "A4",
@@ -153,6 +165,7 @@ struct Raster {
     page: Arc<Page>,
     resolution: u32,
     texture: Result<TextureHandle, String>,
+    tokens: theme::Tokens,
 }
 
 pub type Overlay = fn(&BikeCraftApp, &Painter, PaperTransform);
@@ -227,10 +240,14 @@ impl State {
 /// Same payload as studio.js's bindDrawingSheet render callback after
 /// core-worker.js has added the view. Components are optional.
 pub fn payload(document: &Value, options: &Options, view: View, lang: Lang, centerlines: bool) -> Value {
-    json!({
+    let mut payload = json!({
         "document": document, "view": view.id(), "settings": options,
         "ui_language": lang.code(), "centerlines": centerlines,
-    })
+    });
+    if !options.show_components {
+        payload["show_components"] = json!(false);
+    }
+    payload
 }
 
 pub fn render_project(
@@ -297,15 +314,27 @@ pub fn plain_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
     render_with_look(&app.engine, app.doc(), &key, key.options.page_label(app.doc_name())).map(Arc::new)
 }
 
-/// The current sheet is always first. Imported sheets keep the settings and
-/// view used when they were added, as in drawing-sheet.js's importFiles.
+/// The current sheet is first. Imported sheets keep their paper and view,
+/// and use the same component switch as the current sheet.
 pub fn batch_pages(app: &BikeCraftApp) -> Result<Vec<Arc<Page>>, String> {
-    Ok(std::iter::once(current_page(app)?).chain(app.doc().sheet.imported.iter().cloned()).collect())
+    let mut pages = vec![current_page(app)?];
+    let show_components = Options::for_app(app).show_components;
+    for page in app.doc().sheet.imported() {
+        pages.push(if show_components {
+            page.clone()
+        } else {
+            let mut page = (**page).clone();
+            page.svg = bikecraft_presentation::drawing_parts::without_components(&page.svg).map_err(|error| error.message)?;
+            Arc::new(page)
+        });
+    }
+    Ok(pages)
 }
 
 /// Validate with Studio's renderer before publishing any change to the canvas.
-pub fn apply_options(app: &BikeCraftApp, options: Options) -> Result<(), String> {
+pub fn apply_options(app: &BikeCraftApp, mut options: Options) -> Result<(), String> {
     let doc = app.doc();
+    options.show_components = Options::for_app(app).show_components;
     let key = cache_key(doc, options, app.lang(), Look::for_doc(&app.settings, doc));
     let label = key.options.page_label(app.doc_name());
     let page = render_with_look(&app.engine, doc, &key, label)?;
@@ -479,13 +508,14 @@ fn page_box([w, h]: [f32; 2]) -> [f32; 4] {
     [-w / 2.0, -h / 2.0, w, h]
 }
 
-fn texture(ctx: &egui::Context, page: &Page, resolution: u32) -> Result<TextureHandle, String> {
+fn texture(ctx: &egui::Context, page: &Page, resolution: u32, tokens: theme::Tokens) -> Result<TextureHandle, String> {
     let [w, h] = page.page_mm;
     let px_per_mm = resolution as f32 / w.max(h);
-    // The pixels the PNG export draws (an opaque page, so no PNG round trip is
-    // needed); U5 keeps the PNG encoder out of the web build's main module.
-    let image =
-        raster::render(&page.svg, Size::Viewport { width_px: (w * px_per_mm).round() as u32, height_px: (h * px_per_mm).round() as u32 })?;
+    // Use the paper renderer directly so the on-screen sheet follows the theme
+    // without pulling the PNG encoder into the main web build.
+    let svg = crate::preview::themed_svg(&page.svg, &tokens, false, false)?;
+    let size = Size::Viewport { width_px: (w * px_per_mm).round() as u32, height_px: (h * px_per_mm).round() as u32 };
+    let image = raster::render_with_background(&svg, size, Some(tokens.drawing.bg.to_array()))?;
     let image = egui::ColorImage::from_rgba_premultiplied([image.width as usize, image.height as usize], &image.bytes);
     Ok(ctx.load_texture("sheet", image, egui::TextureOptions::LINEAR))
 }
@@ -520,8 +550,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     let fit = Rect::from_center_size(pos2(fit_area.center().x, fit_area.bottom() + 17.0), vec2(30.0, 30.0));
     let fit_label = app.lang().t("fit_view");
     let tip = format!("{fit_label} (⌘0)");
+    let mut show_components = Options::for_app(app).show_components;
+    let label = app.lang().t("components");
+    let width = ui.painter().layout_no_wrap(label.into(), theme::font(size::FONT_LABEL), tokens.text).size().x + 42.0;
+    let components = Rect::from_min_size(pos2(fit.right() + 6.0, fit.top()), vec2(width, fit.height()));
     let mut blocked = covered.to_vec();
-    blocked.push(fit);
+    blocked.extend([fit, components]);
 
     let page = current_page(app);
     let painter = ui.painter().with_clip_rect(work);
@@ -536,7 +570,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             let drawing = DrawingFrame::of(&page);
             app.probe.sheet_view = drawing.map(|drawing| drawing.screen_rect(transform));
             painter.add(theme::card_shadow(&tokens).as_shape(paper, CornerRadius::same(2)));
-            painter.rect_filled(paper, 0, Color32::WHITE);
+            painter.rect_filled(paper, 0, tokens.drawing.bg);
             if paper.intersects(work) {
                 let pixels = (paper.width().max(paper.height()) * ui.pixels_per_point()).ceil() as u32;
                 let limit = ui.input(|input| input.max_texture_side).clamp(1, 4096) as u32;
@@ -545,15 +579,19 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                 // the page stays blank and nothing is cached.
                 let fonts = crate::export_job::fonts_ready(ui.ctx());
                 let stored = &mut app.doc_mut().sheet.raster;
-                if fonts && stored.as_ref().is_none_or(|raster| !Arc::ptr_eq(&raster.page, &page) || raster.resolution != resolution) {
-                    *stored = Some(Raster { page: page.clone(), resolution, texture: texture(ui.ctx(), &page, resolution) });
+                if fonts
+                    && stored.as_ref().is_none_or(|raster| {
+                        !Arc::ptr_eq(&raster.page, &page) || raster.resolution != resolution || raster.tokens != tokens
+                    })
+                {
+                    *stored =
+                        Some(Raster { page: page.clone(), resolution, texture: texture(ui.ctx(), &page, resolution, tokens), tokens });
                 }
                 if let Some(Ok(texture)) = stored.as_ref().map(|raster| &raster.texture) {
-                    painter.image(texture.id(), paper, UV, Color32::WHITE);
+                    painter.image(texture.id(), paper, UV, theme::TEXTURE_TINT);
                 } else {
                     // The web build fetches the drawing faces on first use (U5).
-                    let (key, color) =
-                        if fonts { ("tavola.renderError", Color32::BLACK) } else { ("tavola.fontsLoading", Color32::from_gray(90)) };
+                    let (key, color) = if fonts { ("tavola.renderError", tokens.error) } else { ("tavola.fontsLoading", tokens.text_dim) };
                     painter.text(paper.center(), Align2::CENTER_CENTER, app.lang().t(key), theme::font(14.0), color);
                 }
                 if let Some(overlay) = app.doc().sheet.overlay {
@@ -569,6 +607,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             child.add_space(fit_area.height() * 0.4);
             child.label(error);
         }
+    }
+    bikecraft_ui_kit::widgets::paint_card(ui, components, &tokens);
+    let label = egui::RichText::new(label).color(if show_components { tokens.accent } else { tokens.text });
+    if ui.put(components.shrink2(vec2(7.0, 0.0)), egui::Checkbox::new(&mut show_components, label)).changed() {
+        app.settings.flags.insert(COMPONENTS_FLAG.into(), show_components);
+        ui.ctx().request_repaint();
     }
     bikecraft_ui_kit::widgets::paint_card(ui, fit, &tokens);
     let response = bikecraft_ui_kit::widgets::icon_button_at(ui, fit, "scan", &tip, tokens.icon, tokens.hover);
@@ -623,11 +667,7 @@ pub fn show_detached(app: &mut BikeCraftApp, ctx: &egui::Context) {
             continue;
         }
         let title = format!("{} · {}", doc.name(lang), lang.t("detached.title"));
-        let options = doc.sheet.options.borrow().clone().unwrap_or_else(|| Options {
-            units: app.settings.units.suffix().into(),
-            language: lang.code().into(),
-            ..Options::default()
-        });
+        let options = Options::for_doc(&app.settings, doc);
         let look = Look::for_doc(&app.settings, doc);
         let page = cached_page(&app.engine, doc, cache_key(doc, options, lang, look), doc.name(lang));
         let id = detached_id(doc);
@@ -645,13 +685,16 @@ pub fn show_detached(app: &mut BikeCraftApp, ctx: &egui::Context) {
                     let id = ui.scope_id().with((id, "sheet-texture"));
                     let cached = ui.data_mut(|data| data.get_temp::<Raster>(id));
                     let resolution = 2048.min(ui.input(|i| i.max_texture_side) as u32);
-                    let raster = cached.filter(|cached| Arc::ptr_eq(&cached.page, page)).unwrap_or_else(|| {
-                        let raster = Raster { page: page.clone(), resolution, texture: texture(ui.ctx(), page, resolution) };
-                        ui.data_mut(|data| data.insert_temp(id, raster.clone()));
-                        raster
-                    });
+                    let raster = cached
+                        .filter(|cached| Arc::ptr_eq(&cached.page, page) && cached.tokens == t && cached.resolution == resolution)
+                        .unwrap_or_else(|| {
+                            let raster =
+                                Raster { page: page.clone(), resolution, texture: texture(ui.ctx(), page, resolution, t), tokens: t };
+                            ui.data_mut(|data| data.insert_temp(id, raster.clone()));
+                            raster
+                        });
                     if let Ok(texture) = raster.texture {
-                        ui.painter().with_clip_rect(work).image(texture.id(), r, UV, Color32::WHITE);
+                        ui.painter().with_clip_rect(work).image(texture.id(), r, UV, theme::TEXTURE_TINT);
                     } else {
                         ui.painter().text(work.center(), Align2::CENTER_CENTER, lang.t("tavola.renderError"), theme::font(14.0), t.text);
                     }

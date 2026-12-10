@@ -910,6 +910,11 @@ fn miter_file_name(app: &BikeCraftApp, joint: &str, extension: &str, paper: Opti
     file_name(lang, "file.miterName", &[("joint", &joint)], extension)
 }
 
+pub fn miter_print_palette(app: &BikeCraftApp) -> [[u8; 3]; 3] {
+    let light = bikecraft_ui_kit::theme::Tokens::new(false, app.settings.accent);
+    [light.drawing.frame, light.drawing.dimension, light.accent].map(|color| [color.r(), color.g(), color.b()])
+}
+
 fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
     if key != "download" {
         return Ok(None);
@@ -924,12 +929,13 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u
     let format = sel.get("format").cloned().unwrap_or_else(|| "svg".into());
     if format == "svg" {
         forget(app, &["export_meta"]);
-        return Ok(Some((miter_file_name(app, &joint, "svg", None), svg.as_bytes().to_vec())));
+        return Ok(Some((miter_file_name(app, &joint, "svg", None), crate::preview::paper_svg(app, svg)?.into_bytes())));
     }
     // `miterDownload`: the same request with the template format (and paper).
     let mut payload = request;
     payload["template_format"] = json!(format);
     if format == "pdf" {
+        payload["template_palette"] = json!(miter_print_palette(app));
         payload["paper"] = json!(sel.get("paper").cloned().unwrap_or_else(|| "a4".into()));
     }
     payload["document"] = app.doc().document.clone();
@@ -1362,14 +1368,15 @@ fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String>
     let template = bag_template(app)?;
     if key == "svg" {
         let svg = template["svg"].as_str().unwrap_or_default();
-        return Ok(Some(Export::ready(file_name(lang, "file.bagTemplate", &[], "svg"), svg.as_bytes())));
+        return Ok(Some(Export::ready(file_name(lang, "file.bagTemplate", &[], "svg"), crate::preview::paper_svg(app, svg)?)));
     }
     let a4 = sel_of(app, "paper").as_deref() == Some("a4");
     let outside = |v: &Value| v.as_f64().is_none_or(|v| !(100.0..=2000.0).contains(&v));
     if !a4 && (outside(&template["width_mm"]) || outside(&template["height_mm"])) {
         return Err(lang.t("cargo.bag.pdfTooLarge").into());
     }
-    let sheet = bag_sheet(&template)?;
+    let mut sheet = bag_sheet(&template)?;
+    sheet.svg = crate::preview::paper_svg(app, &sheet.svg)?;
     let job = if a4 { Job::BagA4 { sheet } } else { Job::BagTemplate { sheet } };
     let name = file_name(lang, "file.bagTemplate", &[], "pdf");
     let name = if a4 { name.replace(".pdf", "-a4.pdf") } else { name };

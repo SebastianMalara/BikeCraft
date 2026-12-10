@@ -6,7 +6,7 @@ use bikecraft_ui_kit::app_bar::{self, DocTab, TabAction};
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::toast::{self, Lead};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Frame, Id, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, Frame, Id, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
 use crate::app::{mac, now_ms, BikeCraftApp, Prompt, Screen, ToastKind};
 use crate::commands::{self, Hit, WORKSPACES};
@@ -18,7 +18,7 @@ fn bar_icon(ui: &Ui, rect: Rect, icon: &str, tip: &str, enabled: bool, t: &bikec
         icons::paint(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.app_bar_dim.gamma_multiply(0.5));
         return false;
     }
-    widgets::icon_button_at(ui, rect, icon, tip, t.app_bar_text, Color32::from_white_alpha(22)).clicked()
+    widgets::icon_button_at(ui, rect, icon, tip, t.app_bar_text, t.bar_highlight(22)).clicked()
 }
 
 /// A command's label with its shortcut, for tooltips.
@@ -40,7 +40,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let mut x = rect.left() + 10.0;
     // Brand: a generic bike glyph from the open icon set and the word mark (dropped on
     // narrow windows to leave the room to the tabs).
-    icons::paint(ui, Rect::from_center_size(pos2(x + 9.0, cy), vec2(18.0, 18.0)), "bike", Color32::from_rgb(0x8f, 0xb0, 0xff));
+    icons::paint(ui, Rect::from_center_size(pos2(x + 9.0, cy), vec2(18.0, 18.0)), "bike", t.accent);
     x += 24.0;
     if rect.width() >= 1200.0 {
         let g = ui.painter().layout_no_wrap("BikeCraft".into(), theme::font_semibold(size::FONT_SUBTITLE), t.app_bar_text);
@@ -116,7 +116,7 @@ fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32) -> 
     ui.painter().rect(
         rect,
         CornerRadius::same(size::RADIUS_MD),
-        Color32::from_white_alpha(if resp.hovered() { 22 } else { 10 }),
+        t.bar_highlight(if resp.hovered() { 22 } else { 10 }),
         Stroke::new(1.0, t.app_bar_line),
         StrokeKind::Inside,
     );
@@ -171,7 +171,7 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     ui.painter().rect(
         rect,
         CornerRadius::same(size::RADIUS_MD),
-        Color32::from_white_alpha(if focused { 26 } else { 14 }),
+        t.bar_highlight(if focused { 26 } else { 14 }),
         Stroke::new(1.0, if focused { t.accent } else { t.app_bar_line }),
         StrokeKind::Inside,
     );

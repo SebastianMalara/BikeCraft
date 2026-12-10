@@ -397,6 +397,24 @@ pub fn present_parts(svg: &str) -> CoreResult<Vec<&'static str>> {
         .collect())
 }
 
+/// Remove assembly geometry for the frame-only sheet. The same part selectors
+/// drive the per-part eyes. Plan-only drivetrain guides and the rider also go.
+pub fn without_components(svg: &str) -> CoreResult<String> {
+    let mut svg = crate::svg_tree::parse(svg)?;
+    let mut paths = PART_GROUPS
+        .iter()
+        .filter(|(group, _)| !matches!(*group, "frame" | "references"))
+        .flat_map(|(_, parts)| {
+            parts
+                .iter()
+                .flat_map(|(_, selector, _)| svg.select_str(selector))
+        })
+        .collect::<Vec<_>>();
+    paths.extend(svg.select_str("[data-rider], [data-plan-chainline], [data-chainring-envelope]"));
+    svg.remove_all(paths);
+    Ok(svg.serialize())
+}
+
 /// Hide and show the drawing's parts as `profile` says (`apply`,
 /// `applyWheelDetail` and `applyWheelView`): a hidden part gets
 /// `display="none"`, a visible one loses its `display`; a hidden wheel is

@@ -9,6 +9,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use bikecraft_presentation::{comparison, morph};
+use bikecraft_ui_kit::theme;
 use serde_json::{json, Value};
 
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
@@ -452,7 +453,7 @@ fn photo_points(c: &Ctx, href: &str, width: u32, height: u32) -> String {
         let value = |axis: &str| typed(c, &format!("{p}{axis}"), "").trim().replace(',', ".").parse::<f64>().ok();
         let Some((x, y)) = value("x").zip(value("y")) else { continue };
         marks.push_str(&format!(
-            r##"<circle cx="{x}" cy="{y}" r="{radius}" fill="#24533d" stroke="white" stroke-width="{}"/><text x="{x}" y="{}" text-anchor="middle" font-size="{radius}" fill="white">{point}</text>"##,
+            r##"<circle cx="{x}" cy="{y}" r="{radius}" data-theme="marker" fill="black" stroke="white" stroke-width="{}"/><text x="{x}" y="{}" text-anchor="middle" font-size="{radius}" data-theme="marker-label" fill="white">{point}</text>"##,
             radius / 8.0,
             y + radius / 3.0
         ));
@@ -614,14 +615,14 @@ fn photo_size(app: &BikeCraftApp) -> Option<[u32; 2]> {
 /// The shared form renderer routes the returned point after it saves the text draft.
 pub fn draw_photo_picker(app: &BikeCraftApp, ui: &mut egui::Ui, label: &str, svg: &str, height: f32) -> Option<[f64; 2]> {
     use bikecraft_ui_kit::theme::{self, size};
-    use egui::{pos2, vec2, Align2, Color32, CursorIcon, Rect, Sense, Stroke, StrokeKind};
+    use egui::{pos2, vec2, Align2, CursorIcon, Rect, Sense, Stroke, StrokeKind};
 
     let [width, height_px] = photo_size(app)?;
     let t = theme::tokens(ui.ctx());
     ui.label(egui::RichText::new(label).size(size::FONT_SMALL).color(t.text_dim));
     let (frame, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     let painter = ui.painter();
-    painter.rect(frame, egui::CornerRadius::same(size::RADIUS_MD), preview::PAPER, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    painter.rect(frame, egui::CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let inner = frame.shrink(4.0);
     let ppp = ui.ctx().pixels_per_point();
     let w = (inner.width() * ppp).round() as u32;
@@ -634,7 +635,7 @@ pub fn draw_photo_picker(app: &BikeCraftApp, ui: &mut egui::Ui, label: &str, svg
         }
     };
     let img = Rect::from_center_size(inner.center(), texture.resolution_vec2() / ppp);
-    painter.image(texture.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    painter.image(texture.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), theme::TEXTURE_TINT);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, label));
     if response.hover_pos().is_some_and(|point| img.contains(point)) {
         ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
@@ -857,7 +858,7 @@ fn export(app: &BikeCraftApp, key: &str) -> Result<Export, String> {
     match key {
         "download_svg" => {
             let result = result(app, true)?;
-            Ok(Export::ready(SVG_FILE, comparison_svg(result["svg"].as_str().unwrap_or_default(), opacity(app))))
+            Ok(Export::ready(SVG_FILE, preview::paper_svg(app, &comparison_svg(result["svg"].as_str().unwrap_or_default(), opacity(app)))?))
         }
         "download_csv" => Ok(Export::ready(CSV_FILE, result(app, true)?["csv"].as_str().unwrap_or_default())),
         "gif" => Ok(Export::encode(GIF_FILE, gif(app)?)),
@@ -890,7 +891,8 @@ fn gif(app: &BikeCraftApp) -> Result<Job, String> {
     let frames: Vec<String> = serde_json::from_value(animation["frames"].clone()).map_err(|e| e.to_string())?;
     let options = gif_settings(app);
     serde_json::from_value::<sheet_pdf::animation::Options>(options.clone()).map_err(|_| app.lang().t("core.exportFailed").to_owned())?;
-    Ok(Job::Gif { frames, options })
+    let frames = frames.iter().map(|svg| preview::paper_svg(app, svg)).collect::<Result<_, _>>()?;
+    Ok(Job::Gif { frames, options, background: Some(theme::PAPER.to_array()) })
 }
 
 /// A project file as the reference (`jsonFile` change): Studio compares before

@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 use super::{no_action, no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::{app::BikeCraftApp, engine};
 
+pub(crate) const APPEARANCE_PREVIEW: &str = "appearance.preview";
+
 const PARTS: &[&str] = &["top_tube", "down_tube", "seat_tube", "head_tube", "seat_stays", "chain_stays", "bb_shell", "fork"];
 const PLACEMENT: &[(&str, Unit)] =
     &[("station_pct", Unit::Pct), ("offset_mm", Unit::Mm), ("size_mm", Unit::Mm), ("rotation_deg", Unit::Deg)];
@@ -38,9 +40,37 @@ fn part_label(c: &Ctx, part: &str) -> String {
     c.t(&format!("appearance.{part}"))
 }
 
+fn appearance_preview(c: &Ctx, form: &mut Form, look: &Appearance) {
+    if look.base.is_none() && look.colors.is_empty() && look.marks.is_empty() {
+        return;
+    }
+    type Cached = (u64, String, crate::i18n::Lang, String);
+    thread_local! {
+        static PREVIEW: std::cell::RefCell<Option<Cached>> = const { std::cell::RefCell::new(None) };
+    }
+    let doc = c.app.doc();
+    let revision = doc.history.revision();
+    let cached = PREVIEW.with_borrow(|stored| {
+        stored.as_ref().filter(|(id, rev, lang, _)| *id == doc.id && rev == revision && *lang == c.lang).map(|(_, _, _, svg)| svg.clone())
+    });
+    let svg = cached.or_else(|| {
+        let scene =
+            bikecraft_presentation::preview_in_language(&doc.document, "side", c.app.engine.resources(), Some(&json!(c.lang.code())), None)
+                .ok()?;
+        let mut svg = scene["svg"].as_str()?.to_owned();
+        engine::mark_appearance(&mut svg, look).ok()?;
+        PREVIEW.with_borrow_mut(|stored| *stored = Some((doc.id, revision.into(), c.lang, svg.clone())));
+        Some(svg)
+    });
+    if let Some(svg) = svg {
+        form.push(Field::new(APPEARANCE_PREVIEW, "", Kind::Svg { svg, height: 140.0 }, ""));
+    }
+}
+
 fn colours(c: &Ctx) -> Form {
     let mut form = Form::default();
     let look = read(c.app).unwrap_or_default();
+    appearance_preview(c, &mut form, &look);
     form.push(Field::new("base", c.t("appearance.frameColour"), Kind::Text, look.base.unwrap_or_default()));
     form.heading(&c.t("appearance.partColours"));
     for &part in PARTS {
@@ -87,6 +117,7 @@ fn decals(c: &Ctx) -> Form {
     let pending = staged(c.app, c.sel.get(REVISION), c.sel.get(STAGED));
     let can_add = look.marks.len() + pending.len() < MAX_MARKS;
     let mut form = Form::default();
+    appearance_preview(c, &mut form, &look);
     form.push(Field::new(ADD_TEXT, c.t(ADD_TEXT), Kind::Button, "").enabled(can_add));
     form.push(Field::new(IMPORT, c.t(IMPORT), Kind::Button, "").enabled(can_add));
     if look.marks.is_empty() && pending.is_empty() {
@@ -229,7 +260,7 @@ fn logo(bytes: &[u8]) -> Option<Art> {
     let file: Value = serde_json::from_slice(bytes).ok()?;
     let mark = json!({
         "id": "decal-1", "tube": "head_tube", "station_pct": 50, "offset_mm": 0,
-        "size_mm": 16, "rotation_deg": 0, "color": "#ffffff",
+        "size_mm": 16, "rotation_deg": 0, "color": bikecraft_ui_kit::theme::hex(bikecraft_ui_kit::theme::PAPER),
         "art": {"kind": "vector", "polygons": file.get("polygons")?},
     });
     let mut look = appearance::read(&json!({"marks": [mark]})).ok()?;
@@ -252,7 +283,7 @@ fn stage_decal(app: &mut BikeCraftApp, art: Art) -> Result<(), String> {
         offset_mm: 0.0,
         size_mm: if logo { 16.0 } else { 20.0 },
         rotation_deg: 0.0,
-        color: "#ffffff".into(),
+        color: bikecraft_ui_kit::theme::hex(bikecraft_ui_kit::theme::PAPER),
         art,
     };
     let focus = mark_key(&mark, if logo { "tube" } else { "text" });

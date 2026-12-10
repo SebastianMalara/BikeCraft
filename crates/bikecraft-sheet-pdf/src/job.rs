@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -24,6 +24,8 @@ pub enum Job {
         svg: String,
         format: raster::Format,
         size: raster::Size,
+        #[serde(default)]
+        background: Option<[u8; 4]>,
     },
     /// Editable linework ([`dxf::encode`]).
     Dxf {
@@ -37,7 +39,12 @@ pub enum Job {
         format: batch::Format,
     },
     /// The morph animation ([`animation::encode`]); `options` as `animation::Options`.
-    Gif { frames: Vec<String>, options: Value },
+    Gif {
+        frames: Vec<String>,
+        options: Value,
+        #[serde(default)]
+        background: Option<[u8; 4]>,
+    },
 }
 
 /// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
@@ -61,9 +68,13 @@ impl Job {
             Self::Pdf { sheets } => crate::encode(&sheets),
             Self::BagTemplate { sheet } => crate::encode_bag_template(sheet),
             Self::BagA4 { sheet } => crate::encode_bag_a4(&sheet).map(|(bytes, _)| bytes),
-            Self::Raster { svg, format, size } => {
-                raster::encode(&svg, format, size).map(|image| image.bytes)
-            }
+            Self::Raster {
+                svg,
+                format,
+                size,
+                background,
+            } => raster::encode_with_background(&svg, format, size, background)
+                .map(|image| image.bytes),
             Self::Dxf {
                 svg,
                 view,
@@ -72,10 +83,14 @@ impl Job {
             Self::Archive { entries, format } => {
                 batch::encode(entries, format).map(|archive| archive.bytes)
             }
-            Self::Gif { frames, options } => {
+            Self::Gif {
+                frames,
+                options,
+                background,
+            } => {
                 let options = serde_json::from_value(options)
                     .map_err(|_| "Opzioni GIF non valide.".to_string())?;
-                animation::encode(&frames, options).map(|gif| gif.bytes)
+                animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes)
             }
         }
     }
@@ -122,6 +137,7 @@ mod tests {
             Job::Raster {
                 svg: svg.into(),
                 format: raster::Format::Png,
+                background: None,
                 size: raster::Size::Paper {
                     dpi: 72,
                     page_mm: [210., 297.],
@@ -130,6 +146,7 @@ mod tests {
             Job::Raster {
                 svg: svg.into(),
                 format: raster::Format::Bmp,
+                background: None,
                 size: raster::Size::Width { width_px: 300 },
             },
         ];

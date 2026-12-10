@@ -8,7 +8,7 @@
 
 use crate::icons;
 use crate::theme::{self, size};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Rect, Sense, Stroke, StrokeKind, Ui};
 
 /// Collapsed height; the bar opens up to [`MAX_OPEN_SHARE`] of the work area.
 pub const HEIGHT: f32 = 32.0;
@@ -62,7 +62,7 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
     let warn_text = format!("{} {}", bar.warnings, bar.warnings_label);
     let g = ui.painter().layout_no_wrap(warn_text, theme::font_medium(size::FONT_CAPTION), warn_color);
     let wr = Rect::from_min_max(pos2(right - g.size().x - 22.0, cy - 11.0), pos2(right, cy + 11.0));
-    p.rect(wr, CornerRadius::same(11), Color32::TRANSPARENT, Stroke::new(1.0, warn_color.gamma_multiply(0.6)), StrokeKind::Inside);
+    p.rect(wr, CornerRadius::same(11), theme::NO_FILL, Stroke::new(1.0, warn_color.gamma_multiply(0.6)), StrokeKind::Inside);
     icons::paint(ui, Rect::from_center_size(pos2(wr.left() + 11.0, cy), vec2(12.0, 12.0)), "triangle-alert", warn_color);
     p.galley(pos2(wr.left() + 19.0, cy - g.size().y / 2.0), g, warn_color);
     right = wr.left() - 12.0;

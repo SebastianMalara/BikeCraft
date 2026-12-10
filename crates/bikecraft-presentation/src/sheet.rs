@@ -121,6 +121,8 @@ pub(crate) struct Settings {
     centerlines: bool,
     #[serde(skip)]
     components: Option<super::component_export::Selection>,
+    #[serde(skip)]
+    hide_components: bool,
 }
 
 #[derive(Deserialize)]
@@ -269,6 +271,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "ui_language",
             "centerlines",
             "components",
+            "show_components",
         ]
         .contains(&key.as_str())
     }) {
@@ -292,6 +295,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     )?;
     settings.feedback_language = feedback;
     settings.components = super::component_export::Selection::read(p.get("components"))?;
+    settings.hide_components = !p.get("show_components").map_or(Ok(true), |value| {
+        value
+            .as_bool()
+            .ok_or_else(|| invalid("/payload/show_components", "Expected boolean"))
+    })?;
     settings.centerlines = p.get("centerlines").map_or(Ok(true), |value| {
         value
             .as_bool()
@@ -412,6 +420,8 @@ pub(crate) fn compose(
         if let Some(components) = &settings.components {
             drawing.svg = components.drawing(&drawing.svg)?;
             annotations = json!({"visible":[],"omitted":[]});
+        } else if settings.hide_components {
+            drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
         }
         let [w, h] = drawing.size.map(|size| size / f64::from(scale));
         if w <= available_w && h <= available_h {

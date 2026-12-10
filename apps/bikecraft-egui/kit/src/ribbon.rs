@@ -10,7 +10,7 @@
 
 use crate::icons;
 use crate::theme::{self, size, TabAccent, Tokens};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Rect, Sense, Stroke, Ui};
 
 pub const COLLAPSED_WIDTH: f32 = 72.0;
 pub const PANEL_GAP: f32 = 1.0;
@@ -165,7 +165,7 @@ pub enum Action {
 // ----- drawing ----------------------------------------------------------------
 
 fn label_width(ui: &Ui, text: &str) -> f32 {
-    ui.painter().layout_no_wrap(text.to_owned(), theme::font(size::FONT_SMALL), Color32::WHITE).size().x
+    ui.painter().layout_no_wrap(text.to_owned(), theme::font(size::FONT_SMALL), theme::TEXTURE_TINT).size().x
 }
 
 /// A button's preferred width: its longest label line plus padding (labels wrap at
@@ -239,7 +239,7 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
         } else if resp.hovered() {
             (t.hover, t.text)
         } else {
-            (Color32::TRANSPARENT, t.text)
+            (theme::NO_FILL, t.text)
         };
         ui.painter().rect_filled(tr, CornerRadius::same(size::RADIUS_MD), fill);
         let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
@@ -387,7 +387,7 @@ fn workspace_tile(ui: &Ui, t: &Tokens, r: &Ribbon, tile: Rect, actions: &mut Vec
         } else if resp.hovered() {
             t.hover
         } else {
-            Color32::TRANSPARENT
+            theme::NO_FILL
         };
         painter.rect_filled(row, CornerRadius::same(size::RADIUS_MD), fill);
         // The workspace's colour stripe.

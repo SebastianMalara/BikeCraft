@@ -85,7 +85,8 @@ fn history_comparison_matches_studio_compare_and_gif() {
     assert_eq!((name, csv.as_slice()), ("differenze-revisioni.csv", studio["csv"].as_str().unwrap().as_bytes()));
     let (name, svg) = confronta::file(a, "download_svg").unwrap();
     assert_eq!(name, "confronto-bikecraft.svg");
-    assert_eq!(String::from_utf8(svg).unwrap(), studio["svg"].as_str().unwrap().replacen("opacity=\".55\"", "opacity=\"0.55\"", 1));
+    let raw = studio["svg"].as_str().unwrap().replacen("opacity=\".55\"", "opacity=\"0.55\"", 1);
+    assert_eq!(String::from_utf8(svg).unwrap(), bikecraft_egui::preview::paper_svg(a, &raw).unwrap());
     let form = a.form().unwrap();
     let Kind::Table { rows, .. } = &form.field("deltas").unwrap().kind else { panic!("deltas table") };
     assert_eq!(rows.len(), studio["deltas"].as_array().unwrap().len());
@@ -112,7 +113,9 @@ fn history_comparison_matches_studio_compare_and_gif() {
     assert_eq!(confronta::gif_settings(a), settings);
     let frames: Vec<String> =
         serde_json::from_value(morph::from_payload(&payload, a.engine.resources()).unwrap()["frames"].clone()).unwrap();
-    let studio_gif = sheet_pdf::animation::encode(&frames, serde_json::from_value(settings).unwrap()).unwrap().bytes;
+    let frames = frames.iter().map(|frame| bikecraft_egui::preview::paper_svg(a, frame).unwrap()).collect();
+    let studio_gif =
+        sheet_pdf::job::Job::Gif { frames, options: settings, background: Some(bikecraft_ui_kit::theme::PAPER.to_array()) }.run().unwrap();
     let (name, gif) = confronta::file(a, "gif").unwrap();
     assert_eq!(name, "morph-bikecraft.gif");
     assert_eq!(gif, studio_gif);

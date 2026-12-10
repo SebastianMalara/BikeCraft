@@ -45,6 +45,7 @@ pub(super) fn render_pixmap(
     svg: &str,
     size: Size,
     options: &usvg::Options<'_>,
+    background: Option<[u8; 4]>,
 ) -> Result<(Pixmap, Option<u16>), String> {
     if svg.len() > super::MAX_SHEET_BYTES {
         return Err("Il disegno supera il limite di dimensione.".into());
@@ -112,7 +113,9 @@ pub(super) fn render_pixmap(
     let x = ((f64::from(width) - sw * scale) / 2.) as f32;
     let y = ((f64::from(height) - sh * scale) / 2.) as f32;
     let mut pixmap = Pixmap::new(width, height).expect("bounded pixel dimensions");
-    pixmap.fill(if dpi.is_some() {
+    pixmap.fill(if let Some([r, g, b, a]) = background {
+        Color::from_rgba8(r, g, b, a)
+    } else if dpi.is_some() {
         Color::WHITE
     } else {
         Color::from_rgba8(247, 250, 246, 255)
@@ -128,7 +131,16 @@ pub(super) fn render_pixmap(
 /// The drawing as premultiplied RGBA pixels (`Image::bytes`), for display: the
 /// same pixels [`encode`] writes, without a file encoder.
 pub fn render(svg: &str, size: Size) -> Result<Image, String> {
-    let (pixmap, _) = render_pixmap(svg, size, &super::svg_options()?)?;
+    render_with_background(svg, size, None)
+}
+
+/// Use the viewport's colour in any letterboxing around the SVG.
+pub fn render_with_background(
+    svg: &str,
+    size: Size,
+    background: Option<[u8; 4]>,
+) -> Result<Image, String> {
+    let (pixmap, _) = render_pixmap(svg, size, &super::svg_options()?, background)?;
     let (width, height) = (pixmap.width(), pixmap.height());
     Ok(Image {
         bytes: pixmap.take(),
@@ -138,7 +150,16 @@ pub fn render(svg: &str, size: Size) -> Result<Image, String> {
 }
 
 pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
-    let (pixmap, dpi) = render_pixmap(svg, size, &super::svg_options()?)?;
+    encode_with_background(svg, format, size, None)
+}
+
+pub(crate) fn encode_with_background(
+    svg: &str,
+    format: Format,
+    size: Size,
+    background: Option<[u8; 4]>,
+) -> Result<Image, String> {
+    let (pixmap, dpi) = render_pixmap(svg, size, &super::svg_options()?, background)?;
     let width = pixmap.width();
     let height = pixmap.height();
     let pixels_per_meter = dpi.map(|dpi| (f64::from(dpi) / 0.0254).round() as u32);

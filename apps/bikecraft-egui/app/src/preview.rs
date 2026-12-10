@@ -3,17 +3,106 @@
 //! comparison overlay. Both give an [`egui::ColorImage`] the caller uploads as a
 //! texture; [`svg_texture`] caches one per SVG text and size.
 //!
-//! Previews are drawn on light paper in both themes, as the exported files are.
+//! In-app previews use the active theme. Paper exports use its light palette.
 
 use std::hash::{Hash, Hasher};
 
+use bikecraft_ui_kit::theme::{self, Tokens};
 use egui::{Color32, ColorImage, Context, Id, TextureHandle, TextureOptions};
 
 /// Largest side of a rendered preview, in pixels (keeps textures small).
 const MAX_SIDE: u32 = 4096;
 
-/// Render `svg` to fit `width` × `height` pixels (aspect kept) on white paper.
-pub fn render_svg(svg: &str, options: &usvg::Options<'_>, width: u32, height: u32) -> Result<ColorImage, String> {
+/// Recolour shared renderer SVG at the application boundary without changing
+/// its geometry, metadata, or the Studio/vector encoder contracts.
+pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> Result<String, String> {
+    let xml = usvg::roxmltree::Document::parse(svg).map_err(|error| error.to_string())?;
+    let mut drawing = tokens.drawing;
+    if paper {
+        drawing.bg = theme::PAPER;
+    }
+    let mut edits = Vec::new();
+    for node in xml.descendants().filter(|node| node.is_element()) {
+        if node.ancestors().skip(1).any(|ancestor| ancestor.has_attribute("data-artwork")) {
+            continue;
+        }
+        if node.has_attribute("data-artwork") {
+            if !appearance {
+                edits.push((node.range(), String::new()));
+            }
+            continue;
+        }
+        let authored = node.attribute("data-authored-paint").filter(|_| appearance);
+        if node.has_tag_name("feColorMatrix") && node.parent_element().and_then(|parent| parent.attribute("id")) == Some("reference-color")
+        {
+            if let Some(values) = node.attributes().find(|attr| attr.name() == "values") {
+                let [r, g, b] = theme::srgb(tokens.accent);
+                edits.push((values.range_value(), format!("0 0 0 0 {r} 0 0 0 0 {g} 0 0 0 0 {b} 0 0 0 1 0")));
+            }
+        }
+        for attr in node.attributes().filter(|attr| matches!(attr.name(), "fill" | "stroke" | "stop-color" | "flood-color")) {
+            if authored == Some(attr.name()) {
+                continue;
+            }
+            let Some(rgb) = source_rgb(attr.value()) else { continue };
+            let ink = match node.attribute("data-theme") {
+                Some("marker") if attr.name() == "fill" => tokens.accent,
+                Some("marker") => tokens.on_accent,
+                Some("marker-label") => tokens.on_accent,
+                _ if node.has_attribute("data-drawing-annotations") => tokens.accent,
+                _ if node.has_tag_name("text") && node.ancestors().any(|parent| parent.has_attribute("data-drawing-annotations")) => {
+                    if attr.name() == "fill" {
+                        tokens.accent
+                    } else {
+                        drawing.bg
+                    }
+                }
+                _ => match attr.value() {
+                    "white" => drawing.bg,
+                    "black" => drawing.frame,
+                    _ => tokens.svg_ink(rgb, &drawing),
+                },
+            };
+            edits.push((attr.range_value(), theme::hex(ink)));
+        }
+    }
+    let root = xml.root_element();
+    if root.attribute("fill").is_none() {
+        let start = root.range().start + 1 + root.tag_name().name().len();
+        edits.push((start..start, format!(" fill=\"{}\"", theme::hex(drawing.frame))));
+    }
+    edits.sort_unstable_by_key(|(range, _)| range.start);
+    let mut output = String::with_capacity(svg.len());
+    let mut offset = 0;
+    for (range, value) in edits {
+        output.push_str(&svg[offset..range.start]);
+        output.push_str(&value);
+        offset = range.end;
+    }
+    output.push_str(&svg[offset..]);
+    Ok(output)
+}
+
+fn source_rgb(source: &str) -> Option<[u8; 3]> {
+    let hex = match source {
+        "white" => "ffffff",
+        "black" => "000000",
+        _ => source.strip_prefix('#')?,
+    };
+    let value = u32::from_str_radix(hex, 16).ok()?;
+    match hex.len() {
+        3 => Some([8, 4, 0].map(|shift| (((value >> shift) & 15) as u8) * 17)),
+        6 => Some([16, 8, 0].map(|shift| (value >> shift) as u8)),
+        _ => None,
+    }
+}
+
+pub fn paper_svg(app: &crate::app::BikeCraftApp, svg: &str) -> Result<String, String> {
+    themed_svg(svg, &Tokens::new(false, app.settings.accent), true, false)
+}
+
+/// Render `svg` to fit `width` × `height` pixels (aspect kept).
+pub fn render_svg(svg: &str, options: &usvg::Options<'_>, width: u32, height: u32, background: Color32) -> Result<ColorImage, String> {
     let tree = usvg::Tree::from_str(svg, options).map_err(|e| e.to_string())?;
     let size = tree.size();
     let (sw, sh) = (size.width(), size.height());
@@ -24,7 +113,7 @@ pub fn render_svg(svg: &str, options: &usvg::Options<'_>, width: u32, height: u3
     let scale = (w / sw).min(h / sh);
     let (pw, ph) = (((sw * scale).round() as u32).max(1), ((sh * scale).round() as u32).max(1));
     let mut pixmap = tiny_skia::Pixmap::new(pw, ph).ok_or("preview too large")?;
-    pixmap.fill(tiny_skia::Color::WHITE);
+    pixmap.fill(tiny_skia::Color::from_rgba8(background.r(), background.g(), background.b(), background.a()));
     resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
     Ok(ColorImage::from_rgba_premultiplied([pw as usize, ph as usize], pixmap.data()))
 }
@@ -32,14 +121,26 @@ pub fn render_svg(svg: &str, options: &usvg::Options<'_>, width: u32, height: u3
 /// The texture for `svg` at `width` × `height` pixels, rendered once and kept
 /// while the same text and size are asked for (keyed by a hash of both).
 pub fn svg_texture(ctx: &Context, options: &usvg::Options<'_>, svg: &str, width: u32, height: u32) -> Result<TextureHandle, String> {
+    themed_texture(ctx, options, svg, [width, height], false)
+}
+
+pub(crate) fn themed_texture(
+    ctx: &Context,
+    options: &usvg::Options<'_>,
+    svg: &str,
+    [width, height]: [u32; 2],
+    appearance: bool,
+) -> Result<TextureHandle, String> {
+    let tokens = theme::tokens(ctx);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    (svg, width, height).hash(&mut hasher);
+    (svg, width, height, tokens.drawing.bg, tokens.accent, appearance).hash(&mut hasher);
     let key = hasher.finish();
     let id = Id::NULL.with(("svg-preview", key));
     if let Some(tex) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Ok(tex);
     }
-    let image = render_svg(svg, options, width, height)?;
+    let svg = themed_svg(svg, &tokens, false, appearance)?;
+    let image = render_svg(&svg, options, width, height, tokens.drawing.bg)?;
     let tex = ctx.load_texture(format!("svg-preview-{key:016x}"), image, TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Ok(tex)
@@ -64,9 +165,6 @@ pub fn decode_image(bytes: &[u8]) -> Result<ColorImage, String> {
     Err("not a PNG or JPEG image".into())
 }
 
-/// The paper colour previews are drawn on.
-pub const PAPER: Color32 = Color32::WHITE;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,11 +176,44 @@ mod tests {
     #[test]
     fn svg_renders_on_white_paper_with_its_aspect() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100"><rect x="50" y="25" width="100" height="50" fill="#000"/></svg>"##;
-        let img = render_svg(svg, &options(), 400, 400).unwrap();
+        let img = render_svg(svg, &options(), 400, 400, theme::PAPER).unwrap();
         assert_eq!(img.resolution(), [400, 200]);
         assert_eq!(img.pixels()[0], Color32::WHITE, "paper");
         assert_eq!(img.pixels()[100 * 400 + 200], Color32::BLACK, "drawing");
-        assert!(render_svg("<svg", &options(), 10, 10).is_err());
+        assert!(render_svg("<svg", &options(), 10, 10, theme::PAPER).is_err());
+    }
+
+    #[test]
+    fn technical_svg_uses_theme_roles_and_drops_artwork() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+          <rect width="100" height="100" fill="white"/>
+          <path data-tube-outline="" stroke="#365149" fill="none" d="M1 1L4 4"/>
+          <g data-artwork="x" fill="#912f47"><text>Artwork</text></g>
+          <g data-drawing-annotations="true" stroke="#24665f"><text fill="#123c36" stroke="#f7faf6">Note</text></g>
+        </svg>"##;
+        for dark in [false, true] {
+            for accent in [theme::Accent::Blue, theme::Accent::Violet] {
+                let t = Tokens::new(dark, accent);
+                let check = |paper| {
+                    let themed = themed_svg(svg, &t, paper, false).unwrap();
+                    let xml = usvg::roxmltree::Document::parse(&themed).unwrap();
+                    assert!(!themed.contains("Artwork"));
+                    let paper_color = theme::hex(if paper { theme::PAPER } else { t.drawing.bg });
+                    assert_eq!(xml.descendants().find(|n| n.has_tag_name("rect")).unwrap().attribute("fill"), Some(paper_color.as_str()));
+                    let outline = xml.descendants().find(|n| n.has_attribute("data-tube-outline")).unwrap();
+                    assert_eq!(outline.attribute("stroke"), Some(theme::hex(t.drawing.frame).as_str()));
+                    assert_eq!(outline.attribute("d"), Some("M1 1L4 4"));
+                    assert_eq!(
+                        xml.descendants().find(|n| n.has_tag_name("text")).unwrap().attribute("fill"),
+                        Some(theme::hex(t.accent).as_str())
+                    );
+                };
+                check(false);
+                if !dark {
+                    check(true);
+                }
+            }
+        }
     }
 
     #[test]

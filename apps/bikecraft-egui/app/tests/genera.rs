@@ -156,7 +156,14 @@ fn text_decal_add_edit_and_remove_match_studio_and_redraw_the_artwork() {
     let svg = preview["svg"].as_str().unwrap();
     assert!(svg.contains(r#"data-artwork="decal-1" data-artwork-tube="down_tube""#));
     assert!(svg.contains("Albarda &lt;&amp;&gt;"));
-    assert!(app.doc().drawing.prims.len() > paths, "text must reach the canvas paths");
+    let form = app.form().unwrap();
+    let preview = form.field("appearance.preview").expect("Aspetto preview");
+    let bikecraft_egui::forms::Kind::Svg { svg, .. } = &preview.kind else {
+        panic!("Appearance SVG");
+    };
+    let svg = bikecraft_egui::preview::themed_svg(svg, &app.tokens, false, true).unwrap();
+    assert!(svg.contains("Albarda &lt;&amp;&gt;") && svg.contains("fill=\"#ffffff\""));
+    assert_eq!(app.doc().drawing.prims.len(), paths, "Progetto keeps the technical drawing");
 
     set(&mut app, "decal-1:tube", "top_tube");
     set(&mut app, "decal-1:size_mm", "4");

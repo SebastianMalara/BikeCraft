@@ -15,22 +15,16 @@ use serde_json::Value;
 /// Studio's `maxFaces`.
 const MAX_FACES: usize = 450_000;
 
-/// Studio's material colours (`cad-preview.js: material`), for bodies the plan
-/// gives no colour.
-const FRAME: [f32; 3] = [0.22, 0.47, 0.39];
-const TIRE: [f32; 3] = [0.15, 0.19, 0.18];
-const METAL: [f32; 3] = [0.56, 0.65, 0.61];
-
-/// Studio's `bodyColor(name)`.
-pub fn studio_color(name: &str) -> [f32; 3] {
+/// Look up the body's fallback material in the viewer's theme.
+pub(crate) fn material(name: &str) -> usize {
     let n = name.to_lowercase();
     if n.contains("tire") || n.contains("tyre") {
-        return TIRE;
+        return 1;
     }
     if ["tube", "rear_", "stay", "dropout", "shell", "bridge", "fork"].iter().any(|k| n.contains(k)) {
-        return FRAME;
+        return 0;
     }
-    METAL
+    2
 }
 
 /// `#rrggbb` (the plan's colours) to sRGB fractions.
@@ -48,8 +42,8 @@ fn hex_color(text: &str) -> Option<[f32; 3]> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Body {
     pub id: String,
-    /// sRGB fractions: the plan's colour, else Studio's material by name.
-    pub color: [f32; 3],
+    /// Authored sRGB colour from the project, when set.
+    pub color: Option<[f32; 3]>,
     pub min: [f32; 3],
     pub max: [f32; 3],
     /// Studio's per-body `extrema`: minimum X, maximum X, minimum Y, … (the first
@@ -190,7 +184,7 @@ impl Model {
                 extend(&mut all, p);
                 model.indices.push(base + i);
             }
-            let color = b.color.as_deref().and_then(hex_color).unwrap_or_else(|| studio_color(&b.id));
+            let color = b.color.as_deref().and_then(hex_color);
             let count = model.indices.len() - start;
             model.vertices.extend(b.vertices);
             if count == 0 {
@@ -222,7 +216,6 @@ impl Model {
         let mut body: Option<Body> = None;
         let mut ext = [None; 6];
         let mut name = String::new();
-        let mut color = METAL;
         let flush = |model: &mut Model, body: &mut Option<Body>, ext: &mut [Option<[f32; 3]>; 6]| {
             if let Some(mut b) = body.take() {
                 b.count = model.indices.len() - b.start;
@@ -236,7 +229,6 @@ impl Model {
             if let Some(rest) = line.strip_prefix("o ") {
                 flush(&mut model, &mut body, &mut ext);
                 name = rest.trim().to_string();
-                color = studio_color(&name);
             } else if line.starts_with("v ") || line.starts_with("v\t") || line.starts_with("vn ") || line.starts_with("vn\t") {
                 let mut parts = line.split_whitespace();
                 let kind = parts.next().unwrap_or_default();
@@ -262,7 +254,7 @@ impl Model {
                 if body.is_none() {
                     body = Some(Body {
                         id: name.clone(),
-                        color,
+                        color: None,
                         min: [f32::INFINITY; 3],
                         max: [f32::NEG_INFINITY; 3],
                         extrema: [[0.0; 3]; 6],
@@ -409,7 +401,8 @@ f 1//1 3//1 2//1\nf 1//1 4//1 3//1\nf 5//2 6//2 7//2\nf 5//2 7//2 8//2\no tire\n
         assert_eq!(m.bodies.len(), 2);
         assert_eq!(m.bodies[0].id, "box");
         assert_eq!(m.bodies[0].count, 12);
-        assert_eq!(m.bodies[1].color, TIRE);
+        assert_eq!(m.bodies[1].color, None);
+        assert_eq!(material(&m.bodies[1].id), 1);
         assert_eq!(m.first, [0.0; 3]);
         assert_eq!(m.last, [3.0, 1.0, 1.0]);
         // Minimum X: the first corner reaching it (vertex 1).
