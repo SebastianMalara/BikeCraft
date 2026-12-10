@@ -422,3 +422,26 @@ fn wheel_size_presets_update_the_selected_wheel_and_allow_custom_bsd() {
     assert_eq!(geometry["front_bsd"], front);
     assert_eq!(geometry["rear_bsd"], 590.0);
 }
+
+#[test]
+fn bore_type_without_bridge_hardware_applies_instead_of_panicking() {
+    // Ponytail audit #250: a rear rim bridge with a face but no hardware (new, or
+    // after "Clear hardware") still offers Bore type; Apply used to unwrap Null.
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("brakes");
+    choose(a, "side", "rear");
+    choose(a, "kind", "rim");
+    a.form_action("add");
+    assert_eq!(a.doc().document["brakes"]["rear"]["kind"], "rim", "{:?}", a.panel().unwrap().error);
+    a.form_instant("bridge", "seat_bridge");
+    let bridge = &a.doc().document["brakes"]["rear"]["bridge_mount"];
+    assert!(bridge["body_side"].is_string() && bridge["hardware"].is_null(), "{bridge}");
+    let before = a.doc().document.clone();
+    set(a, "bore_kind", "through");
+    // No hardware yet: Apply names the dimensions the core needs and changes nothing.
+    assert!(!a.apply_panel());
+    let error = a.panel().unwrap().error.clone().unwrap_or_default();
+    assert!(error.contains(a.lang().t("brake.studDiameter")), "{error}");
+    assert_eq!(a.doc().document, before);
+}

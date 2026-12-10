@@ -766,8 +766,21 @@ fn apply_brakes(d: &Draft<'_>) -> Outcome {
             changes.insert("caliper_envelope".into(), caliper);
         }
         if hardware_dirty {
+            // The core needs every dimension once there is hardware (none after "Clear
+            // hardware"): name the missing ones rather than send a partial object.
+            let lang = d.app.lang();
+            let missing: Vec<&str> = HARDWARE
+                .iter()
+                .filter(|(k, _)| *k != "nut_bore_depth_mm" && !hardware[*k].is_number())
+                .map(|(_, label)| lang.t(label))
+                .collect();
+            if !missing.is_empty() {
+                return Err(lang.f("fit.missing", &[("labels", &missing.join(", "))]));
+            }
             if shape["bore_kind"] == "through" {
-                hardware.as_object_mut().unwrap().remove("nut_bore_depth_mm");
+                if let Some(fields) = hardware.as_object_mut() {
+                    fields.remove("nut_bore_depth_mm");
+                }
             }
             if shape["bore_kind"].as_str().is_some_and(|v| !v.is_empty()) {
                 hardware["nut_shape"] = shape;
