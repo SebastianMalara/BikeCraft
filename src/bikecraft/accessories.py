@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, StrictInt
 
 from .models import StrictModel
+from .placement import FeaturePlacement, reject_in_reference_engine
 from .tubing import _at, sample_section
 from .geometry import add, cross, norm, scale, sub, unit
 
@@ -15,6 +16,7 @@ class AccessoryMount(StrictModel):
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=90, ge=-180, le=180, strict=True)
+    placement: FeaturePlacement | None = Field(default=None, exclude_if=lambda v: v is None)
     count: StrictInt = Field(default=2, ge=1, le=3)
     spacing_mm: float = Field(default=64, ge=20, le=160, strict=True)
     boss_diameter_mm: float = Field(default=10, ge=7, le=20, strict=True)
@@ -160,5 +162,6 @@ def validate_mounts(mounts):
 
 
 def resolve_accessories(mounts, geometry, spec, frontend):
+    reject_in_reference_engine(mounts)
     resolved = [resolve_mount(m, geometry, spec, frontend) for m in mounts]
     return {'mounts': resolved, 'primitives': [p for m in resolved for p in m['primitives']]}

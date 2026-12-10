@@ -467,7 +467,8 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     Replace guides and/or routes. A guide needs an id, and supports tube,
     reference (start/end), distance_mm, clock_deg, kind (guide/stop/port/clip),
     length_mm, width_mm, channels and stand_off_mm. Clock 0 is drive side
-    and 90 is upper side. A route has an id, ordered waypoints, optional
+    and 90 is upper side. Instead of reference/distance_mm/clock_deg a guide
+    may carry the shared placement object (see assembly_accessories). A route has an id, ordered waypoints, optional
     purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
     opening_mm smaller than its usable diameter width_mm. Route routing is
     unspecified (default), external, internal or mixed. Mixed routes require
@@ -490,6 +491,16 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     boss_height_mm, and equipment (bosses/cage/bottle). Bottle dimensions
     use bottle_diameter_mm, bottle_height_mm and bottle_offset_mm. Pass an
     empty list to remove all mounts. A fork mount requires a mounted fork.
+    Instead of reference/distance_mm/clock_deg a mount may carry placement:
+    {reference: start|end|percent|joint|miter_start|miter_end, offset_mm,
+    joint (a frame point such as bb or down_head_joint), percent,
+    around: angle|perimeter|face, angle_deg (0 at the projected top,
+    positive by the right-hand rule around the start-to-end tangent),
+    perimeter_mm (developed from the top seam, same sense), face
+    (top/bottom/left/right) and face_offset_mm}. Each resolved mount and
+    boss reports placement with station, surface point, tangent, radial,
+    true normal, angle_deg and perimeter_mm; legacy mounts also report
+    migrated_placement, the equivalent placement at the same point.
     """
     updated = native_runtime.run("assembly.accessories", {"document": document, "mounts": mounts})["document"]
     result = native_runtime.run("assembly.solve", {"document": updated})

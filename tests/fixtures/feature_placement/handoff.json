@@ -1,0 +1,433 @@
+{
+  "convention": "docs/specs/feature-placement.md",
+  "legacy_bottle": {
+    "saved": {
+      "id": "bottle",
+      "tube": "down_tube",
+      "reference": "start",
+      "distance_mm": 130.0,
+      "clock_deg": 90.0,
+      "count": 2,
+      "spacing_mm": 64.0,
+      "boss_diameter_mm": 10.0,
+      "boss_height_mm": 6.0,
+      "equipment": "bottle",
+      "bottle_diameter_mm": 74.0,
+      "bottle_height_mm": 190.0,
+      "bottle_offset_mm": -20.0
+    },
+    "resolved": {
+      "feature_id": "bottle",
+      "host": "down_tube",
+      "station_mm": 130.0,
+      "surface_mm": [
+        73.96592431871076,
+        4.653657836759942e-15,
+        108.58196001030167
+      ],
+      "tangent": [
+        0.6765904293857906,
+        0.0,
+        0.7363595527074742
+      ],
+      "radial": [
+        -0.7363595527074742,
+        2.4492935982947064e-16,
+        0.6765904293857906
+      ],
+      "normal": [
+        -0.7363595527074742,
+        2.4492935982947064e-16,
+        0.6765904293857906
+      ],
+      "axis": [
+        -0.7363595527074742,
+        2.4492935982947064e-16,
+        0.6765904293857906
+      ],
+      "angle_deg": -1.4033418597069752e-14,
+      "perimeter_mm": 0.0,
+      "perimeter_length_mm": 119.38052083641203,
+      "section_kind": "round",
+      "face": null,
+      "reference": {
+        "kind": "start"
+      },
+      "legacy_basis": "mount_left_clock"
+    },
+    "bosses": [
+      {
+        "feature_id": "bottle_boss_1",
+        "host": "down_tube",
+        "station_mm": 130.0,
+        "surface_mm": [
+          73.96592431871076,
+          4.653657836759942e-15,
+          108.58196001030167
+        ],
+        "tangent": [
+          0.6765904293857906,
+          0.0,
+          0.7363595527074742
+        ],
+        "radial": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "normal": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "axis": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "angle_deg": -1.4033418597069752e-14,
+        "perimeter_mm": 0.0,
+        "perimeter_length_mm": 119.38052083641203,
+        "section_kind": "round",
+        "face": null,
+        "reference": {
+          "kind": "start"
+        }
+      },
+      {
+        "feature_id": "bottle_boss_2",
+        "host": "down_tube",
+        "station_mm": 194.0,
+        "surface_mm": [
+          117.26771179940135,
+          4.653657836759942e-15,
+          155.70897138358
+        ],
+        "tangent": [
+          0.6765904293857906,
+          0.0,
+          0.7363595527074742
+        ],
+        "radial": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "normal": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "axis": [
+          -0.7363595527074742,
+          2.4492935982947064e-16,
+          0.6765904293857906
+        ],
+        "angle_deg": -1.4033418597069752e-14,
+        "perimeter_mm": 0.0,
+        "perimeter_length_mm": 119.38052083641203,
+        "section_kind": "round",
+        "face": null,
+        "reference": {
+          "kind": "start"
+        }
+      }
+    ],
+    "migrated_placement": {
+      "reference": "start",
+      "offset_mm": 130.0,
+      "around": "angle",
+      "angle_deg": -0.0
+    }
+  },
+  "migrated_bottle": {
+    "saved": {
+      "id": "bottle",
+      "tube": "down_tube",
+      "placement": {
+        "reference": "start",
+        "offset_mm": 130.0,
+        "around": "angle",
+        "angle_deg": -0.0
+      },
+      "count": 2,
+      "spacing_mm": 64.0,
+      "boss_diameter_mm": 10.0,
+      "boss_height_mm": 6.0,
+      "equipment": "bottle",
+      "bottle_diameter_mm": 74.0,
+      "bottle_height_mm": 190.0,
+      "bottle_offset_mm": -20.0
+    },
+    "bosses": [
+      {
+        "feature_id": "bottle_boss_1",
+        "host": "down_tube",
+        "station_mm": 130.0,
+        "surface_mm": [
+          73.96592431871076,
+          0.0,
+          108.58196001030167
+        ],
+        "tangent": [
+          0.6765904293857906,
+          0.0,
+          0.7363595527074742
+        ],
+        "radial": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "normal": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "axis": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "angle_deg": 0.0,
+        "perimeter_mm": 0.0,
+        "perimeter_length_mm": 119.38052083641203,
+        "section_kind": "round",
+        "face": null,
+        "reference": {
+          "kind": "start"
+        }
+      },
+      {
+        "feature_id": "bottle_boss_2",
+        "host": "down_tube",
+        "station_mm": 194.0,
+        "surface_mm": [
+          117.26771179940135,
+          0.0,
+          155.70897138358
+        ],
+        "tangent": [
+          0.6765904293857906,
+          0.0,
+          0.7363595527074742
+        ],
+        "radial": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "normal": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "axis": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "angle_deg": 0.0,
+        "perimeter_mm": 0.0,
+        "perimeter_length_mm": 119.38052083641203,
+        "section_kind": "round",
+        "face": null,
+        "reference": {
+          "kind": "start"
+        }
+      }
+    ]
+  },
+  "miter_edge_port": {
+    "saved": {
+      "id": "port-a",
+      "tube": "down_tube",
+      "placement": {
+        "reference": "miter_end",
+        "offset_mm": 40.0,
+        "around": "angle",
+        "angle_deg": 90.0
+      },
+      "kind": "port",
+      "length_mm": 10.0,
+      "width_mm": 6.0,
+      "channels": 1,
+      "stand_off_mm": 1.0
+    },
+    "resolved": {
+      "feature_id": "port-a",
+      "host": "down_tube",
+      "station_mm": 554.5553477216145,
+      "surface_mm": [
+        375.20684083315354,
+        -19.0,
+        408.35212779982584
+      ],
+      "tangent": [
+        0.6765904293857906,
+        0.0,
+        0.7363595527074742
+      ],
+      "radial": [
+        -4.508901846223925e-17,
+        -1.0,
+        4.1429215184052085e-17
+      ],
+      "normal": [
+        -4.508901846223925e-17,
+        -1.0,
+        4.142921518405209e-17
+      ],
+      "axis": [
+        -4.508901846223925e-17,
+        -1.0,
+        4.142921518405209e-17
+      ],
+      "angle_deg": 90.0,
+      "perimeter_mm": 29.845130209103008,
+      "perimeter_length_mm": 119.38052083641203,
+      "section_kind": "round",
+      "face": null,
+      "reference": {
+        "kind": "miter_end",
+        "joint": "down_head",
+        "cut_depth_mm": 20.58202759086105,
+        "edge_station_mm": 594.5553477216145,
+        "miter_status": "target_end_contact",
+        "cut_basis": "zero_gap_outer_cut"
+      }
+    },
+    "drilling": {
+      "id": "port-a",
+      "tube": "down_tube",
+      "station_mm": 554.5553477216145,
+      "width_mm": 6.0,
+      "length_mm": 10.0,
+      "port_status": "straight_round_host",
+      "clock_deg": null,
+      "angle_deg": 90.0,
+      "routes": []
+    }
+  },
+  "oval_perimeter_boss": {
+    "saved": {
+      "id": "oval",
+      "tube": "top_tube",
+      "placement": {
+        "reference": "joint",
+        "offset_mm": -120.0,
+        "joint": "top_head_joint",
+        "around": "perimeter",
+        "perimeter_mm": 30.0
+      },
+      "count": 1,
+      "spacing_mm": 64.0,
+      "boss_diameter_mm": 10.0,
+      "boss_height_mm": 6.0,
+      "equipment": "bosses",
+      "bottle_diameter_mm": 74.0,
+      "bottle_height_mm": 190.0,
+      "bottle_offset_mm": -20.0
+    },
+    "resolved": {
+      "feature_id": "oval",
+      "host": "top_tube",
+      "station_mm": 414.362170581132,
+      "surface_mm": [
+        274.2874473901255,
+        -21.101145981106363,
+        509.35203285160367
+      ],
+      "tangent": [
+        0.9854170910481902,
+        0.0,
+        0.17015627132175593
+      ],
+      "radial": [
+        0.010793070338840522,
+        -0.9979862683531912,
+        -0.0625053422607462
+      ],
+      "normal": [
+        -0.031564338720471326,
+        -0.9767897009557229,
+        0.21186215477986808
+      ],
+      "axis": [
+        -0.031564338720471326,
+        -0.9767897009557229,
+        0.21186215477986808
+      ],
+      "angle_deg": 93.63673230318665,
+      "perimeter_mm": 30.000000000000004,
+      "perimeter_length_mm": 125.29819595136837,
+      "section_kind": "oval",
+      "face": null,
+      "reference": {
+        "kind": "joint",
+        "joint": "top_head_joint",
+        "joint_station_mm": 534.362170581132,
+        "joint_offset_from_axis_mm": 0.0
+      }
+    }
+  },
+  "rectangular_face_boss": {
+    "saved": {
+      "id": "rect",
+      "tube": "down_tube",
+      "placement": {
+        "reference": "end",
+        "offset_mm": 250.0,
+        "around": "face",
+        "face": "left",
+        "face_offset_mm": 5.0
+      },
+      "count": 1,
+      "spacing_mm": 64.0,
+      "boss_diameter_mm": 10.0,
+      "boss_height_mm": 6.0,
+      "equipment": "bosses",
+      "bottle_diameter_mm": 74.0,
+      "bottle_height_mm": 190.0,
+      "bottle_offset_mm": -20.0
+    },
+    "resolved": {
+      "feature_id": "rect",
+      "host": "down_tube",
+      "station_mm": 365.13737531247546,
+      "surface_mm": [
+        243.366655783931,
+        23.277980813593665,
+        272.25534650880456
+      ],
+      "tangent": [
+        0.6765904293857906,
+        0.0,
+        0.7363595527074742
+      ],
+      "radial": [
+        -0.15463946602642115,
+        0.977700230804886,
+        0.14208762870544298
+      ],
+      "normal": [
+        -0.0027255942853353465,
+        0.9999918858602033,
+        -0.0029663697587823637
+      ],
+      "axis": [
+        -0.0027255942853353465,
+        0.9999918858602033,
+        -0.0029663697587823637
+      ],
+      "angle_deg": -77.87733260522184,
+      "perimeter_mm": 133.151727318974,
+      "perimeter_length_mm": 157.99943977600836,
+      "section_kind": "rectangular",
+      "face": "left",
+      "reference": {
+        "kind": "end"
+      }
+    }
+  }
+}

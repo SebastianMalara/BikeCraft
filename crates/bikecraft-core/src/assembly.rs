@@ -320,8 +320,19 @@ impl Assembly {
         }
         let mut assembly: Self = parse(value)?;
         assembly.frame = documents::load_document(&assembly.frame)?;
+        assembly.settle_placements()?;
         assembly.validate()?;
         Ok(assembly)
+    }
+
+    /// Features saved with the shared placement drop their legacy fields.
+    fn settle_placements(&mut self) -> CoreResult<()> {
+        self.accessories
+            .iter_mut()
+            .try_for_each(crate::accessories::Mount::settle)?;
+        self.cables
+            .as_mut()
+            .map_or(Ok(()), crate::cables::CableLayout::settle)
     }
 
     fn promote(frame: Value) -> CoreResult<Self> {
@@ -1041,6 +1052,7 @@ pub fn set_accessories(
         .cloned()
         .map(parse)
         .collect::<CoreResult<_>>()?;
+    assembly.settle_placements()?;
     let ids: std::collections::BTreeSet<String> = mounts
         .iter()
         .filter_map(|m| m["id"].as_str().map(str::to_owned))

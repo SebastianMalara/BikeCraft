@@ -2,6 +2,7 @@
 use crate::{
     interfaces::{add, cross, distance, scale, unit, vector, Vector},
     models::FrameSpec,
+    placement::{migrated, Basis, Placement, Surface},
     tubing::{sample_section, TubeOverride},
     CoreError, CoreResult,
 };
@@ -14,9 +15,15 @@ use std::collections::HashSet;
 pub(crate) struct Mount {
     id: String,
     tube: String,
-    reference: String,
-    distance_mm: f64,
-    clock_deg: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    distance_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clock_deg: Option<f64>,
+    /// The shared placement (#225); replaces reference, distance and clock.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placement: Option<Placement>,
     count: u8,
     spacing_mm: f64,
     boss_diameter_mm: f64,
@@ -32,9 +39,10 @@ impl Default for Mount {
         Self {
             id: String::new(),
             tube: "down_tube".into(),
-            reference: "start".into(),
-            distance_mm: 130.,
-            clock_deg: 90.,
+            reference: Some("start".into()),
+            distance_mm: Some(130.),
+            clock_deg: Some(90.),
+            placement: None,
             count: 2,
             spacing_mm: 64.,
             boss_diameter_mm: 10.,
@@ -44,6 +52,41 @@ impl Default for Mount {
             bottle_height_mm: 190.,
             bottle_offset_mm: -20.,
         }
+    }
+}
+
+impl Mount {
+    /// The effective placement and the basis its angle is measured in.
+    fn placement(&self) -> (Placement, Basis) {
+        match &self.placement {
+            Some(placement) => (placement.clone(), Basis::Top),
+            None => (
+                Placement::legacy(
+                    self.reference.as_deref().unwrap_or("start"),
+                    self.distance_mm.unwrap_or(130.),
+                    self.clock_deg.unwrap_or(90.),
+                ),
+                Basis::LegacyMount,
+            ),
+        }
+    }
+
+    /// Drop the legacy fields once a placement is present; reject a
+    /// placement mixed with non-default legacy values.
+    pub(crate) fn settle(&mut self) -> CoreResult<()> {
+        if self.placement.is_some() {
+            let base = Self::default();
+            if (self.reference.is_some() && self.reference != base.reference)
+                || (self.distance_mm.is_some() && self.distance_mm != base.distance_mm)
+                || (self.clock_deg.is_some() && self.clock_deg != base.clock_deg)
+            {
+                return Err(CoreError::validation(
+                    "Use either placement or reference, distance_mm and clock_deg.",
+                ));
+            }
+            (self.reference, self.distance_mm, self.clock_deg) = (None, None, None);
+        }
+        Ok(())
     }
 }
 
@@ -63,12 +106,12 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
                 m.tube.as_str(),
                 "down_tube" | "top_tube" | "seat_tube" | "head_tube" | "fork_left" | "fork_right"
             )
-            || !matches!(m.reference.as_str(), "start" | "end")
+            || !matches!(m.reference.as_deref(), None | Some("start" | "end"))
             || !matches!(m.equipment.as_str(), "bosses" | "cage" | "bottle")
             || !(1..=3).contains(&m.count)
             || [
-                (m.distance_mm, 0., 2000.),
-                (m.clock_deg, -180., 180.),
+                (m.distance_mm.unwrap_or(0.), 0., 2000.),
+                (m.clock_deg.unwrap_or(0.), -180., 180.),
                 (m.spacing_mm, 20., 160.),
                 (m.boss_diameter_mm, 7., 20.),
                 (m.boss_height_mm, 1., 30.),
@@ -80,6 +123,9 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
             .any(|(value, min, max)| !(min..=max).contains(&value))
         {
             return Err(CoreError::validation("Invalid accessory mount parameters"));
+        }
+        if let Some(placement) = &m.placement {
+            placement.validate()?;
         }
     }
     Ok(())
@@ -111,7 +157,7 @@ pub(crate) enum Piece {
     },
 }
 impl Piece {
-    fn length(&self) -> f64 {
+    pub(crate) fn length(&self) -> f64 {
         match *self {
             Self::Line(a, b) => distance(a, b),
             Self::Arc { radius, angle, .. } => radius * angle,
@@ -149,7 +195,7 @@ pub(crate) enum Host<'a> {
 pub(crate) struct TubeSample {
     pub(crate) origin: Vector,
     pub(crate) tangent: Vector,
-    section: Option<Value>,
+    pub(crate) section: Option<Value>,
     radius: f64,
 }
 impl TubeSample {
@@ -358,15 +404,20 @@ fn resolve_mount(
 ) -> CoreResult<Value> {
     let host = Host::for_tube(&m.tube, geometry, spec, frontend)?;
     let length = host.length();
-    let direction = if m.reference == "start" { 1. } else { -1. };
-    let first = if direction > 0. {
-        m.distance_mm
-    } else {
-        length - m.distance_mm
-    };
+    let (placement, basis) = m.placement();
+    let (first, direction, reference) = placement.station(&host, &m.tube, basis, geometry, spec)?;
     let margin = m.boss_diameter_mm / 2.;
-    let (face_base, tangent, normal) =
-        host.anchor(first.clamp(0., length), m.clock_deg.to_radians())?;
+    // Legacy bosses keep their radial facing; new placements face the
+    // true surface normal.
+    let facing = |surface: &Surface| {
+        if basis == Basis::Top {
+            surface.normal
+        } else {
+            surface.radial
+        }
+    };
+    let start = placement.surface(&host, first.clamp(0., length), basis)?;
+    let (face_base, tangent, normal) = (start.point, start.tangent, facing(&start));
     let rail = scale(tangent, direction);
     let face = add(face_base, scale(normal, m.boss_height_mm));
     let mut bosses = Vec::new();
@@ -382,13 +433,16 @@ fn resolve_mount(
                 m.id
             )));
         }
-        let (base, _, outward) = host.anchor(s, m.clock_deg.to_radians())?;
+        let surface = placement.surface(&host, s, basis)?;
+        let (base, outward) = (surface.point, facing(&surface));
         let top = add(base, scale(outward, m.boss_height_mm));
         center_error = center_error.max(distance(top, add(face, scale(rail, along))));
         axis_error = axis_error.max(angle(normal, outward).to_degrees());
-        bosses.push(json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward}));
+        let id = format!("{}_boss_{}", m.id, i + 1);
+        bosses.push(json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward,
+            "placement":surface.report(&m.tube, &id, outward, &reference)}));
         primitives.push(
-            json!({"id":format!("{}_boss_{}",m.id,i+1),"mount_id":m.id,"kind":"annulus",
+            json!({"id":id,"mount_id":m.id,"kind":"annulus",
             "center_mm":add(base,scale(outward,m.boss_height_mm/2.)),"axis":outward,
             "outer_radius_mm":margin,"inner_radius_mm":2.5,"thickness_mm":m.boss_height_mm}),
         );
@@ -422,11 +476,14 @@ fn resolve_mount(
         }
         "aligned"
     };
-    Ok(
-        json!({"id":m.id,"tube_length_mm":length,"bosses":bosses,"thread":"M5",
+    let mut out = json!({"id":m.id,"tube_length_mm":length,"bosses":bosses,"thread":"M5",
         "equipment_status":status,"max_center_error_mm":center_error,"max_axis_error_deg":axis_error,
-        "primitives":primitives}),
-    )
+        "primitives":primitives,"placement":start.report(&m.tube, &m.id, normal, &reference)});
+    if basis != Basis::Top {
+        out["placement"]["legacy_basis"] = json!("mount_left_clock");
+        out["migrated_placement"] = migrated(&placement.reference, placement.offset_mm, &start);
+    }
+    Ok(out)
 }
 
 pub(crate) fn resolve(

@@ -7,6 +7,7 @@ from pydantic import Field, StrictInt, model_validator
 from .accessories import dot, section_radius, tube_path
 from .geometry import add, cross, norm, scale, sub, unit
 from .models import StrictModel
+from .placement import FeaturePlacement, reject_in_reference_engine
 from .tubing import _at, sample_section
 
 
@@ -22,6 +23,7 @@ class CableGuide(StrictModel):
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=0, ge=-180, le=180, strict=True)
+    placement: FeaturePlacement | None = Field(default=None, exclude_if=lambda v: v is None)
     kind: Literal['guide', 'stop', 'port', 'clip'] = 'guide'
     length_mm: float = Field(default=12, ge=3, le=60, strict=True)
     width_mm: float = Field(default=5, ge=2, le=15, strict=True)
@@ -282,6 +284,7 @@ def route_geometry(route, guides):
 
 
 def resolve_cables(layout, geometry, spec):
+    reject_in_reference_engine(layout.guides)
     guides = {guide.id: resolve_guide(guide, geometry, spec) for guide in layout.guides}
     drillings = []
     for port in layout.guides:
