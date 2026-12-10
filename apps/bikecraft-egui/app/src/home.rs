@@ -149,6 +149,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                         if ui.button(lang.t("import_bcad")).clicked() {
                             app.send(Action::ImportBcad);
                         }
+                        if ui.button(lang.t("import_csv")).clicked() {
+                            app.send(Action::ImportCsv);
+                        }
                     });
                 }
                 _ => {}

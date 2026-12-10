@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "name": "Synthetic geometry table \u2014 mm/degrees",
+  "delimiter": ",",
+  "decimal_mark": ".",
+  "seat_angle_reference": "bb_to_seat_top_chord",
+  "columns": {
+    "Reach": {
+      "field": "reach",
+      "unit": "mm"
+    },
+    "Stack": {
+      "field": "stack",
+      "unit": "mm"
+    },
+    "HA": {
+      "field": "head_angle",
+      "unit": "deg"
+    },
+    "HT": {
+      "field": "head_length",
+      "unit": "mm"
+    },
+    "SA": {
+      "field": "seat_angle",
+      "unit": "deg"
+    },
+    "ST": {
+      "field": "seat_length",
+      "unit": "mm"
+    },
+    "CS": {
+      "field": "chainstay",
+      "unit": "mm"
+    },
+    "Drop": {
+      "field": "bb_drop",
+      "unit": "mm"
+    }
+  },
+  "name_column": null
+}

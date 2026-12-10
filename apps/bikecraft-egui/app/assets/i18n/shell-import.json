@@ -1,0 +1,106 @@
+{
+  "import_csv": {
+    "it": "Tabella CSV…",
+    "en": "CSV table…",
+    "de": "CSV-Tabelle…",
+    "es": "Tabla CSV…",
+    "fr": "Tableau CSV…",
+    "pt": "Tabela CSV…"
+  },
+  "import.csvIntro": {
+    "it": "Legge una tabella di geometrie con un preset di mappatura JSON. Ogni colonna ha un’unità esplicita; una o più righe si aprono come progetti.",
+    "en": "Reads a geometry table with a JSON mapping preset. Every column has an explicit unit; one or more rows open as projects.",
+    "de": "Liest eine Geometrietabelle mit einer JSON-Zuordnungsvorlage. Jede Spalte hat eine ausdrückliche Einheit; eine oder mehrere Zeilen öffnen sich als Projekte.",
+    "es": "Lee una tabla de geometrías con un preset de asignación JSON. Cada columna tiene una unidad explícita; una o varias filas se abren como proyectos.",
+    "fr": "Lit un tableau de géométries avec un préréglage de correspondance JSON. Chaque colonne a une unité explicite ; une ou plusieurs lignes s’ouvrent comme projets.",
+    "pt": "Lê uma tabela de geometrias com um preset de mapeamento JSON. Cada coluna tem uma unidade explícita; uma ou mais linhas abrem-se como projetos."
+  },
+  "import.csvPreset.geometry-table-v1": {
+    "it": "Tabella geometrie (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "en": "Geometry table (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "de": "Geometrietabelle (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "es": "Tabla de geometrías (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "fr": "Tableau de géométries (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "pt": "Tabela de geometrias (Reach, Stack, HA, HT, SA, ST, CS, Drop)"
+  },
+  "import.csvPreset.vertical-export-it": {
+    "it": "Esportazione verticale, un modello (etichette italiane)",
+    "en": "Vertical export, one model (Italian labels)",
+    "de": "Vertikaler Export, ein Modell (italienische Bezeichnungen)",
+    "es": "Exportación vertical, un modelo (etiquetas en italiano)",
+    "fr": "Export vertical, un modèle (libellés italiens)",
+    "pt": "Exportação vertical, um modelo (etiquetas em italiano)"
+  },
+  "import.csvPresetFile": {
+    "it": "File preset (JSON)…",
+    "en": "Preset file (JSON)…",
+    "de": "Vorlagendatei (JSON)…",
+    "es": "Archivo de preset (JSON)…",
+    "fr": "Fichier de préréglage (JSON)…",
+    "pt": "Ficheiro de preset (JSON)…"
+  },
+  "import.csvLength": {
+    "it": "Unità delle lunghezze",
+    "en": "Length unit",
+    "de": "Längeneinheit",
+    "es": "Unidad de longitud",
+    "fr": "Unité de longueur",
+    "pt": "Unidade de comprimento"
+  },
+  "import.csvAngle": {
+    "it": "Unità degli angoli",
+    "en": "Angle unit",
+    "de": "Winkeleinheit",
+    "es": "Unidad de ángulo",
+    "fr": "Unité d’angle",
+    "pt": "Unidade de ângulo"
+  },
+  "import.csvUnits": {
+    "it": "Unità lette: lunghezze {length}, angoli {angle}. Il progetto le salva in mm e gradi.",
+    "en": "Units read: lengths {length}, angles {angle}. The project stores them in mm and degrees.",
+    "de": "Gelesene Einheiten: Längen {length}, Winkel {angle}. Das Projekt speichert sie in mm und Grad.",
+    "es": "Unidades leídas: longitudes {length}, ángulos {angle}. El proyecto las guarda en mm y grados.",
+    "fr": "Unités lues : longueurs {length}, angles {angle}. Le projet les enregistre en mm et en degrés.",
+    "pt": "Unidades lidas: comprimentos {length}, ângulos {angle}. O projeto guarda-as em mm e graus."
+  },
+  "import.csvUnitHint": {
+    "it": "Se le misure sono in pollici o in cm, scegli l’unità qui sopra: la tabella viene riletta.",
+    "en": "If the sizes are in inches or cm, pick the unit above: the table is read again.",
+    "de": "Sind die Maße in Zoll oder cm, wähle oben die Einheit: die Tabelle wird neu gelesen.",
+    "es": "Si las medidas están en pulgadas o cm, elige la unidad arriba: la tabla se vuelve a leer.",
+    "fr": "Si les cotes sont en pouces ou en cm, choisis l’unité ci-dessus : le tableau est relu.",
+    "pt": "Se as medidas estão em polegadas ou cm, escolhe a unidade acima: a tabela é lida de novo."
+  },
+  "import.csvMixedUnits": {
+    "it": "come nel preset (miste)",
+    "en": "as in the preset (mixed)",
+    "de": "wie in der Vorlage (gemischt)",
+    "es": "como en el preset (mixtas)",
+    "fr": "comme dans le préréglage (mixtes)",
+    "pt": "como no preset (mistas)"
+  },
+  "import.csvRows": {
+    "it": "Righe nel file ({count})",
+    "en": "Rows in the file ({count})",
+    "de": "Zeilen in der Datei ({count})",
+    "es": "Filas en el archivo ({count})",
+    "fr": "Lignes du fichier ({count})",
+    "pt": "Linhas no ficheiro ({count})"
+  },
+  "import.csvAll": {
+    "it": "Tutte",
+    "en": "All",
+    "de": "Alle",
+    "es": "Todas",
+    "fr": "Toutes",
+    "pt": "Todas"
+  },
+  "import.csvOpenMany": {
+    "it": "Apri {count} progetti",
+    "en": "Open {count} projects",
+    "de": "{count} Projekte öffnen",
+    "es": "Abrir {count} proyectos",
+    "fr": "Ouvrir {count} projets",
+    "pt": "Abrir {count} projetos"
+  }
+}

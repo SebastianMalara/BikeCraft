@@ -264,3 +264,71 @@ fn tree_groups_collapse_and_expand_per_tab() {
     settle(&mut h);
     assert!(app(&mut h).doc().tree_closed.contains("dimensions"), "the first tab keeps its state");
 }
+
+/// #198: CSV geometry tables are reachable from Frame → Import geometry, the Start
+/// import menu, the File menu and the command search, and import with the core's
+/// mapping presets, explicit units and batch rows.
+#[test]
+fn csv_import_reviews_rows_and_units_then_opens_each_row() {
+    use bikecraft_egui::app::{CsvPreset, ImportSource};
+    let mut h = harness();
+    // Every entry point names the CSV route.
+    assert!(bikecraft_egui::commands::find("import_csv").is_some(), "command table");
+    let hits = bikecraft_egui::commands::search("csv", bikecraft_egui::i18n::Lang::En, 8);
+    assert!(
+        hits.iter().any(|hit| matches!(hit, bikecraft_egui::commands::Hit::Command(c) if c.id == "import_csv")),
+        "command search finds the CSV import"
+    );
+    app(&mut h).open_sample();
+    settle(&mut h);
+    app(&mut h).open_command("import_geometry");
+    settle(&mut h);
+    let form = app(&mut h).form().expect("import panel");
+    assert!(form.field("csv").is_some(), "Frame → Import geometry offers the CSV table");
+    app(&mut h).close_panel();
+    app(&mut h).docs.clear();
+
+    // A two-row table in millimetres: both rows open, each in its own tab.
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    let a = app(&mut h);
+    let review = a.import_review.as_ref().expect("review shown");
+    let ImportSource::Csv(csv) = &review.source else { panic!("CSV review") };
+    assert_eq!(csv.models.len(), 2);
+    assert_eq!(csv.chosen.len(), 2, "every row starts chosen");
+    assert!(matches!(csv.preset, CsvPreset::Builtin("geometry-table-v1")));
+    let imported = review.result.as_ref().expect("imported");
+    assert_eq!(imported.rows.len(), 8, "{:?}", imported.rows);
+    assert!(imported.notes.iter().any(|n| n.contains("mm")), "the units are stated: {:?}", imported.notes);
+    // The review dialog draws with both rows listed.
+    settle(&mut h);
+    assert!(h.query_by_label("Apri 2 progetti").is_some(), "the batch button names the rows");
+    app(&mut h).show_csv_model(1);
+    // Rows are numbered from 0 like the core's errors; the default name is not repeated.
+    assert_eq!(app(&mut h).import_review.as_ref().unwrap().result.as_ref().unwrap().name, "Riga 1");
+    app(&mut h).accept_import();
+    let a = app(&mut h);
+    assert_eq!(a.docs.len(), 2);
+    let reach = |a: &BikeCraftApp, i: usize| a.docs[i].document["geometry"]["reach"].as_f64().unwrap();
+    assert_eq!((reach(a, 0), reach(a, 1)), (382.0, 402.0));
+    assert_eq!(a.docs[0].document["origin_format"], "tabular_csv");
+    assert!(a.doc().dirty(), "imported projects open unsaved");
+
+    // The same table in inches: read as millimetres it is refused, with inches it opens.
+    let inches = scratch("geometry-inches.csv");
+    std::fs::write(&inches, "Reach,Stack,HA,HT,SA,ST,CS,Drop\n15.04,23.62,69.5,6.1,74,19.69,16.54,3.35\n").unwrap();
+    open_file(&mut h, Purpose::Csv, inches);
+    let a = app(&mut h);
+    assert!(a.import_review.as_ref().unwrap().result.is_err(), "inch values in a millimetre preset are out of range");
+    settle(&mut h);
+    let hint = bikecraft_egui::i18n::Lang::It.t("import.csvUnitHint").to_string();
+    assert!(h.query_by_label(&hint).is_some(), "a refused table points at the unit choice");
+    let a = app(&mut h);
+    a.change_csv(|c| c.length = Some("in".into()));
+    let review = a.import_review.as_ref().unwrap();
+    let imported = review.result.as_ref().expect("inches import");
+    assert!(imported.notes.iter().any(|n| n.contains(" in,") || n.contains(" in ")), "{:?}", imported.notes);
+    a.accept_import();
+    let reach = a.doc().document["geometry"]["reach"].as_f64().unwrap();
+    assert!((reach - 382.016).abs() < 1e-9, "{reach}");
+    assert_eq!(a.doc().document["evidence"]["reach"]["note"], "Input '15.04' in in; normalized to mm.");
+}

@@ -13,6 +13,8 @@
 //! - [`changes`]: the "changed dimensions" summary between two revisions.
 //! - [`bcad`]: BikeCAD `.bcad` import (port of `bikecraft.bcad` and
 //!   `static_demo/host-imports.js`).
+//! - [`csv_import`]: CSV geometry import with a mapping preset and explicit units
+//!   (port of `bikecraft.presets` and `static_demo/host-imports.js`).
 //! - [`bikegeocalc`]: geometry-calculator import (file or share link) around the
 //!   core's `import.bikegeocalc`.
 
@@ -20,6 +22,7 @@ pub mod bcad;
 pub mod beam;
 pub mod bikegeocalc;
 pub mod changes;
+pub mod csv_import;
 pub mod history;
 pub mod json;
 pub mod kinematics;
