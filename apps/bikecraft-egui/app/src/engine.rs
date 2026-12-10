@@ -29,6 +29,21 @@ const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
 const RIDER_GROUP: &str = "<g data-rider=";
 const RIDER_ID: &str = "bikecraft-rider";
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
+
+/// The catalogue's component references and sources, which the drivetrain and
+/// component forms read. The first [`Engine::new`] parses the catalogue once and
+/// keeps only these.
+pub struct CatalogRecords {
+    pub components: Vec<Value>,
+    pub sources: Vec<Value>,
+}
+
+static RECORDS: std::sync::OnceLock<CatalogRecords> = std::sync::OnceLock::new();
+
+/// The catalogue records kept by [`Engine::new`] (which every app creates first).
+pub fn catalog_records() -> &'static CatalogRecords {
+    RECORDS.get().expect("Engine::new reads the catalogue first")
+}
 /// Reference frame used by every prototype.
 pub const SAMPLE_DOCUMENT: &str = include_str!("../../../../examples/albarda-m.json");
 
@@ -172,7 +187,7 @@ pub(crate) struct Starter {
 
 impl Engine {
     pub fn new() -> Result<Self, String> {
-        let catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
+        let mut catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
         let resources = Resources::from_catalog(&catalog).map_err(|e| e.to_string())?;
         let supplier = |id: &Value| -> String {
             catalog["sources"]
@@ -197,6 +212,11 @@ impl Engine {
                     .collect()
             })
             .unwrap_or_default();
+        let mut take = |key: &str| match catalog[key].take() {
+            Value::Array(records) => records,
+            _ => Vec::new(),
+        };
+        RECORDS.get_or_init(|| CatalogRecords { components: take("components"), sources: take("sources") });
         let mut db = usvg::fontdb::Database::new();
         db.load_font_data(FONT.to_vec());
         db.set_sans_serif_family("DejaVu Sans");
@@ -877,6 +897,18 @@ mod tests {
         assert!(max_y <= 91.0 && max_y > 85.0, "baseline {max_y}");
         assert!(max_y - min_y > 12.0, "height {}", max_y - min_y);
         assert!(max_x - min_x > 30.0, "width {}", max_x - min_x);
+    }
+
+    #[test]
+    fn the_catalogue_is_parsed_once_and_lent_to_the_forms() {
+        // Ponytail audit #259: the drivetrain and component forms parsed their own copies.
+        let _engine = Engine::new().unwrap();
+        let records = catalog_records();
+        let file: Value = serde_json::from_str(CATALOG).unwrap();
+        assert_eq!(records.components, *file["components"].as_array().unwrap());
+        assert_eq!(records.sources, *file["sources"].as_array().unwrap());
+        let _again = Engine::new().unwrap();
+        assert!(std::ptr::eq(records, catalog_records()));
     }
 
     #[test]

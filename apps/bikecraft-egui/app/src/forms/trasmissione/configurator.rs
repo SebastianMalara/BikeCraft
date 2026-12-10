@@ -910,7 +910,7 @@ fn source_line(lang: Lang, f: &Finding) -> Option<String> {
     let title = dc::source(id)
         .and_then(|s| s["title"].as_str().map(str::to_string))
         .or_else(|| {
-            array(&super::catalog()["sources"]).iter().find(|s| s["id"] == id).and_then(|s| s["title"].as_str().map(str::to_string))
+            crate::engine::catalog_records().sources.iter().find(|s| s["id"] == id).and_then(|s| s["title"].as_str().map(str::to_string))
         })
         .unwrap_or_else(|| id.to_string());
     Some(lang.f("driveConfig.source", &[("title", title.as_str())]))

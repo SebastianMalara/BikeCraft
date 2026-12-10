@@ -1513,11 +1513,10 @@ fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
     static ROWS: OnceLock<Vec<Value>> = OnceLock::new();
     ROWS.get_or_init(|| {
         // The curated facts in Studio's component references are extracted from
-        // this catalog. Read it once, retaining only selectable snapshots.
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../../../../src/bikecraft/data/catalog.json")).expect("embedded catalog");
-        let sources: BTreeMap<_, _> = catalog["sources"].as_array().into_iter().flatten().map(|s| (string(s, "id"), s)).collect();
-        let refs: BTreeMap<_, _> = catalog["components"].as_array().into_iter().flatten().map(|v| (string(v, "id"), v)).collect();
+        // the engine's catalogue records, retaining only selectable snapshots.
+        let catalog = engine::catalog_records();
+        let sources: BTreeMap<_, _> = catalog.sources.iter().map(|s| (string(s, "id"), s)).collect();
+        let refs: BTreeMap<_, _> = catalog.components.iter().map(|v| (string(v, "id"), v)).collect();
         let built_in: BTreeMap<_, _> = registry(app)["presets"]
             .as_array()
             .into_iter()
@@ -1526,10 +1525,9 @@ fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
                 library_snapshot(preset, refs.get(string(preset, "id")).copied()).map(|snapshot| (string(preset, "id"), snapshot))
             })
             .collect();
-        let mut rows: Vec<_> = catalog["components"]
-            .as_array()
-            .into_iter()
-            .flatten()
+        let mut rows: Vec<_> = catalog
+            .components
+            .iter()
             .filter(|row| !built_in.contains_key(string(row, "id")))
             .flat_map(|row| reference_snapshots(row, &sources))
             .collect();
