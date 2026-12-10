@@ -3,10 +3,9 @@
 // kind through the panels' actions: sheet PDF (cold, then warm at the end),
 // multi-page PDF, zip of PDFs and of SVGs, PNG, JPG, BMP, DXF, SVG, frame-bag PDF
 // full size and on A4, and the morph GIF. It saves every download as
-// <nn>-<file name> and, given a reference folder from another build (the one-module
-// build before U5), checks that every file is byte-identical. It also opens the app
-// without exports and checks that startup requests neither the export worker, its
-// module nor the fonts, and reports the time to first frame.
+// <nn>-<file name> and, given a reference folder or SHA-256 manifest, checks
+// the bytes of every file. It also checks startup for lazy asset requests and
+// reports the time to first frame.
 //
 // THROTTLE_MBPS=<n> (with STARTUP_LATENCY_MS, default 40) throttles the startup
 // runs through the DevTools protocol, to compare transfer-bound first frames when
@@ -14,15 +13,17 @@
 //
 // Usage: serve web-dist (build-web.sh), then
 //   NODE_PATH=<node_modules with playwright> node app/tests/export-web.cjs \
-//     http://127.0.0.1:8799/ <out-dir> [reference-dir]
+//     http://127.0.0.1:8799/ <out-dir> [reference-dir|reference.json]
 // Prints one JSON report; exits 1 on a mismatch, a page error or a failed export.
 const { chromium } = require('playwright');
+const { createHash } = require('node:crypto');
 const fs = require('fs');
 const path = require('path');
 
 const url = process.argv[2] || 'http://127.0.0.1:8799/';
 const out = process.argv[3] || 'export-web-out';
 const reference = process.argv[4];
+const hashes = reference?.endsWith('.json') ? JSON.parse(fs.readFileSync(reference)) : null;
 const runs = Number(process.env.STARTUP_RUNS || 3);
 const lazy = /export-worker\.js|\/export\/|\/fonts\//;
 const throttle = Number(process.env.THROTTLE_MBPS || 0);
@@ -100,13 +101,17 @@ function watch(page) {
     report.errors.push(...seen.errors.map(e => `${theme}: ${e}`));
     if (reference) {
       const refDir = path.join(reference, theme);
-      const expected = fs.readdirSync(refDir).filter(f => /^\d\d-/.test(f)).sort();
+      const expected = (hashes ? Object.keys(hashes[theme]) : fs.readdirSync(refDir).filter(f => /^\d\d-/.test(f))).sort();
       if (JSON.stringify(expected) !== JSON.stringify([...names].sort())) {
         report.mismatches.push(`${theme}: files ${JSON.stringify(names)} vs reference ${JSON.stringify(expected)}`);
       }
       for (const name of names) {
-        const a = path.join(dir, name), b = path.join(refDir, name);
-        if (!fs.existsSync(b) || !fs.readFileSync(a).equals(fs.readFileSync(b))) report.mismatches.push(`${theme}: ${name} differs`);
+        const bytes = fs.readFileSync(path.join(dir, name));
+        const old = path.join(refDir, name);
+        const matches = hashes
+          ? createHash('sha256').update(bytes).digest('hex') === hashes[theme][name]
+          : fs.existsSync(old) && bytes.equals(fs.readFileSync(old));
+        if (!matches) report.mismatches.push(`${theme}: ${name} differs`);
       }
     }
     await ctx.close();

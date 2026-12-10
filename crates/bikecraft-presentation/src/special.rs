@@ -171,9 +171,20 @@ pub(crate) fn svg(
         } else {
             ""
         };
-        write!(svg,r##"<g{seat} data-special-member="{}"><polyline points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
+        write!(svg, r#"<g{seat} data-special-member="{}">"#, esc(id)).unwrap();
+        if style.technical {
+            let posed: Vec<_> = points
+                .iter()
+                .copied()
+                .map(project)
+                .map(|[x, y]| [x, 0., -y])
+                .collect();
+            super::round_tube(&mut svg, &posed, true, "#345644", 12., style);
+        } else {
+            write!(svg, r##"<polyline points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##).unwrap();
+        }
         if style.centerlines() {
-            super::centerline_svg(&mut svg, &coords);
+            super::centerline_svg(&mut svg, &coords, style);
         }
         svg.push_str("</g>");
     }

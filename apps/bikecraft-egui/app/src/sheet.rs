@@ -159,7 +159,7 @@ pub type Overlay = fn(&BikeCraftApp, &Painter, PaperTransform);
 
 /// View state only. The registry's Apply callback takes a shared draft, so
 /// validated sheet options and their rendered result use a RefCell.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct State {
     options: RefCell<Option<Options>>,
     pub(crate) refresh_draft: Cell<bool>,
@@ -171,6 +171,23 @@ pub struct State {
     imported: Vec<Arc<Page>>,
     #[cfg(not(target_family = "wasm"))]
     detached: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            options: RefCell::default(),
+            refresh_draft: Cell::default(),
+            rendered: RefCell::default(),
+            raster: None,
+            view: View::default(),
+            centerlines: true,
+            overlay: None,
+            imported: Vec::new(),
+            #[cfg(not(target_family = "wasm"))]
+            detached: None,
+        }
+    }
 }
 
 impl std::fmt::Debug for State {

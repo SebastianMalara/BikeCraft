@@ -190,7 +190,7 @@ fn standard_readings_on_the_sheet_follow_the_choice() {
     let a = app(&mut h);
     let options = Options::for_app(a);
     let studio = |document: &Value| {
-        let payload = sheet::payload(document, &options, sheet::View::Side, Lang::En, false);
+        let payload = sheet::payload(document, &options, sheet::View::Side, Lang::En, true);
         bikecraft_presentation::sheet::from_payload(&payload, a.engine.resources()).unwrap()["svg"].as_str().unwrap().to_owned()
     };
     let plain = studio(&a.doc().document);
@@ -294,18 +294,19 @@ fn drawing_settings_change_the_sheet_not_the_document() {
     let mut h = harness();
     let a = app(&mut h);
     let before = (pretty(&a.doc().document), steps(a));
-    let plain = sheet::current_page(a).unwrap().svg.clone();
+    let with_axes = sheet::current_page(a).unwrap().svg.clone();
+    assert!(a.doc().sheet.centerlines);
     a.open_command("drawing_settings");
     let form = a.form().unwrap();
     assert!(matches!(form.field("centerlines").unwrap().kind, Kind::Check));
-    a.form_instant("centerlines", "true");
-    assert!(a.doc().sheet.centerlines);
-    assert_ne!(sheet::current_page(a).unwrap().svg, plain);
     a.form_instant("centerlines", "false");
+    assert!(!a.doc().sheet.centerlines);
+    assert!(!sheet::current_page(a).unwrap().svg.contains("data-tube-centerline"));
+    a.form_instant("centerlines", "true");
     a.form_instant("grid", "true");
     assert!(Options::for_app(a).grid);
     a.form_instant("grid", "false");
-    assert_eq!(sheet::current_page(a).unwrap().svg, plain);
+    assert_eq!(sheet::current_page(a).unwrap().svg, with_axes);
     assert_eq!((pretty(&a.doc().document), steps(a)), before);
 }
 

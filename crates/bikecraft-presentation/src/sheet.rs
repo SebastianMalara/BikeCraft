@@ -180,7 +180,8 @@ pub(crate) struct Style {
     pub chainline: Option<super::PlanChainline>,
     pub language: Language,
     pub switchable_labels: bool,
-    centerlines: bool,
+    pub centerlines: bool,
+    pub technical: bool,
     units: Units,
     grid: bool,
 }
@@ -291,7 +292,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     )?;
     settings.feedback_language = feedback;
     settings.components = super::component_export::Selection::read(p.get("components"))?;
-    settings.centerlines = p.get("centerlines").map_or(Ok(false), |value| {
+    settings.centerlines = p.get("centerlines").map_or(Ok(true), |value| {
         value
             .as_bool()
             .ok_or_else(|| invalid("/payload/centerlines", "Expected boolean"))
@@ -403,6 +404,7 @@ pub(crate) fn compose(
             language,
             switchable_labels: false,
             centerlines: settings.centerlines,
+            technical: true,
             units: settings.units,
             grid: settings.grid,
         };

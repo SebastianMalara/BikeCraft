@@ -236,20 +236,106 @@ fn fmt_mm(value: f64) -> String {
     format!("{rounded}")
 }
 
-fn swept_outline(rings: &[Vec<(f64, f64)>]) -> String {
-    rings
+const TUBE_OUTLINE: &str = r##"data-tube-outline="" fill="none" stroke="#365149" stroke-width="2.4" stroke-linejoin="round""##;
+
+fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
+    let bands = rings
         .windows(2)
-        .map(|pair| {
-            let band = convex_hull(pair[0].iter().chain(&pair[1]).copied().collect());
-            let points = band
-                .iter()
-                .map(|(x, y)| format!("{x:.3},{y:.3}"))
-                .collect::<Vec<_>>()
-                .join(" L ");
-            format!("M {points} Z")
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+        .map(|pair| convex_hull(pair[0].iter().chain(&pair[1]).copied().collect()));
+    let mut path = String::new();
+    if technical {
+        use i_overlay::{
+            core::{
+                fill_rule::FillRule, overlay::Overlay, overlay::ShapeType,
+                overlay_rule::OverlayRule,
+            },
+            i_float::int::point::IntPoint,
+        };
+
+        // Merge consecutive sampled bands into the actual projected silhouette.
+        // Work at SVG precision so overlapping sections leave no internal seams.
+        let mut overlay = Overlay::new(rings.iter().map(Vec::len).sum());
+        for band in bands {
+            let contour: Vec<_> = band
+                .into_iter()
+                .map(|(x, y)| {
+                    let microns = |mm: f64| ((mm * 1e6).round() / 1e3).round() as i32;
+                    IntPoint::new(microns(x), microns(y))
+                })
+                .collect();
+            overlay.add_contour(&contour, ShapeType::Subject);
+        }
+        for contour in overlay
+            .overlay(OverlayRule::Subject, FillRule::NonZero)
+            .into_iter()
+            .flatten()
+        {
+            append_contour(
+                &mut path,
+                contour
+                    .into_iter()
+                    .map(|pt| (f64::from(pt.x) / 1000., f64::from(pt.y) / 1000.)),
+            );
+        }
+    } else {
+        for band in bands {
+            append_contour(&mut path, band);
+        }
+    }
+    path
+}
+
+fn append_contour(path: &mut String, points: impl IntoIterator<Item = (f64, f64)>) {
+    if !path.is_empty() {
+        path.push(' ');
+    }
+    let mut points = points.into_iter();
+    if let Some((x, y)) = points.next() {
+        write!(path, "M {x:.3},{y:.3}").unwrap();
+        for (x, y) in points {
+            write!(path, " L {x:.3},{y:.3}").unwrap();
+        }
+        path.push_str(" Z");
+    }
+}
+
+fn tube_path(markup: &mut String, rings: &[Vec<(f64, f64)>], color: &str, style: Style) {
+    let path = swept_outline(rings, style.technical);
+    if style.technical {
+        write!(markup, r#"<path d="{path}" {TUBE_OUTLINE}/>"#).unwrap();
+    } else {
+        write!(markup, r#"<path d="{path}" fill="{color}"/>"#).unwrap();
+    }
+}
+
+fn round_tube(
+    markup: &mut String,
+    points: &[[f64; 3]],
+    side: bool,
+    color: &str,
+    diameter: f64,
+    style: Style,
+) {
+    if style.technical {
+        // Use the same round caps and joins as the schematic projection.
+        let radius = diameter / 2.;
+        let circle: Vec<_> = (0..32)
+            .map(|i| (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos())
+            .collect();
+        let rings: Vec<_> = points
+            .iter()
+            .map(|&point| {
+                let (x, y) = project(point, side);
+                circle
+                    .iter()
+                    .map(|(sin, cos)| (x + radius * cos, y + radius * sin))
+                    .collect()
+            })
+            .collect();
+        tube_path(markup, &rings, color, style);
+    } else {
+        poly(markup, points, side, color, diameter);
+    }
 }
 
 fn centerline(
@@ -269,11 +355,16 @@ fn centerline(
         let (x, y) = project(point, side);
         write!(coords, "{:.3},{:.3} ", svg_mm(x), svg_mm(y)).unwrap();
     }
-    centerline_svg(m, coords.trim_end());
+    centerline_svg(m, coords.trim_end(), style);
 }
 
-fn centerline_svg(m: &mut String, coords: &str) {
-    write!(m, r##"<polyline data-tube-centerline="" aria-hidden="true" pointer-events="none" points="{coords}" fill="none" stroke="#f8fff9" stroke-width="2.6" stroke-opacity=".87" stroke-dasharray="11 4 2 4"/>"##).unwrap();
+fn centerline_svg(m: &mut String, coords: &str, style: Style) {
+    let stroke = if style.technical {
+        r##"stroke="#637d8e" stroke-width="1.6""##
+    } else {
+        r##"stroke="#f8fff9" stroke-width="2.6" stroke-opacity=".87""##
+    };
+    write!(m, r#"<polyline data-tube-centerline="" aria-hidden="true" pointer-events="none" points="{coords}" fill="none" {stroke} stroke-dasharray="11 4 2 4"/>"#).unwrap();
 }
 
 fn tube_projection(
@@ -293,7 +384,7 @@ fn tube_projection(
     };
     write!(markup, "<g data-tube=\"{role}\"{painted}>").unwrap();
     let Some(sections) = resolved["sections"].as_array() else {
-        poly(markup, legacy_path, side, color, diameter);
+        round_tube(markup, legacy_path, side, color, diameter, style);
         centerline(markup, legacy_path.iter().copied(), side, style);
         markup.push_str("</g>");
         return if side {
@@ -328,8 +419,7 @@ fn tube_projection(
                 .collect()
         })
         .collect();
-    let path = swept_outline(&rings);
-    write!(markup, "<path d=\"{path}\" fill=\"{color}\"/>").unwrap();
+    tube_path(markup, &rings, color, style);
     centerline(
         markup,
         sections.iter().map(|s| p(&s["origin_mm"])),
@@ -392,12 +482,13 @@ fn extra_tube_projection(
             esc(tube["id"].as_str().unwrap())
         )
         .unwrap();
-        poly(
+        round_tube(
             markup,
             &points,
             side,
             look.color("extra_tubes", "#375d49"),
             diameter,
+            style,
         );
         centerline(markup, points, side, style);
         markup.push_str("</g>");
@@ -466,12 +557,13 @@ fn implicit_stay_projection(
                 r#"<g data-proxy-stay="{family}stay_{suffix}"{context}>"#
             )
             .unwrap();
-            poly(
+            round_tube(
                 markup,
                 &points,
                 side,
                 look.color(&format!("{family}_stays"), color),
                 diameter,
+                style,
             );
             centerline(markup, points.iter().copied(), side, style);
             markup.push_str("</g>");
@@ -757,12 +849,8 @@ fn rear_projection(
                     .collect()
             })
             .collect();
-        let path = swept_outline(&rings);
-        write!(
-            markup,
-            "<g data-rear-part=\"{role}\"{context}><path d=\"{path}\" fill=\"{color}\"/>"
-        )
-        .unwrap();
+        write!(markup, "<g data-rear-part=\"{role}\"{context}>").unwrap();
+        tube_path(markup, &rings, color, style);
         deformation_marks(markup, role, stay, side, style);
         centerline(
             markup,
@@ -845,18 +933,23 @@ fn rear_projection(
             String::new()
         };
         write!(markup, "<g data-rear-part=\"{role}\"{rotation}>").unwrap();
+        let surface = if style.technical {
+            TUBE_OUTLINE.to_owned()
+        } else {
+            format!(r#"fill="{color}""#)
+        };
         if side {
             let y = -carrier_z;
             let top = y - height / 2.;
             let bottom = y + height / 2.;
             let slot_left = carrier_x - n(&d["slider_max_mm"]);
             let slot_right = carrier_x - n(&d["slider_min_mm"]);
-            write!(markup,"<path d=\"M {xmin:.3} {top:.3} H {xmax:.3} V {bottom:.3} H {xmin:.3} Z M {slot_left:.3} {:.3} H {slot_right:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_right:.3} {:.3} H {slot_left:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_left:.3} {:.3} Z\" fill=\"{color}\" fill-rule=\"evenodd\"/>",
+            write!(markup,"<path d=\"M {xmin:.3} {top:.3} H {xmax:.3} V {bottom:.3} H {xmin:.3} Z M {slot_left:.3} {:.3} H {slot_right:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_right:.3} {:.3} H {slot_left:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_left:.3} {:.3} Z\" {surface} fill-rule=\"evenodd\"/>",
                 y-radius,y+radius,y-radius).unwrap();
             extents.extend([(xmin, top), (xmax, bottom)]);
         } else {
             let y = (-reference).min(-(reference + sign * thickness));
-            write!(markup,"<rect x=\"{xmin:.3}\" y=\"{y:.3}\" width=\"{projected_length:.3}\" height=\"{thickness:.3}\" fill=\"{color}\"/>").unwrap();
+            write!(markup,"<rect x=\"{xmin:.3}\" y=\"{y:.3}\" width=\"{projected_length:.3}\" height=\"{thickness:.3}\" {surface}/>").unwrap();
             extents.extend([(xmin, y), (xmax, y + thickness)]);
         }
         markup.push_str("</g>");
@@ -1564,30 +1657,31 @@ fn render(
                 )
                 .unwrap();
                 let axis = [p(&c["start_mm"]), p(&c["end_mm"])];
-                poly(
-                    &mut m,
-                    &axis,
-                    true,
-                    if group == "fork" {
-                        look.color("fork", "#718b7b")
-                    } else {
-                        "#718b7b"
-                    },
-                    n(&c["diameter_mm"]),
-                );
+                let diameter = n(&c["diameter_mm"]);
                 if group == "fork" {
+                    round_tube(
+                        &mut m,
+                        &axis,
+                        true,
+                        look.color("fork", "#718b7b"),
+                        diameter,
+                        style,
+                    );
                     centerline(&mut m, axis, true, style);
+                } else {
+                    poly(&mut m, &axis, true, "#718b7b", diameter);
                 }
                 m.push_str("</g>");
             }
         } else {
             m.push_str(r#"<g data-view-part="fork">"#);
-            poly(
+            round_tube(
                 &mut m,
                 &[p(&pts["fork_crown"]), front_ax],
                 true,
                 look.color("fork", "#8b9f92"),
                 12.,
+                style,
             );
             centerline(&mut m, [p(&pts["fork_crown"]), front_ax], true, style);
             m.push_str("</g>");
@@ -1597,7 +1691,7 @@ fn render(
         let start = p(&pts["head_bottom"]);
         let end = p(&pts["head_top"]);
         let color = look.color("head_tube", "#24392d");
-        if lower == upper {
+        if lower == upper && !style.technical {
             poly(&mut m, &[start, end], true, color, lower);
         } else {
             let normal = normalized([start[2] - end[2], 0., end[0] - start[0]]);
@@ -1611,12 +1705,12 @@ fn render(
                 let (x, y) = project(point, true);
                 format!("{x:.3},{y:.3}")
             });
-            write!(
-                m,
-                r#"<polygon points="{}" fill="{color}"/>"#,
-                points.join(" ")
-            )
-            .unwrap();
+            let points = points.join(" ");
+            if style.technical {
+                write!(m, r#"<polygon points="{points}" {TUBE_OUTLINE}/>"#).unwrap();
+            } else {
+                write!(m, r#"<polygon points="{points}" fill="{color}"/>"#).unwrap();
+            }
         }
         centerline(&mut m, [start, end], true, style);
         m.push_str("</g>");
@@ -1679,7 +1773,12 @@ fn render(
                 .collect::<Vec<_>>()
                 .join(" ");
             let (label, copy) = drawing_copy(style, labels, "text");
-            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title{copy}>{label}</title></polygon>"##).unwrap();
+            let surface = if style.technical {
+                TUBE_OUTLINE
+            } else {
+                r##"fill="#6d8c76""##
+            };
+            write!(m, r#"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" {surface}><title{copy}>{label}</title></polygon>"#).unwrap();
             let sleeve = &g[key];
             centerline(
                 &mut m,
@@ -1697,16 +1796,31 @@ fn render(
             tube_extents.extend(rear_projection(&mut m, rear_triangle, view, style, look));
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
-        ring(
-            &mut m,
-            p(&pts["bb"]),
-            true,
-            spec.bb_od / 2.,
-            look.color("bb_shell", "#24392d"),
-            3.,
-            "#edf3ef",
-            "",
-        );
+        let bb = p(&pts["bb"]);
+        let radius = spec.bb_od / 2.;
+        if style.technical {
+            let (x, y) = project(bb, true);
+            write!(
+                m,
+                r#"<circle cx="{x:.3}" cy="{y:.3}" r="{radius:.3}" {TUBE_OUTLINE}/>"#
+            )
+            .unwrap();
+            let [x, y, z] = bb;
+            let tick = radius + 5.;
+            centerline(&mut m, [[x - tick, y, z], [x + tick, y, z]], true, style);
+            centerline(&mut m, [[x, y, z - tick], [x, y, z + tick]], true, style);
+        } else {
+            ring(
+                &mut m,
+                bb,
+                true,
+                radius,
+                look.color("bb_shell", "#24392d"),
+                3.,
+                "#edf3ef",
+                "",
+            );
+        }
         m.push_str("</g>");
         tube_extents.extend(appearance::artwork(&mut m, marks));
         let drop_label = if style.scale.is_none() {
@@ -1848,14 +1962,18 @@ fn render(
             m.push_str("</g>");
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
+        let surface = if style.technical {
+            TUBE_OUTLINE.to_owned()
+        } else {
+            format!(r#"fill="{}""#, look.color("bb_shell", "#24392d"))
+        };
         write!(
             m,
-            r#"<rect x="{:.3}" y="{:.3}" width="{:.3}" height="{:.3}" fill="{}"/>"#,
+            r#"<rect x="{:.3}" y="{:.3}" width="{:.3}" height="{:.3}" {surface}/>"#,
             -spec.bb_od / 2.,
             -spec.bb_width / 2.,
             spec.bb_od,
             spec.bb_width,
-            look.color("bb_shell", "#24392d")
         )
         .unwrap();
         centerline(
@@ -2157,6 +2275,14 @@ pub fn preview_switchable(
     preview_inner(document, view, resources, None, style)
 }
 
+/// Render the sheet's linework without a paper frame, for drawing exports.
+pub fn technical_preview(document: &Value, view: &str, resources: &Resources) -> CoreResult<Value> {
+    let mut style = Style::default();
+    style.technical = true;
+    style.switchable_labels = true;
+    preview_inner(document, view, resources, None, style)
+}
+
 fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
     match value {
         None => Ok(Language::It),
@@ -2196,6 +2322,23 @@ pub fn preview_in_language(
 }
 
 pub fn dxf_source(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    dxf_source_inner(payload, resources, None)
+}
+
+/// Supply editable model-space linework for the technical drawing DXF.
+pub fn technical_dxf_source(
+    payload: &Value,
+    resources: &Resources,
+    centerlines: bool,
+) -> CoreResult<Value> {
+    dxf_source_inner(payload, resources, Some(centerlines))
+}
+
+fn dxf_source_inner(
+    payload: &Value,
+    resources: &Resources,
+    technical_centerlines: Option<bool>,
+) -> CoreResult<Value> {
     if payload.as_object().is_none_or(|fields| {
         fields
             .keys()
@@ -2216,6 +2359,8 @@ pub fn dxf_source(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         .ok_or_else(|| CoreError::new("validation_error", "/payload/view", "Expected string"))?;
     let mut style = Style::default();
     style.scale = Some(1);
+    style.technical = technical_centerlines.is_some();
+    style.centerlines = technical_centerlines.unwrap_or_default();
     style.language = drawing_language(payload.get("language"))?;
     let mut source = preview_inner(document, view, resources, None, style)?;
     if let Some(components) = payload.get("components") {
@@ -2440,13 +2585,17 @@ fn preview_inner(
     } else {
         Vec::new()
     };
-    let look = frame
-        .get("appearance")
-        .map(bikecraft_core::appearance::read)
-        .transpose()?
-        .unwrap_or_default();
-    let neutral = Appearance::default();
-    let mut marks = if view == "side" {
+    let uses_appearance = sheet.is_none() && !style.technical && !style.overlay;
+    let look = if uses_appearance {
+        frame
+            .get("appearance")
+            .map(bikecraft_core::appearance::read)
+            .transpose()?
+            .unwrap_or_default()
+    } else {
+        Appearance::default()
+    };
+    let mut marks = if uses_appearance && view == "side" {
         look.resolve_marks(&geometry, &spec)?
     } else {
         Vec::new()
@@ -2511,13 +2660,7 @@ fn preview_inner(
                 component("cables", cables),
                 component("cargo", cargo),
             ],
-            (
-                view,
-                &layer,
-                style,
-                if style.overlay { &neutral } else { &look },
-                if style.overlay { &[] } else { &marks },
-            ),
+            (view, &layer, style, &look, &marks),
         )?;
         Ok((result, layer.data))
     };
@@ -2777,9 +2920,67 @@ mod tests {
             };
             let dashed = render(true);
             let plain = render(false);
-            assert_eq!(dashed["svg"].as_str().unwrap().matches(axis).count(), count);
+            let end_on_bb = usize::from(view == "side") * 2;
+            let with_axes = dashed["svg"].as_str().unwrap();
+            assert_eq!(with_axes.matches(axis).count(), count + end_on_bb);
+            assert!(with_axes
+                .contains(r##"stroke="#637d8e" stroke-width="1.6" stroke-dasharray="11 4 2 4""##));
             assert!(!plain["svg"].as_str().unwrap().contains(axis));
             assert_eq!(dashed["sheet"], plain["sheet"]);
+        }
+    }
+
+    #[test]
+    fn swept_tube_outline_drops_internal_section_edges() {
+        let sections = vec![
+            vec![(0., -5.), (0., 5.)],
+            vec![(15., -5.), (15., 5.)],
+            vec![(27., 4.), (23., 14.)],
+        ];
+        let outline = swept_outline(&sections, true);
+        assert_eq!(outline.matches("M ").count(), 1);
+        assert_eq!(outline.matches(" Z").count(), 1);
+    }
+
+    #[test]
+    fn sheet_geometry_is_identical_for_painted_and_unpainted_projects() {
+        let resources = resources();
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-mounted-assembly-study.json"
+        ))
+        .unwrap();
+        let mut painted = document.clone();
+        painted["frame"]["appearance"] = json!({
+            "base": "#d62ab5",
+            "colors": {"fork": "#f35b19", "chain_stays": "#32de71", "bb_shell": "#127cef"},
+            "marks": [{
+                "id": "test-decal", "tube": "seat_tube", "station_pct": 50, "offset_mm": 0,
+                "size_mm": 24, "rotation_deg": 0, "color": "#e9c61d",
+                "art": {"kind": "text", "text": "Painted Mixte"}
+            }]
+        });
+        for view in ["side", "top", "seat_plan", "cockpit"] {
+            let render = |project: &Value| {
+                sheet::from_payload(&json!({"document":project,"view":view}), &resources).unwrap()
+            };
+            let plain = render(&document);
+            let painted = render(&painted);
+            let plain_revision = plain["sheet"]["revision"].as_str().unwrap();
+            let painted_revision = painted["sheet"]["revision"].as_str().unwrap();
+            let original = plain["svg"].as_str().unwrap();
+            let colored = painted["svg"].as_str().unwrap();
+            assert_ne!(plain_revision, painted_revision);
+            assert_eq!(
+                original,
+                colored
+                    .replace(painted_revision, plain_revision)
+                    .replace(&painted_revision[..12], &plain_revision[..12])
+            );
+            if view != "cockpit" {
+                assert!(colored.contains("data-tube-outline"));
+                assert!(colored.contains("data-tube-centerline"));
+                assert!(colored.contains("data-rear-part=\"chain_left\""));
+            }
         }
     }
 

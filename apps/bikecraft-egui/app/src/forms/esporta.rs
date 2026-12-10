@@ -9,9 +9,10 @@ use crate::{
     sheet, sheet_pdf,
 };
 use bikecraft_presentation::{
-    component_export, construction, dxf_source,
+    component_export, construction,
     export_variant::{self, Export},
     standard_dimensions::{self as standards, Choice, Screen},
+    technical_dxf_source,
 };
 use serde_json::{json, Value};
 use sheet_pdf::job::Job;
@@ -233,7 +234,7 @@ fn standard_choice(app: &BikeCraftApp) -> Choice {
 
 fn scene(app: &BikeCraftApp) -> Result<Value, String> {
     let doc = app.doc();
-    bikecraft_presentation::preview_switchable(&doc.document, doc.sheet.view.id(), app.engine.resources()).map_err(|error| error.message)
+    bikecraft_presentation::technical_preview(&doc.document, doc.sheet.view.id(), app.engine.resources()).map_err(|error| error.message)
 }
 
 fn canvas_size(app: &BikeCraftApp) -> [f64; 2] {
@@ -446,9 +447,9 @@ fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
     } else {
         doc.document.clone()
     };
-    // studio.js makeDxf and core-worker.js studio.dxf.
+    // DXF uses the sheet linework in model space at 1:1.
     let payload = json!({"document": document, "view": view, "language": app.lang().code()});
-    dxf_source(&payload, app.engine.resources()).map_err(|error| error.message)
+    technical_dxf_source(&payload, app.engine.resources(), doc.sheet.centerlines).map_err(|error| error.message)
 }
 
 fn selected_components(app: &BikeCraftApp) -> Result<Value, String> {

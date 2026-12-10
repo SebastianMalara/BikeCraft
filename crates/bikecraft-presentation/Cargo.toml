@@ -12,6 +12,7 @@ serde_json.workspace = true
 serde.workspace = true
 sha2 = "0.10"
 roxmltree = "0.21"
+i_overlay = { version = "~4.5.2", default-features = false }
 
 [dev-dependencies]
 bikecraft-sheet-pdf = { path = "../bikecraft-sheet-pdf" }

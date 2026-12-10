@@ -18,7 +18,7 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
     {
         return Err("Vista o revisione DXF non valida.".into());
     }
-    let svg = svg.replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
+    let mut svg = svg.replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
     let xml = roxmltree::Document::parse(&svg).map_err(|_| "Disegno SVG non valido.")?;
     let bounds: Vec<f64> = xml
         .root_element()
@@ -37,6 +37,40 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
     if let Some(missing) = super::missing_glyph(&xml)? {
         return Err(super::glyph_error("DXF", missing));
     }
+    // usvg keeps IDs when converting circles and polygons to paths, but
+    // discards data attributes. Tag these paths before entering that conversion.
+    let technical = xml
+        .descendants()
+        .any(|node| node.has_attribute("data-tube-outline"));
+    let tube_paths: Vec<_> = xml
+        .descendants()
+        .filter(|_| technical)
+        .filter_map(|node| {
+            let kind = if node.has_attribute("data-tube-centerline") {
+                "tube-axis"
+            } else if node.has_attribute("data-tube-outline") {
+                "tube-outline"
+            } else {
+                return None;
+            };
+            let start = node.range().start + 1 + node.tag_name().name().len();
+            Some((start, kind))
+        })
+        .collect();
+    let centerlines = tube_paths.iter().any(|&(_, kind)| kind == "tube-axis");
+    let mut line_layers = std::collections::BTreeMap::new();
+    for (index, (start, kind)) in tube_paths.into_iter().enumerate().rev() {
+        let id = format!("bikecraft-{kind}-{index}");
+        svg.insert_str(start, &format!(r#" id="{id}""#));
+        line_layers.insert(
+            id,
+            if kind == "tube-axis" {
+                "CENTERLINES"
+            } else {
+                "CONTOURS"
+            },
+        );
+    }
     let tree = usvg::Tree::from_str(&svg, &super::svg_options()?)
         .map_err(|_| "Non è stato possibile leggere il disegno per il DXF.")?;
     if (f64::from(tree.size().width()) - width).abs() > 0.001
@@ -48,14 +82,30 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
     let mut writer = Writer {
         origin: [left, top],
         vertices: 0,
+        line_layers,
         output: format!("999\nBikeCraft {view} / mm / 1:1 / revision {revision}\n"),
     };
     writer.output.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
-    writer.output.push_str(
-        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n4\n",
-    );
+    writer.output.push_str("0\nSECTION\n2\nTABLES\n");
+    if centerlines {
+        writer.output.push_str(concat!(
+            "0\nTABLE\n2\nLTYPE\n5\n2\n330\n0\n100\nAcDbSymbolTable\n70\n1\n",
+            "0\nLTYPE\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n",
+            "2\nDASHDOT\n70\n0\n3\nTube centerline\n72\n65\n73\n4\n40\n21\n",
+            "49\n11\n74\n0\n49\n-4\n74\n0\n49\n2\n74\n0\n49\n-4\n74\n0\n0\nENDTAB\n",
+        ));
+    }
+    let layer_count = if centerlines { 5 } else { 4 };
+    writeln!(
+        writer.output,
+        "0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{layer_count}"
+    )
+    .unwrap();
     for (layer, color) in [("0", 7), ("CONTOURS", 7), ("STROKES", 8), ("LABELS", 5)] {
         writeln!(writer.output, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS").unwrap();
+    }
+    if centerlines {
+        writer.output.push_str("0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\nCENTERLINES\n70\n0\n62\n8\n6\nDASHDOT\n");
     }
     writer
         .output
@@ -68,6 +118,7 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
 struct Writer {
     origin: XY,
     vertices: usize,
+    line_layers: std::collections::BTreeMap<String, &'static str>,
     output: String,
 }
 
@@ -82,6 +133,10 @@ impl Writer {
                 Node::Group(group) => self.group(group, transform, text)?,
                 Node::Text(text) => self.group(text.flattened(), transform, true)?,
                 Node::Path(path) if path.is_visible() => {
+                    if let Some(&layer) = self.line_layers.get(path.id()) {
+                        self.path(path.data(), transform, layer)?;
+                        continue;
+                    }
                     let filled = path.fill().is_some_and(|fill| fill.opacity().get() > 0.);
                     if text || filled {
                         let layer = if text { "LABELS" } else { "CONTOURS" };
@@ -172,11 +227,11 @@ impl Writer {
             if self.vertices > MAX_VERTICES || !points.iter().flatten().all(|v| v.is_finite()) {
                 return Err(LIMIT.into());
             }
+            let flags = u8::from(closed) | if layer == "CENTERLINES" { 128 } else { 0 };
             writeln!(
                 self.output,
-                "0\nLWPOLYLINE\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbPolyline\n90\n{}\n70\n{}",
-                points.len(),
-                u8::from(closed)
+                "0\nLWPOLYLINE\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbPolyline\n90\n{}\n70\n{flags}",
+                points.len()
             )
             .unwrap();
             for [x, y] in points.iter() {

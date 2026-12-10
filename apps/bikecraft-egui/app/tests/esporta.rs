@@ -10,7 +10,7 @@ use bikecraft_egui::{
     sheet::{self, Options, View},
     sheet_pdf::{self, batch, dxf, raster},
 };
-use bikecraft_presentation::{component_export, construction, dxf_source};
+use bikecraft_presentation::{component_export, construction, technical_dxf_source};
 use bikecraft_ui_kit::{icons, panels};
 use egui::{vec2, Pos2, Rect};
 use egui_kittest::Harness;
@@ -65,7 +65,7 @@ fn revision(app: &BikeCraftApp) -> (String, String) {
 }
 
 #[test]
-fn studio_sheet_and_dxf_encoders_match_on_three_projects() {
+fn sheet_and_dxf_exports_match_the_shared_encoders() {
     let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
     let app = app(&mut h);
     for (name, paper, orientation, dims) in [
@@ -80,7 +80,7 @@ fn studio_sheet_and_dxf_encoders_match_on_three_projects() {
         sheet::apply_options(app, options).unwrap();
         // Studio bindDrawingSheet -> studio.sheet -> core-worker -> native encoders.
         let studio = bikecraft_presentation::sheet::from_payload(&json!({
-            "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":false,
+            "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":true,
             "settings":{"paper":paper,"orientation":orientation,"scale":20,"language":"en","units":"mm","font":"sans","grid":false,"title":"","subtitle":""},
         }), app.engine.resources()).unwrap();
         let svg = studio["svg"].as_str().unwrap();
@@ -108,14 +108,85 @@ fn studio_sheet_and_dxf_encoders_match_on_three_projects() {
 
         app.open_command("export_dxf");
         select(app, "standards", "false");
-        // Studio makeDxf sends the document (no paper scale) to dxf_source.
-        let src = dxf_source(&json!({"document":app.doc().document,"view":"side","language":"en"}), app.engine.resources()).unwrap();
+        let src = technical_dxf_source(&json!({"document":app.doc().document,"view":"side","language":"en"}), app.engine.resources(), true)
+            .unwrap();
         let dxf = esporta::encode(app, "download_dxf").unwrap();
         assert_eq!(dxf.name, "bikecraft-side.dxf");
         assert_eq!(dxf.bytes, dxf::encode(src["svg"].as_str().unwrap(), "side", src["revision"].as_str().unwrap()).unwrap().as_bytes());
         assert_eq!(revision(app), before);
         assert!(!app.doc().history.can_undo());
     }
+}
+
+#[test]
+fn painted_projects_export_only_technical_frame_linework() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    let mut doc: serde_json::Value = serde_json::from_slice(&example("gravel-drivetrain.json")).unwrap();
+    doc["frame"]["appearance"] = json!({
+        "base": "#d62ab5",
+        "colors": {"fork": "#f35b19", "chain_stays": "#32de71", "bb_shell": "#127cef"},
+        "marks": [{
+            "id": "test-decal", "tube": "down_tube", "station_pct": 50, "offset_mm": 0,
+            "size_mm": 24, "rotation_deg": 0, "color": "#e9c61d",
+            "art": {"kind": "text", "text": "Painted Gravel"}
+        }]
+    });
+    assert!(app.load(doc, None, "opened", true));
+    app.workspace = 1;
+    let before = revision(app);
+    let preview = bikecraft_presentation::preview_switchable(&app.doc().document, "side", app.engine.resources()).unwrap();
+    let preview = preview["svg"].as_str().unwrap();
+    assert!(preview.contains("#d62ab5") && preview.contains("Painted Gravel"));
+
+    let check_sheet = |svg: &str| {
+        let xml = usvg::roxmltree::Document::parse(svg).unwrap();
+        for group in [
+            ("data-tube", "top_tube"),
+            ("data-view-part", "head_tube"),
+            ("data-proxy-stay", "chainstay_left"),
+            ("data-proxy-stay", "seatstay_drive"),
+            ("data-front-end", "fork_blade_left"),
+        ] {
+            let member = xml.descendants().find(|node| node.attribute(group.0) == Some(group.1)).unwrap_or_else(|| panic!("{group:?}"));
+            let outline = member.descendants().find(|node| node.has_attribute("data-tube-outline")).expect("tube outline");
+            assert_eq!(outline.attribute("fill"), Some("none"));
+            assert_eq!(outline.attribute("stroke"), Some("#365149"));
+            let axis = member.descendants().find(|node| node.has_attribute("data-tube-centerline")).expect("tube centreline");
+            assert_eq!(axis.attribute("stroke-dasharray"), Some("11 4 2 4"));
+        }
+        assert!(svg.contains("data-wheel-part") && svg.contains("data-drivetrain"));
+        for paint in ["#d62ab5", "#f35b19", "#32de71", "#127cef", "#e9c61d", "Painted Gravel", "data-painted"] {
+            assert!(!svg.contains(paint), "{paint} leaked into the sheet");
+        }
+    };
+    check_sheet(&sheet::current_page(app).unwrap().svg);
+    app.open_command("export_svg");
+    for scope in ["sheet", "view"] {
+        select(app, "scope", scope);
+        let svg = esporta::encode(app, "download_svg").unwrap();
+        check_sheet(std::str::from_utf8(&svg.bytes).unwrap());
+    }
+
+    let page = sheet::plain_page(app).unwrap();
+    check_sheet(&page.svg);
+    app.open_command("export_pdf");
+    let pdf = esporta::encode(app, "download_pdf").unwrap();
+    assert_eq!(pdf.bytes, sheet_pdf::encode(&[page.pdf()]).unwrap());
+    app.open_command("export_png");
+    edit(app, "dpi", "72");
+    let png = esporta::encode(app, "download_image").unwrap();
+    let page_mm = page.page_mm.map(f64::from);
+    assert_eq!(png.bytes, raster::encode(&page.svg, raster::Format::Png, raster::Size::Paper { dpi: 72, page_mm }).unwrap().bytes);
+    app.reset_draft();
+
+    app.open_command("export_dxf");
+    let file = esporta::encode(app, "download_dxf").unwrap();
+    let dxf = std::str::from_utf8(&file.bytes).unwrap();
+    assert!(dxf.contains("2\nCENTERLINES\n70\n0\n62\n8\n6\nDASHDOT"));
+    assert!(dxf.contains("8\nCENTERLINES\n100\nAcDbPolyline\n"));
+    assert!(dxf.contains("8\nCONTOURS\n100\nAcDbPolyline\n"));
+    assert_eq!(revision(app), before);
 }
 
 #[test]
