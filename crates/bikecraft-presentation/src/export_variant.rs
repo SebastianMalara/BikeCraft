@@ -10,8 +10,7 @@
 //! so a host without a DOM writes the same file.
 
 use crate::drawing_parts::{self, Profile};
-use crate::standard_dimensions::{self as standards, Choice, Placed, Placement, Screen};
-pub use crate::svg_tree::Rect;
+use crate::standard_dimensions::{self as standards, Choice, Placed, Placement, Rect, Screen};
 use crate::svg_tree::{self, js_number, Element, Node, Selector};
 use bikecraft_core::CoreResult;
 use serde_json::Value;

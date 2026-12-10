@@ -17,13 +17,13 @@ use crate::{
     CoreError, CoreResult, Resources,
 };
 pub use bikecraft_cad::mesh::{write_obj, BodyMesh, PreviewMesh};
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub use bikecraft_cad::step::{BodyValidation, Measurement, StepExport, ValidationReport};
 use bikecraft_cad::{
     section_envelope, section_loft, Curve, Datum, MajorAxis, PathSegment, SectionKind, Station,
     SweepSegment, Vector,
 };
 pub use bikecraft_cad::{Body, Plan, Shape};
-#[cfg(all(feature = "step", not(target_family = "wasm")))]
-pub use bikecraft_cad::step::{BodyValidation, Measurement, StepExport, ValidationReport};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
