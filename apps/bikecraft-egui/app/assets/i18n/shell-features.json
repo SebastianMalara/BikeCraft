@@ -1,0 +1,586 @@
+{
+  "cmd.features": {
+    "it": "Elementi del telaio",
+    "en": "Frame features",
+    "de": "Rahmenelemente",
+    "es": "Elementos del cuadro",
+    "fr": "Éléments du cadre",
+    "pt": "Elementos do quadro"
+  },
+  "features.tube": {
+    "it": "Tubo ospite",
+    "en": "Host tube",
+    "de": "Trägerrohr",
+    "es": "Tubo de soporte",
+    "fr": "Tube porteur",
+    "pt": "Tubo de suporte"
+  },
+  "features.item": {
+    "it": "Elemento",
+    "en": "Feature",
+    "de": "Element",
+    "es": "Elemento",
+    "fr": "Élément",
+    "pt": "Elemento"
+  },
+  "features.type": {
+    "it": "Tipo",
+    "en": "Type",
+    "de": "Typ",
+    "es": "Tipo",
+    "fr": "Type",
+    "pt": "Tipo"
+  },
+  "features.station": {
+    "it": "Stazione dall’inizio",
+    "en": "Station from the start",
+    "de": "Station ab Rohranfang",
+    "es": "Estación desde el inicio",
+    "fr": "Station depuis le début",
+    "pt": "Estação desde o início"
+  },
+  "features.angle": {
+    "it": "Angolo",
+    "en": "Angle",
+    "de": "Winkel",
+    "es": "Ángulo",
+    "fr": "Angle",
+    "pt": "Ângulo"
+  },
+  "features.preset": {
+    "it": "Preimpostazione",
+    "en": "Preset",
+    "de": "Vorlage",
+    "es": "Ajuste predefinido",
+    "fr": "Préréglage",
+    "pt": "Predefinição"
+  },
+  "features.add": {
+    "it": "Aggiungi la preimpostazione",
+    "en": "Add the preset",
+    "de": "Vorlage hinzufügen",
+    "es": "Añadir el ajuste",
+    "fr": "Ajouter le préréglage",
+    "pt": "Adicionar a predefinição"
+  },
+  "features.duplicate": {
+    "it": "Duplica",
+    "en": "Duplicate",
+    "de": "Duplizieren",
+    "es": "Duplicar",
+    "fr": "Dupliquer",
+    "pt": "Duplicar"
+  },
+  "features.delete": {
+    "it": "Elimina",
+    "en": "Delete",
+    "de": "Löschen",
+    "es": "Eliminar",
+    "fr": "Supprimer",
+    "pt": "Eliminar"
+  },
+  "features.empty": {
+    "it": "Nessun elemento: scegli una preimpostazione e aggiungila.",
+    "en": "No features yet: choose a preset and add it.",
+    "de": "Noch keine Elemente: Vorlage wählen und hinzufügen.",
+    "es": "Aún no hay elementos: elige un ajuste y añádelo.",
+    "fr": "Aucun élément : choisissez un préréglage et ajoutez-le.",
+    "pt": "Ainda sem elementos: escolha uma predefinição e adicione-a."
+  },
+  "features.help": {
+    "it": "0° è la sommità del tubo; il verso positivo segue la regola della mano destra attorno al tubo, dall’inizio alla fine. Un clic su un marcatore nel disegno o nel 3D apre il suo elemento.",
+    "en": "0° is the top of the tube; positive turns follow the right-hand rule around the tube from its start to its end. Click a marker on the drawing or in 3D to open its feature.",
+    "de": "0° ist die Oberseite des Rohrs; positiv dreht nach der Rechte-Hand-Regel um das Rohr vom Anfang zum Ende. Ein Klick auf eine Markierung in der Zeichnung oder in 3D öffnet ihr Element.",
+    "es": "0° es la parte superior del tubo; el sentido positivo sigue la regla de la mano derecha alrededor del tubo, del inicio al final. Un clic en un marcador del dibujo o del 3D abre su elemento.",
+    "fr": "0° est le dessus du tube ; le sens positif suit la règle de la main droite autour du tube, du début à la fin. Un clic sur un repère du dessin ou de la 3D ouvre son élément.",
+    "pt": "0° é o topo do tubo; o sentido positivo segue a regra da mão direita em volta do tubo, do início ao fim. Um clique num marcador do desenho ou do 3D abre o seu elemento."
+  },
+  "features.legacy": {
+    "it": "Questo elemento usa ancora distanza e orologio: salvando, lo stesso punto viene scritto come posizionamento.",
+    "en": "This feature still uses the old distance and clock: saving writes the same point as a placement.",
+    "de": "Dieses Element nutzt noch Abstand und Uhrzeit: Beim Speichern wird derselbe Punkt als Platzierung geschrieben.",
+    "es": "Este elemento aún usa distancia y reloj: al guardar, el mismo punto se escribe como colocación.",
+    "fr": "Cet élément utilise encore distance et horloge : l’enregistrement écrit le même point comme positionnement.",
+    "pt": "Este elemento ainda usa distância e relógio: ao guardar, o mesmo ponto é escrito como posicionamento."
+  },
+  "features.placement": {
+    "it": "Posizionamento",
+    "en": "Placement",
+    "de": "Platzierung",
+    "es": "Colocación",
+    "fr": "Positionnement",
+    "pt": "Posicionamento"
+  },
+  "features.reference": {
+    "it": "Riferimento",
+    "en": "Reference",
+    "de": "Bezug",
+    "es": "Referencia",
+    "fr": "Référence",
+    "pt": "Referência"
+  },
+  "features.ref.start": {
+    "it": "Inizio del tubo",
+    "en": "Tube start",
+    "de": "Rohranfang",
+    "es": "Inicio del tubo",
+    "fr": "Début du tube",
+    "pt": "Início do tubo"
+  },
+  "features.ref.end": {
+    "it": "Fine del tubo",
+    "en": "Tube end",
+    "de": "Rohrende",
+    "es": "Final del tubo",
+    "fr": "Fin du tube",
+    "pt": "Fim do tubo"
+  },
+  "features.ref.joint": {
+    "it": "Centro del nodo",
+    "en": "Joint centre",
+    "de": "Knotenmitte",
+    "es": "Centro de la unión",
+    "fr": "Centre du nœud",
+    "pt": "Centro da junta"
+  },
+  "features.ref.percent": {
+    "it": "Percentuale della lunghezza",
+    "en": "Share of the length",
+    "de": "Anteil der Länge",
+    "es": "Porcentaje de la longitud",
+    "fr": "Part de la longueur",
+    "pt": "Percentagem do comprimento"
+  },
+  "features.ref.miter_start": {
+    "it": "Bordo della giunzione all’inizio",
+    "en": "Miter edge at the start",
+    "de": "Gehrungskante am Anfang",
+    "es": "Borde del inglete al inicio",
+    "fr": "Bord de l’onglet au début",
+    "pt": "Borda do chanfro no início"
+  },
+  "features.ref.miter_end": {
+    "it": "Bordo della giunzione alla fine",
+    "en": "Miter edge at the end",
+    "de": "Gehrungskante am Ende",
+    "es": "Borde del inglete al final",
+    "fr": "Bord de l’onglet à la fin",
+    "pt": "Borda do chanfro no fim"
+  },
+  "features.joint": {
+    "it": "Nodo",
+    "en": "Joint",
+    "de": "Knoten",
+    "es": "Unión",
+    "fr": "Nœud",
+    "pt": "Junta"
+  },
+  "features.percent": {
+    "it": "Posizione lungo il tubo, %",
+    "en": "Position along the tube, %",
+    "de": "Position entlang des Rohrs, %",
+    "es": "Posición a lo largo del tubo, %",
+    "fr": "Position le long du tube, %",
+    "pt": "Posição ao longo do tubo, %"
+  },
+  "features.offset": {
+    "it": "Scostamento lungo il tubo",
+    "en": "Offset along the tube",
+    "de": "Versatz entlang des Rohrs",
+    "es": "Desplazamiento a lo largo del tubo",
+    "fr": "Décalage le long du tube",
+    "pt": "Deslocamento ao longo do tubo"
+  },
+  "features.around": {
+    "it": "Attorno al tubo",
+    "en": "Around the tube",
+    "de": "Um das Rohr",
+    "es": "Alrededor del tubo",
+    "fr": "Autour du tube",
+    "pt": "Em volta do tubo"
+  },
+  "features.around.angle": {
+    "it": "Angolo",
+    "en": "Angle",
+    "de": "Winkel",
+    "es": "Ángulo",
+    "fr": "Angle",
+    "pt": "Ângulo"
+  },
+  "features.around.perimeter": {
+    "it": "Perimetro sviluppato",
+    "en": "Developed perimeter",
+    "de": "Abgewickelter Umfang",
+    "es": "Perímetro desarrollado",
+    "fr": "Périmètre développé",
+    "pt": "Perímetro desenvolvido"
+  },
+  "features.around.face": {
+    "it": "Faccia piana",
+    "en": "Flat face",
+    "de": "Flache Seite",
+    "es": "Cara plana",
+    "fr": "Face plane",
+    "pt": "Face plana"
+  },
+  "features.perimeter": {
+    "it": "Arco dalla sommità",
+    "en": "Arc from the top",
+    "de": "Bogen von oben",
+    "es": "Arco desde arriba",
+    "fr": "Arc depuis le dessus",
+    "pt": "Arco desde o topo"
+  },
+  "features.face": {
+    "it": "Faccia",
+    "en": "Face",
+    "de": "Seite",
+    "es": "Cara",
+    "fr": "Face",
+    "pt": "Face"
+  },
+  "features.face.top": {
+    "it": "Sopra",
+    "en": "Top",
+    "de": "Oben",
+    "es": "Arriba",
+    "fr": "Dessus",
+    "pt": "Topo"
+  },
+  "features.face.bottom": {
+    "it": "Sotto",
+    "en": "Bottom",
+    "de": "Unten",
+    "es": "Abajo",
+    "fr": "Dessous",
+    "pt": "Fundo"
+  },
+  "features.face.left": {
+    "it": "Sinistra",
+    "en": "Left",
+    "de": "Links",
+    "es": "Izquierda",
+    "fr": "Gauche",
+    "pt": "Esquerda"
+  },
+  "features.face.right": {
+    "it": "Destra",
+    "en": "Right",
+    "de": "Rechts",
+    "es": "Derecha",
+    "fr": "Droite",
+    "pt": "Direita"
+  },
+  "features.faceOffset": {
+    "it": "Scostamento sulla faccia",
+    "en": "Offset on the face",
+    "de": "Versatz auf der Seite",
+    "es": "Desplazamiento en la cara",
+    "fr": "Décalage sur la face",
+    "pt": "Deslocamento na face"
+  },
+  "features.type.boss": {
+    "it": "Boccola filettata",
+    "en": "Boss",
+    "de": "Gewindebuchse",
+    "es": "Casquillo roscado",
+    "fr": "Douille filetée",
+    "pt": "Bucha roscada"
+  },
+  "features.type.rivnut": {
+    "it": "Inserto a rivetto",
+    "en": "Rivnut",
+    "de": "Nietmutter",
+    "es": "Tuerca remachable",
+    "fr": "Écrou à sertir",
+    "pt": "Porca rebite"
+  },
+  "features.type.mount": {
+    "it": "Attacco borraccia o accessorio",
+    "en": "Bottle or accessory mount",
+    "de": "Flaschen- oder Zubehörhalter",
+    "es": "Soporte de bidón o accesorio",
+    "fr": "Fixation bidon ou accessoire",
+    "pt": "Suporte de bidão ou acessório"
+  },
+  "features.type.eyelet": {
+    "it": "Occhiello",
+    "en": "Eyelet",
+    "de": "Öse",
+    "es": "Ojal",
+    "fr": "Œillet",
+    "pt": "Olhal"
+  },
+  "features.type.guide": {
+    "it": "Guida cavo",
+    "en": "Cable guide",
+    "de": "Kabelführung",
+    "es": "Guía de cable",
+    "fr": "Guide de câble",
+    "pt": "Guia de cabo"
+  },
+  "features.type.stop": {
+    "it": "Fermaguaina",
+    "en": "Cable stop",
+    "de": "Zuganschlag",
+    "es": "Tope de funda",
+    "fr": "Arrêt de gaine",
+    "pt": "Batente de bainha"
+  },
+  "features.type.clip": {
+    "it": "Clip",
+    "en": "Clip",
+    "de": "Clip",
+    "es": "Clip",
+    "fr": "Clip",
+    "pt": "Clip"
+  },
+  "features.type.port": {
+    "it": "Passaggio cavo",
+    "en": "Cable port",
+    "de": "Kabeldurchlass",
+    "es": "Paso de cable",
+    "fr": "Passage de câble",
+    "pt": "Passagem de cabo"
+  },
+  "features.type.cable": {
+    "it": "Foro passacavo",
+    "en": "Cable hole",
+    "de": "Kabelloch",
+    "es": "Agujero de cable",
+    "fr": "Trou de câble",
+    "pt": "Furo de cabo"
+  },
+  "features.type.grommet": {
+    "it": "Passacavo con gommino",
+    "en": "Grommet port",
+    "de": "Durchlass mit Tülle",
+    "es": "Paso con pasacables",
+    "fr": "Passage à œillet",
+    "pt": "Passagem com ilhó"
+  },
+  "features.type.electronic": {
+    "it": "Passaggio cavo elettronico",
+    "en": "Electronic port",
+    "de": "Elektronikdurchlass",
+    "es": "Paso de cable electrónico",
+    "fr": "Passage électronique",
+    "pt": "Passagem eletrónica"
+  },
+  "features.type.vent": {
+    "it": "Foro di sfiato",
+    "en": "Vent hole",
+    "de": "Entlüftungsbohrung",
+    "es": "Orificio de ventilación",
+    "fr": "Trou d’évent",
+    "pt": "Furo de ventilação"
+  },
+  "features.type.drain": {
+    "it": "Foro di scarico",
+    "en": "Drain hole",
+    "de": "Ablaufbohrung",
+    "es": "Orificio de drenaje",
+    "fr": "Trou de drainage",
+    "pt": "Furo de drenagem"
+  },
+  "features.thread": {
+    "it": "Filettatura",
+    "en": "Thread",
+    "de": "Gewinde",
+    "es": "Rosca",
+    "fr": "Filetage",
+    "pt": "Rosca"
+  },
+  "features.thread.M5": {
+    "it": "M5",
+    "en": "M5",
+    "de": "M5",
+    "es": "M5",
+    "fr": "M5",
+    "pt": "M5"
+  },
+  "features.thread.M4": {
+    "it": "M4",
+    "en": "M4",
+    "de": "M4",
+    "es": "M4",
+    "fr": "M4",
+    "pt": "M4"
+  },
+  "features.thread.M5_rivnut": {
+    "it": "M5 a rivetto",
+    "en": "M5 rivnut",
+    "de": "M5 Nietmutter",
+    "es": "M5 remachable",
+    "fr": "M5 à sertir",
+    "pt": "M5 rebite"
+  },
+  "features.thread.plain": {
+    "it": "Foro liscio",
+    "en": "Plain hole",
+    "de": "Glattes Loch",
+    "es": "Agujero liso",
+    "fr": "Trou lisse",
+    "pt": "Furo liso"
+  },
+  "features.bore": {
+    "it": "Diametro del foro",
+    "en": "Hole diameter",
+    "de": "Lochdurchmesser",
+    "es": "Diámetro del agujero",
+    "fr": "Diamètre du trou",
+    "pt": "Diâmetro do furo"
+  },
+  "features.fitting": {
+    "it": "Tipo di passaggio",
+    "en": "Port type",
+    "de": "Durchlasstyp",
+    "es": "Tipo de paso",
+    "fr": "Type de passage",
+    "pt": "Tipo de passagem"
+  },
+  "features.resolved": {
+    "it": "Punto risolto",
+    "en": "Resolved point",
+    "de": "Berechneter Punkt",
+    "es": "Punto resuelto",
+    "fr": "Point résolu",
+    "pt": "Ponto resolvido"
+  },
+  "features.surface": {
+    "it": "Punto sulla superficie",
+    "en": "Surface point",
+    "de": "Oberflächenpunkt",
+    "es": "Punto en la superficie",
+    "fr": "Point en surface",
+    "pt": "Ponto na superfície"
+  },
+  "features.miter": {
+    "it": "Bordo della giunzione",
+    "en": "Miter edge",
+    "de": "Gehrungskante",
+    "es": "Borde del inglete",
+    "fr": "Bord de l’onglet",
+    "pt": "Borda do chanfro"
+  },
+  "features.preset.bottle-bosses-m5-64": {
+    "it": "Boss borraccia M5 · obliquo · 64 mm",
+    "en": "Bottle bosses M5 · down tube · 64 mm",
+    "de": "Flaschenhalter-Gewinde M5 · Unterrohr · 64 mm",
+    "es": "Roscas de portabidón M5 · tubo diagonal · 64 mm",
+    "fr": "Inserts porte-bidon M5 · tube diagonal · 64 mm",
+    "pt": "Roscas de porta-caramanhola M5 · tubo inferior · 64 mm"
+  },
+  "features.preset.bottle-bosses-m5-64-seat": {
+    "it": "Boss borraccia M5 · piantone · 64 mm",
+    "en": "Bottle bosses M5 · seat tube · 64 mm",
+    "de": "Flaschenhalter-Gewinde M5 · Sitzrohr · 64 mm",
+    "es": "Roscas de portabidón M5 · tubo de sillín · 64 mm",
+    "fr": "Inserts porte-bidon M5 · tube de selle · 64 mm",
+    "pt": "Roscas de porta-caramanhola M5 · tubo do selim · 64 mm"
+  },
+  "features.preset.boss-m4-down-tube": {
+    "it": "Boss M4 · sotto l’obliquo",
+    "en": "M4 boss · under the down tube",
+    "de": "M4-Gewinde · unter dem Unterrohr",
+    "es": "Rosca M4 · bajo el tubo diagonal",
+    "fr": "Insert M4 · sous le tube diagonal",
+    "pt": "Rosca M4 · sob o tubo inferior"
+  },
+  "features.preset.rivnut-m5-64": {
+    "it": "Inserti filettati M5 · obliquo · 64 mm",
+    "en": "M5 rivnuts · down tube · 64 mm",
+    "de": "M5-Nietmuttern · Unterrohr · 64 mm",
+    "es": "Remaches roscados M5 · tubo diagonal · 64 mm",
+    "fr": "Écrous à sertir M5 · tube diagonal · 64 mm",
+    "pt": "Rebites roscados M5 · tubo inferior · 64 mm"
+  },
+  "features.preset.rack-eyelet-left": {
+    "it": "Occhiello portapacchi · fodero alto sinistro",
+    "en": "Rack eyelet · left seat stay",
+    "de": "Gepäckträgeröse · linke Sitzstrebe",
+    "es": "Ojal de portaequipajes · tirante izquierdo",
+    "fr": "Œillet de porte-bagages · hauban gauche",
+    "pt": "Olhal de bagageiro · escora superior esquerda"
+  },
+  "features.preset.rack-eyelet-drive": {
+    "it": "Occhiello portapacchi · fodero alto destro",
+    "en": "Rack eyelet · drive-side seat stay",
+    "de": "Gepäckträgeröse · rechte Sitzstrebe",
+    "es": "Ojal de portaequipajes · tirante derecho",
+    "fr": "Œillet de porte-bagages · hauban droit",
+    "pt": "Olhal de bagageiro · escora superior direita"
+  },
+  "features.preset.bb-cable-guide-m5": {
+    "it": "Boss guida cavi sotto il movimento",
+    "en": "Cable guide boss under the bottom bracket",
+    "de": "Kabelführungs-Gewinde unter dem Tretlager",
+    "es": "Rosca de guía de cables bajo el pedalier",
+    "fr": "Insert de guide-câble sous le boîtier",
+    "pt": "Rosca de guia de cabos sob o movimento central"
+  },
+  "features.preset.port-entry-down-tube": {
+    "it": "Ingresso cavo · obliquo sinistro",
+    "en": "Cable entry · down tube left",
+    "de": "Kabeleingang · Unterrohr links",
+    "es": "Entrada de cable · tubo diagonal izquierda",
+    "fr": "Entrée de câble · tube diagonal gauche",
+    "pt": "Entrada de cabo · tubo inferior esquerda"
+  },
+  "features.preset.port-exit-down-tube": {
+    "it": "Uscita cavo · obliquo sotto",
+    "en": "Cable exit · under the down tube",
+    "de": "Kabelausgang · unter dem Unterrohr",
+    "es": "Salida de cable · bajo el tubo diagonal",
+    "fr": "Sortie de câble · sous le tube diagonal",
+    "pt": "Saída de cabo · sob o tubo inferior"
+  },
+  "features.preset.port-electronic-7": {
+    "it": "Passaggio cavo elettronico Ø 7",
+    "en": "Electronic cable port Ø 7",
+    "de": "Durchführung für Elektronikkabel Ø 7",
+    "es": "Paso de cable electrónico Ø 7",
+    "fr": "Passage de câble électronique Ø 7",
+    "pt": "Passagem de cabo eletrónico Ø 7"
+  },
+  "features.preset.port-battery-seat-tube": {
+    "it": "Passaggio batteria · piantone",
+    "en": "Battery port · seat tube",
+    "de": "Akkudurchführung · Sitzrohr",
+    "es": "Paso de batería · tubo de sillín",
+    "fr": "Passage de batterie · tube de selle",
+    "pt": "Passagem de bateria · tubo do selim"
+  },
+  "features.preset.stop-down-tube": {
+    "it": "Fermaguaina · obliquo",
+    "en": "Cable stop · down tube",
+    "de": "Zuganschlag · Unterrohr",
+    "es": "Tope de funda · tubo diagonal",
+    "fr": "Butée de gaine · tube diagonal",
+    "pt": "Batente de bainha · tubo inferior"
+  },
+  "features.preset.guide-top-tube": {
+    "it": "Guida cavo · orizzontale",
+    "en": "Cable guide · top tube",
+    "de": "Kabelführung · Oberrohr",
+    "es": "Guía de cable · tubo superior",
+    "fr": "Guide-câble · tube horizontal",
+    "pt": "Guia de cabo · tubo superior"
+  },
+  "features.preset.vent-2": {
+    "it": "Foro di sfiato Ø 2",
+    "en": "Vent hole Ø 2",
+    "de": "Entlüftungsbohrung Ø 2",
+    "es": "Orificio de ventilación Ø 2",
+    "fr": "Trou d’évent Ø 2",
+    "pt": "Furo de ventilação Ø 2"
+  },
+  "features.preset.drain-4": {
+    "it": "Foro di scarico Ø 4",
+    "en": "Drain hole Ø 4",
+    "de": "Ablaufbohrung Ø 4",
+    "es": "Orificio de drenaje Ø 4",
+    "fr": "Trou de drainage Ø 4",
+    "pt": "Furo de drenagem Ø 4"
+  }
+}

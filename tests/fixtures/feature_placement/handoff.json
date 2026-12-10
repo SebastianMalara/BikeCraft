@@ -306,6 +306,8 @@
       "port_status": "straight_round_host",
       "clock_deg": null,
       "angle_deg": 90.0,
+      "fitting": "cable",
+      "preset": null,
       "routes": []
     }
   },

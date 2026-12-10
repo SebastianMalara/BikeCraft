@@ -25,6 +25,7 @@ use crate::settings::Units;
 
 pub mod ciclista;
 pub mod componenti;
+pub mod features;
 pub mod studi;
 pub mod telaio;
 pub mod trasmissione;
@@ -357,8 +358,16 @@ pub fn no_action(_: &mut BikeCraftApp, _: &str) -> Outcome {
 }
 
 /// Every group's panels. Package owners edit only their own module's table.
-pub const REGISTRY: &[&[Panel]] =
-    &[telaio::PANELS, tubi::PANELS, componenti::PANELS, trasmissione::PANELS, ciclista::PANELS, verifiche::PANELS, studi::PANELS];
+pub const REGISTRY: &[&[Panel]] = &[
+    telaio::PANELS,
+    features::PANELS,
+    tubi::PANELS,
+    componenti::PANELS,
+    trasmissione::PANELS,
+    ciclista::PANELS,
+    verifiche::PANELS,
+    studi::PANELS,
+];
 
 /// The Disegno and 3D panels (U4), one table per package. A panel's command may
 /// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
@@ -412,7 +421,7 @@ pub struct Eye {
 
 /// The tree groups every module adds, in ribbon order.
 pub fn tree_groups(app: &BikeCraftApp) -> Vec<TreeGroup> {
-    [telaio::tree, tubi::tree, componenti::tree, trasmissione::tree, ciclista::tree, verifiche::tree, studi::tree]
+    [telaio::tree, features::tree, tubi::tree, componenti::tree, trasmissione::tree, ciclista::tree, verifiche::tree, studi::tree]
         .iter()
         .flat_map(|f| f(app))
         .collect()

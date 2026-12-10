@@ -622,6 +622,15 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             }
             if let Some(drawing) = drawing.filter(|_| app.pick_request().is_some()) {
                 answer_pick(app, ui, &canvas, transform, drawing);
+            } else if let Some(drawing) = drawing.filter(|_| app.doc().sheet.view == View::Side) {
+                // Frame feature markers (#226) on the side view: a click opens the feature.
+                let markers = crate::forms::features::markers(app);
+                let project = |p: [f32; 3]| transform.to_screen(drawing.to_paper([p[0], -p[2]]));
+                crate::forms::features::paint(app, &painter.with_clip_rect(paper), &markers, project);
+                let at = canvas.clicked().then(|| canvas.interact_pointer_pos()).flatten();
+                if let Some(key) = at.and_then(|at| crate::forms::features::hit(&markers, at, project)) {
+                    crate::forms::features::open(app, &key);
+                }
             }
         }
         Err(error) => {

@@ -444,6 +444,19 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
         }
+        // Frame feature presets (#226): one mount or fitting with its placement.
+        "feature_boss" => {
+            let mut mount = value["parameters"].clone();
+            mount["id"] = json!("preset");
+            let item: crate::accessories::Mount = parse(mount)?;
+            crate::accessories::validate(&[item])?;
+        }
+        "feature_port" => {
+            let mut guide = value["parameters"].clone();
+            guide["id"] = json!("preset");
+            let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
+            item.validate()?;
+        }
         "bottle" | "bottle_cage" | "accessory_boss" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");

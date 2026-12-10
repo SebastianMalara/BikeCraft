@@ -28,6 +28,15 @@ pub(crate) struct Mount {
     spacing_mm: f64,
     boss_diameter_mm: f64,
     boss_height_mm: f64,
+    /// M4, M5, M5_rivnut or plain (#226); absent means the legacy M5 boss.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    thread: Option<String>,
+    /// The bore of a plain (unthreaded) boss.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bore_diameter_mm: Option<f64>,
+    /// The catalogue feature preset this mount started from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preset: Option<String>,
     equipment: String,
     bottle_diameter_mm: f64,
     bottle_height_mm: f64,
@@ -47,6 +56,9 @@ impl Default for Mount {
             spacing_mm: 64.,
             boss_diameter_mm: 10.,
             boss_height_mm: 6.,
+            thread: None,
+            bore_diameter_mm: None,
+            preset: None,
             equipment: "bottle".into(),
             bottle_diameter_mm: 74.,
             bottle_height_mm: 190.,
@@ -104,8 +116,22 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
             || bytes.any(|b| !(b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
             || !matches!(
                 m.tube.as_str(),
-                "down_tube" | "top_tube" | "seat_tube" | "head_tube" | "fork_left" | "fork_right"
+                "down_tube"
+                    | "top_tube"
+                    | "seat_tube"
+                    | "head_tube"
+                    | "fork_left"
+                    | "fork_right"
+                    | "chain_left"
+                    | "chain_drive"
+                    | "seat_left"
+                    | "seat_drive"
             )
+            || !matches!(
+                (m.thread.as_deref(), m.bore_diameter_mm),
+                (None | Some("M4" | "M5" | "M5_rivnut"), None) | (Some("plain"), Some(3.0..=12.))
+            )
+            || m.preset.as_ref().is_some_and(|p| !valid_preset(p))
             || !matches!(m.reference.as_deref(), None | Some("start" | "end"))
             || !matches!(m.equipment.as_str(), "bosses" | "cage" | "bottle")
             || !(1..=3).contains(&m.count)
@@ -129,6 +155,29 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
         }
     }
     Ok(())
+}
+
+/// A catalogue preset ID: lowercase letters, digits and hyphens.
+pub(crate) fn valid_preset(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Thread label, bore and the nominal hole in the tube (#226): a rivet nut
+/// needs a larger hole than its thread, a boss only its bore.
+fn thread(m: &Mount) -> (&str, f64, f64) {
+    match m.thread.as_deref() {
+        Some("M4") => ("M4", 4., 4.),
+        // A flat-head M5 blind rivet nut seats in a 7 mm hole.
+        Some("M5_rivnut") => ("M5_rivnut", 5., 7.),
+        Some("plain") => {
+            let bore = m.bore_diameter_mm.unwrap_or(5.);
+            ("plain", bore, bore)
+        }
+        _ => ("M5", 5., 5.),
+    }
 }
 
 const LEFT: Vector = [0., 1., 0.];
@@ -300,6 +349,43 @@ impl<'a> Host<'a> {
         ))
     }
 
+    /// A frame tube, fork blade or rear stay.
+    pub(crate) fn for_member(
+        tube: &str,
+        geometry: &Value,
+        spec: &'a FrameSpec,
+        frontend: &Value,
+    ) -> CoreResult<Self> {
+        if !matches!(
+            tube,
+            "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
+        ) {
+            return Self::for_tube(tube, geometry, spec, frontend);
+        }
+        let stay = &geometry["rear_triangle"]["stays"][tube];
+        let segments = stay["segments"].as_array().ok_or_else(|| {
+            CoreError::geometry(format!("The {tube} needs a modeled rear triangle."))
+        })?;
+        let pieces = segments
+            .iter()
+            .map(|segment| {
+                let start = vector(&segment["start_mm"])?;
+                if segment["kind"] == "arc" {
+                    Ok(Piece::Arc {
+                        entry: start,
+                        center: vector(&segment["center_mm"])?,
+                        normal: vector(&segment["normal"])?,
+                        radius: number(&segment["radius_mm"])?,
+                        angle: number(&segment["angle_rad"])?,
+                    })
+                } else {
+                    Ok(Piece::Line(start, vector(&segment["end_mm"])?))
+                }
+            })
+            .collect::<CoreResult<_>>()?;
+        Ok(Self::Standard(pieces, number(&stay["diameter_mm"])? / 2.))
+    }
+
     pub(crate) fn length(&self) -> f64 {
         match self {
             Self::Standard(pieces, _) => pieces.iter().map(Piece::length).sum(),
@@ -402,9 +488,10 @@ fn resolve_mount(
     spec: &FrameSpec,
     frontend: &Value,
 ) -> CoreResult<Value> {
-    let host = Host::for_tube(&m.tube, geometry, spec, frontend)?;
+    let host = Host::for_member(&m.tube, geometry, spec, frontend)?;
     let length = host.length();
     let (placement, basis) = m.placement();
+    let (thread_label, bore, tube_hole) = thread(m);
     let (first, direction, reference) = placement.station(&host, &m.tube, basis, geometry, spec)?;
     let margin = m.boss_diameter_mm / 2.;
     // Legacy bosses keep their radial facing; new placements face the
@@ -439,13 +526,13 @@ fn resolve_mount(
         center_error = center_error.max(distance(top, add(face, scale(rail, along))));
         axis_error = axis_error.max(angle(normal, outward).to_degrees());
         let id = format!("{}_boss_{}", m.id, i + 1);
-        bosses.push(json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward,
-            "placement":surface.report(&m.tube, &id, outward, &reference)}));
-        primitives.push(
-            json!({"id":id,"mount_id":m.id,"kind":"annulus",
-            "center_mm":add(base,scale(outward,m.boss_height_mm/2.)),"axis":outward,
-            "outer_radius_mm":margin,"inner_radius_mm":2.5,"thickness_mm":m.boss_height_mm}),
+        bosses.push(
+            json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward,
+            "placement":surface.report(&m.tube, &id, outward, &reference)}),
         );
+        primitives.push(json!({"id":id,"mount_id":m.id,"kind":"annulus",
+            "center_mm":add(base,scale(outward,m.boss_height_mm/2.)),"axis":outward,
+            "outer_radius_mm":margin,"inner_radius_mm":bore/2.,"thickness_mm":m.boss_height_mm}));
     }
     let status = if m.equipment == "bosses" {
         "bosses_only"
@@ -476,7 +563,8 @@ fn resolve_mount(
         }
         "aligned"
     };
-    let mut out = json!({"id":m.id,"tube_length_mm":length,"bosses":bosses,"thread":"M5",
+    let mut out = json!({"id":m.id,"tube_length_mm":length,"bosses":bosses,"thread":thread_label,
+        "bore_mm":bore,"tube_hole_mm":tube_hole,"preset":m.preset,
         "equipment_status":status,"max_center_error_mm":center_error,"max_axis_error_deg":axis_error,
         "primitives":primitives,"placement":start.report(&m.tube, &m.id, normal, &reference)});
     if basis != Basis::Top {

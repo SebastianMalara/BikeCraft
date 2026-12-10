@@ -1,0 +1,271 @@
+//! The Features section (#226): presets, the editor on the shared placement
+//! (#225), duplicates with fresh IDs, deletes that keep routes valid, the
+//! panels that show placed features without dropping them, and the markers.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::forms::{self, features};
+use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::settings::Settings;
+use egui::{pos2, Vec2};
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+type State = Option<BikeCraftApp>;
+
+fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().unwrap()
+}
+
+fn harness() -> Harness<'static, State> {
+    let settings = Settings { lang: Lang::En, ..Settings::default() };
+    let mut h = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let document = serde_json::from_str(include_str!("../../../../examples/gravel-mass.json")).unwrap();
+    assert!(app(&mut h).load(document, None, "opened", true));
+    h
+}
+
+fn set(a: &mut BikeCraftApp, key: &str, value: &str) {
+    let index = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("missing field {key}"));
+    a.panel_mut().unwrap().draft[index] = value.into();
+}
+
+fn error(a: &BikeCraftApp) -> Option<String> {
+    a.panel().and_then(|p| p.error.clone())
+}
+
+fn add(a: &mut BikeCraftApp, preset: &str) {
+    a.open_command("features");
+    a.form_select("preset", preset.into());
+    a.form_action("add");
+    assert!(error(a).is_none(), "{preset}: {:?}", error(a));
+}
+
+fn mount<'a>(a: &'a BikeCraftApp, id: &str) -> &'a Value {
+    a.doc().document["accessories"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap_or(&Value::Null)
+}
+
+fn guide<'a>(a: &'a BikeCraftApp, id: &str) -> &'a Value {
+    a.doc().document["cables"]["guides"].as_array().into_iter().flatten().find(|g| g["id"] == id).unwrap_or(&Value::Null)
+}
+
+fn solved<'a>(a: &'a BikeCraftApp, list: &str, id: &str) -> &'a Value {
+    let scene = &a.doc().drawing.scene;
+    let rows = if list == "mounts" { &scene["accessories"]["mounts"] } else { &scene["cables"]["guides"] };
+    rows.as_array().into_iter().flatten().find(|r| r["id"] == id).unwrap_or(&Value::Null)
+}
+
+fn point(v: &Value) -> [f64; 3] {
+    [0, 1, 2].map(|i| v[i].as_f64().unwrap())
+}
+
+#[test]
+fn presets_add_edit_duplicate_and_delete_with_one_undo_step_each() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let steps = a.doc().history.steps().len();
+    add(a, "bottle-bosses-m5-64");
+    // Built-in preset names follow the interface language, not the library's Italian.
+    let form = a.form().unwrap();
+    let field = form.fields.iter().find(|f| f.key == "preset").unwrap();
+    let forms::Kind::Choice(options) = &field.kind else { panic!("preset is a choice") };
+    assert!(options.iter().any(|(id, name)| id == "bottle-bosses-m5-64" && name == "Bottle bosses M5 · down tube · 64 mm"), "{options:?}");
+    let m = mount(a, "attacco-1");
+    assert_eq!(m["preset"], "bottle-bosses-m5-64");
+    assert_eq!(m["thread"], "M5");
+    assert_eq!(m["spacing_mm"], 64.0);
+    assert_eq!(m["placement"]["reference"], "start");
+    assert!(m.get("distance_mm").is_none() && m.get("clock_deg").is_none());
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    assert_eq!(a.panel().unwrap().sel["item"], "m:attacco-1");
+
+    // The editor writes the placement, in model units, and drops nothing else.
+    set(a, "offset_mm", "150");
+    set(a, "angle_deg", "-20");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let m = mount(a, "attacco-1").clone();
+    assert_eq!(m["placement"], json!({"reference":"start","offset_mm":150.0,"around":"angle","angle_deg":-20.0}));
+    assert_eq!(m["preset"], "bottle-bosses-m5-64");
+    let r = &solved(a, "mounts", "attacco-1")["placement"];
+    assert!((r["station_mm"].as_f64().unwrap() - 150.0).abs() < 1e-6, "{r}");
+    assert!((r["angle_deg"].as_f64().unwrap() + 20.0).abs() < 1e-6, "{r}");
+
+    // Out of range: refused before solving, the document stays.
+    set(a, "angle_deg", "200");
+    assert!(!a.apply_panel());
+    assert!(error(a).is_some_and(|e| e.contains("180")), "{:?}", error(a));
+    assert_eq!(*mount(a, "attacco-1"), m);
+    a.reset_draft();
+
+    // Mode fields act at once with the defaults they need; a new axial
+    // reference keeps the bosses where they are.
+    let station = |a: &BikeCraftApp| solved(a, "mounts", "attacco-1")["placement"]["station_mm"].as_f64().unwrap();
+    a.form_instant("axial", "joint");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    let p = &mount(a, "attacco-1")["placement"];
+    assert_eq!(p["reference"], "joint");
+    assert_eq!(p["joint"], "down_head_joint", "{p}");
+    assert!((station(a) - 150.0).abs() < 0.02, "{}", station(a));
+    a.form_instant("axial", "end");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!((station(a) - (150.0 + 64.0)).abs() < 0.02, "{}", station(a));
+    a.form_instant("axial", "percent");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!((station(a) - 150.0).abs() < 0.5, "{}", station(a));
+    assert!(mount(a, "attacco-1")["placement"]["percent"].as_f64().is_some_and(|p| p > 0.0 && p < 100.0));
+    assert!(mount(a, "attacco-1")["placement"].get("joint").is_none());
+    a.form_instant("around", "perimeter");
+    let p = &mount(a, "attacco-1")["placement"];
+    assert!(p["perimeter_mm"].is_number() && p.get("angle_deg").is_none(), "{p}");
+    a.form_instant("thread", "plain");
+    assert_eq!(mount(a, "attacco-1")["bore_diameter_mm"].as_f64(), Some(5.0));
+    assert_eq!(solved(a, "mounts", "attacco-1")["thread"], "plain");
+    a.form_instant("thread", "M5_rivnut");
+    assert!(mount(a, "attacco-1").get("bore_diameter_mm").is_none());
+    assert_eq!(solved(a, "mounts", "attacco-1")["tube_hole_mm"], 7.0);
+
+    // Duplicate: a fresh ID, the same record otherwise, selected.
+    a.form_action("duplicate");
+    let copy = mount(a, "attacco-2").clone();
+    let mut expected = mount(a, "attacco-1").clone();
+    expected["id"] = json!("attacco-2");
+    assert_eq!(copy, expected);
+    assert_eq!(a.panel().unwrap().sel["item"], "m:attacco-2");
+    a.form_action("delete");
+    assert!(mount(a, "attacco-2").is_null());
+    assert!(mount(a, "attacco-1").is_object());
+
+    // Each step undoes alone.
+    let index = a.doc().history.current();
+    a.go_to(index - 1);
+    assert!(mount(a, "attacco-2").is_object());
+}
+
+#[test]
+fn ports_keep_routes_and_refuse_deletes_that_would_break_them() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "port-entry-down-tube");
+    add(a, "port-exit-down-tube");
+    add(a, "vent-2");
+    assert_eq!(guide(a, "guida-3")["fitting"], "vent");
+    let routes = json!([{"id":"percorso-1","purpose":"rear_brake","diameter_mm":5,"bend_radius_mm":30,"routing":"mixed",
+        "waypoints":[[300,0,600],{"guide":"guida-1","channel":1},{"guide":"guida-2","channel":1},[-100,0,250]],
+        "internal_spans":[{"entry":"guida-1","exit":"guida-2"}]}]);
+    let next = a
+        .engine
+        .operation("assembly.cables", json!({"document":a.doc().document,"changes":{"routes":routes}}))
+        .unwrap_or_else(|e| panic!("{e}"));
+    a.commit(next, "features", "route");
+    let route = a.doc().document["cables"]["routes"][0].clone();
+
+    // A route through a vent is refused by the core.
+    let bad =
+        json!([{"id":"x","purpose":"other","diameter_mm":2,"bend_radius_mm":30,"waypoints":[[300,0,600],{"guide":"guida-3","channel":1}]}]);
+    let refused = a.engine.operation("assembly.cables", json!({"document":a.doc().document,"changes":{"routes":bad}}));
+    assert!(refused.is_err_and(|e| e.contains("vent or drain")));
+
+    a.form_select("item", "g:guida-1".into());
+    let before = a.doc().document.clone();
+    a.form_action("delete");
+    assert!(error(a).is_some());
+    assert_eq!(a.doc().document, before);
+
+    // Editing and duplicating the port keeps the route's references.
+    set(a, "offset_mm", "95");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!(guide(a, "guida-1")["placement"]["offset_mm"], 95.0);
+    a.form_action("duplicate");
+    assert_eq!(guide(a, "guida-4")["preset"], "port-entry-down-tube");
+    assert_eq!(a.doc().document["cables"]["routes"][0], route);
+
+    // Changing the kind away from a port drops its fitting.
+    a.form_select("item", "g:guida-3".into());
+    a.form_instant("kind", "guide");
+    assert!(guide(a, "guida-3").get("fitting").is_none());
+
+    // The Cable routing panel edits a placed port without losing what it does not show.
+    a.open_command("routing");
+    a.form_select("item", "g:guida-1".into());
+    let form = a.form().unwrap();
+    assert!(form.field("g.distance_mm").is_none() && form.field("g.clock_deg").is_none());
+    set(a, "g.width_mm", "6");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let g = guide(a, "guida-1");
+    assert_eq!(g["width_mm"], 6.0);
+    assert_eq!(g["placement"]["offset_mm"], 95.0);
+    assert_eq!(g["preset"], "port-entry-down-tube");
+    assert!(g.get("distance_mm").is_none());
+}
+
+#[test]
+fn legacy_features_migrate_to_the_same_point() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("bottles");
+    a.form_action("add");
+    let legacy = mount(a, "attacco-1").clone();
+    assert!(legacy["distance_mm"].is_number() && legacy.get("placement").is_none());
+    let before = point(&solved(a, "mounts", "attacco-1")["bosses"][1]["placement"]["surface_mm"]);
+
+    a.open_command("features");
+    a.form_select("item", "m:attacco-1".into());
+    assert!(a.form().unwrap().notes.iter().any(|n| n.contains("distance and clock")));
+    set(a, "boss_height_mm", "7");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let m = mount(a, "attacco-1");
+    assert!(m["placement"].is_object() && m.get("distance_mm").is_none() && m.get("clock_deg").is_none(), "{m}");
+    assert_eq!(m["boss_height_mm"], 7.0);
+    let after = point(&solved(a, "mounts", "attacco-1")["bosses"][1]["placement"]["surface_mm"]);
+    for i in 0..3 {
+        assert!((before[i] - after[i]).abs() < 1e-6, "{before:?} {after:?}");
+    }
+
+    // The Bottles panel now shows the placement and keeps it on its own edits.
+    a.open_command("bottles");
+    a.form_select("mount", "attacco-1".into());
+    let form = a.form().unwrap();
+    assert!(form.field("distance_mm").is_none() && form.field("placement").is_some());
+    set(a, "spacing_mm", "70");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let m = mount(a, "attacco-1");
+    assert_eq!(m["spacing_mm"], 70.0);
+    assert!(m["placement"].is_object() && m.get("distance_mm").is_none());
+}
+
+#[test]
+fn markers_open_the_editor_and_the_tree_groups_features_by_tube() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "bottle-bosses-m5-64");
+    add(a, "port-exit-down-tube");
+    add(a, "guide-top-tube");
+    let markers = features::markers(a);
+    // Two bosses, one port, one guide.
+    assert_eq!(markers.len(), 4, "{markers:?}");
+    let surface = point(&solved(a, "guides", "guida-1")["placement"]["surface_mm"]);
+    let at = markers.iter().find(|(k, _)| k == "g:guida-1").unwrap().1;
+    assert_eq!(at.map(f64::from), surface.map(|v| f64::from(v as f32)));
+
+    // A side projection: the marker under the pointer wins; elsewhere, none.
+    let project = |p: [f32; 3]| pos2(p[0], -p[2]);
+    let screen = project(at);
+    assert_eq!(features::hit(&markers, screen + egui::vec2(3.0, 2.0), project).as_deref(), Some("g:guida-1"));
+    assert_eq!(features::hit(&markers, pos2(5000.0, 5000.0), project), None);
+    a.open_command("bottles");
+    features::open(a, "g:guida-1");
+    let p = a.panel().unwrap();
+    assert_eq!((p.cmd, p.sel["item"].as_str()), ("features", "g:guida-1"));
+
+    let group = features::tree(a).pop().unwrap();
+    let rows: Vec<_> = group.rows.iter().map(|r| (r.cmd, r.sel[0].1.as_str())).collect();
+    // Down tube first (the bosses and the port), then the top tube.
+    assert_eq!(rows, [("features", "m:attacco-1"), ("features", "g:guida-1"), ("features", "g:guida-2")]);
+    assert!(forms::has_form("features"));
+}

@@ -468,7 +468,9 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     reference (start/end), distance_mm, clock_deg, kind (guide/stop/port/clip),
     length_mm, width_mm, channels and stand_off_mm. Clock 0 is drive side
     and 90 is upper side. Instead of reference/distance_mm/clock_deg a guide
-    may carry the shared placement object (see assembly_accessories). A route has an id, ordered waypoints, optional
+    may carry the shared placement object (see assembly_accessories). A port
+    may set fitting (cable/grommet/electronic/vent/drain); routes cannot pass
+    through vent or drain ports. preset records a library preset id. A route has an id, ordered waypoints, optional
     purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
     opening_mm smaller than its usable diameter width_mm. Route routing is
     unspecified (default), external, internal or mixed. Mixed routes require
@@ -491,6 +493,9 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     boss_height_mm, and equipment (bosses/cage/bottle). Bottle dimensions
     use bottle_diameter_mm, bottle_height_mm and bottle_offset_mm. Pass an
     empty list to remove all mounts. A fork mount requires a mounted fork.
+    thread is M5 (default), M4, M5_rivnut or plain; a plain hole needs
+    bore_diameter_mm (3-12). Mounts may also sit on chain_left, chain_drive,
+    seat_left and seat_drive (eyelets). preset records a library preset id.
     Instead of reference/distance_mm/clock_deg a mount may carry placement:
     {reference: start|end|percent|joint|miter_start|miter_end, offset_mm,
     joint (a frame point such as bb or down_head_joint), percent,

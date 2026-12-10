@@ -30,6 +30,9 @@ class CableGuide(StrictModel):
     opening_mm: float | None = Field(default=None, gt=0, strict=True, exclude_if=lambda v: v is None)
     channels: StrictInt = Field(default=1, ge=1, le=4)
     stand_off_mm: float = Field(default=1, ge=0, le=20, strict=True)
+    fitting: Literal['cable', 'grommet', 'electronic', 'vent', 'drain'] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+    preset: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,64}$', exclude_if=lambda v: v is None)
 
     @model_validator(mode='after')
     def validate_port(self):
@@ -38,6 +41,8 @@ class CableGuide(StrictModel):
             raise ValueError('A clip needs an opening smaller than its bore; only clips have openings.')
         if self.kind == 'port' and (self.channels != 1 or self.length_mm < self.width_mm):
             raise ValueError('A cable port needs one channel and a length at least its width.')
+        if self.kind != 'port' and self.fitting not in (None, 'cable'):
+            raise ValueError('Only ports take a grommet, electronic, vent or drain fitting.')
         return self
 
 
