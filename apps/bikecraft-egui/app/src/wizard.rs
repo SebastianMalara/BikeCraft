@@ -58,6 +58,9 @@ pub struct Wizard {
     pub body: [String; 5],
     /// A loaded rider profile: its file name and the core's rider object.
     pub profile: Option<(String, Value)>,
+    /// The field texts the loaded profile filled in: a field still showing its
+    /// text keeps the profile's exact value and estimate flag.
+    pub loaded: [String; 5],
     /// The optional measurements are shown.
     pub more: bool,
     /// The size the user picked; otherwise the guide's suggestion, else M.
@@ -118,6 +121,7 @@ impl Wizard {
             self.body[i] = body[key].as_f64().map(|mm| typed(units, mm)).unwrap_or_default();
         }
         self.more = (2..BODY.len()).any(|i| !self.body[i].is_empty());
+        self.loaded = self.body.clone();
         self.profile = Some((name, rider));
         self.size = None;
         self.error = None;
@@ -177,6 +181,10 @@ pub fn rider(w: &Wizard, units: Units) -> Option<Value> {
     let mut body: Map<String, Value> = before.as_object().cloned().unwrap_or_default();
     let mut estimated: Vec<Value> = before["estimated_fields"].as_array().cloned().unwrap_or_default();
     for (i, (key, _, _)) in BODY.iter().enumerate() {
+        if w.profile.is_some() && w.body[i] == w.loaded[i] {
+            // Untouched: the shown text is rounded, the profile keeps its own value.
+            continue;
+        }
         let typed = w.value(i, units).ok().flatten();
         if typed != before[key].as_f64() {
             // Typed by hand: no longer an estimate.
@@ -212,8 +220,9 @@ pub fn create(app: &mut BikeCraftApp) {
     let Some(w) = app.wizard.clone() else { return };
     match document(app, &w) {
         Ok(doc) => {
-            app.wizard = None;
+            // A refused load keeps the draft (load shows why).
             if app.load(doc, None, "new", true) {
+                app.wizard = None;
                 let name = app.doc_name();
                 app.toast(format!("{}: {name}", app.lang().t("created")), false);
                 // The rider is in the project: show it in Rider → Profile.

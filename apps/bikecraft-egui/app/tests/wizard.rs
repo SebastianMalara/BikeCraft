@@ -4,7 +4,7 @@
 
 use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::i18n::Lang;
-use bikecraft_egui::settings::Settings;
+use bikecraft_egui::settings::{Settings, Units};
 use bikecraft_egui::wizard::{self, Wizard};
 use bikecraft_egui::{rider_file, rider_file::LoadError};
 use egui::Vec2;
@@ -173,6 +173,9 @@ fn rider_profile_loads_into_an_existing_project() {
     app(&mut h).open_sample();
     settle(&mut h);
     let rider = sample_rider(app(&mut h));
+    // The file comes from Rider → Profile's Load button.
+    app(&mut h).open_command("rider_profile");
+    settle(&mut h);
     let before = app(&mut h).doc().document.clone();
     assert_ne!(before["rider"], rider);
     app(&mut h).rider_opened("me.bcrider".into(), &rider_file::save(&rider));
@@ -204,4 +207,46 @@ fn rider_profile_loads_into_the_wizard() {
     settle(&mut h);
     let doc = &app(&mut h).doc().document;
     assert_eq!(doc["rider"], rider, "the profile is carried over unchanged");
+}
+
+/// A rider file that arrives after the wizard was cancelled (the browser's picker
+/// answers late) does not touch the open project.
+#[test]
+fn rider_file_after_a_cancelled_wizard_changes_nothing() {
+    let mut h = harness(Vec2::new(1280.0, 720.0));
+    h.step();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let rider = sample_rider(app(&mut h));
+    let before = app(&mut h).doc().document.clone();
+    app(&mut h).rider_opened("me.bcrider".into(), &rider_file::save(&rider));
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.doc().document, before);
+    assert!(!a.doc().dirty());
+}
+
+/// Fields a loaded profile filled in and the user left alone keep the profile's
+/// exact value and estimate flag (the field shows them rounded, in inches too);
+/// an edited field takes the typed value and stops being an estimate.
+#[test]
+fn untouched_profile_fields_keep_their_value_and_estimate() {
+    let mut h = harness(Vec2::new(1280.0, 720.0));
+    settle(&mut h);
+    let mut rider = sample_rider(app(&mut h));
+    rider["body_measurements"]["height_mm"] = json!(1681.7);
+    rider["body_measurements"]["torso_mm"] = json!(561.3);
+    rider["body_measurements"]["estimated_fields"] = json!(["torso_mm", "arm_mm"]);
+    for units in [Units::Millimetres, Units::Inches] {
+        let mut w = Wizard::new();
+        w.load_profile("me.bcrider".into(), rider.clone(), units);
+        let out = wizard::rider(&w, units).unwrap();
+        assert_eq!(out["body_measurements"], rider["body_measurements"], "{units:?}");
+        w.body[2] = if units == Units::Inches { "22.0".into() } else { "559".into() };
+        let body = wizard::rider(&w, units).unwrap()["body_measurements"].clone();
+        let torso = body["torso_mm"].as_f64().unwrap();
+        assert!((torso - if units == Units::Inches { 558.8 } else { 559.0 }).abs() < 1e-9, "{units:?}: {torso}");
+        assert_eq!(body["height_mm"], 1681.7);
+        assert_eq!(body["estimated_fields"], json!(["arm_mm"]));
+    }
 }

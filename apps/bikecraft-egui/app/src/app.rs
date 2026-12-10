@@ -1864,7 +1864,9 @@ impl BikeCraftApp {
             w.load_profile(label, rider, units);
             return;
         }
-        if !self.has_doc() {
+        // Only Rider → Profile asks for a file outside the wizard: one that arrives
+        // after the wizard was cancelled changes nothing.
+        if !self.has_doc() || self.panel().map(|p| p.cmd) != Some("rider_profile") {
             return;
         }
         match crate::rider_file::apply(&self.engine, &self.doc().document, &rider) {
