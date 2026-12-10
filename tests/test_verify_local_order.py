@@ -33,8 +33,11 @@ case "$name" in
      [[ "${FAIL:-}" != "$1" ]] || exit 1
      echo 'BikeCraft Leptos ready'
      while :; do sleep 1; done
-   elif [[ "${3:-}" == studio ]]; then while :; do sleep 1; done
+   elif [[ "${4:-}" == studio ]]; then
+     echo "BikeCraft Studio ready at $BIKECRAFT_STUDIO_URL"
+     while :; do sleep 1; done
    elif [[ "$1" == pilot/leptos/build.py ]]; then [[ "${FAIL:-}" != "$1" ]] || exit 1
+   elif [[ "$1" == scripts/studio_*_smoke.py ]]; then echo "$1" >> "$TRACE"
    elif [[ "${2:-}" == pytest ]]; then echo "$name" >> "$TRACE"
    fi;;
  node)
@@ -101,6 +104,9 @@ esac
         'scripts/guarded_transaction_smoke.cjs',
         'scripts/studio_encrypted_share.cjs',
         'scripts/studio_archive_share_smoke.cjs',
+        'scripts/studio_shared_archive_smoke.py',
+        'scripts/studio_public_archive_smoke.py',
+        'scripts/studio_public_manage_smoke.py',
         'scripts/wasm_parity.cjs',
     ]
     if with_leptos:
