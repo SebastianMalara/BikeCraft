@@ -283,9 +283,11 @@ pub(crate) fn escape_pressed(ctx: &egui::Context) -> bool {
     })
 }
 
-/// Nothing else is asking the user: Esc belongs to the window on top.
+/// Nothing else is asking the user: Esc belongs to the window on top. An open
+/// list (a combo box or menu) closes on Esc first and the window keeps its draft.
 pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::LayerId) -> bool {
     ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == layer))
+        && !egui::Popup::is_any_open(ctx)
         && !app.settings_open
         && !app.about_open
         && app.link_dialog.is_none()

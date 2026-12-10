@@ -636,6 +636,47 @@ fn configurator_cancel_discards_the_draft() {
 }
 
 #[test]
+fn configurator_escape_closes_an_open_list_first_and_keeps_the_draft() {
+    let mut h = Harness::builder().with_size(Vec2::new(1280.0, 720.0)).with_pixels_per_point(1.0).build_ui_state(
+        |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false)).ui(ui),
+        None,
+    );
+    h.step();
+    load(app(&mut h));
+    let before = app(&mut h).doc().document.clone();
+    let c = configurator(app(&mut h));
+    c.set_ring_count(3);
+    for _ in 0..4 {
+        h.step();
+    }
+    // Open one of the window's parts lists.
+    let window = app(&mut h).probe.window.expect("window drawn");
+    let list =
+        h.query_all_by_role(egui::accesskit::Role::ComboBox).find(|n| window.contains_rect(n.rect())).expect("a parts list in the window");
+    list.click();
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(egui::Popup::is_any_open(&h.ctx), "the list is open");
+    // Esc closes only the list: the window and its draft stay.
+    h.key_press(Key::Escape);
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(!egui::Popup::is_any_open(&h.ctx), "Esc closes the list");
+    let c = app(&mut h).panel_mut().and_then(|p| p.drive.as_deref()).expect("the window stays open");
+    assert!(c.has_edits(), "the draft survives");
+    assert_eq!(c.state.plan.rings.len(), 3);
+    // With no list open, Esc cancels the window as before.
+    h.key_press(Key::Escape);
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(app(&mut h).panel().is_none());
+    assert_eq!(app(&mut h).doc().document, before);
+}
+
+#[test]
 fn configurator_derailleur_flow_applies_once() {
     let mut h = harness();
     let app = app(&mut h);

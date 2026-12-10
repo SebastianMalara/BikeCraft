@@ -1855,7 +1855,8 @@ impl BikeCraftApp {
         if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
             self.run(Action::ZoomIn, ctx);
         }
-        if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::Escape))) {
+        // An open list or menu takes Esc first and closes itself; the window under it stays.
+        if !egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::Escape))) {
             if self.prompt.is_some() {
                 self.prompt = None;
                 self.close_after_save = None;
