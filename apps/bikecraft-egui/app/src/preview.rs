@@ -124,6 +124,11 @@ pub fn svg_texture(ctx: &Context, options: &usvg::Options<'_>, svg: &str, width:
     themed_texture(ctx, options, svg, [width, height], false)
 }
 
+/// Rendered previews with the pass that last drew each one. Entries not drawn in
+/// this pass or the previous one are dropped, which frees their GPU textures:
+/// every edit, resize or opacity step makes a new key.
+type Cache = Vec<(u64, u64, TextureHandle)>;
+
 pub(crate) fn themed_texture(
     ctx: &Context,
     options: &usvg::Options<'_>,
@@ -135,15 +140,26 @@ pub(crate) fn themed_texture(
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (svg, width, height, tokens.drawing.bg, tokens.accent, appearance).hash(&mut hasher);
     let key = hasher.finish();
-    let id = Id::NULL.with(("svg-preview", key));
-    if let Some(tex) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
-        return Ok(tex);
-    }
-    let svg = themed_svg(svg, &tokens, false, appearance)?;
-    let image = render_svg(&svg, options, width, height, tokens.drawing.bg)?;
-    let tex = ctx.load_texture(format!("svg-preview-{key:016x}"), image, TextureOptions::LINEAR);
-    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
-    Ok(tex)
+    let pass = ctx.cumulative_pass_nr();
+    let id = Id::NULL.with("svg-preview-cache");
+    let mut cache = ctx.data_mut(|d| d.remove_temp::<Cache>(id)).unwrap_or_default();
+    cache.retain(|(_, used, _)| pass.saturating_sub(*used) <= 1);
+    let found = cache.iter_mut().find(|(k, _, _)| *k == key).map(|entry| {
+        entry.1 = pass;
+        entry.2.clone()
+    });
+    let result = match found {
+        Some(tex) => Ok(tex),
+        None => themed_svg(svg, &tokens, false, appearance)
+            .and_then(|svg| render_svg(&svg, options, width, height, tokens.drawing.bg))
+            .map(|image| {
+                let tex = ctx.load_texture(format!("svg-preview-{key:016x}"), image, TextureOptions::LINEAR);
+                cache.push((key, pass, tex.clone()));
+                tex
+            }),
+    };
+    ctx.data_mut(|d| d.insert_temp(id, cache));
+    result
 }
 
 /// Decode a PNG or JPEG photo (by its signature) to straight RGBA.
@@ -226,6 +242,24 @@ mod tests {
         assert_eq!(a.id(), b.id());
         assert_ne!(a.id(), c.id());
         assert_eq!(a.resolution(), [50, 50]);
+    }
+
+    #[test]
+    fn previews_no_longer_drawn_free_their_textures() {
+        // Ponytail audit #251: every new key (edit, resize, opacity step) used to
+        // keep its texture for the whole session.
+        let ctx = egui::Context::default();
+        let before = ctx.tex_manager().read().num_allocated();
+        for width in 100..140 {
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="{width}" height="10"/>"#);
+                let _ = svg_texture(ui.ctx(), &options(), &svg, width, 50).unwrap();
+            });
+            // No renderer here: drop the frame's texture uploads and frees.
+            output.textures_delta.clear();
+        }
+        let after = ctx.tex_manager().read().num_allocated();
+        assert!(after <= before + 3, "{before} textures before, {after} after 40 previews");
     }
 
     #[test]
