@@ -1,0 +1,152 @@
+{
+  "generated_at": "a564fab8",
+  "issue": 245,
+  "status": "Fixture only. #245 adds the allowance after #235 settles finished and cut lengths.",
+  "document": "tests/fixtures/core_contract/v1/road.json",
+  "allowance": {
+    "head_tube": {
+      "top_mm": 1.0,
+      "bottom_mm": 2.5
+    },
+    "bb_shell": {
+      "left_mm": 0.5,
+      "drive_mm": 1.5
+    }
+  },
+  "baseline": {
+    "head_length_mm": 140.0,
+    "bb_width_mm": 68.0,
+    "cutlist": {
+      "top_tube": {
+        "center_to_center_mm": 530.650262,
+        "developed_length_mm": 530.650262,
+        "stock": {
+          "code": "ZONL12670",
+          "length_mm": 670.0,
+          "trim_start_mm": 15.0,
+          "trim_end_mm": 124.349738,
+          "reversed": false
+        },
+        "cuts": [
+          "top_seat",
+          "top_head"
+        ]
+      },
+      "down_tube": {
+        "center_to_center_mm": 615.999946,
+        "developed_length_mm": 615.999946,
+        "stock": {
+          "code": "ZONA12750",
+          "length_mm": 750.0,
+          "trim_start_mm": 10.0,
+          "trim_end_mm": 124.000054,
+          "reversed": false
+        },
+        "cuts": [
+          "down_bb_seat",
+          "down_head"
+        ]
+      },
+      "seat_tube": {
+        "center_to_center_mm": 500.0,
+        "developed_length_mm": 500.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "head_tube": {
+        "center_to_center_mm": 140.0,
+        "developed_length_mm": 140.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "bb_shell": {
+        "center_to_center_mm": 68.0,
+        "developed_length_mm": 68.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "chainstay_left": {
+        "center_to_center_mm": 397.782094,
+        "developed_length_mm": 397.841897,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "chainstay_drive": {
+        "center_to_center_mm": 397.782094,
+        "developed_length_mm": 397.841897,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "seatstay_left": {
+        "center_to_center_mm": 464.337431,
+        "developed_length_mm": 464.337431,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "seatstay_drive": {
+        "center_to_center_mm": 464.337431,
+        "developed_length_mm": 464.337431,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      }
+    }
+  },
+  "expected": {
+    "head_tube": {
+      "finished_mm": 140.0,
+      "cut_mm": 143.5
+    },
+    "bb_shell": {
+      "finished_mm": 68.0,
+      "cut_mm": 70.0
+    },
+    "unchanged": [
+      "Every other cut-list row (centre-to-centre, developed length, stock and trims).",
+      "Drawing and sheet dimensions: head_length and bb_width stay the finished values.",
+      "The 17-column tube purchase CSV of #208: its procurement allowance stays separate."
+    ],
+    "zero_allowance": "With no allowance the cut length equals the finished length and the report equals the baseline."
+  }
+}
