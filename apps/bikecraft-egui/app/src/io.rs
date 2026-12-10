@@ -22,6 +22,8 @@ pub enum Action {
     Archive,
     /// The encrypted sharing window (create or open a `.bikecraft-share` copy).
     Share,
+    /// The reusable project templates window.
+    Templates,
     /// Close the active project's tab (asks when it has unsaved changes).
     CloseTab,
     NextTab,
@@ -54,6 +56,10 @@ pub enum Purpose {
     Bcad,
     /// An encrypted `.bikecraft-share` copy for the sharing window.
     Share,
+    /// A template file to apply to the open project.
+    Template,
+    /// A template file to start a new project from.
+    TemplateStart,
     /// A JSON file for the open panel's action `key` (a study to load).
     Panel(&'static str),
 }
@@ -114,6 +120,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
         Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
         Purpose::Share => ("BikeCraft share", &["bikecraft-share"]),
+        Purpose::Template | Purpose::TemplateStart => ("BikeCraft template", &["json"]),
         Purpose::Panel(_) => ("JSON", &["json"]),
     }
 }

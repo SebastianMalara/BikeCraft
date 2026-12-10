@@ -158,5 +158,85 @@
     "es": "Abierto desde una copia cifrada",
     "fr": "Ouvert depuis une copie chiffrée",
     "pt": "Aberto a partir de uma cópia cifrada"
+  },
+  "template_help": {
+    "it": "Salva una parte del progetto o l’intero progetto come file JSON da riutilizzare, anche con Studio, CLI e MCP.",
+    "en": "Save part of the project, or all of it, as a JSON file to reuse, also with Studio, the CLI and MCP.",
+    "de": "Speichern Sie einen Teil des Projekts oder das ganze Projekt als JSON-Datei zur Wiederverwendung, auch mit Studio, CLI und MCP.",
+    "es": "Guarda una parte del proyecto, o todo, como archivo JSON para reutilizarlo, también con Studio, la CLI y MCP.",
+    "fr": "Enregistrez une partie du projet, ou sa totalité, dans un fichier JSON réutilisable, aussi avec Studio, la CLI et MCP.",
+    "pt": "Guarde parte do projeto, ou todo, como ficheiro JSON para reutilizar, também com o Studio, a CLI e o MCP."
+  },
+  "template_start_heading": {
+    "it": "Nuovo progetto da un template",
+    "en": "New project from a template",
+    "de": "Neues Projekt aus einer Vorlage",
+    "es": "Nuevo proyecto desde una plantilla",
+    "fr": "Nouveau projet à partir d’un modèle",
+    "pt": "Novo projeto a partir de um modelo"
+  },
+  "template_start_help": {
+    "it": "Un template «Progetto intero» si apre com’era; gli altri tipi si applicano a un telaio vuoto.",
+    "en": "An “Entire project” template opens as it was saved; other kinds are applied to a blank frame.",
+    "de": "Eine Vorlage „Ganzes Projekt“ öffnet sich wie gespeichert; andere Arten werden auf einen leeren Rahmen angewendet.",
+    "es": "Una plantilla «Proyecto completo» se abre tal como se guardó; los demás tipos se aplican a un cuadro vacío.",
+    "fr": "Un modèle « Projet entier » s’ouvre tel qu’il a été enregistré ; les autres types s’appliquent à un cadre vide.",
+    "pt": "Um modelo «Projeto inteiro» abre como foi guardado; os outros tipos aplicam-se a um quadro vazio."
+  },
+  "template_start": {
+    "it": "Scegli un template…",
+    "en": "Choose a template…",
+    "de": "Vorlage wählen…",
+    "es": "Elegir una plantilla…",
+    "fr": "Choisir un modèle…",
+    "pt": "Escolher um modelo…"
+  },
+  "template_apply_heading": {
+    "it": "Applica a {name}",
+    "en": "Apply to {name}",
+    "de": "Auf {name} anwenden",
+    "es": "Aplicar a {name}",
+    "fr": "Appliquer à {name}",
+    "pt": "Aplicar a {name}"
+  },
+  "template_saved": {
+    "it": "Template «{kind}» pronto da scaricare.",
+    "en": "“{kind}” template ready to download.",
+    "de": "Vorlage „{kind}“ zum Herunterladen bereit.",
+    "es": "Plantilla «{kind}» lista para descargar.",
+    "fr": "Modèle « {kind} » prêt à télécharger.",
+    "pt": "Modelo «{kind}» pronto a descarregar."
+  },
+  "template_no_project": {
+    "it": "Apri un progetto per crearne un template.",
+    "en": "Open a project to create a template from it.",
+    "de": "Öffnen Sie ein Projekt, um daraus eine Vorlage zu erstellen.",
+    "es": "Abre un proyecto para crear una plantilla a partir de él.",
+    "fr": "Ouvrez un projet pour en créer un modèle.",
+    "pt": "Abra um projeto para criar um modelo a partir dele."
+  },
+  "template_drawing_only": {
+    "it": "Questo template cambia le impostazioni del disegno di Studio (visibilità o tavola) e qui non si applica al progetto.",
+    "en": "This template changes Studio’s drawing settings (visibility or sheet) and does not apply to the project here.",
+    "de": "Diese Vorlage ändert die Zeichnungseinstellungen von Studio (Sichtbarkeit oder Blatt) und wird hier nicht auf das Projekt angewendet.",
+    "es": "Esta plantilla cambia los ajustes del dibujo de Studio (visibilidad o lámina) y aquí no se aplica al proyecto.",
+    "fr": "Ce modèle modifie les réglages du dessin de Studio (visibilité ou planche) et ne s’applique pas au projet ici.",
+    "pt": "Este modelo altera as definições do desenho do Studio (visibilidade ou folha) e aqui não se aplica ao projeto."
+  },
+  "template_step": {
+    "it": "Template:",
+    "en": "Template:",
+    "de": "Vorlage:",
+    "es": "Plantilla:",
+    "fr": "Modèle :",
+    "pt": "Modelo:"
+  },
+  "template_new_step": {
+    "it": "Nuovo da template",
+    "en": "New from a template",
+    "de": "Neu aus Vorlage",
+    "es": "Nuevo desde plantilla",
+    "fr": "Nouveau depuis un modèle",
+    "pt": "Novo a partir de modelo"
   }
 }

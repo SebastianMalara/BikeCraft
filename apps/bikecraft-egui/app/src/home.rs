@@ -68,6 +68,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         }
         y += size::FILE_NAV_HEIGHT;
     }
+    // Reusable project templates: start a project from one, or save one.
+    if rail_item(ui, item(y), "layout-template", lang.t("template.title"), &sc("templates"), false).clicked() {
+        app.send(Action::Templates);
+    }
+    y += size::FILE_NAV_HEIGHT;
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     let mac = crate::app::mac(ui.ctx());
