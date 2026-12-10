@@ -265,6 +265,8 @@ fn modes_locks_and_sources() {
     assert!(engine::active_controls(&a.doc().drawing.scene).contains(&"effective_top_tube"));
 
     a.open_command("lock");
+    assert_eq!(a.form().unwrap().notes, [a.lang().t("geometry.lockFormHelp")]);
+    assert!(a.form().unwrap().notes.iter().all(|note| !note.contains("{field}")));
     a.form_instant("lock:stack", "true");
     assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"], serde_json::json!(["stack"]));
     a.form_instant("frame_locked", "true");

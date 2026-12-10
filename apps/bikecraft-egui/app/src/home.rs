@@ -38,8 +38,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     ];
     for (icon, key, cmd, action) in entries {
         if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
-            if let Some(a) = action {
-                app.send(a);
+            match (key, action) {
+                ("new", _) => app.new_from_starter("blank"),
+                (_, Some(a)) => app.send(a),
+                _ => {}
             }
         }
         y += size::FILE_NAV_HEIGHT;
@@ -123,12 +125,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         // Recent
         sp::section_title(ui, pos2(left, y), lang.t("recent"));
         y += 30.0;
-        if app.settings.recent.is_empty() {
+        let recent: Vec<_> = app.recent_projects().take(5).cloned().collect();
+        if recent.is_empty() {
             ui.painter().text(pos2(left, y + 4.0), egui::Align2::LEFT_TOP, lang.t("no_recent"), theme::font(size::FONT_BODY), t.text_dim);
             y += 34.0;
         } else {
-            let recent = app.settings.recent.clone();
-            for r in recent.iter().take(5) {
+            for r in &recent {
                 let row = Rect::from_min_size(pos2(left, y), vec2(width, size::FILE_RECENT_HEIGHT));
                 if sp::recent_row(ui, row, &r.name, &r.path, &date(r.when), lang.t("project")).clicked() {
                     app.open_recent(&r.path);

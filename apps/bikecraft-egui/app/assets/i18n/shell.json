@@ -1760,12 +1760,12 @@
     "pt": "Nenhum projeto aberto"
   },
   "no_recent": {
-    "it": "Nessun progetto recente. Apri o crea un progetto: comparirà qui.",
-    "en": "No recent projects yet. Open or create one and it will show here.",
-    "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder erstelle eines, dann erscheint es hier.",
-    "es": "Aún no hay proyectos recientes. Abre o crea uno y aparecerá aquí.",
-    "fr": "Aucun projet récent pour l’instant. Ouvrez-en ou créez-en un et il apparaîtra ici.",
-    "pt": "Ainda não há projetos recentes. Abra ou crie um e aparecerá aqui."
+    "it": "Nessun progetto recente. Apri o salva un progetto per vederlo qui.",
+    "en": "No recent projects yet. Open or save a project to see it here.",
+    "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder speichere ein Projekt, damit es hier erscheint.",
+    "es": "Aún no hay proyectos recientes. Abre o guarda un proyecto para verlo aquí.",
+    "fr": "Aucun projet récent pour l’instant. Ouvrez ou enregistrez un projet pour le voir ici.",
+    "pt": "Ainda não há projetos recentes. Abra ou guarde um projeto para o ver aqui."
   },
   "no_warnings": {
     "it": "Nessun avviso dalla revisione del progetto.",
@@ -2750,5 +2750,109 @@
     "es": "Ocultar",
     "fr": "Masquer",
     "pt": "Ocultar"
+  },
+  "recent_storage_failed": {
+    "en": "This recent project is available for this session only. The browser could not store a copy.",
+    "it": "Il progetto recente è disponibile solo per questa sessione. Il browser non ha potuto salvarne una copia.",
+    "de": "Dieses zuletzt verwendete Projekt ist nur in dieser Sitzung verfügbar. Der Browser konnte keine Kopie speichern.",
+    "es": "Este proyecto reciente solo está disponible en esta sesión. El navegador no ha podido guardar una copia.",
+    "fr": "Ce projet récent est disponible uniquement pour cette session. Le navigateur n’a pas pu en enregistrer une copie.",
+    "pt": "Este projeto recente só está disponível nesta sessão. O navegador não conseguiu guardar uma cópia."
+  },
+  "metalStarter.endurance_road": {
+    "en": "Aluminium endurance road {size}",
+    "it": "Strada endurance in alluminio {size}",
+    "de": "Aluminium-Endurance-Rennrad {size}",
+    "es": "Carretera de gran fondo en aluminio {size}",
+    "fr": "Route endurance en aluminium {size}",
+    "pt": "Estrada de resistência em alumínio {size}"
+  },
+  "metalStarter.endurance_roadHelp": {
+    "en": "A higher road riding position with nominal 32 mm tyres.",
+    "it": "Posizione su strada più rialzata con pneumatici da 32 mm nominali.",
+    "de": "Aufrechtere Rennradposition mit nominell 32 mm breiten Reifen.",
+    "es": "Posición más erguida en carretera con neumáticos de 32 mm nominales.",
+    "fr": "Position sur route plus relevée avec des pneus de 32 mm nominaux.",
+    "pt": "Posição de estrada mais elevada com pneus de 32 mm nominais."
+  },
+  "metalStarter.aluminium_gravel": {
+    "en": "Aluminium gravel {size}",
+    "it": "Gravel in alluminio {size}",
+    "de": "Aluminium-Gravelbike {size}",
+    "es": "Gravel de aluminio {size}",
+    "fr": "Gravel en aluminium {size}",
+    "pt": "Gravel em alumínio {size}"
+  },
+  "metalStarter.aluminium_gravelHelp": {
+    "en": "Geometry for mixed surfaces with nominal 42 mm tyres.",
+    "it": "Geometria per fondi misti con pneumatici da 42 mm nominali.",
+    "de": "Geometrie für wechselnden Untergrund mit nominell 42 mm breiten Reifen.",
+    "es": "Geometría para superficies mixtas con neumáticos de 42 mm nominales.",
+    "fr": "Géométrie pour terrains mixtes avec des pneus de 42 mm nominaux.",
+    "pt": "Geometria para pisos mistos com pneus de 42 mm nominais."
+  },
+  "metalStarter.trail_hardtail": {
+    "en": "Aluminium 29er trail hardtail {size}",
+    "it": "MTB trail front 29″ in alluminio {size}",
+    "de": "Aluminium-Trail-Hardtail 29″ {size}",
+    "es": "MTB rígida de trail de 29″ en aluminio {size}",
+    "fr": "VTT trail semi-rigide 29″ en aluminium {size}",
+    "pt": "BTT de trail semirrígida 29″ em alumínio {size}"
+  },
+  "metalStarter.trail_hardtailHelp": {
+    "en": "Low top tube and a 120 mm fork at its reference sag.",
+    "it": "Tubo orizzontale basso e forcella da 120 mm al sag di riferimento.",
+    "de": "Tiefes Oberrohr und 120-mm-Gabel mit Referenz-Sag.",
+    "es": "Tubo superior bajo y horquilla de 120 mm con el hundimiento de referencia.",
+    "fr": "Tube supérieur bas et fourche de 120 mm à l’enfoncement de référence.",
+    "pt": "Tubo superior baixo e forqueta de 120 mm com o afundamento de referência."
+  },
+  "metalStarter.city_diamond": {
+    "en": "Aluminium city diamond {size}",
+    "it": "City bike con telaio a diamante in alluminio {size}",
+    "de": "Aluminium-Cityrad mit Diamantrahmen {size}",
+    "es": "Bicicleta urbana con cuadro de diamante de aluminio {size}",
+    "fr": "Vélo urbain à cadre diamant en aluminium {size}",
+    "pt": "Bicicleta urbana com quadro de diamante em alumínio {size}"
+  },
+  "metalStarter.city_diamondHelp": {
+    "en": "Diamond frame for an upright position with nominal 38 mm tyres.",
+    "it": "Telaio a diamante per una posizione eretta, con pneumatici da 38 mm nominali.",
+    "de": "Diamantrahmen für eine aufrechte Sitzposition mit nominell 38 mm breiten Reifen.",
+    "es": "Cuadro de diamante para una posición erguida con neumáticos de 38 mm nominales.",
+    "fr": "Cadre diamant pour une position droite avec des pneus de 38 mm nominaux.",
+    "pt": "Quadro de diamante para uma posição direita com pneus de 38 mm nominais."
+  },
+  "metalStarter.steel_bikepacking": {
+    "en": "Steel gravel and bikepacking {size}",
+    "it": "Gravel e bikepacking in acciaio {size}",
+    "de": "Stahl-Gravelbike für Bikepacking {size}",
+    "es": "Gravel y bikepacking de acero {size}",
+    "fr": "Gravel et bikepacking en acier {size}",
+    "pt": "Gravel e bikepacking em aço {size}"
+  },
+  "metalStarter.steel_bikepackingHelp": {
+    "en": "Longer rear centre with nominal 47 mm tyres.",
+    "it": "Carro posteriore più lungo con pneumatici da 47 mm nominali.",
+    "de": "Längerer Hinterbau mit nominell 47 mm breiten Reifen.",
+    "es": "Triángulo trasero más largo con neumáticos de 47 mm nominales.",
+    "fr": "Bases plus longues avec des pneus de 47 mm nominaux.",
+    "pt": "Triângulo traseiro mais longo com pneus de 47 mm nominais."
+  },
+  "metalStarter.loaded_touring": {
+    "en": "Steel loaded touring {size}",
+    "it": "Cicloturismo con bagagli in acciaio {size}",
+    "de": "Stahl-Reiserad für Gepäck {size}",
+    "es": "Cicloturismo con equipaje en acero {size}",
+    "fr": "Vélo de voyage chargé en acier {size}",
+    "pt": "Cicloturismo com bagagem em aço {size}"
+  },
+  "metalStarter.loaded_touringHelp": {
+    "en": "Long rear centre for studying luggage clearance.",
+    "it": "Carro posteriore lungo per studiare lo spazio per i bagagli.",
+    "de": "Langer Hinterbau zur Prüfung der Gepäckfreiheit.",
+    "es": "Triángulo trasero largo para estudiar el espacio para el equipaje.",
+    "fr": "Bases longues pour étudier le dégagement des bagages.",
+    "pt": "Triângulo traseiro longo para estudar o espaço para a bagagem."
   }
 }

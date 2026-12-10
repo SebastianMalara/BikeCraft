@@ -59,7 +59,7 @@ fn button(c: &Ctx, key: &str, label: &str) -> Field {
 
 fn installed(c: &Ctx, form: &mut Form) -> bool {
     if !c.scene()["drivetrain"]["parameters"].is_object() {
-        form.notes.push(c.t("driveGrid.missing"));
+        form.notes.push(c.lang.f("driveWizard.missingHelp", &[("setup", c.lang.t("driveWizard.title"))]));
         form.push(button(c, "attach", "driveWizard.title"));
         return false;
     }

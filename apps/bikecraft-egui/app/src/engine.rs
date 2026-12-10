@@ -160,6 +160,16 @@ pub struct Engine {
     options: usvg::Options<'static>,
 }
 
+/// A starter as described by the core project catalogue.
+#[derive(Debug, serde::Deserialize)]
+pub(crate) struct Starter {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    pub archetype: Option<String>,
+    pub size: Option<String>,
+}
+
 impl Engine {
     pub fn new() -> Result<Self, String> {
         let catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
@@ -502,18 +512,9 @@ impl Engine {
         Ok(next["document"].clone())
     }
 
-    /// Starter projects (id, label, description) in `language`.
-    pub fn starters(&self) -> Vec<(String, String, String)> {
-        bikecraft_core::projects::presets(&self.resources)
-            .ok()
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .map(|p| {
-                let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
-                (s("id"), s("label"), s("description"))
-            })
-            .collect()
+    /// Starter projects with catalogue metadata for the Start cards.
+    pub(crate) fn starters(&self) -> Vec<Starter> {
+        bikecraft_core::projects::presets(&self.resources).ok().and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default()
     }
 
     /// A new project from a starter, titled in `language`.
@@ -964,7 +965,7 @@ mod tests {
     fn starters_and_new_projects() {
         let engine = Engine::new().unwrap();
         let starters = engine.starters();
-        assert!(starters.iter().any(|s| s.0 == "road"), "{starters:?}");
+        assert!(starters.iter().any(|s| s.id == "road"), "{starters:?}");
         let doc = engine.new_project("gravel", "it").unwrap();
         let d = engine.side(&doc, "it").unwrap();
         assert_eq!(d.name, "Gravel");

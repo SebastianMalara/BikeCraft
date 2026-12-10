@@ -777,11 +777,15 @@ fn connections(ctx: &Ctx) -> Form {
     match cached(ctx, "connections", "project.connectivity", json!({"kind":"frame"})) {
         Ok(report) => {
             let graph = &report["graph"];
-            let groups = graph["components"].as_array();
+            let groups = graph["components"].as_array().map_or(&[][..], Vec::as_slice);
             let members = graph["members"].as_array();
+            form.heading(&ctx.t(match groups.len() {
+                0 => "connectivity.noGroups",
+                1 => "connectivity.oneGroup",
+                _ => "connectivity.separateGroups",
+            }));
             let rows = groups
-                .into_iter()
-                .flatten()
+                .iter()
                 .enumerate()
                 .map(|(i, group)| {
                     let ids = group
@@ -804,20 +808,26 @@ fn connections(ctx: &Ctx) -> Form {
                         })
                         .collect::<Vec<_>>()
                         .join(", ");
-                    vec![(i + 1).to_string(), ids, ctx.t(if graph["status"] == "nominal_connected" { "p4.pass" } else { "p4.fail" })]
+                    vec![(i + 1).to_string(), ids]
                 })
                 .collect();
-            form.push(table(ctx, "groups", &["p4.group", "p4.members", "p4.status"], rows));
-            let anchors = graph["anchors"]
+            form.push(table(ctx, "groups", &["p4.group", "p4.members"], rows));
+            let anchors: Vec<_> = graph["anchors"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter(|row| row["host_kind"] == "abstract_datum")
                 .map(|row| {
-                    vec![member(ctx, row["member"].as_str().unwrap_or_default()), member(ctx, row["host"].as_str().unwrap_or_default())]
+                    let id = row["member"].as_str().unwrap_or_default();
+                    let host = row["host"].as_str().unwrap_or_default();
+                    let group = groups.iter().position(|g| g.as_array().is_some_and(|ids| ids.iter().any(|entry| entry == id)));
+                    vec![group.map_or_else(|| "—".into(), |i| (i + 1).to_string()), member(ctx, id), member(ctx, host)]
                 })
                 .collect();
-            form.push(table(ctx, "anchors", &["p4.members", "connectivity.datums"], anchors));
+            if !anchors.is_empty() {
+                form.push(table(ctx, "anchors", &["p4.group", "p4.members", "connectivity.datums"], anchors));
+            }
+            form.notes.push(ctx.t("connectivity.projectChecks"));
             let proxies = graph["non_material_proxies"]
                 .as_array()
                 .into_iter()

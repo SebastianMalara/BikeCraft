@@ -57,6 +57,24 @@ fn starts_on_the_start_page_without_a_project() {
 }
 
 #[test]
+fn start_rail_new_creates_a_blank_project() {
+    let mut h = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+    settle(&mut h);
+    let pos = Pos2::new(60.0, 106.0);
+    h.event(Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.step();
+    }
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.screen, Screen::Work);
+    assert_eq!(a.docs.len(), 1);
+    let blank = a.engine.new_project("blank", a.lang().code()).unwrap();
+    assert_eq!(bikecraft_host::project::name(&a.doc().document), bikecraft_host::project::name(&blank));
+}
+
+#[test]
 fn document_tabs_open_switch_and_close_with_a_question() {
     // English: Italian uses "Annulla" for both Undo and Cancel.
     let mut h = with_project(Vec2::new(1650.0, 962.0), Settings { lang: Lang::En, ..Settings::default() });
@@ -336,6 +354,27 @@ fn the_english_interface_is_english() {
     let a = app(&mut h);
     assert!(a.starters.iter().any(|s| s.1 == "Route"), "{:?}", a.starters);
     assert!(h.query_by_label("Dimensions principales").is_some());
+}
+
+#[test]
+fn metal_starter_cards_follow_all_six_languages() {
+    let mut h = with_project(Vec2::new(1650.0, 962.0), Settings::default());
+    for (lang, expected) in [
+        (Lang::It, "Gravel in alluminio M"),
+        (Lang::En, "Aluminium gravel M"),
+        (Lang::De, "Aluminium-Gravelbike M"),
+        (Lang::Es, "Gravel de aluminio M"),
+        (Lang::Fr, "Gravel en aluminium M"),
+        (Lang::Pt, "Gravel em alumínio M"),
+    ] {
+        app(&mut h).settings.lang = lang;
+        settle(&mut h);
+        let cards = &app(&mut h).starters;
+        let (_, label, help) = cards.iter().find(|card| card.0 == "metal_aluminium_gravel_m").unwrap();
+        assert_eq!(label, expected);
+        assert_eq!(help, lang.t("metalStarter.aluminium_gravelHelp"));
+        assert_eq!(cards.iter().filter(|card| card.0.starts_with("metal_")).count(), 18);
+    }
 }
 
 #[test]

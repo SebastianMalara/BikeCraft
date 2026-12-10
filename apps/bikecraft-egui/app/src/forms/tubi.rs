@@ -511,7 +511,7 @@ fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     };
     let section =
         |at: f64| json!({"kind": "round", "width_mm": diameter, "height_mm": diameter, "wall_mm": wall, "corner_radius_mm": 0, "at": at});
-    json!({"roll_deg": 0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
+    json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
 }
 
 fn profile_model(c: &Ctx) -> Profile {

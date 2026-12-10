@@ -392,3 +392,33 @@ fn component_screenshots() {
         }
     }
 }
+
+#[test]
+fn wheel_size_presets_update_the_selected_wheel_and_allow_custom_bsd() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("wheels");
+    let front_height = a.doc().document["wheels"]["front"]["tire_height_mm"].clone();
+    let rear = a.doc().document["wheels"]["rear"].clone();
+    set(a, "wheel_size", "584");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let front = &a.doc().document["wheels"]["front"];
+    assert_eq!(front["rim_bsd_mm"], 584.0);
+    assert_eq!(front["tire_bsd_mm"], 584.0);
+    assert_eq!(front["tire_height_mm"], front_height);
+    assert_eq!(a.doc().document["wheels"]["rear"], rear);
+
+    a.new_from_starter("blank");
+    a.open_command("wheels");
+    choose(a, "side", "rear");
+    let front = a.doc().drawing.scene["effective_geometry"]["front_bsd"].clone();
+    set(a, "wheel_size", "584");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().drawing.scene["effective_geometry"]["rear_bsd"], 584.0);
+    set(a, "wheel_size", "custom");
+    set(a, "rear_bsd", "590");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let geometry = &a.doc().drawing.scene["effective_geometry"];
+    assert_eq!(geometry["front_bsd"], front);
+    assert_eq!(geometry["rear_bsd"], 590.0);
+}

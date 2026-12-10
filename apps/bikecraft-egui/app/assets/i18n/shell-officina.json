@@ -30,5 +30,37 @@
     "es": "{count} hojas A4 ({columns} × {rows})",
     "fr": "{count} feuilles A4 ({columns} × {rows})",
     "pt": "{count} folhas A4 ({columns} × {rows})"
+  },
+  "connectivity.noGroups": {
+    "en": "No frame-member groups",
+    "it": "Nessun gruppo di elementi del telaio",
+    "de": "Keine Rahmengruppen",
+    "es": "Sin grupos de elementos del cuadro",
+    "fr": "Aucun groupe d’éléments du cadre",
+    "pt": "Sem grupos de elementos do quadro"
+  },
+  "connectivity.oneGroup": {
+    "en": "One group of connected members",
+    "it": "Un gruppo di elementi collegati",
+    "de": "Eine Gruppe verbundener Rahmenelemente",
+    "es": "Un grupo de elementos conectados",
+    "fr": "Un groupe d’éléments reliés",
+    "pt": "Um grupo de elementos ligados"
+  },
+  "connectivity.separateGroups": {
+    "en": "Separate groups of frame members",
+    "it": "Gruppi separati di elementi del telaio",
+    "de": "Getrennte Gruppen von Rahmenelementen",
+    "es": "Grupos separados de elementos del cuadro",
+    "fr": "Groupes séparés d’éléments du cadre",
+    "pt": "Grupos separados de elementos do quadro"
+  },
+  "connectivity.projectChecks": {
+    "en": "The references listed above locate members. Only declared links between members join groups. The warning count comes from the separate Project checks report.",
+    "it": "I riferimenti elencati indicano la posizione degli elementi. Solo i collegamenti dichiarati tra elementi uniscono i gruppi. Il conteggio degli avvisi proviene dal rapporto separato Verifiche del progetto.",
+    "de": "Die aufgeführten Bezugspunkte bestimmen die Lage der Rahmenelemente. Nur deklarierte Verbindungen zwischen Elementen verbinden die Gruppen. Die Anzahl der Warnungen stammt aus dem separaten Bericht der Projektprüfungen.",
+    "es": "Las referencias indicadas sitúan los elementos. Solo las uniones declaradas entre elementos enlazan los grupos. El número de avisos procede del informe independiente de comprobaciones del proyecto.",
+    "fr": "Les repères indiqués situent les éléments. Seules les liaisons déclarées entre éléments relient les groupes. Le nombre d’avertissements provient du rapport distinct Contrôles du projet.",
+    "pt": "As referências indicadas posicionam os elementos. Só as ligações declaradas entre elementos unem os grupos. A contagem de avisos vem do relatório separado de verificações do projeto."
   }
 }
