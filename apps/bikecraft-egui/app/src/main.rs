@@ -11,7 +11,15 @@ fn main() -> eframe::Result {
         persist_window: false,
         ..Default::default()
     };
-    eframe::run_native("BikeCraft", options, Box::new(|cc| Ok(Box::new(bikecraft_egui::EframeApp::new(cc, cfg!(target_os = "macos"))))))
+    eframe::run_native(
+        "BikeCraft",
+        options,
+        Box::new(|cc| {
+            // A running 3D build repaints the window as it moves on (U4 P6).
+            bikecraft_egui::forms::genera::set_waker(cc.egui_ctx.clone());
+            Ok(Box::new(bikecraft_egui::EframeApp::new(cc, cfg!(target_os = "macos"))))
+        }),
+    )
 }
 
 #[cfg(target_family = "wasm")]

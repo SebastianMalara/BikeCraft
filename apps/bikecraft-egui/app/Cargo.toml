@@ -35,6 +35,8 @@ zune-jpeg = "0.5"
 zune-core = "0.5"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Native STEP (U4 P6, C3): cadrum and OCCT, never in the web build.
+bikecraft-host = { path = "../../../crates/bikecraft-host", features = ["step"] }
 pollster = "0.4"
 rfd = "0.18"
 
