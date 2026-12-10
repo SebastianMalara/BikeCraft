@@ -97,6 +97,9 @@ pub struct ParamPanel {
     /// Which opening this is: the body's scroll position belongs to one opening,
     /// so every panel starts with its first field in view.
     pub opened: u64,
+    /// The height the panel's content needs, measured on the last frame it was
+    /// drawn (header, body and footer). The layout uses it instead of an estimate.
+    pub measured: Option<f32>,
     /// The workspace it was opened in: it shows only there.
     pub workspace: usize,
 }

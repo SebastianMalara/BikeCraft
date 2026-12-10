@@ -9,7 +9,7 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_ui_kit::panels;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, Vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 
 type State = Option<BikeCraftApp>;
@@ -161,4 +161,92 @@ fn a_workspace_panel_closes_when_its_workspace_is_left() {
     a.open_command("measure3d");
     settle(&mut h);
     assert!(app(&mut h).probe.layout.is_some_and(|l| l.params.is_some()), "measure in Progetto's 3D view");
+}
+
+/// The open panel on screen: the side panel or the form window.
+fn open_panel(h: &mut Harness<'static, State>) -> Rect {
+    let a = app(h);
+    a.probe.window.or(a.probe.layout.and_then(|l| l.params)).expect("an open panel")
+}
+
+/// The tallest the open panel may grow (§3.7): a side panel up to its share of
+/// the work area (all of a short one), a window up to its share of the screen.
+fn height_cap(h: &mut Harness<'static, State>) -> f32 {
+    let a = app(h);
+    if a.probe.window.is_some() {
+        return panels::WINDOW_MAX_SHARE * a.probe.screen_size.y;
+    }
+    let work = a.probe.layout.expect("layout").work;
+    let inner = work.height() - 2.0 * panels::EDGE_GAP;
+    if work.height() < panels::SHORT_WORK_HEIGHT {
+        inner
+    } else {
+        (panels::PARAMS_MAX_HEIGHT_SHARE * work.height()).min(inner)
+    }
+}
+
+/// Every labelled node on screen with its box.
+fn labelled(h: &Harness<'static, State>) -> Vec<(String, Rect)> {
+    h.query_all(By::new().predicate(|n| n.label().is_some_and(|l| !l.is_empty())))
+        .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
+        .collect()
+}
+
+/// Labelled nodes whose box starts in `body` and runs past its bottom: text or
+/// controls the footer cuts through. Labels already on screen before the panel
+/// opened, and the drawing's readings and handles (the canvas behind a window),
+/// are not the panel's.
+fn cut_by_footer(h: &mut Harness<'static, State>, panel: Rect, body: Rect, before: &[(String, Rect)]) -> Vec<(String, Rect)> {
+    let a = app(h);
+    let canvas: Vec<Rect> = a.probe.readings.iter().map(|(_, r)| *r).chain(a.probe.handles.iter().copied()).collect();
+    labelled(h)
+        .into_iter()
+        .filter(|(label, _)| !before.iter().any(|(b, _)| b == label))
+        .filter(|(_, r)| !canvas.iter().any(|c| c.expand(2.0).contains(r.center())))
+        .filter(|(_, r)| r.left() >= panel.left() - 1.0 && r.right() <= panel.right() + 1.0)
+        .filter(|(_, r)| r.top() >= body.top() && r.top() < body.bottom() - 1.0 && r.bottom() > body.bottom() + 1.0)
+        .collect()
+}
+
+#[test]
+fn panels_open_with_their_last_row_above_the_footer() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(1280.0, 800.0), Vec2::new(1024.0, 768.0)] {
+        for starter in ["blank", "road"] {
+            let mut h = project(size, starter);
+            // Every panel on Road; the ones the issue names on Blank too.
+            let cmds: Vec<&str> = if starter == "road" {
+                std::iter::once("primary").chain(bikecraft_egui::forms::commands()).collect()
+            } else {
+                vec!["primary", "assisted_fit", "steering", "drive_wizard"]
+            };
+            for cmd in cmds {
+                app(&mut h).close_panel();
+                settle(&mut h);
+                let before = labelled(&h);
+                run(&mut h, cmd);
+                if app(&mut h).panel().is_none() {
+                    continue;
+                }
+                let panel = open_panel(&mut h);
+                let body = body(panel);
+                let at = format!("{cmd} on {starter} at {}x{}", size.x, size.y);
+                if panel.height() < height_cap(&mut h) - 1.0 {
+                    // Below its cap the panel fits its content: nothing is cut by
+                    // the footer, so the last row reads in full.
+                    let cut = cut_by_footer(&mut h, panel, body, &before);
+                    assert!(cut.is_empty(), "{at}: the footer cuts {cut:?} ({panel:?})");
+                } else {
+                    // At its cap the body scrolls; the panel still uses the room it has.
+                    assert!(panel.height() >= 300.0, "{at}: capped panel too short ({panel:?})");
+                }
+                if cmd == "primary" {
+                    // Every input of Primary dimensions, F (BB drop) included, is in view.
+                    for label in ["Reach", "Stack", "BB drop"] {
+                        let r = boxes(&h, label, panel);
+                        assert!(r.iter().any(|r| body.contains_rect(*r)), "{at}: {label} in view ({r:?}, body {body:?})");
+                    }
+                }
+            }
+        }
+    }
 }
