@@ -1382,21 +1382,54 @@ fn update_outline(app: &BikeCraftApp, form: &Form, draft: &[String], record: &mu
     Ok(())
 }
 
+type Inspection = Result<Vec<Vec<String>>, String>;
+/// The last inspection: document, language, slots and its rows.
+type Inspected = Option<(Value, String, Vec<String>, Inspection)>;
+
+thread_local! {
+    // Forms are rebuilt every frame: keep the inspector's rows for the last
+    // document, language and slots, so inspect and validate run once per change.
+    static INSPECTED: std::cell::RefCell<Inspected> = const { std::cell::RefCell::new(None) };
+    static INSPECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times the inspector has run the core on this thread (tests:
+/// repaints must not).
+#[doc(hidden)]
+pub fn inspections() -> usize {
+    INSPECTIONS.get()
+}
+
 fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
-    // The Studio library calls inspect for mounted bindings. Validate each
-    // portable preset of the active part, and show its status alongside its name.
     let doc = &c.app.doc().document;
     let has_binding = slots.iter().any(|slot| doc["component_presets"].get(*slot).is_some());
     if !has_binding {
         return;
     }
-    let result = match operation(c.app, "component.inspect", json!({"document":doc})) {
-        Ok(value) => value,
-        Err(message) => {
-            form.notes.push(message);
-            return;
+    let lang = c.app.lang().code();
+    let inspection = INSPECTED.with_borrow_mut(|cached| {
+        if let Some((document, language, keys, rows)) = cached.as_ref() {
+            if document == doc && language == lang && keys.iter().map(String::as_str).eq(slots.iter().copied()) {
+                return rows.clone();
+            }
         }
-    };
+        let rows = inspect(c, doc, slots);
+        *cached = Some((doc.clone(), lang.into(), slots.iter().map(|slot| slot.to_string()).collect(), rows.clone()));
+        rows
+    });
+    match inspection {
+        Ok(rows) => {
+            table(c, form, "binding", "library.parameters", &["catalogPreset.component", "library.part", "componenti.status"], rows)
+        }
+        Err(message) => form.notes.push(message),
+    }
+}
+
+fn inspect(c: &Ctx, doc: &Value, slots: &[&str]) -> Inspection {
+    // The Studio library calls inspect for mounted bindings. Validate each
+    // portable preset of the active part, and show its status alongside its name.
+    INSPECTIONS.set(INSPECTIONS.get() + 1);
+    let result = operation(c.app, "component.inspect", json!({"document":doc}))?;
     let mut rows = Vec::new();
     for &slot in slots {
         let binding = &doc["component_presets"][slot];
@@ -1426,7 +1459,7 @@ fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
             },
         ]);
     }
-    table(c, form, "binding", "library.parameters", &["catalogPreset.component", "library.part", "componenti.status"], rows);
+    Ok(rows)
 }
 
 const CATALOG_SLOTS: &[&str] = &[

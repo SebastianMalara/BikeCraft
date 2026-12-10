@@ -445,3 +445,30 @@ fn bore_type_without_bridge_hardware_applies_instead_of_panicking() {
     assert!(error.contains(a.lang().t("brake.studDiameter")), "{error}");
     assert_eq!(a.doc().document, before);
 }
+
+#[test]
+fn component_inspection_runs_once_per_document_not_per_repaint() {
+    // Ponytail audit #258: inspect and validate ran on every repaint.
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("parts_library");
+    choose(a, "family", "stem");
+    let registry = core(a, "component.library", json!({}));
+    let preset = registry["presets"].as_array().unwrap().iter().find(|p| p["family"] == "stem").unwrap();
+    choose(a, "preset", &format!("{}:{}", preset["id"].as_str().unwrap(), preset["revision"]));
+    a.form_action("library_review");
+    a.form_action("library_apply");
+    assert!(a.doc().document["component_presets"].get("stem").is_some(), "{:?}", a.panel().unwrap().error);
+    a.open_command("stem");
+    assert!(a.form().unwrap().field("binding").is_some());
+    let before = componenti::inspections();
+    for _ in 0..6 {
+        h.step();
+        let _ = app(&mut h).form();
+    }
+    assert_eq!(componenti::inspections(), before, "repaints reran the core");
+    set(app(&mut h), "stem_length_mm", "104");
+    assert!(app(&mut h).apply_panel());
+    let _ = app(&mut h).form();
+    assert_eq!(componenti::inspections(), before + 1, "an edit inspects again");
+}
