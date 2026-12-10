@@ -695,16 +695,18 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "cadrum"
 version = "0.9.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d25d0d8f2fcd2f86064379c799ba260c82cf873a248b916282ea952282acc9e"
 dependencies = [
  "cc",
+ "cmake",
  "cxx",
  "cxx-build",
+ "flate2",
  "glam",
  "lzma-rust2",
  "minreq",
+ "sha2 0.10.9",
  "tar",
+ "tempfile",
  "walkdir",
 ]
 

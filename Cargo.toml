@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["vendor/cadrum"]
 members = ["crates/bikecraft-cad", "crates/bikecraft-core", "crates/bikecraft-host", "crates/bikecraft-core-cli", "crates/bikecraft-presentation", "crates/bikecraft-wasm", "crates/bikecraft-sheet-pdf", "crates/bikecraft-sheet-pdf-wasm"]
 resolver = "2"
 

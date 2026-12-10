@@ -334,10 +334,12 @@ carries one lists it in the tree under Studies.
 
 ## Build, run, test
 
-The native app links OCCT for STEP (U4 P6 turns on `bikecraft-host/step`; the
-web build never does). The first native build downloads cadrum's prebuilt OCCT
-8.0.2 into the target folder, or set `OCCT_ROOT` to an existing copy; see
-`docs/deploy/native-step-occt.md` for the from-source route.
+The native app links OCCT 8.0.2 for STEP export. Plain `cargo build` and
+`cargo test` use the SHA-256-pinned cadrum prebuilt archive. The macOS
+packaging recipe builds OCCT from checksum-pinned source, caches it under
+`$CARGO_TARGET_DIR/occt-source` and ships the licence, corresponding source and
+relink instructions in the bundle. It requires a macOS C++ toolchain and CMake.
+The web build runs without OCCT. See the [native STEP build guide](../../docs/deploy/native-step-occt.md).
 
 ```sh
 export CARGO_TARGET_DIR=/Volumes/Workspace/Archivio/ghostex-prove/egui-u2/target
@@ -349,7 +351,8 @@ BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell --test draw
 cargo test --test esporta export_sheet_walk_through -- --nocapture   # U4 gate walk-through and its times
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test kinematics_shell   # K1 shell checks and the study shots
 NODE_PATH=<node_modules with playwright> node app/tests/kinematics-web.cjs http://127.0.0.1:8795/ /tmp/shots
-packaging/macos/build-app.sh             # -> $CARGO_TARGET_DIR/macos/BikeCraft.app
+packaging/macos/build-app.sh --verify-step # Source build and native export tests
+packaging/macos/build-app.sh               # Package from a clean commit into $CARGO_TARGET_DIR/macos/BikeCraft.app
 PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DIR/web-dist
 (cd $CARGO_TARGET_DIR/web-dist && python3 -m http.server 8795) &
 NODE_PATH=<node_modules with playwright, sharp> node tools/dpr-check.cjs http://127.0.0.1:8795/

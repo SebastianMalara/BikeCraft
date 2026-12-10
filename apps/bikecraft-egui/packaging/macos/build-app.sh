@@ -1,38 +1,80 @@
 #!/bin/sh
 # Builds an unsigned BikeCraft.app for macOS into $CARGO_TARGET_DIR/macos/BikeCraft.app.
 # Needs: Xcode command line tools (iconutil), rsvg-convert (brew install librsvg) for the icon.
-# Usage: packaging/macos/build-app.sh [--universal]
-set -e
+# Usage: packaging/macos/build-app.sh [--universal | --verify-step]
+set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
+repo="$(cd "$root/../.." && pwd)"
 cd "$root"
 : "${CARGO_TARGET_DIR:=$root/target}"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+mkdir -p "$CARGO_TARGET_DIR"
+CARGO_TARGET_DIR="$(cd "$CARGO_TARGET_DIR" && pwd)"
+export CARGO_TARGET_DIR
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$CARGO_BUILD_JOBS}"
+. "$here/native-build.sh"
 
-if [ "$1" = "--universal" ]; then
+case "$#:${1:-}" in
+  0:|1:--universal|1:--verify-step) ;;
+  *) echo "Usage: $0 [--universal | --verify-step]" >&2; exit 2 ;;
+esac
+host="$(rustc -vV | sed -n 's/^host: //p')"
+case "$host" in
+  aarch64-apple-darwin|x86_64-apple-darwin) ;;
+  *) echo "macOS Rust toolchain required, found $host" >&2; exit 2 ;;
+esac
+
+if [ "${1:-}" = "--verify-step" ]; then
+  build_native "$host"
+  cargo test --locked -p bikecraft-egui --release --features step-source --target "$host" --test genera
+  exit
+fi
+
+revision="$(git -C "$repo" rev-parse HEAD)"
+check_source_snapshot() {
+  if [ "$(git -C "$repo" rev-parse HEAD)" != "$revision" ] ||
+     [ -n "$(git -C "$repo" status --porcelain)" ]; then
+    echo "Package from a clean commit so the corresponding source matches the binary." >&2
+    exit 1
+  fi
+}
+check_source_snapshot
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+mkdir -p "$CARGO_TARGET_DIR/macos"
+staging="$(mktemp -d "$CARGO_TARGET_DIR/macos/bundle.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+trap 'exit 1' HUP INT TERM
+app="$staging/BikeCraft.app"
+resources="$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$resources"
+. "$here/relink-kit.sh"
+
+if [ "${1:-}" = "--universal" ]; then
   rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null
-  cargo build -p bikecraft-egui --bin bikecraft --release --target aarch64-apple-darwin
-  cargo build -p bikecraft-egui --bin bikecraft --release --target x86_64-apple-darwin
-  bin="$CARGO_TARGET_DIR/macos/bikecraft-universal"
-  mkdir -p "$CARGO_TARGET_DIR/macos"
+  build_native aarch64-apple-darwin
+  stage_occt_source "$resources/OCCT"
+  build_native x86_64-apple-darwin
+  stage_occt_source "$resources/OCCT"
+  bin="$staging/bikecraft-universal"
   lipo -create -output "$bin" \
     "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/bikecraft" "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/bikecraft"
 else
-  cargo build -p bikecraft-egui --bin bikecraft --release
-  bin="$CARGO_TARGET_DIR/release/bikecraft"
+  build_native "$host"
+  stage_occt_source "$resources/OCCT"
+  bin="$CARGO_TARGET_DIR/$host/release/bikecraft"
 fi
-
-app="$CARGO_TARGET_DIR/macos/BikeCraft.app"
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+check_source_snapshot
+stage_application_source "$resources/OCCT" "$revision"
+stage_notices "$resources"
 cp "$bin" "$app/Contents/MacOS/BikeCraft"
 strip -x "$app/Contents/MacOS/BikeCraft" 2>/dev/null || true
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 # Placeholder icon from icon.svg.
-set_dir="$CARGO_TARGET_DIR/macos/BikeCraft.iconset"
-rm -rf "$set_dir" && mkdir -p "$set_dir"
+set_dir="$staging/BikeCraft.iconset"
+mkdir -p "$set_dir"
 for s in 16 32 128 256 512; do
   rsvg-convert -w $s -h $s "$here/icon.svg" -o "$set_dir/icon_${s}x${s}.png"
   rsvg-convert -w $((s * 2)) -h $((s * 2)) "$here/icon.svg" -o "$set_dir/icon_${s}x${s}@2x.png"
@@ -43,4 +85,8 @@ rm -rf "$set_dir"
 # Unsigned on purpose; an ad-hoc signature only keeps Apple Silicon from refusing to start it.
 codesign --force --sign - "$app" >/dev/null 2>&1 || true
 touch "$app"
+destination="$CARGO_TARGET_DIR/macos/BikeCraft.app"
+rm -rf "$destination"
+mv "$app" "$destination"
+app="$destination"
 echo "$app ($(du -sh "$app" | cut -f1))"
