@@ -1,0 +1,52 @@
+#!/bin/sh
+# Stage the web build for the Cloudflare preview (deploy/wrangler.preview.jsonc).
+# Run from apps/bikecraft-egui after build-web.sh:
+#   deploy/stage-preview.sh [web-dist] [preview-dist]
+# Defaults: ${CARGO_TARGET_DIR:-target}/web-dist and target/preview-dist.
+#
+# Everything the page loads through the glue goes to a fingerprinted folder,
+# a/<hash>/ (hash of its contents): the main module and glue, the wasm-bindgen
+# snippets, the export worker and its module (export/), and the DejaVu faces
+# (fonts/). index.html names that folder, so a new release never mixes files with
+# an older one, and the folders of the last KEEP stagings (default 3) stay in the
+# destination, so a tab still running an older shell can start its own worker.
+# a/ is cached for a year; the page and the language files (i18n/, fetched next
+# to the page) revalidate.
+set -e
+cd "$(dirname "$0")/.."
+src="${1:-${CARGO_TARGET_DIR:-target}/web-dist}"
+dst="${2:-target/preview-dist}"
+keep="${KEEP:-3}"
+for f in bikecraft.js bikecraft_bg.wasm export-worker.js export/bikecraft_export.js \
+  export/bikecraft_export_bg.wasm fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html; do
+  [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
+done
+ls "$src"/snippets/*/*.js >/dev/null 2>&1 || { echo "stage-preview.sh: no snippets in $src" >&2; exit 1; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$tmp/"
+mkdir -p "$tmp/export" "$tmp/fonts"
+cp "$src/export/bikecraft_export.js" "$src/export/bikecraft_export_bg.wasm" "$tmp/export/"
+cp "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
+(cd "$src" && find snippets -name '*.js' -exec sh -c 'mkdir -p "$1/$(dirname "$0")" && cp "$0" "$1/$0"' {} "$tmp" \;)
+hash=$(cd "$tmp" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
+
+mkdir -p "$dst/a"
+rm -rf "$dst/a/$hash"
+cp -R "$tmp" "$dst/a/$hash"
+chmod -R a+rX "$dst/a/$hash"
+touch "$dst/a/$hash"
+# Keep the newest $keep fingerprinted folders.
+ls -t "$dst/a" | tail -n +"$((keep + 1))" | while read -r old; do rm -rf "${dst:?}/a/$old"; done
+
+rm -rf "$dst/i18n" && mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"
+sed -e "s#\"./bikecraft.js\"#\"./a/$hash/bikecraft.js\"#" \
+    -e 's#</head>#<link rel="icon" href="data:,"></head>#' \
+    -e 's#</body>#<span style="position:fixed;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;border-radius:1rem;background:rgb(34,43,53);color:white;padding:.2rem .55rem;font:600 11px system-ui">Anteprima / Preview</span></body>#' \
+    "$src/index.html" > "$dst/index.html"
+grep -q "./a/$hash/bikecraft.js" "$dst/index.html" || { echo "stage-preview.sh: index.html does not import ./bikecraft.js" >&2; exit 1; }
+printf '/*\n  X-Robots-Tag: noindex\n/a/*\n  Cache-Control: public, max-age=31536000, immutable\n' > "$dst/_headers"
+printf '/ /index.html 200\n' > "$dst/_redirects"
+printf '<!doctype html><meta charset="utf-8"><title>404</title><p>Pagina non trovata / Page not found. <a href="/">BikeCraft</a></p>\n' > "$dst/404.html"
+echo "staged $dst (assets in a/$hash)"

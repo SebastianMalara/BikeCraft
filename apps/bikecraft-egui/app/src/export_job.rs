@@ -9,7 +9,8 @@
 //! a fresh one).
 //!
 //! The sheet display also draws with the full DejaVu faces: [`fonts_ready`] fetches
-//! them on the web the first time Disegno draws (the worker reuses the cached files).
+//! them on the web the first time Disegno draws (the worker reuses the cached files);
+//! the page shows a loading line until then.
 
 use bikecraft_sheet_pdf::job::Job;
 
@@ -110,7 +111,11 @@ mod web {
     use super::Then;
     use crate::app::BikeCraftApp;
 
+    // wasm-bindgen writes this as `snippets/<crate>/inline0.js` next to the glue, so
+    // `../../` is the glue's folder: the worker and the faces resolve from there,
+    // also when the staging puts the assets in a fingerprinted folder.
     #[wasm_bindgen(inline_js = r#"
+const base = new URL('../../', import.meta.url);
 let worker = null, stage = '';
 const pending = new Map();
 let next = 0;
@@ -123,7 +128,7 @@ function fail(error) {
 }
 function start() {
   if (worker) return worker;
-  worker = new Worker(new URL('export-worker.js', document.baseURI), { type: 'module' });
+  worker = new Worker(new URL('export-worker.js', base), { type: 'module' });
   stage = 'loading';
   worker.onmessage = (event) => {
     const m = event.data, p = pending.get(m.id);
@@ -146,7 +151,7 @@ export function export_run(job) {
 export function export_stage() { return stage; }
 export function export_cancel() { fail(new Error('cancelled')); }
 async function bytes(url) {
-  const r = await fetch(new URL(url, document.baseURI));
+  const r = await fetch(new URL(url, base));
   if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
   return new Uint8Array(await r.arrayBuffer());
 }

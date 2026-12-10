@@ -533,14 +533,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                 }
                 if let Some(Ok(texture)) = stored.as_ref().map(|raster| &raster.texture) {
                     painter.image(texture.id(), paper, UV, Color32::WHITE);
-                } else if fonts {
-                    painter.text(
-                        paper.center(),
-                        Align2::CENTER_CENTER,
-                        app.lang().t("tavola.renderError"),
-                        theme::font(14.0),
-                        Color32::BLACK,
-                    );
+                } else {
+                    // The web build fetches the drawing faces on first use (U5).
+                    let (key, color) =
+                        if fonts { ("tavola.renderError", Color32::BLACK) } else { ("tavola.fontsLoading", Color32::from_gray(90)) };
+                    painter.text(paper.center(), Align2::CENTER_CENTER, app.lang().t(key), theme::font(14.0), color);
                 }
                 if let Some(overlay) = app.doc().sheet.overlay {
                     overlay(app, &painter.with_clip_rect(paper), transform);

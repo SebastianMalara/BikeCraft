@@ -73,11 +73,16 @@ Warm jobs pay the JSON copy and the transfer.
 
 ## Open points
 
-- Not done from the plan: fingerprinted asset names and keeping old assets for a
-  loaded older shell; Self-hosted packaging and the preview deploy staging must copy
-  `export/`, `export-worker.js`, `fonts/` and `snippets/`.
+- Staging: `deploy/stage-preview.sh` puts the glue, main module, snippets, export
+  worker and module and the faces in a fingerprinted folder `a/<hash>/` (cached for
+  a year) and keeps the last three, so a tab on an older shell still finds its own
+  worker and module. The snippet resolves the worker and the faces from the glue's
+  folder. Language files stay next to the page. The Self-hosted package does not
+  ship the egui web build yet (it serves Studio); when it does, it should serve the
+  same staged folder.
 - Results of a job still download when the user edited the project meanwhile (the
   file is the state at the click).
-- Disegno shows a blank page until the faces arrive on first use.
+- Disegno shows "Loading the sheet fonts…" on the page until the faces arrive on
+  first use.
 - The officina tile count now comes from the layout alone; an encoding error (a
   missing glyph) shows at export time instead of in the tile line.
