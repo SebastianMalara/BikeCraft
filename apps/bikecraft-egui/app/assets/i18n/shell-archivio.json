@@ -1,0 +1,114 @@
+{
+  "revisions": {
+    "it": "Revisioni",
+    "en": "Revisions",
+    "de": "Revisionen",
+    "es": "Revisiones",
+    "fr": "Révisions",
+    "pt": "Revisões"
+  },
+  "archive_retention": {
+    "it": "Le revisioni restano in questo browser: fino a 24 revisioni o 4 MB. Cancellare i dati del sito le rimuove; scarica il JSON dei progetti da conservare.",
+    "en": "Revisions stay in this browser: up to 24 revisions or 4 MB. Clearing site data removes them; download the JSON of projects you want to keep.",
+    "de": "Revisionen bleiben in diesem Browser: bis zu 24 Revisionen oder 4 MB. Das Löschen der Websitedaten entfernt sie; laden Sie das JSON der Projekte herunter, die Sie behalten möchten.",
+    "es": "Las revisiones se guardan en este navegador: hasta 24 revisiones o 4 MB. Borrar los datos del sitio las elimina; descarga el JSON de los proyectos que quieras conservar.",
+    "fr": "Les révisions restent dans ce navigateur : jusqu’à 24 révisions ou 4 Mo. Effacer les données du site les supprime ; téléchargez le JSON des projets à conserver.",
+    "pt": "As revisões ficam neste navegador: até 24 revisões ou 4 MB. Limpar os dados do site remove-as; descarregue o JSON dos projetos que quer guardar."
+  },
+  "archive_retention_native": {
+    "it": "Le revisioni restano su questo computer: fino a 24 revisioni o 4 MB.",
+    "en": "Revisions stay on this computer: up to 24 revisions or 4 MB.",
+    "de": "Revisionen bleiben auf diesem Computer: bis zu 24 Revisionen oder 4 MB.",
+    "es": "Las revisiones se guardan en este ordenador: hasta 24 revisiones o 4 MB.",
+    "fr": "Les révisions restent sur cet ordinateur : jusqu’à 24 révisions ou 4 Mo.",
+    "pt": "As revisões ficam neste computador: até 24 revisões ou 4 MB."
+  },
+  "archive_no_project": {
+    "it": "Apri un progetto per archiviarne la revisione corrente.",
+    "en": "Open a project to archive its current revision.",
+    "de": "Öffnen Sie ein Projekt, um seine aktuelle Revision zu archivieren.",
+    "es": "Abre un proyecto para archivar su revisión actual.",
+    "fr": "Ouvrez un projet pour archiver sa révision actuelle.",
+    "pt": "Abra um projeto para arquivar a revisão atual."
+  },
+  "archive_opened_step": {
+    "it": "Aperto dall’archivio",
+    "en": "Opened from the archive",
+    "de": "Aus dem Archiv geöffnet",
+    "es": "Abierto desde el archivo",
+    "fr": "Ouvert depuis les archives",
+    "pt": "Aberto a partir do arquivo"
+  },
+  "archive_err_unavailable": {
+    "it": "Archivio locale non disponibile nel browser.",
+    "en": "The local archive is unavailable in this browser.",
+    "de": "Das lokale Archiv ist in diesem Browser nicht verfügbar.",
+    "es": "El archivo local no está disponible en este navegador.",
+    "fr": "Les archives locales sont indisponibles dans ce navigateur.",
+    "pt": "O arquivo local está indisponível neste navegador."
+  },
+  "archive_err_unreadable": {
+    "it": "Archivio locale illeggibile. Cancella i dati del sito e riprova.",
+    "en": "The local archive could not be read. Clear the site data and try again.",
+    "de": "Das lokale Archiv konnte nicht gelesen werden. Löschen Sie die Websitedaten und versuchen Sie es erneut.",
+    "es": "No se pudo leer el archivo local. Borra los datos del sitio y vuelve a intentarlo.",
+    "fr": "Les archives locales sont illisibles. Effacez les données du site puis réessayez.",
+    "pt": "Não foi possível ler o arquivo local. Limpe os dados do site e tente novamente."
+  },
+  "archive_err_full": {
+    "it": "Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.",
+    "en": "The browser archive is full (24 revisions or 4 MB). Export your projects as JSON, then clear the site data.",
+    "de": "Das Browserarchiv ist voll (24 Revisionen oder 4 MB). Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.",
+    "es": "El archivo del navegador está lleno (24 revisiones o 4 MB). Exporta tus proyectos como JSON y luego borra los datos del sitio.",
+    "fr": "Les archives du navigateur sont pleines (24 révisions ou 4 Mo). Exportez vos projets en JSON, puis effacez les données du site.",
+    "pt": "O arquivo do navegador está cheio (24 revisões ou 4 MB). Exporte os projetos como JSON e depois limpe os dados do site."
+  },
+  "archive_err_storage": {
+    "it": "Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.",
+    "en": "Browser storage is full or unavailable. Export your projects as JSON, then clear the site data.",
+    "de": "Der Browserspeicher ist voll oder nicht verfügbar. Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.",
+    "es": "El almacenamiento del navegador está lleno o no está disponible. Exporta tus proyectos como JSON y luego borra los datos del sitio.",
+    "fr": "Le stockage du navigateur est plein ou indisponible. Exportez vos projets en JSON, puis effacez les données du site.",
+    "pt": "O armazenamento do navegador está cheio ou indisponível. Exporte os projetos como JSON e depois limpe os dados do site."
+  },
+  "archive_err_size": {
+    "it": "Il progetto supera il limite di 512 kB dell'archivio.",
+    "en": "The project exceeds the archive limit of 512 kB.",
+    "de": "Das Projekt überschreitet die Archivgrenze von 512 kB.",
+    "es": "El proyecto supera el límite del archivo de 512 kB.",
+    "fr": "Le projet dépasse la limite d’archivage de 512 ko.",
+    "pt": "O projeto excede o limite de 512 kB do arquivo."
+  },
+  "archive_err_name": {
+    "it": "Il progetto non ha un nome valido.",
+    "en": "The project does not have a valid name.",
+    "de": "Das Projekt hat keinen gültigen Namen.",
+    "es": "El proyecto no tiene un nombre válido.",
+    "fr": "Le projet n’a pas de nom valide.",
+    "pt": "O projeto não tem um nome válido."
+  },
+  "archive_err_note": {
+    "it": "La nota può contenere fino a 120 caratteri, senza a capo né caratteri di controllo.",
+    "en": "An archive note can contain up to 120 characters, without line breaks or control characters.",
+    "de": "Eine Archivnotiz darf bis zu 120 Zeichen ohne Zeilenumbrüche oder Steuerzeichen enthalten.",
+    "es": "Una nota de archivo admite hasta 120 caracteres, sin saltos de línea ni caracteres de control.",
+    "fr": "Une note d’archive peut contenir jusqu’à 120 caractères, sans retour à la ligne ni caractère de contrôle.",
+    "pt": "Uma nota de arquivo pode conter até 120 caracteres, sem quebras de linha nem caracteres de controlo."
+  },
+  "archive_err_query": {
+    "it": "La ricerca può contenere fino a 120 caratteri.",
+    "en": "The search can contain up to 120 characters.",
+    "de": "Die Suche darf bis zu 120 Zeichen lang sein.",
+    "es": "La búsqueda admite hasta 120 caracteres.",
+    "fr": "La recherche peut contenir jusqu’à 120 caractères.",
+    "pt": "A pesquisa pode conter até 120 caracteres."
+  },
+  "archive_err_altered": {
+    "it": "La revisione archiviata è stata alterata e non può essere aperta.",
+    "en": "The archived revision was altered and cannot be opened.",
+    "de": "Die archivierte Revision wurde verändert und kann nicht geöffnet werden.",
+    "es": "La revisión archivada se ha alterado y no se puede abrir.",
+    "fr": "La révision archivée a été modifiée et ne peut pas être ouverte.",
+    "pt": "A revisão arquivada foi alterada e não pode ser aberta."
+  }
+}

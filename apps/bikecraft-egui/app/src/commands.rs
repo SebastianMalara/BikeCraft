@@ -175,6 +175,7 @@ pub const COMMANDS: &[Command] = &[
     app!("import_bcad", "import_bcad", "file-input", None, Always, Action::ImportBcad),
     app!("save", "save", "save", cmd(Key::S), Document, Action::Save),
     app!("save_as", "save_as", "save", cmd_shift(Key::S), Document, Action::SaveAs),
+    app!("archive", "inspector.archive", "history", None, Always, Action::Archive),
     app!("close_tab", "close_tab", "x", cmd(Key::W), Document, Action::CloseTab),
     app!("next_tab", "next_tab", "chevron-right", sc(false, false, true, Key::Tab), SeveralDocuments, Action::NextTab),
     app!("prev_tab", "prev_tab", "chevron-left", sc(false, true, true, Key::Tab), SeveralDocuments, Action::PrevTab),

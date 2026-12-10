@@ -18,6 +18,8 @@ pub enum Action {
     SaveAs,
     ImportBikegeocalc,
     ImportBcad,
+    /// The project revision archive window.
+    Archive,
     /// Close the active project's tab (asks when it has unsaved changes).
     CloseTab,
     NextTab,

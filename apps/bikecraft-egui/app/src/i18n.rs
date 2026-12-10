@@ -70,6 +70,8 @@ shell_files!(
     "shell-genera.json",
     // K1 suspension kinematics: the study window of the `kinematics` command.
     "shell-kinematics.json",
+    // Project archive, encrypted sharing and templates (Start page, File commands).
+    "shell-archivio.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

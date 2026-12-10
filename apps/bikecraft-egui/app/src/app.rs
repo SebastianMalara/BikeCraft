@@ -31,6 +31,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     let (key, icon) = match step.kind.as_str() {
         "opened" => ("opened_step", "folder-open"),
         "example" => ("opened_step", "book-open"),
+        "archived" => ("archive_opened_step", "history"),
         "new" => ("new_step", "file-plus"),
         "imported" => ("imported", "file-input"),
         "params" => ("params_change", "ruler"),
@@ -379,6 +380,10 @@ pub struct BikeCraftApp {
     pub settings_page: settings::Page,
     pub search: String,
     pub link_dialog: Option<String>,
+    /// The project archive window ([`crate::project_windows`]).
+    pub archive: Option<crate::project_windows::ArchiveWindow>,
+    /// Where the archive lives: `localStorage` in the browser, a data folder natively.
+    pub store: Box<dyn crate::store::Store>,
     pub import_review: Option<ImportReview>,
     pub about_open: bool,
     pub toasts: Vec<Toast>,
@@ -528,6 +533,8 @@ impl BikeCraftApp {
             settings_page: settings::Page::General,
             search: String::new(),
             link_dialog: None,
+            archive: None,
+            store: crate::store::default_store(),
             import_review: None,
             about_open: false,
             toasts: Vec::new(),
@@ -1450,6 +1457,7 @@ impl BikeCraftApp {
             }
             Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, None),
             Action::ImportBcad => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bcad, None),
+            Action::Archive => self.open_archive(),
             Action::Save => self.save_doc(self.active, ctx, false),
             Action::SaveAs => self.save_doc(self.active, ctx, true),
             Action::CloseTab => self.request_close(self.active),
@@ -1818,6 +1826,8 @@ impl BikeCraftApp {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {
                 self.link_dialog = None;
+            } else if self.archive.is_some() {
+                self.archive = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
             } else {
@@ -1942,6 +1952,7 @@ impl BikeCraftApp {
             self.settings_page = page;
         }
         crate::chrome::dialogs(self, ui);
+        crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
         #[cfg(target_family = "wasm")]

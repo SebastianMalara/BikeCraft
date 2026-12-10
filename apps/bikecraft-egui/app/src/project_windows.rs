@@ -1,0 +1,323 @@
+//! Project-level windows of the Start page and the File commands (UI plan §3.1,
+//! §3.5): the revision archive. They are modal, like Studio's dialogs, and keep
+//! their state in the app so tests can drive them without pixels.
+
+use bikecraft_ui_kit::theme::{self, size};
+use bikecraft_ui_kit::widgets;
+use egui::{Id, RichText, Ui};
+use serde_json::Value;
+
+use crate::app::BikeCraftApp;
+use crate::archive;
+use crate::i18n::Lang;
+
+/// The open archive window.
+#[derive(Default)]
+pub struct ArchiveWindow {
+    /// Revision note typed before **Archive current revision**.
+    pub note: String,
+    pub query: String,
+    /// The rows matching `query`, newest first.
+    pub rows: Vec<archive::Row>,
+    pub status: String,
+    pub error: Option<String>,
+}
+
+/// A geometry field's label as Studio names it in the archive summary.
+fn field_label(lang: Lang, field: &str) -> String {
+    for key in [format!("geometry.field.{field}"), format!("import.field.{field}")] {
+        if lang.has(&key) {
+            return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
+        }
+    }
+    field.to_string()
+}
+
+/// Studio's `changeSummary`: "Since 0b75c30a2f2c: Reach 385 → 392 mm." for the
+/// dimensions changed since the previous revision with the same name.
+pub fn change_summary(lang: Lang, changes: Option<&Value>) -> String {
+    let Some(changes) = changes.filter(|c| c.is_object()) else { return lang.t("archive.firstRevision").to_string() };
+    let code = lang.code();
+    let value = |v: &Value| v.as_f64().map_or_else(|| "—".to_string(), |n| bikecraft_presentation::standard_dimensions::number(n, 1, code));
+    let fields = changes["fields"].as_array().cloned().unwrap_or_default();
+    let mut parts: Vec<String> = fields
+        .iter()
+        .map(|f| {
+            let field = f["field"].as_str().unwrap_or("");
+            lang.f(
+                "archive.change",
+                &[
+                    ("field", &field_label(lang, field)),
+                    ("before", &value(&f["before"])),
+                    ("after", &value(&f["after"])),
+                    ("unit", if field.ends_with("_angle") { "°" } else { "mm" }),
+                ],
+            )
+        })
+        .collect();
+    let hidden = changes["count"].as_u64().map_or(0, |c| c.saturating_sub(fields.len() as u64));
+    if hidden > 0 {
+        parts.push(lang.f("archive.changesMore", &[("count", &hidden.to_string())]));
+    }
+    if changes["other"].as_bool() == Some(true) {
+        parts.push(lang.t(if parts.is_empty() { "archive.onlyOtherChanges" } else { "archive.otherChanges" }).to_string());
+    }
+    if parts.is_empty() {
+        return lang.t("archive.noChanges").to_string();
+    }
+    let against: String = changes["against"].as_str().unwrap_or("").chars().take(12).collect();
+    lang.f("archive.changes", &[("revision", &against), ("changes", &parts.join(", "))])
+}
+
+impl BikeCraftApp {
+    /// Open the archive window (Start rail **Revisions**, command `archive`).
+    pub fn open_archive(&mut self) {
+        self.archive = Some(ArchiveWindow::default());
+        self.archive_refresh(None);
+    }
+
+    /// Reload the rows for the window's search; `message` replaces the count.
+    pub fn archive_refresh(&mut self, message: Option<String>) {
+        let lang = self.lang();
+        let query = self.archive.as_ref().map(|w| w.query.clone()).unwrap_or_default();
+        let result = archive::list(self.store.as_ref(), &query);
+        let Some(w) = self.archive.as_mut() else { return };
+        match result {
+            Ok(rows) => {
+                w.status = message.unwrap_or_else(|| match rows.len() {
+                    0 if query.trim().is_empty() => lang.t("archive.empty").to_string(),
+                    0 => lang.t("archive.noMatch").to_string(),
+                    1 => lang.f("archive.count.one", &[("count", "1")]),
+                    n => lang.f("archive.count.other", &[("count", &n.to_string())]),
+                });
+                w.rows = rows;
+            }
+            Err(e) => {
+                w.rows.clear();
+                w.status.clear();
+                w.error = Some(lang.t(e.key()).to_string());
+            }
+        }
+    }
+
+    /// **Archive current revision** of the active project with the window's note.
+    /// Returns the stored row and whether it is new.
+    pub fn archive_current(&mut self) -> Result<(archive::Row, bool), String> {
+        let lang = self.lang();
+        if !self.has_doc() {
+            return Err(lang.t("archive_no_project").to_string());
+        }
+        let note = self.archive.as_ref().map(|w| w.note.clone()).unwrap_or_default();
+        // As Studio did, the archive keeps the document the core normalises.
+        let document = self.engine.normalize(self.doc().history.document()).map_err(|e| self.host_error(&e))?;
+        let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(archive::now_ms()));
+        match result {
+            Ok((row, created)) => {
+                let key = if created {
+                    "archive.saved"
+                } else if note.trim().is_empty() {
+                    "archive.alreadySaved"
+                } else {
+                    "archive.noteKept"
+                };
+                if let Some(w) = self.archive.as_mut() {
+                    w.error = None;
+                    w.query.clear();
+                    if created {
+                        w.note.clear();
+                    }
+                }
+                self.archive_refresh(Some(lang.t(key).to_string()));
+                Ok((row, created))
+            }
+            Err(e) => {
+                let msg = lang.t(e.key()).to_string();
+                if let Some(w) = self.archive.as_mut() {
+                    w.error = Some(msg.clone());
+                }
+                Err(msg)
+            }
+        }
+    }
+
+    /// **Open**: the archived revision in a new tab, as a saved project.
+    pub fn open_archived(&mut self, revision: &str) -> bool {
+        let lang = self.lang();
+        match archive::get(self.store.as_ref(), revision) {
+            Ok((_, document)) => {
+                if self.load(document, None, "archived", true) {
+                    self.archive = None;
+                    self.toast(lang.t("archive.opened"), false);
+                    return true;
+                }
+                false
+            }
+            Err(e) => {
+                if let Some(w) = self.archive.as_mut() {
+                    w.error = Some(lang.t(e.key()).to_string());
+                }
+                false
+            }
+        }
+    }
+
+    /// **Download JSON** of an archived revision (Studio's Save format), without
+    /// touching the open projects.
+    pub fn download_archived(&mut self, revision: &str) {
+        let lang = self.lang();
+        let result = archive::get(self.store.as_ref(), revision).map_err(|e| lang.t(e.key()).to_string()).and_then(|(row, document)| {
+            let name = format!("bikecraft-{}.json", &row.revision[..12]);
+            crate::io::export_file(&name, &bikecraft_host::project::save(&document))
+        });
+        if let Some(w) = self.archive.as_mut() {
+            match result {
+                Ok(()) => {
+                    w.error = None;
+                    w.status = lang.t("archive.downloadReady").to_string();
+                }
+                Err(e) => w.error = Some(e),
+            }
+        }
+    }
+}
+
+/// Draw the open project windows.
+pub fn show(app: &mut BikeCraftApp, ui: &mut Ui) {
+    archive_window(app, ui);
+}
+
+fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
+    let Some(mut w) = app.archive.take() else { return };
+    let lang = app.lang();
+    let t = app.tokens;
+    let ctx = ui.ctx().clone();
+    let has_doc = app.has_doc();
+    let doc_name = if has_doc { app.doc_name() } else { String::new() };
+    let mut save = false;
+    let mut search = false;
+    let mut close = false;
+    let mut open: Option<String> = None;
+    let mut download: Option<String> = None;
+    let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
+    egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
+        ui.set_width(width);
+        ui.label(RichText::new(lang.t("inspector.archive")).font(theme::font_semibold(size::FONT_HEADING)));
+        let retention = if crate::commands::WEB { "archive_retention" } else { "archive_retention_native" };
+        ui.label(RichText::new(lang.t(retention)).size(size::FONT_SMALL).color(t.text_dim));
+        ui.add_space(8.0);
+        if has_doc {
+            ui.label(RichText::new(lang.t("archive.note")).size(size::FONT_SMALL));
+            let note = ui.add(
+                egui::TextEdit::singleline(&mut w.note)
+                    .id(Id::NULL.with("archive-note"))
+                    .char_limit(archive::NOTE_MAX)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(&doc_name),
+            );
+            if note.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                save = true;
+            }
+            ui.label(RichText::new(lang.t("archive.noteHelp")).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(4.0);
+            if widgets::button(ui, lang.t("archive.save"), widgets::Kind::Primary, true).clicked() {
+                save = true;
+            }
+        } else {
+            ui.label(RichText::new(lang.t("archive_no_project")).size(size::FONT_SMALL).color(t.text_dim));
+        }
+        ui.add_space(10.0);
+        ui.separator();
+        ui.label(RichText::new(lang.t("archive.list")).font(theme::font_semibold(size::FONT_BODY)));
+        ui.horizontal(|ui| {
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut w.query)
+                    .id(Id::NULL.with("archive-query"))
+                    .char_limit(archive::QUERY_MAX)
+                    .desired_width((width - 120.0).max(120.0))
+                    .hint_text(lang.t("archive.searchLabel")),
+            );
+            if field.changed() || (field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                search = true;
+            }
+            if widgets::button(ui, lang.t("archive.search"), widgets::Kind::Secondary, true).clicked() {
+                search = true;
+            }
+        });
+        if let Some(e) = &w.error {
+            ui.label(RichText::new(e).color(t.error));
+        }
+        if !w.status.is_empty() {
+            ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
+        }
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical().id_salt("archive-rows").max_height(340.0).auto_shrink([false, true]).show(ui, |ui| {
+            for row in &w.rows {
+                egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(&row.name).font(theme::font_semibold(size::FONT_BODY)));
+                    if let Some(note) = &row.note {
+                        ui.label(lang.f("archive.noteQuote", &[("note", note)]));
+                    }
+                    let kind = lang.t(if row.kind == "assembly" { "archive.assembly" } else { "archive.frame" });
+                    ui.label(
+                        RichText::new(format!("{kind} · {} · {}", archive::shown_time(&row.archived_at), &row.revision[..12]))
+                            .size(size::FONT_SMALL)
+                            .color(t.text_dim),
+                    );
+                    ui.label(RichText::new(change_summary(lang, row.changes.as_ref())).size(size::FONT_SMALL));
+                    ui.horizontal(|ui| {
+                        if widgets::button(ui, lang.t("archive.open"), widgets::Kind::Secondary, true).clicked() {
+                            open = Some(row.revision.clone());
+                        }
+                        if widgets::button(ui, lang.t("archive.download"), widgets::Kind::Quiet, true).clicked() {
+                            download = Some(row.revision.clone());
+                        }
+                    });
+                });
+                ui.separator();
+            }
+        });
+        ui.add_space(8.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+                close = true;
+            }
+        });
+    });
+    if close {
+        return;
+    }
+    app.archive = Some(w);
+    if save {
+        let _ = app.archive_current();
+    } else if search {
+        if let Some(w) = app.archive.as_mut() {
+            w.error = None;
+        }
+        app.archive_refresh(None);
+    }
+    if let Some(rev) = open {
+        app.open_archived(&rev);
+    } else if let Some(rev) = download {
+        app.download_archived(&rev);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn change_summaries_follow_studio() {
+        let l = Lang::En;
+        assert_eq!(change_summary(l, None), "First revision with this name.");
+        let c = json!({"against": "0b75c30a2f2cffff", "fields": [{"field": "reach", "before": 385.0, "after": 392.0}], "count": 1, "other": false});
+        let s = change_summary(l, Some(&c));
+        assert!(s.starts_with("Since 0b75c30a2f2c: ") && s.contains("385 → 392 mm"), "{s}");
+        let none = json!({"against": "a", "fields": [], "count": 0, "other": false});
+        assert_eq!(change_summary(l, Some(&none)), "Same dimensions as the previous revision with this name.");
+        let other = json!({"against": "a", "fields": [], "count": 0, "other": true});
+        assert!(change_summary(l, Some(&other)).contains("same frame dimensions, other settings changed"));
+    }
+}
