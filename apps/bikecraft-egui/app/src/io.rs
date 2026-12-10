@@ -232,6 +232,14 @@ pub mod web {
             self.0.iter().find(|snapshot| snapshot.entry.path == name).map(|snapshot| snapshot.json.as_bytes().to_vec())
         }
 
+        /// Forget every snapshot (Settings → Privacy).
+        pub(crate) fn clear(&mut self) {
+            self.0.clear();
+            if let Some(storage) = Self::storage() {
+                let _ = storage.remove_item(Self::KEY);
+            }
+        }
+
         pub(crate) fn record(&mut self, entry: Recent, bytes: Vec<u8>) -> bool {
             let Ok(json) = String::from_utf8(bytes) else { return false };
             self.0.retain(|snapshot| snapshot.entry.path != entry.path);

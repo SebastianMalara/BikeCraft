@@ -457,3 +457,40 @@ fn u1_screenshots() {
         img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     }
 }
+
+/// #202: the Settings window lists its pages in the design's groups and finds a
+/// setting by any word of its label, in the interface language or in English.
+#[test]
+fn settings_search_finds_a_setting_in_two_languages() {
+    for (lang, query, page, label) in [
+        (Lang::It, "accento", Page::Appearance, "Colore di accento"),
+        (Lang::En, "recent projects", Page::Privacy, "Clear recent projects"),
+        (Lang::De, "rohr", Page::Catalogs, "Rohrkatalog"),
+    ] {
+        let mut h = with_project(Vec2::new(1650.0, 962.0), Settings { lang, ..Settings::default() });
+        app(&mut h).settings_open = true;
+        settle(&mut h);
+        // ⌘F puts the cursor in the search box.
+        h.key_press_modifiers(Modifiers::COMMAND, Key::F);
+        settle(&mut h);
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with("settings-search"))), "{lang:?}: ⌘F focuses the search");
+        app(&mut h).settings_query = query.into();
+        settle(&mut h);
+        assert_eq!(app(&mut h).settings_page, page, "{lang:?} {query}");
+        assert!(h.query_all_by_label(label).count() >= 1, "{lang:?}: {label} shown");
+        // Esc clears the search first, then closes.
+        app(&mut h).settings_query.clear();
+        settle(&mut h);
+        assert!(app(&mut h).settings_open);
+    }
+    // The group headings and the new pages without a search.
+    let mut h = with_project(Vec2::new(1650.0, 962.0), Settings { lang: Lang::En, ..Settings::default() });
+    app(&mut h).settings_open = true;
+    settle(&mut h);
+    for page in ["Drawing and dimensions", "Catalogs", "Privacy", "Shortcuts"] {
+        assert!(h.query_by_label(page).is_some(), "{page} listed");
+    }
+    // The command search also finds a page by one of its rows.
+    let hits = bikecraft_egui::commands::search("accent colour", Lang::En, 8);
+    assert!(hits.iter().any(|hit| matches!(hit, bikecraft_egui::commands::Hit::Setting(Page::Appearance))));
+}

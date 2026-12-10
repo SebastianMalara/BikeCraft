@@ -135,12 +135,37 @@ pub enum Page {
     Appearance,
     Layout,
     Units,
+    Drawing,
+    Catalogs,
     Navigation,
     Shortcuts,
+    Cad,
+    Privacy,
 }
 
+/// The page groups of the Settings design (UI plan §3.6): General alone, then
+/// Look, Work, Input and Extend.
+pub const GROUPS: &[(&str, &[Page])] = &[
+    ("", &[Page::General]),
+    ("settings.group.look", &[Page::Appearance, Page::Layout]),
+    ("settings.group.work", &[Page::Units, Page::Drawing, Page::Catalogs]),
+    ("settings.group.input", &[Page::Navigation, Page::Shortcuts]),
+    ("settings.group.extend", &[Page::Cad, Page::Privacy]),
+];
+
 impl Page {
-    pub const ALL: [Page; 6] = [Page::General, Page::Appearance, Page::Layout, Page::Units, Page::Navigation, Page::Shortcuts];
+    pub const ALL: [Page; 10] = [
+        Page::General,
+        Page::Appearance,
+        Page::Layout,
+        Page::Units,
+        Page::Drawing,
+        Page::Catalogs,
+        Page::Navigation,
+        Page::Shortcuts,
+        Page::Cad,
+        Page::Privacy,
+    ];
 
     /// The page's message key (its title).
     pub fn key(self) -> &'static str {
@@ -149,8 +174,12 @@ impl Page {
             Page::Appearance => "appearance",
             Page::Layout => "layout",
             Page::Units => "units",
+            Page::Drawing => "settings.page.drawing",
+            Page::Catalogs => "settings.page.catalogs",
             Page::Navigation => "navigation",
             Page::Shortcuts => "shortcuts",
+            Page::Cad => "settings.page.cad",
+            Page::Privacy => "settings.page.privacy",
         }
     }
 
@@ -160,10 +189,100 @@ impl Page {
             Page::Appearance => "sun",
             Page::Layout => "panel-right",
             Page::Units => "ruler",
+            Page::Drawing => "pencil-ruler",
+            Page::Catalogs => "book-open",
             Page::Navigation => "mouse",
             Page::Shortcuts => "keyboard",
+            Page::Cad => "box",
+            Page::Privacy => "lock",
         }
     }
+
+    /// Whether this build has the page: CAD and STEP needs the native app (local
+    /// programs and OCCT), so the web build leaves it out.
+    pub fn available(self) -> bool {
+        self != Page::Cad || cfg!(not(target_family = "wasm"))
+    }
+
+    /// The message keys of the page's rows (labels, hints and choices): what the
+    /// Settings search reads. Kept next to the page so a new row is searchable.
+    pub fn rows(self) -> &'static [&'static str] {
+        match self {
+            Page::General => &["language", "language_hint", "settings_auto"],
+            Page::Appearance => &["theme", "light", "dark", "system", "accent", "ui_scale", "ui_scale_hint"],
+            Page::Layout => &["reset_layout", "reset_layout_hint", "layout_now"],
+            Page::Units => &["length_unit", "length_hint"],
+            Page::Drawing => &["settings.readings", "settings.readingsHint", "settings.hiddenReadings", "settings.showHidden"],
+            Page::Catalogs => &["settings.tubeCatalog", "settings.tubeCatalogHint"],
+            Page::Navigation => &["wheel", "wheel_hint", "wheel_zoom", "wheel_pan", "pan_how", "zoom_how"],
+            Page::Shortcuts => &["shortcuts_hint"],
+            Page::Cad => &["settings.step", "settings.stepHint", "settings.programs", "settings.programsHint"],
+            Page::Privacy => &["settings.stored", "settings.storedHint", "settings.clearRecent", "settings.clearRecentHint"],
+        }
+    }
+}
+
+/// Lower case without the common Latin accents, so "unita" finds "Unità".
+fn fold(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'ç' => 'c',
+            'è' | 'é' | 'ê' | 'ë' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ñ' => 'n',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' => 'u',
+            'ß' => 's',
+            c => c,
+        })
+        .collect()
+}
+
+/// One page the Settings search found: the page and the labels that matched.
+#[derive(Debug, PartialEq)]
+pub struct Found {
+    pub page: Page,
+    /// Message keys of the matching rows (empty when only the title matched).
+    pub rows: Vec<&'static str>,
+}
+
+/// The Settings search: pages whose title or rows contain every word of `query`
+/// in the interface language (or in English, as the command search allows).
+/// Pages keep their order; an empty query finds nothing.
+pub fn search(lang: Lang, query: &str) -> Vec<Found> {
+    let words: Vec<String> = fold(query).split_whitespace().map(String::from).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let hit = |key: &str| {
+        [lang, Lang::En].iter().any(|l| {
+            let text = fold(l.t(key));
+            words.iter().all(|w| text.contains(w.as_str()))
+        })
+    };
+    Page::ALL
+        .iter()
+        .filter(|p| p.available())
+        .filter_map(|&page| {
+            let rows: Vec<&'static str> = page.rows().iter().copied().filter(|k| hit(k)).collect();
+            (hit(page.key()) || !rows.is_empty()).then_some(Found { page, rows })
+        })
+        .collect()
+}
+
+/// What the Settings window shows that lives outside [`Settings`].
+#[derive(Clone, Debug, Default)]
+pub struct Info {
+    /// Panel sizes now (Layout page).
+    pub layout_note: String,
+    /// Records in the tube catalog the core uses (Catalogs page).
+    pub tube_records: usize,
+    /// Recent projects remembered on this device (Privacy page).
+    pub recent: usize,
+    /// (program, installed path) for the local CAD programs (CAD and STEP page).
+    pub programs: Vec<(&'static str, Option<String>)>,
 }
 
 /// What the Settings window asks the app to do.
@@ -171,16 +290,19 @@ impl Page {
 pub enum Out {
     Close,
     ResetLayout,
+    ClearRecent,
 }
 
-/// The Settings window: page list on the left, rows on the right, footer.
-/// Width 720 (560–960), at most 85 % of the window, centred; moved by its
-/// header and resized by its side edges, remembered in `win` (§3.7).
+/// The Settings window: search and grouped page list on the left, rows on the
+/// right, footer. Width 720 (560–960), at most 85 % of the window, centred;
+/// moved by its header and resized by its side edges, remembered in `win` (§3.7).
+/// `query` is the search text; ⌘F / Ctrl+F puts the cursor in it.
 pub fn window(
     ui: &mut Ui,
     s: &mut Settings,
     page: &mut Page,
-    layout_note: &str,
+    query: &mut String,
+    info: &Info,
     win: &mut bikecraft_ui_kit::panels::PanelPrefs,
 ) -> Vec<Out> {
     let lang = s.lang;
@@ -193,6 +315,14 @@ pub fn window(
         ui.painter().rect_filled(r, 0.0, t.modal_scrim());
     });
     let rect = bikecraft_ui_kit::panels::window_rect(screen, win, 600.0);
+    let found = search(lang, query);
+    // A search that leaves the open page out shows the first page it found.
+    if !query.trim().is_empty() && !found.is_empty() && !found.iter().any(|f| f.page == *page) {
+        *page = found[0].page;
+    }
+    if !page.available() {
+        *page = Page::General;
+    }
     egui::Area::new(egui::Id::NULL.with("settings-window")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         ui.set_min_size(rect.size());
         ui.set_max_size(rect.size());
@@ -215,16 +345,26 @@ pub fn window(
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
             out.push(Out::Close);
         }
-        // Page list
-        let list = Rect::from_min_max(pos2(rect.left(), head.bottom()), pos2(rect.left() + 180.0, rect.bottom() - 52.0));
-        p.rect_filled(list.shrink2(vec2(0.0, 0.5)), CornerRadius::ZERO, t.toolbar);
-        p.vline(list.right(), list.y_range(), Stroke::new(1.0, t.border));
-        for (i, pg) in Page::ALL.iter().enumerate() {
+        // Page list: the search box, then the pages by group (or the pages found).
+        let list = Rect::from_min_max(pos2(rect.left(), head.bottom()), pos2(rect.left() + 196.0, rect.bottom() - 52.0));
+        ui.painter().rect_filled(list.shrink2(vec2(0.0, 0.5)), CornerRadius::ZERO, t.toolbar);
+        ui.painter().vline(list.right(), list.y_range(), Stroke::new(1.0, t.border));
+        let search_rect = Rect::from_min_size(pos2(list.left() + 8.0, list.top() + 8.0), vec2(list.width() - 16.0, size::CONTROL_HEIGHT));
+        let search_id = egui::Id::NULL.with("settings-search");
+        let mut search_ui = ui.new_child(egui::UiBuilder::new().max_rect(search_rect));
+        let edit = search_ui
+            .add(egui::TextEdit::singleline(query).id(search_id).desired_width(search_rect.width()).hint_text(lang.t("settings.search")));
+        if ui.input_mut(|i| i.consume_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::F))) {
+            edit.request_focus();
+        }
+        let mut y = search_rect.bottom() + 8.0;
+        let item_h = 28.0;
+        let mut page_item = |ui: &mut Ui, y: &mut f32, pg: Page, sub: &[&'static str]| {
             let (key, icon) = (pg.key(), pg.icon());
-            let r = Rect::from_min_size(pos2(list.left() + 8.0, list.top() + 10.0 + i as f32 * 34.0), vec2(list.width() - 16.0, 30.0));
+            let r = Rect::from_min_size(pos2(list.left() + 8.0, *y), vec2(list.width() - 16.0, item_h));
             let resp = ui.interact(r, egui::Id::NULL.with(("settings-page", key)), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, *page == *pg, lang.t(key)));
-            let sel = *page == *pg;
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, *page == pg, lang.t(key)));
+            let sel = *page == pg;
             if sel {
                 ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_MD), t.accent_soft);
             } else if resp.hovered() {
@@ -236,7 +376,7 @@ pub fn window(
                 icon,
                 if sel { t.accent } else { t.icon },
             );
-            ui.painter().text(
+            ui.painter().with_clip_rect(r).text(
                 pos2(r.left() + 32.0, r.center().y),
                 Align2::LEFT_CENTER,
                 lang.t(key),
@@ -244,7 +384,54 @@ pub fn window(
                 t.text,
             );
             if resp.clicked() {
-                *page = *pg;
+                *page = pg;
+            }
+            *y += item_h + 2.0;
+            // The rows a search matched, under their page.
+            for row in sub.iter().take(3) {
+                let text = widgets::elide(ui, lang.t(row), theme::font(size::FONT_SMALL), r.width() - 36.0);
+                ui.painter().with_clip_rect(list).text(
+                    pos2(r.left() + 32.0, *y + 8.0),
+                    Align2::LEFT_CENTER,
+                    text,
+                    theme::font(size::FONT_SMALL),
+                    t.text_dim,
+                );
+                *y += 17.0;
+            }
+        };
+        if query.trim().is_empty() {
+            for (group, pages) in GROUPS {
+                let pages: Vec<Page> = pages.iter().copied().filter(|p| p.available()).collect();
+                if pages.is_empty() {
+                    continue;
+                }
+                if !group.is_empty() {
+                    y += 4.0;
+                    ui.painter().text(
+                        pos2(list.left() + 14.0, y + 8.0),
+                        Align2::LEFT_CENTER,
+                        lang.t(group).to_uppercase(),
+                        theme::font_semibold(size::FONT_SMALL - 0.5),
+                        t.text_dim,
+                    );
+                    y += 18.0;
+                }
+                for pg in pages {
+                    page_item(ui, &mut y, pg, &[]);
+                }
+            }
+        } else if found.is_empty() {
+            let note = ui.painter().layout(
+                lang.f("settings.noMatch", &[("query", query.trim())]),
+                theme::font(size::FONT_SMALL),
+                t.text_dim,
+                list.width() - 28.0,
+            );
+            ui.painter().galley(pos2(list.left() + 14.0, y + 4.0), note, t.text_dim);
+        } else {
+            for f in &found {
+                page_item(ui, &mut y, f.page, &f.rows);
             }
         }
         // Body
@@ -252,9 +439,9 @@ pub fn window(
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body);
         let body_ui = &mut child;
+        widgets::section(body_ui, lang.t(page.key()));
         match page {
             Page::General => {
-                widgets::section(body_ui, lang.t("general"));
                 widgets::setting_row(body_ui, lang.t("language"), Some(lang.t("language_hint")), |ui| {
                     egui::ComboBox::from_id_salt("set-lang").selected_text(s.lang.native_name()).width(160.0).show_ui(ui, |ui| {
                         for l in Lang::ALL {
@@ -266,7 +453,6 @@ pub fn window(
                 body_ui.label(RichText::new(lang.t("settings_auto")).size(size::FONT_SMALL).color(t.text_dim));
             }
             Page::Appearance => {
-                widgets::section(body_ui, lang.t("appearance"));
                 widgets::setting_row(body_ui, lang.t("theme"), None, |ui| {
                     widgets::segmented(
                         ui,
@@ -303,17 +489,51 @@ pub fn window(
                 });
             }
             Page::Layout => {
-                widgets::section(body_ui, lang.t("layout"));
                 widgets::setting_row(body_ui, lang.t("reset_layout"), Some(lang.t("reset_layout_hint")), |ui| {
                     if widgets::button(ui, lang.t("reset_layout"), widgets::Kind::Secondary, true).clicked() {
                         out.push(Out::ResetLayout);
                     }
                 });
                 body_ui.add_space(8.0);
-                body_ui.label(RichText::new(format!("{}: {layout_note}", lang.t("layout_now"))).size(size::FONT_SMALL).color(t.text_dim));
+                body_ui.label(
+                    RichText::new(format!("{}: {}", lang.t("layout_now"), info.layout_note)).size(size::FONT_SMALL).color(t.text_dim),
+                );
+            }
+            Page::Units => {
+                widgets::setting_row(body_ui, lang.t("length_unit"), Some(lang.t("length_hint")), |ui| {
+                    widgets::segmented(
+                        ui,
+                        egui::Id::NULL.with("set-units"),
+                        &mut s.units,
+                        &[(Units::Millimetres, "mm".into()), (Units::Inches, "in".into())],
+                    );
+                });
+            }
+            Page::Drawing => {
+                widgets::setting_row(body_ui, lang.t("settings.readings"), Some(lang.t("settings.readingsHint")), |ui| {
+                    ui.checkbox(&mut s.readings, "");
+                });
+                let hidden = s.hidden_readings.len();
+                widgets::setting_row(
+                    body_ui,
+                    lang.t("settings.hiddenReadings"),
+                    Some(lang.f("settings.hiddenCount", &[("count", &hidden.to_string())]).as_str()),
+                    |ui| {
+                        if widgets::button(ui, lang.t("settings.showHidden"), widgets::Kind::Secondary, hidden > 0).clicked() {
+                            s.hidden_readings.clear();
+                        }
+                    },
+                );
+            }
+            Page::Catalogs => {
+                widgets::note_row(
+                    body_ui,
+                    lang.t("settings.tubeCatalog"),
+                    &lang.f("settings.tubeCatalogBody", &[("count", &info.tube_records.to_string())]),
+                );
+                body_ui.label(RichText::new(lang.t("settings.tubeCatalogHint")).size(size::FONT_SMALL).color(t.text_dim));
             }
             Page::Navigation => {
-                widgets::section(body_ui, lang.t("navigation"));
                 widgets::setting_row(body_ui, lang.t("wheel"), Some(lang.t("wheel_hint")), |ui| {
                     widgets::segmented(
                         ui,
@@ -326,7 +546,6 @@ pub fn window(
                 widgets::note_row(body_ui, lang.t("zoom_how"), lang.t("zoom_how_body"));
             }
             Page::Shortcuts => {
-                widgets::section(body_ui, lang.t("shortcuts"));
                 body_ui.label(RichText::new(lang.t("shortcuts_hint")).size(size::FONT_SMALL).color(t.text_dim));
                 body_ui.add_space(6.0);
                 let mac = body_ui.ctx().os() == egui::os::OperatingSystem::Mac;
@@ -336,19 +555,32 @@ pub fn window(
                         widgets::value_row(ui, c.label(lang), &sc.text(mac), 260.0);
                     }
                     widgets::value_row(ui, lang.t("search").trim_end_matches(" (S)"), "S", 260.0);
+                    widgets::value_row(ui, lang.t("settings.search"), if mac { "⌘F" } else { "Ctrl+F" }, 260.0);
                     widgets::value_row(ui, lang.t("close"), "Esc", 260.0);
                 });
             }
-            Page::Units => {
-                widgets::section(body_ui, lang.t("units"));
-                widgets::setting_row(body_ui, lang.t("length_unit"), Some(lang.t("length_hint")), |ui| {
-                    widgets::segmented(
-                        ui,
-                        egui::Id::NULL.with("set-units"),
-                        &mut s.units,
-                        &[(Units::Millimetres, "mm".into()), (Units::Inches, "in".into())],
-                    );
-                });
+            Page::Cad => {
+                widgets::note_row(body_ui, lang.t("settings.step"), lang.t("settings.stepHint"));
+                widgets::section(body_ui, lang.t("settings.programs"));
+                for (name, path) in &info.programs {
+                    let shown = path.clone().unwrap_or_else(|| lang.t("settings.notFound").to_string());
+                    widgets::value_row(body_ui, name, &shown, 140.0);
+                }
+                body_ui.add_space(6.0);
+                body_ui.label(RichText::new(lang.t("settings.programsHint")).size(size::FONT_SMALL).color(t.text_dim));
+            }
+            Page::Privacy => {
+                widgets::note_row(body_ui, lang.t("settings.stored"), lang.t("settings.storedHint"));
+                widgets::setting_row(
+                    body_ui,
+                    lang.t("settings.clearRecent"),
+                    Some(lang.f("settings.clearRecentHint", &[("count", &info.recent.to_string())]).as_str()),
+                    |ui| {
+                        if widgets::button(ui, lang.t("settings.clearRecent"), widgets::Kind::Secondary, info.recent > 0).clicked() {
+                            out.push(Out::ClearRecent);
+                        }
+                    },
+                );
             }
         }
         // Footer
@@ -366,7 +598,12 @@ pub fn window(
         }
     });
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        out.push(Out::Close);
+        // Esc first clears a search, then closes.
+        if query.is_empty() {
+            out.push(Out::Close);
+        } else {
+            query.clear();
+        }
     }
     out
 }
@@ -381,6 +618,46 @@ mod tests {
             assert!((u.parse(u.show(382.0)) - 382.0).abs() < 1e-9);
         }
         assert_eq!(Units::Inches.format(25.4), "1.00");
+    }
+
+    #[test]
+    fn settings_search_finds_pages_by_their_rows_in_each_language() {
+        let pages = |lang: Lang, query: &str| search(lang, query).into_iter().map(|f| f.page).collect::<Vec<_>>();
+        // A row label finds its page: the accent colour lives on Appearance.
+        assert_eq!(pages(Lang::En, "accent"), [Page::Appearance]);
+        assert_eq!(pages(Lang::It, "accento"), [Page::Appearance]);
+        // Accents and case do not matter; English works in any language.
+        assert_eq!(pages(Lang::It, "UNITA"), [Page::Units]);
+        assert!(pages(Lang::De, "wheel").contains(&Page::Navigation));
+        assert!(pages(Lang::Fr, "lecture").contains(&Page::Drawing), "{:?}", pages(Lang::Fr, "lecture"));
+        // The new pages are reachable: privacy and the tube catalog.
+        assert!(pages(Lang::En, "recent").contains(&Page::Privacy));
+        assert!(pages(Lang::Es, "tubos").contains(&Page::Catalogs));
+        // Every word must match; nothing found is an empty list.
+        assert!(search(Lang::En, "accent zzz").is_empty());
+        assert!(search(Lang::En, "  ").is_empty());
+        let found = search(Lang::En, "mouse wheel");
+        assert_eq!(found[0].page, Page::Navigation);
+        assert!(found[0].rows.contains(&"wheel"));
+    }
+
+    #[test]
+    fn settings_pages_follow_the_design_groups() {
+        let grouped: Vec<Page> = GROUPS.iter().flat_map(|(_, pages)| pages.iter().copied()).collect();
+        assert_eq!(grouped, Page::ALL);
+        assert_eq!(
+            GROUPS.iter().map(|g| g.0).collect::<Vec<_>>(),
+            ["", "settings.group.look", "settings.group.work", "settings.group.input", "settings.group.extend"]
+        );
+        for page in Page::ALL {
+            assert!(bikecraft_ui_kit::icons::NAMES.contains(&page.icon()), "{page:?} icon");
+            for key in std::iter::once(page.key()).chain(page.rows().iter().copied()) {
+                for lang in Lang::ALL {
+                    assert!(lang.has(key), "{key} in {lang:?}");
+                }
+            }
+        }
+        assert_eq!(Page::Cad.available(), cfg!(not(target_family = "wasm")));
     }
 
     #[test]

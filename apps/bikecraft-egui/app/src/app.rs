@@ -460,6 +460,8 @@ pub struct BikeCraftApp {
     pub search: String,
     pub link_dialog: Option<String>,
     pub import_review: Option<ImportReview>,
+    /// The Settings window's search text.
+    pub settings_query: String,
     pub about_open: bool,
     pub toasts: Vec<Toast>,
     pub prompt: Option<Prompt>,
@@ -609,6 +611,7 @@ impl BikeCraftApp {
             search: String::new(),
             link_dialog: None,
             import_review: None,
+            settings_query: String::new(),
             about_open: false,
             toasts: Vec::new(),
             prompt: None,
@@ -2131,7 +2134,7 @@ impl BikeCraftApp {
             crate::sheet::show_detached(self, ui.ctx());
         }
         if self.settings_open {
-            let note = {
+            let layout_note = {
                 let p = self.prefs();
                 format!(
                     "{} · {:?} · {} {:.0} pt, {} {:.0} pt",
@@ -2146,7 +2149,18 @@ impl BikeCraftApp {
             let mut page = self.settings_page;
             let before = self.prefs();
             let mut win = before;
-            let outs = settings::window(ui, &mut self.settings, &mut page, &note, &mut win);
+            let info = settings::Info {
+                layout_note,
+                tube_records: self.engine.resources().tubes.len(),
+                recent: self.recent_projects().count(),
+                programs: [crate::forms::genera::Program::SolidCraft, crate::forms::genera::Program::FreeCad]
+                    .into_iter()
+                    .map(|p| (p.name(), p.locate().map(|path| path.display().to_string())))
+                    .collect(),
+            };
+            let mut query = std::mem::take(&mut self.settings_query);
+            let outs = settings::window(ui, &mut self.settings, &mut page, &mut query, &info, &mut win);
+            self.settings_query = query;
             if win != before {
                 self.set_prefs(win);
             }
@@ -2154,6 +2168,11 @@ impl BikeCraftApp {
                 match out {
                     settings::Out::Close => self.settings_open = false,
                     settings::Out::ResetLayout => self.settings.layout.reset(),
+                    settings::Out::ClearRecent => {
+                        self.settings.recent.clear();
+                        #[cfg(target_family = "wasm")]
+                        self.web_recents.clear();
+                    }
                 }
             }
             self.settings_page = page;

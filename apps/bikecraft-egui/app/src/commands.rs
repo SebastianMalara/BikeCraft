@@ -454,8 +454,10 @@ pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
             }
         }
     }
-    for (i, page) in Page::ALL.iter().enumerate() {
-        if let Some(r) = best(page.key(), page.key()) {
+    for (i, page) in Page::ALL.iter().enumerate().filter(|(_, p)| p.available()) {
+        // A page is found by its title or, one step lower, by one of its rows.
+        let rows = page.rows().iter().filter_map(|k| best(k, k).map(|r| r + 1));
+        if let Some(r) = best(page.key(), page.key()).into_iter().chain(rows).min() {
             hits.push((r, 2000 + i, Hit::Setting(*page)));
         }
     }
