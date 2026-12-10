@@ -1,0 +1,146 @@
+//! One export as plain data: what the app hands to the encoders, on the same
+//! thread (native) or in the browser's export worker (a separate wasm module that
+//! receives the job as JSON). [`Job::run`] gives the file's bytes.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{animation, batch, dxf, raster, Sheet};
+
+/// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
+/// a new job.
+pub const VERSION: u32 = 1;
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Job {
+    /// One page per sheet ([`crate::encode`]).
+    Pdf { sheets: Vec<Sheet> },
+    /// The frame-bag template at full size ([`crate::encode_bag_template`]).
+    BagTemplate { sheet: Sheet },
+    /// The frame-bag template tiled on A4 pages ([`crate::encode_bag_a4`]).
+    BagA4 { sheet: Sheet },
+    /// PNG, JPG or BMP ([`raster::encode`]).
+    Raster {
+        svg: String,
+        format: raster::Format,
+        size: raster::Size,
+    },
+    /// Editable linework ([`dxf::encode`]).
+    Dxf {
+        svg: String,
+        view: String,
+        revision: String,
+    },
+    /// Several sheets as SVG or PDF files in a zip ([`batch::encode`]).
+    Archive {
+        entries: Vec<batch::Entry>,
+        format: batch::Format,
+    },
+    /// The morph animation ([`animation::encode`]); `options` as `animation::Options`.
+    Gif { frames: Vec<String>, options: Value },
+}
+
+/// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Envelope {
+    version: u32,
+    job: Job,
+}
+
+#[derive(Serialize)]
+struct EnvelopeRef<'a> {
+    version: u32,
+    job: &'a Job,
+}
+
+impl Job {
+    /// Encode the file.
+    pub fn run(self) -> Result<Vec<u8>, String> {
+        match self {
+            Self::Pdf { sheets } => crate::encode(&sheets),
+            Self::BagTemplate { sheet } => crate::encode_bag_template(sheet),
+            Self::BagA4 { sheet } => crate::encode_bag_a4(&sheet).map(|(bytes, _)| bytes),
+            Self::Raster { svg, format, size } => {
+                raster::encode(&svg, format, size).map(|image| image.bytes)
+            }
+            Self::Dxf {
+                svg,
+                view,
+                revision,
+            } => dxf::encode(&svg, &view, &revision).map(String::into_bytes),
+            Self::Archive { entries, format } => {
+                batch::encode(entries, format).map(|archive| archive.bytes)
+            }
+            Self::Gif { frames, options } => {
+                let options = serde_json::from_value(options)
+                    .map_err(|_| "Opzioni GIF non valide.".to_string())?;
+                animation::encode(&frames, options).map(|gif| gif.bytes)
+            }
+        }
+    }
+
+    /// The JSON the export worker reads.
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(&EnvelopeRef {
+            version: VERSION,
+            job: self,
+        })
+        .expect("serializable job")
+    }
+
+    /// Decode and run a job sent as JSON (the export worker's entry point).
+    pub fn run_json(json: &str) -> Result<Vec<u8>, String> {
+        let envelope: Envelope =
+            serde_json::from_str(json).map_err(|error| format!("Invalid export job: {error}"))?;
+        if envelope.version != VERSION {
+            return Err(format!(
+                "Export job version {} is not {VERSION}; reload the page.",
+                envelope.version
+            ));
+        }
+        envelope.job.run()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_job_through_json_gives_the_same_bytes() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><text x="20" y="40" font-size="8">Tavola 1:1 · Ø 31,8</text><path d="M 10 10 h 100" stroke="black"/></svg>"#;
+        let sheet = || Sheet {
+            svg: svg.into(),
+            page_mm: [210., 297.],
+        };
+        let jobs = [
+            Job::Pdf {
+                sheets: vec![sheet()],
+            },
+            Job::BagTemplate { sheet: sheet() },
+            Job::Raster {
+                svg: svg.into(),
+                format: raster::Format::Png,
+                size: raster::Size::Paper {
+                    dpi: 72,
+                    page_mm: [210., 297.],
+                },
+            },
+            Job::Raster {
+                svg: svg.into(),
+                format: raster::Format::Bmp,
+                size: raster::Size::Width { width_px: 300 },
+            },
+        ];
+        for job in jobs {
+            let json = job.to_json();
+            assert_eq!(Job::run_json(&json).unwrap(), job.run().unwrap());
+        }
+        assert!(
+            Job::run_json(r#"{"version":0,"job":{"kind":"pdf","sheets":[]}}"#)
+                .unwrap_err()
+                .contains("version")
+        );
+    }
+}

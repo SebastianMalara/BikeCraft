@@ -11,6 +11,11 @@ pub fn encode_bag_a4(sheet: &Sheet) -> Result<(Vec<u8>, [usize; 2]), String> {
     Ok((encode(&pages)?, grid))
 }
 
+/// The A4 grid (columns, rows) [`encode_bag_a4`] prints, without encoding the PDF.
+pub fn bag_a4_grid(sheet: &Sheet) -> Result<[usize; 2], String> {
+    bag_pages(sheet).map(|(_, grid)| grid)
+}
+
 fn bag_pages(sheet: &Sheet) -> Result<(Vec<Sheet>, [usize; 2]), String> {
     let invalid = || "Invalid full-scale bag SVG.".to_string();
     let xml = roxmltree::Document::parse(&sheet.svg).map_err(|_| invalid())?;

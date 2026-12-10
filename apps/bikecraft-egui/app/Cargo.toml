@@ -20,7 +20,9 @@ bikecraft-core = { path = "../../../crates/bikecraft-core" }
 bikecraft-presentation = { path = "../../../crates/bikecraft-presentation" }
 bikecraft-host = { path = "../../../crates/bikecraft-host" }
 # PDF, PNG/JPG, DXF, zip and GIF encoders for the U4 exports (Studio's studio.pdf, …).
-bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf" }
+# The web build leaves the encoders to the export worker (export-wasm, U5) and
+# fetches the DejaVu faces for the sheet display; native embeds them.
+bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf", default-features = false }
 egui.workspace = true
 eframe.workspace = true
 serde.workspace = true
@@ -37,6 +39,7 @@ zune-core = "0.5"
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Native STEP (U4 P6, C3): cadrum and OCCT, never in the web build.
 bikecraft-host = { path = "../../../crates/bikecraft-host", features = ["step"] }
+bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf", features = ["embedded-fonts"] }
 pollster = "0.4"
 rfd = "0.18"
 

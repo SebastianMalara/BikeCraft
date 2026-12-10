@@ -517,6 +517,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bikecraft-export-wasm"
+version = "0.1.0"
+dependencies = [
+ "bikecraft-sheet-pdf",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bikecraft-host"
 version = "1.6.0"
 dependencies = [

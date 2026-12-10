@@ -15,8 +15,10 @@ use serde_json::{json, Value};
 
 use super::{format, no_instant, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
+use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
 use crate::i18n::Lang;
+use crate::sheet_pdf::job::Job;
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "cut_list", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
@@ -245,20 +247,27 @@ fn line(key: &str, label: impl Into<String>, text: impl Into<String>) -> Field {
 /// of the open panel, or `None` when that key is not an export. The panel's
 /// action saves it with `io::export_file`; the tests compare it with Studio's.
 pub fn export_bytes(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    export(app, key)?.map(Export::into_bytes).transpose()
+}
+
+/// The file for the button `key`: bytes, or the encoder job (U5: the frame-bag
+/// PDFs encode in the web build's export worker).
+fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
+    let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
-        "cut_list" => workshop_file(app, key),
-        "miter_templates" | "miters" => miter_file(app, key),
-        "cnc" => cnc_file(app, key),
+        "cut_list" => workshop_file(app, key).map(ready),
+        "miter_templates" | "miters" => miter_file(app, key).map(ready),
+        "cnc" => cnc_file(app, key).map(ready),
         "frame_bag" => bag_file(app, key),
         _ => Ok(None),
     }
 }
 
 fn save(app: &mut BikeCraftApp, key: &str) -> Result<bool, String> {
-    match export_bytes(app, key)? {
-        Some((name, bytes)) => {
-            crate::io::export_file(&name, &bytes)?;
+    match export(app, key)? {
+        Some(file) => {
+            crate::export_job::save(app, file, None)?;
             Ok(true)
         }
         None => Ok(false),
@@ -1290,7 +1299,7 @@ pub fn bag_tiles(app: &BikeCraftApp) -> Result<[usize; 2], String> {
                 return out.clone();
             }
         }
-        let out = bag_template(app).and_then(|t| crate::sheet_pdf::encode_bag_a4(&bag_sheet(&t)?)).map(|(_, grid)| grid);
+        let out = bag_template(app).and_then(|t| crate::sheet_pdf::bag_a4_grid(&bag_sheet(&t)?));
         *cache = Some((revision, out.clone()));
         out
     })
@@ -1345,7 +1354,7 @@ fn bag_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     Ok(None)
 }
 
-fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     if !matches!(key, "pdf" | "svg") {
         return Ok(None);
     }
@@ -1353,7 +1362,7 @@ fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>
     let template = bag_template(app)?;
     if key == "svg" {
         let svg = template["svg"].as_str().unwrap_or_default();
-        return Ok(Some((file_name(lang, "file.bagTemplate", &[], "svg"), svg.as_bytes().to_vec())));
+        return Ok(Some(Export::ready(file_name(lang, "file.bagTemplate", &[], "svg"), svg.as_bytes())));
     }
     let a4 = sel_of(app, "paper").as_deref() == Some("a4");
     let outside = |v: &Value| v.as_f64().is_none_or(|v| !(100.0..=2000.0).contains(&v));
@@ -1361,10 +1370,10 @@ fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>
         return Err(lang.t("cargo.bag.pdfTooLarge").into());
     }
     let sheet = bag_sheet(&template)?;
-    let bytes = if a4 { crate::sheet_pdf::encode_bag_a4(&sheet)?.0 } else { crate::sheet_pdf::encode_bag_template(sheet)? };
+    let job = if a4 { Job::BagA4 { sheet } } else { Job::BagTemplate { sheet } };
     let name = file_name(lang, "file.bagTemplate", &[], "pdf");
     let name = if a4 { name.replace(".pdf", "-a4.pdf") } else { name };
-    Ok(Some((name, bytes)))
+    Ok(Some(Export::encode(name, job)))
 }
 
 #[cfg(test)]

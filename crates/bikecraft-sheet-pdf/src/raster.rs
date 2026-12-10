@@ -1,7 +1,7 @@
 use resvg::tiny_skia::{Color, Pixmap, Transform};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
     Png,
@@ -27,7 +27,7 @@ impl Format {
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Size {
     Width { width_px: u32 },
@@ -52,7 +52,7 @@ pub(super) fn render_pixmap(
     let svg = svg.replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
     let invalid_svg = || "Il disegno SVG non è valido per l’immagine.".to_string();
     let xml = roxmltree::Document::parse(&svg).map_err(|_| invalid_svg())?;
-    if let Some(missing) = super::missing_glyph(&xml) {
+    if let Some(missing) = super::missing_glyph(&xml)? {
         return Err(super::glyph_error("dell’immagine", missing));
     }
     let mut export = svg.clone();
@@ -125,8 +125,20 @@ pub(super) fn render_pixmap(
     Ok((pixmap, dpi))
 }
 
+/// The drawing as premultiplied RGBA pixels (`Image::bytes`), for display: the
+/// same pixels [`encode`] writes, without a file encoder.
+pub fn render(svg: &str, size: Size) -> Result<Image, String> {
+    let (pixmap, _) = render_pixmap(svg, size, &super::svg_options()?)?;
+    let (width, height) = (pixmap.width(), pixmap.height());
+    Ok(Image {
+        bytes: pixmap.take(),
+        width,
+        height,
+    })
+}
+
 pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
-    let (pixmap, dpi) = render_pixmap(svg, size, &super::svg_options())?;
+    let (pixmap, dpi) = render_pixmap(svg, size, &super::svg_options()?)?;
     let width = pixmap.width();
     let height = pixmap.height();
     let pixels_per_meter = dpi.map(|dpi| (f64::from(dpi) / 0.0254).round() as u32);

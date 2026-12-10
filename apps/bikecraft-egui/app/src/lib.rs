@@ -6,6 +6,9 @@ pub mod bottom;
 pub mod chrome;
 pub mod commands;
 pub mod engine;
+pub mod export_job;
+#[cfg(target_family = "wasm")]
+mod export_smoke;
 pub mod form_ui;
 pub mod forms;
 pub mod home;

@@ -1,8 +1,8 @@
 use super::raster::{render_pixmap, Size};
 use gif::{DisposalMethod, Encoder, Frame, Repeat};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Options {
     width_px: u32,
@@ -46,7 +46,7 @@ pub fn encode(frames: &[String], options: Options) -> Result<Animation, String> 
         let start = usize::from(options.repeat);
         order.extend((start..frames.len() - 1).rev());
     }
-    let svg_options = super::svg_options();
+    let svg_options = super::svg_options()?;
     let size = Size::Width {
         width_px: options.width_px,
     };

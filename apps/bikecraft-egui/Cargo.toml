@@ -2,7 +2,7 @@
 # toolchain (egui 0.38 needs Rust 1.95+) so the product workspace at the
 # repository root and its CI stay untouched. Plan: docs/planning/ui-solidcraft-style.md.
 [workspace]
-members = ["kit", "app"]
+members = ["kit", "app", "export-wasm"]
 resolver = "2"
 
 [workspace.package]
