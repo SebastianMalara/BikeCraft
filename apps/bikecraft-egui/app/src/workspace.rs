@@ -74,7 +74,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     };
     for action in ribbon::show(ui, &r, ribbon_rect) {
         match action {
-            ribbon::Action::Workspace(i) => app.workspace = i,
+            ribbon::Action::Workspace(i) => app.set_workspace(i),
             ribbon::Action::Tab(i) => app.tabs[app.workspace] = i,
             ribbon::Action::Command(id) => app.run_command(id, &ui.ctx().clone()),
         }
@@ -94,7 +94,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     // A form that opens as a window (studies, wizard, lab, catalog) takes no side
     // panel: the layout, Fit view and the dimension labels ignore it.
     let (params_content, windowed) = crate::form_ui::panel_content(app);
-    let params_open = app.panel().is_some() && !windowed;
+    // Another workspace's panel (kept for its typed values) stays hidden here.
+    let shown = app.panel_shown();
+    let params_open = shown && !windowed;
     let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open, params_content });
     app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);
@@ -126,7 +128,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     }
     if let Some(p) = layout.params {
         crate::form_ui::params_panel(app, ui, p, layout.params_mode);
-    } else if windowed {
+    } else if windowed && shown {
         // The window places itself on the screen; the rect is not used.
         crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode);
     }

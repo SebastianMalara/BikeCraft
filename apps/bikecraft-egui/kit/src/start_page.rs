@@ -36,6 +36,22 @@ pub fn rail_item(ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, s
     resp
 }
 
+/// A rail entry as its icon alone (the phone rail); the label shows on hover and
+/// names it for accessibility.
+pub fn rail_icon(ui: &Ui, rect: Rect, icon: &str, label: &str, selected: bool) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let resp = ui.interact(rect, ui.scope_id().with(("rail", label)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    let p = ui.painter();
+    if selected {
+        p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.bar_highlight(38));
+    } else if resp.hovered() {
+        p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.file_rail_hover);
+    }
+    icons::paint(ui, Rect::from_center_size(rect.center(), vec2(18.0, 18.0)), icon, t.file_rail_ink);
+    resp.on_hover_text(label)
+}
+
 pub fn rail_separator(ui: &Ui, y: f32, left: f32, right: f32) {
     let t = theme::tokens(ui.ctx());
     ui.painter().hline(left + 10.0..=right - 10.0, y, Stroke::new(1.0, t.file_rail_ink.gamma_multiply(0.22)));

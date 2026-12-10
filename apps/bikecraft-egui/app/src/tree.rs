@@ -230,8 +230,13 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
     }
     let value_w = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_BODY), t.text).size().x;
     let clip = Rect::from_min_max(pos2(x, r.top()), pos2(r.right() - value_w - 12.0, r.bottom()));
-    ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, label, theme::font(size::FONT_BODY), t.text);
+    // A label shortened to its room ends with "…" and shows in full on hover.
+    let shown = widgets::elide(ui, label, theme::font(size::FONT_BODY), clip.width().max(0.0));
+    ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, &shown, theme::font(size::FONT_BODY), t.text);
     ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_BODY), t.text_dim);
+    if shown != label {
+        return resp.on_hover_text(label);
+    }
     resp
 }
 

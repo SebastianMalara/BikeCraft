@@ -23,21 +23,41 @@ const ROW_STEP: f32 = 34.0;
 /// The reference caption and its ground/frame switch on top of Dimensioni principali.
 const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 
-/// The height the open panel asks for (the §3.7 layout caps it and the body scrolls).
-/// The open panel's content height, and whether its form opens as a window
-/// (then it takes no side-panel room: Fit view and the dimension labels use the
-/// whole work area).
+/// The open panel's content height (the §3.7 layout caps it and the body
+/// scrolls), and whether its form opens as a window (then it takes no side-panel
+/// room: Fit view and the dimension labels use the whole work area). The height
+/// is the one measured on the last frame; the estimate only sizes the first one.
 pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
     if app.panel().is_some_and(|p| p.study.is_some()) {
         return (0.0, true);
     }
+    let measured = app.panel().and_then(|p| p.measured);
     if let Some(form) = app.form() {
         if form.window {
             return (0.0, true);
         }
-        return (panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT, false);
+        return (measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT), false);
     }
-    (content_height(app), false)
+    (measured.unwrap_or_else(|| content_height(app)), false)
+}
+
+/// Remember the height the panel's content took (header, body content and
+/// footer). When it changed, the frame is laid out again before it is shown, so
+/// the panel never opens cut short of its last field.
+fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32) {
+    let Some(p) = app.panel_mut() else { return };
+    let wanted = wanted.ceil();
+    if p.measured.is_none_or(|m| (m - wanted).abs() > 0.5) {
+        p.measured = Some(wanted);
+        ctx.request_discard("parameter panel height");
+    }
+}
+
+/// Scroll bars of the panel bodies: always shown while the content is taller
+/// than the body, with a strong fade at the edge that has more to show.
+fn body_scroll_style(ui: &mut Ui) {
+    ui.spacing_mut().scroll =
+        egui::style::ScrollStyle { fade: egui::style::ScrollFadeStyle { strength: 1.0, size: 28.0 }, ..egui::style::ScrollStyle::thin() };
 }
 
 fn content_height(app: &BikeCraftApp) -> f32 {
@@ -64,7 +84,7 @@ fn content_height(app: &BikeCraftApp) -> f32 {
 pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode) {
     let t = app.tokens;
     let lang = app.lang();
-    let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
+    let Some((cmd_id, target, opened)) = app.panel().map(|p| (p.cmd, p.target, p.opened)) else { return };
     let cmd = commands::find(cmd_id);
     let (title, icon) = match target {
         Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
@@ -126,7 +146,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-    egui::ScrollArea::vertical().id_salt("params-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+    body_scroll_style(&mut child);
+    // Each opening scrolls on its own: a new command starts at its first field.
+    let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(id) = target {
@@ -148,6 +170,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
         }
     });
+    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
     let mut f = ui.new_child(
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
@@ -184,7 +207,9 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
     // Remembered width and place (§3.7), clamped on screen.
     let screen = ctx.content_rect();
     let mut prefs = app.prefs();
-    let placed = panels::window_rect(screen, &prefs, panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT);
+    let wanted = app.panel().and_then(|p| p.measured);
+    let wanted = wanted.unwrap_or_else(|| panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT);
+    let placed = panels::window_rect(screen, &prefs, wanted);
     let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
     let size = placed.size();
     let t = app.tokens;
@@ -223,9 +248,12 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-        egui::ScrollArea::vertical().id_salt("window-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+        body_scroll_style(&mut child);
+        let opened = app.panel().map_or(0, |p| p.opened);
+        let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height());
         });
+        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
@@ -308,6 +336,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
+        body_scroll_style(&mut child);
         egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
             study.window.body(ui, &tr, tyre);
         });
@@ -354,6 +383,7 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {
 fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let t = app.tokens;
     let lang = app.lang();
+    let start = ui.cursor().top();
     // Studio's reference select: the ground (default) or the frame axes.
     let mut frame = app.reference_frame;
     ui.label(egui::RichText::new(lang.t("geometry.reference.entry")).size(size::FONT_SMALL).color(t.text_dim));
@@ -363,12 +393,18 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         app.set_reference(frame);
     }
     ui.add_space(6.0);
-    let body_h = body_h - REFERENCE_HEIGHT;
-    // Lettered schematic: clicking a letter focuses its field. When the panel is too
-    // short for the schematic and every field, the fields win (the letters stay on them).
+    // Lettered schematic: clicking a letter focuses its field. It takes what the
+    // six fields and its hint leave in the body (with the layout's spacing), up
+    // to its full size, so F stays above the footer when the panel is at its
+    // height cap; with less than a readable schematic, the fields win (the
+    // letters stay on them).
+    let left = body_h - (ui.cursor().top() - start);
+    let sp = ui.spacing().item_spacing.y;
+    let rows = PRIMARY.len() as f32 * (ROW_STEP + sp);
+    let hint = ui.fonts_mut(|f| f.row_height(&theme::font(size::FONT_SMALL))) + sp + 4.0;
     let sch_w = ui.available_width();
-    let sch_h = SCHEMATIC_HEIGHT.min(sch_w * 0.55).max(96.0);
-    if body_h >= sch_h + 20.0 + PRIMARY.len() as f32 * ROW_STEP {
+    let sch_h = SCHEMATIC_HEIGHT.min(sch_w * 0.55).min(left - rows - hint - sp - 2.0);
+    if sch_h >= 80.0 {
         let (sch, _) = ui.allocate_exact_size(vec2(sch_w, sch_h), Sense::hover());
         if let Some(i) = schematic(ui, &t, sch) {
             if let Some(p) = app.panel_mut() {
@@ -488,7 +524,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
     }
     let units = app.settings.units;
-    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    // Rows without a letter keep their controls in line with the lettered ones.
+    let lettered = form.fields.iter().any(|f| f.letter.is_some());
+    let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let mut focus = app.panel_mut().and_then(|p| p.focus.take());
     if form.schematic && body_h > 300.0 {
         let w = ui.available_width();
@@ -499,8 +537,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         ui.add_space(4.0);
     }
-    // Rows without a letter keep their controls in line with the lettered ones.
-    let lettered = form.fields.iter().any(|f| f.letter.is_some());
     for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
         if form.window && f.key == WINDOW_APPLY {
             continue;
@@ -540,7 +576,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
                     // The chosen text is shortened so the box never runs past the panel.
                     let sp = ui.spacing();
@@ -567,7 +603,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Check => {
                 let mut on = text == "true";
                 let before = on;
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                // A lone checkbox needs little room: the label takes the rest of the row.
+                form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.checkbox(&mut on, "");
                     });
@@ -583,7 +620,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Text => {
                 // A colour field (#RRGGBB) shows its colour, or the one its hint says it inherits.
                 let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
                     let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
                     ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width));
                     if let Some(colour) = swatch {
@@ -871,8 +908,41 @@ fn hex_colour(text: &str) -> Option<Color32> {
     (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| Color32::from_hex(&format!("#{hex}")).ok()).flatten()
 }
 
-/// A label–control row of the form panels: optional letter, label column, control.
-fn form_row(ui: &mut Ui, id: Id, label_w: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
+/// The least room a box (number, choice, text) keeps beside its label.
+const CONTROL_MIN: f32 = 96.0;
+/// The room a lone checkbox takes at the end of its row.
+const CHECK_WIDTH: f32 = 28.0;
+/// What the label column may leave a box at most: past this the labels shorten.
+const CONTROL_ROOM: f32 = 130.0;
+
+/// The label column of a form: wide enough for the longest label of the rows
+/// with a box beside them (number, choice, text), from `base` up to what leaves
+/// the boxes [`CONTROL_ROOM`]. Labels that still do not fit end with "…" and
+/// show in full on hover.
+fn label_column(ui: &Ui, form: &crate::forms::Form, lettered: bool, base: f32) -> f32 {
+    let font = theme::font(size::FONT_LABEL);
+    let longest = form
+        .fields
+        .iter()
+        .filter(|f| matches!(f.kind, Kind::Number { .. } | Kind::Choice(_) | Kind::Text))
+        .map(|f| {
+            let w = ui.painter().layout_no_wrap(f.label.clone(), font.clone(), theme::TEXTURE_TINT).size().x;
+            // An unlettered row of a lettered form has the letter's room as well.
+            if lettered && f.letter.is_none() {
+                w - 24.0
+            } else {
+                w
+            }
+        })
+        .fold(0.0, f32::max);
+    let badge = if lettered { 24.0 } else { 0.0 };
+    let most = (ui.available_width() - badge - 6.0 - CONTROL_ROOM).max(base);
+    (longest + 2.0).clamp(base, most)
+}
+
+/// A label–control row of the form panels: optional letter, label column, control
+/// (which keeps at least `control_min`).
+fn form_row(ui: &mut Ui, id: Id, label_w: f32, control_min: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), size::ROW_HEIGHT), Sense::hover());
     let mut x = row.left();
@@ -882,7 +952,7 @@ fn form_row(ui: &mut Ui, id: Id, label_w: f32, letter: Option<&str>, label: &str
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
         x += 24.0;
     }
-    let control_left = (x + label_w + 6.0).min(row.right() - 96.0);
+    let control_left = (x + label_w + 6.0).min(row.right() - control_min);
     let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(control_left - 6.0, row.bottom()));
     let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
     let resp = ui.interact(label_rect, id.with("label"), Sense::hover());
