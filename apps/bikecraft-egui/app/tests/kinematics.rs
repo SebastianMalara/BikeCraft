@@ -10,7 +10,10 @@ use bikecraft_egui::engine::Engine;
 use bikecraft_host::history::History;
 use bikecraft_ui_kit::{panels, theme};
 use egui::{pos2, vec2, Align, Align2, Event, Key, Layout as UiLayout, Modifiers, PointerButton, Pos2, Rect, Vec2};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use kinematics::{Preset, StudyWindow};
 use serde_json::{json, Value};
 
@@ -281,6 +284,30 @@ fn the_high_pivot_preset_has_a_plausible_shock_layout() {
 /// #210: with the drive route on, every metric keeps its label on one line,
 /// at the shell's wide window and at the compact one.
 #[test]
+fn drive_metrics_keep_one_line_labels() {
+    for size in [vec2(1440.0, 900.0), vec2(740.0, 840.0)] {
+        let h = harness(size, false, Some(Preset::HighPivot.study()), false);
+        let line = h.get_by_label(tr("kinematics.shift")).rect().height();
+        for key in [
+            "kinematics.bb_to_axle",
+            "kinematics.route_length",
+            "kinematics.route_growth",
+            "kinematics.progression",
+            "kinematics.compression",
+        ] {
+            // "Drive growth" also titles a plot: the readout is the lowest match.
+            let rect = h
+                .query_all_by_label(tr(key))
+                .filter_map(|n| n.accesskit_node().bounding_box())
+                .map(|b| Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32)))
+                .max_by(|a, b| a.top().total_cmp(&b.top()))
+                .unwrap_or_else(|| panic!("{key} at {size:?}"));
+            assert!(rect.height() <= line + 0.5, "{key} wraps at {size:?}: {rect:?}");
+            assert!(h.state().window.contains_rect(rect) || rect.top() > h.state().window.bottom(), "{key} at {size:?}");
+        }
+    }
+}
+
 #[test]
 fn compact_and_wide_study_in_both_themes() {
     let shots = std::env::var_os("BIKECRAFT_K1_SHOTS").map(std::path::PathBuf::from);

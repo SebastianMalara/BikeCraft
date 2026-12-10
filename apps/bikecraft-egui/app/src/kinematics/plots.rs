@@ -127,7 +127,9 @@ impl Plot {
             let x = egui::lerp(self.graph.x_range(), fraction);
             let y = egui::lerp(self.graph.y_range(), 1.0 - fraction);
             p.vline(x, self.graph.top()..=self.graph.bottom(), style);
-            text(pos2(x, self.graph.bottom() + 3.0), Align2::CENTER_TOP, &tick(at_fraction(&self.x, fraction)));
+            // The last tick ends at the graph's right margin, inside the panel.
+            let (at, align) = if i == 2 { (rect.right() - 4.0, Align2::RIGHT_TOP) } else { (x, Align2::CENTER_TOP) };
+            text(pos2(at, self.graph.bottom() + 3.0), align, &tick(at_fraction(&self.x, fraction)));
             if has_y {
                 p.hline(self.graph.left()..=self.graph.right(), y, style);
                 text(pos2(self.graph.left() - 5.0, y), Align2::RIGHT_CENTER, &tick(at_fraction(&self.y, fraction)));
@@ -171,7 +173,10 @@ fn bounds(values: impl Iterator<Item = f64>) -> RangeInclusive<f64> {
         return -1.0..=1.0;
     }
     let padding = (0.08 * (max - min)).max(0.1);
-    min - padding..=max + padding
+    // Padding never crosses zero: travel sampled from 0 starts its axis at 0.
+    let start = if min >= 0.0 { (min - padding).max(0.0) } else { min - padding };
+    let end = if max <= 0.0 { (max + padding).min(0.0) } else { max + padding };
+    start..=end
 }
 
 fn tick(value: f64) -> String {
@@ -179,5 +184,22 @@ fn tick(value: f64) -> String {
         format!("{value:.1e}")
     } else {
         format!("{value:.1}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bounds;
+
+    #[test]
+    fn padding_keeps_a_zero_based_axis_at_zero() {
+        let travel = bounds([0.0, 70.0, 162.0].into_iter());
+        assert_eq!(*travel.start(), 0.0);
+        assert!(*travel.end() > 162.0);
+        let shift = bounds([-12.0, -3.0, 0.0].into_iter());
+        assert_eq!(*shift.end(), 0.0);
+        assert!(*shift.start() < -12.0);
+        let ratio = bounds([2.7, 2.95].into_iter());
+        assert!(*ratio.start() < 2.7 && *ratio.end() > 2.95);
     }
 }

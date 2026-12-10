@@ -251,10 +251,21 @@ fn as_value(study: &Study) -> Value {
 }
 
 fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, tr: &Text) {
+    // Each metric keeps its label and value on one line each: the group takes the
+    // width of its longer line and moves whole to the next row when it does not fit.
     let metric = |ui: &mut Ui, key: &str, value: Option<f64>, unit: &str| {
-        ui.vertical(|ui| {
-            ui.small(tr(key));
-            ui.strong(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}")));
+        let label = egui::RichText::new(tr(key)).small();
+        let value = egui::RichText::new(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}"))).strong();
+        let galley = |ui: &Ui, text: &egui::RichText| {
+            egui::WidgetText::from(text.clone())
+                .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)
+                .size()
+                .x
+        };
+        let width = galley(ui, &label).max(galley(ui, &value)).min(ui.max_rect().width());
+        ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.add(egui::Label::new(label).extend());
+            ui.add(egui::Label::new(value).extend());
         });
     };
     ui.horizontal_wrapped(|ui| {
