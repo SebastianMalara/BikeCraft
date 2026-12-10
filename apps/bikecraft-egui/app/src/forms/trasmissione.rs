@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde_json::{json, Map, Value};
 
 use super::{no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
-use crate::{app::BikeCraftApp, engine::Engine};
+use crate::app::BikeCraftApp;
 
 #[path = "../widgets/drive_grid.rs"]
 mod drive_grid;
@@ -80,15 +80,6 @@ fn attach(app: &mut BikeCraftApp, _: &str) -> Outcome {
 
 fn drive<'a>(c: &'a Ctx<'_>) -> &'a Value {
     &c.scene()["drivetrain"]["parameters"]
-}
-
-fn solve(engine: &Engine, op: &str, payload: Value) -> Result<Value, String> {
-    let reply = bikecraft_core::execute(&json!({"contract_version":1,"operation":op,"payload":payload}), engine.resources());
-    if reply["ok"] == true {
-        Ok(reply["result"].clone())
-    } else {
-        Err(value(&reply["errors"][0]["message"]))
-    }
 }
 
 // studio.js: drivetrainChanges → previewPayload. A drivetrain-only edit
@@ -1322,7 +1313,7 @@ fn lab_analyze(app: &BikeCraftApp, doc: &Value, study: Option<&Value>) -> Result
     if let Some(study) = study {
         payload["study"] = study.clone();
     }
-    solve(&app.engine, "drivetrain.lab.analyze", payload)
+    app.engine.query("drivetrain.lab.analyze", payload)
 }
 
 fn lab(c: &Ctx) -> Form {
@@ -1662,7 +1653,7 @@ fn apply_lab(d: &Draft) -> Outcome {
 }
 
 fn lab_export(app: &BikeCraftApp, study: Value, format: &str) -> Result<(), String> {
-    let export = solve(&app.engine, "drivetrain.lab.export", json!({"study":study, "format":format}))?;
+    let export = app.engine.query("drivetrain.lab.export", json!({"study":study, "format":format}))?;
     crate::io::export_file(value(&export["filename"]).as_str(), value(&export["content"]).as_bytes())
 }
 

@@ -581,3 +581,21 @@ pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, S
     let Some(p) = panel(cmd) else { return Ok(None) };
     Ok((p.action)(app, key)?.map(|next| (next, String::new())))
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn panels_call_the_core_through_engine_query() {
+        // Ponytail audit #261: four forms kept their own copy of `Engine::query`,
+        // and Studies reported core errors differently.
+        let forms = [
+            ("componenti", include_str!("componenti.rs")),
+            ("ciclista", include_str!("ciclista.rs")),
+            ("trasmissione", include_str!("trasmissione.rs")),
+            ("studi", include_str!("studi.rs")),
+        ];
+        for (name, source) in forms {
+            assert!(!source.contains("bikecraft_core::execute("), "{name} calls the core directly");
+        }
+    }
+}

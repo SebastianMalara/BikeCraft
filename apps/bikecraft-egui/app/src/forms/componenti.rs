@@ -37,16 +37,6 @@ fn unchanged(_: &Draft<'_>) -> Outcome {
     Ok(None)
 }
 
-fn operation(app: &BikeCraftApp, name: &str, payload: Value) -> Result<Value, String> {
-    let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":name,"payload":payload}), app.engine.resources());
-    if response["ok"] == true {
-        Ok(response["result"].clone())
-    } else {
-        let error = &response["errors"][0];
-        Err(error["message"].as_str().or(error["code"].as_str()).unwrap_or("error").into())
-    }
-}
-
 fn edit(app: &BikeCraftApp, name: &str, key: &str, value: Value) -> Outcome {
     app.engine.operation(name, json!({"document":app.doc().document,(key):value})).map(Some)
 }
@@ -1429,7 +1419,7 @@ fn inspect(c: &Ctx, doc: &Value, slots: &[&str]) -> Inspection {
     // The Studio library calls inspect for mounted bindings. Validate each
     // portable preset of the active part, and show its status alongside its name.
     INSPECTIONS.set(INSPECTIONS.get() + 1);
-    let result = operation(c.app, "component.inspect", json!({"document":doc}))?;
+    let result = c.app.engine.query("component.inspect", json!({"document":doc}))?;
     let mut rows = Vec::new();
     for &slot in slots {
         let binding = &doc["component_presets"][slot];
@@ -1449,7 +1439,7 @@ fn inspect(c: &Ctx, doc: &Value, slots: &[&str]) -> Inspection {
             .find(|row| row["slot"] == slot)
             .and_then(|row| row["status"].as_str())
             .unwrap_or("unsupported_generator");
-        let valid = operation(c.app, "component.validate", json!({"preset":binding}));
+        let valid = c.app.engine.query("component.validate", json!({"preset":binding}));
         rows.push(vec![
             slot_label(c, slot),
             string(binding, "name").into(),
@@ -1506,7 +1496,7 @@ fn slot_label(c: &Ctx, slot: &str) -> String {
 
 fn registry(app: &BikeCraftApp) -> &'static Value {
     static REGISTRY: OnceLock<Value> = OnceLock::new();
-    REGISTRY.get_or_init(|| operation(app, "component.library", json!({})).unwrap_or_default())
+    REGISTRY.get_or_init(|| app.engine.query("component.library", json!({})).unwrap_or_default())
 }
 
 fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
@@ -2108,7 +2098,7 @@ fn merge_library(app: &BikeCraftApp, additions: &[Value]) -> Result<String, Stri
         presets.insert(id, preset.clone());
     }
     let input = json!({"library_version":1,"presets":presets.into_values().collect::<Vec<_>>()});
-    let valid = operation(app, "component.validate_library", json!({"library":input}))?;
+    let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
     Ok(valid["library"].to_string())
 }
 
@@ -2329,7 +2319,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             "library_import" => {
                 let raw = panel_text(app, "library_json").unwrap_or_default();
                 let input: Value = serde_json::from_str(&raw).map_err(|_| app.lang().t("componenti.invalidLibrary").to_string())?;
-                let valid = operation(app, "component.validate_library", json!({"library":input}))?;
+                let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
                 update_library(app, valid["library"]["presets"].as_array().map_or(&[], Vec::as_slice))?;
                 app.form_select("library_mode", "transfer".into());
                 app.toast(app.lang().t("library.saved"), false);
@@ -2347,7 +2337,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             .and_then(|value| value.parse::<u64>().ok())
             .filter(|&value| value > 0)
             .ok_or_else(|| app.lang().t("componenti.invalidRevision").to_string())?;
-        let result = operation(app, "component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
+        let result = app.engine.query("component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
         let preset = &result["preset"];
         update_library(app, std::slice::from_ref(preset))?;
         app.form_select("preset", preset_id(preset));
@@ -2371,7 +2361,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
         "library_review" => {
             // Studio's library preview runs component.apply without changing the
             // project. Confirming uses the same payload and adds one undo step.
-            let result = operation(app, "component.apply", payload)?;
+            let result = app.engine.query("component.apply", payload)?;
             let report = json!({"fingerprint":fingerprint,"result":{"changes":result["changes"],"warnings":result["warnings"]}});
             app.form_select("library_review", report.to_string());
             Ok(None)
@@ -2428,8 +2418,7 @@ fn placement(app: &BikeCraftApp, sel: &BTreeMap<String, String>, roll: f64, offs
         let id = sel.get(key).map_or(fallback, String::as_str);
         json!({"name":id,"origin_mm":points[id],"basis":"derived"})
     };
-    operation(
-        app,
+    app.engine.query(
         "component.place",
         json!({"request":{
             "source":datum("source","bb"),"target":datum("target","head_top"),"roll_deg":roll,"offset_mm":offset,"facing":facing,

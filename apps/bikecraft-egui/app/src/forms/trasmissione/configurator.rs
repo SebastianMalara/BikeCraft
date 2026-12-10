@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use super::{
     array, catalog_rows, drive_edit, drive_snapshot, part_number, record, records, replace_bindings, snapshot, snapshot_id, snapshots,
-    solve, COGS, RINGS,
+    COGS, RINGS,
 };
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
@@ -715,7 +715,7 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, String>
     let source = &app.doc().document;
     let installed = source["drivetrain"].is_object();
     let mut doc =
-        if installed { source.clone() } else { solve(&app.engine, "assembly.drivetrain", json!({"document":source}))?["document"].clone() };
+        if installed { source.clone() } else { app.engine.query("assembly.drivetrain", json!({"document":source}))?["document"].clone() };
     let drive = doc["drivetrain"].clone();
     let mut changes = json!({"crank_length_mm":st.crank_length, "cadence_rpm":st.cadence});
     let rings: Vec<u64> = plan.rings.iter().map(|&n| u64::from(n)).collect();

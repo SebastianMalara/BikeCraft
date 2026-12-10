@@ -6,7 +6,7 @@ use bikecraft_core::anthropometry::{self, BodyInputs, ReferenceGroup};
 use serde_json::{json, Map, Value};
 
 use super::{format, no_action, no_instant, parse, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
-use crate::{app::BikeCraftApp, engine::Engine};
+use crate::app::BikeCraftApp;
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "rider_profile", frame_lock: false, build: profile, apply: save_profile, instant: no_instant, action: profile_action },
@@ -68,18 +68,6 @@ pub(super) fn run_with_button(d: &Draft) -> Outcome {
     Err(d.app.lang().t("p4.runInputs").into())
 }
 
-// Engine::operation settles edit documents. Read-only operations expose their
-// result through the same versioned core contract and the active engine catalog.
-pub(super) fn report(engine: &Engine, op: &str, payload: &Value) -> Result<Value, String> {
-    let mut answer = bikecraft_core::execute(&json!({"contract_version":1,"operation":op,"payload":payload}), engine.resources());
-    if answer["ok"] == true {
-        Ok(answer["result"].take())
-    } else {
-        let error = &answer["errors"][0];
-        Err(error["message"].as_str().or(error["code"].as_str()).unwrap_or("error").into())
-    }
-}
-
 type Report = Result<Rc<Value>, String>;
 
 thread_local! {
@@ -100,7 +88,7 @@ pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> 
         if !hits {
             let mut payload = params;
             payload["document"] = doc.clone();
-            let result = report(&ctx.app.engine, op, &payload).map(Rc::new);
+            let result = ctx.app.engine.query(op, payload.clone()).map(Rc::new);
             *entry = (payload, result);
         }
         entry.1.clone()
@@ -814,7 +802,7 @@ fn fit_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         if !scheme.is_object() {
             return Err(ctx.t("fit.badJson"));
         }
-        let response = report(&app.engine, "project.fit", &json!({"document":app.doc().document,"scheme":scheme}))?;
+        let response = app.engine.query("project.fit", json!({"document":app.doc().document,"scheme":scheme}))?;
         store(app, "scheme", &response["scheme"]);
         return Ok(None);
     }
