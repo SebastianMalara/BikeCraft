@@ -46,5 +46,13 @@
     "es": "Cargando las fuentes de la hoja…",
     "fr": "Chargement des polices de la planche…",
     "pt": "A carregar os tipos de letra da folha…"
+  },
+  "tavola.cockpitNeeds": {
+    "it": "La pianta cockpit disegna forcella, attacco manubrio e manubrio. Aggiungili al progetto in Componenti › Avantreno.",
+    "en": "The cockpit plan draws the fork, stem and handlebar. Add them to the project in Components › Front end.",
+    "de": "Der Cockpitplan zeichnet Gabel, Vorbau und Lenker. Füge sie dem Projekt unter Komponenten › Front hinzu.",
+    "es": "La planta del puesto de mando dibuja la horquilla, la potencia y el manillar. Añádelos al proyecto en Componentes › Tren delantero.",
+    "fr": "Le plan du poste de pilotage dessine la fourche, la potence et le cintre. Ajoutez-les au projet dans Composants › Avant.",
+    "pt": "A planta do cockpit desenha o garfo, o avanço e o guiador. Adicione-os ao projeto em Componentes › Dianteira."
   }
 }
