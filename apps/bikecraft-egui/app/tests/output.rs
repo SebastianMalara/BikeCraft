@@ -258,3 +258,26 @@ fn opening_another_panel_cancels_a_pick() {
     settle(&mut h);
     assert_eq!(app(&mut h).pick_request(), None);
 }
+
+#[test]
+fn the_photo_picker_takes_clicks_in_the_shell() {
+    use bikecraft_egui::forms::confronta;
+    let mut h = disegno();
+    let a = app(&mut h);
+    a.open_command("vs_photo");
+    let photo = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/photo-16x8.jpg")).unwrap();
+    confronta::load_photo(a, "photo-16x8.jpg", &photo).unwrap();
+    settle(&mut h);
+    let label = app(&mut h).form().unwrap().field(confronta::PHOTO_PICKER_FIELD).expect("the photo picker").label.clone();
+    let picker = h.get_by_role_and_label(egui::accesskit::Role::Image, &label).rect();
+    click(&mut h, picker.center());
+    let form = app(&mut h).form().unwrap();
+    let value = |key: &str| form.field(key).unwrap().value.parse::<f64>().unwrap_or(f64::NAN);
+    assert!(
+        (value("ax") - 8.0).abs() < 0.6 && (value("ay") - 4.0).abs() < 0.6,
+        "point A at the photo's centre: {} {}",
+        value("ax"),
+        value("ay")
+    );
+    assert_eq!(form.field("pick_point").unwrap().value, "B", "the next click sets B");
+}

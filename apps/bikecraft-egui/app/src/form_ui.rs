@@ -380,6 +380,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
     }
     let mut events = Vec::new();
+    let mut photo_point = None;
     if form.field(crate::forms::trasmissione::GRID_FIELD).is_some() {
         if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {
             events.push(FormEvent::Action(action));
@@ -485,6 +486,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Table { columns, rows } => form_table(ui, columns, rows),
             Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
+            Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
+                photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
+            }
             Kind::Svg { svg, height } => form_svg(ui, app.engine.svg_options(), &f.label, svg, *height),
             Kind::Button => {
                 ui.add_space(4.0);
@@ -501,6 +505,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if let Some(p) = app.panel_mut() {
         p.draft = draft;
+    }
+    if let Some(pixel) = photo_point {
+        crate::forms::confronta::pick_photo_point(app, pixel);
     }
     if !form.window {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {

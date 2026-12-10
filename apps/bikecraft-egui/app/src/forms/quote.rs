@@ -265,44 +265,66 @@ thread_local! {
 
 const DEFAULTS: &str = "parts.defaults";
 
-/// The saved visibility defaults (`bikecraft:visibility-defaults:v1`), kept as
-/// flags: `parts.defaults`, `parts.hidden.<id>`, `parts.wheel.<position>.<mode>`.
-fn saved_defaults(settings: &Settings) -> Option<Profile> {
+/// Keep Studio's shared profile and every plan profile in the drawing settings.
+fn saved_defaults(settings: &Settings) -> Option<Profiles> {
     let flags = &settings.flags;
-    flags.get(DEFAULTS).copied().unwrap_or(false).then(|| {
+    if flags.get(DEFAULTS) != Some(&true) {
+        return None;
+    }
+    let read = |prefix: &str| {
         let mut profile = Profile::reset(true);
         for id in drawing_parts::part_ids() {
-            if flags.get(&format!("parts.hidden.{id}")) == Some(&true) {
+            if flags.get(&format!("{prefix}.hidden.{id}")) == Some(&true) {
                 profile.set_visible(id, false);
             }
         }
         for position in ["front", "rear"] {
-            if let Some(mode) = WHEEL_MODES.iter().find(|mode| flags.get(&format!("parts.wheel.{position}.{mode}")) == Some(&true)) {
+            if let Some(mode) = WHEEL_MODES.iter().find(|mode| flags.get(&format!("{prefix}.wheel.{position}.{mode}")) == Some(&true)) {
                 profile.wheels.insert(position.into(), (*mode).into());
             }
         }
         profile
-    })
+    };
+    // Keep reading the existing P2 shared keys. Presence of an enabled flag
+    // distinguishes a remembered disabled profile from one never created.
+    let separate = drawing_parts::PLAN_VIEWS
+        .iter()
+        .filter_map(|view| {
+            let prefix = format!("parts.{view}");
+            let enabled = *flags.get(&format!("{prefix}.enabled"))?;
+            Some(((*view).into(), (read(&prefix), enabled)))
+        })
+        .collect();
+    Some(Profiles { shared: read("parts"), separate })
 }
 
-fn save_defaults(settings: &mut Settings, profile: &Profile) {
-    settings.flags.retain(|key, _| !key.starts_with("parts."));
-    settings.flags.insert(DEFAULTS.into(), true);
-    for id in &profile.hidden {
-        settings.flags.insert(format!("parts.hidden.{id}"), true);
-    }
-    for (position, mode) in &profile.wheels {
-        settings.flags.insert(format!("parts.wheel.{position}.{mode}"), true);
+fn save_defaults(settings: &mut Settings, profiles: &Profiles) {
+    let flags = &mut settings.flags;
+    flags.retain(|key, _| !key.starts_with("parts."));
+    flags.insert(DEFAULTS.into(), true);
+    let mut write = |prefix: &str, profile: &Profile, enabled: Option<bool>| {
+        if let Some(enabled) = enabled {
+            flags.insert(format!("{prefix}.enabled"), enabled);
+        }
+        for id in &profile.hidden {
+            flags.insert(format!("{prefix}.hidden.{id}"), true);
+        }
+        for (position, mode) in &profile.wheels {
+            flags.insert(format!("{prefix}.wheel.{position}.{mode}"), true);
+        }
+    };
+    write("parts", &profiles.shared, None);
+    for (view, (profile, enabled)) in &profiles.separate {
+        write(&format!("parts.{view}"), profile, Some(*enabled));
     }
 }
 
 fn with_profiles<R>(doc: u64, settings: &Settings, f: impl FnOnce(&mut Profiles) -> R) -> R {
     PROFILES.with(|profiles| {
         let mut profiles = profiles.borrow_mut();
-        let entry = profiles.entry(doc).or_insert_with(|| Profiles {
-            shared: saved_defaults(settings).unwrap_or_else(|| Profile::reset(true)),
-            separate: BTreeMap::new(),
-        });
+        let entry = profiles
+            .entry(doc)
+            .or_insert_with(|| saved_defaults(settings).unwrap_or_else(|| Profiles { shared: Profile::reset(true), ..Default::default() }));
         f(entry)
     })
 }
@@ -570,8 +592,8 @@ fn parts_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             "drawingLayers.reset"
         }
         "save_defaults" => {
-            let profile = with_profiles(doc, &settings, |p| p.shared.clone());
-            save_defaults(&mut app.settings, &profile);
+            let profiles = with_profiles(doc, &settings, |p| p.clone());
+            save_defaults(&mut app.settings, &profiles);
             "drawingLayers.defaults.saved"
         }
         "remove_defaults" => {

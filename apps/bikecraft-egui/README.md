@@ -344,6 +344,8 @@ With P6 (Generate, Export 3D, Open in; STEP stays native-only): 18.86 MB raw,
 6.55 MB gzip, 4.59 MB brotli (0.40 MB over).
 With P2 (dimensions, notes, compare): 19.14 MB raw, 6.67 MB gzip, 4.66 MB
 brotli (0.47 MB over).
+With P2b (photo calibration, clickable photo points): 19.18 MB raw, 6.69 MB
+gzip, 4.68 MB brotli (0.49 MB over).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables
