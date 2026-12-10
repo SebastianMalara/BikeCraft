@@ -902,9 +902,15 @@ impl BikeCraftApp {
             p.draft = texts;
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
-            // the saved study changes (Apply, undo, redo).
-            if p.cmd == KINEMATICS && p.study.as_ref().is_none_or(|s| s.saved != saved) {
-                p.study = Some(KinematicsPanel::open(&d.document));
+            // the saved study changes (undo, redo). After its own Apply or
+            // Detach the window already shows the saved study: it stays, with
+            // its travel sample.
+            if p.cmd == KINEMATICS {
+                match &mut p.study {
+                    Some(s) if s.saved == saved => {}
+                    Some(s) if s.window.shows_saved(&saved) => s.saved = saved,
+                    _ => p.study = Some(KinematicsPanel::open(&d.document)),
+                }
             }
         }
     }

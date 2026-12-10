@@ -47,6 +47,24 @@ impl StudyWindow {
         (self.index, &self.solution.as_ref().unwrap().poses[self.index])
     }
 
+    /// The selected travel sample (0 is top-out).
+    pub fn sample(&self) -> usize {
+        self.index
+    }
+
+    /// Whether the window already shows `saved`, the project's study (`null`
+    /// when it has none) with nothing left to apply: then the shell keeps the
+    /// window, its draft and its travel sample instead of reopening it.
+    pub fn shows_saved(&self, saved: &Value) -> bool {
+        if self.edited {
+            return false;
+        }
+        if saved.is_null() {
+            return !self.attached;
+        }
+        self.attached && serde_json::from_value::<Study>(saved.clone()).is_ok_and(|study| as_value(&study) == self.baseline)
+    }
+
     /// Whether the editor differs from its opening or last applied state.
     /// Use this to guard dismissal, including when a draft fails validation.
     pub fn has_edits(&self) -> bool {

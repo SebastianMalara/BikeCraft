@@ -201,6 +201,31 @@ fn one_apply_is_one_undo_step_and_undo_redo_reopen_the_window() {
     assert_eq!(app(&mut h).doc().history.current(), 2);
 }
 
+fn sample(a: &BikeCraftApp) -> usize {
+    a.panel().and_then(|p| p.study.as_ref()).map(|s| s.window.sample()).expect("study window")
+}
+
+/// #218: Apply keeps the travel sample the user scrubbed to.
+#[test]
+fn apply_keeps_the_selected_travel_sample() {
+    let mut h = harness(english(), false);
+    app(&mut h).open_command(KINEMATICS);
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Slider, "Wheel travel").set_value_accesskit(68.6);
+    settle(&mut h);
+    let scrubbed = sample(app(&mut h));
+    assert!(scrubbed > 0);
+    h.get_by_label("Apply to project").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(steps(a), 2);
+    assert!(study_open(a));
+    assert_eq!(sample(a), scrubbed, "the travel sample survives Apply");
+}
+
+/// #217: an attached study can be detached later, one undoable step; the
+/// draft stays open as an unattached study.
+#[test]
 #[test]
 fn unapplied_edits_ask_before_the_window_closes() {
     let mut h = harness(english(), false);

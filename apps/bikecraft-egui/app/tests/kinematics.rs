@@ -344,3 +344,20 @@ fn compact_and_wide_study_in_both_themes() {
         }
     }
 }
+
+/// #218: after Apply the window shows the saved study, so the shell keeps the
+/// window and its travel sample instead of reopening it.
+#[test]
+fn an_applied_window_shows_the_saved_study_and_keeps_its_sample() {
+    let mut h = harness(vec2(1440.0, 900.0), false, None, false);
+    step_slider(&mut h, "kinematics.wheel_travel", Key::End);
+    let sample = h.state().study.sample();
+    assert!(sample > 0);
+    assert!(h.state().study.shows_saved(&Value::Null), "an unattached, unedited draft matches no saved study");
+    h.get_by_label(tr("kinematics.apply")).click();
+    settle(&mut h);
+    let saved = h.state().history.document()["suspension_kinematics"].clone();
+    assert!(h.state().study.shows_saved(&saved));
+    assert!(!h.state().study.shows_saved(&Value::Null));
+    assert_eq!(h.state().study.sample(), sample);
+}
