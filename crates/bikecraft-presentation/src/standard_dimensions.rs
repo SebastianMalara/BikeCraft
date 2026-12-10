@@ -726,7 +726,7 @@ pub fn reading_annotation(row: &Reading, ground: Option<f64>) -> Value {
             ("head_bottom", "head_top", 85.)
         };
         // The angle opens from the horizontal behind the vertex, as BikeCraft reads it.
-        return json!({"id": id, "kind": "angle", "label": label, "offset_mm": json_number(f64::max(10., radius + step * SHEET_STEP)),
+        return json!({"id": id, "kind": "angle", "label": label, "offset_mm": json_number((radius + step * SHEET_STEP).clamp(15., 500.)),
             "anchors": [point_anchor([a[0] - 100., a[1]]), {"kind":"datum","datum":vertex}, {"kind":"datum","datum":end}]});
     }
     let kind = row.pair.map_or(row.kind.as_str(), |pair| pair.kind);
@@ -1416,6 +1416,24 @@ mod tests {
         assert_eq!(reset_layout(&moved), assembly);
         let frame = json!({"geometry":{}, "dimension_layout":{"wheelbase":-2}});
         assert!(reset_layout(&frame).get("dimension_layout").is_none());
+    }
+
+    #[test]
+    fn extreme_layout_steps_keep_the_sheet_angle_valid() {
+        for step in [-LAYOUT_LIMIT, LAYOUT_LIMIT] {
+            let reading = Reading {
+                id: "head_angle",
+                value: 71.25,
+                a: [420., -420.],
+                b: [390., -550.],
+                kind: Kind::Angle,
+                lane: 78.,
+                pair: None,
+                step: Some(step),
+            };
+            let rows = json!([reading_annotation(&reading, Some(276.))]);
+            assert!(bikecraft_core::annotations::read(&rows).is_ok(), "{rows}");
+        }
     }
 
     #[test]

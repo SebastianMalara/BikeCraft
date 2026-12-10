@@ -28,7 +28,7 @@ const EDITOR_ATTRIBUTES: [&str; 10] = [
     "aria-valuenow",
     "aria-orientation",
 ];
-const BLOCKERS: &str = "[data-studio-shade], [data-tube-outline], [data-drag], [data-annotation] text, [data-view-part=dimensions] text, [data-special-part=load-envelope]";
+const BLOCKERS: &str = "[data-studio-shade], [data-tube-outline], [data-drag], [data-annotation] text, [data-builder-reading] text, [data-view-part=dimensions] text, [data-special-part=load-envelope]";
 
 fn locale_tag(language: &str) -> &str {
     if language == "pt" {

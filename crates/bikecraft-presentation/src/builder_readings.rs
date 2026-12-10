@@ -613,6 +613,26 @@ mod tests {
             for side in ["left", "drive"] {
                 assert!(svg.contains(&format!("data-builder-reading=\"{id}_{side}\"")));
             }
+            let xml = roxmltree::Document::parse(svg).unwrap();
+            let axle_label = |id| {
+                xml.descendants()
+                    .find(|n| n.attribute("data-rear-measure") == Some(id))
+                    .and_then(|n| n.children().find(|child| child.has_tag_name("text")))
+                    .unwrap()
+            };
+            assert_eq!(axle_label("old").attribute("text-anchor"), Some("end"));
+            assert_eq!(
+                axle_label("references").attribute("text-anchor"),
+                Some("start")
+            );
+            let y = |id| {
+                axle_label(id)
+                    .attribute("y")
+                    .unwrap()
+                    .parse::<f64>()
+                    .unwrap()
+            };
+            assert!(y("old") < 0. && y("references") > 0.);
             assert!(svg.contains(" mm … "));
         }
     }

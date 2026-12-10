@@ -618,23 +618,59 @@ fn sheet_export_dimensions_follow_the_drawing_unless_overridden() {
 fn builder_readings_are_opt_in_and_follow_the_export_override() {
     let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
     let app = app(&mut h);
+    app.new_from_starter("metal_aluminium_gravel_m");
     app.workspace = 1;
     app.open_command("standard_dims");
     assert_eq!(app.form().unwrap().field("sheet.reading.direct_front_center").unwrap().value, "false");
     assert!(!sheet::current_page(app).unwrap().svg.contains("data-builder-reading"));
-    for id in ["direct_front_center", "bb_height", "down_tube_cc", "tire_size", "tube_sizes"] {
+    for id in bikecraft_presentation::builder_readings::ids("side") {
         app.form_instant(&format!("sheet.reading.{id}"), "true");
     }
     app.open_command("export_svg");
     for scope in ["sheet", "view"] {
         select(app, "scope", scope);
         let svg = esporta::preview_svg(app).unwrap();
-        for id in ["direct_front_center", "bb_height", "down_tube_cc", "rear_tire", "head_tube"] {
+        for id in
+            ["direct_front_center", "bb_height", "down_tube_cc", "head_extension", "seat_extension", "standover", "rear_tire", "head_tube"]
+        {
             assert!(svg.contains(&format!("data-builder-reading=\"{id}\"")), "{scope}: {id}");
         }
-        assert!(svg.contains("Direct front-centre ·"));
+        assert!(svg.contains("Direct front-centre · 623.75 mm"), "{scope}");
+        if scope == "sheet" {
+            assert!(svg.contains("Horizontal front-centre · 618.98 mm"));
+        }
         select(app, "standards", "false");
         assert!(!esporta::preview_svg(app).unwrap().contains("data-builder-reading"));
         select(app, "standards", "true");
     }
+}
+
+#[test]
+fn annotated_gravel_sheet_keeps_requested_a3_scale_in_pdf() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.new_from_starter("metal_aluminium_gravel_m");
+    app.workspace = 1;
+    let document = bikecraft_egui::forms::quote::write(
+        app,
+        vec![json!({
+            "id":"check-bb", "kind":"note", "label":"Check BB weld",
+            "anchors":[{"kind":"datum","datum":"bb"}], "offset_mm":0
+        })],
+    )
+    .unwrap();
+    app.commit(document, "drawing_annotations", "Check BB weld");
+    let options = Options { paper: "a3".into(), scale: Some(5), language: "en".into(), ..Options::default() };
+    sheet::apply_options(app, options).unwrap();
+    let page = sheet::current_page(app).unwrap();
+    assert_eq!(page.metadata["scale"], 5);
+    assert!(page.metadata["omitted_annotations"].as_array().unwrap().is_empty());
+    assert!(page.svg.contains("HA · 71.25°"));
+    assert_eq!(app.value_text("head_angle", app.reading_value("head_angle").unwrap()), "71.25");
+    let xml = usvg::roxmltree::Document::parse(&page.svg).unwrap();
+    let note = xml.descendants().find(|node| node.attribute("data-annotation") == Some("check-bb")).unwrap();
+    assert!(note.children().any(|node| node.has_tag_name("line")));
+    app.open_command("export_pdf");
+    let expected = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: [420., 297.] };
+    assert_eq!(esporta::encode(app, "download_pdf").unwrap().bytes, sheet_pdf::encode(&[expected]).unwrap());
 }

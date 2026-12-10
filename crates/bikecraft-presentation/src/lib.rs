@@ -580,17 +580,35 @@ fn plan_rear_dimension(
     id: &str,
     label: &str,
     x: f64,
-    drive: f64,
-    left: f64,
+    [drive, left]: [f64; 2],
     (color, font): (&str, f64),
-) {
+    technical: bool,
+) -> [(f64, f64); 2] {
     write!(markup, "<g data-rear-measure=\"{id}\">").unwrap();
     poly(markup, &[[x, drive, 0.], [x, left, 0.]], false, color, 1.5);
     for y in [drive, left] {
         ring(markup, [x, y, 0.], false, 3., "none", 0., color, "");
     }
-    write!(markup,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"{color}\" font-family=\"system-ui\" font-size=\"{font}\">{label}</text></g>",
-        x+8.,-left-10.).unwrap();
+    let top = (-left).min(-drive);
+    let bottom = (-left).max(-drive);
+    let (label_x, label_y, anchor) = match (technical, id) {
+        (true, "old") => (x - 8., top - 8., "end"),
+        (true, _) => (x + 8., bottom + font + 8., "start"),
+        _ => (x + 8., -left - 10., "start"),
+    };
+    let attrs = if technical {
+        format!(" text-anchor=\"{anchor}\"")
+    } else {
+        String::new()
+    };
+    write!(markup,"<text x=\"{label_x:.3}\" y=\"{label_y:.3}\"{attrs} fill=\"{color}\" font-family=\"system-ui\" font-size=\"{font}\">{label}</text></g>").unwrap();
+    let width = font * label.chars().count() as f64 * 0.62;
+    let (lo, hi) = if anchor == "end" {
+        (label_x - width, label_x)
+    } else {
+        (label_x, label_x + width)
+    };
+    [(lo, label_y - font), (hi, label_y + font * 0.25)]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -958,23 +976,23 @@ fn rear_projection(
     if !side {
         let old_x = axle_x.min(xmin) - 22.;
         let ds_x = xmax + 24.;
-        plan_rear_dimension(
+        let old_label = plan_rear_dimension(
             markup,
             "old",
             &format!("OLD {}", draw_length(style, old)),
             old_x,
-            -old / 2.,
-            old / 2.,
+            [-old / 2., old / 2.],
             ("#48665a", style.font(13.)),
+            style.technical,
         );
-        plan_rear_dimension(
+        let spacing_label = plan_rear_dimension(
             markup,
             "references",
             &format!("DS {}", draw_length(style, n(&d["reference_spacing_mm"]))),
             ds_x,
-            drive,
-            left,
+            [drive, left],
             ("#825c3c", style.font(13.)),
+            style.technical,
         );
         write!(markup,"<line x1=\"{axle_x:.3}\" y1=\"{:.3}\" x2=\"{axle_x:.3}\" y2=\"{:.3}\" stroke=\"#48665a\" stroke-dasharray=\"5 4\" data-rear-datum=\"axle\"/>", -old / 2., old / 2.).unwrap();
         ring(
@@ -993,7 +1011,9 @@ fn rear_projection(
             (ds_x, -drive),
             (old_x, old / 2.),
         ]);
-        if style.scale.is_some() {
+        if style.technical {
+            extents.extend(old_label.into_iter().chain(spacing_label));
+        } else if style.scale.is_some() {
             let font = style.font(13.);
             for (x, y, value) in [
                 (old_x, -old / 2., old),
@@ -1591,7 +1611,7 @@ fn render(
     mechanical: [Option<&Value>; 8],
     (view, layer, style, look, marks): (
         &str,
-        &annotations::Layer,
+        &mut annotations::Layer,
         Style,
         &Appearance,
         &[ResolvedMark<'_>],
@@ -2058,6 +2078,7 @@ fn render(
         }
         [x0, -half, x1 - x0, 2. * half]
     };
+    layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
         cable_drawing::schedule(&mut m, layout, style, &mut bounds);
@@ -2640,15 +2661,12 @@ fn preview_inner(
                 style,
             )
         } else {
-            annotations::build(&[], &geometry, None, style)
+            annotations::Layer::new(style)
         };
         if view == "side" {
             builder_readings::side(&mut layer, &spec, &geometry, wheels, style);
         } else if let Some((family, plane)) = stay_plane::family(view).zip(plane_pose) {
             builder_readings::clearances(&mut layer, &geometry, family, plane, style);
-        }
-        if view != "side" {
-            layer.data = Value::Null;
         }
         if view == "side" {
             if let Some(report) = &rider {
@@ -2687,7 +2705,7 @@ fn preview_inner(
                 component("cables", cables),
                 component("cargo", cargo),
             ],
-            (view, &layer, style, &look, &marks),
+            (view, &mut layer, style, &look, &marks),
         )?;
         Ok((result, layer.data))
     };
