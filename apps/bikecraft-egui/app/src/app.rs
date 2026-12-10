@@ -377,9 +377,12 @@ pub struct Probe {
     pub sheet_view: Option<Rect>,
 }
 
+static NEXT_DOC_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 /// One open project: its document, file, history, drawing, view and panel.
 pub struct Doc {
-    /// Stable id for the tab (egui ids, saves that finish after a tab switch).
+    /// Stable id for the tab (egui ids, saves that finish after a tab switch), unique
+    /// in the process: caches keyed by it outlive an app (tests make many).
     pub id: u64,
     /// The document shown: the history's current step, or the live result of a drag
     /// in progress (committed when the drag ends).
@@ -451,7 +454,6 @@ pub struct BikeCraftApp {
     pub tabs: [usize; 3],
     pub docs: Vec<Doc>,
     pub active: usize,
-    next_id: u64,
     /// Bumped whenever the drawing to rasterise changes (redraw, theme, tab switch).
     pub generation: u64,
     pub raster: Raster,
@@ -622,7 +624,6 @@ impl BikeCraftApp {
             tabs: [0; 3],
             docs: Vec::new(),
             active: 0,
-            next_id: 1,
             generation: 0,
             raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4], false) },
             drag: None,
@@ -861,7 +862,7 @@ impl BikeCraftApp {
             }
         };
         let doc = Doc {
-            id: self.next_id,
+            id: NEXT_DOC_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             history: History::new(document.clone(), kind, "", saved),
             document,
             path,
@@ -874,7 +875,6 @@ impl BikeCraftApp {
             sheet: Default::default(),
             model: Default::default(),
         };
-        self.next_id += 1;
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
         self.drag = None;
