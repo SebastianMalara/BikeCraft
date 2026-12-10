@@ -152,7 +152,7 @@ impl BikeCraftApp {
         let note = self.archive.as_ref().map(|w| w.note.clone()).unwrap_or_default();
         // As Studio did, the archive keeps the document the core normalises.
         let document = self.engine.normalize(self.doc().history.document()).map_err(|e| self.host_error(&e))?;
-        let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(archive::now_ms()));
+        let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(crate::app::unix_now_ms()));
         match result {
             Ok((row, created)) => {
                 let key = if created {
@@ -235,24 +235,30 @@ impl BikeCraftApp {
     }
 
     /// **Download encrypted copy**: a new key and nonce on this device, the file
-    /// downloaded, the key shown to copy. Returns the file.
-    pub fn share_export(&mut self) -> Result<Vec<u8>, String> {
+    /// downloaded, the key shown to copy. Returns the file, `None` when the save
+    /// dialog was cancelled (no key is shown then).
+    pub fn share_export(&mut self) -> Result<Option<Vec<u8>>, String> {
         let lang = self.lang();
         let document = match self.share.as_ref().and_then(|w| w.source.as_ref()) {
             Some((document, ..)) => document.clone(),
             None if self.has_doc() => self.doc().history.document().clone(),
             None => return Err(lang.t("share_no_project").to_string()),
         };
-        let result = share::seal(&document)
-            .map_err(|e| lang.t(e.key()).to_string())
-            .and_then(|sealed| crate::io::export_bytes(share::FILE_NAME, &sealed.file, "application/octet-stream").map(|()| sealed));
+        let result = share::seal(&document).map_err(|e| lang.t(e.key()).to_string()).and_then(|sealed| {
+            crate::io::export_bytes(share::FILE_NAME, &sealed.file, "application/octet-stream").map(|saved| saved.then_some(sealed))
+        });
         let w = self.share.get_or_insert_with(ShareWindow::default);
         match result {
-            Ok(sealed) => {
+            Ok(Some(sealed)) => {
                 w.error = None;
                 w.key_out = sealed.key;
                 w.status = lang.t("share.exported").to_string();
-                Ok(sealed.file)
+                Ok(Some(sealed.file))
+            }
+            Ok(None) => {
+                w.key_out.clear();
+                w.status.clear();
+                Ok(None)
             }
             Err(e) => {
                 w.key_out.clear();
@@ -309,8 +315,9 @@ impl BikeCraftApp {
     }
 
     /// **Download template**: the window's kind extracted from the open project
-    /// and saved as Studio names it. Returns the file.
-    pub fn save_template(&mut self) -> Result<Vec<u8>, String> {
+    /// and saved as Studio names it. Returns the file, `None` when the save dialog
+    /// was cancelled.
+    pub fn save_template(&mut self) -> Result<Option<Vec<u8>>, String> {
         let lang = self.lang();
         let kind = self.templates.as_ref().map_or("project", |w| w.kind);
         if !self.has_doc() {
@@ -318,15 +325,16 @@ impl BikeCraftApp {
         }
         let result = templates::extract(&self.engine, self.doc().history.document(), kind).map_err(|e| e.message(lang)).and_then(|t| {
             let bytes = templates::file_bytes(&t);
-            crate::io::export_file(&templates::file_name(kind), &bytes).map(|()| bytes)
+            crate::io::save_file(&templates::file_name(kind), &bytes).map(|saved| saved.then_some(bytes))
         });
         match result {
-            Ok(bytes) => {
+            Ok(Some(bytes)) => {
                 let w = self.templates.get_or_insert_with(TemplatesWindow::default);
                 w.error = None;
                 w.status = lang.f("template_saved", &[("kind", &template_kind_label(lang, kind))]);
-                Ok(bytes)
+                Ok(Some(bytes))
             }
+            Ok(None) => Ok(None),
             Err(e) => {
                 self.template_error(e.clone());
                 Err(e)
@@ -414,12 +422,13 @@ impl BikeCraftApp {
     pub fn download_archived(&mut self, revision: &str) {
         let lang = self.lang();
         let result = archive::get(self.store.as_ref(), revision).map_err(|e| lang.t(e.key()).to_string()).and_then(|(row, document)| {
-            let name = format!("bikecraft-{}.json", &row.revision[..12]);
-            crate::io::export_file(&name, &bikecraft_host::project::save(&document))
+            let name = format!("bikecraft-{}.json", archive::short(&row.revision));
+            crate::io::save_file(&name, &bikecraft_host::project::save(&document))
         });
         if let Some(w) = self.archive.as_mut() {
             match result {
-                Ok(()) => {
+                Ok(false) => {}
+                Ok(true) => {
                     w.error = None;
                     w.status = lang.t("archive.downloadReady").to_string();
                 }
@@ -693,7 +702,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                     }
                     let kind = lang.t(if row.kind == "assembly" { "archive.assembly" } else { "archive.frame" });
                     ui.label(
-                        RichText::new(format!("{kind} · {} · {}", archive::shown_time(&row.archived_at), &row.revision[..12]))
+                        RichText::new(format!("{kind} · {} · {}", archive::shown_time(&row.archived_at), archive::short(&row.revision)))
                             .size(size::FONT_SMALL)
                             .color(t.text_dim),
                     );

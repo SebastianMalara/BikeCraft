@@ -539,10 +539,15 @@ pub fn now_ms() -> f64 {
 
 /// Seconds since the Unix epoch.
 pub fn unix_now() -> u64 {
+    unix_now_ms() / 1000
+}
+
+/// Milliseconds since the Unix epoch.
+pub fn unix_now_ms() -> u64 {
     #[cfg(not(target_family = "wasm"))]
-    return std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    return std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     #[cfg(target_family = "wasm")]
-    return (js_sys::Date::now() / 1000.0) as u64;
+    return js_sys::Date::now() as u64;
 }
 
 /// `YYYY-MM-DD` for a Unix time (UTC), without a date library.

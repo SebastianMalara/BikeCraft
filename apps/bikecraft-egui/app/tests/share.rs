@@ -65,7 +65,7 @@ fn a_shared_copy_opens_in_a_fresh_session_with_its_key_only() {
     app(&mut h).run_command("share", &ctx);
     settle(&mut h);
     assert!(app(&mut h).share.is_some(), "the share command opens its window");
-    let file = app(&mut h).share_export().expect("encrypted copy");
+    let file = app(&mut h).share_export().expect("encrypted copy").expect("saved");
     let key = app(&mut h).share.as_ref().unwrap().key_out.clone();
     let original = app(&mut h).doc().history.document().clone();
     assert!(file.starts_with(b"BikeCraft share v1\n"));
@@ -131,7 +131,7 @@ fn an_archived_revision_can_be_shared_without_opening_it() {
     assert!(app(&mut h).archive.is_none());
     let source = app(&mut h).share.as_ref().unwrap().source.as_ref().map(|s| s.2.clone());
     assert_eq!(source.as_deref(), Some(row.revision.as_str()));
-    let file = app(&mut h).share_export().unwrap();
+    let file = app(&mut h).share_export().unwrap().unwrap();
     let key = app(&mut h).share.as_ref().unwrap().key_out.clone();
     let opened = share::open(&file, &key).unwrap();
     assert_eq!(bikecraft_host::json::revision(&opened), row.revision);

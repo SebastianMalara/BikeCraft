@@ -363,31 +363,37 @@ pub fn write_now(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
 /// Export a file that is not the project (a study, a plan, a report): the native
 /// save dialog, or in the browser a download named `name`. Cancelling is not an
 /// error. Panels call it from their actions.
-#[cfg(not(target_family = "wasm"))]
 pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
+    save_file(name, bytes).map(drop)
+}
+
+/// [`export_file`] that tells whether the file was written: `Ok(false)` when the
+/// user cancelled the native save dialog.
+#[cfg(not(target_family = "wasm"))]
+pub fn save_file(name: &str, bytes: &[u8]) -> Result<bool, String> {
     if no_dialogs() {
-        return Ok(());
+        return Ok(true);
     }
-    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
-        write_now(&path, bytes)?;
+    match rfd::FileDialog::new().set_file_name(name).save_file() {
+        Some(path) => write_now(&path, bytes).map(|()| true),
+        None => Ok(false),
     }
-    Ok(())
 }
 
 #[cfg(target_family = "wasm")]
-pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
-    web::download(bytes, name)
+pub fn save_file(name: &str, bytes: &[u8]) -> Result<bool, String> {
+    web::download(bytes, name).map(|()| true)
 }
 
 /// Export a binary file (an encrypted share): the native save dialog, or in the
-/// browser a download of media type `mime`.
-pub fn export_bytes(name: &str, bytes: &[u8], mime: &str) -> Result<(), String> {
+/// browser a download of media type `mime`. `Ok(false)`: the user cancelled.
+pub fn export_bytes(name: &str, bytes: &[u8], mime: &str) -> Result<bool, String> {
     #[cfg(target_family = "wasm")]
-    return web::download_typed(bytes, name, mime);
+    return web::download_typed(bytes, name, mime).map(|()| true);
     #[cfg(not(target_family = "wasm"))]
     {
         let _ = mime;
-        export_file(name, bytes)
+        save_file(name, bytes)
     }
 }
 

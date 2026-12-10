@@ -62,7 +62,7 @@ fn a_saved_project_template_starts_a_new_project_in_another_session() {
     app(&mut h).run_command("templates", &ctx);
     settle(&mut h);
     assert_eq!(app(&mut h).templates.as_ref().expect("the templates command opens its window").kind, "project");
-    let bytes = app(&mut h).save_template().expect("template file");
+    let bytes = app(&mut h).save_template().expect("template file").expect("saved");
     let template: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(template["template_version"], 1);
     assert_eq!(template["kind"], "project");

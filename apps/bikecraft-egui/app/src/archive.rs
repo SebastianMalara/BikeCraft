@@ -29,7 +29,9 @@ pub struct Row {
     pub sequence: u64,
     pub revision: String,
     pub name: String,
+    #[serde(default)]
     pub name_search: String,
+    #[serde(default)]
     pub kind: String,
     pub archived_at: String,
     /// The canonical JSON text of the document; its SHA-256 is `revision`.
@@ -199,12 +201,10 @@ pub fn get(store: &dyn Store, revision: &str) -> Result<(Row, Value), Error> {
     Ok((row, document))
 }
 
-/// Milliseconds since the Unix epoch.
-pub fn now_ms() -> u64 {
-    #[cfg(not(target_family = "wasm"))]
-    return std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-    #[cfg(target_family = "wasm")]
-    return js_sys::Date::now() as u64;
+/// The first 12 characters of a revision hash, as the archive lists it (a stored
+/// row's revision is not checked, so a short or odd one is shown whole).
+pub fn short(revision: &str) -> &str {
+    revision.get(..12).unwrap_or(revision)
 }
 
 /// `new Date(ms).toISOString()`: `2026-12-10T08:05:03.120Z`.
@@ -291,5 +291,25 @@ mod tests {
         assert_eq!(save(&mut store, &doc("Road", 999.0), "", "t".into()).unwrap_err(), Error::Full);
         store.0.insert(KEY.into(), "[]".into());
         assert_eq!(list(&store, "").unwrap_err(), Error::Unreadable);
+        // A corrupt record is never overwritten by a save.
+        assert_eq!(save(&mut store, &doc("Road", 380.0), "", "t".into()).unwrap_err(), Error::Unreadable);
+        assert_eq!(store.0[KEY], "[]");
+    }
+
+    /// A hand-edited row: a short or non-ASCII revision is listed whole (it used
+    /// to panic the window), and a row without `name_search` or `kind` still reads.
+    #[test]
+    fn odd_rows_are_listed_without_a_panic() {
+        assert_eq!(short("abc"), "abc");
+        assert_eq!(short(&format!("a{}", "é".repeat(6))), format!("a{}", "é".repeat(6)));
+        assert_eq!(short(&"f".repeat(64)), "f".repeat(12));
+        let mut store = Memory::default();
+        save(&mut store, &doc("Road", 380.0), "", "t".into()).unwrap();
+        let mut record: Value = serde_json::from_str(&store.0[KEY]).unwrap();
+        let row = record["entries"][0].as_object_mut().unwrap();
+        row.remove("name_search");
+        row.remove("kind");
+        store.0.insert(KEY.into(), record.to_string());
+        assert_eq!(list(&store, "").unwrap().len(), 1);
     }
 }
