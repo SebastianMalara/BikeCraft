@@ -31,6 +31,23 @@
 </script>
 <script type="module">
   import init from "./bikecraft.js";
+  // Started before the module download so they arrive alongside it (main.rs waits for
+  // them before the first frame): the component catalogue (deploy/stage-preview.sh
+  // gives it its own fingerprinted, long-cached address) and the active language's
+  // texts (the address's ?lang=, else the saved setting, else Italian).
+  const text = url => fetch(url).then(r => r.ok ? r.text() : Promise.reject(new Error(`${url}: HTTP ${r.status}`)));
+  window.bikecraftCatalog = text("./catalog.json");
+  let code = new URLSearchParams(location.search).get("lang");
+  try {
+    code ??= localStorage.getItem("bikecraft-settings")?.match(/\blang:\s*"?(\w+)/)?.[1];
+  } catch {}
+  code = ["it", "en", "de", "es", "fr", "pt"].includes(code?.toLowerCase()) ? code.toLowerCase() : "it";
+  window.bikecraftLangCode = code;
+  // Italian is embedded in the module.
+  if (code !== "it") window.bikecraftLang = text(`i18n/lang.${code}.json`);
+  // Handled where they are awaited; this only keeps an early failure from being reported twice.
+  window.bikecraftCatalog.catch(() => {});
+  window.bikecraftLang?.catch(() => {});
   // The app removes the loader when its first frame is drawn (window.bikecraftFirstFrame).
   try {
     await init();

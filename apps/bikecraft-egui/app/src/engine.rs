@@ -28,7 +28,22 @@ const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
 /// `data-*` attributes, so each rider group gets an id that marks its paths.
 const RIDER_GROUP: &str = "<g data-rider=";
 const RIDER_ID: &str = "bikecraft-rider";
+/// The component catalogue. Native builds embed it. The web build leaves it out
+/// of the startup module (about 84 KB brotli): index.html fetches `catalog.json`
+/// beside the module while the module downloads, and `main.rs` hands the text to
+/// [`set_catalog`] before the app starts.
+#[cfg(not(target_family = "wasm"))]
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
+#[cfg(target_family = "wasm")]
+static CATALOG_TEXT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The fetched catalogue text for the next [`Engine::new`] (web build).
+#[cfg(target_family = "wasm")]
+pub fn set_catalog(text: String) {
+    if let Ok(mut slot) = CATALOG_TEXT.lock() {
+        *slot = Some(text);
+    }
+}
 
 /// The catalogue's component references and sources, which the drivetrain and
 /// component forms read. The first [`Engine::new`] parses the catalogue once and
@@ -187,7 +202,14 @@ pub(crate) struct Starter {
 
 impl Engine {
     pub fn new() -> Result<Self, String> {
-        let mut catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
+        #[cfg(not(target_family = "wasm"))]
+        let text = CATALOG;
+        // The text is parsed once and dropped: the engine keeps what it needs.
+        #[cfg(target_family = "wasm")]
+        let owned = CATALOG_TEXT.lock().ok().and_then(|mut slot| slot.take()).ok_or("catalog.json was not loaded")?;
+        #[cfg(target_family = "wasm")]
+        let text = owned.as_str();
+        let mut catalog: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let resources = Resources::from_catalog(&catalog).map_err(|e| e.to_string())?;
         let supplier = |id: &Value| -> String {
             catalog["sources"]

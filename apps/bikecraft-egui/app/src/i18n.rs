@@ -8,14 +8,15 @@
 //! - `assets/i18n/studio.<lang>.json`: Studio's message tables (`messages*.js`), ported by
 //!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`.
 //!
-//! The native app embeds every table in all six languages. The web build embeds only
-//! Italian and English to keep the download small: `build.rs` writes copies of the shell
-//! files with those two languages, plus one file per other language with its merged shell
-//! table and Studio's table, and [`ensure_loaded`] fetches that file
-//! (`i18n/lang.<code>.json` next to the page) when the user picks the language. Until the
-//! text arrives, and when the download fails, lookups fall back to English;
-//! [`take_failure`] hands a failed load to the app, which shows a toast and switches the
-//! interface to English.
+//! The native app embeds every table in all six languages. The web build keeps the
+//! startup module small: it embeds the shell tables in Italian and English and Studio's
+//! table in Italian only. `build.rs` writes one file per other language with its merged
+//! shell table and Studio's table (`i18n/lang.<code>.json` next to the page). index.html
+//! fetches the active language's file while the module downloads and `main.rs` hands it
+//! to [`install`] before the first frame; [`ensure_loaded`] fetches another language's
+//! file when the user picks it. Until the text arrives, and when the download fails, lookups
+//! fall back to English; [`take_failure`] hands a failed load to the app, which shows a
+//! toast and switches the interface to English.
 //!
 //! Each table is parsed on first use of its language. Lookup order: the shell table, then
 //! Studio's table, both in the active language, then English, then Italian.
@@ -100,8 +101,8 @@ fn shell_raw() -> Raw {
     merge_shell(SHELL.iter().copied()).unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Studio's table per language. Native embeds all six; the web build embeds only
-/// Italian and English and fetches the rest on demand (see [`ensure_loaded`]).
+/// Studio's table per language. Native embeds all six; the web build embeds Italian and
+/// fetches the active language at start, the others on demand (see [`install`]).
 #[cfg(not(target_family = "wasm"))]
 const STUDIO: [Option<&str>; 6] = [
     Some(include_str!("../assets/i18n/studio.it.json")),
@@ -112,8 +113,7 @@ const STUDIO: [Option<&str>; 6] = [
     Some(include_str!("../assets/i18n/studio.pt.json")),
 ];
 #[cfg(target_family = "wasm")]
-const STUDIO: [Option<&str>; 6] =
-    [Some(include_str!("../assets/i18n/studio.it.json")), Some(include_str!("../assets/i18n/studio.en.json")), None, None, None, None];
+const STUDIO: [Option<&str>; 6] = [Some(include_str!("../assets/i18n/studio.it.json")), None, None, None, None, None];
 
 type Table = HashMap<&'static str, &'static str>;
 
@@ -267,18 +267,25 @@ fn load_web(lang: Lang, ctx: &egui::Context) {
 /// shell table and Studio's table (`build.rs` writes it, `build-web.sh` copies it).
 #[cfg(target_family = "wasm")]
 async fn fetch_language(lang: Lang) -> Result<(), String> {
+    let url = format!("i18n/lang.{}.json", lang.code());
+    let text = fetch_text(&url).await?;
+    mark(&format!("bikecraft-i18n-{}-fetched", lang.code()));
+    install(lang, &text).map_err(|e| format!("{url}: {e}"))
+}
+
+/// Install a language's web file (the text of `i18n/lang.<code>.json`): `main.rs`
+/// does it for the active language before the first frame.
+pub fn install(lang: Lang, text: &str) -> Result<(), String> {
     #[derive(Deserialize)]
     struct LangFile {
         shell: HashMap<String, String>,
         studio: HashMap<String, String>,
     }
     let leaked = |m: HashMap<String, String>| -> Table { m.into_iter().map(|(k, v)| (leak(k), leak(v))).collect() };
-    let url = format!("i18n/lang.{}.json", lang.code());
-    let text = fetch_text(&url).await?;
-    mark(&format!("bikecraft-i18n-{}-fetched", lang.code()));
-    let file: LangFile = serde_json::from_str(&text).map_err(|e| format!("{url}: {e}"))?;
+    let file: LangFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let _ = SHELL_TABLES[lang.index()].set(leaked(file.shell));
     let _ = STUDIO_TABLES[lang.index()].set(leaked(file.studio));
+    REVISION.fetch_add(1, Ordering::SeqCst);
     Ok(())
 }
 
@@ -392,12 +399,19 @@ mod tests {
 
     #[test]
     fn missing_web_table_falls_back_to_english() {
-        // The web build embeds only Italian and English. German tables that have not
-        // arrived yet, or whose download failed, must leave the interface readable.
-        let embedded = |l: Lang| if matches!(l, Lang::It | Lang::En) { tables(l) } else { (None, None) };
+        // The web build embeds the shell tables in Italian and English and Studio's table
+        // in Italian only. German tables that have not arrived yet, or whose download
+        // failed, must leave the interface readable.
+        let embedded = |l: Lang| match l {
+            Lang::It => tables(l),
+            Lang::En => (shell(l), None),
+            _ => (None, None),
+        };
         assert!(Lang::De.lookup_with("preset.road", embedded).is_none());
-        assert_eq!(Lang::De.t_with("preset.road", embedded), "Road");
-        assert_eq!(Lang::De.t_with("preset.road", embedded), Lang::En.t("preset.road"));
+        // Studio's text falls back to Italian until English arrives too, never to "?".
+        assert_eq!(Lang::De.t_with("preset.road", embedded), "Strada");
+        let with_english = |l: Lang| if l == Lang::En { tables(l) } else { embedded(l) };
+        assert_eq!(Lang::De.t_with("preset.road", with_english), Lang::En.t("preset.road"));
         // Shell text (every package's file) falls back the same way.
         assert_eq!(Lang::De.t_with("language_menu", embedded), "Interface language");
         assert_eq!(Lang::De.t_with("drivetrainLab.fileError", embedded), Lang::En.t("drivetrainLab.fileError"));
@@ -415,13 +429,17 @@ mod tests {
             shell: HashMap<String, String>,
             studio: HashMap<String, String>,
         }
-        for l in [Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        // Every language but Italian has one: the web build embeds only Italian's Studio table.
+        for l in Lang::ALL.into_iter().filter(|l| *l != Lang::It) {
             let path = format!("{}/web-i18n/lang.{}.json", env!("OUT_DIR"), l.code());
-            let file: LangFile = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let file: LangFile = serde_json::from_str(&text).unwrap();
             let own = |t: &Table| t.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
             assert_eq!(file.shell, own(shell(l).unwrap()), "{path}: shell");
             assert_eq!(file.studio, own(studio(l).unwrap()), "{path}: studio");
+            assert_eq!(install(l, &text), Ok(()), "{path}");
         }
+        assert!(install(Lang::De, "{}").is_err());
     }
 
     /// `build.rs` writes the web copies of every `shell*.json` in the folder, and the

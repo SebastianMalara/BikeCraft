@@ -30,6 +30,23 @@ fn main() {
     // `WebRunner::new`, logs it and then calls this one.
     std::panic::set_hook(Box::new(|info| fail(&format!("BikeCraft stopped on an error ({info}). Reload the page to continue."))));
     wasm_bindgen_futures::spawn_local(async {
+        // index.html started these downloads alongside the module's.
+        match page_text("bikecraftCatalog").await {
+            Ok(text) => bikecraft_egui::engine::set_catalog(text),
+            Err(e) => {
+                fail(&format!("BikeCraft could not start: the component catalogue did not load ({e}). Reload the page to try again."));
+                return;
+            }
+        }
+        // Italian is embedded; without another active language's texts the app falls back
+        // and fetches them again.
+        let code = web_sys::window().and_then(|w| js_sys::Reflect::get(&w, &"bikecraftLangCode".into()).ok()).and_then(|c| c.as_string());
+        let lang = code.as_deref().and_then(bikecraft_egui::i18n::Lang::from_code);
+        if let Some(lang) = lang.filter(|l| *l != bikecraft_egui::i18n::Lang::It) {
+            if let Err(e) = page_text("bikecraftLang").await.and_then(|text| bikecraft_egui::i18n::install(lang, &text)) {
+                web_sys::console::warn_1(&format!("language texts: {e}").into());
+            }
+        }
         let canvas = web_sys::window()
             .and_then(|w| w.document())
             .and_then(|d| d.get_element_by_id("bikecraft_canvas"))
@@ -46,6 +63,22 @@ fn main() {
             ));
         }
     });
+}
+
+/// The text that index.html's download `window[name]` (a promise) resolves to.
+#[cfg(target_family = "wasm")]
+async fn page_text(name: &str) -> Result<String, String> {
+    use eframe::wasm_bindgen::JsCast as _;
+    let window = web_sys::window().ok_or("no window")?;
+    let promise = js_sys::Reflect::get(&window, &name.into())
+        .ok()
+        .and_then(|value| value.dyn_into::<js_sys::Promise>().ok())
+        .ok_or_else(|| format!("{name} was not started"))?;
+    let text = wasm_bindgen_futures::JsFuture::from(promise).await.map_err(|e| match e.dyn_ref::<js_sys::Error>() {
+        Some(error) => String::from(error.message()),
+        None => e.as_string().unwrap_or_else(|| format!("{e:?}")),
+    })?;
+    text.as_string().ok_or_else(|| format!("{name}: not text"))
 }
 
 /// Show `message` in place of the app (index.html's `bikecraftFailed`).
