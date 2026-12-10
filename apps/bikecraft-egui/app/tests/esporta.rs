@@ -257,7 +257,7 @@ fn painted_projects_export_only_technical_frame_linework() {
         check_sheet(std::str::from_utf8(&svg.bytes).unwrap(), &ink);
     }
 
-    let page = sheet::plain_page(app).unwrap();
+    let page = sheet::current_page(app).unwrap();
     check_sheet(&page.svg, "#365149");
     let paper = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: page.page_mm };
     app.open_command("export_pdf");
@@ -590,5 +590,25 @@ fn studio_mass_csv_goldens() {
         );
         assert_eq!(revision(app), before);
         assert!(!app.doc().history.can_undo());
+    }
+}
+
+#[test]
+fn sheet_export_dimensions_follow_the_drawing_unless_overridden() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.workspace = 1;
+    for command in ["export_svg", "export_png", "export_pdf"] {
+        app.settings.readings = true;
+        app.open_command(command);
+        assert_eq!(app.form().unwrap().field("standards").unwrap().value, "true", "{command}");
+        assert!(esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        select(app, "standards", "false");
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        app.close_panel();
+        app.settings.readings = false;
+        app.open_command(command);
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        app.close_panel();
     }
 }

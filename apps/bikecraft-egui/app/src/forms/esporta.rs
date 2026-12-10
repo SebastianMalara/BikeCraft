@@ -86,16 +86,15 @@ fn drawing_scope(c: &Ctx, form: &mut Form, viewport: bool) -> String {
     if scope == "sheet" {
         current_settings(c, form);
     }
-    include_standards(c, form, scope.as_str());
+    include_standards(c, form);
     scope
 }
 
-fn include_standards(c: &Ctx, form: &mut Form, scope: &str) {
+fn include_standards(c: &Ctx, form: &mut Form) {
     let enabled =
         c.app.doc().sheet.view == sheet::View::Side && !standards::chosen(c.scene(), "side", &standard_choice(c.app)).rows.is_empty();
-    let default = scope != "sheet" && c.app.settings.readings && enabled;
     if enabled {
-        form.push(check(c, "standards", "export.standardInclude", default));
+        form.push(check(c, "standards", "export.standardInclude", c.app.settings.readings));
     }
 }
 
@@ -108,7 +107,7 @@ fn svg_form(c: &Ctx) -> Form {
 
 fn dxf_form(c: &Ctx) -> Form {
     let mut form = Form { notes: vec![c.t("export.dxfHelp")], ..Form::default() };
-    include_standards(c, &mut form, "view");
+    include_standards(c, &mut form);
     form.push(button(c, "download_dxf", "export.dxf", true));
     form
 }
@@ -130,7 +129,7 @@ fn image_form(c: &Ctx) -> Form {
 fn pdf_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     current_settings(c, &mut form);
-    include_standards(c, &mut form, "sheet");
+    include_standards(c, &mut form);
     form.push(button(c, "download_pdf", "sheet.downloadPdf", true));
     let pages = c.app.doc().sheet.imported().len() + 1;
     if pages > 1 {
@@ -356,7 +355,7 @@ fn use_standards(app: &BikeCraftApp, default: bool) -> bool {
 fn current_sheet(app: &BikeCraftApp) -> Result<std::sync::Arc<sheet::Page>, String> {
     // drawing-sheet.js exports the standard readings as annotations on a copy;
     // the canvas sheet already carries them (P2's look), with the visible parts.
-    if use_standards(app, false) {
+    if use_standards(app, app.settings.readings) {
         sheet::current_page(app)
     } else {
         sheet::plain_page(app)
