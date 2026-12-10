@@ -1,0 +1,226 @@
+{
+  "cmd.inspection": {
+    "it": "Collaudo telaio",
+    "en": "Frame inspection",
+    "de": "Rahmenprüfung",
+    "es": "Inspección del cuadro",
+    "fr": "Contrôle du cadre",
+    "pt": "Inspeção do quadro"
+  },
+  "group.collaudo": {
+    "it": "Collaudo",
+    "en": "Inspection",
+    "de": "Abnahme",
+    "es": "Inspección",
+    "fr": "Contrôle",
+    "pt": "Inspeção"
+  },
+  "inspection.record": {
+    "it": "Rilievo",
+    "en": "Record",
+    "de": "Messung",
+    "es": "Registro",
+    "fr": "Relevé",
+    "pt": "Registo"
+  },
+  "inspection.new": {
+    "it": "Nuovo rilievo",
+    "en": "New record",
+    "de": "Neue Messung",
+    "es": "Nuevo registro",
+    "fr": "Nouveau relevé",
+    "pt": "Novo registo"
+  },
+  "inspection.design": {
+    "it": "Progetto",
+    "en": "Design",
+    "de": "Konstruktion",
+    "es": "Diseño",
+    "fr": "Conception",
+    "pt": "Projeto"
+  },
+  "inspection.measured": {
+    "it": "Misurato",
+    "en": "Measured",
+    "de": "Gemessen",
+    "es": "Medido",
+    "fr": "Mesuré",
+    "pt": "Medido"
+  },
+  "inspection.deviation": {
+    "it": "Scarto",
+    "en": "Deviation",
+    "de": "Abweichung",
+    "es": "Desviación",
+    "fr": "Écart",
+    "pt": "Desvio"
+  },
+  "inspection.tolerance": {
+    "it": "Tolleranza",
+    "en": "Tolerance",
+    "de": "Toleranz",
+    "es": "Tolerancia",
+    "fr": "Tolérance",
+    "pt": "Tolerância"
+  },
+  "inspection.toleranceOf": {
+    "it": "Tolleranza {reading}",
+    "en": "{reading} tolerance",
+    "de": "Toleranz {reading}",
+    "es": "Tolerancia {reading}",
+    "fr": "Tolérance {reading}",
+    "pt": "Tolerância {reading}"
+  },
+  "inspection.bound": {
+    "it": "Legato alla revisione {revision}, il progetto attuale.",
+    "en": "Bound to revision {revision}, the current design.",
+    "de": "An Revision {revision} gebunden, die aktuelle Konstruktion.",
+    "es": "Ligado a la revisión {revision}, el diseño actual.",
+    "fr": "Lié à la révision {revision}, la conception actuelle.",
+    "pt": "Associado à revisão {revision}, o projeto atual."
+  },
+  "inspection.earlier": {
+    "it": "Misurato sulla revisione precedente {revision}: valori di progetto e scarti sono quelli di quella revisione.",
+    "en": "Measured on earlier revision {revision}: design values and deviations are those of that revision.",
+    "de": "An der früheren Revision {revision} gemessen: Konstruktionswerte und Abweichungen gelten für diese Revision.",
+    "es": "Medido en la revisión anterior {revision}: los valores de diseño y las desviaciones son los de esa revisión.",
+    "fr": "Mesuré sur la révision antérieure {revision} : valeurs de conception et écarts sont ceux de cette révision.",
+    "pt": "Medido na revisão anterior {revision}: os valores de projeto e os desvios são os dessa revisão."
+  },
+  "inspection.datum": {
+    "it": "Riferimento del telaio come disegnato, origine nel movimento centrale; angolo sella sulla corda MC–sommità piantone; allineamento posteriore dal piano mediano a ciascun forcellino. Scarto = misurato − progetto.",
+    "en": "Frame datum as drawn, origin at the BB; seat angle on the BB–seat-top chord; rear alignment from the centre plane to each dropout face. Deviation = measured − design.",
+    "de": "Rahmenbezug wie gezeichnet, Ursprung im Tretlager; Sitzwinkel auf der Sehne Tretlager–Sitzrohroberkante; Hinterbau-Ausrichtung von der Mittelebene zu jedem Ausfallende. Abweichung = gemessen − Konstruktion.",
+    "es": "Referencia del cuadro como está dibujado, origen en el pedalier; ángulo de sillín sobre la cuerda pedalier–extremo del tubo de sillín; alineación trasera desde el plano medio a cada puntera. Desviación = medido − diseño.",
+    "fr": "Référence du cadre telle que dessinée, origine au boîtier de pédalier ; angle de selle sur la corde boîtier–haut du tube de selle ; alignement arrière du plan médian à chaque patte. Écart = mesuré − conception.",
+    "pt": "Referência do quadro como desenhado, origem no movimento pedaleiro; ângulo do selim na corda movimento–topo do tubo do selim; alinhamento traseiro do plano médio a cada ponteira. Desvio = medido − projeto."
+  },
+  "inspection.enter": {
+    "it": "Misure",
+    "en": "Readings",
+    "de": "Messwerte",
+    "es": "Lecturas",
+    "fr": "Mesures",
+    "pt": "Leituras"
+  },
+  "inspection.date": {
+    "it": "Data",
+    "en": "Date",
+    "de": "Datum",
+    "es": "Fecha",
+    "fr": "Date",
+    "pt": "Data"
+  },
+  "inspection.note": {
+    "it": "Nota",
+    "en": "Note",
+    "de": "Notiz",
+    "es": "Nota",
+    "fr": "Note",
+    "pt": "Nota"
+  },
+  "inspection.remove": {
+    "it": "Elimina rilievo",
+    "en": "Delete record",
+    "de": "Messung löschen",
+    "es": "Eliminar registro",
+    "fr": "Supprimer le relevé",
+    "pt": "Eliminar registo"
+  },
+  "inspection.invalid": {
+    "it": "Inserisci numeri; tolleranze da 0 a 100.",
+    "en": "Enter numbers; tolerances from 0 to 100.",
+    "de": "Zahlen eingeben; Toleranzen von 0 bis 100.",
+    "es": "Introduce números; tolerancias de 0 a 100.",
+    "fr": "Saisissez des nombres ; tolérances de 0 à 100.",
+    "pt": "Introduza números; tolerâncias de 0 a 100."
+  },
+  "inspection.empty": {
+    "it": "Inserisci almeno un valore misurato.",
+    "en": "Enter at least one measured value.",
+    "de": "Mindestens einen Messwert eingeben.",
+    "es": "Introduce al menos un valor medido.",
+    "fr": "Saisissez au moins une valeur mesurée.",
+    "pt": "Introduza pelo menos um valor medido."
+  },
+  "inspection.reading.head_angle": {
+    "it": "Angolo sterzo",
+    "en": "Head angle",
+    "de": "Lenkwinkel",
+    "es": "Ángulo de dirección",
+    "fr": "Angle de direction",
+    "pt": "Ângulo de direção"
+  },
+  "inspection.reading.seat_angle": {
+    "it": "Angolo sella",
+    "en": "Seat angle",
+    "de": "Sitzwinkel",
+    "es": "Ángulo de sillín",
+    "fr": "Angle de selle",
+    "pt": "Ângulo do selim"
+  },
+  "inspection.reading.reach": {
+    "it": "Reach",
+    "en": "Reach",
+    "de": "Reach",
+    "es": "Reach",
+    "fr": "Reach",
+    "pt": "Reach"
+  },
+  "inspection.reading.stack": {
+    "it": "Stack",
+    "en": "Stack",
+    "de": "Stack",
+    "es": "Stack",
+    "fr": "Stack",
+    "pt": "Stack"
+  },
+  "inspection.reading.chainstay": {
+    "it": "Lunghezza foderi",
+    "en": "Chainstay",
+    "de": "Kettenstrebe",
+    "es": "Vainas",
+    "fr": "Bases",
+    "pt": "Escoras"
+  },
+  "inspection.reading.bb_drop": {
+    "it": "Abbassamento MC",
+    "en": "BB drop",
+    "de": "Tretlagerabsenkung",
+    "es": "Caída del pedalier",
+    "fr": "Drop du boîtier",
+    "pt": "Descida do movimento"
+  },
+  "inspection.reading.rear_left": {
+    "it": "Allineamento post. sinistro",
+    "en": "Rear alignment left",
+    "de": "Hinterbau links",
+    "es": "Alineación trasera izquierda",
+    "fr": "Alignement arrière gauche",
+    "pt": "Alinhamento traseiro esquerdo"
+  },
+  "inspection.reading.rear_right": {
+    "it": "Allineamento post. destro",
+    "en": "Rear alignment right",
+    "de": "Hinterbau rechts",
+    "es": "Alineación trasera derecha",
+    "fr": "Alignement arrière droit",
+    "pt": "Alinhamento traseiro direito"
+  },
+  "inspection.download": {
+    "it": "Scarica collaudo (CSV)",
+    "en": "Download inspection (CSV)",
+    "de": "Prüfung herunterladen (CSV)",
+    "es": "Descargar inspección (CSV)",
+    "fr": "Télécharger le contrôle (CSV)",
+    "pt": "Transferir inspeção (CSV)"
+  },
+  "file.inspection": {
+    "it": "collaudo-telaio",
+    "en": "frame-inspection",
+    "de": "rahmenpruefung",
+    "es": "inspeccion-cuadro",
+    "fr": "controle-cadre",
+    "pt": "inspecao-quadro"
+  }
+}

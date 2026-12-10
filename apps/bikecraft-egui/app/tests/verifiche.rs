@@ -368,3 +368,101 @@ fn extreme_road_geometry_surfaces_advisories() {
     assert_eq!(rows(app, "findings").iter().filter(|row| row[1] == app.lang().t("p4.advisory")).count(), 2);
     assert!(app.form().unwrap().notes.iter().any(|note| note == app.lang().t("p4.projectChecksScope")));
 }
+
+/// #242: finished-frame readings save with the measured revision, keep that
+/// revision's design values after a design edit, undo, reopen from the saved
+/// file and the archive, and reach the workshop CSV.
+#[test]
+fn finished_frame_readings_keep_their_revision_and_reach_the_workshop_export() {
+    use bikecraft_egui::forms::{ispezione, officina};
+    let mut app = app();
+    let design = core(&app, "frame.workshop", json!({}))["inspection"]["design"].clone();
+    let value = |id: &str| design.as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["value"].as_f64().unwrap();
+    let measured_revision = ispezione::design_revision(&app.doc().document);
+    let (head, left, right) = (value("head_angle"), value("rear_left"), value("rear_right"));
+    assert_eq!(left, right);
+    app.open_command("inspection");
+    let trimmed = |v: f64| format!("{v:.2}").trim_end_matches('0').trim_end_matches('.').to_string();
+    assert_eq!(rows(&app, "readings")[2][1], format!("{} mm", trimmed(value("reach"))));
+    set(&mut app, "measured_on", "2026-12-10");
+    set(&mut app, "m:head_angle", &format!("{}", head - 0.5));
+    set(&mut app, "t:head_angle", "0.5");
+    set(&mut app, "m:rear_left", &format!("{}", left - 0.4));
+    set(&mut app, "m:rear_right", &format!("{}", right + 0.9));
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let saved = app.doc().document.clone();
+    let record = &saved["frame"]["inspection"]["records"][0];
+    assert_eq!(record["id"], "m1");
+    assert_eq!(record["revision"], measured_revision.as_str());
+    assert_eq!(ispezione::design_revision(&saved), measured_revision, "readings are not a design change");
+    assert_eq!(record["readings"].as_array().unwrap().len(), 3);
+    let table = rows(&app, "readings");
+    let (pass, fail) = (app.lang().t("p4.pass").to_string(), app.lang().t("p4.fail").to_string());
+    assert_eq!(table[0][3], "-0.5°");
+    assert_eq!(table[0][5], pass, "the tolerance boundary is within");
+    assert_eq!((table[6][3].as_str(), table[6][5].as_str()), ("-0.4 mm", pass.as_str()));
+    assert_eq!((table[7][3].as_str(), table[7][5].as_str()), ("+0.9 mm", fail.as_str()));
+    assert_eq!(table[2][2], "—");
+
+    // Undo removes the record; redo brings it back.
+    app.go_to(0);
+    assert!(app.doc().document["frame"].get("inspection").is_none());
+    app.go_to(1);
+    assert_eq!(app.doc().document, saved);
+
+    // The saved file and the archive reopen it unchanged, bound to the same
+    // design revision. Canonical JSON writes 71.0 as 71, as files do.
+    use bikecraft_host::json::canonical;
+    let reopened = bikecraft_host::project::open(&bikecraft_host::project::save(&saved), app.engine.resources()).unwrap();
+    assert_eq!(canonical(&reopened), canonical(&saved));
+    assert_eq!(ispezione::design_revision(&reopened), measured_revision);
+    let mut store = bikecraft_egui::store::Memory::default();
+    let (row, _) = bikecraft_egui::archive::save(&mut store, &saved, "", "2026-12-10T00:00:00.000Z".into()).unwrap();
+    assert_eq!(canonical(&bikecraft_egui::archive::get(&store, &row.revision).unwrap().1), canonical(&saved));
+
+    // A design edit keeps the record's design values and marks it as earlier.
+    let edited = app.engine.set_reading(&saved, &app.doc().drawing.scene, "reach", value("reach") + 5.).unwrap();
+    app.commit(edited, "params", "reach");
+    assert_ne!(ispezione::design_revision(&app.doc().document), measured_revision);
+    assert_eq!(app.doc().document["frame"]["inspection"], saved["frame"]["inspection"]);
+    app.open_command("inspection");
+    let after = rows(&app, "readings");
+    assert_eq!([&after[0], &after[6], &after[7]], [&table[0], &table[6], &table[7]]);
+    assert_eq!(after[2][1], "—", "an earlier record has no design value for readings it lacks");
+    let note = app.form().unwrap().notes[0].clone();
+    assert!(note.contains(&measured_revision[..12]) && note.contains("earlier"), "{note}");
+    assert!(!app.form().unwrap().field("m:reach").unwrap().enabled, "an earlier record cannot gain readings");
+    let reach = core(&app, "frame.workshop", json!({}))["inspection"]["design"][2].clone();
+    assert_eq!(reach["id"], "reach");
+    // The direct-edit solver converges to its own tolerance (399.985 for 400 here).
+    assert!((reach["value"].as_f64().unwrap() - value("reach") - 5.).abs() < 0.05, "{reach} vs {}", value("reach") + 5.);
+
+    // Workshop export: the Inspection view lists the readings and downloads them as CSV.
+    app.open_command("cut_list");
+    app.form_select("view", "inspection".into());
+    assert_eq!(rows(&app, "inspection.rows").len(), 3);
+    let (name, bytes) = officina::export_bytes(&mut app, "download").unwrap().unwrap();
+    assert_eq!(name, "frame-inspection.csv");
+    let csv = String::from_utf8(bytes).unwrap();
+    assert_eq!(csv.lines().count(), 4);
+    assert!(csv.lines().nth(3).unwrap().contains(&format!("\"m1\",\"{measured_revision}\",\"2026-12-10\",\"rear_right\",\"mm\"")));
+    assert!(csv.lines().nth(3).unwrap().ends_with("\"0.900000\",\"0.500000\",\"false\""));
+
+    // Deleting the record is one more undoable step.
+    app.open_command("inspection");
+    run(&mut app, "remove");
+    assert!(app.doc().document["frame"].get("inspection").is_none());
+    assert_eq!(app.doc().history.current(), 3);
+}
+
+#[test]
+fn inspection_rejects_a_record_without_readings() {
+    let mut app = app();
+    app.open_command("inspection");
+    set(&mut app, "note", "Nothing measured");
+    assert!(!app.apply_panel());
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(app.lang().t("inspection.empty")));
+    set(&mut app, "m:reach", "abc");
+    assert!(!app.apply_panel());
+    assert_eq!(app.doc().history.steps().len(), 1);
+}

@@ -966,9 +966,18 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
     out
 }
 
-pub(crate) fn analyze(spec: &FrameSpec, resources: &Resources, setup: Setup) -> CoreResult<Value> {
+/// `inspection`: the document's finished-frame readings (#242), carried in at the
+/// dispatch boundary so the report and its CSV list them with the cut list.
+pub(crate) fn analyze(
+    spec: &FrameSpec,
+    resources: &Resources,
+    setup: Setup,
+    inspection: Option<&Value>,
+) -> CoreResult<Value> {
     setup.validate(spec.head_length)?;
     let frame = geometry::solve(spec, resources)?;
+    let design = crate::inspection::design(spec, &frame)?;
+    let (inspection, inspection_csv) = crate::inspection::report(&spec.name, &design, inspection);
     let (points, settings) = fixture(spec, &frame, setup)?;
     let members = members(spec, &frame)?;
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
@@ -980,6 +989,7 @@ pub(crate) fn analyze(spec: &FrameSpec, resources: &Resources, setup: Setup) -> 
         "fixture":{"points":points,"settings":settings},
         "cutlist":{"members":members},
         "fixture_csv":fixture_csv, "cutlist_csv":cutlist_csv,
+        "inspection":inspection, "inspection_csv":inspection_csv,
         "limitations":["Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
             "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
             "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included."]

@@ -22,6 +22,15 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "uci", frame_lock: false, build: uci, apply: run_with_button, instant: no_instant, action: run_check },
     Panel { cmd: "project_checks", frame_lock: false, build: project, apply: unchanged, instant: no_instant, action: super::no_action },
     Panel { cmd: "connections", frame_lock: false, build: connections, apply: unchanged, instant: no_instant, action: super::no_action },
+    // #242: finished-frame measurements against the design (`ispezione.rs`).
+    Panel {
+        cmd: "inspection",
+        frame_lock: false,
+        build: super::ispezione::build,
+        apply: super::ispezione::save,
+        instant: no_instant,
+        action: super::ispezione::action,
+    },
 ];
 
 pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {

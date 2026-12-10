@@ -218,6 +218,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "dimension_layout",
                 "appearance",
                 "special_frame",
+                "inspection",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -385,6 +386,15 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
     if let Some(value) = p.get("special_frame") {
         document["special_frame"] = crate::special_frames::marker(value)?;
     }
+    if let Some(value) = p.get("inspection") {
+        let inspection = crate::inspection::read(value)?;
+        if inspection["records"]
+            .as_array()
+            .is_some_and(|r| !r.is_empty())
+        {
+            document["inspection"] = inspection;
+        }
+    }
     Ok(document)
 }
 pub fn normalize(payload: &Value) -> CoreResult<Value> {
@@ -417,6 +427,9 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
     }
     if a["appearance"] != b["appearance"] {
         report["appearance_changed"] = true.into();
+    }
+    if a["inspection"] != b["inspection"] {
+        report["inspection_changed"] = true.into();
     }
     Ok(report)
 }
