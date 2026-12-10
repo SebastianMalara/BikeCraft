@@ -1,31 +1,62 @@
 //! File encoders for drawings produced by the BikeCraft renderer.
 pub mod animation;
 mod bag_tiles;
-pub use bag_tiles::encode_bag_a4;
+pub use bag_tiles::{bag_a4_grid, encode_bag_a4};
 pub mod batch;
 pub mod dxf;
+pub mod job;
 
 pub mod raster;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
-const FONT: &[u8] = include_bytes!("../assets/DejaVuSans.ttf");
 const FAMILY: &str = "DejaVu Sans";
-const MONO_FONT: &[u8] = include_bytes!("../assets/DejaVuSansMono.ttf");
 const MONO_FAMILY: &str = "DejaVu Sans Mono";
+/// The exact DejaVu faces every encoder draws text with. Native builds embed them
+/// (`embedded-fonts`); the browser builds fetch the same files once and pass them
+/// to [`set_fonts`], so the export module and the sheet display share one download.
+#[cfg(feature = "embedded-fonts")]
+const EMBEDDED: (&[u8], &[u8]) = (
+    include_bytes!("../assets/DejaVuSans.ttf"),
+    include_bytes!("../assets/DejaVuSansMono.ttf"),
+);
+static FONTS: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
+
+/// Install the sans and mono faces fetched at run time (browser builds). The first
+/// call wins; returns whether these bytes were taken.
+pub fn set_fonts(sans: Vec<u8>, mono: Vec<u8>) -> bool {
+    FONTS.set((sans, mono)).is_ok()
+}
+
+/// Whether the encoders can draw text now (embedded faces or [`set_fonts`] done).
+pub fn fonts_ready() -> bool {
+    fonts().is_ok()
+}
+
+fn fonts() -> Result<(&'static [u8], &'static [u8]), String> {
+    if let Some((sans, mono)) = FONTS.get() {
+        return Ok((sans, mono));
+    }
+    #[cfg(feature = "embedded-fonts")]
+    return Ok(EMBEDDED);
+    #[cfg(not(feature = "embedded-fonts"))]
+    Err("I font del disegno non sono ancora caricati.".into())
+}
 pub const MAX_PAGES: usize = 20;
 const MAX_SHEET_BYTES: usize = 4_000_000;
 const MAX_EXPORT_INPUT_BYTES: usize = 24_000_000;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sheet {
     pub svg: String,
     pub page_mm: [f32; 2],
 }
 
-fn svg_options() -> usvg::Options<'static> {
+fn svg_options() -> Result<usvg::Options<'static>, String> {
+    let (sans, mono) = fonts()?;
     let mut options = usvg::Options {
         font_family: FAMILY.into(),
         image_href_resolver: usvg::ImageHrefResolver {
@@ -34,16 +65,18 @@ fn svg_options() -> usvg::Options<'static> {
         },
         ..usvg::Options::default()
     };
-    options.fontdb_mut().load_font_data(FONT.to_vec());
+    options.fontdb_mut().load_font_data(sans.to_vec());
     options.fontdb_mut().set_sans_serif_family(FAMILY);
-    options.fontdb_mut().load_font_data(MONO_FONT.to_vec());
+    options.fontdb_mut().load_font_data(mono.to_vec());
     options.fontdb_mut().set_monospace_family(MONO_FAMILY);
-    options
+    Ok(options)
 }
 
-fn missing_glyph(xml: &roxmltree::Document<'_>) -> Option<char> {
-    let sans = ttf_parser::Face::parse(FONT, 0).expect("bundled sans font");
-    let mono = ttf_parser::Face::parse(MONO_FONT, 0).expect("bundled mono font");
+fn missing_glyph(xml: &roxmltree::Document<'_>) -> Result<Option<char>, String> {
+    let (sans, mono) = fonts()?;
+    let invalid = |_| "I font del disegno non sono validi.".to_string();
+    let sans = ttf_parser::Face::parse(sans, 0).map_err(invalid)?;
+    let mono = ttf_parser::Face::parse(mono, 0).map_err(invalid)?;
     for node in xml.descendants().filter(|node| node.is_text()) {
         if !node.ancestors().any(|parent| parent.has_tag_name("text")) {
             continue;
@@ -62,10 +95,10 @@ fn missing_glyph(xml: &roxmltree::Document<'_>) -> Option<char> {
             .flat_map(str::chars)
             .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
         {
-            return Some(missing);
+            return Ok(Some(missing));
         }
     }
-    None
+    Ok(None)
 }
 
 fn glyph_error(format: &str, missing: char) -> String {
@@ -96,7 +129,7 @@ fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
         return Err("Le tavole superano il limite complessivo del PDF.".into());
     }
 
-    let options = svg_options();
+    let options = svg_options()?;
     let mut output = Document::new();
     for (i, sheet) in sheets.iter().enumerate() {
         if sheet.svg.len() > MAX_SHEET_BYTES {
@@ -126,7 +159,7 @@ fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
                 "Le dimensioni fisiche della tavola non corrispondono.",
             ));
         }
-        if let Some(missing) = missing_glyph(&xml) {
+        if let Some(missing) = missing_glyph(&xml)? {
             return Err(page_error(i, glyph_error("PDF", missing)));
         }
         let tree = usvg::Tree::from_str(&svg, &options)

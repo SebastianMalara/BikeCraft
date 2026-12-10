@@ -34,10 +34,10 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
     if ![left, top, width, height].iter().all(|v| v.is_finite()) || width <= 0. || height <= 0. {
         return Err("Coordinate DXF non valide.".into());
     }
-    if let Some(missing) = super::missing_glyph(&xml) {
+    if let Some(missing) = super::missing_glyph(&xml)? {
         return Err(super::glyph_error("DXF", missing));
     }
-    let tree = usvg::Tree::from_str(&svg, &super::svg_options())
+    let tree = usvg::Tree::from_str(&svg, &super::svg_options()?)
         .map_err(|_| "Non è stato possibile leggere il disegno per il DXF.")?;
     if (f64::from(tree.size().width()) - width).abs() > 0.001
         || (f64::from(tree.size().height()) - height).abs() > 0.001

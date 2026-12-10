@@ -1,0 +1,350 @@
+//! Files the panels export (U5). An [`Export`] is either ready bytes (SVG, CSV,
+//! text the panel already has) or a [`Job`] for the file encoders (PDF, PNG/JPG/BMP,
+//! DXF, zip, GIF). Native runs the job at once, as before. The web build does not
+//! link the encoders: the first job starts `export-worker.js`, a browser worker
+//! that loads the export module (`export/bikecraft_export_bg.wasm`) and the DejaVu
+//! faces, and every job goes there as JSON. The bytes come back by transfer and
+//! download from the page. While a job runs a small card shows its progress; a
+//! second click waits for it, and Cancel stops the worker (the next export starts
+//! a fresh one).
+//!
+//! The sheet display also draws with the full DejaVu faces: [`fonts_ready`] fetches
+//! them on the web the first time Disegno draws (the worker reuses the cached files);
+//! the page shows a loading line until then.
+
+use bikecraft_sheet_pdf::job::Job;
+
+use crate::app::BikeCraftApp;
+
+/// What the panel runs after its file is saved (a status line).
+pub type Then = fn(&mut BikeCraftApp);
+
+pub enum Export {
+    /// Bytes the panel already has.
+    Ready { name: String, bytes: Vec<u8> },
+    /// A file the encoders write.
+    Encode { name: String, job: Job },
+}
+
+impl Export {
+    pub fn ready(name: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Self {
+        Self::Ready { name: name.into(), bytes: bytes.into() }
+    }
+
+    pub fn encode(name: impl Into<String>, job: Job) -> Self {
+        Self::Encode { name: name.into(), job }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Ready { name, .. } | Self::Encode { name, .. } => name,
+        }
+    }
+
+    /// The file now, on this thread (native, tests).
+    pub fn into_bytes(self) -> Result<(String, Vec<u8>), String> {
+        match self {
+            Self::Ready { name, bytes } => Ok((name, bytes)),
+            Self::Encode { name, job } => Ok((name, job.run()?)),
+        }
+    }
+}
+
+/// Save `export` (the native dialog or a browser download), then run `then`. On
+/// the web an encoder job finishes later: errors then go to the panel that asked.
+pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
+    #[cfg(target_family = "wasm")]
+    if let Export::Encode { name, job } = export {
+        return web::submit(app, name, job, then);
+    }
+    let (name, bytes) = export.into_bytes()?;
+    crate::io::export_file(&name, &bytes)?;
+    if let Some(then) = then {
+        then(app);
+    }
+    Ok(())
+}
+
+/// Whether an export job is still running (always false on native).
+pub fn busy() -> bool {
+    #[cfg(target_family = "wasm")]
+    return web::busy();
+    #[cfg(not(target_family = "wasm"))]
+    false
+}
+
+/// Once per frame (app.rs): finished jobs report to their panel, and the progress
+/// card draws while one runs. Nothing on native.
+pub fn show(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
+    #[cfg(target_family = "wasm")]
+    {
+        web::show(app, ui);
+        crate::export_smoke::step(app, ui.ctx());
+    }
+    #[cfg(not(target_family = "wasm"))]
+    let _ = (app, ui);
+}
+
+/// Whether the sheet display can draw text: always on native; on the web the
+/// first call fetches the faces and repaints `ctx` when they arrive.
+pub fn fonts_ready(ctx: &egui::Context) -> bool {
+    if bikecraft_sheet_pdf::fonts_ready() {
+        return true;
+    }
+    #[cfg(target_family = "wasm")]
+    web::load_fonts(ctx);
+    #[cfg(not(target_family = "wasm"))]
+    let _ = ctx;
+    false
+}
+
+#[cfg(target_family = "wasm")]
+mod web {
+    use std::cell::RefCell;
+
+    use bikecraft_sheet_pdf::job::Job;
+    use bikecraft_ui_kit::theme;
+    use egui::{Align2, CornerRadius, Stroke};
+    use wasm_bindgen::prelude::*;
+    use wasm_bindgen_futures::JsFuture;
+
+    use super::Then;
+    use crate::app::BikeCraftApp;
+
+    // wasm-bindgen writes this as `snippets/<crate>/inline0.js` next to the glue, so
+    // `../../` is the glue's folder: the worker and the faces resolve from there,
+    // also when the staging puts the assets in a fingerprinted folder.
+    #[wasm_bindgen(inline_js = r#"
+const base = new URL('../../', import.meta.url);
+let worker = null, stage = '';
+const pending = new Map();
+let next = 0;
+function fail(error) {
+  for (const p of pending.values()) p.reject(error);
+  pending.clear();
+  if (worker) worker.terminate();
+  worker = null;
+  stage = '';
+}
+function start() {
+  if (worker) return worker;
+  worker = new Worker(new URL('export-worker.js', base), { type: 'module' });
+  stage = 'loading';
+  worker.onmessage = (event) => {
+    const m = event.data, p = pending.get(m.id);
+    if (!p) return;
+    if (m.stage) { stage = m.stage; return; }
+    pending.delete(m.id);
+    if (!pending.size) stage = 'ready';
+    if (m.ok) p.resolve(new Uint8Array(m.bytes)); else p.reject(new Error(m.error));
+  };
+  worker.onerror = (event) => { event.preventDefault(); fail(new Error(event.message || 'export worker failed to load')); };
+  return worker;
+}
+export function export_run(job) {
+  const w = start(), id = ++next;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    w.postMessage({ id, job });
+  });
+}
+export function export_stage() { return stage; }
+export function export_cancel() { fail(new Error('cancelled')); }
+async function bytes(url) {
+  const r = await fetch(new URL(url, base));
+  if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+export function fetch_fonts() {
+  return Promise.all([bytes('fonts/DejaVuSans.ttf'), bytes('fonts/DejaVuSansMono.ttf')]);
+}
+"#)]
+    extern "C" {
+        fn export_run(job: &str) -> js_sys::Promise;
+        fn export_stage() -> String;
+        fn export_cancel();
+        fn fetch_fonts() -> js_sys::Promise;
+    }
+
+    struct Pending {
+        name: String,
+        cmd: Option<&'static str>,
+        then: Option<Then>,
+    }
+
+    #[derive(Default)]
+    struct State {
+        ctx: Option<egui::Context>,
+        pending: Option<Pending>,
+        /// The finished job: its panel and outcome (`Err("")` after Cancel).
+        finished: Option<(Pending, Result<(), String>)>,
+        /// A failure shown on the card when its panel is no longer open.
+        error: Option<String>,
+        fonts: Fonts,
+        finished_at: Option<f64>,
+    }
+
+    #[derive(Default, PartialEq)]
+    enum Fonts {
+        #[default]
+        Idle,
+        Loading,
+        Failed(f64),
+    }
+
+    thread_local! {
+        static STATE: RefCell<State> = RefCell::default();
+    }
+
+    pub fn now() -> f64 {
+        web_sys::window().and_then(|w| w.performance()).map_or(0.0, |p| p.now())
+    }
+
+    fn message(error: JsValue) -> String {
+        error
+            .dyn_ref::<js_sys::Error>()
+            .map(|e| String::from(e.message()))
+            .or_else(|| error.as_string())
+            .unwrap_or_else(|| "export failed".into())
+    }
+
+    pub fn busy() -> bool {
+        STATE.with_borrow(|s| s.pending.is_some())
+    }
+
+    /// When the last job finished (`performance.now()`), for the export smoke.
+    pub fn finished_at() -> Option<f64> {
+        STATE.with_borrow(|s| s.finished_at)
+    }
+
+    pub fn submit(app: &mut BikeCraftApp, name: String, job: Job, then: Option<Then>) -> Result<(), String> {
+        if busy() {
+            return Ok(());
+        }
+        let cmd = app.panel().map(|p| p.cmd);
+        let json = job.to_json();
+        drop(job);
+        let ctx = STATE.with_borrow_mut(|s| {
+            s.error = None;
+            s.pending = Some(Pending { name: name.clone(), cmd, then });
+            s.ctx.clone()
+        });
+        let promise = export_run(&json);
+        drop(json);
+        wasm_bindgen_futures::spawn_local(async move {
+            let outcome = match JsFuture::from(promise).await {
+                Ok(bytes) => crate::io::export_file(&name, &js_sys::Uint8Array::new(&bytes).to_vec()),
+                Err(error) => {
+                    let error = message(error);
+                    Err(if error == "cancelled" { String::new() } else { error })
+                }
+            };
+            STATE.with_borrow_mut(|s| {
+                s.finished_at = Some(now());
+                if let Some(pending) = s.pending.take() {
+                    s.finished = Some((pending, outcome));
+                }
+            });
+            if let Some(ctx) = ctx {
+                ctx.request_repaint();
+            }
+        });
+        Ok(())
+    }
+
+    pub fn load_fonts(ctx: &egui::Context) {
+        let start = STATE.with_borrow_mut(|s| match s.fonts {
+            Fonts::Idle => true,
+            Fonts::Failed(at) => now() - at > 5000.0,
+            Fonts::Loading => false,
+        });
+        if !start {
+            return;
+        }
+        STATE.with_borrow_mut(|s| s.fonts = Fonts::Loading);
+        let ctx = ctx.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let loaded = JsFuture::from(fetch_fonts()).await.map(|faces| {
+                let faces = js_sys::Array::from(&faces);
+                let face = |i| js_sys::Uint8Array::new(&faces.get(i)).to_vec();
+                bikecraft_sheet_pdf::set_fonts(face(0), face(1));
+            });
+            STATE.with_borrow_mut(|s| s.fonts = if loaded.is_ok() { Fonts::Idle } else { Fonts::Failed(now()) });
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn show(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let finished = STATE.with_borrow_mut(|s| {
+            s.ctx.get_or_insert_with(|| ctx.clone());
+            s.finished.take()
+        });
+        if let Some((pending, outcome)) = finished {
+            match outcome {
+                Ok(()) => {
+                    if let Some(then) = pending.then {
+                        then(app);
+                    }
+                }
+                Err(error) if error.is_empty() => {}
+                Err(error) => {
+                    let lang = app.lang();
+                    let text = lang.f("export.worker.failed", &[("file", &pending.name), ("error", &error)]);
+                    if let Some(panel) = app.panel_mut().filter(|p| pending.cmd == Some(p.cmd)) {
+                        panel.error = Some(text);
+                    } else {
+                        STATE.with_borrow_mut(|s| s.error = Some(text));
+                    }
+                }
+            }
+        }
+        let (name, error) = STATE.with_borrow(|s| (s.pending.as_ref().map(|p| p.name.clone()), s.error.clone()));
+        if name.is_none() && error.is_none() {
+            return;
+        }
+        let lang = app.lang();
+        let t = app.tokens;
+        let text = match (&name, &error) {
+            (Some(name), _) if export_stage() == "loading" => lang.f("export.worker.loading", &[("file", name)]),
+            (Some(name), _) => lang.f("export.worker.encoding", &[("file", name)]),
+            (None, Some(error)) => error.clone(),
+            (None, None) => unreachable!(),
+        };
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::NULL.with("export-job"))
+            .order(egui::Order::Foreground)
+            .anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -96.0))
+            .show(&ctx, |ui| {
+                egui::Frame::new()
+                    .fill(t.panel)
+                    .stroke(Stroke::new(1.0, t.border))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(egui::Margin::symmetric(14, 10))
+                    .show(ui, |ui| {
+                        ui.set_max_width((screen.width() - 32.0).min(560.0));
+                        ui.horizontal(|ui| {
+                            if name.is_some() {
+                                ui.add(egui::Spinner::new().size(16.0).color(t.accent));
+                            }
+                            let color = if name.is_some() { t.text } else { t.error };
+                            ui.label(egui::RichText::new(text).font(theme::font(13.0)).color(color));
+                            let close = if name.is_some() { lang.t("export.worker.cancel") } else { lang.t("export.worker.dismiss") };
+                            if ui.button(close).clicked() {
+                                if name.is_some() {
+                                    export_cancel();
+                                } else {
+                                    STATE.with_borrow_mut(|s| s.error = None);
+                                }
+                            }
+                        });
+                    });
+            });
+        if name.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub use web::{finished_at, now};

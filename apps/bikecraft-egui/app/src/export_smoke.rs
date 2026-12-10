@@ -1,0 +1,160 @@
+//! The browser export smoke (U5), on only with `?export_smoke=1`: one export of
+//! each kind through the panels' own actions, one step per frame, each waiting for
+//! the previous file. `window.bikecraftExports` lists `{label, ms, error}` per file
+//! (ms from the click to the download) and `window.bikecraftExportsDone` is set at
+//! the end; `app/tests/export-web.cjs` collects the downloads and compares them.
+use std::cell::RefCell;
+
+use serde_json::{json, Value};
+use wasm_bindgen::JsValue;
+
+use crate::app::BikeCraftApp;
+
+enum Step {
+    Setup(fn(&mut BikeCraftApp)),
+    Open(&'static str),
+    Select(&'static str, &'static str),
+    Edit(&'static str, &'static str),
+    Press(&'static str),
+    Export(&'static str, &'static str),
+}
+
+use Step::*;
+
+const STEPS: &[Step] = &[
+    Setup(disegno),
+    Open("export_pdf"),
+    Export("pdf-cold", "download_pdf"),
+    Export("multi-pdf", "download_multi_pdf"),
+    Select("archive", "pdf"),
+    Export("zip-pdf", "download_zip"),
+    Select("archive", "svg"),
+    Export("zip-svg", "download_zip"),
+    Open("export_png"),
+    Select("format", "png"),
+    Export("png", "download_image"),
+    Select("format", "jpg"),
+    Export("jpg", "download_image"),
+    Select("format", "bmp"),
+    Export("bmp", "download_image"),
+    Open("export_dxf"),
+    Export("dxf", "download_dxf"),
+    Open("export_svg"),
+    Export("svg", "download_svg"),
+    Setup(frame_bag),
+    Open("frame_bag"),
+    Export("bag-pdf", "pdf"),
+    Select("paper", "a4"),
+    Export("bag-a4-pdf", "pdf"),
+    Setup(history_step),
+    Open("vs_revision"),
+    Press("use_history"),
+    Edit("frames", "3"),
+    Edit("width", "160"),
+    Export("gif", "gif"),
+    Setup(discard),
+    Setup(disegno),
+    Open("export_pdf"),
+    Export("pdf-warm", "download_pdf"),
+];
+
+/// Disegno, where the sheet exports start.
+fn disegno(app: &mut BikeCraftApp) {
+    app.workspace = 1;
+}
+
+/// Drop the GIF panel's typed fields, so the next command opens without a prompt.
+fn discard(app: &mut BikeCraftApp) {
+    app.reset_draft();
+}
+
+/// The sample with Studio's default frame bag (`assembly.cargo`), as tests/officina.rs.
+fn frame_bag(app: &mut BikeCraftApp) {
+    let changes = json!({"frame_bag": {"width_mm":64,"gap_mm":12,"offset_x_mm":0,"offset_z_mm":0,"outline_mm":null,"area_percent":null}});
+    let document = app.doc().document.clone();
+    if let Ok(next) = app.engine.operation("assembly.cargo", json!({"document": document, "changes": changes})) {
+        app.load(next, None, "opened", true);
+    }
+}
+
+/// One earlier state to compare with (tests/confronta.rs `edit_stack`).
+fn history_step(app: &mut BikeCraftApp) {
+    let stack = app.reading_value("stack").unwrap_or_default() + 12.0;
+    let d = app.doc();
+    if let Ok(next) = app.engine.set_reading(&d.document, &d.drawing.scene, "stack", stack) {
+        app.commit(next, "dimension", "STK");
+    }
+}
+
+const GAP_MS: f64 = 700.0;
+
+#[derive(Default)]
+struct Run {
+    on: Option<bool>,
+    next: usize,
+    /// The export in flight: label, start, when its action returned.
+    waiting: Option<(&'static str, f64, f64)>,
+    /// Chromium drops anchor downloads that follow each other within a few
+    /// milliseconds: the next step waits until then.
+    resume_at: f64,
+    results: Vec<Value>,
+}
+
+thread_local! {
+    static RUN: RefCell<Run> = RefCell::default();
+}
+
+fn publish(results: &[Value], done: bool) {
+    let Some(window) = web_sys::window() else { return };
+    let _ = js_sys::Reflect::set(&window, &"bikecraftExports".into(), &JsValue::from_str(&Value::from(results.to_vec()).to_string()));
+    if done {
+        let _ = js_sys::Reflect::set(&window, &"bikecraftExportsDone".into(), &JsValue::TRUE);
+    }
+}
+
+pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
+    RUN.with_borrow_mut(|run| {
+        if !*run.on.get_or_insert_with(|| crate::app::env("export_smoke").is_some()) || !app.has_doc() || run.next > STEPS.len() {
+            return;
+        }
+        if let Some((label, start, returned)) = run.waiting {
+            if crate::export_job::busy() {
+                return;
+            }
+            let end = crate::export_job::finished_at().filter(|&at| at > returned).unwrap_or(returned);
+            let error = app.panel().and_then(|p| p.error.clone());
+            run.results.push(json!({"label": label, "ms": ((end - start) * 10.0).round() / 10.0, "error": error}));
+            run.waiting = None;
+            run.resume_at = end + GAP_MS;
+            publish(&run.results, false);
+        }
+        if crate::export_job::now() < run.resume_at {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
+        }
+        let Some(step) = STEPS.get(run.next) else {
+            run.next += 1;
+            publish(&run.results, true);
+            return;
+        };
+        run.next += 1;
+        match *step {
+            Setup(f) => f(app),
+            Open(cmd) => app.open_command(cmd),
+            Select(key, value) => app.form_select(key, value.into()),
+            Edit(key, value) => {
+                let index = app.form().and_then(|form| form.fields.iter().position(|f| f.key == key));
+                if let (Some(index), Some(panel)) = (index, app.panel_mut()) {
+                    panel.draft[index] = value.into();
+                }
+            }
+            Press(key) => app.form_action(key),
+            Export(label, key) => {
+                let start = crate::export_job::now();
+                app.form_action(key);
+                run.waiting = Some((label, start, crate::export_job::now()));
+            }
+        }
+        ctx.request_repaint();
+    });
+}

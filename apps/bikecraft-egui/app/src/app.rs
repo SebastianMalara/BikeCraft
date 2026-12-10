@@ -1821,6 +1821,7 @@ impl BikeCraftApp {
         }
         crate::chrome::dialogs(self, ui);
         crate::chrome::toasts(self, ui);
+        crate::export_job::show(self, ui);
         #[cfg(target_family = "wasm")]
         io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
         self.frames += 1;

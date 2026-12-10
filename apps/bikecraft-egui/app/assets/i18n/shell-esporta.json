@@ -30,5 +30,45 @@
     "es": "Vista previa",
     "fr": "Aperçu",
     "pt": "Pré-visualização"
+  },
+  "export.worker.loading": {
+    "it": "Carico il modulo di esportazione per {file}…",
+    "en": "Loading the export module for {file}…",
+    "de": "Exportmodul für {file} wird geladen…",
+    "es": "Cargando el módulo de exportación para {file}…",
+    "fr": "Chargement du module d’export pour {file}…",
+    "pt": "A carregar o módulo de exportação para {file}…"
+  },
+  "export.worker.encoding": {
+    "it": "Esporto {file}…",
+    "en": "Exporting {file}…",
+    "de": "{file} wird exportiert…",
+    "es": "Exportando {file}…",
+    "fr": "Export de {file}…",
+    "pt": "A exportar {file}…"
+  },
+  "export.worker.failed": {
+    "it": "Esportazione di {file} non riuscita: {error}",
+    "en": "Could not export {file}: {error}",
+    "de": "{file} konnte nicht exportiert werden: {error}",
+    "es": "No se pudo exportar {file}: {error}",
+    "fr": "Impossible d’exporter {file} : {error}",
+    "pt": "Não foi possível exportar {file}: {error}"
+  },
+  "export.worker.cancel": {
+    "it": "Annulla",
+    "en": "Cancel",
+    "de": "Abbrechen",
+    "es": "Cancelar",
+    "fr": "Annuler",
+    "pt": "Cancelar"
+  },
+  "export.worker.dismiss": {
+    "it": "Chiudi",
+    "en": "Dismiss",
+    "de": "Schließen",
+    "es": "Cerrar",
+    "fr": "Fermer",
+    "pt": "Fechar"
   }
 }

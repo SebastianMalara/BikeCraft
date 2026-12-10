@@ -2,13 +2,19 @@
 //! construction-export.js and component-export.js.
 
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
-use crate::{app::BikeCraftApp, i18n::Lang, io, sheet, sheet_pdf};
+use crate::{
+    app::BikeCraftApp,
+    export_job::{self, Export as FileExport},
+    i18n::Lang,
+    sheet, sheet_pdf,
+};
 use bikecraft_presentation::{
     component_export, construction, dxf_source,
     export_variant::{self, Export},
     standard_dimensions::{self as standards, Choice, Screen},
 };
 use serde_json::{json, Value};
+use sheet_pdf::job::Job;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
@@ -471,12 +477,6 @@ pub struct File {
     pub bytes: Vec<u8>,
 }
 
-impl File {
-    fn new(name: String, bytes: impl Into<Vec<u8>>) -> Self {
-        Self { name, bytes: bytes.into() }
-    }
-}
-
 fn sheet_name(lang: Lang, view: sheet::View, extension: &str) -> String {
     let label = file_word(view.label(lang));
     format!("{}.{extension}", file_word(&lang.f("file.sheetName", &[("view", &label)])))
@@ -503,7 +503,7 @@ fn file_word(text: &str) -> String {
     word.trim_end_matches('-').into()
 }
 
-fn image_file(app: &BikeCraftApp, scope: &str) -> Result<File, String> {
+fn image_file(app: &BikeCraftApp, scope: &str) -> Result<FileExport, String> {
     use sheet_pdf::raster::{Format, Size};
     let format = match selection(app, "format", "png") {
         "jpg" => Format::Jpg,
@@ -527,26 +527,25 @@ fn image_file(app: &BikeCraftApp, scope: &str) -> Result<File, String> {
         };
         (drawing_svg(app, scope)?, size)
     };
-    let image = sheet_pdf::raster::encode(&svg, format, size)?;
     let view = app.doc().sheet.view;
     let extension = format.extension();
     let name = if scope == "sheet" { sheet_name(lang, view, extension) } else { format!("bikecraft-{}.{extension}", view.id()) };
-    Ok(File::new(name, image.bytes))
+    Ok(FileExport::encode(name, Job::Raster { svg, format, size }))
 }
 
-fn pdf_file(app: &BikeCraftApp, key: &str) -> Result<File, String> {
+fn pdf_file(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
     use sheet_pdf::batch;
     let lang = app.lang();
     if key == "download_pdf" {
         let page = current_sheet(app)?;
-        return Ok(File::new(sheet_name(lang, app.doc().sheet.view, "pdf"), sheet_pdf::encode(&[page.pdf()])?));
+        return Ok(FileExport::encode(sheet_name(lang, app.doc().sheet.view, "pdf"), Job::Pdf { sheets: vec![page.pdf()] }));
     }
     let mut pages = sheet::batch_pages(app)?;
     pages[0] = current_sheet(app)?;
     let base = file_word(lang.t("file.sheetBatch"));
     if key == "download_multi_pdf" {
-        let pdf: Vec<_> = pages.iter().map(|page| page.pdf()).collect();
-        return Ok(File::new(format!("{base}.pdf"), sheet_pdf::encode(&pdf)?));
+        let sheets = pages.iter().map(|page| page.pdf()).collect();
+        return Ok(FileExport::encode(format!("{base}.pdf"), Job::Pdf { sheets }));
     }
     let format = if selection(app, "archive", "pdf") == "svg" { batch::Format::Svg } else { batch::Format::Pdf };
     let entries = pages
@@ -559,40 +558,45 @@ fn pdf_file(app: &BikeCraftApp, key: &str) -> Result<File, String> {
             batch::Entry { label: label.to_owned(), svg: page.svg.clone(), sheet: page.metadata.clone() }
         })
         .collect();
-    Ok(File::new(format!("{base}.zip"), batch::encode(entries, format)?.bytes))
+    Ok(FileExport::encode(format!("{base}.zip"), Job::Archive { entries, format }))
 }
 
-fn construction_file(app: &BikeCraftApp) -> Result<File, String> {
+fn construction_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let form = app.form().unwrap_or_default();
     let fields: Vec<_> = form.fields.iter().filter(|f| f.kind == Kind::Check && f.value == "true").map(|f| f.key.as_str()).collect();
     // construction-export.js sends the selected column ids in UI order.
     let payload = json!({"documents": [&app.doc().document], "fields": fields});
     let result = construction::from_payload(&payload, app.engine.resources()).map_err(|error| error.message)?;
-    Ok(File::new(result["filename"].as_str().unwrap_or_default().into(), result["csv"].as_str().unwrap_or_default()))
+    Ok(FileExport::ready(result["filename"].as_str().unwrap_or_default(), result["csv"].as_str().unwrap_or_default()))
 }
 
+/// The selected format's file: encoded here (native, tests) for parity checks.
 pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
+    let (name, bytes) = export(app, key)?.into_bytes()?;
+    Ok(File { name, bytes })
+}
+
+/// The selected format's default name and its bytes or encoder job (U5: the web
+/// build encodes in the export worker).
+pub fn export(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
     let view = app.doc().sheet.view;
     let lang = app.lang();
     let scope = selection(app, "scope", "sheet");
     match key {
         "download_svg" => {
             let name = if scope == "sheet" { sheet_name(lang, view, "svg") } else { format!("bikecraft-{}.svg", view.id()) };
-            Ok(File::new(name, drawing_svg(app, scope)?))
+            Ok(FileExport::ready(name, drawing_svg(app, scope)?))
         }
         "download_dxf" => {
             let source = dxf_drawing(app)?;
-            let bytes = sheet_pdf::dxf::encode(
-                source["svg"].as_str().unwrap_or_default(),
-                source["view"].as_str().unwrap_or_default(),
-                source["revision"].as_str().unwrap_or_default(),
-            )?;
-            Ok(File::new(format!("bikecraft-{}.dxf", view.id()), bytes))
+            let text = |key: &str| source[key].as_str().unwrap_or_default().to_owned();
+            let job = Job::Dxf { svg: text("svg"), view: text("view"), revision: text("revision") };
+            Ok(FileExport::encode(format!("bikecraft-{}.dxf", view.id()), job))
         }
         "download_image" => image_file(app, scope),
         "download_pdf" | "download_multi_pdf" | "download_zip" => pdf_file(app, key),
         "download_construction" => construction_file(app),
-        "download_components_svg" => Ok(File::new(format!("bikecraft-{}.svg", view.id()), preview_svg(app)?)),
+        "download_components_svg" => Ok(FileExport::ready(format!("bikecraft-{}.svg", view.id()), preview_svg(app)?)),
         "download_components_bom" => {
             let components = selected_components(app)?;
             let report = component_export::filter_inventory(&app.doc().drawing.scene["mass_properties"], &components)
@@ -600,7 +604,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
             if array(&report["inventory"]).is_empty() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(File::new("bikecraft-components.csv".into(), mass_csv(&report, &[])))
+            Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&report, &[])))
         }
         "download_bom" => {
             let scene = &app.doc().drawing.scene;
@@ -608,7 +612,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
             if report.is_null() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(File::new("bikecraft-distinta.csv".into(), mass_csv(report, &catalog_evidence(scene, lang))))
+            Ok(FileExport::ready("bikecraft-distinta.csv", mass_csv(report, &catalog_evidence(scene, lang))))
         }
         _ => Err(lang.t("core.exportFailed").into()),
     }
@@ -622,8 +626,8 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         app.reset_draft();
         return Ok(None);
     }
-    let file = encode(app, key)?;
-    io::export_file(&file.name, &file.bytes)?;
+    let file = export(app, key)?;
+    export_job::save(app, file, None)?;
     let size_field = if selection(app, "scope", "sheet") == "sheet" { "dpi" } else { "width" };
     let size = typed_number(app, size_field, "");
     if !size.is_empty() {

@@ -38,5 +38,13 @@
     "es": "{view} no está disponible para este proyecto.",
     "fr": "{view} indisponible pour ce projet.",
     "pt": "{view} indisponível neste projeto."
+  },
+  "tavola.fontsLoading": {
+    "it": "Carico i caratteri della tavola…",
+    "en": "Loading the sheet fonts…",
+    "de": "Schriften des Blatts werden geladen…",
+    "es": "Cargando las fuentes de la hoja…",
+    "fr": "Chargement des polices de la planche…",
+    "pt": "A carregar os tipos de letra da folha…"
   }
 }

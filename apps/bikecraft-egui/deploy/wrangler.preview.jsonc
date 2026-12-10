@@ -3,18 +3,11 @@
 // and CLOUDFLARE_API_TOKEN in the deployment command's environment.
 //
 // From apps/bikecraft-egui, run CARGO_BUILD_JOBS=3 nice -n 10 ./build-web.sh.
-// Then stage the preview from the same directory:
-//   src="${CARGO_TARGET_DIR:-target}/web-dist"
-//   dst=target/preview-dist   # Or pass a scratch directory with --assets
-//   mkdir -p "$dst"
-//   cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$dst/"
-//   mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"   # languages fetched on demand
-//   sed -e 's#</head>#<link rel="icon" href="data:,"></head>#' \
-//       -e 's#</body>#<span style="position:fixed;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;border-radius:1rem;background:rgb(34,43,53);color:white;padding:.2rem .55rem;font:600 11px system-ui">Anteprima / Preview</span></body>#' \
-//       "$src/index.html" > "$dst/index.html"
-//   printf '/*\n  X-Robots-Tag: noindex\n' > "$dst/_headers"
-//   printf '/ /index.html 200\n' > "$dst/_redirects"
-//   printf '<!doctype html><meta charset="utf-8"><title>404</title><p>Pagina non trovata / Page not found. <a href="/">BikeCraft</a></p>\n' > "$dst/404.html"
+// Then stage the preview from the same directory with deploy/stage-preview.sh
+// (default output target/preview-dist): the page, the language files, and a
+// fingerprinted folder a/<hash>/ with the main module, its glue and snippets,
+// the export worker and module, and the DejaVu faces (U5). The last three staged
+// folders stay, so tabs on an older shell keep their own worker and module.
 // Deploy with npx --yes wrangler@4.168.0 deploy --config deploy/wrangler.preview.jsonc
 // The internal rewrite serves / without an HTML redirect. Cloudflare negotiates
 // compression for the .wasm file itself.

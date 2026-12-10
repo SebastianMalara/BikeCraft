@@ -13,7 +13,9 @@ use serde_json::{json, Value};
 
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::{step_label, BikeCraftApp};
-use crate::{io, preview, sheet_pdf};
+use crate::export_job::{Export, Then};
+use crate::{preview, sheet_pdf};
+use sheet_pdf::job::Job;
 
 mod calibrations;
 use calibrations::{Data, Datum, Point, Template};
@@ -838,13 +840,27 @@ fn deltas(c: &Ctx) -> Form {
 /// The files the panels write, with Studio's names: the comparison SVG, the
 /// deltas CSV and the morph GIF.
 pub fn file(app: &BikeCraftApp, key: &str) -> Result<(&'static str, Vec<u8>), String> {
+    let (_, bytes) = export(app, key)?.into_bytes()?;
+    Ok((file_name(key), bytes))
+}
+
+fn file_name(key: &str) -> &'static str {
+    match key {
+        "download_svg" => SVG_FILE,
+        "download_csv" => CSV_FILE,
+        _ => GIF_FILE,
+    }
+}
+
+/// The file for `key`; the GIF is an encoder job (U5: the web build's export worker).
+fn export(app: &BikeCraftApp, key: &str) -> Result<Export, String> {
     match key {
         "download_svg" => {
             let result = result(app, true)?;
-            Ok((SVG_FILE, comparison_svg(result["svg"].as_str().unwrap_or_default(), opacity(app)).into_bytes()))
+            Ok(Export::ready(SVG_FILE, comparison_svg(result["svg"].as_str().unwrap_or_default(), opacity(app))))
         }
-        "download_csv" => Ok((CSV_FILE, result(app, true)?["csv"].as_str().unwrap_or_default().as_bytes().to_vec())),
-        "gif" => Ok((GIF_FILE, gif(app)?)),
+        "download_csv" => Ok(Export::ready(CSV_FILE, result(app, true)?["csv"].as_str().unwrap_or_default())),
+        "gif" => Ok(Export::encode(GIF_FILE, gif(app)?)),
         _ => Err(app.lang().t("core.exportFailed").into()),
     }
 }
@@ -869,11 +885,12 @@ pub fn gif_settings(app: &BikeCraftApp) -> Value {
     json!({"width_px": js(int("width", 800.0)), "delay_ms": js(int("delay", 120.0)), "repeat": check("repeat", true), "boomerang": check("boomerang", false)})
 }
 
-fn gif(app: &BikeCraftApp) -> Result<Vec<u8>, String> {
+fn gif(app: &BikeCraftApp) -> Result<Job, String> {
     let animation = morph::from_payload(&morph_payload(app)?, app.engine.resources()).map_err(|e| e.message)?;
     let frames: Vec<String> = serde_json::from_value(animation["frames"].clone()).map_err(|e| e.to_string())?;
-    let options = serde_json::from_value(gif_settings(app)).map_err(|_| app.lang().t("core.exportFailed").to_owned())?;
-    sheet_pdf::animation::encode(&frames, options).map(|gif| gif.bytes)
+    let options = gif_settings(app);
+    serde_json::from_value::<sheet_pdf::animation::Options>(options.clone()).map_err(|_| app.lang().t("core.exportFailed").to_owned())?;
+    Ok(Job::Gif { frames, options })
 }
 
 /// A project file as the reference (`jsonFile` change): Studio compares before
@@ -963,12 +980,10 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             calibrate(app)?;
             app.reset_draft();
         }
-        "download_svg" | "download_csv" | "gif" => {
-            let (name, bytes) = file(app, key)?;
-            io::export_file(name, &bytes)?;
-            if key == "gif" {
-                set_status(app, Some(lang.t("comparison.gifReady").into()));
-            }
+        "download_svg" | "download_csv" => crate::export_job::save(app, export(app, key)?, None)?,
+        "gif" => {
+            let ready: Then = |app| set_status(app, Some(app.lang().t("comparison.gifReady").into()));
+            crate::export_job::save(app, export(app, key)?, Some(ready))?;
         }
         _ => {}
     }

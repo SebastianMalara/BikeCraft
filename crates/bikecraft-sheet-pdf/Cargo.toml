@@ -9,6 +9,13 @@ publish.workspace = true
 [lib]
 crate-type = ["rlib"]
 
+[features]
+default = ["embedded-fonts"]
+# Embed the DejaVu faces. Without it, `set_fonts` must be called before encoding
+# (the browser builds fetch the faces once, shared by the sheet display and the
+# export worker).
+embedded-fonts = []
+
 [dependencies]
 krilla = "=0.8.2"
 krilla-svg = "=0.8.1"

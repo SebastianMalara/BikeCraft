@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use bikecraft_sheet_pdf::raster::{self, Format, Size};
+use bikecraft_sheet_pdf::raster::{self, Size};
 use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
 use serde::Serialize;
@@ -465,13 +465,11 @@ fn page_box([w, h]: [f32; 2]) -> [f32; 4] {
 fn texture(ctx: &egui::Context, page: &Page, resolution: u32) -> Result<TextureHandle, String> {
     let [w, h] = page.page_mm;
     let px_per_mm = resolution as f32 / w.max(h);
-    let image = raster::encode(
-        &page.svg,
-        Format::Png,
-        Size::Viewport { width_px: (w * px_per_mm).round() as u32, height_px: (h * px_per_mm).round() as u32 },
-    )?;
-    let pixmap = tiny_skia::Pixmap::decode_png(&image.bytes).map_err(|error| error.to_string())?;
-    let image = egui::ColorImage::from_rgba_premultiplied([pixmap.width() as usize, pixmap.height() as usize], pixmap.data());
+    // The pixels the PNG export draws (an opaque page, so no PNG round trip is
+    // needed); U5 keeps the PNG encoder out of the web build's main module.
+    let image =
+        raster::render(&page.svg, Size::Viewport { width_px: (w * px_per_mm).round() as u32, height_px: (h * px_per_mm).round() as u32 })?;
+    let image = egui::ColorImage::from_rgba_premultiplied([image.width as usize, image.height as usize], &image.bytes);
     Ok(ctx.load_texture("sheet", image, egui::TextureOptions::LINEAR))
 }
 
@@ -526,20 +524,20 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                 let pixels = (paper.width().max(paper.height()) * ui.pixels_per_point()).ceil() as u32;
                 let limit = ui.input(|input| input.max_texture_side).clamp(1, 4096) as u32;
                 let resolution = pixels.clamp(512, 4096).next_power_of_two().min(limit);
+                // The web build fetches the DejaVu faces on first use (U5); until then
+                // the page stays blank and nothing is cached.
+                let fonts = crate::export_job::fonts_ready(ui.ctx());
                 let stored = &mut app.doc_mut().sheet.raster;
-                if stored.as_ref().is_none_or(|raster| !Arc::ptr_eq(&raster.page, &page) || raster.resolution != resolution) {
+                if fonts && stored.as_ref().is_none_or(|raster| !Arc::ptr_eq(&raster.page, &page) || raster.resolution != resolution) {
                     *stored = Some(Raster { page: page.clone(), resolution, texture: texture(ui.ctx(), &page, resolution) });
                 }
                 if let Some(Ok(texture)) = stored.as_ref().map(|raster| &raster.texture) {
                     painter.image(texture.id(), paper, UV, Color32::WHITE);
                 } else {
-                    painter.text(
-                        paper.center(),
-                        Align2::CENTER_CENTER,
-                        app.lang().t("tavola.renderError"),
-                        theme::font(14.0),
-                        Color32::BLACK,
-                    );
+                    // The web build fetches the drawing faces on first use (U5).
+                    let (key, color) =
+                        if fonts { ("tavola.renderError", Color32::BLACK) } else { ("tavola.fontsLoading", Color32::from_gray(90)) };
+                    painter.text(paper.center(), Align2::CENTER_CENTER, app.lang().t(key), theme::font(14.0), color);
                 }
                 if let Some(overlay) = app.doc().sheet.overlay {
                     overlay(app, &painter.with_clip_rect(paper), transform);
