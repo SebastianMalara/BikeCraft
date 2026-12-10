@@ -22,9 +22,12 @@ pub mod menu;
 pub mod model3d;
 pub mod preview;
 pub mod raster;
+pub mod rider_file;
 pub mod settings;
 pub mod sheet;
+pub mod sizing;
 pub mod tree;
+pub mod wizard;
 pub mod workspace;
 
 pub use app::BikeCraftApp;

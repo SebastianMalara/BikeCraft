@@ -72,6 +72,8 @@ shell_files!(
     "shell-kinematics.json",
     // Wave 2 group H: CSV import, Settings navigation and search, tube procurement BOM.
     "shell-import.json",
+    // The bike wizard and size guide of the Start page (#188, #196).
+    "shell-wizard.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
