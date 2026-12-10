@@ -92,6 +92,35 @@ pub struct ParamPanel {
     pub focus: Option<usize>,
     /// Selector values of a [`crate::forms`] panel (which tube, which side).
     pub sel: std::collections::BTreeMap<String, String>,
+    /// The suspension kinematics window's draft (K1), when [`KINEMATICS`] is open.
+    pub study: Option<KinematicsPanel>,
+}
+
+/// The command of the suspension kinematics study window (K1 P2).
+pub const KINEMATICS: &str = "kinematics";
+
+/// A `pending_cmd` that only dismisses the open window after Apply or Discard.
+pub const DISMISS: &str = "dismiss";
+
+/// The open kinematics window: its controller and the saved study it was opened
+/// against (`null` when the project has none). When an undo, redo or another
+/// edit changes the saved study, the window reopens against the new one.
+pub struct KinematicsPanel {
+    pub window: crate::kinematics::StudyWindow,
+    pub saved: Value,
+}
+
+impl KinematicsPanel {
+    pub fn open(document: &Value) -> Self {
+        let saved = saved_study(document);
+        let study = (!saved.is_null()).then(|| serde_json::from_value(saved.clone()).ok()).flatten();
+        Self { window: crate::kinematics::StudyWindow::new(study), saved }
+    }
+}
+
+/// The study a project document carries (`null` when it has none).
+pub fn saved_study(document: &Value) -> Value {
+    document.get("suspension_kinematics").cloned().unwrap_or(Value::Null)
 }
 
 /// One field of the primary-dimensions form: schematic letter, geometry key, angle?
@@ -362,6 +391,9 @@ pub struct BikeCraftApp {
     applied_i18n: u64,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
     pub frames: u64,
+    /// Frames left in which the text of the S that focused the command search is
+    /// dropped (it can arrive a frame after the key, in the browser too).
+    search_key_text: u8,
     #[cfg(target_os = "macos")]
     menu: Option<crate::menu::NativeMenu>,
 }
@@ -498,6 +530,7 @@ impl BikeCraftApp {
             applied_lang: lang,
             applied_i18n: i18n::revision(),
             frames: 0,
+            search_key_text: 0,
             settings,
             #[cfg(target_os = "macos")]
             menu,
@@ -863,9 +896,16 @@ impl BikeCraftApp {
             return;
         }
         let texts = self.panel_texts();
-        if let Some(p) = &mut self.doc_mut().panel {
+        let d = self.doc_mut();
+        let saved = saved_study(&d.document);
+        if let Some(p) = &mut d.panel {
             p.draft = texts;
             p.error = None;
+            // The study keeps its draft across unrelated edits and reopens when
+            // the saved study changes (Apply, undo, redo).
+            if p.cmd == KINEMATICS && p.study.as_ref().is_none_or(|s| s.saved != saved) {
+                p.study = Some(KinematicsPanel::open(&d.document));
+            }
         }
     }
 
@@ -902,8 +942,12 @@ impl BikeCraftApp {
         self.docs.get_mut(self.active).and_then(|d| d.panel.as_mut())
     }
 
-    /// The panel has typed values that differ from the document.
+    /// The panel has typed values that differ from the document (or the
+    /// kinematics window has edits it has not applied).
     pub fn panel_pending(&self) -> bool {
+        if let Some(study) = self.panel().and_then(|p| p.study.as_ref()) {
+            return study.window.has_edits();
+        }
         self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
     }
 
@@ -929,8 +973,21 @@ impl BikeCraftApp {
     /// Open what was asked while the panel had pending changes (after Apply or Discard).
     pub fn open_pending(&mut self, next: &'static str) {
         match (next, self.pending_reading.take()) {
+            (DISMISS, _) => {}
             ("dimension", Some(id)) => self.open_reading(id),
             _ => self.open_command(next),
+        }
+    }
+
+    /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
+    /// asks first while it has edits it has not applied, as opening another
+    /// command does; every other panel closes at once.
+    pub fn dismiss_panel(&mut self) {
+        if self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending() {
+            self.pending_reading = None;
+            self.pending_cmd = Some(DISMISS);
+        } else {
+            self.close_panel();
         }
     }
 
@@ -947,6 +1004,9 @@ impl BikeCraftApp {
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             return self.apply_reading(id);
+        }
+        if p.study.is_some() {
+            return self.apply_kinematics();
         }
         if crate::forms::has_form(p.cmd) {
             return self.apply_form();
@@ -984,6 +1044,37 @@ impl BikeCraftApp {
             Err(e) => {
                 if let Some(p) = self.panel_mut() {
                     p.error = Some(e);
+                }
+                false
+            }
+        }
+    }
+
+    /// Attach the kinematics window's validated draft to the project through
+    /// `project.kinematics.apply`: one undo step. A draft that does not solve is
+    /// never sent; when the core refuses it, the document stays as it was and the
+    /// window keeps the draft with the error. True when nothing is left to apply.
+    pub fn apply_kinematics(&mut self) -> bool {
+        let Some(window) = self.panel().and_then(|p| p.study.as_ref()).map(|s| &s.window) else { return false };
+        if !window.has_edits() && window.pending_study().is_none() {
+            return true;
+        }
+        let Some(study) = window.pending_study() else { return false };
+        let payload = serde_json::json!({"document": self.doc().document, "study": study});
+        match self.engine.operation("project.kinematics.apply", payload) {
+            Ok(next) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.applied();
+                }
+                // An unchanged document is no edit (no empty undo step).
+                if next != self.doc().document {
+                    self.commit(next, KINEMATICS, "");
+                }
+                true
+            }
+            Err(e) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.apply_failed(e);
                 }
                 false
             }
@@ -1582,7 +1673,11 @@ impl BikeCraftApp {
         let typing = ctx.egui_wants_keyboard_input();
         // From the command table. On macOS the native menu has the same key
         // equivalents and wins; the app still handles the ones the menu lacks.
-        for c in commands::COMMANDS {
+        // egui matches modifiers logically (an extra Shift still matches), so the
+        // Shift shortcuts go first: ⇧⌘Z is Redo, not Undo; ⌃⇧Tab is the previous tab.
+        let shifted = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| s.shift));
+        let plain = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| !s.shift));
+        for c in shifted.chain(plain) {
             let Some(s) = c.shortcut else { continue };
             if cfg!(target_os = "macos") && self.menu_handles(c.id) {
                 continue;
@@ -1622,12 +1717,28 @@ impl BikeCraftApp {
             } else if self.screen == Screen::Home && self.has_doc() {
                 self.screen = Screen::Work;
             } else if self.panel().is_some() {
-                // Esc closes the parameter panel (= Cancel).
-                self.close_panel();
+                // Esc closes the parameter panel (= Cancel); the study asks first.
+                self.dismiss_panel();
             }
         }
         if !typing && ctx.input(|i| i.key_pressed(Key::S) && i.modifiers.is_none()) {
             ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with("command-search")));
+            self.search_key_text = 3;
+        }
+        // The key's own text must not land in the field it just focused.
+        if self.search_key_text > 0 {
+            self.search_key_text -= 1;
+            let mut dropped = false;
+            ctx.input_mut(|i| {
+                i.events.retain(|e| {
+                    let key_text = !dropped && matches!(e, egui::Event::Text(t) if t.eq_ignore_ascii_case("s"));
+                    dropped |= key_text;
+                    !key_text
+                })
+            });
+            if dropped {
+                self.search_key_text = 0;
+            }
         }
     }
 

@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use serde_json::{json, Map, Value};
 
-use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::{app::BikeCraftApp, engine, form_ui::WINDOW_APPLY};
 
 const APPLY_PROJECT: &str = "apply_project";
@@ -94,9 +94,29 @@ const fn study_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
     Panel { cmd, frame_lock: false, build, apply: validate, instant: no_instant, action }
 }
 
-pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
-    Vec::new()
+/// A project that carries a suspension kinematics study (K1) lists it under
+/// Studies; the row opens the study window.
+pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
+    let study = &app.doc().document["suspension_kinematics"];
+    if !study.is_object() {
+        return Vec::new();
+    }
+    let lang = app.lang();
+    let layout = if study["layout"]["kind"] == "four_bar" { "kinematics.four_bar" } else { "kinematics.single_pivot" };
+    vec![TreeGroup {
+        icon: "spline",
+        label: lang.t("tab.studi").into(),
+        rows: vec![TreeRow {
+            label: lang.t(KINEMATICS_LABEL).into(),
+            value: lang.t(layout).into(),
+            cmd: crate::app::KINEMATICS,
+            sel: vec![],
+            eye: None,
+        }],
+    }]
 }
+
+const KINEMATICS_LABEL: &str = "cmd.kinematics";
 
 // ----- Beam (beam-study.js) -----------------------------------------------------
 //

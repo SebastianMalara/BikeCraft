@@ -11,6 +11,9 @@ pub mod forms;
 pub mod home;
 pub mod i18n;
 pub mod io;
+// P1's test-only `StudyWindow::selection` serves `tests/kinematics.rs`, which includes the module itself.
+#[cfg_attr(test, allow(dead_code))]
+pub mod kinematics;
 #[cfg(target_os = "macos")]
 pub mod menu;
 pub mod model3d;

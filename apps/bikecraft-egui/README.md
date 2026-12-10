@@ -25,6 +25,7 @@ a stub panel that names the phase bringing their interface.
 | `app/src/sheet.rs`, `model3d.rs` | The Disegno and 3D canvases (U4; placeholders until their packages land) |
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `app/tests/componenti.rs`, `trasmissione.rs`, `ciclista.rs`, `verifiche.rs`, `studi.rs`, `beam.rs`, `vista.rs` | The U3 packages' checks: Studio payload parity, one undo step per edit, core errors, windows, screenshots |
+| `app/src/kinematics/`, `app/tests/kinematics.rs`, `kinematics_shell.rs`, `kinematics-web.cjs` | The K1 suspension kinematics study (`docs/planning/k1-plan.md`): its window controller, and its checks standalone, in the shell and in the browser |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
 | `web/`, `build-web.sh` | The WebAssembly build |
 
@@ -285,6 +286,23 @@ and 3D canvases in `sheet.rs` and `model3d.rs` with per-tab state (`Doc::sheet`,
 Progetto's tables are untouched, so the kinematics tab (K1) shares the registry
 without conflicts (the plan's "Sharing the registry with K1").
 
+## K1 suspension kinematics (`docs/planning/k1-plan.md`)
+
+Project › Studies › Other › **Suspension kinematics** (`kinematics`, also found
+by the command search in all six languages) opens the study in the shared window
+frame. The window is not a `forms` panel: `ParamPanel::study` holds P1's
+`StudyWindow` and the saved study it opened against, and `form_ui` hosts its
+body and footer. Scrubbing the travel slider or the plots and editing the
+dimensions stay in the window's draft. **Apply to project** sends only a draft
+that solves through `project.kinematics.apply` and commits the result as one
+undo step (`BikeCraftApp::apply_kinematics`); when the core refuses it the
+document, and so the saved bytes, stay as they were and the window keeps the
+draft and shows the reason. Undo, redo or another edit that changes the saved
+study reopen the window against it; unrelated edits keep the draft. Cancel, ×,
+Esc and opening another command ask first (Apply, Discard, Cancel) while the
+draft has edits. ⌘S saves the project with the applied study, and a project that
+carries one lists it in the tree under Studies.
+
 ## Build, run, test
 
 The native app links OCCT for STEP (U4 P6 turns on `bikecraft-host/step`; the
@@ -300,6 +318,8 @@ cargo test                               # kit + app + ergonomic checks
 cargo clippy --all-targets
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell --test drawing   # also writes screenshots
 cargo test --test esporta export_sheet_walk_through -- --nocapture   # U4 gate walk-through and its times
+BIKECRAFT_SHOTS=/tmp/shots cargo test --test kinematics_shell   # K1 shell checks and the study shots
+NODE_PATH=<node_modules with playwright> node app/tests/kinematics-web.cjs http://127.0.0.1:8795/ /tmp/shots
 packaging/macos/build-app.sh             # -> $CARGO_TARGET_DIR/macos/BikeCraft.app
 PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DIR/web-dist
 (cd $CARGO_TARGET_DIR/web-dist && python3 -m http.server 8795) &
