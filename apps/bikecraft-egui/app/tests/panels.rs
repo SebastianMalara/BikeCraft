@@ -251,6 +251,31 @@ fn panels_open_with_their_last_row_above_the_footer() {
     }
 }
 
+/// Hover a node long enough for its tooltip.
+fn hover_for_tooltip(h: &mut Harness<'static, State>, at: Pos2) {
+    h.event(Event::PointerMoved(at));
+    for _ in 0..50 {
+        h.step();
+    }
+}
+
+#[test]
+fn shortened_tree_labels_show_in_full_on_hover() {
+    let mut h = project(Vec2::new(1440.0, 900.0), "road");
+    let tree = app(&mut h).probe.layout.and_then(|l| l.tree).expect("project tree");
+    for full in ["Horizontal front-centre", "Direct chainstay length"] {
+        let row = h
+            .query_all(By::new().predicate(move |n| n.label().is_some_and(|l| l.starts_with(full))))
+            .map(|n| n.rect())
+            .find(|r| tree.contains_rect(*r))
+            .unwrap_or_else(|| panic!("tree row {full}"));
+        assert!(h.query_by_label(full).is_none(), "no tooltip before hovering {full}");
+        hover_for_tooltip(&mut h, row.left_center() + Vec2::new(60.0, 0.0));
+        assert!(h.query_by_label(full).is_some(), "the shortened row {full} shows its full label on hover");
+        hover_for_tooltip(&mut h, Pos2::new(800.0, 500.0));
+    }
+}
+
 #[test]
 fn drawing_form_labels_use_the_row_width() {
     let mut h = project(Vec2::new(1440.0, 900.0), "road");
