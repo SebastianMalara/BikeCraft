@@ -33,6 +33,8 @@ cp "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
 hash=$(cd "$tmp" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
 
 mkdir -p "$dst/a"
+# Files of the flat layout before U5 (the page now loads everything from a/<hash>/).
+rm -rf "$dst/bikecraft.js" "$dst/bikecraft_bg.wasm" "$dst/export-worker.js" "$dst/export" "$dst/fonts" "$dst/snippets"
 rm -rf "$dst/a/$hash"
 cp -R "$tmp" "$dst/a/$hash"
 chmod -R a+rX "$dst/a/$hash"
