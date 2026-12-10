@@ -64,7 +64,7 @@ fn content_height(app: &BikeCraftApp) -> f32 {
 pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode) {
     let t = app.tokens;
     let lang = app.lang();
-    let Some((cmd_id, target)) = app.panel().map(|p| (p.cmd, p.target)) else { return };
+    let Some((cmd_id, target, opened)) = app.panel().map(|p| (p.cmd, p.target, p.opened)) else { return };
     let cmd = commands::find(cmd_id);
     let (title, icon) = match target {
         Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
@@ -126,7 +126,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-    egui::ScrollArea::vertical().id_salt("params-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+    // Each opening scrolls on its own: a new command starts at its first field.
+    egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(id) = target {
@@ -217,7 +218,8 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-        egui::ScrollArea::vertical().id_salt("window-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+        let opened = app.panel().map_or(0, |p| p.opened);
+        egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height());
         });
         let mut footer = ui.new_child(

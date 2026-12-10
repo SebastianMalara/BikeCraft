@@ -301,7 +301,7 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
             Hit::Command(c) => app.run_command(c.id, &ctx),
             Hit::Tab(wi, ti) => {
                 if app.has_doc() {
-                    app.workspace = wi;
+                    app.set_workspace(wi);
                     app.tabs[wi] = ti;
                     app.screen = Screen::Work;
                 }

@@ -94,6 +94,18 @@ pub struct ParamPanel {
     pub sel: std::collections::BTreeMap<String, String>,
     /// The suspension kinematics window's draft (K1), when [`KINEMATICS`] is open.
     pub study: Option<KinematicsPanel>,
+    /// Which opening this is: the body's scroll position belongs to one opening,
+    /// so every panel starts with its first field in view.
+    pub opened: u64,
+    /// The workspace it was opened in: it shows only there.
+    pub workspace: usize,
+}
+
+impl ParamPanel {
+    fn new(cmd: &'static str, target: Option<&'static str>, workspace: usize) -> Self {
+        static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
+    }
 }
 
 /// The command of the suspension kinematics study window (K1 P2).
@@ -929,7 +941,7 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_pick();
-        self.doc_mut().panel = Some(ParamPanel { cmd: "dimension", target: Some(id), focus: Some(0), ..Default::default() });
+        self.doc_mut().panel = Some(ParamPanel { focus: Some(0), ..ParamPanel::new("dimension", Some(id), self.workspace) });
         self.reset_draft();
         self.set_params_collapsed(false);
     }
@@ -965,7 +977,7 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_pick();
-        self.doc_mut().panel = Some(ParamPanel { cmd, ..Default::default() });
+        self.doc_mut().panel = Some(ParamPanel::new(cmd, None, self.workspace));
         self.reset_draft();
         self.set_params_collapsed(false);
     }
@@ -1291,6 +1303,21 @@ impl BikeCraftApp {
         self.has_doc() && self.screen == Screen::Work && (WORKSPACES[self.workspace].id == "3d" || (self.workspace == 0 && self.view3d))
     }
 
+    /// The open panel belongs to the workspace on screen (the one it was opened
+    /// in). Another workspace's panel stays hidden there.
+    pub fn panel_shown(&self) -> bool {
+        self.panel().is_some_and(|p| p.workspace == self.workspace)
+    }
+
+    /// Switch workspace. A panel of the workspace left behind closes, unless it
+    /// holds typed values: then it waits, hidden, until its workspace returns.
+    pub fn set_workspace(&mut self, i: usize) {
+        self.workspace = i.min(WORKSPACES.len() - 1);
+        if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_pending() {
+            self.close_panel();
+        }
+    }
+
     /// Keyboard zoom: around the centre of the area the panels leave uncovered, or
     /// around the 3D view's pivot.
     fn zoom_step(&mut self, factor: f32) {
@@ -1328,13 +1355,13 @@ impl BikeCraftApp {
         match c.run {
             Run::Action(a) => self.run(a, ctx),
             Run::Panel { .. } => {
+                self.screen = Screen::Work;
                 if let Some(wi) = commands::workspace_of(c.env) {
-                    self.workspace = wi;
+                    self.set_workspace(wi);
                     if let Some(ti) = commands::tabs(c.env).iter().position(|t| *t == c.tab) {
                         self.tabs[wi] = ti;
                     }
                 }
-                self.screen = Screen::Work;
                 self.open_command(c.id);
             }
         }
@@ -1395,8 +1422,8 @@ impl BikeCraftApp {
             }
             Action::SetLang(l) => self.settings.lang = l,
             Action::Workspace(i) => {
-                self.workspace = i.min(WORKSPACES.len() - 1);
                 self.screen = Screen::Work;
+                self.set_workspace(i);
             }
             Action::ToggleTree => {
                 let mut p = self.prefs();
@@ -1406,7 +1433,7 @@ impl BikeCraftApp {
             Action::ToggleParams => {
                 if self.panel().is_none() {
                     self.screen = Screen::Work;
-                    self.workspace = 0;
+                    self.set_workspace(0);
                     self.open_command("primary");
                 } else {
                     let mut p = self.prefs();
@@ -1716,7 +1743,7 @@ impl BikeCraftApp {
                 });
             } else if self.screen == Screen::Home && self.has_doc() {
                 self.screen = Screen::Work;
-            } else if self.panel().is_some() {
+            } else if self.panel_shown() {
                 // Esc closes the parameter panel (= Cancel); the study asks first.
                 self.dismiss_panel();
             }
