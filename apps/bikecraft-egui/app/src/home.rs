@@ -38,8 +38,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     ];
     for (icon, key, cmd, action) in entries {
         if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
-            if let Some(a) = action {
-                app.send(a);
+            match (key, action) {
+                ("new", _) => app.new_from_starter("blank"),
+                (_, Some(a)) => app.send(a),
+                _ => {}
             }
         }
         y += size::FILE_NAV_HEIGHT;

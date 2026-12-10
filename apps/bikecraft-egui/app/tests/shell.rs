@@ -57,6 +57,24 @@ fn starts_on_the_start_page_without_a_project() {
 }
 
 #[test]
+fn start_rail_new_creates_a_blank_project() {
+    let mut h = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+    settle(&mut h);
+    let pos = Pos2::new(60.0, 106.0);
+    h.event(Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.step();
+    }
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.screen, Screen::Work);
+    assert_eq!(a.docs.len(), 1);
+    let blank = a.engine.new_project("blank", a.lang().code()).unwrap();
+    assert_eq!(bikecraft_host::project::name(&a.doc().document), bikecraft_host::project::name(&blank));
+}
+
+#[test]
 fn document_tabs_open_switch_and_close_with_a_question() {
     // English: Italian uses "Annulla" for both Undo and Cancel.
     let mut h = with_project(Vec2::new(1650.0, 962.0), Settings { lang: Lang::En, ..Settings::default() });
