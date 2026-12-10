@@ -206,6 +206,8 @@ pub const OPERATIONS: &[&str] = &[
     "frame.workshop",
     "project.cad_plan",
     "project.cad_mesh",
+    #[cfg(all(feature = "step", not(target_family = "wasm")))]
+    "project.cad_step",
     "project.geometry",
     "project.annotations",
     "project.appearance",
@@ -345,6 +347,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
         "project.cad_plan" | "project.cad_mesh" => &["document", "space"],
+        #[cfg(all(feature = "step", not(target_family = "wasm")))]
+        "project.cad_step" => &["document", "space", "body_name"],
         "project.evidence" => &["document", "changes"],
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
@@ -722,6 +726,30 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 serde_json::to_value(cad::plan(document, space, resources)?)
             }
             .map_err(|e| CoreError::geometry(e.to_string()))
+        }
+        #[cfg(all(feature = "step", not(target_family = "wasm")))]
+        "project.cad_step" => {
+            let space = if p.get("space").is_none() || ground_space(p)? {
+                cad::Space::Ground
+            } else {
+                cad::Space::Frame
+            };
+            let body_name = p
+                .get("body_name")
+                .map(|name| {
+                    name.as_str()
+                        .filter(|name| !name.trim().is_empty())
+                        .ok_or_else(|| {
+                            CoreError::new(
+                                "validation_error",
+                                "/payload/body_name",
+                                "Expected a non-empty body name",
+                            )
+                        })
+                })
+                .transpose()?;
+            let output = cad::export_step(object_member(p, "document")?, space, body_name, resources)?;
+            serde_json::to_value(output).map_err(|e| CoreError::geometry(e.to_string()))
         }
         "frame.solve" | "frame.interfaces" => {
             let doc = documents::load_document(object_member(p, "document")?)?;

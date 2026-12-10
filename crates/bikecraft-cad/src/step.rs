@@ -1,0 +1,204 @@
+//! Native STEP export of the nominal solids in a resolved BikeCraft CAD plan.
+//!
+//! Geometry is built and checked in millimetres. Oval sections use periodic
+//! cubic B-splines through 96 ellipse points. See the C3 notes in docs/build.
+
+mod geometry;
+mod names;
+mod validation;
+
+use crate::{Bounds, Plan};
+use cadrum::{Color, Solid, Step, Unit, WriteAssembly};
+use serde::Serialize;
+use std::{collections::HashSet, fmt, sync::Mutex};
+use validation::{bounds_error, relative_error, Reference};
+
+type Result<T> = std::result::Result<T, String>;
+
+// Serialize our STEP exchanges through the native OCCT translator.
+static STEP_EXCHANGE: Mutex<()> = Mutex::new(());
+
+/// STEP file contents and the checks completed before returning them.
+#[derive(Debug, Serialize)]
+pub struct StepExport {
+    /// ISO 10303-21 text, suitable for writing directly as a .step file.
+    pub step: String,
+    pub report: ValidationReport,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ValidationReport {
+    pub profile: String,
+    pub units: &'static str,
+    pub solid_count: usize,
+    pub total_expected_volume_mm3: f64,
+    pub total_reopened_volume_mm3: f64,
+    pub bodies: Vec<BodyValidation>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BodyValidation {
+    pub name: String,
+    pub measurement: Measurement,
+    pub expected_volume_mm3: f64,
+    pub volume_mm3: f64,
+    pub reopened_volume_mm3: f64,
+    pub volume_relative_tolerance: f64,
+    pub expected_bounds_mm: Option<Bounds>,
+    pub bounds_mm: Bounds,
+    pub reopened_bounds_mm: Bounds,
+    pub bounds_tolerance_mm: f64,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Measurement {
+    KernelIntegral,
+    Tessellation,
+}
+
+fn kernel_error<E: fmt::Debug>(context: &str) -> impl Fn(E) -> String + '_ {
+    move |err| format!("{context}: {err:?}")
+}
+
+/// Export all bodies in plan order, or one body selected by its exact name.
+/// A failed build, measurement, naming pass, or STEP readback returns an error
+/// without an output file. The report concerns the nominal bodies in the plan.
+pub fn export(plan: &Plan, body_name: Option<&str>) -> Result<StepExport> {
+    if plan.version != 1 || plan.units != "mm" || plan.bodies.is_empty() {
+        return Err("STEP requires a version 1 millimetre plan with at least one body".into());
+    }
+    let mut names = HashSet::new();
+    for body in &plan.bodies {
+        if body.name.trim().is_empty() || !names.insert(body.name.as_str()) {
+            return Err(format!(
+                "invalid or duplicate STEP body name {:?}",
+                body.name
+            ));
+        }
+    }
+    let bodies = plan
+        .bodies
+        .iter()
+        .filter(|body| body_name.is_none_or(|name| body.name == name))
+        .collect::<Vec<_>>();
+    if bodies.is_empty() {
+        return Err(format!(
+            "unknown STEP body {:?}",
+            body_name.unwrap_or_default()
+        ));
+    }
+
+    let mut solids = Vec::with_capacity(bodies.len());
+    let mut references = Vec::with_capacity(bodies.len());
+    let mut rows = Vec::with_capacity(bodies.len());
+    for body in &bodies {
+        let context = |message| format!("{}: {message}", body.name);
+        let reference = Reference::from_shape(&body.shape).map_err(context)?;
+        let mut solid = geometry::build(&body.shape).map_err(context)?;
+        if let Some(color) = &body.color {
+            solid = solid.color(
+                color
+                    .parse::<Color>()
+                    .map_err(kernel_error("invalid body colour"))
+                    .map_err(context)?,
+            );
+        }
+        let (volume, bounds) = reference.validate(&solid).map_err(context)?;
+        rows.push(BodyValidation {
+            name: body.name.clone(),
+            measurement: reference.method,
+            expected_volume_mm3: reference.volume,
+            volume_mm3: volume,
+            reopened_volume_mm3: 0.0,
+            volume_relative_tolerance: reference.volume_tolerance,
+            expected_bounds_mm: reference.bounds,
+            bounds_mm: bounds,
+            reopened_bounds_mm: bounds,
+            bounds_tolerance_mm: reference.bounds_tolerance,
+        });
+        solids.push(solid);
+        references.push(reference);
+    }
+
+    let (step, reopened) = {
+        let _exchange = STEP_EXCHANGE
+            .lock()
+            .map_err(|_| "STEP exchange lock is poisoned")?;
+        let options = Step {
+            assembly: WriteAssembly::Off,
+            unit: Unit::Millimeter,
+        };
+        let mut bytes = Vec::new();
+        Solid::write_step(&solids, &mut bytes, options).map_err(kernel_error("write STEP"))?;
+        let text = String::from_utf8(bytes).map_err(kernel_error("decode STEP"))?;
+        let step = names::name_solids(&text, bodies.iter().map(|body| body.name.as_str()))?;
+        let reopened =
+            Solid::read_step(&mut step.as_bytes(), options).map_err(kernel_error("reopen STEP"))?;
+        (step, reopened)
+    };
+    if reopened.len() != rows.len() {
+        return Err(format!(
+            "STEP readback contains {} solids, expected {}",
+            reopened.len(),
+            rows.len()
+        ));
+    }
+    for ((row, reference), solid) in rows.iter_mut().zip(&references).zip(&reopened) {
+        let (volume, bounds) = reference
+            .validate(solid)
+            .map_err(|error| format!("{} after STEP readback: {error}", row.name))?;
+        let delta = bounds_error(row.bounds_mm, bounds);
+        if delta > reference.bounds_tolerance {
+            return Err(format!(
+                "{}: STEP readback changed body bounds by {delta:.6} mm",
+                row.name
+            ));
+        }
+        if relative_error(volume, row.volume_mm3) > reference.volume_tolerance {
+            return Err(format!("{}: STEP readback changed body volume", row.name));
+        }
+        row.reopened_volume_mm3 = volume;
+        row.reopened_bounds_mm = bounds;
+    }
+    let report = ValidationReport {
+        profile: plan.profile.clone(),
+        units: "mm",
+        solid_count: rows.len(),
+        total_expected_volume_mm3: rows.iter().map(|row| row.expected_volume_mm3).sum(),
+        total_reopened_volume_mm3: rows.iter().map(|row| row.reopened_volume_mm3).sum(),
+        bodies: rows,
+        limitations: plan.limitations.clone(),
+    };
+    Ok(StepExport { step, report })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Shape;
+
+    #[test]
+    fn refuses_an_oval_loft_with_an_incorrect_declared_volume() {
+        let mut plan: Plan = serde_json::from_str(include_str!(
+            "../../../prototypes/cadrum-step/fixtures/advanced-tubing.plan.json"
+        ))
+        .unwrap();
+        let body = plan
+            .bodies
+            .iter_mut()
+            .find(|body| matches!(body.shape, Shape::OvalLoft { .. }))
+            .unwrap();
+        let Shape::OvalLoft { volume_mm3, .. } = &mut body.shape else {
+            unreachable!()
+        };
+        *volume_mm3 *= 1.01;
+        let name = body.name.clone();
+        let error = export(&plan, Some(&name)).unwrap_err();
+        assert!(
+            error.starts_with(&name) && error.contains("declared volume"),
+            "{error}"
+        );
+    }
+}

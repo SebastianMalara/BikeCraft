@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Host logic without a server or file system: project files, revisions, undo history, .bcad and bikegeocalc imports"
 
+[features]
+step = ["bikecraft-core/step"]
+step-source = ["step", "bikecraft-core/step-source"]
+
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }
 bikecraft-presentation = { path = "../bikecraft-presentation" }

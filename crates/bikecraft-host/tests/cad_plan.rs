@@ -256,3 +256,41 @@ fn preview_covers_supplemental_cad_profiles() {
         }
     }
 }
+
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn native_step_operation_supports_full_and_single_body_exports() {
+    let resources = resources();
+    let document = parse_file(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/albarda-custom-m.json"),
+    );
+    let full =
+        bikecraft_host::export_step(&document, cad::Space::Ground, None, &resources).unwrap();
+    assert_eq!(full.report.solid_count, 9);
+    assert!(full.step.starts_with("ISO-10303-21;"));
+    assert!(full.step.contains("MANIFOLD_SOLID_BREP('seat_tube',"));
+
+    let single = bikecraft_host::run(
+        "project.cad_step",
+        json!({"document": document, "body_name": "seat_tube", "space": "ground"}),
+        &resources,
+    )
+    .unwrap();
+    assert_eq!(single["report"]["solid_count"], 1);
+    assert_eq!(single["report"]["bodies"][0]["name"], "seat_tube");
+    assert_eq!(
+        single["step"]
+            .as_str()
+            .unwrap()
+            .matches("MANIFOLD_SOLID_BREP(")
+            .count(),
+        1
+    );
+    let error = bikecraft_host::run(
+        "project.cad_step",
+        json!({"document": document, "body_name": "missing"}),
+        &resources,
+    )
+    .unwrap_err();
+    assert_eq!(error.key, "validation_error");
+}

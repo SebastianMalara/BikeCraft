@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Pure bicycle geometry, documents and parametric components"
 
+[features]
+step = ["bikecraft-cad/step"]
+step-source = ["step", "bikecraft-cad/step-source"]
+
 [dependencies]
 bikecraft-cad = { path = "../bikecraft-cad" }
 base64 = "0.22.1"

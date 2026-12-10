@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Native host for the BikeCraft core contract"
 
+[features]
+step = ["bikecraft-core/step"]
+step-source = ["step", "bikecraft-core/step-source"]
+
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }
 bikecraft-presentation = { path = "../bikecraft-presentation" }
