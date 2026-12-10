@@ -5,6 +5,9 @@
 !hatch_build.py
 !crates/
 !crates/**
+!vendor/
+!vendor/cadrum/
+!vendor/cadrum/**
 !src/
 !src/bikecraft/
 !src/bikecraft/**

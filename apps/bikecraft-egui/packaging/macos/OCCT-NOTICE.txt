@@ -1,0 +1,9 @@
+BikeCraft uses Open CASCADE Technology (OCCT) 8.0.2 for native STEP export.
+Copyright (c) OPEN CASCADE SAS and other contributors, as credited in the
+corresponding OCCT source files. OCCT is distributed under the GNU Lesser
+General Public License, version 2.1, with the Open CASCADE exception.
+See OCCT/LICENSE_LGPL_21.txt and OCCT/OCCT_LGPL_EXCEPTION.txt for the terms.
+OCCT/ contains the corresponding sources and instructions for rebuilding
+and relinking BikeCraft against a modified OCCT. BikeCraft permits
+modification for your own use and reverse engineering to debug those
+modifications.

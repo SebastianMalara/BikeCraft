@@ -14,6 +14,9 @@ path = "src/main.rs"
 name = "bikecraft_egui"
 path = "src/lib.rs"
 
+[features]
+step-source = ["bikecraft-host/step-source"]
+
 [dependencies]
 bikecraft-ui-kit = { path = "../kit" }
 bikecraft-core = { path = "../../../crates/bikecraft-core" }

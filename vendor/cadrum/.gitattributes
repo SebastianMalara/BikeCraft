@@ -1,0 +1,3 @@
+# Keep the upstream patch and bridge files byte for byte.
+patches/*.patch -whitespace
+src/ffi.cpp -whitespace

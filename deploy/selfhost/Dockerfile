@@ -23,6 +23,7 @@ COPY docs/deploy/selfhost-sources.tsv docs/deploy/licenses.md docs/deploy/THIRD-
 COPY deploy/selfhost/requirements.lock deploy/selfhost/requirements.lock
 COPY examples/longtail-559-406-frame.json examples/longtail-559-406-study.json examples/
 COPY crates/ crates/
+COPY vendor/cadrum/ vendor/cadrum/
 COPY src/bikecraft/ src/bikecraft/
 COPY scripts/build_wasm.py scripts/build_macos_wheel.py scripts/build_linux_arm64_wheel.py scripts/build_selfhost_wheel.py scripts/
 RUN --mount=type=cache,id=bikecraft-cargo-${TARGETARCH},target=/cache,sharing=locked \

@@ -52,44 +52,41 @@ cargo build --locked --release -p bikecraft-cad --features step --example step_e
 
 ## Development and release build routes
 
-Use the prebuilt route for development. It downloads the cadrum project's
-target-specific static OCCT package into the Cargo target directory. The
-upstream `cadrum` download code relies on HTTPS for the prebuilt package. The
-crate pin fixes the upstream recipe and the OCCT version. The download has no
-content checksum in that recipe.
+Plain native `cargo build` and `cargo test` in the egui workspace use cadrum's
+prebuilt OCCT 8.0.2. The first build for a target checks the compressed archive
+against the pinned SHA-256 before extraction and fails with the expected and
+actual digests if they differ. Subsequent builds reuse the verified install in
+the Cargo target directory. The [digest list](../../vendor/cadrum/occt-prebuilt.sha256)
+records the [cadrum rev0 release assets](https://github.com/lzpel/cadrum/releases/tag/occt-8_0_2_rev0).
+An explicit `OCCT_ROOT` selects a caller-supplied install. A
+`CADRUM_PREBUILT_URL` mirror used on a cache miss must serve the pinned bytes.
 
 ```sh
-cargo build --locked --release -p bikecraft-core-cli -p bikecraft-host \
-  --features bikecraft-core-cli/step,bikecraft-host/step
+cd apps/bikecraft-egui
+cargo build --locked
+cargo test --locked
 ```
 
-For the from-source route, install a C++ toolchain and CMake. Use a fresh
-`OCCT_ROOT` (absolute path) and a separate Cargo target directory for each
-target and build route. cadrum checks the OCCT cache before reading the
-`source` feature, and its source build prunes the contents of `OCCT_ROOT`
-to its install layout. Keep that directory dedicated to this build.
+The macOS native artifact recipe, `packaging/macos/build-app.sh`, builds OCCT
+from source for each architecture, including both slices of `--universal`.
+It verifies the [OCCT V8_0_2 source archive](../../apps/bikecraft-egui/packaging/macos/occt-source.sha256)
+on download and on cache reuse. It sets `OCCT_ROOT` to a source-only install
+and builds BikeCraft with `step-source`. The cache lives in
+`${CARGO_TARGET_DIR}/occt-source` and keys OCCT installs by target, source
+digest, cadrum recipe and patches, Cargo lockfile, compiler, SDK and build
+settings. Keep this directory between builds to reuse the compiled library.
+The native release route requires a C++ toolchain and CMake in addition to
+the app's macOS packaging tools. Online and the existing Self-hosted package
+use their own build paths.
+
+To exercise the release compile and the native app's STEP tests without
+assembling the bundle, use the same recipe's verification mode.
 
 ```sh
-mkdir -p "$PWD/target/step-source-input"
-archive="$PWD/target/step-source-input/occt-V8_0_2.tar.gz"
-curl -fL 'https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.tar.gz' -o "$archive"
-printf '%s  %s\n' 4b3ecaa559cd4f772a8a763668ca692bf79a36b05c41e8871139eb8d4625de9c "$archive" |
-  shasum -a 256 -c - &&
-  OCCT_ROOT="$PWD/target/occt-v8-source" \
-  CADRUM_SOURCE_URL="file://$archive" \
-  CARGO_TARGET_DIR="$PWD/target/step-source" \
-  CARGO_BUILD_JOBS=3 CMAKE_BUILD_PARALLEL_LEVEL=3 \
-    nice -n 10 cargo build --locked --release -p bikecraft-core-cli -p bikecraft-host \
-      --features bikecraft-core-cli/step-source,bikecraft-host/step-source
+cd apps/bikecraft-egui
+CARGO_TARGET_DIR=/absolute/path/to/target CARGO_BUILD_JOBS=3 \
+  packaging/macos/build-app.sh --verify-step
 ```
-
-The pinned cadrum build script applies its patches and generated stubs before
-compiling OCCT. Its installed OCCT cache retains the modified files and static
-libraries. The release's corresponding-source bundle needs the complete
-patched tree, which can be captured before the build script prunes it or
-reconstructed and verified from the pinned input and build script. An existing
-compatible OCCT install with cadrum's cache layout can also be supplied via
-`OCCT_ROOT`, which is the override users can use to relink.
 
 ## Build measurements
 
@@ -104,6 +101,9 @@ is the linked native host for this measurement.
 | Cold build | 3m 41s for the native release host and example, including the OCCT download | 23m 49s for the OCCT source bootstrap and cadrum bridge |
 | Installed OCCT cache | 146.6 MiB | 146.2 MiB |
 | Linked release CAD example | 20.84 MiB | 20.90 MiB |
+
+The source-cache measurement covers cadrum's original pruned install. The
+release recipe now also retains the complete patched OCCT source tree.
 
 The source build used about 1.6 GiB across its temporary target and install
 directories. The CMake phase accounted for about 22m 33s of the source
@@ -137,19 +137,23 @@ with 183 passing. Its separate SolidCraft authoring pipeline failed
 STEP reopen. A focused rerun reproduced it and reported the custom seat tube
 and top tube as open.
 
-## Release route recommendation
-
-Use the prebuilt packages for local development and the checksum-verified
-source build for signed native releases. The source route gives the release
-builder control over the compiler, the exact source and patch set, and the
-minimum platform version. Cache the resulting OCCT install by source digest,
-cadrum version, toolchain, and target so it can be reused across release jobs.
-
 ## Release obligations
+
+The macOS bundle places its OCCT credit in `Contents/Resources/NOTICE.txt`
+and the LGPL 2.1 text, Open CASCADE exception and cadrum MIT licence in
+`Contents/Resources/OCCT/`. That directory also contains the complete patched
+OCCT source, per-target build inputs, the BikeCraft revision and sources with
+locked Cargo dependencies, and [relink instructions](../../apps/bikecraft-egui/packaging/macos/RELINK.md).
+The recipe takes BikeCraft's source archive from the same commit it builds.
+The delivery and signing steps must preserve these resources. A distributor
+must verify relinking and STEP export from the materials in the final artifact
+and ensure recipients have equivalent access to the materials at the same
+distribution location if they are offered separately.
 
 Apply this checklist to every distributed native artifact that links OCCT,
 including a self-hosted archive or image. Both measured routes link OCCT
-statically.
+statically. The current Python Self-hosted release links its own OCP/OCCT
+libraries and is covered by [its corresponding-source recipe](licenses.md).
 
 - Include a prominent notice that the product uses OCCT under LGPL 2.1.
   Include both the LGPL 2.1 text and the Open CASCADE exception with each
