@@ -411,16 +411,27 @@ fn readings(c: &Ctx) -> Form {
     let mut f = Form::default();
     let active = c.app.settings.readings;
     f.push(instant(c.check("active", "drawing.standardDimensions", active)));
-    for (group, ids) in standards::GROUPS {
-        f.heading(&c.t(&format!("drawing.settings.{group}")));
-        for id in ids {
-            let shown = !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
-            let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
-            f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+    let view = c.app.doc().sheet.view;
+    if view == View::Side {
+        for (group, ids) in standards::GROUPS {
+            f.heading(&c.t(&format!("drawing.settings.{group}")));
+            for id in ids {
+                let shown = !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
+                let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
+                f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+            }
         }
-    }
-    if c.app.doc().sheet.view == View::Side {
         f.info("summary", &c.t("drawing.standardDimensions"), readings_summary(c));
+    }
+    let ids = bikecraft_presentation::builder_readings::ids(view.id());
+    if ids.clone().next().is_some() {
+        f.heading(&c.t("quote.builderReadings"));
+        for id in ids {
+            let key = format!("sheet.reading.{id}");
+            let shown = c.app.settings.flags.get(&key) == Some(&true);
+            let label = c.t(&format!("quote.reading.{id}"));
+            f.push(instant(Field::new(key, label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+        }
     } else {
         f.notes.push(c.t("quote.sideOnly"));
     }
@@ -431,6 +442,11 @@ fn readings_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let on = value == "true";
     if key == "active" {
         app.settings.readings = on;
+    } else if key
+        .strip_prefix("sheet.reading.")
+        .is_some_and(|id| bikecraft_presentation::builder_readings::ids(app.doc().sheet.view.id()).any(|valid| id == valid))
+    {
+        app.settings.flags.insert(key.into(), on);
     } else if let Some(id) = key.strip_prefix("r:") {
         let hidden = app.settings.hidden_readings.iter().any(|h| h == id);
         if hidden == on {

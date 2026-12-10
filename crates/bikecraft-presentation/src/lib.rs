@@ -1,6 +1,7 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
 mod appearance;
+pub mod builder_readings;
 mod cable_drawing;
 pub mod comparison;
 pub mod component_edit;
@@ -2283,6 +2284,22 @@ pub fn technical_preview(document: &Value, view: &str, resources: &Resources) ->
     preview_inner(document, view, resources, None, style)
 }
 
+/// Render technical linework and any selected fabrication readings without a paper frame.
+pub fn technical_preview_with_readings(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+    language: &str,
+    readings: &Value,
+) -> CoreResult<Value> {
+    let mut style = Style::default();
+    style.technical = true;
+    style.switchable_labels = true;
+    style.language = drawing_language(Some(&json!(language)))?;
+    style.builder_readings = builder_readings::Selection::read(Some(readings))?;
+    preview_inner(document, view, resources, None, style)
+}
+
 fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
     match value {
         None => Ok(Language::It),
@@ -2340,9 +2357,10 @@ fn dxf_source_inner(
     technical_centerlines: Option<bool>,
 ) -> CoreResult<Value> {
     if payload.as_object().is_none_or(|fields| {
-        fields
-            .keys()
-            .any(|key| !["document", "view", "language", "components"].contains(&key.as_str()))
+        fields.keys().any(|key| {
+            !(["document", "view", "language", "components"].contains(&key.as_str())
+                || (technical_centerlines.is_some() && key == "builder_readings"))
+        })
     }) {
         return Err(CoreError::new(
             "validation_error",
@@ -2362,6 +2380,7 @@ fn dxf_source_inner(
     style.technical = technical_centerlines.is_some();
     style.centerlines = technical_centerlines.unwrap_or_default();
     style.language = drawing_language(payload.get("language"))?;
+    style.builder_readings = builder_readings::Selection::read(payload.get("builder_readings"))?;
     let mut source = preview_inner(document, view, resources, None, style)?;
     if let Some(components) = payload.get("components") {
         source["svg"] = json!(component_export::filter_svg(
@@ -2621,8 +2640,16 @@ fn preview_inner(
                 style,
             )
         } else {
-            annotations::Layer::default()
+            annotations::build(&[], &geometry, None, style)
         };
+        if view == "side" {
+            builder_readings::side(&mut layer, &spec, &geometry, wheels, style);
+        } else if let Some((family, plane)) = stay_plane::family(view).zip(plane_pose) {
+            builder_readings::clearances(&mut layer, &geometry, family, plane, style);
+        }
+        if view != "side" {
+            layer.data = Value::Null;
+        }
         if view == "side" {
             if let Some(report) = &rider {
                 component_edit::draw_rider(&mut layer, report);

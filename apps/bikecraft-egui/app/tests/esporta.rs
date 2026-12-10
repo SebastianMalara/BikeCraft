@@ -79,6 +79,7 @@ fn sheet_and_dxf_exports_match_the_shared_encoders() {
         let options =
             Options { paper: paper.into(), orientation: orientation.into(), scale: Some(20), language: "en".into(), ..Options::default() };
         sheet::apply_options(app, options).unwrap();
+        app.settings.readings = false;
         // Studio bindDrawingSheet -> studio.sheet -> core-worker -> native encoders.
         let studio = bikecraft_presentation::sheet::from_payload(&json!({
             "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":true,
@@ -610,5 +611,30 @@ fn sheet_export_dimensions_follow_the_drawing_unless_overridden() {
         app.open_command(command);
         assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
         app.close_panel();
+    }
+}
+
+#[test]
+fn builder_readings_are_opt_in_and_follow_the_export_override() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.workspace = 1;
+    app.open_command("standard_dims");
+    assert_eq!(app.form().unwrap().field("sheet.reading.direct_front_center").unwrap().value, "false");
+    assert!(!sheet::current_page(app).unwrap().svg.contains("data-builder-reading"));
+    for id in ["direct_front_center", "bb_height", "down_tube_cc", "tire_size", "tube_sizes"] {
+        app.form_instant(&format!("sheet.reading.{id}"), "true");
+    }
+    app.open_command("export_svg");
+    for scope in ["sheet", "view"] {
+        select(app, "scope", scope);
+        let svg = esporta::preview_svg(app).unwrap();
+        for id in ["direct_front_center", "bb_height", "down_tube_cc", "rear_tire", "head_tube"] {
+            assert!(svg.contains(&format!("data-builder-reading=\"{id}\"")), "{scope}: {id}");
+        }
+        assert!(svg.contains("Direct front-centre ·"));
+        select(app, "standards", "false");
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-builder-reading"));
+        select(app, "standards", "true");
     }
 }

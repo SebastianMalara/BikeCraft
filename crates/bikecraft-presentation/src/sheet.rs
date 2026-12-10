@@ -127,6 +127,8 @@ pub(crate) struct Settings {
     components: Option<super::component_export::Selection>,
     #[serde(skip)]
     hide_components: bool,
+    #[serde(skip)]
+    builder_readings: super::builder_readings::Selection,
 }
 
 #[derive(Deserialize)]
@@ -188,6 +190,7 @@ pub(crate) struct Style {
     pub switchable_labels: bool,
     pub centerlines: bool,
     pub technical: bool,
+    pub builder_readings: super::builder_readings::Selection,
     units: Units,
     grid: bool,
 }
@@ -276,6 +279,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "centerlines",
             "components",
             "show_components",
+            "builder_readings",
         ]
         .contains(&key.as_str())
     }) {
@@ -298,6 +302,8 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         |value| read_settings(value, feedback),
     )?;
     settings.feedback_language = feedback;
+    settings.builder_readings =
+        super::builder_readings::Selection::read(p.get("builder_readings"))?;
     settings.components = super::component_export::Selection::read(p.get("components"))?;
     settings.hide_components = !p.get("show_components").map_or(Ok(true), |value| {
         value
@@ -417,6 +423,7 @@ pub(crate) fn compose(
             switchable_labels: false,
             centerlines: settings.centerlines,
             technical: true,
+            builder_readings: settings.builder_readings,
             units: settings.units,
             grid: settings.grid,
         };

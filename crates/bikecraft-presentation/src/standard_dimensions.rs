@@ -1398,7 +1398,10 @@ mod tests {
         // Intl keeps the sign of a negative value that rounds to zero.
         assert_eq!(number(-0.04, 1, "en"), "-0");
         assert_eq!(label("head_angle", 71.25, "en"), "HA 71.25°");
-        assert_eq!(description("head_angle", 71.25, "it"), "Angolo sterzo 71,25°");
+        assert_eq!(
+            description("head_angle", 71.25, "it"),
+            "Angolo sterzo 71,25°"
+        );
         assert_eq!(description("stack", 604.19, "it"), "Stack 604,2 mm");
         assert_eq!(js_round(-2.5), -2.);
         assert_eq!(js_round(2.5), 3.);

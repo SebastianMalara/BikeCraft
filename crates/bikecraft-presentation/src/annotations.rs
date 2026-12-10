@@ -60,6 +60,40 @@ impl Layer {
         write!(self.svg, r##"<text x="{x:.3}" y="{y:.3}" text-anchor="middle" font-family="system-ui" font-size="{font}" fill="#123c36" stroke="#f7faf6" stroke-width="{halo}" paint-order="stroke">{}</text>"##, super::esc(text)).unwrap();
     }
 
+    pub(super) fn builder_note(&mut self, id: &str, a: Point, text: &str) {
+        self.builder_group(id);
+        let end = add(a, [0., -55.]);
+        self.line(a, end);
+        self.label(add(end, [0., -10.]), text);
+        self.svg.push_str("</g>");
+    }
+
+    pub(super) fn builder_dimension(
+        &mut self,
+        id: &str,
+        a: Point,
+        b: Point,
+        offset: f64,
+        text: &str,
+    ) {
+        self.builder_group(id);
+        let [dx, dy] = unit(sub(b, a));
+        let shift = scale([dy, -dx], offset);
+        let (start, end) = (add(a, shift), add(b, shift));
+        self.linear(a, b, start, end);
+        self.label(add(scale(add(start, end), 0.5), [0., -12.]), text);
+        self.svg.push_str("</g>");
+    }
+
+    fn builder_group(&mut self, id: &str) {
+        write!(
+            self.svg,
+            r##"<g data-builder-reading="{}" fill="none" stroke="#24665f" stroke-width="2">"##,
+            super::esc(id)
+        )
+        .unwrap();
+    }
+
     fn linear(&mut self, a: Point, b: Point, start: Point, end: Point) {
         self.line(a, start);
         self.line(b, end);

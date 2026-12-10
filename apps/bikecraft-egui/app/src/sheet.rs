@@ -75,6 +75,8 @@ pub struct Options {
     pub language: String,
     #[serde(skip)]
     pub show_components: bool,
+    #[serde(skip)]
+    pub builder_readings: Vec<String>,
 }
 
 impl Default for Options {
@@ -90,6 +92,7 @@ impl Default for Options {
             font: "sans".into(),
             language: "it".into(),
             show_components: true,
+            builder_readings: Vec::new(),
         }
     }
 }
@@ -106,6 +109,7 @@ impl Options {
             ..Self::default()
         });
         options.show_components = settings.flags.get(COMPONENTS_FLAG) != Some(&false);
+        options.builder_readings = builder_readings(settings, doc.sheet.view).map(str::to_owned).collect();
         options
     }
 
@@ -237,6 +241,11 @@ impl State {
     }
 }
 
+pub fn builder_readings(settings: &crate::settings::Settings, view: View) -> impl Iterator<Item = &'static str> + '_ {
+    bikecraft_presentation::builder_readings::ids(view.id())
+        .filter(move |id| settings.readings && settings.flags.get(&format!("sheet.reading.{id}")) == Some(&true))
+}
+
 /// Same payload as studio.js's bindDrawingSheet render callback after
 /// core-worker.js has added the view. Components are optional.
 pub fn payload(document: &Value, options: &Options, view: View, lang: Lang, centerlines: bool) -> Value {
@@ -246,6 +255,9 @@ pub fn payload(document: &Value, options: &Options, view: View, lang: Lang, cent
     });
     if !options.show_components {
         payload["show_components"] = json!(false);
+    }
+    if !options.builder_readings.is_empty() {
+        payload["builder_readings"] = json!(options.builder_readings);
     }
     payload
 }
@@ -307,10 +319,12 @@ pub fn current_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
 /// them out (the visible parts still apply).
 pub fn plain_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
     let look = Look::for_doc(&app.settings, app.doc());
-    if !look.has_readings() {
+    let mut options = Options::for_app(app);
+    if !look.has_readings() && options.builder_readings.is_empty() {
         return current_page(app);
     }
-    let key = cache_key(app.doc(), Options::for_app(app), app.lang(), look.without_readings());
+    options.builder_readings.clear();
+    let key = cache_key(app.doc(), options, app.lang(), look.without_readings());
     render_with_look(&app.engine, app.doc(), &key, key.options.page_label(app.doc_name())).map(Arc::new)
 }
 
@@ -334,7 +348,9 @@ pub fn batch_pages(app: &BikeCraftApp) -> Result<Vec<Arc<Page>>, String> {
 /// Validate with Studio's renderer before publishing any change to the canvas.
 pub fn apply_options(app: &BikeCraftApp, mut options: Options) -> Result<(), String> {
     let doc = app.doc();
-    options.show_components = Options::for_app(app).show_components;
+    let current = Options::for_app(app);
+    options.show_components = current.show_components;
+    options.builder_readings = current.builder_readings;
     let key = cache_key(doc, options, app.lang(), Look::for_doc(&app.settings, doc));
     let label = key.options.page_label(app.doc_name());
     let page = render_with_look(&app.engine, doc, &key, label)?;
