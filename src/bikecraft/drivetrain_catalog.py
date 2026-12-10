@@ -139,8 +139,11 @@ def internal_drive(record, declaration, frame, chainrings, cassette, selected_co
     fit = specs.get('fit', {})
     checks = {}
     single = len(chainrings) == len(cassette) == 1
+    # A rear hub takes one sprocket; with a chain, the front may still carry
+    # two or three chainrings and a front derailleur.
+    one_sprocket = len(cassette) == 1 if specs.get('system_type') in ('hub', 'cvt_hub') else single
     if fit.get('single_sprocket_pair'):
-        checks['external_sprockets'] = check(single)
+        checks['external_sprockets'] = check(one_sprocket)
     if 'minimum_primary_ratio' in fit:
         ok = chainrings[0].teeth / cassette[0].teeth >= fit['minimum_primary_ratio'] - 1e-8 if single else None
         checks['primary_ratio'] = check(ok)
@@ -180,7 +183,7 @@ def internal_drive(record, declaration, frame, chainrings, cassette, selected_co
             getattr(declaration, 'gearbox_stock_sprocket', None) is True
         )
         checks['drive_line'] = check(abs(measured - expected) <= dims.get('line_tolerance', 0) + 1e-8
-                                     if expected is not None and single and applicable else None)
+                                     if expected is not None and one_sprocket and applicable else None)
     unofficial = record.get('unofficial_values', {}).get('drivetrain.ratios', {}).get('note_only') is False
     status = ('unofficial' if unofficial else 'published') if gearing_known else 'unknown'
     return {**report(record, checks), 'gearing_status': status}

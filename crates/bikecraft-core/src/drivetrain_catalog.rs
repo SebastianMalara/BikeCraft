@@ -605,8 +605,16 @@ pub(super) fn internal_drive(
         member(observed, list(&fit[field]).filter_map(Value::as_str))
     };
     let single = drive.ring_count == 1 && drive.cog_count == 1;
+    // A rear hub takes one sprocket; with a chain, the front may still carry
+    // two or three chainrings and a front derailleur.
+    let rear_hub = matches!(specs["system_type"].as_str(), Some("hub" | "cvt_hub"));
+    let one_sprocket = if rear_hub {
+        drive.cog_count == 1
+    } else {
+        single
+    };
     if fit["single_sprocket_pair"] == true {
-        checks.insert("external_sprockets".into(), check(Some(single)));
+        checks.insert("external_sprockets".into(), check(Some(one_sprocket)));
     }
     if let Some(minimum) = fit["minimum_primary_ratio"].as_f64() {
         checks.insert(
@@ -617,7 +625,6 @@ pub(super) fn internal_drive(
         );
     }
     let gearbox = specs["system_type"] == "gearbox";
-    let rear_hub = matches!(specs["system_type"].as_str(), Some("hub" | "cvt_hub"));
     if gearbox {
         checks.insert(
             "gearbox_mount".into(),
@@ -690,7 +697,7 @@ pub(super) fn internal_drive(
         let compatibility = dims[field]
             .as_f64()
             .filter(|_| {
-                single
+                one_sprocket
                     && (!gearbox
                         || record["interfaces"]["chainline_configuration"].is_null()
                         || declaration.gearbox_stock_sprocket == Some(true))
