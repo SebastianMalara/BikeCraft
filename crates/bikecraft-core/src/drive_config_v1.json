@@ -675,7 +675,9 @@
       "source_ids": [
         "enviolo-spec",
         "enviolo-tm-2022"
-      ]
+      ],
+      "stepless_underdrive": 0.541,
+      "stepless_note": "Published 'Maximum Underdrive' 0.541 (City, Trekking). Other variants are drawn from the same underdrive; the top end follows each hub's ratio range."
     },
     {
       "name": "Kindernay VII",

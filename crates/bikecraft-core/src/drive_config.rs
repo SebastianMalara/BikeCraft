@@ -150,9 +150,24 @@ pub fn internal_ratios(product: &Value) -> Vec<f64> {
         .map(|r| if invert { r.recip() } else { r })
         .collect();
     if out.is_empty() {
-        out.push(1.0);
+        out = stepless_ends(product).map_or_else(|| vec![1.0], |(lo, hi)| vec![lo, hi]);
     }
     out
+}
+
+/// The lowest and highest ratio of a stepless hub: the published underdrive
+/// and that times the catalogue's ratio range.
+pub fn stepless_ends(product: &Value) -> Option<(f64, f64)> {
+    if system_type(product) != "cvt_hub" {
+        return None;
+    }
+    let range = product["drivetrain"]["ratio_range_percent"]
+        .as_f64()
+        .filter(|r| *r > 100.0)?;
+    let low = limits(product)?["stepless_underdrive"]
+        .as_f64()
+        .filter(|u| *u > 0.0)?;
+    Some((low, low * range / 100.0))
 }
 
 /// The system type of a product record: "hub", "cvt_hub", "gearbox", "bottom_bracket".
@@ -402,12 +417,20 @@ pub fn product_rules(
     out
 }
 
+/// A product's display name: brand, family (when the model does not already
+/// say it, so "Alfine" or "Speedhub" can be searched), model and variant.
 pub fn product_name(r: &Value) -> String {
-    let mut parts: Vec<&str> = Vec::new();
+    let brand = r["brand"].as_str().unwrap_or("");
+    let model = r["model"].as_str().or(r["name"].as_str()).unwrap_or("");
+    let family = family_words(brand, r["drivetrain"]["family"].as_str().unwrap_or(""));
+    let lower = model.to_lowercase();
+    let family = (!family.is_empty() && !lower.contains(&family.to_lowercase())).then_some(family);
+    let mut parts: Vec<String> = Vec::new();
     for part in [
-        r["brand"].as_str(),
-        r["model"].as_str().or(r["name"].as_str()),
-        r["variant"].as_str(),
+        Some(brand.to_string()),
+        family,
+        Some(model.to_string()),
+        r["variant"].as_str().map(str::to_string),
     ]
     .into_iter()
     .flatten()
@@ -417,6 +440,32 @@ pub fn product_name(r: &Value) -> String {
         }
     }
     parts.join(" ")
+}
+
+/// A family name without the brand in front, and in title case when the
+/// catalogue writes it in capitals ("ALFINE INTER-11" → "Alfine Inter-11").
+fn family_words(brand: &str, family: &str) -> String {
+    let family = family.trim();
+    let family = match family.get(..brand.len()) {
+        Some(head) if !brand.is_empty() && head.eq_ignore_ascii_case(brand) => {
+            family[brand.len()..].trim_start()
+        }
+        _ => family,
+    };
+    if family.chars().any(char::is_lowercase) {
+        return family.to_string();
+    }
+    let mut out = String::with_capacity(family.len());
+    let mut prev_alpha = false;
+    for c in family.chars() {
+        out.extend(if prev_alpha {
+            c.to_lowercase().collect::<Vec<_>>()
+        } else {
+            vec![c]
+        });
+        prev_alpha = c.is_alphabetic();
+    }
+    out
 }
 
 // ----- gear table ---------------------------------------------------------------
@@ -1045,6 +1094,47 @@ mod tests {
 
     fn close(a: f64, b: f64, tol: f64) {
         assert!((a - b).abs() <= tol, "{a} vs {b}");
+    }
+
+    #[test]
+    fn product_names_carry_the_family_once() {
+        let name = |brand: &str, family: &str, model: &str| {
+            product_name(&json!({"brand": brand, "model": model, "drivetrain": {"family": family}}))
+        };
+        assert_eq!(
+            name("Shimano", "ALFINE INTER-11", "SG-S7001-11"),
+            "Shimano Alfine Inter-11 SG-S7001-11"
+        );
+        assert_eq!(
+            name("Shimano", "NEXUS INTER-5E", "SG-C7000-5C"),
+            "Shimano Nexus Inter-5E SG-C7000-5C"
+        );
+        assert_eq!(
+            name("Rohloff", "SPEEDHUB", "500/14"),
+            "Rohloff Speedhub 500/14"
+        );
+        assert_eq!(
+            name("Schlumpf", "Schlumpf Speed Drive", "Speed Drive"),
+            "Schlumpf Speed Drive"
+        );
+        assert_eq!(name("Kindernay", "VII", "VII"), "Kindernay VII");
+        assert!(text_matches(
+            &name("Shimano", "ALFINE INTER-11", "SG-S7001-11"),
+            "alfine 11"
+        ));
+    }
+
+    #[test]
+    fn stepless_hub_runs_from_the_published_underdrive_over_its_range() {
+        let city = json!({"id": "enviolo-city-135-2025", "kind": "internal_drive",
+            "drivetrain": {"system_type": "cvt_hub", "ratio_range_percent": 310}});
+        let r = internal_ratios(&city);
+        assert_eq!(r.len(), 2);
+        close(r[0], 0.541, 1e-12);
+        close(r[1], 0.541 * 3.1, 1e-12);
+        // Without a published underdrive it stays one ratio.
+        let other = json!({"id": "other-cvt", "drivetrain": {"system_type": "cvt_hub", "ratio_range_percent": 380}});
+        assert_eq!(internal_ratios(&other), vec![1.0]);
     }
 
     #[test]
