@@ -844,7 +844,9 @@ fn results_table(c: &Ctx, form: &mut Form, b: &BuiltView) {
                 let volume = body["reopened_volume_mm3"].as_f64().unwrap_or(f64::NAN);
                 let expected = body["expected_volume_mm3"].as_f64().unwrap_or(f64::NAN);
                 let difference = if expected.abs() > 0.0 { (volume - expected) / expected * 100.0 } else { f64::NAN };
-                vec![body["name"].as_str().unwrap_or_default().to_owned(), format!("{volume:.0}"), format!("{difference:+.3} %")]
+                // No "-0.000 %" for differences below the printed precision.
+                let difference = if difference.abs() < 0.0005 { 0.0 } else { difference };
+                vec![body["name"].as_str().unwrap_or_default().to_owned(), format!("{volume:.0}"), format!("{difference:.3} %")]
             })
             .collect(),
         None => b.output.bodies.iter().map(|name| vec![name.clone(), "—".into(), "—".into()]).collect(),
