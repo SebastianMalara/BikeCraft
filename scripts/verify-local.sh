@@ -63,6 +63,20 @@ echo "Verifying $revision. Logs at $logs"
   fi
 } 2>&1 | tee "$logs/rust.log"
 
+# The egui app (the Online edition) is its own workspace with a pinned toolchain:
+# format, clippy native and wasm, tests, the web build with wasm-opt, and the
+# startup module against its brotli budget.
+(
+  cd apps/bikecraft-egui
+  export CARGO_TARGET_DIR="$PWD/target"
+  cargo fmt --all -- --check
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+  cargo clippy --workspace --locked --target wasm32-unknown-unknown -- -D warnings
+  cargo test --workspace --locked
+  BIKECRAFT_REQUIRE_WASM_OPT=1 ./build-web.sh
+  tools/check-startup-size.sh "$CARGO_TARGET_DIR/web-dist"
+) 2>&1 | tee "$logs/egui.log"
+
 verify() {
   local name=$1
   shift

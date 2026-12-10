@@ -54,6 +54,13 @@ esac
     fake.chmod(0o755)
     for name in ('git', 'rustc', 'cargo', 'curl', 'py311', 'py312', 'node'):
         (commands / name).symlink_to(fake)
+    # The egui workspace's web build and startup budget (#253), recorded apart.
+    egui = repo / 'apps/bikecraft-egui'
+    (egui / 'tools').mkdir(parents=True)
+    for script in ('build-web.sh', 'tools/check-startup-size.sh'):
+        (egui / script).write_text(f'#!/usr/bin/env bash\necho {script} >> "$TRACE.egui"\n'
+                                   f'[[ "${{FAIL:-}}" != {script} ]]\n')
+        (egui / script).chmod(0o755)
     env = {**os.environ, 'PATH': f'{commands}:{os.environ["PATH"]}',
            'BIKECRAFT_PY311': str(commands/'py311'), 'BIKECRAFT_PY312': str(commands/'py312'),
            'BIKECRAFT_SOLIDCRAFT_CLI': str(fake),
@@ -118,6 +125,11 @@ esac
             'pilot/leptos/host-experiment/studio-fallback.cjs',
         ]
     assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)
+    assert (tmp_path/'trace.egui').read_text().splitlines() == ['build-web.sh', 'tools/check-startup-size.sh']
+    shutil.rmtree(repo/'build')
+    result = run({'FAIL': 'tools/check-startup-size.sh'})
+    assert result.returncode != 0
+    assert not list((repo/'build').rglob('PASSED'))
     shutil.rmtree(repo/'build')
     result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
     assert result.returncode != 0

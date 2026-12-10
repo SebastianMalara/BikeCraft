@@ -2,12 +2,18 @@
 # Builds the same shell for the browser into $CARGO_TARGET_DIR/web-dist.
 # Needs wasm-bindgen-cli at the version in Cargo.lock (0.2.130); runs wasm-opt
 # (binaryen) when it is installed and writes .gz/.br copies for a static host.
+# Without wasm-opt the module is much larger: it warns, and fails when
+# BIKECRAFT_REQUIRE_WASM_OPT=1 (the release gate, scripts/verify-local.sh).
 # BIKECRAFT_NO_WASM_OPT=1 skips wasm-opt (to compare sizes).
 # U5: the file encoders build as a second module (export-wasm) that
 # export-worker.js loads on the first export, into export/; the DejaVu faces
 # they and the Disegno sheet display share go to fonts/.
 set -e
 cd "$(dirname "$0")"
+if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && ! command -v wasm-opt >/dev/null; then
+  echo "build-web.sh: WARNING: wasm-opt (binaryen) is not installed; the modules are NOT optimised and much larger. Do not publish this build." >&2
+  [ -z "$BIKECRAFT_REQUIRE_WASM_OPT" ] || { echo "build-web.sh: BIKECRAFT_REQUIRE_WASM_OPT is set; stopping." >&2; exit 1; }
+fi
 : "${CARGO_TARGET_DIR:=target}"
 out="$CARGO_TARGET_DIR/web-dist"
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
