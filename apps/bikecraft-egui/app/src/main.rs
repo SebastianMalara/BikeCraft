@@ -25,6 +25,10 @@ fn main() -> eframe::Result {
 #[cfg(target_family = "wasm")]
 fn main() {
     use eframe::wasm_bindgen::JsCast as _;
+    // A panic aborts the module and freezes the canvas: say so on the page
+    // (`bikecraftFailed` in index.html). eframe's own hook, installed by
+    // `WebRunner::new`, logs it and then calls this one.
+    std::panic::set_hook(Box::new(|info| fail(&format!("BikeCraft stopped on an error ({info}). Reload the page to continue."))));
     wasm_bindgen_futures::spawn_local(async {
         let canvas = web_sys::window()
             .and_then(|w| w.document())
@@ -36,6 +40,20 @@ fn main() {
             .await;
         if let Err(e) = result {
             web_sys::console::error_1(&e);
+            fail(&format!(
+                "BikeCraft could not start: {}. Reload the page to try again.",
+                e.as_string().unwrap_or_else(|| format!("{e:?}"))
+            ));
         }
     });
+}
+
+/// Show `message` in place of the app (index.html's `bikecraftFailed`).
+#[cfg(target_family = "wasm")]
+fn fail(message: &str) {
+    use eframe::wasm_bindgen::JsCast as _;
+    let Some(window) = web_sys::window() else { return };
+    if let Some(show) = js_sys::Reflect::get(&window, &"bikecraftFailed".into()).ok().and_then(|f| f.dyn_into::<js_sys::Function>().ok()) {
+        let _ = show.call1(&window, &message.into());
+    }
 }
