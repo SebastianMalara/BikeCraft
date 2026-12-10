@@ -7,8 +7,19 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Portable CAD body plans for BikeCraft"
 
+[features]
+step = ["dep:cadrum"]
+step-source = ["step", "cadrum/source"]
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 bytemuck = "1"
 earcutr = "0.5"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+cadrum = { version = "=0.9.3", default-features = false, optional = true }
+
+[[example]]
+name = "step_export"
+required-features = ["step"]

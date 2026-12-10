@@ -28,6 +28,17 @@ pub mod project;
 use bikecraft_core::{CoreError, Resources};
 use serde_json::{json, Value};
 
+/// Generate native STEP with the resolved plan's nominal bodies and validation report.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub fn export_step(
+    document: &Value,
+    space: bikecraft_core::cad::Space,
+    body_name: Option<&str>,
+    resources: &Resources,
+) -> Result<bikecraft_core::cad::StepExport, HostError> {
+    bikecraft_core::cad::export_step(document, space, body_name, resources).map_err(Into::into)
+}
+
 /// A failure the user can act on. `key` names the message in Studio's tables
 /// (`project.badJson`, `import.error.xml`, …) when there is one, else the core's
 /// error code; `message` is the text Studio's host gives (Italian for the import

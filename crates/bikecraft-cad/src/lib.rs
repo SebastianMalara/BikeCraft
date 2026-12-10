@@ -7,6 +7,8 @@
 
 mod loft;
 pub mod mesh;
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub mod step;
 pub use loft::{section_envelope, section_loft};
 
 use serde::{Deserialize, Serialize};

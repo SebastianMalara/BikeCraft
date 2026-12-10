@@ -22,6 +22,8 @@ use bikecraft_cad::{
     SweepSegment, Vector,
 };
 pub use bikecraft_cad::{Body, Plan, Shape};
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub use bikecraft_cad::step::{BodyValidation, Measurement, StepExport, ValidationReport};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
@@ -147,6 +149,28 @@ pub fn preview_mesh(
 ) -> CoreResult<PreviewMesh> {
     let plan = plan(document, space, resources)?;
     bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)
+}
+
+/// Resolve the nominal CAD plan and export all its bodies or one named solid.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub fn export_step(
+    document: &Value,
+    space: Space,
+    body_name: Option<&str>,
+    resources: &Resources,
+) -> CoreResult<StepExport> {
+    let plan = plan(document, space, resources)?;
+    if let Some(name) = body_name {
+        if !plan.bodies.iter().any(|body| body.name == name) {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/body_name",
+                format!("Unknown STEP body {name:?}"),
+            ));
+        }
+    }
+    bikecraft_cad::step::export(&plan, body_name)
+        .map_err(|error| CoreError::new("step_export_error", "/payload/document", error))
 }
 
 fn apply_paint(bodies: &mut [Body], look: &appearance::Appearance) {
