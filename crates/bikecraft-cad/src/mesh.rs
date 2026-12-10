@@ -24,6 +24,10 @@ pub struct PreviewMesh {
     pub bodies: Vec<BodyMesh>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub limitations: Vec<String>,
+    /// Attached geometry the preview leaves out (assembly section names such as
+    /// `cargo`), so viewers and OBJ files can say what is missing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<String>,
 }
 
 /// Counterclockwise triangles viewed from outside. Sharp edges can have multiple
@@ -72,6 +76,7 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
             .map(tessellate_body)
             .collect::<Result<_, _>>()?,
         limitations,
+        omitted: Vec::new(),
     })
 }
 
@@ -94,6 +99,10 @@ pub fn write_obj(mesh: &PreviewMesh, mut out: impl Write) -> io::Result<()> {
         ));
     }
     writeln!(out, "# BikeCraft preview (mm)")?;
+    if !mesh.omitted.is_empty() {
+        let names = mesh.omitted.join(", ").replace(char::is_control, " ");
+        writeln!(out, "# Not included: {names}")?;
+    }
     let (mut vertex_offset, mut normal_offset) = (1, 1);
     for body in &mesh.bodies {
         if !body.indices.len().is_multiple_of(3)

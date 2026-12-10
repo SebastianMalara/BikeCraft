@@ -73,6 +73,8 @@ pub struct Model {
     /// Studio's whole-mesh `extrema`.
     pub extrema: [[f32; 3]; 6],
     pub limitations: Vec<String>,
+    /// Attached assembly sections the preview leaves out (`cargo`, `rack`, …).
+    pub omitted: Vec<String>,
 }
 
 impl std::fmt::Debug for Model {
@@ -118,6 +120,8 @@ struct PreviewMesh {
     bodies: Vec<PreviewBody>,
     #[serde(default)]
     limitations: Vec<String>,
+    #[serde(default)]
+    omitted: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -158,7 +162,7 @@ impl Model {
     /// The result of `project.cad_mesh` (C2's `PreviewMesh` v1).
     pub fn from_preview(value: Value) -> Result<Self, String> {
         let mesh: PreviewMesh = serde_json::from_value(value).map_err(|e| e.to_string())?;
-        let mut model = Model { limitations: mesh.limitations, ..Model::default() };
+        let mut model = Model { limitations: mesh.limitations, omitted: mesh.omitted, ..Model::default() };
         let mut all = [None; 6];
         let (mut first, mut last) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for b in mesh.bodies {

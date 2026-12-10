@@ -55,6 +55,23 @@ fn body_options(lang: Lang, m: &Model) -> Vec<(String, String)> {
         .collect()
 }
 
+/// An assembly section's name (`cargo`, `rack`, …) as the component library names it.
+pub(crate) fn section_label(lang: Lang, section: &str) -> String {
+    match section {
+        "cables" => lang.t("m3d_cables").to_string(),
+        _ => lang.t(&format!("library.field.{section}")).to_string(),
+    }
+}
+
+/// What the preview and its OBJ leave out, when anything: the attached geometry
+/// the CAD plan does not model yet.
+pub(crate) fn omitted_note(lang: Lang, omitted: &[String]) -> Option<String> {
+    (!omitted.is_empty()).then(|| {
+        let names: Vec<String> = omitted.iter().map(|s| section_label(lang, s)).collect();
+        lang.f("m3d_omitted", &[("sections", &names.join(", "))])
+    })
+}
+
 fn state<'a>(c: &'a Ctx) -> &'a State {
     &c.app.doc().model
 }
@@ -102,6 +119,8 @@ fn build_view(c: &Ctx) -> Form {
     }
     form.info("bodies", &c.t("bodies"), m.bodies.len().to_string());
     form.info("triangles", &c.t("m3d_triangles"), m.triangles().to_string());
+    // What the preview leaves out comes first, where a short panel still shows it.
+    form.notes.extend(omitted_note(c.lang, &m.omitted));
     form.notes.push(c.t("m3d_orbit_help"));
     form.notes.extend(m.limitations.iter().cloned());
     form
@@ -293,13 +312,28 @@ fn show_body(app: &mut BikeCraftApp, sel: &[(String, String)], on: bool) {
 
 /// The Bodies group: one row per body of the preview mesh; a row opens the View
 /// panel on that body, which selects and frames it. Hidden bodies say so.
+/// Without a mesh, one row says the preview is unavailable (its View panel
+/// shows why); attached geometry the preview leaves out follows the bodies.
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     if !app.has_doc() {
         return Vec::new();
     }
     let st = &app.doc().model;
-    let Some(m) = &st.model else { return Vec::new() };
     let lang = app.lang();
+    let Some(m) = &st.model else {
+        if st.error.is_none() {
+            return Vec::new();
+        }
+        let row = TreeRow { label: lang.t("m3d_unavailable").to_string(), value: String::new(), cmd: "orbit", sel: Vec::new(), eye: None };
+        return vec![TreeGroup { icon: "box", label: lang.t("bodies").to_string(), rows: vec![row] }];
+    };
+    let omitted = m.omitted.iter().map(|section| TreeRow {
+        label: section_label(lang, section),
+        value: lang.t("m3d_not_shown").to_string(),
+        cmd: "orbit",
+        sel: Vec::new(),
+        eye: None,
+    });
     let rows = m
         .bodies
         .iter()
@@ -311,6 +345,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             sel: vec![("body".to_string(), b.id.clone())],
             eye: Some(Eye { shown: !st.hidden.contains(&b.id), set: show_body }),
         })
+        .chain(omitted)
         .collect();
     vec![TreeGroup { icon: "box", label: lang.t("bodies").to_string(), rows }]
 }

@@ -975,6 +975,7 @@ fn mesh_form(c: &Ctx) -> Form {
             form.info("genera.bodiesRow", &c.t("genera.bodies"), mesh.bodies.len().to_string());
             form.info("genera.trianglesRow", &c.t("genera.triangles"), triangles.to_string());
             form.push(button(c, DOWNLOAD_OBJ, "componentExport.obj", true));
+            form.notes.extend(super::modello::omitted_note(c.lang, &mesh.omitted));
         }
         Err(error) => form.notes.push(error),
     }

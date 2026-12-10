@@ -224,6 +224,51 @@ fn preview_operation_matches_typed_buffers_and_preserves_paint() {
 }
 
 #[test]
+fn preview_leaves_out_attached_geometry_while_the_plan_stays_strict() {
+    let resources = resources();
+    let mut document: Value =
+        serde_json::from_str(include_str!("../../../examples/gravel-mass.json")).unwrap();
+    document["cargo"] = json!({"frame_bag": {"width_mm": 64, "gap_mm": 12}});
+    let refused = cad::plan(&document, cad::Space::Ground, &resources).unwrap_err();
+    assert!(
+        refused.message.contains("Remove other attached geometry"),
+        "{}",
+        refused.message
+    );
+
+    let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+    assert_eq!(mesh.omitted, ["seating", "drivetrain", "cargo"]);
+    for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
+        assert!(
+            mesh.bodies.iter().any(|b| b.id.starts_with(prefix)),
+            "{prefix}"
+        );
+    }
+    let mut bare = document.clone();
+    for key in &mesh.omitted {
+        bare.as_object_mut().unwrap().remove(key);
+    }
+    let reference = cad::preview_mesh(&bare, cad::Space::Ground, &resources).unwrap();
+    assert!(reference.omitted.is_empty());
+    assert_eq!(mesh.bodies, reference.bodies);
+    let wire = bikecraft_host::run(
+        "project.cad_mesh",
+        json!({"document": document}),
+        &resources,
+    )
+    .unwrap();
+    assert_eq!(wire["omitted"], json!(["seating", "drivetrain", "cargo"]));
+
+    let mut obj = Vec::new();
+    cad::write_obj(&mesh, &mut obj).unwrap();
+    let obj = String::from_utf8(obj).unwrap();
+    assert!(
+        obj.lines().nth(1) == Some("# Not included: seating, drivetrain, cargo"),
+        "{obj:.200}"
+    );
+}
+
+#[test]
 fn complete_bike_is_below_default_triangle_budget() {
     let resources = resources();
     let document: Value =

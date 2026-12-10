@@ -295,6 +295,49 @@ fn a_measurement_between_two_picked_vertices_equals_their_distance() {
     assert!(a.panel().is_none());
 }
 
+fn body_rows(a: &BikeCraftApp) -> Vec<(String, String)> {
+    let groups = bikecraft_egui::forms::output_tree_groups(a, bikecraft_egui::commands::Env::Model);
+    groups[0].rows.iter().map(|r| (r.label.clone(), r.value.clone())).collect()
+}
+
+/// #205: attached geometry (seating, drivetrain and a frame bag) keeps the
+/// frame, wheels and front end in the 3D preview; the Bodies group and the
+/// View panel name what the preview leaves out. Without a mesh, Bodies says so.
+#[test]
+fn attached_geometry_keeps_the_preview_and_names_what_it_leaves_out() {
+    let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+    h.step();
+    let mut document = example("gravel-mass");
+    document["cargo"] = serde_json::json!({"frame_bag": {"width_mm": 64, "gap_mm": 12}});
+    let a = app(&mut h);
+    assert!(a.load(document, None, "example", true));
+    a.screen = Screen::Work;
+    a.workspace = 2;
+    a.close_panel();
+    settle(&mut h);
+    let a = app(&mut h);
+    let m = model(a);
+    assert_eq!(m.omitted, ["seating", "drivetrain", "cargo"]);
+    for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
+        assert!(m.bodies.iter().any(|b| b.id.starts_with(prefix)), "{prefix}");
+    }
+    let rows = body_rows(a);
+    assert_eq!(rows.len(), m.bodies.len() + 3);
+    assert_eq!(
+        rows[m.bodies.len()..],
+        [("Seating", "not shown"), ("Drivetrain", "not shown"), ("Cargo", "not shown")].map(|(l, v)| (l.to_string(), v.to_string()))
+    );
+    a.open_command("orbit");
+    settle(&mut h);
+    let text = form_text(app(&mut h));
+    assert!(text.contains("Not shown in the 3D preview or the OBJ file: Seating, Drivetrain, Cargo."), "{text}");
+
+    let st = &mut app(&mut h).doc_mut().model;
+    st.model = None;
+    st.error = Some("CAD planning requires tubular chainstays".into());
+    assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())]);
+}
+
 // ----- navigation --------------------------------------------------------------------------------
 
 /// Acceptance: orbit, pan and zoom never move the 2D views; switching 2D/3D keeps
@@ -482,11 +525,11 @@ fn the_section_panel_and_slider() {
 #[test]
 fn core_errors_show_and_change_nothing() {
     let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
-    // Albarda 3 M opens since the sleeved-chainstay envelope; a project with
-    // attached drivetrain geometry is still refused.
-    open_3d(&mut h, "gravel-drivetrain");
+    // Albarda 3 M opens since the sleeved-chainstay envelope, attached geometry
+    // since #205; an assembly with a modelled rear triangle is still refused.
+    open_3d(&mut h, "mixte-mounted-assembly-study");
     let a = app(&mut h);
-    let err = a.doc().model.error.clone().expect("the planner refuses attached drivetrain geometry");
+    let err = a.doc().model.error.clone().expect("the planner refuses an assembly rear triangle");
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
     for cmd in ["orbit", "section", "measure3d"] {
@@ -498,8 +541,7 @@ fn core_errors_show_and_change_nothing() {
         assert_eq!(a.doc().document, doc);
         assert_eq!(a.doc().history.steps().len(), 1);
     }
-    let tree = bikecraft_egui::forms::output_tree_groups(app(&mut h), bikecraft_egui::commands::Env::Model);
-    assert!(tree.is_empty(), "the placeholder rows stay");
+    assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())], "Bodies says so");
 }
 
 // ----- §3.7 and screenshots ----------------------------------------------------------------------

@@ -30,6 +30,20 @@ use serde_json::{json, Value};
 const FRAME_SCOPE: &str =
     "CAD planning requires tubular chainstays without sleeves. Custom profiles require distinct stations and a separated planar sweep; sections the exact sweeps cannot describe are lofted through their resolved planes.";
 
+/// Assembly sections CAD planning does not model. [plan] refuses a document
+/// that populates one; [preview_mesh] leaves them out and names them.
+pub const ATTACHED_SECTIONS: [&str; 9] = [
+    "seating",
+    "drivetrain",
+    "brakes",
+    "accessories",
+    "fenders",
+    "pump",
+    "rack",
+    "cables",
+    "cargo",
+];
+
 /// Placement of a regular frame or assembly. Saved study profiles use their
 /// solver's nominal frame coordinates.
 #[derive(Clone, Copy, Debug, Default)]
@@ -142,13 +156,46 @@ pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult
 }
 
 /// Resolve a saved project directly to the typed, upload-ready preview mesh.
+///
+/// An assembly's attached geometry the plan does not model ([ATTACHED_SECTIONS],
+/// such as a frame bag or a rack) is left out of the preview and named in
+/// [PreviewMesh::omitted], so the frame, wheels and front end stay visible.
+/// [plan] and the native exports keep refusing such a document.
 pub fn preview_mesh(
     document: &Value,
     space: Space,
     resources: &Resources,
 ) -> CoreResult<PreviewMesh> {
-    let plan = plan(document, space, resources)?;
-    bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)
+    let (scoped, omitted) = preview_scope(document)?;
+    let plan = plan(scoped.as_ref().unwrap_or(document), space, resources)?;
+    let mut mesh = bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)?;
+    mesh.omitted = omitted;
+    Ok(mesh)
+}
+
+/// The preview's copy of an assembly without its populated [ATTACHED_SECTIONS]
+/// (`None` when nothing is left out) and the names of the sections it dropped.
+/// Their geometry does not move the frame, wheels or front end.
+fn preview_scope(document: &Value) -> CoreResult<(Option<Value>, Vec<String>)> {
+    if document.get("assembly_version").is_none() || present(&document["special_frame"]) {
+        return Ok((None, Vec::new()));
+    }
+    let normalized = crate::assembly::normalize(document)?;
+    let omitted: Vec<String> = ATTACHED_SECTIONS
+        .iter()
+        .filter(|key| present(&normalized[**key]))
+        .map(|key| key.to_string())
+        .collect();
+    if omitted.is_empty() {
+        return Ok((None, omitted));
+    }
+    let mut scoped = document.clone();
+    if let Some(sections) = scoped.as_object_mut() {
+        for key in &omitted {
+            sections.remove(key);
+        }
+    }
+    Ok((Some(scoped), omitted))
 }
 
 /// Resolve the nominal CAD plan and export all its bodies or one named solid.
@@ -513,19 +560,9 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         ));
     }
     if assembly
-        && [
-            "seating",
-            "drivetrain",
-            "brakes",
-            "accessories",
-            "fenders",
-            "pump",
-            "rack",
-            "cables",
-            "cargo",
-        ]
-        .iter()
-        .any(|key| present(&normalized[key]))
+        && ATTACHED_SECTIONS
+            .iter()
+            .any(|key| present(&normalized[key]))
     {
         return Err(rejected("CAD planning supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy."));
     }

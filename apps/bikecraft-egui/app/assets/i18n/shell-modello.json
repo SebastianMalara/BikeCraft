@@ -190,5 +190,37 @@
   "es": "Mirar desde {axis}",
   "fr": "Regarder depuis {axis}",
   "pt": "Olhar de {axis}"
+ },
+ "m3d_omitted": {
+  "it": "Non mostrati nell'anteprima 3D né nel file OBJ: {sections}. La costruzione CAD nativa richiede una copia di studio senza di essi.",
+  "en": "Not shown in the 3D preview or the OBJ file: {sections}. The native CAD build needs a study copy without them.",
+  "de": "Nicht in der 3D-Vorschau und in der OBJ-Datei enthalten: {sections}. Der native CAD-Aufbau braucht eine Studienkopie ohne sie.",
+  "es": "No se muestran en la vista previa 3D ni en el archivo OBJ: {sections}. La generación CAD nativa necesita una copia de estudio sin ellos.",
+  "fr": "Non affichés dans l'aperçu 3D ni dans le fichier OBJ : {sections}. La génération CAO native demande une copie d'étude sans eux.",
+  "pt": "Não mostrados na pré-visualização 3D nem no ficheiro OBJ: {sections}. A geração CAD nativa precisa de uma cópia de estudo sem eles."
+ },
+ "m3d_cables": {
+  "it": "Cavi",
+  "en": "Cables",
+  "de": "Züge",
+  "es": "Cables",
+  "fr": "Câbles",
+  "pt": "Cabos"
+ },
+ "m3d_unavailable": {
+  "it": "Anteprima 3D non disponibile",
+  "en": "3D preview unavailable",
+  "de": "3D-Vorschau nicht verfügbar",
+  "es": "Vista previa 3D no disponible",
+  "fr": "Aperçu 3D indisponible",
+  "pt": "Pré-visualização 3D indisponível"
+ },
+ "m3d_not_shown": {
+  "it": "non mostrato",
+  "en": "not shown",
+  "de": "nicht gezeigt",
+  "es": "no se muestra",
+  "fr": "non affiché",
+  "pt": "não mostrado"
  }
 }
