@@ -216,9 +216,9 @@ pub fn number(value: f64, digits: usize, language: &str) -> String {
     }
 }
 
-/// The label drawn on a reading: its code and value ("Stack 604.2", "HA 68.9°").
+/// The label drawn on a reading: its code and value ("Stack 604.2", "HA 68.87°").
 pub fn label(id: &str, value: f64, language: &str) -> String {
-    let value = number(value, 1, language);
+    let value = number(value, if id == "head_angle" { 2 } else { 1 }, language);
     format!(
         "{} {value}{}",
         code(id),
@@ -228,7 +228,7 @@ pub fn label(id: &str, value: f64, language: &str) -> String {
 
 /// The accessible description: the full name and value with its unit.
 pub fn description(id: &str, value: f64, language: &str) -> String {
-    let value = number(value, 1, language);
+    let value = number(value, if id == "head_angle" { 2 } else { 1 }, language);
     format!(
         "{} {value}{}",
         text(message(id), language),
@@ -1397,7 +1397,8 @@ mod tests {
         assert_eq!(number(0.25, 1, "en"), "0.3");
         // Intl keeps the sign of a negative value that rounds to zero.
         assert_eq!(number(-0.04, 1, "en"), "-0");
-        assert_eq!(label("head_angle", 68.8656, "en"), "HA 68.9°");
+        assert_eq!(label("head_angle", 71.25, "en"), "HA 71.25°");
+        assert_eq!(description("head_angle", 71.25, "it"), "Angolo sterzo 71,25°");
         assert_eq!(description("stack", 604.19, "it"), "Stack 604,2 mm");
         assert_eq!(js_round(-2.5), -2.);
         assert_eq!(js_round(2.5), 3.);

@@ -207,15 +207,8 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
         if units == "mm" {
             layer.style.length(n, 2)
         } else {
-            let value = format!("{n:.2} {units}");
-            if matches!(
-                layer.style.language,
-                super::Language::De | super::Language::Es
-            ) {
-                value.replace('.', ",")
-            } else {
-                value
-            }
+            let value = super::standard_dimensions::number(n, 2, layer.style.language.code());
+            format!("{value}{units}")
         }
     });
     let text = match (row.label.trim(), value_label) {

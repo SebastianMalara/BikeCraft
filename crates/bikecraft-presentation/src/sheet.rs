@@ -83,6 +83,10 @@ pub(crate) enum Language {
 }
 
 impl Language {
+    pub(crate) fn code(self) -> &'static str {
+        self.choose("it", "en", "de", "es", "fr", "pt")
+    }
+
     pub(crate) fn choose<'a>(
         self,
         italian: &'a str,
