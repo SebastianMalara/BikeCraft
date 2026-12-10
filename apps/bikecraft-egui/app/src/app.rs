@@ -875,9 +875,9 @@ impl BikeCraftApp {
             sheet: Default::default(),
             model: Default::default(),
         };
+        self.cancel_drag();
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
-        self.drag = None;
         self.reference_frame = false;
         self.generation += 1;
         self.screen = Screen::Work;
@@ -905,10 +905,19 @@ impl BikeCraftApp {
         self.load(Engine::sample_document(), None, "example", true);
     }
 
+    /// Drop a drag in progress and put back the committed document it was changing,
+    /// so the drawing never shows geometry that the history (and Save) lacks.
+    fn cancel_drag(&mut self) {
+        if self.drag.take().is_some() && self.has_doc() && self.doc().document != *self.doc().history.document() {
+            self.doc_mut().document = self.doc().history.document().clone();
+            self.redraw();
+        }
+    }
+
     pub fn switch_to(&mut self, i: usize) {
         if i < self.docs.len() && i != self.active {
+            self.cancel_drag();
             self.active = i;
-            self.drag = None;
             self.pending_cmd = None;
             self.generation += 1;
         }
@@ -933,11 +942,11 @@ impl BikeCraftApp {
         if i >= self.docs.len() {
             return;
         }
+        self.cancel_drag();
         self.docs.remove(i);
         if self.active > i || self.active >= self.docs.len() {
             self.active = self.active.saturating_sub(1);
         }
-        self.drag = None;
         self.pending_cmd = None;
         self.generation += 1;
         if self.docs.is_empty() {
