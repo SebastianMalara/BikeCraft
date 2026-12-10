@@ -211,7 +211,7 @@ fn lock(c: &Ctx) -> Form {
                 .enabled(!c.locked()),
         );
     }
-    f.notes.push(c.t("geometry.lock"));
+    f.notes.push(c.t("geometry.lockFormHelp"));
     f
 }
 

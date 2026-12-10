@@ -30,5 +30,21 @@
   "es": "Holgura",
   "fr": "Jeu",
   "pt": "Folga"
- }
+ },
+  "tube.generatedSource": {
+    "en": "Initial study dimensions",
+    "it": "Quote iniziali di studio",
+    "de": "Ausgangsmaße der Studie",
+    "es": "Cotas iniciales del estudio",
+    "fr": "Cotes initiales de l’étude",
+    "pt": "Cotas iniciais do estudo"
+  },
+  "geometry.lockFormHelp": {
+    "en": "Lock the frame to prevent geometry edits. Select individual dimensions to hold them fixed while solving the others.",
+    "it": "Blocca il telaio per impedire modifiche alla geometria. Seleziona le singole quote da mantenere fisse mentre vengono ricalcolate le altre.",
+    "de": "Sperre den Rahmen, um Geometrieänderungen zu verhindern. Wähle einzelne Maße aus, die bei der Berechnung der übrigen Maße fest bleiben sollen.",
+    "es": "Bloquea el cuadro para impedir cambios en la geometría. Selecciona las cotas que deben permanecer fijas mientras se calculan las demás.",
+    "fr": "Verrouille le cadre pour empêcher les modifications de géométrie. Sélectionne les cotes à maintenir fixes pendant le calcul des autres.",
+    "pt": "Bloqueia o quadro para impedir alterações à geometria. Seleciona as cotas que devem permanecer fixas durante o cálculo das restantes."
+  }
 }

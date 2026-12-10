@@ -112,17 +112,21 @@ fn override_of(a: &BikeCraftApp, member: &str) -> Value {
 #[test]
 fn station_editor_round_trips_studio_tube_draft() {
     let mut h = with_sample();
+    app(&mut h).settings.lang = bikecraft_egui::i18n::Lang::En;
+    settle(&mut h);
     let a = app(&mut h);
     a.open_command("profile");
     a.form_select("member", "down_tube".into());
     assert!(override_of(a, "down_tube").is_null(), "the sample's down tube follows the catalogue");
     // Studio's default draft: three node stations (start, middle, end), one section.
     assert!(a.form().unwrap().field("s2.width_mm").is_some());
+    assert_eq!(shown(a, "source"), "Initial study dimensions");
     assert!(!a.panel_pending());
 
     // Edit the middle node only: the start and end keep Studio's default section.
     let before = doc(a);
     let start = shown(a, "s0.width_mm");
+    set(a, "source", "Measured from shop drawing 27");
     set(a, "uniform", "false");
     set(a, "s1.width_mm", "44");
     set(a, "s1.wall_mm", "1.2");
@@ -155,7 +159,7 @@ fn station_editor_round_trips_studio_tube_draft() {
     mid["wall_mm"] = json!(1.2);
     let mut end = s0.clone();
     end["at"] = json!(1.0);
-    let draft = json!({"roll_deg": 0.0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [s0, mid, end]});
+    let draft = json!({"roll_deg": 0.0, "source": "Measured from shop drawing 27", "bends": [], "centreline_stations": [s0, mid, end]});
     let expected = studio_overrides(a, &before, json!({"down_tube": draft}));
     assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as Studio's payload");
 
