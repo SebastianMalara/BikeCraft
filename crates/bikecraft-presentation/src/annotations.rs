@@ -211,7 +211,12 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
             format!("{value}{units}")
         }
     });
-    let text = match (row.label.trim(), value_label) {
+    let label = if layer.style.technical && row.id == "standard-front-center" {
+        super::standard_dimensions::text("geometry.field.front_center", layer.style.language.code())
+    } else {
+        row.label.trim()
+    };
+    let text = match (label, value_label) {
         ("", Some(v)) => v,
         (label, Some(v)) => format!("{label} · {v}"),
         (label, None) => label.to_owned(),

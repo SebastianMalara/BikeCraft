@@ -210,6 +210,7 @@ fn standard_readings_on_the_sheet_follow_the_choice() {
         }
     }
     assert_eq!(sheet::current_page(a).unwrap().svg, expected);
+    assert!(expected.contains("Horizontal front-centre ·"));
 
     // One reading off, then all off: no document change, no step.
     let count = steps(a);
