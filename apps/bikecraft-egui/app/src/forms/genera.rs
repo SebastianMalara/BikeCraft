@@ -67,14 +67,33 @@ fn appearance_preview(c: &Ctx, form: &mut Form, look: &Appearance) {
     }
 }
 
+/// The colour an unpainted frame shows in the 3D view: the theme's frame material.
+fn theme_colour(c: &Ctx) -> String {
+    let [r, g, b, _] = c.app.tokens.model_materials()[0].to_array();
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// Colour fields show the accepted format and, when blank, the colour they
+/// inherit (the frame colour, else the theme's); the form draws its swatch.
 fn colours(c: &Ctx) -> Form {
     let mut form = Form::default();
     let look = read(c.app).unwrap_or_default();
     appearance_preview(c, &mut form, &look);
-    form.push(Field::new("base", c.t("appearance.frameColour"), Kind::Text, look.base.unwrap_or_default()));
+    let theme = theme_colour(c);
+    let base_hint = match &look.base {
+        Some(_) => c.t("appearance_hex_format"),
+        None => c.lang.f("appearance_inherits_theme", &[("colour", &theme)]),
+    };
+    form.push(Field::new("base", c.t("appearance.frameColour"), Kind::Text, look.base.clone().unwrap_or_default()).hint(base_hint));
     form.heading(&c.t("appearance.partColours"));
     for &part in PARTS {
-        form.push(Field::new(part, part_label(c, part), Kind::Text, look.colors.get(part).cloned().unwrap_or_default()));
+        let own = look.colors.get(part).cloned();
+        let field = Field::new(part, part_label(c, part), Kind::Text, own.clone().unwrap_or_default());
+        form.push(match (&own, &look.base) {
+            (Some(_), _) => field,
+            (None, Some(base)) => field.hint(c.lang.f("appearance_inherits_base", &[("colour", base)])),
+            (None, None) => field.hint(c.lang.f("appearance_inherits_default", &[("colour", &theme)])),
+        });
     }
     form.notes.push(c.t("appearance_hex_help"));
     form

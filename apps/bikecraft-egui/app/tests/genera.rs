@@ -111,6 +111,27 @@ fn part_colours_use_studio_payload_and_reach_cad_plan_and_mesh() {
     assert!(engine::frame(&app.doc().document).get("appearance").is_none());
 }
 
+/// #211: blank colour fields say what they inherit (the theme's frame colour,
+/// then the frame colour) and the base field shows the accepted format.
+#[test]
+fn colour_fields_show_the_format_and_the_inherited_colour() {
+    let mut app = app();
+    app.settings.lang = Lang::En;
+    app.open_command("colours");
+    let hint = |app: &BikeCraftApp, key: &str| app.form().unwrap().fields.iter().find(|f| f.key == key).unwrap().hint.clone();
+    let [r, g, b, _] = app.tokens.model_materials()[0].to_array();
+    let theme = format!("#{r:02x}{g:02x}{b:02x}");
+    assert_eq!(hint(&app, "base").unwrap(), format!("Format: #RRGGBB. Blank: theme colour {theme}."));
+    assert_eq!(hint(&app, "top_tube").unwrap(), format!("Blank: theme colour {theme}."));
+    set(&mut app, "base", "#c0392b");
+    assert!(app.apply_panel());
+    assert_eq!(hint(&app, "base").unwrap(), "Format: #RRGGBB");
+    assert_eq!(hint(&app, "top_tube").unwrap(), "Blank: frame colour #c0392b.");
+    set(&mut app, "top_tube", "#112233");
+    assert!(app.apply_panel());
+    assert_eq!(hint(&app, "top_tube"), None);
+}
+
 #[test]
 fn assembly_paint_edits_preserve_existing_artwork() {
     let mut app = app();

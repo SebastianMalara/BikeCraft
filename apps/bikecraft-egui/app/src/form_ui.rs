@@ -5,7 +5,7 @@
 use bikecraft_ui_kit::panels::{self, ParamsMode};
 use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::widgets;
-use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
@@ -572,8 +572,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
             Kind::Text => {
+                // A colour field (#RRGGBB) shows its colour, or the one its hint says it inherits.
+                let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
                 form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
-                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width()));
+                    let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
+                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width));
+                    if let Some(colour) = swatch {
+                        let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                        ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
+                    }
                 });
             }
             Kind::Table { columns, rows } => form_table(ui, columns, rows),
@@ -847,6 +854,12 @@ fn form_height(form: &crate::forms::Form) -> f32 {
         }
     }
     h + form.notes.len() as f32 * 44.0
+}
+
+/// `#RRGGBB` (trailing punctuation ignored) as a colour.
+fn hex_colour(text: &str) -> Option<Color32> {
+    let hex = text.trim().trim_end_matches(['.', ',', ')', ';']).strip_prefix('#')?;
+    (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| Color32::from_hex(&format!("#{hex}")).ok()).flatten()
 }
 
 /// A label–control row of the form panels: optional letter, label column, control.

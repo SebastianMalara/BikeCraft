@@ -246,5 +246,29 @@
     "es": "Generado",
     "fr": "Généré",
     "pt": "Gerado"
+  },
+  "appearance_inherits_theme": {
+    "it": "Formato: #RRGGBB. Vuoto: colore del tema {colour}.",
+    "en": "Format: #RRGGBB. Blank: theme colour {colour}.",
+    "de": "Format: #RRGGBB. Leer: Themenfarbe {colour}.",
+    "es": "Formato: #RRGGBB. Vacío: color del tema {colour}.",
+    "fr": "Format : #RRGGBB. Vide : couleur du thème {colour}.",
+    "pt": "Formato: #RRGGBB. Vazio: cor do tema {colour}."
+  },
+  "appearance_inherits_base": {
+    "it": "Vuoto: colore del telaio {colour}.",
+    "en": "Blank: frame colour {colour}.",
+    "de": "Leer: Rahmenfarbe {colour}.",
+    "es": "Vacío: color del cuadro {colour}.",
+    "fr": "Vide : couleur du cadre {colour}.",
+    "pt": "Vazio: cor do quadro {colour}."
+  },
+  "appearance_inherits_default": {
+    "it": "Vuoto: colore del tema {colour}.",
+    "en": "Blank: theme colour {colour}.",
+    "de": "Leer: Themenfarbe {colour}.",
+    "es": "Vacío: color del tema {colour}.",
+    "fr": "Vide : couleur du thème {colour}.",
+    "pt": "Vazio: cor do tema {colour}."
   }
 }
