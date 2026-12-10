@@ -454,7 +454,7 @@ fn reset(c: &Ctx) -> Form {
     let moved: Vec<&str> = standards::LABELS.iter().filter(|(id, ..)| layout.contains_key(*id)).map(|(_, code, _)| *code).collect();
     f.info("moved", &c.t("quote.moved"), if moved.is_empty() { "—".into() } else { moved.join(", ") });
     f.push(layout_button(c));
-    f.notes.push(c.t("drawing.layout.help"));
+    f.notes.push(c.t("quote.sheetLayoutHelp"));
     f
 }
 
@@ -474,7 +474,7 @@ fn settings(c: &Ctx) -> Form {
     f.push(instant(c.check("grid", "sheet.grid", sheet::Options::for_app(c.app).grid)));
     f.push(instant(c.check("active", "drawing.standardDimensions", c.app.settings.readings)));
     f.push(layout_button(c));
-    f.notes.push(c.t("drawing.layout.help"));
+    f.notes.push(c.t("quote.sheetLayoutHelp"));
     f
 }
 
@@ -799,7 +799,7 @@ fn annotation(c: &Ctx) -> Form {
         }
     }
     let full = e.item.is_none() && all.len() >= MAX_ANNOTATIONS;
-    f.push(button(c, "save", "annotation.apply", !full));
+    f.push(button(c, "save", if e.item.is_some() { "annotation.saveChanges" } else { "annotation.addToDrawing" }, !full));
     if e.item.is_some() {
         f.push(button(c, "remove", "annotation.remove", true));
     }
@@ -851,7 +851,7 @@ fn annotation_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
 }
 
 fn annotation_apply(d: &Draft) -> Outcome {
-    let next = save(d.app, d.form, d.draft, d.sel)?;
+    let next = save(d.app, collect(d.app, d.form, d.draft, d.sel)?)?;
     Ok(Some(next))
 }
 
@@ -904,8 +904,7 @@ pub fn write(app: &BikeCraftApp, annotations: Vec<Value>) -> Result<Value, Strin
     app.engine.operation("project.annotations", payload).map_err(|message| app.lang().t(error_key(&message)).to_owned())
 }
 
-fn save(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Value, String> {
-    let item = collect(app, form, draft, sel)?;
+fn save(app: &BikeCraftApp, item: Value) -> Result<Value, String> {
     let current = items(&app.doc().document);
     let replaced = current.iter().any(|row| row["id"] == item["id"]);
     let next: Vec<Value> = if replaced {
@@ -921,8 +920,9 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "save" => {
             let form = app.form().unwrap_or_default();
             let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
-            let item_id = collect(app, &form, &draft, &sel)?["id"].as_str().unwrap_or_default().to_owned();
-            let next = save(app, &form, &draft, &sel)?;
+            let item = collect(app, &form, &draft, &sel)?;
+            let item_id = item["id"].as_str().unwrap_or_default().to_owned();
+            let next = save(app, item)?;
             if let Some(panel) = app.panel_mut() {
                 panel
                     .sel

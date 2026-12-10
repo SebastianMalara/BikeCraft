@@ -152,6 +152,12 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     f.spacing_mut().item_spacing.x = 6.0;
+    if matches!(cmd_id, "add_dim" | "add_note") {
+        if widgets::button(&mut f, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+            app.close_panel();
+        }
+        return;
+    }
     let pending = app.panel_pending();
     if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, true).clicked() && app.apply_panel() {
         app.close_panel();

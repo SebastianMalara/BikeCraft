@@ -232,6 +232,7 @@ fn reset_layout_is_one_step() {
     a.commit(moved, "dimension_layout", "Stack");
     let count = steps(a);
     a.open_command("reset_dims");
+    assert!(a.form().unwrap().notes.join(" ").contains("Adjust their positions in Project"));
     assert!(a.form().unwrap().field("reset_layout").unwrap().enabled);
     a.form_action("reset_layout");
     assert_eq!(steps(a), count + 1);
@@ -423,4 +424,18 @@ fn saved_part_defaults_restore_each_plan_profile_and_its_enabled_switch() {
     a.doc_mut().sheet.view = Chainstay;
     assert!(!quote::export_profile(a, true).is_hidden("chain-drive"));
     assert!(!a.doc().history.can_undo());
+}
+
+#[test]
+fn annotation_actions_state_their_result() {
+    let mut h = harness();
+    let a = app(&mut h);
+    for cmd in ["add_dim", "add_note"] {
+        a.open_command(cmd);
+        assert_eq!(a.form().unwrap().field("save").unwrap().label, "Add to drawing");
+        edit(a, "label", "Check weld");
+        a.form_action("save");
+        assert_eq!(a.form().unwrap().field("save").unwrap().label, "Save changes");
+        a.close_panel();
+    }
 }
