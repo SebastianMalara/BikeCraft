@@ -595,3 +595,16 @@ fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
     assert_eq!(drawn, expected);
     assert_eq!(observed_table(a).len(), rows.len(), "the tables stay");
 }
+
+#[test]
+fn empty_chainrings_points_to_the_setup_button() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("chainrings");
+    let form = a.form().unwrap();
+    let setup = form.field("attach").unwrap();
+    assert!(form.notes.iter().any(|note| note.contains(&setup.label)));
+    a.form_action("attach");
+    assert_eq!(a.panel().unwrap().cmd, "drive_wizard");
+}

@@ -806,5 +806,13 @@
     "es": "Usa Siguiente para revisar la configuración.",
     "fr": "Utilisez Suivant pour vérifier la configuration.",
     "pt": "Use Seguinte para rever a configuração."
+  },
+  "driveWizard.missingHelp": {
+    "en": "This project has no drivetrain. Select {setup} to add one.",
+    "it": "Il progetto è senza trasmissione. Seleziona «{setup}» per aggiungerla.",
+    "de": "Dieses Projekt hat keinen Antrieb. Wähle „{setup}“, um einen hinzuzufügen.",
+    "es": "Este proyecto no tiene transmisión. Selecciona «{setup}» para añadir una.",
+    "fr": "Ce projet est sans transmission. Sélectionne « {setup} » pour en ajouter une.",
+    "pt": "Este projeto está sem transmissão. Seleciona «{setup}» para adicionar uma."
   }
 }
