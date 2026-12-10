@@ -623,11 +623,19 @@ impl BikeCraftApp {
         self.engine
             .starters()
             .into_iter()
-            .map(|(id, label, desc)| {
+            .map(|starter| {
+                let id = starter.id;
+                if let (Some(family), Some(size)) = (starter.archetype, starter.size) {
+                    let name = format!("metalStarter.{family}");
+                    let help = format!("metalStarter.{family}Help");
+                    if Lang::En.has(&name) && Lang::En.has(&help) {
+                        return (id, lang.f(&name, &[("size", &size)]), lang.t(&help).to_owned());
+                    }
+                }
                 let name = format!("preset.{id}");
                 let help = format!("preset.{id}Help");
                 let pick = |key: &str, fallback: String| if lang.has(key) { lang.t(key).to_string() } else { fallback };
-                (id.clone(), pick(&name, label), pick(&help, desc))
+                (id, pick(&name, starter.label), pick(&help, starter.description))
             })
             .collect()
     }

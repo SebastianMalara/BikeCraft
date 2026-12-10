@@ -357,6 +357,27 @@ fn the_english_interface_is_english() {
 }
 
 #[test]
+fn metal_starter_cards_follow_all_six_languages() {
+    let mut h = with_project(Vec2::new(1650.0, 962.0), Settings::default());
+    for (lang, expected) in [
+        (Lang::It, "Gravel in alluminio M"),
+        (Lang::En, "Aluminium gravel M"),
+        (Lang::De, "Aluminium-Gravelbike M"),
+        (Lang::Es, "Gravel de aluminio M"),
+        (Lang::Fr, "Gravel en aluminium M"),
+        (Lang::Pt, "Gravel em alumínio M"),
+    ] {
+        app(&mut h).settings.lang = lang;
+        settle(&mut h);
+        let cards = &app(&mut h).starters;
+        let (_, label, help) = cards.iter().find(|card| card.0 == "metal_aluminium_gravel_m").unwrap();
+        assert_eq!(label, expected);
+        assert_eq!(help, lang.t("metalStarter.aluminium_gravelHelp"));
+        assert_eq!(cards.iter().filter(|card| card.0.starts_with("metal_")).count(), 18);
+    }
+}
+
+#[test]
 fn u1_screenshots() {
     let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
     std::fs::create_dir_all(&dir).unwrap();
