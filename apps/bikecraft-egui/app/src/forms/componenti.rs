@@ -447,6 +447,8 @@ fn apply_seating(d: &Draft<'_>) -> Outcome {
     geometry(d.app, &[], extra)
 }
 
+const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "650b / 27.5″"), (559, "26″"), (406, "20″"), (451, "20″")];
+
 fn wheels(c: &Ctx) -> Form {
     let mut form = Form::default();
     let side = side(c, &mut form);
@@ -455,7 +457,17 @@ fn wheels(c: &Ctx) -> Form {
     }
     let anchor = Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" });
     let wheel = &c.app.doc().document["wheels"][side];
-    if wheel.is_object() {
+    let mounted = wheel.is_object();
+    let bsd = if mounted { wheel["rim_bsd_mm"].as_f64() } else { c.geometry()[format!("{side}_bsd")].as_f64() };
+    let mut sizes: Vec<_> = WHEEL_SIZES.iter().map(|(mm, name)| (mm.to_string(), format!("{name} · {mm} mm"))).collect();
+    let current = WHEEL_SIZES.iter().find(|(mm, _)| bsd == Some(f64::from(*mm))).map(|(mm, _)| mm.to_string());
+    sizes.push(("custom".into(), c.t("wheelGuide.custom")));
+    form.push(
+        c.choice("wheel_size", "wheelGuide.size", sizes, current.as_deref().unwrap_or("custom"))
+            .enabled(mounted || !c.locked())
+            .hint(c.t("wheelGuide.applySize")),
+    );
+    if mounted {
         labelled_numbers(
             c,
             &mut form,
@@ -483,6 +495,15 @@ fn wheels(c: &Ctx) -> Form {
         form.push(c.geo("rear_tire_height", Unit::Mm).enabled(!c.locked()));
         form.push(c.geo("rear_tire_width", Unit::Mm).enabled(!c.locked()));
     }
+    let bsd_help = c.t("wheelGuide.bsd");
+    let height_help = c.t("wheelGuide.height");
+    for field in &mut form.fields {
+        if field.key.ends_with("_bsd") || field.key.ends_with("_bsd_mm") {
+            field.hint = Some(bsd_help.clone());
+        } else if field.key.ends_with("_tire_height") || field.key == "tire_height_mm" {
+            field.hint = Some(height_help.clone());
+        }
+    }
     inspector(c, &mut form, &[&format!("wheel_{side}"), &format!("hub_{side}"), &format!("rim_{side}"), &format!("tire_{side}")]);
     form
 }
@@ -491,10 +512,29 @@ fn apply_wheels(d: &Draft<'_>) -> Outcome {
     // Studio's previewPayload separates the frame-only wheel fields from the
     // two mounted wheels, whose inputChanges are nested by position.
     let side = selected_side(d.sel);
-    if d.doc()["wheels"][side].is_null() {
-        return geometry(d.app, &d.pairs(), Map::new());
+    let chosen = d.get("wheel_size").and_then(Value::as_str).and_then(|value| value.parse::<i32>().ok());
+    let bsd = chosen.filter(|mm| WHEEL_SIZES.iter().any(|(size, _)| mm == size));
+    let mut changes = d.pairs();
+    changes.retain(|(key, _)| *key != "wheel_size");
+    let mounted = d.doc()["wheels"][side].is_object();
+    if let Some(bsd) = bsd {
+        let keys: &[_] = if mounted {
+            &["rim_bsd_mm", "tire_bsd_mm"]
+        } else if side == "front" {
+            &["front_bsd"]
+        } else {
+            &["rear_bsd"]
+        };
+        changes.retain(|(key, _)| !keys.contains(key));
+        changes.extend(keys.iter().map(|key| (*key, json!(bsd))));
     }
-    let changes: Map<_, _> = d.pairs().into_iter().map(|(k, v)| (k.into(), v)).collect();
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    if !mounted {
+        return geometry(d.app, &changes, Map::new());
+    }
+    let changes: Map<_, _> = changes.into_iter().map(|(k, v)| (k.into(), v)).collect();
     let mut extra = Map::from_iter([("wheel_changes".into(), json!({(side):changes}))]);
     keep_cockpit_targets(d.scene(), &mut extra);
     geometry(d.app, &[], extra)

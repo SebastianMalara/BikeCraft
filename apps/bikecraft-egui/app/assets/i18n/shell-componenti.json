@@ -422,5 +422,45 @@
     "fr": "Z",
     "it": "Z",
     "pt": "Z"
+  },
+  "wheelGuide.size": {
+    "en": "Wheel size",
+    "it": "Misura ruota",
+    "de": "Laufradgröße",
+    "es": "Tamaño de rueda",
+    "fr": "Taille de roue",
+    "pt": "Tamanho da roda"
+  },
+  "wheelGuide.custom": {
+    "en": "Custom",
+    "it": "Personalizzata",
+    "de": "Benutzerdefiniert",
+    "es": "Personalizado",
+    "fr": "Personnalisée",
+    "pt": "Personalizado"
+  },
+  "wheelGuide.applySize": {
+    "en": "Apply sets the bead seat diameter for this wheel. Choose Custom to enter a different diameter.",
+    "it": "Applica imposta il diametro della sede del tallone per questa ruota. Scegli Personalizzata per inserire un altro diametro.",
+    "de": "Übernehmen setzt den Reifenwulstsitzdurchmesser für dieses Laufrad. Unter Benutzerdefiniert kannst du einen anderen Durchmesser eingeben.",
+    "es": "Aplicar fija el diámetro del asiento del talón de esta rueda. Elige Personalizado para introducir otro diámetro.",
+    "fr": "Appliquer règle le diamètre du siège de tringle de cette roue. Choisis Personnalisée pour saisir un autre diamètre.",
+    "pt": "Aplicar define o diâmetro do assento do talão desta roda. Escolhe Personalizado para introduzir outro diâmetro."
+  },
+  "wheelGuide.bsd": {
+    "en": "Bead seat diameter (BSD) is the diameter where the tyre sits on the rim, such as 622 in 42-622.",
+    "it": "Il BSD è il diametro della sede del tallone sul cerchio, ad esempio 622 in 42-622.",
+    "de": "Der Reifenwulstsitzdurchmesser (BSD) gibt an, wo der Reifen auf der Felge sitzt, etwa 622 in 42-622.",
+    "es": "El BSD es el diámetro del asiento del talón del neumático en la llanta, por ejemplo, 622 en 42-622.",
+    "fr": "Le BSD est le diamètre du siège de tringle du pneu sur la jante, par exemple 622 dans 42-622.",
+    "pt": "O BSD é o diâmetro do assento do talão do pneu no aro, por exemplo, 622 em 42-622."
+  },
+  "wheelGuide.height": {
+    "en": "Tyre height is measured from the bead seat to the outer tread. The wheel radius is half the BSD plus this height.",
+    "it": "L’altezza dello pneumatico va dalla sede del tallone al battistrada esterno. Il raggio ruota è metà del BSD più questa altezza.",
+    "de": "Die Reifenhöhe reicht vom Wulstsitz bis zur äußeren Lauffläche. Der Laufradradius ist der halbe BSD plus diese Höhe.",
+    "es": "La altura del neumático se mide del asiento del talón al exterior de la banda de rodadura. El radio de la rueda es la mitad del BSD más esta altura.",
+    "fr": "La hauteur du pneu se mesure du siège de tringle à la surface de roulement. Le rayon de la roue vaut la moitié du BSD plus cette hauteur.",
+    "pt": "A altura do pneu mede-se do assento do talão à superfície exterior do piso. O raio da roda é metade do BSD mais esta altura."
   }
 }
