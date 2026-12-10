@@ -1311,6 +1311,23 @@ pub(crate) fn resolve(
     if !outer_envelopes.is_empty() {
         result["sprocket_outer_envelopes"] = json!(outer_envelopes);
     }
+    // A belt runs straight between the selected front and rear sprockets: a
+    // closed loop on the two belt pitch circles, so the drawing shows it.
+    if let Some(pitch) = s
+        .sizing
+        .as_ref()
+        .and_then(|sizing| sizing.belt_pitch())
+        .filter(|_| pose.is_none())
+    {
+        let mut route = rear_derailleur::pair_route(
+            rings[s.selected_chainring],
+            crate::drivetrain::pitch_radius(pitch, ring.teeth),
+            cogs[s.selected_cog],
+            crate::drivetrain::pitch_radius(pitch, cog.teeth),
+        );
+        route["kind"] = json!("belt");
+        result["drive_loop"] = route;
+    }
     if let Some(pose) = pose {
         result["rear_derailleur"] = pose;
     }

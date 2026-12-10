@@ -137,6 +137,13 @@ pub(super) struct DriveSizing {
     gates: Option<GatesBeltConfig>,
 }
 
+impl DriveSizing {
+    /// The belt pitch when the drive is a belt.
+    pub(super) fn belt_pitch(&self) -> Option<f64> {
+        (self.mode == Mode::Belt).then_some(self.belt_pitch_mm)
+    }
+}
+
 impl Default for DriveSizing {
     fn default() -> Self {
         Self {

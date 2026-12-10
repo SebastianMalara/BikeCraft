@@ -1579,6 +1579,21 @@ fn mechanical_projection(
         write!(m, r##"<g data-drivetrain="rear-derailleur" data-drivetrain-part="chain_route"><polyline points="{coords}" fill="none" stroke="#71522e" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/></g>"##).unwrap();
         extent.extend(projected);
     }
+    // A belt: a closed loop on the two sprockets, outlined like the chain
+    // (without the chain's link dashes).
+    if let Some(points) = d["drive_loop"]["points_mm"]
+        .as_array()
+        .filter(|points| family == "drivetrain" && !points.is_empty())
+    {
+        let projected: Vec<_> = points.iter().map(|point| project(p(point), side)).collect();
+        let coords = projected
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{y:.3}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        write!(m, r##"<g data-drivetrain="belt" data-drivetrain-part="chain_route"><polygon points="{coords}" fill="none" stroke="#71522e" stroke-width="3" stroke-linejoin="round"/></g>"##).unwrap();
+        extent.extend(projected);
+    }
     Ok(extent)
 }
 fn render(

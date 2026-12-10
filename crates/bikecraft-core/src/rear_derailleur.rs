@@ -67,6 +67,19 @@ fn span_hits_circle([a, b]: [Vector; 2], center: Vector, radius: f64) -> bool {
 }
 
 fn chain_route(centers: [Vector; 4], radii: [f64; 4]) -> Value {
+    loop_route(&centers, &radii, &[1., 1., -1., 1.])
+}
+
+/// The closed loop of a chain or belt on two sprockets (no derailleur): the two
+/// outer tangents and the wraps, as the drawing shows it.
+pub(super) fn pair_route(ring: Vector, ring_radius: f64, cog: Vector, cog_radius: f64) -> Value {
+    loop_route(&[ring, cog], &[ring_radius, cog_radius], &[1., 1.])
+}
+
+/// A closed route around `centers` (pitch `radii`), wrapping each sprocket on
+/// the side `winding` gives (1 outside, -1 inside), in the side projection.
+fn loop_route(centers: &[Vector], radii: &[f64], winding: &[f64]) -> Value {
+    let n = centers.len();
     for (i, a) in centers.iter().enumerate() {
         for (j, b) in centers.iter().enumerate().skip(i + 1) {
             if (a[0] - b[0]).hypot(a[2] - b[2]) <= radii[i] + radii[j] + 1e-8 {
@@ -74,19 +87,20 @@ fn chain_route(centers: [Vector; 4], radii: [f64; 4]) -> Value {
             }
         }
     }
-    let winding = [1., 1., -1., 1.];
-    let spans = [0, 1, 2, 3].map(|i| {
-        let j = (i + 1) % 4;
-        span(
-            centers[i],
-            radii[i] * winding[i],
-            centers[j],
-            radii[j] * winding[j],
-        )
-    });
+    let spans: Vec<[Vector; 2]> = (0..n)
+        .map(|i| {
+            let j = (i + 1) % n;
+            span(
+                centers[i],
+                radii[i] * winding[i],
+                centers[j],
+                radii[j] * winding[j],
+            )
+        })
+        .collect();
     for (i, &segment) in spans.iter().enumerate() {
         if centers.iter().enumerate().any(|(j, &center)| {
-            j != i && j != (i + 1) % 4 && span_hits_circle(segment, center, radii[j])
+            j != i && j != (i + 1) % n && span_hits_circle(segment, center, radii[j])
         }) {
             return json!({"status":"obstructed_projection","length_mm":null,"points_mm":[]});
         }
@@ -95,9 +109,9 @@ fn chain_route(centers: [Vector; 4], radii: [f64; 4]) -> Value {
         .iter()
         .map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2]))
         .sum();
-    let mut points = vec![spans[3][1]];
-    for (i, center) in centers.into_iter().enumerate() {
-        let incoming = spans[(i + 3) % 4][1];
+    let mut points = vec![spans[n - 1][1]];
+    for (i, &center) in centers.iter().enumerate() {
+        let incoming = spans[(i + n - 1) % n][1];
         let outgoing = spans[i][0];
         let start = (incoming[2] - center[2]).atan2(incoming[0] - center[0]);
         let end = (outgoing[2] - center[2]).atan2(outgoing[0] - center[0]);
