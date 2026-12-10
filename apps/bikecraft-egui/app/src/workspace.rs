@@ -1038,7 +1038,7 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let resp = widgets::icon_button_at(ui, fit, "scan", &tip, t.icon, t.hover);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("fit_view")));
     if resp.clicked() {
-        app.doc_mut().views = [None; 2];
+        app.run(crate::io::Action::FitView, ui.ctx());
     }
 }
 

@@ -1186,8 +1186,18 @@ impl BikeCraftApp {
         }
     }
 
-    /// Keyboard zoom: around the centre of the area the panels leave uncovered.
+    /// Whether the canvas shows the 3D view: the 3D workspace, or Progetto switched to 3D.
+    pub fn shows_3d(&self) -> bool {
+        self.has_doc() && self.screen == Screen::Work && (WORKSPACES[self.workspace].id == "3d" || (self.workspace == 0 && self.view3d))
+    }
+
+    /// Keyboard zoom: around the centre of the area the panels leave uncovered, or
+    /// around the 3D view's pivot.
     fn zoom_step(&mut self, factor: f32) {
+        if self.shows_3d() {
+            self.doc_mut().model.zoom(factor);
+            return;
+        }
         let (Some(work), Some(layout)) = (self.probe.canvas, self.probe.layout) else { return };
         let at = layout.drawing_area().center();
         if let Some(v) = self.view_mut() {
@@ -1306,7 +1316,11 @@ impl BikeCraftApp {
             }
             Action::FitView => {
                 self.screen = Screen::Work;
-                self.doc_mut().views = [None; 2];
+                if self.shows_3d() {
+                    self.doc_mut().model.request_fit();
+                } else {
+                    self.doc_mut().views = [None; 2];
+                }
             }
             Action::ZoomIn => self.zoom_step(ZOOM_STEP),
             Action::ZoomOut => self.zoom_step(1.0 / ZOOM_STEP),

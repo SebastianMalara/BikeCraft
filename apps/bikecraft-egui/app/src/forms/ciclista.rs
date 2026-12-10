@@ -41,9 +41,9 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         icon: "user",
         label: lang.t("panel.rider").into(),
         rows: vec![
-            TreeRow { label: lang.t("riderProfile.title").into(), value, cmd: "rider_profile", sel: vec![] },
-            TreeRow { label: lang.t("cmd.posture").into(), value: String::new(), cmd: "posture", sel: vec![] },
-            TreeRow { label: lang.t("rider.shoes").into(), value: String::new(), cmd: "shoes", sel: vec![] },
+            TreeRow { label: lang.t("riderProfile.title").into(), value, cmd: "rider_profile", sel: vec![], eye: None },
+            TreeRow { label: lang.t("cmd.posture").into(), value: String::new(), cmd: "posture", sel: vec![], eye: None },
+            TreeRow { label: lang.t("rider.shoes").into(), value: String::new(), cmd: "shoes", sel: vec![], eye: None },
         ],
     }]
 }

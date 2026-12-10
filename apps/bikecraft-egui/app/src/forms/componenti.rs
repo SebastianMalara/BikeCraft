@@ -2375,6 +2375,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
                 .map_or_else(|| lang.t(label).into(), |(_, id)| format!("{} · {id}", lang.t(label))),
             value: value.map_or_else(String::new, |v| format!("{} {}", units.format(v), units.suffix())),
             sel: selector.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
+            eye: None,
         });
     };
     if geo["fork_length"].is_number() {

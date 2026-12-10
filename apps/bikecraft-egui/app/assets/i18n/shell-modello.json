@@ -1,1 +1,194 @@
-{}
+{
+ "m3d_open_view": {
+  "it": "Apri la vista 3D per vedere i corpi.",
+  "en": "Open the 3D view to see the bodies.",
+  "de": "Öffne die 3D-Ansicht, um die Körper zu sehen.",
+  "es": "Abre la vista 3D para ver los cuerpos.",
+  "fr": "Ouvrez la vue 3D pour voir les corps.",
+  "pt": "Abra a vista 3D para ver os corpos."
+ },
+ "m3d_view": {
+  "it": "Vista standard",
+  "en": "Standard view",
+  "de": "Standardansicht",
+  "es": "Vista estándar",
+  "fr": "Vue standard",
+  "pt": "Vista padrão"
+ },
+ "m3d_view_iso": {
+  "it": "Isometrica",
+  "en": "Isometric",
+  "de": "Isometrisch",
+  "es": "Isométrica",
+  "fr": "Isométrique",
+  "pt": "Isométrica"
+ },
+ "m3d_view_right": {
+  "it": "Lato destro",
+  "en": "Right side",
+  "de": "Rechte Seite",
+  "es": "Lado derecho",
+  "fr": "Côté droit",
+  "pt": "Lado direito"
+ },
+ "m3d_view_left": {
+  "it": "Lato sinistro",
+  "en": "Left side",
+  "de": "Linke Seite",
+  "es": "Lado izquierdo",
+  "fr": "Côté gauche",
+  "pt": "Lado esquerdo"
+ },
+ "m3d_view_front": {
+  "it": "Davanti",
+  "en": "Front",
+  "de": "Vorne",
+  "es": "Frontal",
+  "fr": "Avant",
+  "pt": "Frente"
+ },
+ "m3d_view_rear": {
+  "it": "Dietro",
+  "en": "Rear",
+  "de": "Hinten",
+  "es": "Trasera",
+  "fr": "Arrière",
+  "pt": "Traseira"
+ },
+ "m3d_view_top": {
+  "it": "Dall'alto",
+  "en": "Top",
+  "de": "Oben",
+  "es": "Superior",
+  "fr": "Dessus",
+  "pt": "Superior"
+ },
+ "m3d_view_bottom": {
+  "it": "Dal basso",
+  "en": "Bottom",
+  "de": "Unten",
+  "es": "Inferior",
+  "fr": "Dessous",
+  "pt": "Inferior"
+ },
+ "m3d_body": {
+  "it": "Corpo",
+  "en": "Body",
+  "de": "Körper",
+  "es": "Cuerpo",
+  "fr": "Corps",
+  "pt": "Corpo"
+ },
+ "m3d_body_none": {
+  "it": "Nessuno",
+  "en": "None",
+  "de": "Keiner",
+  "es": "Ninguno",
+  "fr": "Aucun",
+  "pt": "Nenhum"
+ },
+ "m3d_size": {
+  "it": "Ingombro",
+  "en": "Size",
+  "de": "Abmessungen",
+  "es": "Tamaño",
+  "fr": "Encombrement",
+  "pt": "Dimensões"
+ },
+ "m3d_visible": {
+  "it": "Visibile",
+  "en": "Visible",
+  "de": "Sichtbar",
+  "es": "Visible",
+  "fr": "Visible",
+  "pt": "Visível"
+ },
+ "m3d_frame_body": {
+  "it": "Inquadra il corpo",
+  "en": "Frame the body",
+  "de": "Körper einpassen",
+  "es": "Encuadrar el cuerpo",
+  "fr": "Cadrer le corps",
+  "pt": "Enquadrar o corpo"
+ },
+ "m3d_show_all": {
+  "it": "Mostra tutti i corpi",
+  "en": "Show all bodies",
+  "de": "Alle Körper zeigen",
+  "es": "Mostrar todos los cuerpos",
+  "fr": "Afficher tous les corps",
+  "pt": "Mostrar todos os corpos"
+ },
+ "m3d_triangles": {
+  "it": "Triangoli",
+  "en": "Triangles",
+  "de": "Dreiecke",
+  "es": "Triángulos",
+  "fr": "Triangles",
+  "pt": "Triângulos"
+ },
+ "m3d_hidden": {
+  "it": "nascosto",
+  "en": "hidden",
+  "de": "ausgeblendet",
+  "es": "oculto",
+  "fr": "masqué",
+  "pt": "oculto"
+ },
+ "m3d_orbit_help": {
+  "it": "Trascina per ruotare; tasto centrale, Spazio o Maiusc + trascina per spostare; rotella o pizzico per lo zoom. La bussola allinea la vista a un asse.",
+  "en": "Drag to orbit; middle button, Space or Shift + drag to pan; wheel or pinch to zoom. The compass turns the view to an axis.",
+  "de": "Ziehen dreht; mittlere Taste, Leertaste oder Umschalt + Ziehen verschiebt; Mausrad oder Zwei-Finger-Zoom zoomt. Der Kompass richtet die Ansicht an einer Achse aus.",
+  "es": "Arrastra para orbitar; botón central, Espacio o Mayús + arrastrar para desplazar; rueda o pellizco para el zoom. La brújula orienta la vista a un eje.",
+  "fr": "Faites glisser pour orbiter ; bouton du milieu, Espace ou Maj + glisser pour déplacer ; molette ou pincement pour zoomer. La boussole aligne la vue sur un axe.",
+  "pt": "Arraste para orbitar; botão do meio, Espaço ou Shift + arrastar para deslocar; roda ou pinça para o zoom. A bússola alinha a vista com um eixo."
+ },
+ "m3d_position_range": {
+  "it": "Da {min} a {max} {unit}",
+  "en": "From {min} to {max} {unit}",
+  "de": "Von {min} bis {max} {unit}",
+  "es": "De {min} a {max} {unit}",
+  "fr": "De {min} à {max} {unit}",
+  "pt": "De {min} a {max} {unit}"
+ },
+ "m3d_position_hint": {
+  "it": "Trascina il cursore in basso nella vista, oppure scrivi una posizione e premi Applica.",
+  "en": "Drag the slider at the bottom of the view, or type a position and press Apply.",
+  "de": "Ziehe den Schieberegler unten in der Ansicht oder gib eine Position ein und drücke Anwenden.",
+  "es": "Arrastra el control deslizante en la parte inferior de la vista, o escribe una posición y pulsa Aplicar.",
+  "fr": "Faites glisser le curseur en bas de la vue, ou saisissez une position et appuyez sur Appliquer.",
+  "pt": "Arraste o controle deslizante na parte de baixo da vista, ou digite uma posição e pressione Aplicar."
+ },
+ "m3d_picked": {
+  "it": "Vertice scelto nella vista",
+  "en": "Vertex picked in the view",
+  "de": "In der Ansicht gewählter Eckpunkt",
+  "es": "Vértice elegido en la vista",
+  "fr": "Sommet choisi dans la vue",
+  "pt": "Vértice escolhido na vista"
+ },
+ "m3d_clear": {
+  "it": "Cancella la misura",
+  "en": "Clear the measurement",
+  "de": "Messung löschen",
+  "es": "Borrar la medida",
+  "fr": "Effacer la mesure",
+  "pt": "Limpar a medida"
+ },
+ "m3d_pick_help": {
+  "it": "Fai clic sul modello per scegliere un vertice: il primo clic fissa il primo punto, il secondo l'altro. Esc cancella.",
+  "en": "Click the model to pick a vertex: the first click sets the first point, the second the other. Esc clears.",
+  "de": "Klicke auf das Modell, um einen Eckpunkt zu wählen: der erste Klick setzt den ersten Punkt, der zweite den anderen. Esc löscht.",
+  "es": "Haz clic en el modelo para elegir un vértice: el primer clic fija el primer punto, el segundo el otro. Esc borra.",
+  "fr": "Cliquez sur le modèle pour choisir un sommet : le premier clic fixe le premier point, le second l'autre. Échap efface.",
+  "pt": "Clique no modelo para escolher um vértice: o primeiro clique define o primeiro ponto, o segundo o outro. Esc limpa."
+ },
+ "m3d_look_along": {
+  "it": "Guarda da {axis}",
+  "en": "Look from {axis}",
+  "de": "Von {axis} ansehen",
+  "es": "Mirar desde {axis}",
+  "fr": "Regarder depuis {axis}",
+  "pt": "Olhar de {axis}"
+ }
+}

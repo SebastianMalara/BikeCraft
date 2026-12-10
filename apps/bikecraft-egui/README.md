@@ -49,6 +49,9 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   closing, collapsing, widening or re-docking a panel never moves the view; only
   **Fit view** (⌘0, View menu, the button in the view bar) refits the frame into the
   uncovered area, as does opening or creating a project or changing the UI scale.
+  In the 3D view Fit view refits the visible bodies, and ⌘+ / ⌘− zoom the 3D
+  camera around its pivot. Tree rows can carry an eye (the 3D Bodies group) that
+  shows or hides the item without opening its panel.
 - **Floating panels** (Q85, §3.7): tree 240 pt (200–320), parameter panel 280 pt
   (248–360), 8 pt from the edges; at least 55 % of the work-area width stays uncovered
   (narrow to minimum widths, then tree to a 48 pt rail, then the parameter panel
@@ -330,6 +333,8 @@ U4 with P1 (sheet and views) and P4 (exports, icons, preview) merged: 18.56 MB r
 6.43 MB gzip, 4.50 MB brotli (P4 alone measured 4.49 MB). **Over budget:** the U4
 budget is U3 + 0.6 MB brotli (4.19 MB), so this is 0.31 MB over; splitting the
 wasm is U5's work.
+With P3, P5 (3D view), C3 (STEP off in the app) and the sleeved-chainstay CAD
+plan: 18.78 MB raw, 6.53 MB gzip, 4.57 MB brotli (0.38 MB over the U4 budget).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables

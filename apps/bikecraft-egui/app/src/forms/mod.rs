@@ -390,6 +390,17 @@ pub struct TreeRow {
     pub cmd: &'static str,
     /// Selector values to open the panel with (which wheel, which side).
     pub sel: Vec<(String, String)>,
+    /// An eye left of the label that shows or hides the row's item without
+    /// opening its panel (the 3D Bodies group).
+    pub eye: Option<Eye>,
+}
+
+/// A tree row's eye: whether its item is shown, and what showing or hiding it
+/// does, given the row's selector values.
+#[derive(Clone, Copy)]
+pub struct Eye {
+    pub shown: bool,
+    pub set: fn(&mut BikeCraftApp, &[(String, String)], bool),
 }
 
 /// The tree groups every module adds, in ribbon order.

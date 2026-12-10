@@ -240,6 +240,7 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
 fn module_groups(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, groups: Vec<crate::forms::TreeGroup>) {
     let current = app.panel().map(|p| (p.cmd, p.sel.clone()));
     let mut open = None;
+    let mut toggle = None;
     for (g, group) in groups.into_iter().enumerate() {
         // Keyed by its label: a language switch re-expands a collapsed module group.
         if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label).1 {
@@ -248,10 +249,21 @@ fn module_groups(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, groups: Vec<cr
         for (r, row) in group.rows.into_iter().enumerate() {
             let selected = current.as_ref().is_some_and(|(cmd, sel)| *cmd == row.cmd && row.sel.iter().all(|(k, v)| sel.get(k) == Some(v)));
             let resp = ui.push_id(("tree-module-row", g, r), |ui| tree_row(ui, t, None, &row.label, &row.value, selected)).inner;
-            if resp.clicked() {
+            let eyed = row.eye.is_some_and(|eye| {
+                let at = Rect::from_center_size(pos2(resp.rect.left() + 12.0, resp.rect.center().y), vec2(20.0, 20.0));
+                let tip = app.lang().t(if eye.shown { "tree_hide" } else { "tree_show" });
+                let icon = if eye.shown { "eye" } else { "eye-off" };
+                widgets::icon_button_id(ui, Id::NULL.with(("tree-module-eye", g, r)), at, icon, tip, t.icon, t.hover).clicked()
+            });
+            if eyed {
+                toggle = row.eye.map(|eye| (eye, row.sel.clone()));
+            } else if resp.clicked() {
                 open = Some(row);
             }
         }
+    }
+    if let Some((eye, sel)) = toggle {
+        (eye.set)(app, &sel, !eye.shown);
     }
     if let Some(row) = open {
         app.open_command(row.cmd);

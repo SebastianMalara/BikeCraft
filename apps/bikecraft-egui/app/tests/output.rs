@@ -137,3 +137,43 @@ fn drawing_exports_show_the_file_they_make_as_a_preview() {
     settle(&mut h);
     assert!(app(&mut h).form().unwrap().fields.iter().all(|f| f.key != "preview"));
 }
+
+#[test]
+fn fit_view_zoom_and_the_body_eye_reach_the_3d_view() {
+    use bikecraft_egui::{commands::Env, forms, io::Action};
+    let mut h = harness(Vec2::new(1440.0, 900.0));
+    h.step();
+    let a = app(&mut h);
+    a.open_sample();
+    a.screen = Screen::Work;
+    a.workspace = 2;
+    settle(&mut h);
+    // The sample (Albarda 3 M, sleeved chainstays) opens in 3D.
+    let a = app(&mut h);
+    assert!(a.doc().model.error.is_none(), "{:?}", a.doc().model.error);
+    assert!(a.shows_3d());
+    let fitted = a.doc().model.camera.expect("fitted camera").ppm;
+    let ctx = h.ctx.clone();
+    app(&mut h).run(Action::ZoomIn, &ctx);
+    settle(&mut h);
+    let zoomed = app(&mut h).doc().model.camera.unwrap().ppm;
+    assert!((zoomed / fitted - 1.25).abs() < 1e-4, "⌘+ zooms the 3D camera: {fitted} → {zoomed}");
+    app(&mut h).run(Action::FitView, &ctx);
+    settle(&mut h);
+    let refitted = app(&mut h).doc().model.camera.unwrap().ppm;
+    assert!((refitted - fitted).abs() < 1e-3 * fitted, "⌘0 fits the 3D view again: {fitted} → {refitted}");
+
+    // The Bodies rows carry an eye that hides the body without opening a panel.
+    let a = app(&mut h);
+    let groups = forms::output_tree_groups(a, Env::Model);
+    let row = &groups.iter().find(|g| g.rows.iter().any(|r| r.eye.is_some())).expect("Bodies group").rows[0];
+    let body = row.sel.iter().find(|(k, _)| k == "body").unwrap().1.clone();
+    let hide = a.lang().t("tree_hide").to_owned();
+    a.close_panel();
+    settle(&mut h);
+    h.query_all_by_label(&hide).next().expect("an eye on the Bodies rows").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert!(a.doc().model.hidden.contains(&body), "the first body is hidden");
+    assert!(a.panel().is_none(), "the eye opens no panel");
+}

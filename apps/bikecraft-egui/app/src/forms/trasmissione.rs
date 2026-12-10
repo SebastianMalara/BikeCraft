@@ -1119,6 +1119,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             value: l.f("drive.gearTeeth", &[("count", &value(&ring["teeth"]))]),
             cmd: "chainrings",
             sel: vec![("part".into(), RINGS.key.into()), ("row".into(), i.to_string())],
+            eye: None,
         });
     }
     let c = Ctx { lang: l, units: app.settings.units, app, sel: &BTreeMap::new() };
@@ -1138,7 +1139,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             vec![],
         ),
     ] {
-        rows.push(TreeRow { label: l.t(label).into(), value: reading, cmd, sel });
+        rows.push(TreeRow { label: l.t(label).into(), value: reading, cmd, sel, eye: None });
     }
     vec![TreeGroup { icon: "cog", label: l.t("tab.trasmissione").into(), rows }]
 }

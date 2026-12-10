@@ -45,6 +45,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
                 value: length(lang, &m["developed_length_mm"]),
                 cmd: "cut_list",
                 sel: vec![("view".into(), "cutlist".into()), ("member".into(), id.into())],
+                eye: None,
             }
         })
         .collect();

@@ -1,2738 +1,2754 @@
 {
- "about": {
-  "it": "Informazioni su BikeCraft",
-  "en": "About BikeCraft",
-  "de": "Über BikeCraft",
-  "es": "Acerca de BikeCraft",
-  "fr": "À propos de BikeCraft",
-  "pt": "Acerca do BikeCraft"
- },
- "about_credits": {
-  "it": "Interfaccia derivata da SolidCraft (MIT OR Apache-2.0). Icone Lucide (ISC). Carattere IBM Plex Sans (SIL OFL 1.1). Dettagli in NOTICE.",
-  "en": "UI derived from SolidCraft (MIT OR Apache-2.0). Lucide icons (ISC). IBM Plex Sans font (SIL OFL 1.1). Details in NOTICE.",
-  "de": "Oberfläche abgeleitet von SolidCraft (MIT OR Apache-2.0). Lucide-Symbole (ISC). Schrift IBM Plex Sans (SIL OFL 1.1). Details in NOTICE.",
-  "es": "Interfaz derivada de SolidCraft (MIT OR Apache-2.0). Iconos Lucide (ISC). Fuente IBM Plex Sans (SIL OFL 1.1). Detalles en NOTICE.",
-  "fr": "Interface dérivée de SolidCraft (MIT OR Apache-2.0). Icônes Lucide (ISC). Police IBM Plex Sans (SIL OFL 1.1). Détails dans NOTICE.",
-  "pt": "Interface derivada do SolidCraft (MIT OR Apache-2.0). Ícones Lucide (ISC). Tipo de letra IBM Plex Sans (SIL OFL 1.1). Detalhes em NOTICE."
- },
- "accent": {
-  "it": "Colore di accento",
-  "en": "Accent colour",
-  "de": "Akzentfarbe",
-  "es": "Color de acento",
-  "fr": "Couleur d’accent",
-  "pt": "Cor de destaque"
- },
- "app_place": {
-  "it": "Applicazione",
-  "en": "Application",
-  "de": "Anwendung",
-  "es": "Aplicación",
-  "fr": "Application",
-  "pt": "Aplicação"
- },
- "appearance": {
-  "it": "Aspetto",
-  "en": "Appearance",
-  "de": "Aussehen",
-  "es": "Aspecto",
-  "fr": "Apparence",
-  "pt": "Aspeto"
- },
- "apply": {
-  "it": "Applica",
-  "en": "Apply",
-  "de": "Anwenden",
-  "es": "Aplicar",
-  "fr": "Appliquer",
-  "pt": "Aplicar"
- },
- "back_to": {
-  "it": "Torna a",
-  "en": "Back to",
-  "de": "Zurück zu",
-  "es": "Volver a",
-  "fr": "Revenir à",
-  "pt": "Voltar a"
- },
- "bb_height": {
-  "it": "Altezza movimento",
-  "en": "BB height",
-  "de": "Tretlagerhöhe",
-  "es": "Altura del pedalier",
-  "fr": "Hauteur du pédalier",
-  "pt": "Altura do pedaleiro"
- },
- "bb_height_short": {
-  "it": "Alt. MC",
-  "en": "BB height",
-  "de": "Tretlagerh.",
-  "es": "Alt. pedalier",
-  "fr": "Haut. pédalier",
-  "pt": "Alt. pedaleiro"
- },
- "bcad_later": {
-  "it": "L'import .bcad è ancora dell'adattatore Python: arriva in Rust con U2.",
-  "en": "The .bcad import still lives in the Python adapter: it comes to Rust with U2.",
-  "de": "Der .bcad-Import liegt noch im Python-Adapter: Er kommt mit U2 nach Rust.",
-  "es": "La importación .bcad sigue en el adaptador Python: llega a Rust con U2.",
-  "fr": "L’import .bcad se trouve encore dans l’adaptateur Python : il arrive en Rust avec U2.",
-  "pt": "A importação .bcad ainda está no adaptador Python: chega ao Rust com U2."
- },
- "blank_sub": {
-  "it": "Un telaio neutro da personalizzare",
-  "en": "A neutral frame to customise",
-  "de": "Ein neutraler Rahmen zum Anpassen",
-  "es": "Un cuadro neutro para personalizar",
-  "fr": "Un cadre neutre à personnaliser",
-  "pt": "Um quadro neutro para personalizar"
- },
- "blank_title": {
-  "it": "Progetto vuoto",
-  "en": "Blank project",
-  "de": "Leeres Projekt",
-  "es": "Proyecto vacío",
-  "fr": "Projet vierge",
-  "pt": "Projeto vazio"
- },
- "bodies": {
-  "it": "Corpi",
-  "en": "Bodies",
-  "de": "Körper",
-  "es": "Cuerpos",
-  "fr": "Corps",
-  "pt": "Corpos"
- },
- "cancel": {
-  "it": "Annulla",
-  "en": "Cancel",
-  "de": "Abbrechen",
-  "es": "Cancelar",
-  "fr": "Annuler",
-  "pt": "Cancelar"
- },
- "close": {
-  "it": "Chiudi (Esc)",
-  "en": "Close (Esc)",
-  "de": "Schließen (Esc)",
-  "es": "Cerrar (Esc)",
-  "fr": "Fermer (Esc)",
-  "pt": "Fechar (Esc)"
- },
- "close_body": {
-  "it": "Se non le salvi, le modifiche andranno perse.",
-  "en": "If you don't save them, the changes will be lost.",
-  "de": "Wenn du sie nicht speicherst, gehen die Änderungen verloren.",
-  "es": "Si no los guardas, los cambios se perderán.",
-  "fr": "Si vous ne les enregistrez pas, les modifications seront perdues.",
-  "pt": "Se não as guardar, as alterações serão perdidas."
- },
- "close_tab": {
-  "it": "Chiudi progetto",
-  "en": "Close project",
-  "de": "Projekt schließen",
-  "es": "Cerrar proyecto",
-  "fr": "Fermer le projet",
-  "pt": "Fechar projeto"
- },
- "close_title": {
-  "it": "Salvare le modifiche a «{name}»?",
-  "en": "Save the changes to “{name}”?",
-  "de": "Änderungen an „{name}“ speichern?",
-  "es": "¿Guardar los cambios en «{name}»?",
-  "fr": "Enregistrer les modifications de « {name} » ?",
-  "pt": "Guardar as alterações a «{name}»?"
- },
- "cmd.add_dim": {
-  "it": "Aggiungi quota",
-  "en": "Add dimension",
-  "de": "Maß hinzufügen",
-  "es": "Añadir cota",
-  "fr": "Ajouter une cote",
-  "pt": "Adicionar cota"
- },
- "cmd.add_note": {
-  "it": "Aggiungi nota",
-  "en": "Add note",
-  "de": "Notiz hinzufügen",
-  "es": "Añadir nota",
-  "fr": "Ajouter une note",
-  "pt": "Adicionar nota"
- },
- "cmd.add_tube": {
-  "it": "Aggiungi tubo",
-  "en": "Add tube",
-  "de": "Rohr hinzufügen",
-  "es": "Añadir tubo",
-  "fr": "Ajouter un tube",
-  "pt": "Adicionar tubo"
- },
- "cmd.assisted_fit": {
-  "it": "Fit assistito",
-  "en": "Assisted fit",
-  "de": "Fit-Assistent",
-  "es": "Ajuste asistido",
-  "fr": "Positionnement assisté",
-  "pt": "Ajuste assistido"
- },
- "cmd.bags": {
-  "it": "Borse e carichi",
-  "en": "Bags and loads",
-  "de": "Taschen und Ladung",
-  "es": "Bolsas y cargas",
-  "fr": "Sacoches et charges",
-  "pt": "Bolsas e cargas"
- },
- "cmd.beam": {
-  "it": "Trave",
-  "en": "Beam",
-  "de": "Träger",
-  "es": "Viga",
-  "fr": "Poutre",
-  "pt": "Viga"
- },
- "cmd.bottles": {
-  "it": "Borracce",
-  "en": "Bottles",
-  "de": "Trinkflaschen",
-  "es": "Bidones",
-  "fr": "Bidons",
-  "pt": "Bidões"
- },
- "cmd.brakes": {
-  "it": "Freni",
-  "en": "Brakes",
-  "de": "Bremsen",
-  "es": "Frenos",
-  "fr": "Freins",
-  "pt": "Travões"
- },
- "cmd.chain": {
-  "it": "Catena o cinghia",
-  "en": "Chain or belt",
-  "de": "Kette oder Riemen",
-  "es": "Cadena o correa",
-  "fr": "Chaîne ou courroie",
-  "pt": "Corrente ou correia"
- },
- "cmd.chainline": {
-  "it": "Linea catena",
-  "en": "Chainline",
-  "de": "Kettenlinie",
-  "es": "Línea de cadena",
-  "fr": "Ligne de chaîne",
-  "pt": "Linha de corrente"
- },
- "cmd.chainrings": {
-  "it": "Corone e pignoni",
-  "en": "Chainrings and cogs",
-  "de": "Kettenblätter und Ritzel",
-  "es": "Platos y piñones",
-  "fr": "Plateaux et pignons",
-  "pt": "Pratos e carretos"
- },
- "cmd.chainstays": {
-  "it": "Foderi orizzontali",
-  "en": "Chainstays",
-  "de": "Kettenstreben",
-  "es": "Vainas",
-  "fr": "Bases",
-  "pt": "Escoras inferiores"
- },
- "cmd.cnc": {
-  "it": "CNC",
-  "en": "CNC",
-  "de": "CNC",
-  "es": "CNC",
-  "fr": "CNC",
-  "pt": "CNC"
- },
- "cmd.colours": {
-  "it": "Colori",
-  "en": "Colours",
-  "de": "Farben",
-  "es": "Colores",
-  "fr": "Couleurs",
-  "pt": "Cores"
- },
- "cmd.connections": {
-  "it": "Report connessioni",
-  "en": "Connections report",
-  "de": "Verbindungsbericht",
-  "es": "Informe de uniones",
-  "fr": "Rapport des jonctions",
-  "pt": "Relatório de uniões"
- },
- "cmd.cranks": {
-  "it": "Pedivelle",
-  "en": "Cranks",
-  "de": "Kurbeln",
-  "es": "Bielas",
-  "fr": "Manivelles",
-  "pt": "Braços do pedaleiro"
- },
- "cmd.cut_list": {
-  "it": "Distinta di taglio",
-  "en": "Cut list",
-  "de": "Zuschnittliste",
-  "es": "Lista de corte",
-  "fr": "Liste de coupe",
-  "pt": "Lista de corte"
- },
- "cmd.decals": {
-  "it": "Decalcomanie",
-  "en": "Decals",
-  "de": "Dekore",
-  "es": "Calcomanías",
-  "fr": "Décors",
-  "pt": "Decalques"
- },
- "cmd.deltas": {
-  "it": "Differenze",
-  "en": "Deltas",
-  "de": "Differenzen",
-  "es": "Diferencias",
-  "fr": "Écarts",
-  "pt": "Diferenças"
- },
- "cmd.derailleurs": {
-  "it": "Deragliatori",
-  "en": "Derailleurs",
-  "de": "Schaltung",
-  "es": "Desviadores",
-  "fr": "Dérailleurs",
-  "pt": "Desviadores"
- },
- "cmd.drawing_settings": {
-  "it": "Impostazioni disegno",
-  "en": "Drawing settings",
-  "de": "Zeichnungseinstellungen",
-  "es": "Ajustes del dibujo",
-  "fr": "Paramètres du dessin",
-  "pt": "Definições do desenho"
- },
- "cmd.drive_compat": {
-  "it": "Compatibilità",
-  "en": "Compatibility",
-  "de": "Kompatibilität",
-  "es": "Compatibilidad",
-  "fr": "Compatibilité",
-  "pt": "Compatibilidade"
- },
- "cmd.drive_lab": {
-  "it": "Laboratorio",
-  "en": "Lab",
-  "de": "Labor",
-  "es": "Laboratorio",
-  "fr": "Laboratoire",
-  "pt": "Laboratório"
- },
- "cmd.drive_wizard": {
-  "it": "Configura",
-  "en": "Configure",
-  "de": "Konfigurieren",
-  "es": "Configurar",
-  "fr": "Configurer",
-  "pt": "Configurar"
- },
- "cmd.export_bodies": {
-  "it": "Corpi singoli",
-  "en": "Individual bodies",
-  "de": "Einzelne Körper",
-  "es": "Cuerpos individuales",
-  "fr": "Corps séparés",
-  "pt": "Corpos individuais"
- },
- "cmd.export_bom": {
-  "it": "Distinta base",
-  "en": "Bill of materials",
-  "de": "Stückliste",
-  "es": "Lista de materiales",
-  "fr": "Nomenclature",
-  "pt": "Lista de materiais"
- },
- "cmd.export_components": {
-  "it": "Solo componenti",
-  "en": "Components only",
-  "de": "Nur Komponenten",
-  "es": "Solo componentes",
-  "fr": "Composants seuls",
-  "pt": "Só componentes"
- },
- "cmd.export_csv": {
-  "it": "Tabella CSV",
-  "en": "Construction table",
-  "de": "Konstruktionstabelle",
-  "es": "Tabla de construcción",
-  "fr": "Tableau de construction",
-  "pt": "Tabela de construção"
- },
- "cmd.export_dxf": {
-  "it": "DXF",
-  "en": "DXF",
-  "de": "DXF",
-  "es": "DXF",
-  "fr": "DXF",
-  "pt": "DXF"
- },
- "cmd.export_mesh": {
-  "it": "Mesh anteprima",
-  "en": "Preview mesh",
-  "de": "Vorschau-Mesh",
-  "es": "Malla de vista previa",
-  "fr": "Maillage d’aperçu",
-  "pt": "Malha de pré-visualização"
- },
- "cmd.export_pdf": {
-  "it": "PDF",
-  "en": "PDF",
-  "de": "PDF",
-  "es": "PDF",
-  "fr": "PDF",
-  "pt": "PDF"
- },
- "cmd.export_png": {
-  "it": "PNG/JPG",
-  "en": "PNG/JPG",
-  "de": "PNG/JPG",
-  "es": "PNG/JPG",
-  "fr": "PNG/JPG",
-  "pt": "PNG/JPG"
- },
- "cmd.export_reports": {
-  "it": "Report",
-  "en": "Reports",
-  "de": "Berichte",
-  "es": "Informes",
-  "fr": "Rapports",
-  "pt": "Relatórios"
- },
- "cmd.export_step": {
-  "it": "STEP",
-  "en": "STEP",
-  "de": "STEP",
-  "es": "STEP",
-  "fr": "STEP",
-  "pt": "STEP"
- },
- "cmd.export_svg": {
-  "it": "SVG",
-  "en": "SVG",
-  "de": "SVG",
-  "es": "SVG",
-  "fr": "SVG",
-  "pt": "SVG"
- },
- "cmd.fenders": {
-  "it": "Parafanghi",
-  "en": "Fenders",
-  "de": "Schutzbleche",
-  "es": "Guardabarros",
-  "fr": "Garde-boue",
-  "pt": "Guarda-lamas"
- },
- "cmd.fork": {
-  "it": "Forcella",
-  "en": "Fork",
-  "de": "Gabel",
-  "es": "Horquilla",
-  "fr": "Fourche",
-  "pt": "Forqueta"
- },
- "cmd.fork_travel": {
-  "it": "Escursione forcella",
-  "en": "Fork travel",
-  "de": "Federweg der Gabel",
-  "es": "Recorrido de la horquilla",
-  "fr": "Débattement de la fourche",
-  "pt": "Curso da forqueta"
- },
- "cmd.frame_bag": {
-  "it": "Dima borsa telaio",
-  "en": "Frame-bag template",
-  "de": "Schablone Rahmentasche",
-  "es": "Plantilla de bolsa de cuadro",
-  "fr": "Gabarit de sacoche de cadre",
-  "pt": "Molde de bolsa de quadro"
- },
- "cmd.from_catalog": {
-  "it": "Dal catalogo",
-  "en": "From catalog",
-  "de": "Aus dem Katalog",
-  "es": "Del catálogo",
-  "fr": "Du catalogue",
-  "pt": "Do catálogo"
- },
- "cmd.gear_table": {
-  "it": "Tabella rapporti",
-  "en": "Gear table",
-  "de": "Übersetzungstabelle",
-  "es": "Tabla de desarrollos",
-  "fr": "Tableau des rapports",
-  "pt": "Tabela de relações"
- },
- "cmd.generate_step": {
-  "it": "Genera STEP",
-  "en": "Generate STEP",
-  "de": "STEP erzeugen",
-  "es": "Generar STEP",
-  "fr": "Générer le STEP",
-  "pt": "Gerar STEP"
- },
- "cmd.handlebar": {
-  "it": "Manubrio",
-  "en": "Handlebar",
-  "de": "Lenker",
-  "es": "Manillar",
-  "fr": "Cintre",
-  "pt": "Guiador"
- },
- "cmd.headset": {
-  "it": "Serie sterzo",
-  "en": "Headset",
-  "de": "Steuersatz",
-  "es": "Juego de dirección",
-  "fr": "Jeu de direction",
-  "pt": "Caixa de direção"
- },
- "cmd.import_geometry": {
-  "it": "Importa geometria",
-  "en": "Import geometry",
-  "de": "Geometrie importieren",
-  "es": "Importar geometría",
-  "fr": "Importer la géométrie",
-  "pt": "Importar geometria"
- },
- "cmd.lean": {
-  "it": "Luce in piega",
-  "en": "Lean clearance",
-  "de": "Bodenfreiheit in Schräglage",
-  "es": "Holgura en inclinación",
-  "fr": "Garde en inclinaison",
-  "pt": "Folga em inclinação"
- },
- "cmd.lock": {
-  "it": "Blocca telaio",
-  "en": "Lock frame",
-  "de": "Rahmen sperren",
-  "es": "Bloquear cuadro",
-  "fr": "Verrouiller le cadre",
-  "pt": "Bloquear quadro"
- },
- "cmd.long_john": {
-  "it": "Long John",
-  "en": "Long John",
-  "de": "Long John",
-  "es": "Long John",
-  "fr": "Long John",
-  "pt": "Long John"
- },
- "cmd.longtail": {
-  "it": "Longtail",
-  "en": "Longtail",
-  "de": "Longtail",
-  "es": "Longtail",
-  "fr": "Longtail",
-  "pt": "Longtail"
- },
- "cmd.mass": {
-  "it": "Massa e carichi",
-  "en": "Mass and loads",
-  "de": "Masse und Lasten",
-  "es": "Masa y cargas",
-  "fr": "Masse et charges",
-  "pt": "Massa e cargas"
- },
- "cmd.material": {
-  "it": "Materiale per tubo",
-  "en": "Tube material",
-  "de": "Material je Rohr",
-  "es": "Material por tubo",
-  "fr": "Matériau par tube",
-  "pt": "Material por tubo"
- },
- "cmd.measure3d": {
-  "it": "Misura",
-  "en": "Measure",
-  "de": "Messen",
-  "es": "Medir",
-  "fr": "Mesurer",
-  "pt": "Medir"
- },
- "cmd.miter_templates": {
-  "it": "Dime intestature",
-  "en": "Miter templates",
-  "de": "Ausklinkschablonen",
-  "es": "Plantillas de entallado",
-  "fr": "Gabarits de grugeage",
-  "pt": "Moldes de entalhe"
- },
- "cmd.miters": {
-  "it": "Intestature",
-  "en": "Miters",
-  "de": "Ausklinkungen",
-  "es": "Entallados",
-  "fr": "Grugeages",
-  "pt": "Entalhes"
- },
- "cmd.multi_sheet": {
-  "it": "Più progetti",
-  "en": "Multi-project sheets",
-  "de": "Mehrprojekt-Blätter",
-  "es": "Planos de varios proyectos",
-  "fr": "Plans multiprojets",
-  "pt": "Folhas de vários projetos"
- },
- "cmd.open_freecad": {
-  "it": "FreeCAD",
-  "en": "FreeCAD",
-  "de": "FreeCAD",
-  "es": "FreeCAD",
-  "fr": "FreeCAD",
-  "pt": "FreeCAD"
- },
- "cmd.open_solidcraft": {
-  "it": "Apri in CAD esterno",
-  "en": "Open in external CAD",
-  "de": "In externem CAD öffnen",
-  "es": "Abrir en CAD externo",
-  "fr": "Ouvrir dans une CAO externe",
-  "pt": "Abrir em CAD externo"
- },
- "cmd.orbit": {
-  "it": "Orbita",
-  "en": "Orbit",
-  "de": "Orbit",
-  "es": "Órbita",
-  "fr": "Orbite",
-  "pt": "Órbita"
- },
- "cmd.paper": {
-  "it": "Carta e scala",
-  "en": "Paper and scale",
-  "de": "Papier und Maßstab",
-  "es": "Papel y escala",
-  "fr": "Papier et échelle",
-  "pt": "Papel e escala"
- },
- "cmd.parts_library": {
-  "it": "Libreria parti",
-  "en": "Parts library",
-  "de": "Bauteilbibliothek",
-  "es": "Biblioteca de piezas",
-  "fr": "Bibliothèque de pièces",
-  "pt": "Biblioteca de peças"
- },
- "cmd.pedals": {
-  "it": "Pedali",
-  "en": "Pedals",
-  "de": "Pedale",
-  "es": "Pedales",
-  "fr": "Pédales",
-  "pt": "Pedais"
- },
- "cmd.posture": {
-  "it": "Postura e pedalata",
-  "en": "Posture and pedalling",
-  "de": "Haltung und Tretbewegung",
-  "es": "Postura y pedaleo",
-  "fr": "Posture et pédalage",
-  "pt": "Postura e pedalada"
- },
- "cmd.power_unit": {
-  "it": "Motore e cambio",
-  "en": "Power unit and gearbox",
-  "de": "Motor und Getriebe",
-  "es": "Motor y caja de cambios",
-  "fr": "Moteur et boîte de vitesses",
-  "pt": "Motor e caixa de velocidades"
- },
- "cmd.primary": {
-  "it": "Dimensioni principali",
-  "en": "Primary dimensions",
-  "de": "Hauptmaße",
-  "es": "Dimensiones principales",
-  "fr": "Dimensions principales",
-  "pt": "Dimensões principais"
- },
- "cmd.profile": {
-  "it": "Profilo e curve",
-  "en": "Profile and bends",
-  "de": "Profil und Biegungen",
-  "es": "Perfil y curvas",
-  "fr": "Profil et cintrages",
-  "pt": "Perfil e curvas"
- },
- "cmd.project_checks": {
-  "it": "Verifiche progetto",
-  "en": "Project checks",
-  "de": "Projektprüfungen",
-  "es": "Comprobaciones del proyecto",
-  "fr": "Contrôles du projet",
-  "pt": "Verificações do projeto"
- },
- "cmd.pump": {
-  "it": "Pompa",
-  "en": "Pump",
-  "de": "Pumpe",
-  "es": "Bomba",
-  "fr": "Pompe",
-  "pt": "Bomba"
- },
- "cmd.rack": {
-  "it": "Portapacchi",
-  "en": "Rack",
-  "de": "Gepäckträger",
-  "es": "Portaequipajes",
-  "fr": "Porte-bagages",
-  "pt": "Porta-bagagens"
- },
- "cmd.rear": {
-  "it": "Carro posteriore",
-  "en": "Rear end",
-  "de": "Hinterbau",
-  "es": "Parte trasera",
-  "fr": "Arrière du cadre",
-  "pt": "Traseira"
- },
- "cmd.rear_triangle": {
-  "it": "Triangolo posteriore",
-  "en": "Rear triangle",
-  "de": "Hinterbaudreieck",
-  "es": "Triángulo trasero",
-  "fr": "Triangle arrière",
-  "pt": "Triângulo traseiro"
- },
- "cmd.references": {
-  "it": "Riferimenti",
-  "en": "References",
-  "de": "Referenzen",
-  "es": "Referencias",
-  "fr": "Références",
-  "pt": "Referências"
- },
- "cmd.reset_dims": {
-  "it": "Ripristina layout",
-  "en": "Reset layout",
-  "de": "Layout zurücksetzen",
-  "es": "Restablecer disposición",
-  "fr": "Réinitialiser la disposition",
-  "pt": "Repor disposição"
- },
- "cmd.rider_profile": {
-  "it": "Profilo",
-  "en": "Profile",
-  "de": "Profil",
-  "es": "Perfil",
-  "fr": "Profil",
-  "pt": "Perfil"
- },
- "cmd.routing": {
-  "it": "Passaggio cavi",
-  "en": "Cable routing",
-  "de": "Zugführung",
-  "es": "Guiado de cables",
-  "fr": "Passage des câbles",
-  "pt": "Passagem de cabos"
- },
- "cmd.saddle": {
-  "it": "Sella",
-  "en": "Saddle",
-  "de": "Sattel",
-  "es": "Sillín",
-  "fr": "Selle",
-  "pt": "Selim"
- },
- "cmd.seatpost": {
-  "it": "Reggisella",
-  "en": "Seatpost",
-  "de": "Sattelstütze",
-  "es": "Tija de sillín",
-  "fr": "Tige de selle",
-  "pt": "Espigão de selim"
- },
- "cmd.seatstays": {
-  "it": "Foderi verticali",
-  "en": "Seatstays",
-  "de": "Sitzstreben",
-  "es": "Tirantes",
-  "fr": "Haubans",
-  "pt": "Escoras superiores"
- },
- "cmd.section": {
-  "it": "Sezione",
-  "en": "Section",
-  "de": "Schnitt",
-  "es": "Corte",
-  "fr": "Coupe",
-  "pt": "Secção"
- },
- "cmd.sections": {
-  "it": "Sezioni",
-  "en": "Sections",
-  "de": "Querschnitte",
-  "es": "Secciones",
-  "fr": "Sections",
-  "pt": "Secções"
- },
- "cmd.separate_window": {
-  "it": "Finestra separata",
-  "en": "Separate window",
-  "de": "Eigenes Fenster",
-  "es": "Ventana separada",
-  "fr": "Fenêtre séparée",
-  "pt": "Janela separada"
- },
- "cmd.shoes": {
-  "it": "Scarpe e tacchette",
-  "en": "Shoes and cleats",
-  "de": "Schuhe und Pedalplatten",
-  "es": "Zapatillas y calas",
-  "fr": "Chaussures et cales",
-  "pt": "Sapatos e tacos"
- },
- "cmd.show_rider": {
-  "it": "Mostra ciclista",
-  "en": "Show rider",
-  "de": "Fahrer anzeigen",
-  "es": "Mostrar ciclista",
-  "fr": "Afficher le cycliste",
-  "pt": "Mostrar ciclista"
- },
- "cmd.sleeves": {
-  "it": "Manicotti",
-  "en": "Sleeves",
-  "de": "Manschetten",
-  "es": "Manguitos",
-  "fr": "Manchons",
-  "pt": "Mangas"
- },
- "cmd.solve_modes": {
-  "it": "Modi di calcolo",
-  "en": "Solve modes",
-  "de": "Berechnungsmodi",
-  "es": "Modos de cálculo",
-  "fr": "Modes de calcul",
-  "pt": "Modos de cálculo"
- },
- "cmd.sources": {
-  "it": "Fonti delle quote",
-  "en": "Dimension sources",
-  "de": "Maßquellen",
-  "es": "Fuentes de las cotas",
-  "fr": "Sources des cotes",
-  "pt": "Fontes das cotas"
- },
- "cmd.special": {
-  "it": "Telai speciali",
-  "en": "Special frames",
-  "de": "Spezialrahmen",
-  "es": "Cuadros especiales",
-  "fr": "Cadres spéciaux",
-  "pt": "Quadros especiais"
- },
- "cmd.standard_dims": {
-  "it": "Quote standard",
-  "en": "Standard dimensions",
-  "de": "Standardmaße",
-  "es": "Cotas estándar",
-  "fr": "Cotes standard",
-  "pt": "Cotas padrão"
- },
- "cmd.steering": {
-  "it": "Sterzo",
-  "en": "Steering",
-  "de": "Lenkung",
-  "es": "Dirección",
-  "fr": "Direction",
-  "pt": "Direção"
- },
- "cmd.stem": {
-  "it": "Attacco",
-  "en": "Stem",
-  "de": "Vorbau",
-  "es": "Potencia",
-  "fr": "Potence",
-  "pt": "Avanço"
- },
- "cmd.tandem": {
-  "it": "Tandem",
-  "en": "Tandem",
-  "de": "Tandem",
-  "es": "Tándem",
-  "fr": "Tandem",
-  "pt": "Tandem"
- },
- "cmd.title_block": {
-  "it": "Cartiglio",
-  "en": "Title block",
-  "de": "Schriftfeld",
-  "es": "Cajetín",
-  "fr": "Cartouche",
-  "pt": "Legenda"
- },
- "cmd.tolerances": {
-  "it": "Tolleranze appoggi",
-  "en": "Support tolerances",
-  "de": "Auflagetoleranzen",
-  "es": "Tolerancias de apoyo",
-  "fr": "Tolérances d’appui",
-  "pt": "Tolerâncias de apoio"
- },
- "cmd.topology": {
-  "it": "Topologie",
-  "en": "Topologies",
-  "de": "Topologien",
-  "es": "Topologías",
-  "fr": "Topologies",
-  "pt": "Topologias"
- },
- "cmd.tube_catalog": {
-  "it": "Catalogo tubi",
-  "en": "Tube catalog",
-  "de": "Rohrkatalog",
-  "es": "Catálogo de tubos",
-  "fr": "Catalogue de tubes",
-  "pt": "Catálogo de tubos"
- },
- "cmd.uci": {
-  "it": "UCI",
-  "en": "UCI",
-  "de": "UCI",
-  "es": "UCI",
-  "fr": "UCI",
-  "pt": "UCI"
- },
- "cmd.view_chainstay": {
-  "it": "Piano foderi orizz.",
-  "en": "Chainstay plane",
-  "de": "Kettenstrebenebene",
-  "es": "Plano de vainas",
-  "fr": "Plan des bases",
-  "pt": "Plano escoras inf."
- },
- "cmd.view_cockpit": {
-  "it": "Pianta cockpit",
-  "en": "Cockpit plan",
-  "de": "Draufsicht Cockpit",
-  "es": "Planta del puesto de mando",
-  "fr": "Plan du poste",
-  "pt": "Vista superior do guiador"
- },
- "cmd.view_seatstay": {
-  "it": "Piano foderi vert.",
-  "en": "Seatstay plane",
-  "de": "Sitzstrebenebene",
-  "es": "Plano de tirantes",
-  "fr": "Plan des haubans",
-  "pt": "Plano escoras sup."
- },
- "cmd.view_side": {
-  "it": "Laterale",
-  "en": "Side",
-  "de": "Seitenansicht",
-  "es": "Lateral",
-  "fr": "Vue latérale",
-  "pt": "Lateral"
- },
- "cmd.visible_parts": {
-  "it": "Parti visibili",
-  "en": "Visible parts",
-  "de": "Sichtbare Teile",
-  "es": "Partes visibles",
-  "fr": "Éléments visibles",
-  "pt": "Peças visíveis"
- },
- "cmd.vs_photo": {
-  "it": "Con una foto",
-  "en": "Against a photo",
-  "de": "Mit einem Foto",
-  "es": "Con una foto",
-  "fr": "Avec une photo",
-  "pt": "Com uma fotografia"
- },
- "cmd.vs_revision": {
-  "it": "Con una revisione",
-  "en": "Against a revision",
-  "de": "Mit einer Revision",
-  "es": "Con una revisión",
-  "fr": "Avec une révision",
-  "pt": "Com uma revisão"
- },
- "cmd.wheels": {
-  "it": "Ruote",
-  "en": "Wheels",
-  "de": "Laufräder",
-  "es": "Ruedas",
-  "fr": "Roues",
-  "pt": "Rodas"
- },
- "collapse": {
-  "it": "Comprimi",
-  "en": "Collapse",
-  "de": "Einklappen",
-  "es": "Contraer",
-  "fr": "Réduire",
-  "pt": "Recolher"
- },
- "command": {
-  "it": "Comando",
-  "en": "Command",
-  "de": "Befehl",
-  "es": "Comando",
-  "fr": "Commande",
-  "pt": "Comando"
- },
- "components": {
-  "it": "Componenti",
-  "en": "Components",
-  "de": "Komponenten",
-  "es": "Componentes",
-  "fr": "Composants",
-  "pt": "Componentes"
- },
- "created": {
-  "it": "Creato",
-  "en": "Created",
-  "de": "Erstellt",
-  "es": "Creado",
-  "fr": "Créé",
-  "pt": "Criado"
- },
- "dark": {
-  "it": "Scuro",
-  "en": "Dark",
-  "de": "Dunkel",
-  "es": "Oscuro",
-  "fr": "Sombre",
-  "pt": "Escuro"
- },
- "dim_change": {
-  "it": "Quota",
-  "en": "Dimension",
-  "de": "Maß",
-  "es": "Cota",
-  "fr": "Cote",
-  "pt": "Cota"
- },
- "dim_limited": {
-  "it": "Alcuni valori non sono raggiungibili con i vincoli attivi: resta l'ultimo valido",
-  "en": "Some values cannot be reached with the active constraints: the last valid one stays",
-  "de": "Einige Werte sind mit den aktiven Bedingungen nicht erreichbar: Der letzte gültige bleibt.",
-  "es": "Algunos valores no se pueden alcanzar con las restricciones activas: se mantiene el último válido.",
-  "fr": "Certaines valeurs ne peuvent pas être atteintes avec les contraintes actives : la dernière valeur valide est conservée.",
-  "pt": "Alguns valores não podem ser atingidos com as restrições ativas: mantém-se o último válido."
- },
- "dimensions": {
-  "it": "Quote",
-  "en": "Dimensions",
-  "de": "Maße",
-  "es": "Cotas",
-  "fr": "Cotes",
-  "pt": "Cotas"
- },
- "discard": {
-  "it": "Scarta",
-  "en": "Discard",
-  "de": "Verwerfen",
-  "es": "Descartar",
-  "fr": "Abandonner",
-  "pt": "Descartar"
- },
- "done": {
-  "it": "Fatto",
-  "en": "Done",
-  "de": "Fertig",
-  "es": "Hecho",
-  "fr": "Terminé",
-  "pt": "Concluído"
- },
- "dont_save": {
-  "it": "Non salvare",
-  "en": "Don't save",
-  "de": "Nicht speichern",
-  "es": "No guardar",
-  "fr": "Ne pas enregistrer",
-  "pt": "Não guardar"
- },
- "drag_dim": {
-  "it": "Trascina la quota sul disegno",
-  "en": "Drag the dimension on the drawing",
-  "de": "Ziehe das Maß auf die Zeichnung",
-  "es": "Arrastra la cota sobre el dibujo",
-  "fr": "Faites glisser la cote sur le dessin",
-  "pt": "Arraste a cota no desenho"
- },
- "edit": {
-  "it": "Composizione",
-  "en": "Edit",
-  "de": "Bearbeiten",
-  "es": "Edición",
-  "fr": "Édition",
-  "pt": "Edição"
- },
- "eff_head_angle": {
-  "it": "Angolo sterzo effettivo",
-  "en": "Effective head angle",
-  "de": "Effektiver Lenkwinkel",
-  "es": "Ángulo efectivo de dirección",
-  "fr": "Angle de direction effectif",
-  "pt": "Ângulo efetivo da direção"
- },
- "eff_reach": {
-  "it": "Reach effettivo",
-  "en": "Effective reach",
-  "de": "Effektiver Reach",
-  "es": "Reach efectivo",
-  "fr": "Reach effectif",
-  "pt": "Reach efetivo"
- },
- "eff_seat_angle": {
-  "it": "Angolo sella effettivo",
-  "en": "Effective seat angle",
-  "de": "Effektiver Sitzwinkel",
-  "es": "Ángulo efectivo del tubo del sillín",
-  "fr": "Angle effectif du tube de selle",
-  "pt": "Ângulo efetivo do tubo do selim"
- },
- "eff_stack": {
-  "it": "Stack effettivo",
-  "en": "Effective stack",
-  "de": "Effektiver Stack",
-  "es": "Stack efectivo",
-  "fr": "Stack effectif",
-  "pt": "Stack efetivo"
- },
- "example": {
-  "it": "Esempio",
-  "en": "Example",
-  "de": "Beispiel",
-  "es": "Ejemplo",
-  "fr": "Exemple",
-  "pt": "Exemplo"
- },
- "examples": {
-  "it": "Esempi",
-  "en": "Examples",
-  "de": "Beispiele",
-  "es": "Ejemplos",
-  "fr": "Exemples",
-  "pt": "Exemplos"
- },
- "expand": {
-  "it": "Espandi",
-  "en": "Expand",
-  "de": "Ausklappen",
-  "es": "Expandir",
-  "fr": "Développer",
-  "pt": "Expandir"
- },
- "field.bb_drop": {
-  "it": "Drop movimento",
-  "en": "BB drop",
-  "de": "Tretlagerabsenkung",
-  "es": "Caída del pedalier",
-  "fr": "Abaissement du pédalier",
-  "pt": "Desnível do movimento pedaleiro"
- },
- "field.chainstay": {
-  "it": "Foderi orizzontali",
-  "en": "Chainstay",
-  "de": "Kettenstreben",
-  "es": "Vainas",
-  "fr": "Bases",
-  "pt": "Escoras inferiores"
- },
- "field.head_angle": {
-  "it": "Angolo sterzo",
-  "en": "Head angle",
-  "de": "Lenkwinkel",
-  "es": "Ángulo de dirección",
-  "fr": "Angle de direction",
-  "pt": "Ângulo de direção"
- },
- "field.reach": {
-  "it": "Reach",
-  "en": "Reach",
-  "de": "Reach",
-  "es": "Reach",
-  "fr": "Reach",
-  "pt": "Reach"
- },
- "field.seat_angle": {
-  "it": "Angolo sella",
-  "en": "Seat angle",
-  "de": "Sitzwinkel",
-  "es": "Ángulo del tubo del sillín",
-  "fr": "Angle du tube de selle",
-  "pt": "Ângulo do tubo do selim"
- },
- "field.stack": {
-  "it": "Stack",
-  "en": "Stack",
-  "de": "Stack",
-  "es": "Stack",
-  "fr": "Stack",
-  "pt": "Stack"
- },
- "field_invalid": {
-  "it": "{field}: «{text}» non è un numero",
-  "en": "{field}: “{text}” is not a number",
-  "de": "{field}: „{text}“ ist keine Zahl",
-  "es": "{field}: «{text}» no es un número",
-  "fr": "{field} : « {text} » n’est pas un nombre",
-  "pt": "{field}: «{text}» não é um número"
- },
- "file": {
-  "it": "File",
-  "en": "File",
-  "de": "Datei",
-  "es": "Archivo",
-  "fr": "Fichier",
-  "pt": "Ficheiro"
- },
- "fit_view": {
-  "it": "Adatta la vista",
-  "en": "Fit view",
-  "de": "Ansicht einpassen",
-  "es": "Ajustar vista",
-  "fr": "Ajuster la vue",
-  "pt": "Ajustar vista"
- },
- "fork": {
-  "it": "Forcella",
-  "en": "Fork",
-  "de": "Gabel",
-  "es": "Horquilla",
-  "fr": "Fourche",
-  "pt": "Forqueta"
- },
- "frame": {
-  "it": "Telaio",
-  "en": "Frame",
-  "de": "Rahmen",
-  "es": "Cuadro",
-  "fr": "Cadre",
-  "pt": "Quadro"
- },
- "general": {
-  "it": "Generale",
-  "en": "General",
-  "de": "Allgemein",
-  "es": "General",
-  "fr": "Général",
-  "pt": "Geral"
- },
- "geometry": {
-  "it": "Geometria",
-  "en": "Geometry",
-  "de": "Geometrie",
-  "es": "Geometría",
-  "fr": "Géométrie",
-  "pt": "Geometria"
- },
- "group.accessori": {
-  "it": "Accessori",
-  "en": "Accessories",
-  "de": "Zubehör",
-  "es": "Accesorios",
-  "fr": "Accessoires",
-  "pt": "Acessórios"
- },
- "group.altri": {
-  "it": "Altri",
-  "en": "Other",
-  "de": "Weitere",
-  "es": "Otros",
-  "fr": "Autres",
-  "pt": "Outros"
- },
- "group.aspetto": {
-  "it": "Aspetto",
-  "en": "Appearance",
-  "de": "Aussehen",
-  "es": "Aspecto",
-  "fr": "Apparence",
-  "pt": "Aspeto"
- },
- "group.avantreno": {
-  "it": "Avantreno",
-  "en": "Front end",
-  "de": "Vorderbau",
-  "es": "Tren delantero",
-  "fr": "Train avant",
-  "pt": "Conjunto dianteiro"
- },
- "group.cargo": {
-  "it": "Cargo",
-  "en": "Cargo",
-  "de": "Lastenrad",
-  "es": "Carga",
-  "fr": "Cargo",
-  "pt": "Carga"
- },
- "group.carichi": {
-  "it": "Carichi",
-  "en": "Loads",
-  "de": "Lasten",
-  "es": "Cargas",
-  "fr": "Charges",
-  "pt": "Cargas"
- },
- "group.carro": {
-  "it": "Carro",
-  "en": "Rear",
-  "de": "Hinterbau",
-  "es": "Trasera",
-  "fr": "Arrière",
-  "pt": "Traseira"
- },
- "group.catalogo": {
-  "it": "Catalogo",
-  "en": "Catalog",
-  "de": "Katalog",
-  "es": "Catálogo",
-  "fr": "Catalogue",
-  "pt": "Catálogo"
- },
- "group.ciclista": {
-  "it": "Ciclista",
-  "en": "Rider",
-  "de": "Fahrer",
-  "es": "Ciclista",
-  "fr": "Cycliste",
-  "pt": "Ciclista"
- },
- "group.confronta": {
-  "it": "Confronta",
-  "en": "Compare",
-  "de": "Vergleichen",
-  "es": "Comparar",
-  "fr": "Comparer",
-  "pt": "Comparar"
- },
- "group.dati": {
-  "it": "Dati",
-  "en": "Data",
-  "de": "Daten",
-  "es": "Datos",
-  "fr": "Données",
-  "pt": "Dados"
- },
- "group.disegno": {
-  "it": "Disegno",
-  "en": "Drawing",
-  "de": "Zeichnung",
-  "es": "Dibujo",
-  "fr": "Dessin",
-  "pt": "Desenho"
- },
- "group.esporta": {
-  "it": "Esporta",
-  "en": "Export",
-  "de": "Exportieren",
-  "es": "Exportar",
-  "fr": "Exporter",
-  "pt": "Exportar"
- },
- "group.fit": {
-  "it": "Fit",
-  "en": "Fit",
-  "de": "Fit",
-  "es": "Fit",
-  "fr": "Fit",
-  "pt": "Fit"
- },
- "group.forma": {
-  "it": "Forma",
-  "en": "Shape",
-  "de": "Form",
-  "es": "Forma",
-  "fr": "Forme",
-  "pt": "Forma"
- },
- "group.genera": {
-  "it": "Genera",
-  "en": "Generate",
-  "de": "Erzeugen",
-  "es": "Generar",
-  "fr": "Générer",
-  "pt": "Gerar"
- },
- "group.geometria": {
-  "it": "Geometria",
-  "en": "Geometry",
-  "de": "Geometrie",
-  "es": "Geometría",
-  "fr": "Géométrie",
-  "pt": "Geometria"
- },
- "group.guida": {
-  "it": "Guida",
-  "en": "Handling",
-  "de": "Fahrverhalten",
-  "es": "Conducción",
-  "fr": "Comportement",
-  "pt": "Condução"
- },
- "group.impianto": {
-  "it": "Impianto",
-  "en": "Setup",
-  "de": "Einrichtung",
-  "es": "Configuración",
-  "fr": "Configuration",
-  "pt": "Configuração"
- },
- "group.laboratorio": {
-  "it": "Laboratorio",
-  "en": "Lab",
-  "de": "Labor",
-  "es": "Laboratorio",
-  "fr": "Laboratoire",
-  "pt": "Laboratório"
- },
- "group.materiale": {
-  "it": "Materiale",
-  "en": "Material",
-  "de": "Material",
-  "es": "Material",
-  "fr": "Matériau",
-  "pt": "Material"
- },
- "group.note": {
-  "it": "Note",
-  "en": "Notes",
-  "de": "Notizen",
-  "es": "Notas",
-  "fr": "Notes",
-  "pt": "Notas"
- },
- "group.officina": {
-  "it": "Officina",
-  "en": "Workshop",
-  "de": "Werkstatt",
-  "es": "Taller",
-  "fr": "Atelier",
-  "pt": "Oficina"
- },
- "group.quote": {
-  "it": "Quote",
-  "en": "Dimensions",
-  "de": "Maße",
-  "es": "Cotas",
-  "fr": "Cotes",
-  "pt": "Cotas"
- },
- "group.regole": {
-  "it": "Regole",
-  "en": "Rules",
-  "de": "Regeln",
-  "es": "Reglas",
-  "fr": "Règles",
-  "pt": "Regras"
- },
- "group.ruote_freni": {
-  "it": "Ruote e freni",
-  "en": "Wheels and brakes",
-  "de": "Laufräder und Bremsen",
-  "es": "Ruedas y frenos",
-  "fr": "Roues et freins",
-  "pt": "Rodas e travões"
- },
- "group.seduta": {
-  "it": "Seduta",
-  "en": "Seating",
-  "de": "Sitzposition",
-  "es": "Asiento",
-  "fr": "Selle et tige",
-  "pt": "Selim e espigão"
- },
- "group.tavola": {
-  "it": "Tavola",
-  "en": "Sheet",
-  "de": "Blatt",
-  "es": "Plano",
-  "fr": "Plan",
-  "pt": "Folha"
- },
- "group.trasmissione": {
-  "it": "Trasmissione",
-  "en": "Drivetrain",
-  "de": "Antrieb",
-  "es": "Transmisión",
-  "fr": "Transmission",
-  "pt": "Transmissão"
- },
- "group.tubi": {
-  "it": "Tubi",
-  "en": "Tubes",
-  "de": "Rohre",
-  "es": "Tubos",
-  "fr": "Tubes",
-  "pt": "Tubos"
- },
- "group.verifica": {
-  "it": "Verifica",
-  "en": "Check",
-  "de": "Prüfung",
-  "es": "Comprobación",
-  "fr": "Vérification",
-  "pt": "Verificação"
- },
- "group.vincoli": {
-  "it": "Vincoli",
-  "en": "Constraints",
-  "de": "Bedingungen",
-  "es": "Restricciones",
-  "fr": "Contraintes",
-  "pt": "Restrições"
- },
- "group.vista": {
-  "it": "Vista",
-  "en": "View",
-  "de": "Ansicht",
-  "es": "Vista",
-  "fr": "Vue",
-  "pt": "Vista"
- },
- "group.viste": {
-  "it": "Viste",
-  "en": "Views",
-  "de": "Ansichten",
-  "es": "Vistas",
-  "fr": "Vues",
-  "pt": "Vistas"
- },
- "hide": {
-  "it": "Nascondi BikeCraft",
-  "en": "Hide BikeCraft",
-  "de": "BikeCraft ausblenden",
-  "es": "Ocultar BikeCraft",
-  "fr": "Masquer BikeCraft",
-  "pt": "Ocultar BikeCraft"
- },
- "history": {
-  "it": "Cronologia",
-  "en": "History",
-  "de": "Verlauf",
-  "es": "Historial",
-  "fr": "Historique",
-  "pt": "Histórico"
- },
- "home": {
-  "it": "Inizio",
-  "en": "Start",
-  "de": "Start",
-  "es": "Inicio",
-  "fr": "Accueil",
-  "pt": "Início"
- },
- "import": {
-  "it": "Importa…",
-  "en": "Import…",
-  "de": "Importieren…",
-  "es": "Importar…",
-  "fr": "Importer…",
-  "pt": "Importar…"
- },
- "import_action": {
-  "it": "Importa",
-  "en": "Import",
-  "de": "Importieren",
-  "es": "Importar",
-  "fr": "Importer",
-  "pt": "Importar"
- },
- "import_bcad": {
-  "it": "BikeCAD (.bcad)…",
-  "en": "BikeCAD (.bcad)…",
-  "de": "BikeCAD (.bcad)…",
-  "es": "BikeCAD (.bcad)…",
-  "fr": "BikeCAD (.bcad)…",
-  "pt": "BikeCAD (.bcad)…"
- },
- "import_bgc_file": {
-  "it": "bikegeocalc: file…",
-  "en": "bikegeocalc: file…",
-  "de": "bikegeocalc: Datei…",
-  "es": "bikegeocalc: archivo…",
-  "fr": "bikegeocalc : fichier…",
-  "pt": "bikegeocalc: ficheiro…"
- },
- "import_bgc_link": {
-  "it": "bikegeocalc: link di condivisione…",
-  "en": "bikegeocalc: share link…",
-  "de": "bikegeocalc: Freigabelink…",
-  "es": "bikegeocalc: enlace para compartir…",
-  "fr": "bikegeocalc : lien de partage…",
-  "pt": "bikegeocalc: link de partilha…"
- },
- "import_sub": {
-  "it": "bikegeocalc (file o link), BikeCAD .bcad",
-  "en": "bikegeocalc (file or link), BikeCAD .bcad",
-  "de": "bikegeocalc (Datei oder Link), BikeCAD .bcad",
-  "es": "bikegeocalc (archivo o enlace), BikeCAD .bcad",
-  "fr": "bikegeocalc (fichier ou lien), BikeCAD .bcad",
-  "pt": "bikegeocalc (ficheiro ou link), BikeCAD .bcad"
- },
- "imported": {
-  "it": "Importato",
-  "en": "Imported",
-  "de": "Importiert",
-  "es": "Importado",
-  "fr": "Importé",
-  "pt": "Importado"
- },
- "input": {
-  "it": "Input",
-  "en": "Input",
-  "de": "Eingabe",
-  "es": "Entrada",
-  "fr": "Entrée",
-  "pt": "Entrada"
- },
- "language": {
-  "it": "Lingua",
-  "en": "Language",
-  "de": "Sprache",
-  "es": "Idioma",
-  "fr": "Langue",
-  "pt": "Idioma"
- },
- "language_hint": {
-  "it": "Testi dell'interfaccia e dei disegni",
-  "en": "Interface and drawing text",
-  "de": "Texte der Oberfläche und der Zeichnungen",
-  "es": "Textos de la interfaz y de los dibujos",
-  "fr": "Textes de l’interface et des dessins",
-  "pt": "Textos da interface e dos desenhos"
- },
- "language_load_failed": {
-  "it": "Impossibile caricare {language}: uso l’inglese.",
-  "en": "Could not load {language}: using English.",
-  "de": "{language} konnte nicht geladen werden. Ich verwende Englisch.",
-  "es": "No se pudo cargar {language}: uso el inglés.",
-  "fr": "Impossible de charger {language} : j’utilise l’anglais.",
-  "pt": "Não foi possível carregar {language}: uso o inglês."
- },
- "language_menu": {
-  "it": "Lingua dell'interfaccia",
-  "en": "Interface language",
-  "de": "Sprache der Oberfläche",
-  "es": "Idioma de la interfaz",
-  "fr": "Langue de l’interface",
-  "pt": "Idioma da interface"
- },
- "layout": {
-  "it": "Layout",
-  "en": "Layout",
-  "de": "Layout",
-  "es": "Disposición",
-  "fr": "Disposition",
-  "pt": "Disposição"
- },
- "layout_now": {
-  "it": "Ora",
-  "en": "Now",
-  "de": "Jetzt",
-  "es": "Ahora",
-  "fr": "Maintenant",
-  "pt": "Agora"
- },
- "length_hint": {
-  "it": "Nei campi, nelle misure e nella barra in basso",
-  "en": "In fields, measurements and the bottom bar",
-  "de": "In Feldern, Messungen und der unteren Leiste",
-  "es": "En los campos, las medidas y la barra inferior",
-  "fr": "Dans les champs, les mesures et la barre du bas",
-  "pt": "Nos campos, nas medidas e na barra inferior"
- },
- "length_unit": {
-  "it": "Lunghezze",
-  "en": "Lengths",
-  "de": "Längen",
-  "es": "Longitudes",
-  "fr": "Longueurs",
-  "pt": "Comprimentos"
- },
- "letter_hint": {
-  "it": "Clicca una lettera per andare al suo campo",
-  "en": "Click a letter to go to its field",
-  "de": "Klicke auf einen Buchstaben, um zu seinem Feld zu springen",
-  "es": "Haz clic en una letra para ir a su campo",
-  "fr": "Cliquez sur une lettre pour aller à son champ",
-  "pt": "Clique numa letra para ir para o respetivo campo"
- },
- "light": {
-  "it": "Chiaro",
-  "en": "Light",
-  "de": "Hell",
-  "es": "Claro",
-  "fr": "Clair",
-  "pt": "Claro"
- },
- "measures_open": {
-  "it": "Misure e risultati",
-  "en": "Measurements and results",
-  "de": "Messwerte und Ergebnisse",
-  "es": "Medidas y resultados",
-  "fr": "Mesures et résultats",
-  "pt": "Medidas e resultados"
- },
- "more": {
-  "it": "Altri comandi",
-  "en": "More commands",
-  "de": "Weitere Befehle",
-  "es": "Más comandos",
-  "fr": "Autres commandes",
-  "pt": "Mais comandos"
- },
- "navigation": {
-  "it": "Navigazione",
-  "en": "Navigation",
-  "de": "Navigation",
-  "es": "Navegación",
-  "fr": "Navigation",
-  "pt": "Navegação"
- },
- "pick_point": {
-  "it": "Clicca un punto del disegno (Esc annulla)",
-  "en": "Click a point on the drawing (Esc cancels)",
-  "de": "Klicke auf einen Punkt der Zeichnung (Esc bricht ab)",
-  "es": "Haz clic en un punto del dibujo (Esc cancela)",
-  "fr": "Cliquez sur un point du dessin (Échap annule)",
-  "pt": "Clique num ponto do desenho (Esc cancela)"
- },
- "native_only": {
-  "it": "solo nell'app nativa",
-  "en": "native app only",
-  "de": "nur in der nativen App",
-  "es": "solo en la app nativa",
-  "fr": "uniquement dans l’application native",
-  "pt": "apenas na app nativa"
- },
- "new": {
-  "it": "Nuovo",
-  "en": "New",
-  "de": "Neu",
-  "es": "Nuevo",
-  "fr": "Nouveau",
-  "pt": "Novo"
- },
- "new_section": {
-  "it": "Nuovo",
-  "en": "New",
-  "de": "Neu",
-  "es": "Nuevo",
-  "fr": "Nouveau",
-  "pt": "Novo"
- },
- "new_step": {
-  "it": "Nuovo",
-  "en": "New",
-  "de": "Neu",
-  "es": "Nuevo",
-  "fr": "Nouveau",
-  "pt": "Novo"
- },
- "new_tab": {
-  "it": "Nuovo progetto",
-  "en": "New project",
-  "de": "Neues Projekt",
-  "es": "Proyecto nuevo",
-  "fr": "Nouveau projet",
-  "pt": "Novo projeto"
- },
- "next_tab": {
-  "it": "Progetto successivo",
-  "en": "Next project",
-  "de": "Nächstes Projekt",
-  "es": "Proyecto siguiente",
-  "fr": "Projet suivant",
-  "pt": "Projeto seguinte"
- },
- "no_project": {
-  "it": "Nessun progetto aperto",
-  "en": "No project open",
-  "de": "Kein Projekt geöffnet",
-  "es": "Ningún proyecto abierto",
-  "fr": "Aucun projet ouvert",
-  "pt": "Nenhum projeto aberto"
- },
- "no_recent": {
-  "it": "Nessun progetto recente. Apri o crea un progetto: comparirà qui.",
-  "en": "No recent projects yet. Open or create one and it will show here.",
-  "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder erstelle eines, dann erscheint es hier.",
-  "es": "Aún no hay proyectos recientes. Abre o crea uno y aparecerá aquí.",
-  "fr": "Aucun projet récent pour l’instant. Ouvrez-en ou créez-en un et il apparaîtra ici.",
-  "pt": "Ainda não há projetos recentes. Abra ou crie um e aparecerá aqui."
- },
- "no_warnings": {
-  "it": "Nessun avviso dalla revisione del progetto.",
-  "en": "No warnings from the project review.",
-  "de": "Keine Warnungen aus der Projektprüfung.",
-  "es": "Sin avisos de la revisión del proyecto.",
-  "fr": "Aucun avertissement de la revue du projet.",
-  "pt": "Sem avisos da revisão do projeto."
- },
- "node_hint": {
-  "it": "Trascina per spostare il nodo",
-  "en": "Drag to move the node",
-  "de": "Ziehen, um den Knoten zu verschieben",
-  "es": "Arrastra para mover el nodo",
-  "fr": "Faites glisser pour déplacer le nœud",
-  "pt": "Arraste para mover o nó"
- },
- "node_move": {
-  "it": "Nodo",
-  "en": "Node",
-  "de": "Knoten",
-  "es": "Nodo",
-  "fr": "Nœud",
-  "pt": "Nó"
- },
- "ok": {
-  "it": "OK",
-  "en": "OK",
-  "de": "OK",
-  "es": "OK",
-  "fr": "OK",
-  "pt": "OK"
- },
- "open": {
-  "it": "Apri…",
-  "en": "Open…",
-  "de": "Öffnen…",
-  "es": "Abrir…",
-  "fr": "Ouvrir…",
-  "pt": "Abrir…"
- },
- "open_projects": {
-  "it": "Progetti aperti",
-  "en": "Open projects",
-  "de": "Offene Projekte",
-  "es": "Proyectos abiertos",
-  "fr": "Projets ouverts",
-  "pt": "Projetos abertos"
- },
- "open_sub": {
-  "it": "Un progetto BikeCraft (.json)",
-  "en": "A BikeCraft project (.json)",
-  "de": "Ein BikeCraft-Projekt (.json)",
-  "es": "Un proyecto de BikeCraft (.json)",
-  "fr": "Un projet BikeCraft (.json)",
-  "pt": "Um projeto BikeCraft (.json)"
- },
- "opened": {
-  "it": "Aperto",
-  "en": "Opened",
-  "de": "Geöffnet",
-  "es": "Abierto",
-  "fr": "Ouvert",
-  "pt": "Aberto"
- },
- "opened_step": {
-  "it": "Aperto",
-  "en": "Opened",
-  "de": "Geöffnet",
-  "es": "Abierto",
-  "fr": "Ouvert",
-  "pt": "Aberto"
- },
- "pan_how": {
-  "it": "Spostare la vista",
-  "en": "Panning",
-  "de": "Ansicht verschieben",
-  "es": "Desplazar la vista",
-  "fr": "Déplacer la vue",
-  "pt": "Deslocar a vista"
- },
- "pan_how_body": {
-  "it": "Tasto centrale, Spazio + trascina, o due dita sul trackpad",
-  "en": "Middle button, Space + drag, or two fingers on a trackpad",
-  "de": "Mittlere Taste, Leertaste + Ziehen oder zwei Finger auf dem Trackpad",
-  "es": "Botón central, Espacio + arrastrar, o dos dedos en el trackpad",
-  "fr": "Bouton central, Espace + glisser, ou deux doigts sur le trackpad",
-  "pt": "Botão do meio, Espaço + arrastar, ou dois dedos no trackpad"
- },
- "params_change": {
-  "it": "Dimensioni principali",
-  "en": "Primary dimensions",
-  "de": "Hauptmaße",
-  "es": "Dimensiones principales",
-  "fr": "Dimensions principales",
-  "pt": "Dimensões principais"
- },
- "paste_link": {
-  "it": "Incolla il link di bikegeocalc",
-  "en": "Paste the bikegeocalc link",
-  "de": "Füge den bikegeocalc-Link ein",
-  "es": "Pega el enlace de bikegeocalc",
-  "fr": "Collez le lien bikegeocalc",
-  "pt": "Cole o link do bikegeocalc"
- },
- "pending_body": {
-  "it": "Il pannello ha modifiche non applicate. Applicarle prima di aprire l'altro comando?",
-  "en": "The panel has changes that are not applied. Apply them before opening the other command?",
-  "de": "Das Panel hat nicht angewendete Änderungen. Vor dem Öffnen des anderen Befehls anwenden?",
-  "es": "El panel tiene cambios sin aplicar. ¿Aplicarlos antes de abrir el otro comando?",
-  "fr": "Le panneau contient des modifications non appliquées. Les appliquer avant d’ouvrir l’autre commande ?",
-  "pt": "O painel tem alterações não aplicadas. Aplicá-las antes de abrir o outro comando?"
- },
- "pending_title": {
-  "it": "Modifiche in sospeso",
-  "en": "Pending changes",
-  "de": "Ausstehende Änderungen",
-  "es": "Cambios pendientes",
-  "fr": "Modifications en attente",
-  "pt": "Alterações pendentes"
- },
- "phase": {
-  "it": "Fase",
-  "en": "Phase",
-  "de": "Phase",
-  "es": "Fase",
-  "fr": "Phase",
-  "pt": "Fase"
- },
- "prev_tab": {
-  "it": "Progetto precedente",
-  "en": "Previous project",
-  "de": "Vorheriges Projekt",
-  "es": "Proyecto anterior",
-  "fr": "Projet précédent",
-  "pt": "Projeto anterior"
- },
- "preview_3d": {
-  "it": "Anteprima 3D",
-  "en": "3D preview",
-  "de": "3D-Vorschau",
-  "es": "Vista previa 3D",
-  "fr": "Aperçu 3D",
-  "pt": "Pré-visualização 3D"
- },
- "preview_3d_body": {
-  "it": "L'anteprima 3D (mesh e STEP con cadrum) arriva in U4. Qui resterà il passaggio rapido 2D/3D.",
-  "en": "The 3D preview (mesh and STEP with cadrum) comes in U4. The quick 2D/3D switch will stay here.",
-  "de": "Die 3D-Vorschau (Mesh und STEP mit cadrum) kommt in U4. Hier bleibt der schnelle 2D/3D-Wechsel.",
-  "es": "La vista previa 3D (malla y STEP con cadrum) llega en U4. Aquí quedará el cambio rápido 2D/3D.",
-  "fr": "L’aperçu 3D (maillage et STEP avec cadrum) arrive en U4. Le basculement rapide 2D/3D restera ici.",
-  "pt": "A pré-visualização 3D (malha e STEP com cadrum) chega no U4. Aqui ficará a troca rápida 2D/3D."
- },
- "project": {
-  "it": "Progetto",
-  "en": "Project",
-  "de": "Projekt",
-  "es": "Proyecto",
-  "fr": "Projet",
-  "pt": "Projeto"
- },
- "quit": {
-  "it": "Esci da BikeCraft",
-  "en": "Quit BikeCraft",
-  "de": "BikeCraft beenden",
-  "es": "Salir de BikeCraft",
-  "fr": "Quitter BikeCraft",
-  "pt": "Sair do BikeCraft"
- },
- "quit_anyway": {
-  "it": "Esci senza salvare",
-  "en": "Quit without saving",
-  "de": "Ohne Speichern beenden",
-  "es": "Salir sin guardar",
-  "fr": "Quitter sans enregistrer",
-  "pt": "Sair sem guardar"
- },
- "quit_body": {
-  "it": "{count} progetti hanno modifiche non salvate.",
-  "en": "{count} projects have unsaved changes.",
-  "de": "{count} Projekte haben ungespeicherte Änderungen.",
-  "es": "{count} proyectos tienen cambios sin guardar.",
-  "fr": "{count} projets ont des modifications non enregistrées.",
-  "pt": "{count} projetos têm alterações por guardar."
- },
- "quit_body_one": {
-  "it": "«{name}» ha modifiche non salvate.",
-  "en": "“{name}” has unsaved changes.",
-  "de": "„{name}“ hat ungespeicherte Änderungen.",
-  "es": "«{name}» tiene cambios sin guardar.",
-  "fr": "« {name} » a des modifications non enregistrées.",
-  "pt": "«{name}» tem alterações por guardar."
- },
- "quit_title": {
-  "it": "Uscire da BikeCraft?",
-  "en": "Quit BikeCraft?",
-  "de": "BikeCraft beenden?",
-  "es": "¿Salir de BikeCraft?",
-  "fr": "Quitter BikeCraft ?",
-  "pt": "Sair do BikeCraft?"
- },
- "reading_hidden": {
-  "it": "Nascosta sul disegno",
-  "en": "Hidden on the drawing",
-  "de": "In der Zeichnung ausgeblendet",
-  "es": "Oculta en el dibujo",
-  "fr": "Masquée sur le dessin",
-  "pt": "Oculta no desenho"
- },
- "reading_hint": {
-  "it": "Clic per modificare, trascina per cambiare",
-  "en": "Click to edit, drag to change",
-  "de": "Klicken zum Bearbeiten, ziehen zum Ändern",
-  "es": "Clic para editar, arrastra para cambiar",
-  "fr": "Cliquez pour modifier, faites glisser pour changer",
-  "pt": "Clique para editar, arraste para alterar"
- },
- "reading_result": {
-  "it": "Risultato: deriva dalle altre quote",
-  "en": "Result: follows from the other dimensions",
-  "de": "Ergebnis: folgt aus den anderen Maßen",
-  "es": "Resultado: se deriva de las otras cotas",
-  "fr": "Résultat : découle des autres cotes",
-  "pt": "Resultado: resulta das outras cotas"
- },
- "reading_show": {
-  "it": "Mostra sul disegno",
-  "en": "Show on the drawing",
-  "de": "In der Zeichnung zeigen",
-  "es": "Mostrar en el dibujo",
-  "fr": "Afficher sur le dessin",
-  "pt": "Mostrar no desenho"
- },
- "reading_unplaced": {
-  "it": "Nessuno spazio libero sul disegno",
-  "en": "No free room on the drawing",
-  "de": "Kein freier Platz in der Zeichnung",
-  "es": "Sin espacio libre en el dibujo",
-  "fr": "Pas de place libre sur le dessin",
-  "pt": "Sem espaço livre no desenho"
- },
- "readings_hide": {
-  "it": "Nascondi le quote",
-  "en": "Hide dimensions",
-  "de": "Maße ausblenden",
-  "es": "Ocultar cotas",
-  "fr": "Masquer les cotes",
-  "pt": "Ocultar cotas"
- },
- "readings_show": {
-  "it": "Mostra le quote",
-  "en": "Show dimensions",
-  "de": "Maße anzeigen",
-  "es": "Mostrar cotas",
-  "fr": "Afficher les cotes",
-  "pt": "Mostrar cotas"
- },
- "recent": {
-  "it": "Recenti",
-  "en": "Recent",
-  "de": "Zuletzt verwendet",
-  "es": "Recientes",
-  "fr": "Récents",
-  "pt": "Recentes"
- },
- "redo": {
-  "it": "Ripeti",
-  "en": "Redo",
-  "de": "Wiederholen",
-  "es": "Rehacer",
-  "fr": "Rétablir",
-  "pt": "Refazer"
- },
- "reset_layout": {
-  "it": "Ripristina il layout",
-  "en": "Reset layout",
-  "de": "Layout zurücksetzen",
-  "es": "Restablecer disposición",
-  "fr": "Réinitialiser la disposition",
-  "pt": "Repor disposição"
- },
- "reset_layout_hint": {
-  "it": "Larghezze, posizioni, lato e pannelli compressi, e le finestre, tornano ai valori iniziali in tutti gli ambienti",
-  "en": "Widths, positions, docking side, collapsed panels and windows go back to the defaults in every workspace",
-  "de": "Breiten, Positionen, Andockseite, eingeklappte Panels und Fenster kehren in allen Arbeitsbereichen zu den Standardwerten zurück",
-  "es": "Anchos, posiciones, lado de anclaje, paneles contraídos y ventanas vuelven a los valores predeterminados en todos los espacios de trabajo",
-  "fr": "Les largeurs, les positions, le côté d’ancrage, les panneaux réduits et les fenêtres reviennent aux valeurs par défaut dans tous les espaces de travail",
-  "pt": "Larguras, posições, lado de ancoragem, painéis recolhidos e janelas voltam aos valores predefinidos em todos os espaços de trabalho"
- },
- "resize_panel": {
-  "it": "Ridimensiona il pannello",
-  "en": "Resize panel",
-  "de": "Panelgröße ändern",
-  "es": "Cambiar el tamaño del panel",
-  "fr": "Redimensionner le panneau",
-  "pt": "Redimensionar o painel"
- },
- "restore_defaults": {
-  "it": "Ripristina predefiniti",
-  "en": "Restore defaults",
-  "de": "Standardwerte wiederherstellen",
-  "es": "Restablecer valores predeterminados",
-  "fr": "Rétablir les valeurs par défaut",
-  "pt": "Repor predefinições"
- },
- "results": {
-  "it": "Valori risultanti",
-  "en": "Resulting values",
-  "de": "Ergebniswerte",
-  "es": "Valores resultantes",
-  "fr": "Valeurs obtenues",
-  "pt": "Valores resultantes"
- },
- "save": {
-  "it": "Salva",
-  "en": "Save",
-  "de": "Speichern",
-  "es": "Guardar",
-  "fr": "Enregistrer",
-  "pt": "Guardar"
- },
- "save_as": {
-  "it": "Salva con nome…",
-  "en": "Save as…",
-  "de": "Speichern unter…",
-  "es": "Guardar como…",
-  "fr": "Enregistrer sous…",
-  "pt": "Guardar como…"
- },
- "save_ellipsis": {
-  "it": "Salva…",
-  "en": "Save…",
-  "de": "Speichern…",
-  "es": "Guardar…",
-  "fr": "Enregistrer…",
-  "pt": "Guardar…"
- },
- "saved": {
-  "it": "Salvato",
-  "en": "Saved",
-  "de": "Gespeichert",
-  "es": "Guardado",
-  "fr": "Enregistré",
-  "pt": "Guardado"
- },
- "search": {
-  "it": "Cerca comandi (S)",
-  "en": "Search commands (S)",
-  "de": "Befehle suchen (S)",
-  "es": "Buscar comandos (S)",
-  "fr": "Rechercher des commandes (S)",
-  "pt": "Pesquisar comandos (S)"
- },
- "search_none": {
-  "it": "Nessun comando trovato",
-  "en": "No matching command",
-  "de": "Kein passender Befehl",
-  "es": "Ningún comando coincide",
-  "fr": "Aucune commande correspondante",
-  "pt": "Sem comandos correspondentes"
- },
- "search_setting": {
-  "it": "Impostazioni",
-  "en": "Settings",
-  "de": "Einstellungen",
-  "es": "Ajustes",
-  "fr": "Réglages",
-  "pt": "Definições"
- },
- "search_tab": {
-  "it": "Scheda",
-  "en": "Tab",
-  "de": "Registerkarte",
-  "es": "Pestaña",
-  "fr": "Onglet",
-  "pt": "Separador"
- },
- "settings": {
-  "it": "Impostazioni",
-  "en": "Settings",
-  "de": "Einstellungen",
-  "es": "Ajustes",
-  "fr": "Réglages",
-  "pt": "Definições"
- },
- "settings_auto": {
-  "it": "Le impostazioni si salvano da sole e restano dopo il riavvio",
-  "en": "Settings save themselves and survive a restart",
-  "de": "Einstellungen werden automatisch gespeichert und bleiben nach einem Neustart erhalten",
-  "es": "Los ajustes se guardan solos y se conservan tras reiniciar",
-  "fr": "Les réglages s’enregistrent automatiquement et sont conservés après un redémarrage",
-  "pt": "As definições guardam-se sozinhas e mantêm-se após reiniciar"
- },
- "sheet1": {
-  "it": "Tavola 1 · A3",
-  "en": "Sheet 1 · A3",
-  "de": "Blatt 1 · A3",
-  "es": "Plano 1 · A3",
-  "fr": "Plan 1 · A3",
-  "pt": "Folha 1 · A3"
- },
- "sheet_body": {
-  "it": "Editor della tavola (carta, cartiglio, viste, quote): arriva in U4.",
-  "en": "Sheet editor (paper, title block, views, dimensions): comes in U4.",
-  "de": "Blatteditor (Papier, Schriftfeld, Ansichten, Maße): kommt in U4.",
-  "es": "Editor del plano (papel, cajetín, vistas, cotas): llega en U4.",
-  "fr": "Éditeur de plan (papier, cartouche, vues, cotes) : arrive en U4.",
-  "pt": "Editor da folha (papel, legenda, vistas, cotas): chega no U4."
- },
- "sheets": {
-  "it": "Tavole",
-  "en": "Sheets",
-  "de": "Blätter",
-  "es": "Planos",
-  "fr": "Plans",
-  "pt": "Folhas"
- },
- "shortcut": {
-  "it": "Scorciatoia",
-  "en": "Shortcut",
-  "de": "Tastenkürzel",
-  "es": "Atajo",
-  "fr": "Raccourci",
-  "pt": "Atalho"
- },
- "shortcuts": {
-  "it": "Scorciatoie",
-  "en": "Shortcuts",
-  "de": "Tastenkürzel",
-  "es": "Atajos",
-  "fr": "Raccourcis",
-  "pt": "Atalhos"
- },
- "shortcuts_hint": {
-  "it": "Le scorciatoie vengono dalla tabella dei comandi",
-  "en": "Shortcuts come from the command table",
-  "de": "Die Tastenkürzel stammen aus der Befehlstabelle",
-  "es": "Los atajos vienen de la tabla de comandos",
-  "fr": "Les raccourcis proviennent de la table des commandes",
-  "pt": "Os atalhos vêm da tabela de comandos"
- },
- "side_view": {
-  "it": "Vista laterale",
-  "en": "Side view",
-  "de": "Seitenansicht",
-  "es": "Vista lateral",
-  "fr": "Vue latérale",
-  "pt": "Vista lateral"
- },
- "standover": {
-  "it": "Standover",
-  "en": "Standover",
-  "de": "Überstandshöhe",
-  "es": "Altura de paso",
-  "fr": "Hauteur d’enjambement",
-  "pt": "Altura de transposição"
- },
- "start": {
-  "it": "Inizio",
-  "en": "Start",
-  "de": "Start",
-  "es": "Inicio",
-  "fr": "Accueil",
-  "pt": "Início"
- },
- "starter": {
-  "it": "Partenza",
-  "en": "Starter",
-  "de": "Startprojekt",
-  "es": "Proyecto inicial",
-  "fr": "Projet de départ",
-  "pt": "Projeto inicial"
- },
- "starters": {
-  "it": "Progetti di partenza",
-  "en": "Starter projects",
-  "de": "Startprojekte",
-  "es": "Proyectos iniciales",
-  "fr": "Projets de départ",
-  "pt": "Projetos iniciais"
- },
- "stays_tubular": {
-  "it": "Con lo yoke schematico i foderi non hanno una sezione propria: scegli «Due foderi tubolari» in Carro e movimento per modificarli.",
-  "en": "With the schematic yoke the stays have no section of their own: choose “Two tubular stays” in Rear triangle and bottom bracket to edit them.",
-  "de": "Mit dem schematischen Joch haben die Streben keinen eigenen Querschnitt: Wähle „Zwei Rohrstreben“ unter Hinterbau und Tretlager, um sie zu bearbeiten.",
-  "es": "Con el yugo esquemático las vainas no tienen sección propia: elige «Dos vainas tubulares» en Triángulo trasero y pedalier para editarlas.",
-  "fr": "Avec la chape schématique, les bases n’ont pas de section propre : choisissez « Deux bases tubulaires » dans Triangle arrière et boîtier pour les modifier.",
-  "pt": "Com o garfo esquemático as escoras não têm secção própria: escolha «Duas escoras tubulares» em Triângulo traseiro e movimento pedaleiro para as editar."
- },
- "stub_body": {
-  "it": "Questo comando è uno scheletro: la sua interfaccia arriva nella fase indicata.",
-  "en": "This command is a skeleton: its interface comes in the phase shown.",
-  "de": "Dieser Befehl ist ein Gerüst: Seine Oberfläche kommt in der angegebenen Phase.",
-  "es": "Este comando es un esqueleto: su interfaz llega en la fase indicada.",
-  "fr": "Cette commande est un squelette : son interface arrive dans la phase indiquée.",
-  "pt": "Este comando é um esqueleto: a sua interface chega na fase indicada."
- },
- "system": {
-  "it": "Come il sistema",
-  "en": "Follow system",
-  "de": "Wie das System",
-  "es": "Como el sistema",
-  "fr": "Comme le système",
-  "pt": "Como o sistema"
- },
- "tab.aspetto": {
-  "it": "Aspetto",
-  "en": "Appearance",
-  "de": "Aussehen",
-  "es": "Aspecto",
-  "fr": "Apparence",
-  "pt": "Aspeto"
- },
- "tab.ciclista": {
-  "it": "Ciclista",
-  "en": "Rider",
-  "de": "Fahrer",
-  "es": "Ciclista",
-  "fr": "Cycliste",
-  "pt": "Ciclista"
- },
- "tab.componenti": {
-  "it": "Componenti",
-  "en": "Components",
-  "de": "Komponenten",
-  "es": "Componentes",
-  "fr": "Composants",
-  "pt": "Componentes"
- },
- "tab.confronta": {
-  "it": "Confronta",
-  "en": "Compare",
-  "de": "Vergleichen",
-  "es": "Comparar",
-  "fr": "Comparer",
-  "pt": "Comparar"
- },
- "tab.esporta": {
-  "it": "Esporta",
-  "en": "Export",
-  "de": "Exportieren",
-  "es": "Exportar",
-  "fr": "Exporter",
-  "pt": "Exportar"
- },
- "tab.esporta3d": {
-  "it": "Esporta",
-  "en": "Export",
-  "de": "Exportieren",
-  "es": "Exportar",
-  "fr": "Exporter",
-  "pt": "Exportar"
- },
- "tab.genera": {
-  "it": "Genera",
-  "en": "Generate",
-  "de": "Erzeugen",
-  "es": "Generar",
-  "fr": "Générer",
-  "pt": "Gerar"
- },
- "tab.officina": {
-  "it": "Officina",
-  "en": "Workshop",
-  "de": "Werkstatt",
-  "es": "Taller",
-  "fr": "Atelier",
-  "pt": "Oficina"
- },
- "tab.quote": {
-  "it": "Quote e note",
-  "en": "Dimensions and notes",
-  "de": "Maße und Notizen",
-  "es": "Cotas y notas",
-  "fr": "Cotes et notes",
-  "pt": "Dimensões e notas"
- },
- "tab.studi": {
-  "it": "Studi",
-  "en": "Studies",
-  "de": "Studien",
-  "es": "Estudios",
-  "fr": "Études",
-  "pt": "Estudos"
- },
- "tab.tavola": {
-  "it": "Tavola",
-  "en": "Sheet",
-  "de": "Blatt",
-  "es": "Plano",
-  "fr": "Plan",
-  "pt": "Folha"
- },
- "tab.telaio": {
-  "it": "Telaio",
-  "en": "Frame",
-  "de": "Rahmen",
-  "es": "Cuadro",
-  "fr": "Cadre",
-  "pt": "Quadro"
- },
- "tab.trasmissione": {
-  "it": "Trasmissione",
-  "en": "Drivetrain",
-  "de": "Antrieb",
-  "es": "Transmisión",
-  "fr": "Transmission",
-  "pt": "Transmissão"
- },
- "tab.tubi": {
-  "it": "Tubi",
-  "en": "Tubes",
-  "de": "Rohre",
-  "es": "Tubos",
-  "fr": "Tubes",
-  "pt": "Tubos"
- },
- "tab.verifiche": {
-  "it": "Verifiche",
-  "en": "Checks",
-  "de": "Prüfungen",
-  "es": "Comprobaciones",
-  "fr": "Contrôles",
-  "pt": "Verificações"
- },
- "tab.vista3d": {
-  "it": "Vista",
-  "en": "View",
-  "de": "Ansicht",
-  "es": "Vista",
-  "fr": "Vue",
-  "pt": "Vista"
- },
- "tab.viste": {
-  "it": "Viste",
-  "en": "Views",
-  "de": "Ansichten",
-  "es": "Vistas",
-  "fr": "Vues",
-  "pt": "Vistas"
- },
- "theme": {
-  "it": "Tema",
-  "en": "Theme",
-  "de": "Farbschema",
-  "es": "Tema",
-  "fr": "Thème",
-  "pt": "Tema"
- },
- "theme_toggle": {
-  "it": "Tema chiaro / scuro",
-  "en": "Light / dark theme",
-  "de": "Helles / dunkles Farbschema",
-  "es": "Tema claro / oscuro",
-  "fr": "Thème clair / sombre",
-  "pt": "Tema claro / escuro"
- },
- "title_block": {
-  "it": "Cartiglio",
-  "en": "Title block",
-  "de": "Schriftfeld",
-  "es": "Cajetín",
-  "fr": "Cartouche",
-  "pt": "Legenda"
- },
- "toggle_params": {
-  "it": "Pannello parametri",
-  "en": "Parameter panel",
-  "de": "Parameterpanel",
-  "es": "Panel de parámetros",
-  "fr": "Panneau des paramètres",
-  "pt": "Painel de parâmetros"
- },
- "toggle_tree": {
-  "it": "Albero del progetto",
-  "en": "Project tree",
-  "de": "Projektbaum",
-  "es": "Árbol del proyecto",
-  "fr": "Arborescence du projet",
-  "pt": "Árvore do projeto"
- },
- "top_tube": {
-  "it": "Tubo orizzontale",
-  "en": "Top tube",
-  "de": "Oberrohr",
-  "es": "Tubo superior",
-  "fr": "Tube supérieur",
-  "pt": "Tubo superior"
- },
- "trail": {
-  "it": "Trail",
-  "en": "Trail",
-  "de": "Nachlauf",
-  "es": "Avance",
-  "fr": "Chasse",
-  "pt": "Avanço"
- },
- "tree": {
-  "it": "Progetto",
-  "en": "Project",
-  "de": "Projekt",
-  "es": "Proyecto",
-  "fr": "Projet",
-  "pt": "Projeto"
- },
- "tubes": {
-  "it": "Tubi",
-  "en": "Tubes",
-  "de": "Rohre",
-  "es": "Tubos",
-  "fr": "Tubes",
-  "pt": "Tubos"
- },
- "ui_scale": {
-  "it": "Scala dell'interfaccia",
-  "en": "Interface scale",
-  "de": "Skalierung der Oberfläche",
-  "es": "Escala de la interfaz",
-  "fr": "Échelle de l’interface",
-  "pt": "Escala da interface"
- },
- "ui_scale_hint": {
-  "it": "Ingrandisce testi, pannelli e comandi",
-  "en": "Enlarges text, panels and controls",
-  "de": "Vergrößert Texte, Panels und Bedienelemente",
-  "es": "Amplía textos, paneles y controles",
-  "fr": "Agrandit les textes, panneaux et commandes",
-  "pt": "Amplia textos, painéis e controlos"
- },
- "unavailable": {
-  "it": "Non disponibile ora",
-  "en": "Not available now",
-  "de": "Derzeit nicht verfügbar",
-  "es": "No disponible ahora",
-  "fr": "Indisponible pour le moment",
-  "pt": "Indisponível de momento"
- },
- "undo": {
-  "it": "Annulla",
-  "en": "Undo",
-  "de": "Rückgängig",
-  "es": "Deshacer",
-  "fr": "Annuler",
-  "pt": "Anular"
- },
- "units": {
-  "it": "Unità",
-  "en": "Units",
-  "de": "Einheiten",
-  "es": "Unidades",
-  "fr": "Unités",
-  "pt": "Unidades"
- },
- "unsaved": {
-  "it": "Modifiche non salvate",
-  "en": "Unsaved changes",
-  "de": "Ungespeicherte Änderungen",
-  "es": "Cambios sin guardar",
-  "fr": "Modifications non enregistrées",
-  "pt": "Alterações por guardar"
- },
- "untitled": {
-  "it": "Senza titolo",
-  "en": "Untitled",
-  "de": "Unbenannt",
-  "es": "Sin título",
-  "fr": "Sans titre",
-  "pt": "Sem título"
- },
- "view": {
-  "it": "Vista",
-  "en": "View",
-  "de": "Ansicht",
-  "es": "Vista",
-  "fr": "Vue",
-  "pt": "Vista"
- },
- "view_2d": {
-  "it": "2D",
-  "en": "2D",
-  "de": "2D",
-  "es": "2D",
-  "fr": "2D",
-  "pt": "2D"
- },
- "view_3d": {
-  "it": "3D",
-  "en": "3D",
-  "de": "3D",
-  "es": "3D",
-  "fr": "3D",
-  "pt": "3D"
- },
- "warnings": {
-  "it": "avvisi",
-  "en": "warnings",
-  "de": "Warnungen",
-  "es": "avisos",
-  "fr": "avertissements",
-  "pt": "avisos"
- },
- "wheel": {
-  "it": "Rotella del mouse",
-  "en": "Mouse wheel",
-  "de": "Mausrad",
-  "es": "Rueda del ratón",
-  "fr": "Molette de la souris",
-  "pt": "Roda do rato"
- },
- "wheel_hint": {
-  "it": "Sul trackpad due dita spostano la vista e il pizzico ingrandisce",
-  "en": "On a trackpad, two fingers pan and a pinch zooms",
-  "de": "Auf dem Trackpad verschieben zwei Finger die Ansicht, Aufziehen zoomt",
-  "es": "En el trackpad, dos dedos desplazan la vista y el pellizco amplía",
-  "fr": "Sur le trackpad, deux doigts déplacent la vue et le pincement zoome",
-  "pt": "No trackpad, dois dedos deslocam a vista e o gesto de pinça amplia"
- },
- "wheel_pan": {
-  "it": "Sposta la vista",
-  "en": "Pans",
-  "de": "Verschiebt die Ansicht",
-  "es": "Desplaza la vista",
-  "fr": "Déplace la vue",
-  "pt": "Desloca a vista"
- },
- "wheel_zoom": {
-  "it": "Ingrandisce",
-  "en": "Zooms",
-  "de": "Zoomt",
-  "es": "Amplía",
-  "fr": "Zoome",
-  "pt": "Amplia"
- },
- "wheelbase": {
-  "it": "Passo",
-  "en": "Wheelbase",
-  "de": "Radstand",
-  "es": "Distancia entre ejes",
-  "fr": "Empattement",
-  "pt": "Distância entre eixos"
- },
- "wheelbase_short": {
-  "it": "Passo",
-  "en": "Wheelbase",
-  "de": "Radstand",
-  "es": "Distancia entre ejes",
-  "fr": "Empattement",
-  "pt": "Distância entre eixos"
- },
- "wheels": {
-  "it": "Ruote",
-  "en": "Wheels",
-  "de": "Laufräder",
-  "es": "Ruedas",
-  "fr": "Roues",
-  "pt": "Rodas"
- },
- "window": {
-  "it": "Finestra",
-  "en": "Window",
-  "de": "Fenster",
-  "es": "Ventana",
-  "fr": "Fenêtre",
-  "pt": "Janela"
- },
- "wizard_sub": {
-  "it": "Domande sul tipo di bici (arriva in U3)",
-  "en": "Questions about the bike (comes in U3)",
-  "de": "Fragen zum Fahrrad (kommt in U3)",
-  "es": "Preguntas sobre la bici (llega en U3)",
-  "fr": "Questions sur le vélo (arrive en U3)",
-  "pt": "Perguntas sobre a bicicleta (chega no U3)"
- },
- "wizard_title": {
-  "it": "Con la procedura guidata",
-  "en": "With the wizard",
-  "de": "Mit dem Assistenten",
-  "es": "Con el asistente",
-  "fr": "Avec l’assistant",
-  "pt": "Com o assistente"
- },
- "ws_3d": {
-  "it": "3D",
-  "en": "3D",
-  "de": "3D",
-  "es": "3D",
-  "fr": "3D",
-  "pt": "3D"
- },
- "ws_disegno": {
-  "it": "Disegno",
-  "en": "Drawing",
-  "de": "Zeichnung",
-  "es": "Dibujo",
-  "fr": "Dessin",
-  "pt": "Desenho"
- },
- "ws_progetto": {
-  "it": "Progetto",
-  "en": "Project",
-  "de": "Projekt",
-  "es": "Proyecto",
-  "fr": "Projet",
-  "pt": "Projeto"
- },
- "zoom_how": {
-  "it": "Ingrandire",
-  "en": "Zooming",
-  "de": "Zoomen",
-  "es": "Ampliar",
-  "fr": "Zoomer",
-  "pt": "Ampliar"
- },
- "zoom_how_body": {
-  "it": "Rotella o pizzico attorno al puntatore; ⌘+ e ⌘− al centro; ⌘0 adatta la vista",
-  "en": "Wheel or pinch around the pointer; ⌘+ and ⌘− at the centre; ⌘0 fits the view",
-  "de": "Rad oder Pinch-Geste um den Zeiger; ⌘+ und ⌘− zur Mitte; ⌘0 passt die Ansicht ein",
-  "es": "Rueda o pellizco alrededor del puntero; ⌘+ y ⌘− en el centro; ⌘0 ajusta la vista",
-  "fr": "Molette ou pincement autour du pointeur ; ⌘+ et ⌘− au centre ; ⌘0 ajuste la vue",
-  "pt": "Roda ou pinça em torno do ponteiro; ⌘+ e ⌘− ao centro; ⌘0 ajusta a vista"
- },
- "zoom_in": {
-  "it": "Ingrandisci",
-  "en": "Zoom in",
-  "de": "Vergrößern",
-  "es": "Aumentar zoom",
-  "fr": "Augmenter le zoom",
-  "pt": "Ampliar"
- },
- "zoom_level": {
-  "it": "Ingrandimento",
-  "en": "Zoom",
-  "de": "Zoom",
-  "es": "Zoom",
-  "fr": "Zoom",
-  "pt": "Ampliação"
- },
- "zoom_out": {
-  "it": "Riduci",
-  "en": "Zoom out",
-  "de": "Verkleinern",
-  "es": "Reducir zoom",
-  "fr": "Réduire le zoom",
-  "pt": "Reduzir"
- },
- "dim_layout": {
-  "it": "Quota spostata",
-  "en": "Dimension moved",
-  "de": "Maß verschoben",
-  "es": "Cota movida",
-  "fr": "Cote déplacée",
-  "pt": "Cota movida"
- },
- "readings_reset": {
-  "it": "Ripristina la posizione delle quote",
-  "en": "Reset the dimensions' layout",
-  "de": "Lage der Maße zurücksetzen",
-  "es": "Restablecer la posición de las cotas",
-  "fr": "Réinitialiser la position des cotes",
-  "pt": "Repor a posição das cotas"
- },
- "reading_line_hint": {
-  "it": "Trascina la linea di quota per spostarla",
-  "en": "Drag the dimension line to move it",
-  "de": "Maßlinie ziehen, um sie zu verschieben",
-  "es": "Arrastra la línea de cota para moverla",
-  "fr": "Faites glisser la ligne de cote pour la déplacer",
-  "pt": "Arraste a linha de cota para a mover"
- }
+  "about": {
+    "it": "Informazioni su BikeCraft",
+    "en": "About BikeCraft",
+    "de": "Über BikeCraft",
+    "es": "Acerca de BikeCraft",
+    "fr": "À propos de BikeCraft",
+    "pt": "Acerca do BikeCraft"
+  },
+  "about_credits": {
+    "it": "Interfaccia derivata da SolidCraft (MIT OR Apache-2.0). Icone Lucide (ISC). Carattere IBM Plex Sans (SIL OFL 1.1). Dettagli in NOTICE.",
+    "en": "UI derived from SolidCraft (MIT OR Apache-2.0). Lucide icons (ISC). IBM Plex Sans font (SIL OFL 1.1). Details in NOTICE.",
+    "de": "Oberfläche abgeleitet von SolidCraft (MIT OR Apache-2.0). Lucide-Symbole (ISC). Schrift IBM Plex Sans (SIL OFL 1.1). Details in NOTICE.",
+    "es": "Interfaz derivada de SolidCraft (MIT OR Apache-2.0). Iconos Lucide (ISC). Fuente IBM Plex Sans (SIL OFL 1.1). Detalles en NOTICE.",
+    "fr": "Interface dérivée de SolidCraft (MIT OR Apache-2.0). Icônes Lucide (ISC). Police IBM Plex Sans (SIL OFL 1.1). Détails dans NOTICE.",
+    "pt": "Interface derivada do SolidCraft (MIT OR Apache-2.0). Ícones Lucide (ISC). Tipo de letra IBM Plex Sans (SIL OFL 1.1). Detalhes em NOTICE."
+  },
+  "accent": {
+    "it": "Colore di accento",
+    "en": "Accent colour",
+    "de": "Akzentfarbe",
+    "es": "Color de acento",
+    "fr": "Couleur d’accent",
+    "pt": "Cor de destaque"
+  },
+  "app_place": {
+    "it": "Applicazione",
+    "en": "Application",
+    "de": "Anwendung",
+    "es": "Aplicación",
+    "fr": "Application",
+    "pt": "Aplicação"
+  },
+  "appearance": {
+    "it": "Aspetto",
+    "en": "Appearance",
+    "de": "Aussehen",
+    "es": "Aspecto",
+    "fr": "Apparence",
+    "pt": "Aspeto"
+  },
+  "apply": {
+    "it": "Applica",
+    "en": "Apply",
+    "de": "Anwenden",
+    "es": "Aplicar",
+    "fr": "Appliquer",
+    "pt": "Aplicar"
+  },
+  "back_to": {
+    "it": "Torna a",
+    "en": "Back to",
+    "de": "Zurück zu",
+    "es": "Volver a",
+    "fr": "Revenir à",
+    "pt": "Voltar a"
+  },
+  "bb_height": {
+    "it": "Altezza movimento",
+    "en": "BB height",
+    "de": "Tretlagerhöhe",
+    "es": "Altura del pedalier",
+    "fr": "Hauteur du pédalier",
+    "pt": "Altura do pedaleiro"
+  },
+  "bb_height_short": {
+    "it": "Alt. MC",
+    "en": "BB height",
+    "de": "Tretlagerh.",
+    "es": "Alt. pedalier",
+    "fr": "Haut. pédalier",
+    "pt": "Alt. pedaleiro"
+  },
+  "bcad_later": {
+    "it": "L'import .bcad è ancora dell'adattatore Python: arriva in Rust con U2.",
+    "en": "The .bcad import still lives in the Python adapter: it comes to Rust with U2.",
+    "de": "Der .bcad-Import liegt noch im Python-Adapter: Er kommt mit U2 nach Rust.",
+    "es": "La importación .bcad sigue en el adaptador Python: llega a Rust con U2.",
+    "fr": "L’import .bcad se trouve encore dans l’adaptateur Python : il arrive en Rust avec U2.",
+    "pt": "A importação .bcad ainda está no adaptador Python: chega ao Rust com U2."
+  },
+  "blank_sub": {
+    "it": "Un telaio neutro da personalizzare",
+    "en": "A neutral frame to customise",
+    "de": "Ein neutraler Rahmen zum Anpassen",
+    "es": "Un cuadro neutro para personalizar",
+    "fr": "Un cadre neutre à personnaliser",
+    "pt": "Um quadro neutro para personalizar"
+  },
+  "blank_title": {
+    "it": "Progetto vuoto",
+    "en": "Blank project",
+    "de": "Leeres Projekt",
+    "es": "Proyecto vacío",
+    "fr": "Projet vierge",
+    "pt": "Projeto vazio"
+  },
+  "bodies": {
+    "it": "Corpi",
+    "en": "Bodies",
+    "de": "Körper",
+    "es": "Cuerpos",
+    "fr": "Corps",
+    "pt": "Corpos"
+  },
+  "cancel": {
+    "it": "Annulla",
+    "en": "Cancel",
+    "de": "Abbrechen",
+    "es": "Cancelar",
+    "fr": "Annuler",
+    "pt": "Cancelar"
+  },
+  "close": {
+    "it": "Chiudi (Esc)",
+    "en": "Close (Esc)",
+    "de": "Schließen (Esc)",
+    "es": "Cerrar (Esc)",
+    "fr": "Fermer (Esc)",
+    "pt": "Fechar (Esc)"
+  },
+  "close_body": {
+    "it": "Se non le salvi, le modifiche andranno perse.",
+    "en": "If you don't save them, the changes will be lost.",
+    "de": "Wenn du sie nicht speicherst, gehen die Änderungen verloren.",
+    "es": "Si no los guardas, los cambios se perderán.",
+    "fr": "Si vous ne les enregistrez pas, les modifications seront perdues.",
+    "pt": "Se não as guardar, as alterações serão perdidas."
+  },
+  "close_tab": {
+    "it": "Chiudi progetto",
+    "en": "Close project",
+    "de": "Projekt schließen",
+    "es": "Cerrar proyecto",
+    "fr": "Fermer le projet",
+    "pt": "Fechar projeto"
+  },
+  "close_title": {
+    "it": "Salvare le modifiche a «{name}»?",
+    "en": "Save the changes to “{name}”?",
+    "de": "Änderungen an „{name}“ speichern?",
+    "es": "¿Guardar los cambios en «{name}»?",
+    "fr": "Enregistrer les modifications de « {name} » ?",
+    "pt": "Guardar as alterações a «{name}»?"
+  },
+  "cmd.add_dim": {
+    "it": "Aggiungi quota",
+    "en": "Add dimension",
+    "de": "Maß hinzufügen",
+    "es": "Añadir cota",
+    "fr": "Ajouter une cote",
+    "pt": "Adicionar cota"
+  },
+  "cmd.add_note": {
+    "it": "Aggiungi nota",
+    "en": "Add note",
+    "de": "Notiz hinzufügen",
+    "es": "Añadir nota",
+    "fr": "Ajouter une note",
+    "pt": "Adicionar nota"
+  },
+  "cmd.add_tube": {
+    "it": "Aggiungi tubo",
+    "en": "Add tube",
+    "de": "Rohr hinzufügen",
+    "es": "Añadir tubo",
+    "fr": "Ajouter un tube",
+    "pt": "Adicionar tubo"
+  },
+  "cmd.assisted_fit": {
+    "it": "Fit assistito",
+    "en": "Assisted fit",
+    "de": "Fit-Assistent",
+    "es": "Ajuste asistido",
+    "fr": "Positionnement assisté",
+    "pt": "Ajuste assistido"
+  },
+  "cmd.bags": {
+    "it": "Borse e carichi",
+    "en": "Bags and loads",
+    "de": "Taschen und Ladung",
+    "es": "Bolsas y cargas",
+    "fr": "Sacoches et charges",
+    "pt": "Bolsas e cargas"
+  },
+  "cmd.beam": {
+    "it": "Trave",
+    "en": "Beam",
+    "de": "Träger",
+    "es": "Viga",
+    "fr": "Poutre",
+    "pt": "Viga"
+  },
+  "cmd.bottles": {
+    "it": "Borracce",
+    "en": "Bottles",
+    "de": "Trinkflaschen",
+    "es": "Bidones",
+    "fr": "Bidons",
+    "pt": "Bidões"
+  },
+  "cmd.brakes": {
+    "it": "Freni",
+    "en": "Brakes",
+    "de": "Bremsen",
+    "es": "Frenos",
+    "fr": "Freins",
+    "pt": "Travões"
+  },
+  "cmd.chain": {
+    "it": "Catena o cinghia",
+    "en": "Chain or belt",
+    "de": "Kette oder Riemen",
+    "es": "Cadena o correa",
+    "fr": "Chaîne ou courroie",
+    "pt": "Corrente ou correia"
+  },
+  "cmd.chainline": {
+    "it": "Linea catena",
+    "en": "Chainline",
+    "de": "Kettenlinie",
+    "es": "Línea de cadena",
+    "fr": "Ligne de chaîne",
+    "pt": "Linha de corrente"
+  },
+  "cmd.chainrings": {
+    "it": "Corone e pignoni",
+    "en": "Chainrings and cogs",
+    "de": "Kettenblätter und Ritzel",
+    "es": "Platos y piñones",
+    "fr": "Plateaux et pignons",
+    "pt": "Pratos e carretos"
+  },
+  "cmd.chainstays": {
+    "it": "Foderi orizzontali",
+    "en": "Chainstays",
+    "de": "Kettenstreben",
+    "es": "Vainas",
+    "fr": "Bases",
+    "pt": "Escoras inferiores"
+  },
+  "cmd.cnc": {
+    "it": "CNC",
+    "en": "CNC",
+    "de": "CNC",
+    "es": "CNC",
+    "fr": "CNC",
+    "pt": "CNC"
+  },
+  "cmd.colours": {
+    "it": "Colori",
+    "en": "Colours",
+    "de": "Farben",
+    "es": "Colores",
+    "fr": "Couleurs",
+    "pt": "Cores"
+  },
+  "cmd.connections": {
+    "it": "Report connessioni",
+    "en": "Connections report",
+    "de": "Verbindungsbericht",
+    "es": "Informe de uniones",
+    "fr": "Rapport des jonctions",
+    "pt": "Relatório de uniões"
+  },
+  "cmd.cranks": {
+    "it": "Pedivelle",
+    "en": "Cranks",
+    "de": "Kurbeln",
+    "es": "Bielas",
+    "fr": "Manivelles",
+    "pt": "Braços do pedaleiro"
+  },
+  "cmd.cut_list": {
+    "it": "Distinta di taglio",
+    "en": "Cut list",
+    "de": "Zuschnittliste",
+    "es": "Lista de corte",
+    "fr": "Liste de coupe",
+    "pt": "Lista de corte"
+  },
+  "cmd.decals": {
+    "it": "Decalcomanie",
+    "en": "Decals",
+    "de": "Dekore",
+    "es": "Calcomanías",
+    "fr": "Décors",
+    "pt": "Decalques"
+  },
+  "cmd.deltas": {
+    "it": "Differenze",
+    "en": "Deltas",
+    "de": "Differenzen",
+    "es": "Diferencias",
+    "fr": "Écarts",
+    "pt": "Diferenças"
+  },
+  "cmd.derailleurs": {
+    "it": "Deragliatori",
+    "en": "Derailleurs",
+    "de": "Schaltung",
+    "es": "Desviadores",
+    "fr": "Dérailleurs",
+    "pt": "Desviadores"
+  },
+  "cmd.drawing_settings": {
+    "it": "Impostazioni disegno",
+    "en": "Drawing settings",
+    "de": "Zeichnungseinstellungen",
+    "es": "Ajustes del dibujo",
+    "fr": "Paramètres du dessin",
+    "pt": "Definições do desenho"
+  },
+  "cmd.drive_compat": {
+    "it": "Compatibilità",
+    "en": "Compatibility",
+    "de": "Kompatibilität",
+    "es": "Compatibilidad",
+    "fr": "Compatibilité",
+    "pt": "Compatibilidade"
+  },
+  "cmd.drive_lab": {
+    "it": "Laboratorio",
+    "en": "Lab",
+    "de": "Labor",
+    "es": "Laboratorio",
+    "fr": "Laboratoire",
+    "pt": "Laboratório"
+  },
+  "cmd.drive_wizard": {
+    "it": "Configura",
+    "en": "Configure",
+    "de": "Konfigurieren",
+    "es": "Configurar",
+    "fr": "Configurer",
+    "pt": "Configurar"
+  },
+  "cmd.export_bodies": {
+    "it": "Corpi singoli",
+    "en": "Individual bodies",
+    "de": "Einzelne Körper",
+    "es": "Cuerpos individuales",
+    "fr": "Corps séparés",
+    "pt": "Corpos individuais"
+  },
+  "cmd.export_bom": {
+    "it": "Distinta base",
+    "en": "Bill of materials",
+    "de": "Stückliste",
+    "es": "Lista de materiales",
+    "fr": "Nomenclature",
+    "pt": "Lista de materiais"
+  },
+  "cmd.export_components": {
+    "it": "Solo componenti",
+    "en": "Components only",
+    "de": "Nur Komponenten",
+    "es": "Solo componentes",
+    "fr": "Composants seuls",
+    "pt": "Só componentes"
+  },
+  "cmd.export_csv": {
+    "it": "Tabella CSV",
+    "en": "Construction table",
+    "de": "Konstruktionstabelle",
+    "es": "Tabla de construcción",
+    "fr": "Tableau de construction",
+    "pt": "Tabela de construção"
+  },
+  "cmd.export_dxf": {
+    "it": "DXF",
+    "en": "DXF",
+    "de": "DXF",
+    "es": "DXF",
+    "fr": "DXF",
+    "pt": "DXF"
+  },
+  "cmd.export_mesh": {
+    "it": "Mesh anteprima",
+    "en": "Preview mesh",
+    "de": "Vorschau-Mesh",
+    "es": "Malla de vista previa",
+    "fr": "Maillage d’aperçu",
+    "pt": "Malha de pré-visualização"
+  },
+  "cmd.export_pdf": {
+    "it": "PDF",
+    "en": "PDF",
+    "de": "PDF",
+    "es": "PDF",
+    "fr": "PDF",
+    "pt": "PDF"
+  },
+  "cmd.export_png": {
+    "it": "PNG/JPG",
+    "en": "PNG/JPG",
+    "de": "PNG/JPG",
+    "es": "PNG/JPG",
+    "fr": "PNG/JPG",
+    "pt": "PNG/JPG"
+  },
+  "cmd.export_reports": {
+    "it": "Report",
+    "en": "Reports",
+    "de": "Berichte",
+    "es": "Informes",
+    "fr": "Rapports",
+    "pt": "Relatórios"
+  },
+  "cmd.export_step": {
+    "it": "STEP",
+    "en": "STEP",
+    "de": "STEP",
+    "es": "STEP",
+    "fr": "STEP",
+    "pt": "STEP"
+  },
+  "cmd.export_svg": {
+    "it": "SVG",
+    "en": "SVG",
+    "de": "SVG",
+    "es": "SVG",
+    "fr": "SVG",
+    "pt": "SVG"
+  },
+  "cmd.fenders": {
+    "it": "Parafanghi",
+    "en": "Fenders",
+    "de": "Schutzbleche",
+    "es": "Guardabarros",
+    "fr": "Garde-boue",
+    "pt": "Guarda-lamas"
+  },
+  "cmd.fork": {
+    "it": "Forcella",
+    "en": "Fork",
+    "de": "Gabel",
+    "es": "Horquilla",
+    "fr": "Fourche",
+    "pt": "Forqueta"
+  },
+  "cmd.fork_travel": {
+    "it": "Escursione forcella",
+    "en": "Fork travel",
+    "de": "Federweg der Gabel",
+    "es": "Recorrido de la horquilla",
+    "fr": "Débattement de la fourche",
+    "pt": "Curso da forqueta"
+  },
+  "cmd.frame_bag": {
+    "it": "Dima borsa telaio",
+    "en": "Frame-bag template",
+    "de": "Schablone Rahmentasche",
+    "es": "Plantilla de bolsa de cuadro",
+    "fr": "Gabarit de sacoche de cadre",
+    "pt": "Molde de bolsa de quadro"
+  },
+  "cmd.from_catalog": {
+    "it": "Dal catalogo",
+    "en": "From catalog",
+    "de": "Aus dem Katalog",
+    "es": "Del catálogo",
+    "fr": "Du catalogue",
+    "pt": "Do catálogo"
+  },
+  "cmd.gear_table": {
+    "it": "Tabella rapporti",
+    "en": "Gear table",
+    "de": "Übersetzungstabelle",
+    "es": "Tabla de desarrollos",
+    "fr": "Tableau des rapports",
+    "pt": "Tabela de relações"
+  },
+  "cmd.generate_step": {
+    "it": "Genera STEP",
+    "en": "Generate STEP",
+    "de": "STEP erzeugen",
+    "es": "Generar STEP",
+    "fr": "Générer le STEP",
+    "pt": "Gerar STEP"
+  },
+  "cmd.handlebar": {
+    "it": "Manubrio",
+    "en": "Handlebar",
+    "de": "Lenker",
+    "es": "Manillar",
+    "fr": "Cintre",
+    "pt": "Guiador"
+  },
+  "cmd.headset": {
+    "it": "Serie sterzo",
+    "en": "Headset",
+    "de": "Steuersatz",
+    "es": "Juego de dirección",
+    "fr": "Jeu de direction",
+    "pt": "Caixa de direção"
+  },
+  "cmd.import_geometry": {
+    "it": "Importa geometria",
+    "en": "Import geometry",
+    "de": "Geometrie importieren",
+    "es": "Importar geometría",
+    "fr": "Importer la géométrie",
+    "pt": "Importar geometria"
+  },
+  "cmd.lean": {
+    "it": "Luce in piega",
+    "en": "Lean clearance",
+    "de": "Bodenfreiheit in Schräglage",
+    "es": "Holgura en inclinación",
+    "fr": "Garde en inclinaison",
+    "pt": "Folga em inclinação"
+  },
+  "cmd.lock": {
+    "it": "Blocca telaio",
+    "en": "Lock frame",
+    "de": "Rahmen sperren",
+    "es": "Bloquear cuadro",
+    "fr": "Verrouiller le cadre",
+    "pt": "Bloquear quadro"
+  },
+  "cmd.long_john": {
+    "it": "Long John",
+    "en": "Long John",
+    "de": "Long John",
+    "es": "Long John",
+    "fr": "Long John",
+    "pt": "Long John"
+  },
+  "cmd.longtail": {
+    "it": "Longtail",
+    "en": "Longtail",
+    "de": "Longtail",
+    "es": "Longtail",
+    "fr": "Longtail",
+    "pt": "Longtail"
+  },
+  "cmd.mass": {
+    "it": "Massa e carichi",
+    "en": "Mass and loads",
+    "de": "Masse und Lasten",
+    "es": "Masa y cargas",
+    "fr": "Masse et charges",
+    "pt": "Massa e cargas"
+  },
+  "cmd.material": {
+    "it": "Materiale per tubo",
+    "en": "Tube material",
+    "de": "Material je Rohr",
+    "es": "Material por tubo",
+    "fr": "Matériau par tube",
+    "pt": "Material por tubo"
+  },
+  "cmd.measure3d": {
+    "it": "Misura",
+    "en": "Measure",
+    "de": "Messen",
+    "es": "Medir",
+    "fr": "Mesurer",
+    "pt": "Medir"
+  },
+  "cmd.miter_templates": {
+    "it": "Dime intestature",
+    "en": "Miter templates",
+    "de": "Ausklinkschablonen",
+    "es": "Plantillas de entallado",
+    "fr": "Gabarits de grugeage",
+    "pt": "Moldes de entalhe"
+  },
+  "cmd.miters": {
+    "it": "Intestature",
+    "en": "Miters",
+    "de": "Ausklinkungen",
+    "es": "Entallados",
+    "fr": "Grugeages",
+    "pt": "Entalhes"
+  },
+  "cmd.multi_sheet": {
+    "it": "Più progetti",
+    "en": "Multi-project sheets",
+    "de": "Mehrprojekt-Blätter",
+    "es": "Planos de varios proyectos",
+    "fr": "Plans multiprojets",
+    "pt": "Folhas de vários projetos"
+  },
+  "cmd.open_freecad": {
+    "it": "FreeCAD",
+    "en": "FreeCAD",
+    "de": "FreeCAD",
+    "es": "FreeCAD",
+    "fr": "FreeCAD",
+    "pt": "FreeCAD"
+  },
+  "cmd.open_solidcraft": {
+    "it": "Apri in CAD esterno",
+    "en": "Open in external CAD",
+    "de": "In externem CAD öffnen",
+    "es": "Abrir en CAD externo",
+    "fr": "Ouvrir dans une CAO externe",
+    "pt": "Abrir em CAD externo"
+  },
+  "cmd.orbit": {
+    "it": "Orbita",
+    "en": "Orbit",
+    "de": "Orbit",
+    "es": "Órbita",
+    "fr": "Orbite",
+    "pt": "Órbita"
+  },
+  "cmd.paper": {
+    "it": "Carta e scala",
+    "en": "Paper and scale",
+    "de": "Papier und Maßstab",
+    "es": "Papel y escala",
+    "fr": "Papier et échelle",
+    "pt": "Papel e escala"
+  },
+  "cmd.parts_library": {
+    "it": "Libreria parti",
+    "en": "Parts library",
+    "de": "Bauteilbibliothek",
+    "es": "Biblioteca de piezas",
+    "fr": "Bibliothèque de pièces",
+    "pt": "Biblioteca de peças"
+  },
+  "cmd.pedals": {
+    "it": "Pedali",
+    "en": "Pedals",
+    "de": "Pedale",
+    "es": "Pedales",
+    "fr": "Pédales",
+    "pt": "Pedais"
+  },
+  "cmd.posture": {
+    "it": "Postura e pedalata",
+    "en": "Posture and pedalling",
+    "de": "Haltung und Tretbewegung",
+    "es": "Postura y pedaleo",
+    "fr": "Posture et pédalage",
+    "pt": "Postura e pedalada"
+  },
+  "cmd.power_unit": {
+    "it": "Motore e cambio",
+    "en": "Power unit and gearbox",
+    "de": "Motor und Getriebe",
+    "es": "Motor y caja de cambios",
+    "fr": "Moteur et boîte de vitesses",
+    "pt": "Motor e caixa de velocidades"
+  },
+  "cmd.primary": {
+    "it": "Dimensioni principali",
+    "en": "Primary dimensions",
+    "de": "Hauptmaße",
+    "es": "Dimensiones principales",
+    "fr": "Dimensions principales",
+    "pt": "Dimensões principais"
+  },
+  "cmd.profile": {
+    "it": "Profilo e curve",
+    "en": "Profile and bends",
+    "de": "Profil und Biegungen",
+    "es": "Perfil y curvas",
+    "fr": "Profil et cintrages",
+    "pt": "Perfil e curvas"
+  },
+  "cmd.project_checks": {
+    "it": "Verifiche progetto",
+    "en": "Project checks",
+    "de": "Projektprüfungen",
+    "es": "Comprobaciones del proyecto",
+    "fr": "Contrôles du projet",
+    "pt": "Verificações do projeto"
+  },
+  "cmd.pump": {
+    "it": "Pompa",
+    "en": "Pump",
+    "de": "Pumpe",
+    "es": "Bomba",
+    "fr": "Pompe",
+    "pt": "Bomba"
+  },
+  "cmd.rack": {
+    "it": "Portapacchi",
+    "en": "Rack",
+    "de": "Gepäckträger",
+    "es": "Portaequipajes",
+    "fr": "Porte-bagages",
+    "pt": "Porta-bagagens"
+  },
+  "cmd.rear": {
+    "it": "Carro posteriore",
+    "en": "Rear end",
+    "de": "Hinterbau",
+    "es": "Parte trasera",
+    "fr": "Arrière du cadre",
+    "pt": "Traseira"
+  },
+  "cmd.rear_triangle": {
+    "it": "Triangolo posteriore",
+    "en": "Rear triangle",
+    "de": "Hinterbaudreieck",
+    "es": "Triángulo trasero",
+    "fr": "Triangle arrière",
+    "pt": "Triângulo traseiro"
+  },
+  "cmd.references": {
+    "it": "Riferimenti",
+    "en": "References",
+    "de": "Referenzen",
+    "es": "Referencias",
+    "fr": "Références",
+    "pt": "Referências"
+  },
+  "cmd.reset_dims": {
+    "it": "Ripristina layout",
+    "en": "Reset layout",
+    "de": "Layout zurücksetzen",
+    "es": "Restablecer disposición",
+    "fr": "Réinitialiser la disposition",
+    "pt": "Repor disposição"
+  },
+  "cmd.rider_profile": {
+    "it": "Profilo",
+    "en": "Profile",
+    "de": "Profil",
+    "es": "Perfil",
+    "fr": "Profil",
+    "pt": "Perfil"
+  },
+  "cmd.routing": {
+    "it": "Passaggio cavi",
+    "en": "Cable routing",
+    "de": "Zugführung",
+    "es": "Guiado de cables",
+    "fr": "Passage des câbles",
+    "pt": "Passagem de cabos"
+  },
+  "cmd.saddle": {
+    "it": "Sella",
+    "en": "Saddle",
+    "de": "Sattel",
+    "es": "Sillín",
+    "fr": "Selle",
+    "pt": "Selim"
+  },
+  "cmd.seatpost": {
+    "it": "Reggisella",
+    "en": "Seatpost",
+    "de": "Sattelstütze",
+    "es": "Tija de sillín",
+    "fr": "Tige de selle",
+    "pt": "Espigão de selim"
+  },
+  "cmd.seatstays": {
+    "it": "Foderi verticali",
+    "en": "Seatstays",
+    "de": "Sitzstreben",
+    "es": "Tirantes",
+    "fr": "Haubans",
+    "pt": "Escoras superiores"
+  },
+  "cmd.section": {
+    "it": "Sezione",
+    "en": "Section",
+    "de": "Schnitt",
+    "es": "Corte",
+    "fr": "Coupe",
+    "pt": "Secção"
+  },
+  "cmd.sections": {
+    "it": "Sezioni",
+    "en": "Sections",
+    "de": "Querschnitte",
+    "es": "Secciones",
+    "fr": "Sections",
+    "pt": "Secções"
+  },
+  "cmd.separate_window": {
+    "it": "Finestra separata",
+    "en": "Separate window",
+    "de": "Eigenes Fenster",
+    "es": "Ventana separada",
+    "fr": "Fenêtre séparée",
+    "pt": "Janela separada"
+  },
+  "cmd.shoes": {
+    "it": "Scarpe e tacchette",
+    "en": "Shoes and cleats",
+    "de": "Schuhe und Pedalplatten",
+    "es": "Zapatillas y calas",
+    "fr": "Chaussures et cales",
+    "pt": "Sapatos e tacos"
+  },
+  "cmd.show_rider": {
+    "it": "Mostra ciclista",
+    "en": "Show rider",
+    "de": "Fahrer anzeigen",
+    "es": "Mostrar ciclista",
+    "fr": "Afficher le cycliste",
+    "pt": "Mostrar ciclista"
+  },
+  "cmd.sleeves": {
+    "it": "Manicotti",
+    "en": "Sleeves",
+    "de": "Manschetten",
+    "es": "Manguitos",
+    "fr": "Manchons",
+    "pt": "Mangas"
+  },
+  "cmd.solve_modes": {
+    "it": "Modi di calcolo",
+    "en": "Solve modes",
+    "de": "Berechnungsmodi",
+    "es": "Modos de cálculo",
+    "fr": "Modes de calcul",
+    "pt": "Modos de cálculo"
+  },
+  "cmd.sources": {
+    "it": "Fonti delle quote",
+    "en": "Dimension sources",
+    "de": "Maßquellen",
+    "es": "Fuentes de las cotas",
+    "fr": "Sources des cotes",
+    "pt": "Fontes das cotas"
+  },
+  "cmd.special": {
+    "it": "Telai speciali",
+    "en": "Special frames",
+    "de": "Spezialrahmen",
+    "es": "Cuadros especiales",
+    "fr": "Cadres spéciaux",
+    "pt": "Quadros especiais"
+  },
+  "cmd.standard_dims": {
+    "it": "Quote standard",
+    "en": "Standard dimensions",
+    "de": "Standardmaße",
+    "es": "Cotas estándar",
+    "fr": "Cotes standard",
+    "pt": "Cotas padrão"
+  },
+  "cmd.steering": {
+    "it": "Sterzo",
+    "en": "Steering",
+    "de": "Lenkung",
+    "es": "Dirección",
+    "fr": "Direction",
+    "pt": "Direção"
+  },
+  "cmd.stem": {
+    "it": "Attacco",
+    "en": "Stem",
+    "de": "Vorbau",
+    "es": "Potencia",
+    "fr": "Potence",
+    "pt": "Avanço"
+  },
+  "cmd.tandem": {
+    "it": "Tandem",
+    "en": "Tandem",
+    "de": "Tandem",
+    "es": "Tándem",
+    "fr": "Tandem",
+    "pt": "Tandem"
+  },
+  "cmd.title_block": {
+    "it": "Cartiglio",
+    "en": "Title block",
+    "de": "Schriftfeld",
+    "es": "Cajetín",
+    "fr": "Cartouche",
+    "pt": "Legenda"
+  },
+  "cmd.tolerances": {
+    "it": "Tolleranze appoggi",
+    "en": "Support tolerances",
+    "de": "Auflagetoleranzen",
+    "es": "Tolerancias de apoyo",
+    "fr": "Tolérances d’appui",
+    "pt": "Tolerâncias de apoio"
+  },
+  "cmd.topology": {
+    "it": "Topologie",
+    "en": "Topologies",
+    "de": "Topologien",
+    "es": "Topologías",
+    "fr": "Topologies",
+    "pt": "Topologias"
+  },
+  "cmd.tube_catalog": {
+    "it": "Catalogo tubi",
+    "en": "Tube catalog",
+    "de": "Rohrkatalog",
+    "es": "Catálogo de tubos",
+    "fr": "Catalogue de tubes",
+    "pt": "Catálogo de tubos"
+  },
+  "cmd.uci": {
+    "it": "UCI",
+    "en": "UCI",
+    "de": "UCI",
+    "es": "UCI",
+    "fr": "UCI",
+    "pt": "UCI"
+  },
+  "cmd.view_chainstay": {
+    "it": "Piano foderi orizz.",
+    "en": "Chainstay plane",
+    "de": "Kettenstrebenebene",
+    "es": "Plano de vainas",
+    "fr": "Plan des bases",
+    "pt": "Plano escoras inf."
+  },
+  "cmd.view_cockpit": {
+    "it": "Pianta cockpit",
+    "en": "Cockpit plan",
+    "de": "Draufsicht Cockpit",
+    "es": "Planta del puesto de mando",
+    "fr": "Plan du poste",
+    "pt": "Vista superior do guiador"
+  },
+  "cmd.view_seatstay": {
+    "it": "Piano foderi vert.",
+    "en": "Seatstay plane",
+    "de": "Sitzstrebenebene",
+    "es": "Plano de tirantes",
+    "fr": "Plan des haubans",
+    "pt": "Plano escoras sup."
+  },
+  "cmd.view_side": {
+    "it": "Laterale",
+    "en": "Side",
+    "de": "Seitenansicht",
+    "es": "Lateral",
+    "fr": "Vue latérale",
+    "pt": "Lateral"
+  },
+  "cmd.visible_parts": {
+    "it": "Parti visibili",
+    "en": "Visible parts",
+    "de": "Sichtbare Teile",
+    "es": "Partes visibles",
+    "fr": "Éléments visibles",
+    "pt": "Peças visíveis"
+  },
+  "cmd.vs_photo": {
+    "it": "Con una foto",
+    "en": "Against a photo",
+    "de": "Mit einem Foto",
+    "es": "Con una foto",
+    "fr": "Avec une photo",
+    "pt": "Com uma fotografia"
+  },
+  "cmd.vs_revision": {
+    "it": "Con una revisione",
+    "en": "Against a revision",
+    "de": "Mit einer Revision",
+    "es": "Con una revisión",
+    "fr": "Avec une révision",
+    "pt": "Com uma revisão"
+  },
+  "cmd.wheels": {
+    "it": "Ruote",
+    "en": "Wheels",
+    "de": "Laufräder",
+    "es": "Ruedas",
+    "fr": "Roues",
+    "pt": "Rodas"
+  },
+  "collapse": {
+    "it": "Comprimi",
+    "en": "Collapse",
+    "de": "Einklappen",
+    "es": "Contraer",
+    "fr": "Réduire",
+    "pt": "Recolher"
+  },
+  "command": {
+    "it": "Comando",
+    "en": "Command",
+    "de": "Befehl",
+    "es": "Comando",
+    "fr": "Commande",
+    "pt": "Comando"
+  },
+  "components": {
+    "it": "Componenti",
+    "en": "Components",
+    "de": "Komponenten",
+    "es": "Componentes",
+    "fr": "Composants",
+    "pt": "Componentes"
+  },
+  "created": {
+    "it": "Creato",
+    "en": "Created",
+    "de": "Erstellt",
+    "es": "Creado",
+    "fr": "Créé",
+    "pt": "Criado"
+  },
+  "dark": {
+    "it": "Scuro",
+    "en": "Dark",
+    "de": "Dunkel",
+    "es": "Oscuro",
+    "fr": "Sombre",
+    "pt": "Escuro"
+  },
+  "dim_change": {
+    "it": "Quota",
+    "en": "Dimension",
+    "de": "Maß",
+    "es": "Cota",
+    "fr": "Cote",
+    "pt": "Cota"
+  },
+  "dim_limited": {
+    "it": "Alcuni valori non sono raggiungibili con i vincoli attivi: resta l'ultimo valido",
+    "en": "Some values cannot be reached with the active constraints: the last valid one stays",
+    "de": "Einige Werte sind mit den aktiven Bedingungen nicht erreichbar: Der letzte gültige bleibt.",
+    "es": "Algunos valores no se pueden alcanzar con las restricciones activas: se mantiene el último válido.",
+    "fr": "Certaines valeurs ne peuvent pas être atteintes avec les contraintes actives : la dernière valeur valide est conservée.",
+    "pt": "Alguns valores não podem ser atingidos com as restrições ativas: mantém-se o último válido."
+  },
+  "dimensions": {
+    "it": "Quote",
+    "en": "Dimensions",
+    "de": "Maße",
+    "es": "Cotas",
+    "fr": "Cotes",
+    "pt": "Cotas"
+  },
+  "discard": {
+    "it": "Scarta",
+    "en": "Discard",
+    "de": "Verwerfen",
+    "es": "Descartar",
+    "fr": "Abandonner",
+    "pt": "Descartar"
+  },
+  "done": {
+    "it": "Fatto",
+    "en": "Done",
+    "de": "Fertig",
+    "es": "Hecho",
+    "fr": "Terminé",
+    "pt": "Concluído"
+  },
+  "dont_save": {
+    "it": "Non salvare",
+    "en": "Don't save",
+    "de": "Nicht speichern",
+    "es": "No guardar",
+    "fr": "Ne pas enregistrer",
+    "pt": "Não guardar"
+  },
+  "drag_dim": {
+    "it": "Trascina la quota sul disegno",
+    "en": "Drag the dimension on the drawing",
+    "de": "Ziehe das Maß auf die Zeichnung",
+    "es": "Arrastra la cota sobre el dibujo",
+    "fr": "Faites glisser la cote sur le dessin",
+    "pt": "Arraste a cota no desenho"
+  },
+  "edit": {
+    "it": "Composizione",
+    "en": "Edit",
+    "de": "Bearbeiten",
+    "es": "Edición",
+    "fr": "Édition",
+    "pt": "Edição"
+  },
+  "eff_head_angle": {
+    "it": "Angolo sterzo effettivo",
+    "en": "Effective head angle",
+    "de": "Effektiver Lenkwinkel",
+    "es": "Ángulo efectivo de dirección",
+    "fr": "Angle de direction effectif",
+    "pt": "Ângulo efetivo da direção"
+  },
+  "eff_reach": {
+    "it": "Reach effettivo",
+    "en": "Effective reach",
+    "de": "Effektiver Reach",
+    "es": "Reach efectivo",
+    "fr": "Reach effectif",
+    "pt": "Reach efetivo"
+  },
+  "eff_seat_angle": {
+    "it": "Angolo sella effettivo",
+    "en": "Effective seat angle",
+    "de": "Effektiver Sitzwinkel",
+    "es": "Ángulo efectivo del tubo del sillín",
+    "fr": "Angle effectif du tube de selle",
+    "pt": "Ângulo efetivo do tubo do selim"
+  },
+  "eff_stack": {
+    "it": "Stack effettivo",
+    "en": "Effective stack",
+    "de": "Effektiver Stack",
+    "es": "Stack efectivo",
+    "fr": "Stack effectif",
+    "pt": "Stack efetivo"
+  },
+  "example": {
+    "it": "Esempio",
+    "en": "Example",
+    "de": "Beispiel",
+    "es": "Ejemplo",
+    "fr": "Exemple",
+    "pt": "Exemplo"
+  },
+  "examples": {
+    "it": "Esempi",
+    "en": "Examples",
+    "de": "Beispiele",
+    "es": "Ejemplos",
+    "fr": "Exemples",
+    "pt": "Exemplos"
+  },
+  "expand": {
+    "it": "Espandi",
+    "en": "Expand",
+    "de": "Ausklappen",
+    "es": "Expandir",
+    "fr": "Développer",
+    "pt": "Expandir"
+  },
+  "field.bb_drop": {
+    "it": "Drop movimento",
+    "en": "BB drop",
+    "de": "Tretlagerabsenkung",
+    "es": "Caída del pedalier",
+    "fr": "Abaissement du pédalier",
+    "pt": "Desnível do movimento pedaleiro"
+  },
+  "field.chainstay": {
+    "it": "Foderi orizzontali",
+    "en": "Chainstay",
+    "de": "Kettenstreben",
+    "es": "Vainas",
+    "fr": "Bases",
+    "pt": "Escoras inferiores"
+  },
+  "field.head_angle": {
+    "it": "Angolo sterzo",
+    "en": "Head angle",
+    "de": "Lenkwinkel",
+    "es": "Ángulo de dirección",
+    "fr": "Angle de direction",
+    "pt": "Ângulo de direção"
+  },
+  "field.reach": {
+    "it": "Reach",
+    "en": "Reach",
+    "de": "Reach",
+    "es": "Reach",
+    "fr": "Reach",
+    "pt": "Reach"
+  },
+  "field.seat_angle": {
+    "it": "Angolo sella",
+    "en": "Seat angle",
+    "de": "Sitzwinkel",
+    "es": "Ángulo del tubo del sillín",
+    "fr": "Angle du tube de selle",
+    "pt": "Ângulo do tubo do selim"
+  },
+  "field.stack": {
+    "it": "Stack",
+    "en": "Stack",
+    "de": "Stack",
+    "es": "Stack",
+    "fr": "Stack",
+    "pt": "Stack"
+  },
+  "field_invalid": {
+    "it": "{field}: «{text}» non è un numero",
+    "en": "{field}: “{text}” is not a number",
+    "de": "{field}: „{text}“ ist keine Zahl",
+    "es": "{field}: «{text}» no es un número",
+    "fr": "{field} : « {text} » n’est pas un nombre",
+    "pt": "{field}: «{text}» não é um número"
+  },
+  "file": {
+    "it": "File",
+    "en": "File",
+    "de": "Datei",
+    "es": "Archivo",
+    "fr": "Fichier",
+    "pt": "Ficheiro"
+  },
+  "fit_view": {
+    "it": "Adatta la vista",
+    "en": "Fit view",
+    "de": "Ansicht einpassen",
+    "es": "Ajustar vista",
+    "fr": "Ajuster la vue",
+    "pt": "Ajustar vista"
+  },
+  "fork": {
+    "it": "Forcella",
+    "en": "Fork",
+    "de": "Gabel",
+    "es": "Horquilla",
+    "fr": "Fourche",
+    "pt": "Forqueta"
+  },
+  "frame": {
+    "it": "Telaio",
+    "en": "Frame",
+    "de": "Rahmen",
+    "es": "Cuadro",
+    "fr": "Cadre",
+    "pt": "Quadro"
+  },
+  "general": {
+    "it": "Generale",
+    "en": "General",
+    "de": "Allgemein",
+    "es": "General",
+    "fr": "Général",
+    "pt": "Geral"
+  },
+  "geometry": {
+    "it": "Geometria",
+    "en": "Geometry",
+    "de": "Geometrie",
+    "es": "Geometría",
+    "fr": "Géométrie",
+    "pt": "Geometria"
+  },
+  "group.accessori": {
+    "it": "Accessori",
+    "en": "Accessories",
+    "de": "Zubehör",
+    "es": "Accesorios",
+    "fr": "Accessoires",
+    "pt": "Acessórios"
+  },
+  "group.altri": {
+    "it": "Altri",
+    "en": "Other",
+    "de": "Weitere",
+    "es": "Otros",
+    "fr": "Autres",
+    "pt": "Outros"
+  },
+  "group.aspetto": {
+    "it": "Aspetto",
+    "en": "Appearance",
+    "de": "Aussehen",
+    "es": "Aspecto",
+    "fr": "Apparence",
+    "pt": "Aspeto"
+  },
+  "group.avantreno": {
+    "it": "Avantreno",
+    "en": "Front end",
+    "de": "Vorderbau",
+    "es": "Tren delantero",
+    "fr": "Train avant",
+    "pt": "Conjunto dianteiro"
+  },
+  "group.cargo": {
+    "it": "Cargo",
+    "en": "Cargo",
+    "de": "Lastenrad",
+    "es": "Carga",
+    "fr": "Cargo",
+    "pt": "Carga"
+  },
+  "group.carichi": {
+    "it": "Carichi",
+    "en": "Loads",
+    "de": "Lasten",
+    "es": "Cargas",
+    "fr": "Charges",
+    "pt": "Cargas"
+  },
+  "group.carro": {
+    "it": "Carro",
+    "en": "Rear",
+    "de": "Hinterbau",
+    "es": "Trasera",
+    "fr": "Arrière",
+    "pt": "Traseira"
+  },
+  "group.catalogo": {
+    "it": "Catalogo",
+    "en": "Catalog",
+    "de": "Katalog",
+    "es": "Catálogo",
+    "fr": "Catalogue",
+    "pt": "Catálogo"
+  },
+  "group.ciclista": {
+    "it": "Ciclista",
+    "en": "Rider",
+    "de": "Fahrer",
+    "es": "Ciclista",
+    "fr": "Cycliste",
+    "pt": "Ciclista"
+  },
+  "group.confronta": {
+    "it": "Confronta",
+    "en": "Compare",
+    "de": "Vergleichen",
+    "es": "Comparar",
+    "fr": "Comparer",
+    "pt": "Comparar"
+  },
+  "group.dati": {
+    "it": "Dati",
+    "en": "Data",
+    "de": "Daten",
+    "es": "Datos",
+    "fr": "Données",
+    "pt": "Dados"
+  },
+  "group.disegno": {
+    "it": "Disegno",
+    "en": "Drawing",
+    "de": "Zeichnung",
+    "es": "Dibujo",
+    "fr": "Dessin",
+    "pt": "Desenho"
+  },
+  "group.esporta": {
+    "it": "Esporta",
+    "en": "Export",
+    "de": "Exportieren",
+    "es": "Exportar",
+    "fr": "Exporter",
+    "pt": "Exportar"
+  },
+  "group.fit": {
+    "it": "Fit",
+    "en": "Fit",
+    "de": "Fit",
+    "es": "Fit",
+    "fr": "Fit",
+    "pt": "Fit"
+  },
+  "group.forma": {
+    "it": "Forma",
+    "en": "Shape",
+    "de": "Form",
+    "es": "Forma",
+    "fr": "Forme",
+    "pt": "Forma"
+  },
+  "group.genera": {
+    "it": "Genera",
+    "en": "Generate",
+    "de": "Erzeugen",
+    "es": "Generar",
+    "fr": "Générer",
+    "pt": "Gerar"
+  },
+  "group.geometria": {
+    "it": "Geometria",
+    "en": "Geometry",
+    "de": "Geometrie",
+    "es": "Geometría",
+    "fr": "Géométrie",
+    "pt": "Geometria"
+  },
+  "group.guida": {
+    "it": "Guida",
+    "en": "Handling",
+    "de": "Fahrverhalten",
+    "es": "Conducción",
+    "fr": "Comportement",
+    "pt": "Condução"
+  },
+  "group.impianto": {
+    "it": "Impianto",
+    "en": "Setup",
+    "de": "Einrichtung",
+    "es": "Configuración",
+    "fr": "Configuration",
+    "pt": "Configuração"
+  },
+  "group.laboratorio": {
+    "it": "Laboratorio",
+    "en": "Lab",
+    "de": "Labor",
+    "es": "Laboratorio",
+    "fr": "Laboratoire",
+    "pt": "Laboratório"
+  },
+  "group.materiale": {
+    "it": "Materiale",
+    "en": "Material",
+    "de": "Material",
+    "es": "Material",
+    "fr": "Matériau",
+    "pt": "Material"
+  },
+  "group.note": {
+    "it": "Note",
+    "en": "Notes",
+    "de": "Notizen",
+    "es": "Notas",
+    "fr": "Notes",
+    "pt": "Notas"
+  },
+  "group.officina": {
+    "it": "Officina",
+    "en": "Workshop",
+    "de": "Werkstatt",
+    "es": "Taller",
+    "fr": "Atelier",
+    "pt": "Oficina"
+  },
+  "group.quote": {
+    "it": "Quote",
+    "en": "Dimensions",
+    "de": "Maße",
+    "es": "Cotas",
+    "fr": "Cotes",
+    "pt": "Cotas"
+  },
+  "group.regole": {
+    "it": "Regole",
+    "en": "Rules",
+    "de": "Regeln",
+    "es": "Reglas",
+    "fr": "Règles",
+    "pt": "Regras"
+  },
+  "group.ruote_freni": {
+    "it": "Ruote e freni",
+    "en": "Wheels and brakes",
+    "de": "Laufräder und Bremsen",
+    "es": "Ruedas y frenos",
+    "fr": "Roues et freins",
+    "pt": "Rodas e travões"
+  },
+  "group.seduta": {
+    "it": "Seduta",
+    "en": "Seating",
+    "de": "Sitzposition",
+    "es": "Asiento",
+    "fr": "Selle et tige",
+    "pt": "Selim e espigão"
+  },
+  "group.tavola": {
+    "it": "Tavola",
+    "en": "Sheet",
+    "de": "Blatt",
+    "es": "Plano",
+    "fr": "Plan",
+    "pt": "Folha"
+  },
+  "group.trasmissione": {
+    "it": "Trasmissione",
+    "en": "Drivetrain",
+    "de": "Antrieb",
+    "es": "Transmisión",
+    "fr": "Transmission",
+    "pt": "Transmissão"
+  },
+  "group.tubi": {
+    "it": "Tubi",
+    "en": "Tubes",
+    "de": "Rohre",
+    "es": "Tubos",
+    "fr": "Tubes",
+    "pt": "Tubos"
+  },
+  "group.verifica": {
+    "it": "Verifica",
+    "en": "Check",
+    "de": "Prüfung",
+    "es": "Comprobación",
+    "fr": "Vérification",
+    "pt": "Verificação"
+  },
+  "group.vincoli": {
+    "it": "Vincoli",
+    "en": "Constraints",
+    "de": "Bedingungen",
+    "es": "Restricciones",
+    "fr": "Contraintes",
+    "pt": "Restrições"
+  },
+  "group.vista": {
+    "it": "Vista",
+    "en": "View",
+    "de": "Ansicht",
+    "es": "Vista",
+    "fr": "Vue",
+    "pt": "Vista"
+  },
+  "group.viste": {
+    "it": "Viste",
+    "en": "Views",
+    "de": "Ansichten",
+    "es": "Vistas",
+    "fr": "Vues",
+    "pt": "Vistas"
+  },
+  "hide": {
+    "it": "Nascondi BikeCraft",
+    "en": "Hide BikeCraft",
+    "de": "BikeCraft ausblenden",
+    "es": "Ocultar BikeCraft",
+    "fr": "Masquer BikeCraft",
+    "pt": "Ocultar BikeCraft"
+  },
+  "history": {
+    "it": "Cronologia",
+    "en": "History",
+    "de": "Verlauf",
+    "es": "Historial",
+    "fr": "Historique",
+    "pt": "Histórico"
+  },
+  "home": {
+    "it": "Inizio",
+    "en": "Start",
+    "de": "Start",
+    "es": "Inicio",
+    "fr": "Accueil",
+    "pt": "Início"
+  },
+  "import": {
+    "it": "Importa…",
+    "en": "Import…",
+    "de": "Importieren…",
+    "es": "Importar…",
+    "fr": "Importer…",
+    "pt": "Importar…"
+  },
+  "import_action": {
+    "it": "Importa",
+    "en": "Import",
+    "de": "Importieren",
+    "es": "Importar",
+    "fr": "Importer",
+    "pt": "Importar"
+  },
+  "import_bcad": {
+    "it": "BikeCAD (.bcad)…",
+    "en": "BikeCAD (.bcad)…",
+    "de": "BikeCAD (.bcad)…",
+    "es": "BikeCAD (.bcad)…",
+    "fr": "BikeCAD (.bcad)…",
+    "pt": "BikeCAD (.bcad)…"
+  },
+  "import_bgc_file": {
+    "it": "bikegeocalc: file…",
+    "en": "bikegeocalc: file…",
+    "de": "bikegeocalc: Datei…",
+    "es": "bikegeocalc: archivo…",
+    "fr": "bikegeocalc : fichier…",
+    "pt": "bikegeocalc: ficheiro…"
+  },
+  "import_bgc_link": {
+    "it": "bikegeocalc: link di condivisione…",
+    "en": "bikegeocalc: share link…",
+    "de": "bikegeocalc: Freigabelink…",
+    "es": "bikegeocalc: enlace para compartir…",
+    "fr": "bikegeocalc : lien de partage…",
+    "pt": "bikegeocalc: link de partilha…"
+  },
+  "import_sub": {
+    "it": "bikegeocalc (file o link), BikeCAD .bcad",
+    "en": "bikegeocalc (file or link), BikeCAD .bcad",
+    "de": "bikegeocalc (Datei oder Link), BikeCAD .bcad",
+    "es": "bikegeocalc (archivo o enlace), BikeCAD .bcad",
+    "fr": "bikegeocalc (fichier ou lien), BikeCAD .bcad",
+    "pt": "bikegeocalc (ficheiro ou link), BikeCAD .bcad"
+  },
+  "imported": {
+    "it": "Importato",
+    "en": "Imported",
+    "de": "Importiert",
+    "es": "Importado",
+    "fr": "Importé",
+    "pt": "Importado"
+  },
+  "input": {
+    "it": "Input",
+    "en": "Input",
+    "de": "Eingabe",
+    "es": "Entrada",
+    "fr": "Entrée",
+    "pt": "Entrada"
+  },
+  "language": {
+    "it": "Lingua",
+    "en": "Language",
+    "de": "Sprache",
+    "es": "Idioma",
+    "fr": "Langue",
+    "pt": "Idioma"
+  },
+  "language_hint": {
+    "it": "Testi dell'interfaccia e dei disegni",
+    "en": "Interface and drawing text",
+    "de": "Texte der Oberfläche und der Zeichnungen",
+    "es": "Textos de la interfaz y de los dibujos",
+    "fr": "Textes de l’interface et des dessins",
+    "pt": "Textos da interface e dos desenhos"
+  },
+  "language_load_failed": {
+    "it": "Impossibile caricare {language}: uso l’inglese.",
+    "en": "Could not load {language}: using English.",
+    "de": "{language} konnte nicht geladen werden. Ich verwende Englisch.",
+    "es": "No se pudo cargar {language}: uso el inglés.",
+    "fr": "Impossible de charger {language} : j’utilise l’anglais.",
+    "pt": "Não foi possível carregar {language}: uso o inglês."
+  },
+  "language_menu": {
+    "it": "Lingua dell'interfaccia",
+    "en": "Interface language",
+    "de": "Sprache der Oberfläche",
+    "es": "Idioma de la interfaz",
+    "fr": "Langue de l’interface",
+    "pt": "Idioma da interface"
+  },
+  "layout": {
+    "it": "Layout",
+    "en": "Layout",
+    "de": "Layout",
+    "es": "Disposición",
+    "fr": "Disposition",
+    "pt": "Disposição"
+  },
+  "layout_now": {
+    "it": "Ora",
+    "en": "Now",
+    "de": "Jetzt",
+    "es": "Ahora",
+    "fr": "Maintenant",
+    "pt": "Agora"
+  },
+  "length_hint": {
+    "it": "Nei campi, nelle misure e nella barra in basso",
+    "en": "In fields, measurements and the bottom bar",
+    "de": "In Feldern, Messungen und der unteren Leiste",
+    "es": "En los campos, las medidas y la barra inferior",
+    "fr": "Dans les champs, les mesures et la barre du bas",
+    "pt": "Nos campos, nas medidas e na barra inferior"
+  },
+  "length_unit": {
+    "it": "Lunghezze",
+    "en": "Lengths",
+    "de": "Längen",
+    "es": "Longitudes",
+    "fr": "Longueurs",
+    "pt": "Comprimentos"
+  },
+  "letter_hint": {
+    "it": "Clicca una lettera per andare al suo campo",
+    "en": "Click a letter to go to its field",
+    "de": "Klicke auf einen Buchstaben, um zu seinem Feld zu springen",
+    "es": "Haz clic en una letra para ir a su campo",
+    "fr": "Cliquez sur une lettre pour aller à son champ",
+    "pt": "Clique numa letra para ir para o respetivo campo"
+  },
+  "light": {
+    "it": "Chiaro",
+    "en": "Light",
+    "de": "Hell",
+    "es": "Claro",
+    "fr": "Clair",
+    "pt": "Claro"
+  },
+  "measures_open": {
+    "it": "Misure e risultati",
+    "en": "Measurements and results",
+    "de": "Messwerte und Ergebnisse",
+    "es": "Medidas y resultados",
+    "fr": "Mesures et résultats",
+    "pt": "Medidas e resultados"
+  },
+  "more": {
+    "it": "Altri comandi",
+    "en": "More commands",
+    "de": "Weitere Befehle",
+    "es": "Más comandos",
+    "fr": "Autres commandes",
+    "pt": "Mais comandos"
+  },
+  "navigation": {
+    "it": "Navigazione",
+    "en": "Navigation",
+    "de": "Navigation",
+    "es": "Navegación",
+    "fr": "Navigation",
+    "pt": "Navegação"
+  },
+  "pick_point": {
+    "it": "Clicca un punto del disegno (Esc annulla)",
+    "en": "Click a point on the drawing (Esc cancels)",
+    "de": "Klicke auf einen Punkt der Zeichnung (Esc bricht ab)",
+    "es": "Haz clic en un punto del dibujo (Esc cancela)",
+    "fr": "Cliquez sur un point du dessin (Échap annule)",
+    "pt": "Clique num ponto do desenho (Esc cancela)"
+  },
+  "native_only": {
+    "it": "solo nell'app nativa",
+    "en": "native app only",
+    "de": "nur in der nativen App",
+    "es": "solo en la app nativa",
+    "fr": "uniquement dans l’application native",
+    "pt": "apenas na app nativa"
+  },
+  "new": {
+    "it": "Nuovo",
+    "en": "New",
+    "de": "Neu",
+    "es": "Nuevo",
+    "fr": "Nouveau",
+    "pt": "Novo"
+  },
+  "new_section": {
+    "it": "Nuovo",
+    "en": "New",
+    "de": "Neu",
+    "es": "Nuevo",
+    "fr": "Nouveau",
+    "pt": "Novo"
+  },
+  "new_step": {
+    "it": "Nuovo",
+    "en": "New",
+    "de": "Neu",
+    "es": "Nuevo",
+    "fr": "Nouveau",
+    "pt": "Novo"
+  },
+  "new_tab": {
+    "it": "Nuovo progetto",
+    "en": "New project",
+    "de": "Neues Projekt",
+    "es": "Proyecto nuevo",
+    "fr": "Nouveau projet",
+    "pt": "Novo projeto"
+  },
+  "next_tab": {
+    "it": "Progetto successivo",
+    "en": "Next project",
+    "de": "Nächstes Projekt",
+    "es": "Proyecto siguiente",
+    "fr": "Projet suivant",
+    "pt": "Projeto seguinte"
+  },
+  "no_project": {
+    "it": "Nessun progetto aperto",
+    "en": "No project open",
+    "de": "Kein Projekt geöffnet",
+    "es": "Ningún proyecto abierto",
+    "fr": "Aucun projet ouvert",
+    "pt": "Nenhum projeto aberto"
+  },
+  "no_recent": {
+    "it": "Nessun progetto recente. Apri o crea un progetto: comparirà qui.",
+    "en": "No recent projects yet. Open or create one and it will show here.",
+    "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder erstelle eines, dann erscheint es hier.",
+    "es": "Aún no hay proyectos recientes. Abre o crea uno y aparecerá aquí.",
+    "fr": "Aucun projet récent pour l’instant. Ouvrez-en ou créez-en un et il apparaîtra ici.",
+    "pt": "Ainda não há projetos recentes. Abra ou crie um e aparecerá aqui."
+  },
+  "no_warnings": {
+    "it": "Nessun avviso dalla revisione del progetto.",
+    "en": "No warnings from the project review.",
+    "de": "Keine Warnungen aus der Projektprüfung.",
+    "es": "Sin avisos de la revisión del proyecto.",
+    "fr": "Aucun avertissement de la revue du projet.",
+    "pt": "Sem avisos da revisão do projeto."
+  },
+  "node_hint": {
+    "it": "Trascina per spostare il nodo",
+    "en": "Drag to move the node",
+    "de": "Ziehen, um den Knoten zu verschieben",
+    "es": "Arrastra para mover el nodo",
+    "fr": "Faites glisser pour déplacer le nœud",
+    "pt": "Arraste para mover o nó"
+  },
+  "node_move": {
+    "it": "Nodo",
+    "en": "Node",
+    "de": "Knoten",
+    "es": "Nodo",
+    "fr": "Nœud",
+    "pt": "Nó"
+  },
+  "ok": {
+    "it": "OK",
+    "en": "OK",
+    "de": "OK",
+    "es": "OK",
+    "fr": "OK",
+    "pt": "OK"
+  },
+  "open": {
+    "it": "Apri…",
+    "en": "Open…",
+    "de": "Öffnen…",
+    "es": "Abrir…",
+    "fr": "Ouvrir…",
+    "pt": "Abrir…"
+  },
+  "open_projects": {
+    "it": "Progetti aperti",
+    "en": "Open projects",
+    "de": "Offene Projekte",
+    "es": "Proyectos abiertos",
+    "fr": "Projets ouverts",
+    "pt": "Projetos abertos"
+  },
+  "open_sub": {
+    "it": "Un progetto BikeCraft (.json)",
+    "en": "A BikeCraft project (.json)",
+    "de": "Ein BikeCraft-Projekt (.json)",
+    "es": "Un proyecto de BikeCraft (.json)",
+    "fr": "Un projet BikeCraft (.json)",
+    "pt": "Um projeto BikeCraft (.json)"
+  },
+  "opened": {
+    "it": "Aperto",
+    "en": "Opened",
+    "de": "Geöffnet",
+    "es": "Abierto",
+    "fr": "Ouvert",
+    "pt": "Aberto"
+  },
+  "opened_step": {
+    "it": "Aperto",
+    "en": "Opened",
+    "de": "Geöffnet",
+    "es": "Abierto",
+    "fr": "Ouvert",
+    "pt": "Aberto"
+  },
+  "pan_how": {
+    "it": "Spostare la vista",
+    "en": "Panning",
+    "de": "Ansicht verschieben",
+    "es": "Desplazar la vista",
+    "fr": "Déplacer la vue",
+    "pt": "Deslocar a vista"
+  },
+  "pan_how_body": {
+    "it": "Tasto centrale, Spazio + trascina, o due dita sul trackpad",
+    "en": "Middle button, Space + drag, or two fingers on a trackpad",
+    "de": "Mittlere Taste, Leertaste + Ziehen oder zwei Finger auf dem Trackpad",
+    "es": "Botón central, Espacio + arrastrar, o dos dedos en el trackpad",
+    "fr": "Bouton central, Espace + glisser, ou deux doigts sur le trackpad",
+    "pt": "Botão do meio, Espaço + arrastar, ou dois dedos no trackpad"
+  },
+  "params_change": {
+    "it": "Dimensioni principali",
+    "en": "Primary dimensions",
+    "de": "Hauptmaße",
+    "es": "Dimensiones principales",
+    "fr": "Dimensions principales",
+    "pt": "Dimensões principais"
+  },
+  "paste_link": {
+    "it": "Incolla il link di bikegeocalc",
+    "en": "Paste the bikegeocalc link",
+    "de": "Füge den bikegeocalc-Link ein",
+    "es": "Pega el enlace de bikegeocalc",
+    "fr": "Collez le lien bikegeocalc",
+    "pt": "Cole o link do bikegeocalc"
+  },
+  "pending_body": {
+    "it": "Il pannello ha modifiche non applicate. Applicarle prima di aprire l'altro comando?",
+    "en": "The panel has changes that are not applied. Apply them before opening the other command?",
+    "de": "Das Panel hat nicht angewendete Änderungen. Vor dem Öffnen des anderen Befehls anwenden?",
+    "es": "El panel tiene cambios sin aplicar. ¿Aplicarlos antes de abrir el otro comando?",
+    "fr": "Le panneau contient des modifications non appliquées. Les appliquer avant d’ouvrir l’autre commande ?",
+    "pt": "O painel tem alterações não aplicadas. Aplicá-las antes de abrir o outro comando?"
+  },
+  "pending_title": {
+    "it": "Modifiche in sospeso",
+    "en": "Pending changes",
+    "de": "Ausstehende Änderungen",
+    "es": "Cambios pendientes",
+    "fr": "Modifications en attente",
+    "pt": "Alterações pendentes"
+  },
+  "phase": {
+    "it": "Fase",
+    "en": "Phase",
+    "de": "Phase",
+    "es": "Fase",
+    "fr": "Phase",
+    "pt": "Fase"
+  },
+  "prev_tab": {
+    "it": "Progetto precedente",
+    "en": "Previous project",
+    "de": "Vorheriges Projekt",
+    "es": "Proyecto anterior",
+    "fr": "Projet précédent",
+    "pt": "Projeto anterior"
+  },
+  "preview_3d": {
+    "it": "Anteprima 3D",
+    "en": "3D preview",
+    "de": "3D-Vorschau",
+    "es": "Vista previa 3D",
+    "fr": "Aperçu 3D",
+    "pt": "Pré-visualização 3D"
+  },
+  "preview_3d_body": {
+    "it": "L'anteprima 3D (mesh e STEP con cadrum) arriva in U4. Qui resterà il passaggio rapido 2D/3D.",
+    "en": "The 3D preview (mesh and STEP with cadrum) comes in U4. The quick 2D/3D switch will stay here.",
+    "de": "Die 3D-Vorschau (Mesh und STEP mit cadrum) kommt in U4. Hier bleibt der schnelle 2D/3D-Wechsel.",
+    "es": "La vista previa 3D (malla y STEP con cadrum) llega en U4. Aquí quedará el cambio rápido 2D/3D.",
+    "fr": "L’aperçu 3D (maillage et STEP avec cadrum) arrive en U4. Le basculement rapide 2D/3D restera ici.",
+    "pt": "A pré-visualização 3D (malha e STEP com cadrum) chega no U4. Aqui ficará a troca rápida 2D/3D."
+  },
+  "project": {
+    "it": "Progetto",
+    "en": "Project",
+    "de": "Projekt",
+    "es": "Proyecto",
+    "fr": "Projet",
+    "pt": "Projeto"
+  },
+  "quit": {
+    "it": "Esci da BikeCraft",
+    "en": "Quit BikeCraft",
+    "de": "BikeCraft beenden",
+    "es": "Salir de BikeCraft",
+    "fr": "Quitter BikeCraft",
+    "pt": "Sair do BikeCraft"
+  },
+  "quit_anyway": {
+    "it": "Esci senza salvare",
+    "en": "Quit without saving",
+    "de": "Ohne Speichern beenden",
+    "es": "Salir sin guardar",
+    "fr": "Quitter sans enregistrer",
+    "pt": "Sair sem guardar"
+  },
+  "quit_body": {
+    "it": "{count} progetti hanno modifiche non salvate.",
+    "en": "{count} projects have unsaved changes.",
+    "de": "{count} Projekte haben ungespeicherte Änderungen.",
+    "es": "{count} proyectos tienen cambios sin guardar.",
+    "fr": "{count} projets ont des modifications non enregistrées.",
+    "pt": "{count} projetos têm alterações por guardar."
+  },
+  "quit_body_one": {
+    "it": "«{name}» ha modifiche non salvate.",
+    "en": "“{name}” has unsaved changes.",
+    "de": "„{name}“ hat ungespeicherte Änderungen.",
+    "es": "«{name}» tiene cambios sin guardar.",
+    "fr": "« {name} » a des modifications non enregistrées.",
+    "pt": "«{name}» tem alterações por guardar."
+  },
+  "quit_title": {
+    "it": "Uscire da BikeCraft?",
+    "en": "Quit BikeCraft?",
+    "de": "BikeCraft beenden?",
+    "es": "¿Salir de BikeCraft?",
+    "fr": "Quitter BikeCraft ?",
+    "pt": "Sair do BikeCraft?"
+  },
+  "reading_hidden": {
+    "it": "Nascosta sul disegno",
+    "en": "Hidden on the drawing",
+    "de": "In der Zeichnung ausgeblendet",
+    "es": "Oculta en el dibujo",
+    "fr": "Masquée sur le dessin",
+    "pt": "Oculta no desenho"
+  },
+  "reading_hint": {
+    "it": "Clic per modificare, trascina per cambiare",
+    "en": "Click to edit, drag to change",
+    "de": "Klicken zum Bearbeiten, ziehen zum Ändern",
+    "es": "Clic para editar, arrastra para cambiar",
+    "fr": "Cliquez pour modifier, faites glisser pour changer",
+    "pt": "Clique para editar, arraste para alterar"
+  },
+  "reading_result": {
+    "it": "Risultato: deriva dalle altre quote",
+    "en": "Result: follows from the other dimensions",
+    "de": "Ergebnis: folgt aus den anderen Maßen",
+    "es": "Resultado: se deriva de las otras cotas",
+    "fr": "Résultat : découle des autres cotes",
+    "pt": "Resultado: resulta das outras cotas"
+  },
+  "reading_show": {
+    "it": "Mostra sul disegno",
+    "en": "Show on the drawing",
+    "de": "In der Zeichnung zeigen",
+    "es": "Mostrar en el dibujo",
+    "fr": "Afficher sur le dessin",
+    "pt": "Mostrar no desenho"
+  },
+  "reading_unplaced": {
+    "it": "Nessuno spazio libero sul disegno",
+    "en": "No free room on the drawing",
+    "de": "Kein freier Platz in der Zeichnung",
+    "es": "Sin espacio libre en el dibujo",
+    "fr": "Pas de place libre sur le dessin",
+    "pt": "Sem espaço livre no desenho"
+  },
+  "readings_hide": {
+    "it": "Nascondi le quote",
+    "en": "Hide dimensions",
+    "de": "Maße ausblenden",
+    "es": "Ocultar cotas",
+    "fr": "Masquer les cotes",
+    "pt": "Ocultar cotas"
+  },
+  "readings_show": {
+    "it": "Mostra le quote",
+    "en": "Show dimensions",
+    "de": "Maße anzeigen",
+    "es": "Mostrar cotas",
+    "fr": "Afficher les cotes",
+    "pt": "Mostrar cotas"
+  },
+  "recent": {
+    "it": "Recenti",
+    "en": "Recent",
+    "de": "Zuletzt verwendet",
+    "es": "Recientes",
+    "fr": "Récents",
+    "pt": "Recentes"
+  },
+  "redo": {
+    "it": "Ripeti",
+    "en": "Redo",
+    "de": "Wiederholen",
+    "es": "Rehacer",
+    "fr": "Rétablir",
+    "pt": "Refazer"
+  },
+  "reset_layout": {
+    "it": "Ripristina il layout",
+    "en": "Reset layout",
+    "de": "Layout zurücksetzen",
+    "es": "Restablecer disposición",
+    "fr": "Réinitialiser la disposition",
+    "pt": "Repor disposição"
+  },
+  "reset_layout_hint": {
+    "it": "Larghezze, posizioni, lato e pannelli compressi, e le finestre, tornano ai valori iniziali in tutti gli ambienti",
+    "en": "Widths, positions, docking side, collapsed panels and windows go back to the defaults in every workspace",
+    "de": "Breiten, Positionen, Andockseite, eingeklappte Panels und Fenster kehren in allen Arbeitsbereichen zu den Standardwerten zurück",
+    "es": "Anchos, posiciones, lado de anclaje, paneles contraídos y ventanas vuelven a los valores predeterminados en todos los espacios de trabajo",
+    "fr": "Les largeurs, les positions, le côté d’ancrage, les panneaux réduits et les fenêtres reviennent aux valeurs par défaut dans tous les espaces de travail",
+    "pt": "Larguras, posições, lado de ancoragem, painéis recolhidos e janelas voltam aos valores predefinidos em todos os espaços de trabalho"
+  },
+  "resize_panel": {
+    "it": "Ridimensiona il pannello",
+    "en": "Resize panel",
+    "de": "Panelgröße ändern",
+    "es": "Cambiar el tamaño del panel",
+    "fr": "Redimensionner le panneau",
+    "pt": "Redimensionar o painel"
+  },
+  "restore_defaults": {
+    "it": "Ripristina predefiniti",
+    "en": "Restore defaults",
+    "de": "Standardwerte wiederherstellen",
+    "es": "Restablecer valores predeterminados",
+    "fr": "Rétablir les valeurs par défaut",
+    "pt": "Repor predefinições"
+  },
+  "results": {
+    "it": "Valori risultanti",
+    "en": "Resulting values",
+    "de": "Ergebniswerte",
+    "es": "Valores resultantes",
+    "fr": "Valeurs obtenues",
+    "pt": "Valores resultantes"
+  },
+  "save": {
+    "it": "Salva",
+    "en": "Save",
+    "de": "Speichern",
+    "es": "Guardar",
+    "fr": "Enregistrer",
+    "pt": "Guardar"
+  },
+  "save_as": {
+    "it": "Salva con nome…",
+    "en": "Save as…",
+    "de": "Speichern unter…",
+    "es": "Guardar como…",
+    "fr": "Enregistrer sous…",
+    "pt": "Guardar como…"
+  },
+  "save_ellipsis": {
+    "it": "Salva…",
+    "en": "Save…",
+    "de": "Speichern…",
+    "es": "Guardar…",
+    "fr": "Enregistrer…",
+    "pt": "Guardar…"
+  },
+  "saved": {
+    "it": "Salvato",
+    "en": "Saved",
+    "de": "Gespeichert",
+    "es": "Guardado",
+    "fr": "Enregistré",
+    "pt": "Guardado"
+  },
+  "search": {
+    "it": "Cerca comandi (S)",
+    "en": "Search commands (S)",
+    "de": "Befehle suchen (S)",
+    "es": "Buscar comandos (S)",
+    "fr": "Rechercher des commandes (S)",
+    "pt": "Pesquisar comandos (S)"
+  },
+  "search_none": {
+    "it": "Nessun comando trovato",
+    "en": "No matching command",
+    "de": "Kein passender Befehl",
+    "es": "Ningún comando coincide",
+    "fr": "Aucune commande correspondante",
+    "pt": "Sem comandos correspondentes"
+  },
+  "search_setting": {
+    "it": "Impostazioni",
+    "en": "Settings",
+    "de": "Einstellungen",
+    "es": "Ajustes",
+    "fr": "Réglages",
+    "pt": "Definições"
+  },
+  "search_tab": {
+    "it": "Scheda",
+    "en": "Tab",
+    "de": "Registerkarte",
+    "es": "Pestaña",
+    "fr": "Onglet",
+    "pt": "Separador"
+  },
+  "settings": {
+    "it": "Impostazioni",
+    "en": "Settings",
+    "de": "Einstellungen",
+    "es": "Ajustes",
+    "fr": "Réglages",
+    "pt": "Definições"
+  },
+  "settings_auto": {
+    "it": "Le impostazioni si salvano da sole e restano dopo il riavvio",
+    "en": "Settings save themselves and survive a restart",
+    "de": "Einstellungen werden automatisch gespeichert und bleiben nach einem Neustart erhalten",
+    "es": "Los ajustes se guardan solos y se conservan tras reiniciar",
+    "fr": "Les réglages s’enregistrent automatiquement et sont conservés après un redémarrage",
+    "pt": "As definições guardam-se sozinhas e mantêm-se após reiniciar"
+  },
+  "sheet1": {
+    "it": "Tavola 1 · A3",
+    "en": "Sheet 1 · A3",
+    "de": "Blatt 1 · A3",
+    "es": "Plano 1 · A3",
+    "fr": "Plan 1 · A3",
+    "pt": "Folha 1 · A3"
+  },
+  "sheet_body": {
+    "it": "Editor della tavola (carta, cartiglio, viste, quote): arriva in U4.",
+    "en": "Sheet editor (paper, title block, views, dimensions): comes in U4.",
+    "de": "Blatteditor (Papier, Schriftfeld, Ansichten, Maße): kommt in U4.",
+    "es": "Editor del plano (papel, cajetín, vistas, cotas): llega en U4.",
+    "fr": "Éditeur de plan (papier, cartouche, vues, cotes) : arrive en U4.",
+    "pt": "Editor da folha (papel, legenda, vistas, cotas): chega no U4."
+  },
+  "sheets": {
+    "it": "Tavole",
+    "en": "Sheets",
+    "de": "Blätter",
+    "es": "Planos",
+    "fr": "Plans",
+    "pt": "Folhas"
+  },
+  "shortcut": {
+    "it": "Scorciatoia",
+    "en": "Shortcut",
+    "de": "Tastenkürzel",
+    "es": "Atajo",
+    "fr": "Raccourci",
+    "pt": "Atalho"
+  },
+  "shortcuts": {
+    "it": "Scorciatoie",
+    "en": "Shortcuts",
+    "de": "Tastenkürzel",
+    "es": "Atajos",
+    "fr": "Raccourcis",
+    "pt": "Atalhos"
+  },
+  "shortcuts_hint": {
+    "it": "Le scorciatoie vengono dalla tabella dei comandi",
+    "en": "Shortcuts come from the command table",
+    "de": "Die Tastenkürzel stammen aus der Befehlstabelle",
+    "es": "Los atajos vienen de la tabla de comandos",
+    "fr": "Les raccourcis proviennent de la table des commandes",
+    "pt": "Os atalhos vêm da tabela de comandos"
+  },
+  "side_view": {
+    "it": "Vista laterale",
+    "en": "Side view",
+    "de": "Seitenansicht",
+    "es": "Vista lateral",
+    "fr": "Vue latérale",
+    "pt": "Vista lateral"
+  },
+  "standover": {
+    "it": "Standover",
+    "en": "Standover",
+    "de": "Überstandshöhe",
+    "es": "Altura de paso",
+    "fr": "Hauteur d’enjambement",
+    "pt": "Altura de transposição"
+  },
+  "start": {
+    "it": "Inizio",
+    "en": "Start",
+    "de": "Start",
+    "es": "Inicio",
+    "fr": "Accueil",
+    "pt": "Início"
+  },
+  "starter": {
+    "it": "Partenza",
+    "en": "Starter",
+    "de": "Startprojekt",
+    "es": "Proyecto inicial",
+    "fr": "Projet de départ",
+    "pt": "Projeto inicial"
+  },
+  "starters": {
+    "it": "Progetti di partenza",
+    "en": "Starter projects",
+    "de": "Startprojekte",
+    "es": "Proyectos iniciales",
+    "fr": "Projets de départ",
+    "pt": "Projetos iniciais"
+  },
+  "stays_tubular": {
+    "it": "Con lo yoke schematico i foderi non hanno una sezione propria: scegli «Due foderi tubolari» in Carro e movimento per modificarli.",
+    "en": "With the schematic yoke the stays have no section of their own: choose “Two tubular stays” in Rear triangle and bottom bracket to edit them.",
+    "de": "Mit dem schematischen Joch haben die Streben keinen eigenen Querschnitt: Wähle „Zwei Rohrstreben“ unter Hinterbau und Tretlager, um sie zu bearbeiten.",
+    "es": "Con el yugo esquemático las vainas no tienen sección propia: elige «Dos vainas tubulares» en Triángulo trasero y pedalier para editarlas.",
+    "fr": "Avec la chape schématique, les bases n’ont pas de section propre : choisissez « Deux bases tubulaires » dans Triangle arrière et boîtier pour les modifier.",
+    "pt": "Com o garfo esquemático as escoras não têm secção própria: escolha «Duas escoras tubulares» em Triângulo traseiro e movimento pedaleiro para as editar."
+  },
+  "stub_body": {
+    "it": "Questo comando è uno scheletro: la sua interfaccia arriva nella fase indicata.",
+    "en": "This command is a skeleton: its interface comes in the phase shown.",
+    "de": "Dieser Befehl ist ein Gerüst: Seine Oberfläche kommt in der angegebenen Phase.",
+    "es": "Este comando es un esqueleto: su interfaz llega en la fase indicada.",
+    "fr": "Cette commande est un squelette : son interface arrive dans la phase indiquée.",
+    "pt": "Este comando é um esqueleto: a sua interface chega na fase indicada."
+  },
+  "system": {
+    "it": "Come il sistema",
+    "en": "Follow system",
+    "de": "Wie das System",
+    "es": "Como el sistema",
+    "fr": "Comme le système",
+    "pt": "Como o sistema"
+  },
+  "tab.aspetto": {
+    "it": "Aspetto",
+    "en": "Appearance",
+    "de": "Aussehen",
+    "es": "Aspecto",
+    "fr": "Apparence",
+    "pt": "Aspeto"
+  },
+  "tab.ciclista": {
+    "it": "Ciclista",
+    "en": "Rider",
+    "de": "Fahrer",
+    "es": "Ciclista",
+    "fr": "Cycliste",
+    "pt": "Ciclista"
+  },
+  "tab.componenti": {
+    "it": "Componenti",
+    "en": "Components",
+    "de": "Komponenten",
+    "es": "Componentes",
+    "fr": "Composants",
+    "pt": "Componentes"
+  },
+  "tab.confronta": {
+    "it": "Confronta",
+    "en": "Compare",
+    "de": "Vergleichen",
+    "es": "Comparar",
+    "fr": "Comparer",
+    "pt": "Comparar"
+  },
+  "tab.esporta": {
+    "it": "Esporta",
+    "en": "Export",
+    "de": "Exportieren",
+    "es": "Exportar",
+    "fr": "Exporter",
+    "pt": "Exportar"
+  },
+  "tab.esporta3d": {
+    "it": "Esporta",
+    "en": "Export",
+    "de": "Exportieren",
+    "es": "Exportar",
+    "fr": "Exporter",
+    "pt": "Exportar"
+  },
+  "tab.genera": {
+    "it": "Genera",
+    "en": "Generate",
+    "de": "Erzeugen",
+    "es": "Generar",
+    "fr": "Générer",
+    "pt": "Gerar"
+  },
+  "tab.officina": {
+    "it": "Officina",
+    "en": "Workshop",
+    "de": "Werkstatt",
+    "es": "Taller",
+    "fr": "Atelier",
+    "pt": "Oficina"
+  },
+  "tab.quote": {
+    "it": "Quote e note",
+    "en": "Dimensions and notes",
+    "de": "Maße und Notizen",
+    "es": "Cotas y notas",
+    "fr": "Cotes et notes",
+    "pt": "Dimensões e notas"
+  },
+  "tab.studi": {
+    "it": "Studi",
+    "en": "Studies",
+    "de": "Studien",
+    "es": "Estudios",
+    "fr": "Études",
+    "pt": "Estudos"
+  },
+  "tab.tavola": {
+    "it": "Tavola",
+    "en": "Sheet",
+    "de": "Blatt",
+    "es": "Plano",
+    "fr": "Plan",
+    "pt": "Folha"
+  },
+  "tab.telaio": {
+    "it": "Telaio",
+    "en": "Frame",
+    "de": "Rahmen",
+    "es": "Cuadro",
+    "fr": "Cadre",
+    "pt": "Quadro"
+  },
+  "tab.trasmissione": {
+    "it": "Trasmissione",
+    "en": "Drivetrain",
+    "de": "Antrieb",
+    "es": "Transmisión",
+    "fr": "Transmission",
+    "pt": "Transmissão"
+  },
+  "tab.tubi": {
+    "it": "Tubi",
+    "en": "Tubes",
+    "de": "Rohre",
+    "es": "Tubos",
+    "fr": "Tubes",
+    "pt": "Tubos"
+  },
+  "tab.verifiche": {
+    "it": "Verifiche",
+    "en": "Checks",
+    "de": "Prüfungen",
+    "es": "Comprobaciones",
+    "fr": "Contrôles",
+    "pt": "Verificações"
+  },
+  "tab.vista3d": {
+    "it": "Vista",
+    "en": "View",
+    "de": "Ansicht",
+    "es": "Vista",
+    "fr": "Vue",
+    "pt": "Vista"
+  },
+  "tab.viste": {
+    "it": "Viste",
+    "en": "Views",
+    "de": "Ansichten",
+    "es": "Vistas",
+    "fr": "Vues",
+    "pt": "Vistas"
+  },
+  "theme": {
+    "it": "Tema",
+    "en": "Theme",
+    "de": "Farbschema",
+    "es": "Tema",
+    "fr": "Thème",
+    "pt": "Tema"
+  },
+  "theme_toggle": {
+    "it": "Tema chiaro / scuro",
+    "en": "Light / dark theme",
+    "de": "Helles / dunkles Farbschema",
+    "es": "Tema claro / oscuro",
+    "fr": "Thème clair / sombre",
+    "pt": "Tema claro / escuro"
+  },
+  "title_block": {
+    "it": "Cartiglio",
+    "en": "Title block",
+    "de": "Schriftfeld",
+    "es": "Cajetín",
+    "fr": "Cartouche",
+    "pt": "Legenda"
+  },
+  "toggle_params": {
+    "it": "Pannello parametri",
+    "en": "Parameter panel",
+    "de": "Parameterpanel",
+    "es": "Panel de parámetros",
+    "fr": "Panneau des paramètres",
+    "pt": "Painel de parâmetros"
+  },
+  "toggle_tree": {
+    "it": "Albero del progetto",
+    "en": "Project tree",
+    "de": "Projektbaum",
+    "es": "Árbol del proyecto",
+    "fr": "Arborescence du projet",
+    "pt": "Árvore do projeto"
+  },
+  "top_tube": {
+    "it": "Tubo orizzontale",
+    "en": "Top tube",
+    "de": "Oberrohr",
+    "es": "Tubo superior",
+    "fr": "Tube supérieur",
+    "pt": "Tubo superior"
+  },
+  "trail": {
+    "it": "Trail",
+    "en": "Trail",
+    "de": "Nachlauf",
+    "es": "Avance",
+    "fr": "Chasse",
+    "pt": "Avanço"
+  },
+  "tree": {
+    "it": "Progetto",
+    "en": "Project",
+    "de": "Projekt",
+    "es": "Proyecto",
+    "fr": "Projet",
+    "pt": "Projeto"
+  },
+  "tubes": {
+    "it": "Tubi",
+    "en": "Tubes",
+    "de": "Rohre",
+    "es": "Tubos",
+    "fr": "Tubes",
+    "pt": "Tubos"
+  },
+  "ui_scale": {
+    "it": "Scala dell'interfaccia",
+    "en": "Interface scale",
+    "de": "Skalierung der Oberfläche",
+    "es": "Escala de la interfaz",
+    "fr": "Échelle de l’interface",
+    "pt": "Escala da interface"
+  },
+  "ui_scale_hint": {
+    "it": "Ingrandisce testi, pannelli e comandi",
+    "en": "Enlarges text, panels and controls",
+    "de": "Vergrößert Texte, Panels und Bedienelemente",
+    "es": "Amplía textos, paneles y controles",
+    "fr": "Agrandit les textes, panneaux et commandes",
+    "pt": "Amplia textos, painéis e controlos"
+  },
+  "unavailable": {
+    "it": "Non disponibile ora",
+    "en": "Not available now",
+    "de": "Derzeit nicht verfügbar",
+    "es": "No disponible ahora",
+    "fr": "Indisponible pour le moment",
+    "pt": "Indisponível de momento"
+  },
+  "undo": {
+    "it": "Annulla",
+    "en": "Undo",
+    "de": "Rückgängig",
+    "es": "Deshacer",
+    "fr": "Annuler",
+    "pt": "Anular"
+  },
+  "units": {
+    "it": "Unità",
+    "en": "Units",
+    "de": "Einheiten",
+    "es": "Unidades",
+    "fr": "Unités",
+    "pt": "Unidades"
+  },
+  "unsaved": {
+    "it": "Modifiche non salvate",
+    "en": "Unsaved changes",
+    "de": "Ungespeicherte Änderungen",
+    "es": "Cambios sin guardar",
+    "fr": "Modifications non enregistrées",
+    "pt": "Alterações por guardar"
+  },
+  "untitled": {
+    "it": "Senza titolo",
+    "en": "Untitled",
+    "de": "Unbenannt",
+    "es": "Sin título",
+    "fr": "Sans titre",
+    "pt": "Sem título"
+  },
+  "view": {
+    "it": "Vista",
+    "en": "View",
+    "de": "Ansicht",
+    "es": "Vista",
+    "fr": "Vue",
+    "pt": "Vista"
+  },
+  "view_2d": {
+    "it": "2D",
+    "en": "2D",
+    "de": "2D",
+    "es": "2D",
+    "fr": "2D",
+    "pt": "2D"
+  },
+  "view_3d": {
+    "it": "3D",
+    "en": "3D",
+    "de": "3D",
+    "es": "3D",
+    "fr": "3D",
+    "pt": "3D"
+  },
+  "warnings": {
+    "it": "avvisi",
+    "en": "warnings",
+    "de": "Warnungen",
+    "es": "avisos",
+    "fr": "avertissements",
+    "pt": "avisos"
+  },
+  "wheel": {
+    "it": "Rotella del mouse",
+    "en": "Mouse wheel",
+    "de": "Mausrad",
+    "es": "Rueda del ratón",
+    "fr": "Molette de la souris",
+    "pt": "Roda do rato"
+  },
+  "wheel_hint": {
+    "it": "Sul trackpad due dita spostano la vista e il pizzico ingrandisce",
+    "en": "On a trackpad, two fingers pan and a pinch zooms",
+    "de": "Auf dem Trackpad verschieben zwei Finger die Ansicht, Aufziehen zoomt",
+    "es": "En el trackpad, dos dedos desplazan la vista y el pellizco amplía",
+    "fr": "Sur le trackpad, deux doigts déplacent la vue et le pincement zoome",
+    "pt": "No trackpad, dois dedos deslocam a vista e o gesto de pinça amplia"
+  },
+  "wheel_pan": {
+    "it": "Sposta la vista",
+    "en": "Pans",
+    "de": "Verschiebt die Ansicht",
+    "es": "Desplaza la vista",
+    "fr": "Déplace la vue",
+    "pt": "Desloca a vista"
+  },
+  "wheel_zoom": {
+    "it": "Ingrandisce",
+    "en": "Zooms",
+    "de": "Zoomt",
+    "es": "Amplía",
+    "fr": "Zoome",
+    "pt": "Amplia"
+  },
+  "wheelbase": {
+    "it": "Passo",
+    "en": "Wheelbase",
+    "de": "Radstand",
+    "es": "Distancia entre ejes",
+    "fr": "Empattement",
+    "pt": "Distância entre eixos"
+  },
+  "wheelbase_short": {
+    "it": "Passo",
+    "en": "Wheelbase",
+    "de": "Radstand",
+    "es": "Distancia entre ejes",
+    "fr": "Empattement",
+    "pt": "Distância entre eixos"
+  },
+  "wheels": {
+    "it": "Ruote",
+    "en": "Wheels",
+    "de": "Laufräder",
+    "es": "Ruedas",
+    "fr": "Roues",
+    "pt": "Rodas"
+  },
+  "window": {
+    "it": "Finestra",
+    "en": "Window",
+    "de": "Fenster",
+    "es": "Ventana",
+    "fr": "Fenêtre",
+    "pt": "Janela"
+  },
+  "wizard_sub": {
+    "it": "Domande sul tipo di bici (arriva in U3)",
+    "en": "Questions about the bike (comes in U3)",
+    "de": "Fragen zum Fahrrad (kommt in U3)",
+    "es": "Preguntas sobre la bici (llega en U3)",
+    "fr": "Questions sur le vélo (arrive en U3)",
+    "pt": "Perguntas sobre a bicicleta (chega no U3)"
+  },
+  "wizard_title": {
+    "it": "Con la procedura guidata",
+    "en": "With the wizard",
+    "de": "Mit dem Assistenten",
+    "es": "Con el asistente",
+    "fr": "Avec l’assistant",
+    "pt": "Com o assistente"
+  },
+  "ws_3d": {
+    "it": "3D",
+    "en": "3D",
+    "de": "3D",
+    "es": "3D",
+    "fr": "3D",
+    "pt": "3D"
+  },
+  "ws_disegno": {
+    "it": "Disegno",
+    "en": "Drawing",
+    "de": "Zeichnung",
+    "es": "Dibujo",
+    "fr": "Dessin",
+    "pt": "Desenho"
+  },
+  "ws_progetto": {
+    "it": "Progetto",
+    "en": "Project",
+    "de": "Projekt",
+    "es": "Proyecto",
+    "fr": "Projet",
+    "pt": "Projeto"
+  },
+  "zoom_how": {
+    "it": "Ingrandire",
+    "en": "Zooming",
+    "de": "Zoomen",
+    "es": "Ampliar",
+    "fr": "Zoomer",
+    "pt": "Ampliar"
+  },
+  "zoom_how_body": {
+    "it": "Rotella o pizzico attorno al puntatore; ⌘+ e ⌘− al centro; ⌘0 adatta la vista",
+    "en": "Wheel or pinch around the pointer; ⌘+ and ⌘− at the centre; ⌘0 fits the view",
+    "de": "Rad oder Pinch-Geste um den Zeiger; ⌘+ und ⌘− zur Mitte; ⌘0 passt die Ansicht ein",
+    "es": "Rueda o pellizco alrededor del puntero; ⌘+ y ⌘− en el centro; ⌘0 ajusta la vista",
+    "fr": "Molette ou pincement autour du pointeur ; ⌘+ et ⌘− au centre ; ⌘0 ajuste la vue",
+    "pt": "Roda ou pinça em torno do ponteiro; ⌘+ e ⌘− ao centro; ⌘0 ajusta a vista"
+  },
+  "zoom_in": {
+    "it": "Ingrandisci",
+    "en": "Zoom in",
+    "de": "Vergrößern",
+    "es": "Aumentar zoom",
+    "fr": "Augmenter le zoom",
+    "pt": "Ampliar"
+  },
+  "zoom_level": {
+    "it": "Ingrandimento",
+    "en": "Zoom",
+    "de": "Zoom",
+    "es": "Zoom",
+    "fr": "Zoom",
+    "pt": "Ampliação"
+  },
+  "zoom_out": {
+    "it": "Riduci",
+    "en": "Zoom out",
+    "de": "Verkleinern",
+    "es": "Reducir zoom",
+    "fr": "Réduire le zoom",
+    "pt": "Reduzir"
+  },
+  "dim_layout": {
+    "it": "Quota spostata",
+    "en": "Dimension moved",
+    "de": "Maß verschoben",
+    "es": "Cota movida",
+    "fr": "Cote déplacée",
+    "pt": "Cota movida"
+  },
+  "readings_reset": {
+    "it": "Ripristina la posizione delle quote",
+    "en": "Reset the dimensions' layout",
+    "de": "Lage der Maße zurücksetzen",
+    "es": "Restablecer la posición de las cotas",
+    "fr": "Réinitialiser la position des cotes",
+    "pt": "Repor a posição das cotas"
+  },
+  "reading_line_hint": {
+    "it": "Trascina la linea di quota per spostarla",
+    "en": "Drag the dimension line to move it",
+    "de": "Maßlinie ziehen, um sie zu verschieben",
+    "es": "Arrastra la línea de cota para moverla",
+    "fr": "Faites glisser la ligne de cote pour la déplacer",
+    "pt": "Arraste a linha de cota para a mover"
+  },
+  "tree_show": {
+    "it": "Mostra",
+    "en": "Show",
+    "de": "Einblenden",
+    "es": "Mostrar",
+    "fr": "Afficher",
+    "pt": "Mostrar"
+  },
+  "tree_hide": {
+    "it": "Nascondi",
+    "en": "Hide",
+    "de": "Ausblenden",
+    "es": "Ocultar",
+    "fr": "Masquer",
+    "pt": "Ocultar"
+  }
 }

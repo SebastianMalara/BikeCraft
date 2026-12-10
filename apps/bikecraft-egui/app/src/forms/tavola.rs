@@ -235,7 +235,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let lang = app.lang();
     let state = &app.doc().sheet;
     let options = Options::for_app(app);
-    let row = |label: String, value: String, cmd| TreeRow { label, value, cmd, sel: Vec::new() };
+    let row = |label: String, value: String, cmd| TreeRow { label, value, cmd, sel: Vec::new(), eye: None };
     let mut rows = vec![row(lang.t("cmd.paper").into(), options.paper_label().into(), "paper")];
     rows.extend(VIEWS.into_iter().map(|view| {
         let value = if view == state.view { lang.t("tavola.active").into() } else { String::new() };
