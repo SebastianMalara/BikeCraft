@@ -204,7 +204,13 @@ fn travel(frame: &FrameSpec, axle: Vector, distance: f64) -> (&'static str, f64,
     ("fixed", distance, distance)
 }
 
-fn pitches(distance: f64, teeth: (f64, f64), radii: (f64, f64), pitch: f64, offset: f64) -> f64 {
+pub(super) fn pitches(
+    distance: f64,
+    teeth: (f64, f64),
+    radii: (f64, f64),
+    pitch: f64,
+    offset: f64,
+) -> f64 {
     let difference = radii.0 - radii.1;
     let angle = (difference / distance).asin();
     let tangent = ((distance - difference) * (distance + difference)).sqrt();

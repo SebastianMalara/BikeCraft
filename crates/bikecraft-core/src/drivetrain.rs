@@ -447,6 +447,10 @@ impl Drivetrain {
         Ok(())
     }
 }
+/// Pitches a coplanar belt or chain needs at a centre distance (the sizing model).
+pub(crate) fn belt_pitches(distance: f64, teeth: (f64, f64), radii: (f64, f64), pitch: f64) -> f64 {
+    drive_sizing::pitches(distance, teeth, radii, pitch, 0.)
+}
 pub(crate) fn pitch_radius(pitch_mm: f64, teeth: u32) -> f64 {
     pitch_mm / (2. * (std::f64::consts::PI / f64::from(teeth)).sin())
 }
