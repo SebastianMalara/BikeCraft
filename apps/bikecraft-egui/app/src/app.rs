@@ -94,7 +94,13 @@ pub struct ParamPanel {
     pub sel: std::collections::BTreeMap<String, String>,
     /// The suspension kinematics window's draft (K1), when [`KINEMATICS`] is open.
     pub study: Option<KinematicsPanel>,
+    /// The drivetrain configurator's draft, when [`DRIVE_CONFIG`] is open.
+    pub drive: Option<Box<DriveConfig>>,
 }
+
+/// The command of the drivetrain configurator window.
+pub const DRIVE_CONFIG: &str = crate::forms::trasmissione::configurator::CMD;
+use crate::forms::trasmissione::configurator::DriveConfig;
 
 /// The command of the suspension kinematics study window (K1 P2).
 pub const KINEMATICS: &str = "kinematics";
@@ -907,6 +913,13 @@ impl BikeCraftApp {
                 p.study = Some(KinematicsPanel::open(&d.document));
             }
         }
+        // The configurator keeps its draft until Apply or Cancel closes it.
+        if self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG && p.drive.is_none()) {
+            let config = DriveConfig::open(self);
+            if let Some(p) = self.panel_mut() {
+                p.drive = Some(Box::new(config));
+            }
+        }
     }
 
     /// Clicking a reading on the drawing or in the tree: the primary-dimensions
@@ -947,6 +960,9 @@ impl BikeCraftApp {
     pub fn panel_pending(&self) -> bool {
         if let Some(study) = self.panel().and_then(|p| p.study.as_ref()) {
             return study.window.has_edits();
+        }
+        if let Some(drive) = self.panel().and_then(|p| p.drive.as_ref()) {
+            return drive.has_edits();
         }
         self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
     }
@@ -1007,6 +1023,9 @@ impl BikeCraftApp {
         }
         if p.study.is_some() {
             return self.apply_kinematics();
+        }
+        if p.drive.is_some() {
+            return self.apply_drive();
         }
         if crate::forms::has_form(p.cmd) {
             return self.apply_form();
@@ -1075,6 +1094,34 @@ impl BikeCraftApp {
             Err(e) => {
                 if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
                     study.window.apply_failed(e);
+                }
+                false
+            }
+        }
+    }
+
+    /// Write the drivetrain configurator's choices to the project as one undo
+    /// step and close it. When the choices do not fit or the core refuses them,
+    /// nothing is written and the window keeps them with the error.
+    pub fn apply_drive(&mut self) -> bool {
+        let Some(config) = self.panel().and_then(|p| p.drive.as_deref()) else { return false };
+        // Nothing changed: close without writing (no empty undo step).
+        if !config.has_edits() {
+            self.close_panel();
+            return true;
+        }
+        match crate::forms::trasmissione::configurator::result(self, config) {
+            Ok(next) => {
+                // An unchanged document is no edit (no empty undo step).
+                if next != self.doc().document {
+                    self.commit(next, DRIVE_CONFIG, "");
+                }
+                self.close_panel();
+                true
+            }
+            Err(e) => {
+                if let Some(drive) = self.panel_mut().and_then(|p| p.drive.as_mut()) {
+                    drive.error = Some(e);
                 }
                 false
             }

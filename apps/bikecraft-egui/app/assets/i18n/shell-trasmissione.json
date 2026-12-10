@@ -806,5 +806,981 @@
     "es": "Usa Siguiente para revisar la configuración.",
     "fr": "Utilisez Suivant pour vérifier la configuration.",
     "pt": "Use Seguinte para rever a configuração."
+  },
+  "driveConfig.system": {
+    "en": "System",
+    "it": "Impianto",
+    "de": "System",
+    "es": "Sistema",
+    "fr": "Système",
+    "pt": "Sistema"
+  },
+  "driveConfig.line": {
+    "en": "Drive",
+    "it": "Trasmissione",
+    "de": "Antrieb",
+    "es": "Transmisión",
+    "fr": "Transmission",
+    "pt": "Transmissão"
+  },
+  "driveConfig.line.chain": {
+    "en": "Chain",
+    "it": "Catena",
+    "de": "Kette",
+    "es": "Cadena",
+    "fr": "Chaîne",
+    "pt": "Corrente"
+  },
+  "driveConfig.line.belt": {
+    "en": "Belt",
+    "it": "Cinghia",
+    "de": "Riemen",
+    "es": "Correa",
+    "fr": "Courroie",
+    "pt": "Correia"
+  },
+  "driveConfig.front": {
+    "en": "Front",
+    "it": "Davanti",
+    "de": "Vorne",
+    "es": "Delante",
+    "fr": "Avant",
+    "pt": "Frente"
+  },
+  "driveConfig.front.rings": {
+    "en": "Chainrings",
+    "it": "Corone",
+    "de": "Kettenblätter",
+    "es": "Platos",
+    "fr": "Plateaux",
+    "pt": "Pratos"
+  },
+  "driveConfig.front.gearbox": {
+    "en": "Gearbox",
+    "it": "Cambio al movimento centrale",
+    "de": "Getriebe",
+    "es": "Caja de cambios",
+    "fr": "Boîte de vitesses",
+    "pt": "Caixa de velocidades"
+  },
+  "driveConfig.front.twoSpeed": {
+    "en": "Two-speed BB",
+    "it": "Movimento a 2 velocità",
+    "de": "2-Gang-Tretlager",
+    "es": "Pedalier de 2 velocidades",
+    "fr": "Pédalier 2 vitesses",
+    "pt": "Pedaleiro de 2 velocidades"
+  },
+  "driveConfig.rear": {
+    "en": "Rear",
+    "it": "Dietro",
+    "de": "Hinten",
+    "es": "Detrás",
+    "fr": "Arrière",
+    "pt": "Trás"
+  },
+  "driveConfig.rear.cog": {
+    "en": "Single cog",
+    "it": "Pignone singolo",
+    "de": "Einzelritzel",
+    "es": "Piñón único",
+    "fr": "Pignon unique",
+    "pt": "Carreto único"
+  },
+  "driveConfig.rear.cassette": {
+    "en": "Cassette",
+    "it": "Cassetta",
+    "de": "Kassette",
+    "es": "Cassette",
+    "fr": "Cassette",
+    "pt": "Cassete"
+  },
+  "driveConfig.rear.hub": {
+    "en": "Hub gear",
+    "it": "Mozzo con cambio",
+    "de": "Nabenschaltung",
+    "es": "Buje con cambio",
+    "fr": "Moyeu à vitesses",
+    "pt": "Cubo com mudanças"
+  },
+  "driveConfig.rear.hubCassette": {
+    "en": "2-speed hub + cassette",
+    "it": "Mozzo 2v + cassetta",
+    "de": "2-Gang-Nabe + Kassette",
+    "es": "Buje 2v + cassette",
+    "fr": "Moyeu 2v + cassette",
+    "pt": "Cubo 2v + cassete"
+  },
+  "driveConfig.beltOnly": {
+    "en": "A belt runs on one front sprocket and one rear sprocket, hub or gearbox.",
+    "it": "La cinghia lavora con una puleggia davanti e una dietro, mozzo o cambio al movimento centrale.",
+    "de": "Ein Riemen läuft auf einer Riemenscheibe vorn und einer hinten, mit Nabe oder Getriebe.",
+    "es": "La correa trabaja con una polea delante y una detrás, buje o caja de cambios.",
+    "fr": "Une courroie tourne sur un pignon avant et un arrière, moyeu ou boîte.",
+    "pt": "A correia trabalha com uma polia à frente e uma atrás, cubo ou caixa."
+  },
+  "driveConfig.ringCount": {
+    "en": "Chainrings",
+    "it": "Corone",
+    "de": "Kettenblätter",
+    "es": "Platos",
+    "fr": "Plateaux",
+    "pt": "Pratos"
+  },
+  "driveConfig.parts": {
+    "en": "Parts",
+    "it": "Componenti",
+    "de": "Teile",
+    "es": "Componentes",
+    "fr": "Composants",
+    "pt": "Componentes"
+  },
+  "driveConfig.gearbox": {
+    "en": "Gearbox",
+    "it": "Cambio",
+    "de": "Getriebe",
+    "es": "Caja",
+    "fr": "Boîte",
+    "pt": "Caixa"
+  },
+  "driveConfig.twoSpeed": {
+    "en": "Two-speed drive",
+    "it": "Movimento 2 velocità",
+    "de": "2-Gang-Antrieb",
+    "es": "Pedalier 2 vel.",
+    "fr": "Pédalier 2 vitesses",
+    "pt": "Pedaleiro 2 vel."
+  },
+  "driveConfig.crankset": {
+    "en": "Crankset",
+    "it": "Guarnitura",
+    "de": "Kurbelgarnitur",
+    "es": "Bielas",
+    "fr": "Pédalier",
+    "pt": "Pedaleiro"
+  },
+  "driveConfig.ringTeeth": {
+    "en": "Ring teeth",
+    "it": "Denti corone",
+    "de": "Zähne Blätter",
+    "es": "Dientes platos",
+    "fr": "Dents plateaux",
+    "pt": "Dentes pratos"
+  },
+  "driveConfig.frontTeeth": {
+    "en": "Front teeth",
+    "it": "Denti davanti",
+    "de": "Zähne vorn",
+    "es": "Dientes delante",
+    "fr": "Dents avant",
+    "pt": "Dentes frente"
+  },
+  "driveConfig.crankLength": {
+    "en": "Crank length",
+    "it": "Pedivella",
+    "de": "Kurbellänge",
+    "es": "Longitud biela",
+    "fr": "Longueur manivelle",
+    "pt": "Comprimento pedivela"
+  },
+  "driveConfig.hub": {
+    "en": "Hub",
+    "it": "Mozzo",
+    "de": "Nabe",
+    "es": "Buje",
+    "fr": "Moyeu",
+    "pt": "Cubo"
+  },
+  "driveConfig.twoSpeedHub": {
+    "en": "2-speed hub",
+    "it": "Mozzo 2 velocità",
+    "de": "2-Gang-Nabe",
+    "es": "Buje 2 vel.",
+    "fr": "Moyeu 2 vitesses",
+    "pt": "Cubo 2 vel."
+  },
+  "driveConfig.speeds": {
+    "en": "Speeds",
+    "it": "Velocità",
+    "de": "Gänge",
+    "es": "Velocidades",
+    "fr": "Vitesses",
+    "pt": "Velocidades"
+  },
+  "driveConfig.freehub": {
+    "en": "Freehub body",
+    "it": "Corpetto",
+    "de": "Freilaufkörper",
+    "es": "Núcleo",
+    "fr": "Corps de roue libre",
+    "pt": "Núcleo"
+  },
+  "driveConfig.anyBody": {
+    "en": "Any body",
+    "it": "Qualsiasi corpetto",
+    "de": "Beliebiger Körper",
+    "es": "Cualquier núcleo",
+    "fr": "Tout corps",
+    "pt": "Qualquer núcleo"
+  },
+  "driveConfig.cassette": {
+    "en": "Cassette",
+    "it": "Cassetta",
+    "de": "Kassette",
+    "es": "Cassette",
+    "fr": "Cassette",
+    "pt": "Cassete"
+  },
+  "driveConfig.cog": {
+    "en": "Cog teeth",
+    "it": "Denti pignone",
+    "de": "Zähne Ritzel",
+    "es": "Dientes piñón",
+    "fr": "Dents pignon",
+    "pt": "Dentes carreto"
+  },
+  "driveConfig.cogTeeth": {
+    "en": "Cog teeth",
+    "it": "Denti pignoni",
+    "de": "Zähne Ritzel",
+    "es": "Dientes piñones",
+    "fr": "Dents pignons",
+    "pt": "Dentes carretos"
+  },
+  "driveConfig.rearDerailleur": {
+    "en": "Rear derailleur",
+    "it": "Deragliatore post.",
+    "de": "Schaltwerk",
+    "es": "Cambio trasero",
+    "fr": "Dérailleur arrière",
+    "pt": "Desviador traseiro"
+  },
+  "driveConfig.frontDerailleur": {
+    "en": "Front derailleur",
+    "it": "Deragliatore ant.",
+    "de": "Umwerfer",
+    "es": "Desviador delantero",
+    "fr": "Dérailleur avant",
+    "pt": "Desviador dianteiro"
+  },
+  "driveConfig.chain": {
+    "en": "Chain",
+    "it": "Catena",
+    "de": "Kette",
+    "es": "Cadena",
+    "fr": "Chaîne",
+    "pt": "Corrente"
+  },
+  "driveConfig.manual": {
+    "en": "Teeth typed in",
+    "it": "Denti a mano",
+    "de": "Zähne von Hand",
+    "es": "Dientes a mano",
+    "fr": "Dents saisies",
+    "pt": "Dentes à mão"
+  },
+  "driveConfig.notChosen": {
+    "en": "Not chosen",
+    "it": "Non scelto",
+    "de": "Nicht gewählt",
+    "es": "Sin elegir",
+    "fr": "Non choisi",
+    "pt": "Não escolhido"
+  },
+  "driveConfig.choose": {
+    "en": "Choose…",
+    "it": "Scegli…",
+    "de": "Auswählen…",
+    "es": "Elegir…",
+    "fr": "Choisir…",
+    "pt": "Escolher…"
+  },
+  "driveConfig.filter": {
+    "en": "Filter",
+    "it": "Filtra",
+    "de": "Filtern",
+    "es": "Filtrar",
+    "fr": "Filtrer",
+    "pt": "Filtrar"
+  },
+  "driveConfig.noMatch": {
+    "en": "Nothing matches",
+    "it": "Nessun risultato",
+    "de": "Kein Treffer",
+    "es": "Sin resultados",
+    "fr": "Aucun résultat",
+    "pt": "Sem resultados"
+  },
+  "driveConfig.noneFit": {
+    "en": "Nothing in the catalogue fits the choices above",
+    "it": "Nel catalogo nulla è adatto alle scelte sopra",
+    "de": "Nichts im Katalog passt zu den Wahlen oben",
+    "es": "Nada del catálogo encaja con lo elegido arriba",
+    "fr": "Rien du catalogue ne convient aux choix ci-dessus",
+    "pt": "Nada do catálogo serve às escolhas acima"
+  },
+  "driveConfig.count": {
+    "en": "{n} that fit",
+    "it": "{n} compatibili",
+    "de": "{n} passende",
+    "es": "{n} compatibles",
+    "fr": "{n} compatibles",
+    "pt": "{n} compatíveis"
+  },
+  "driveConfig.data.speeds": {
+    "en": "{n}-speed",
+    "it": "{n} velocità",
+    "de": "{n}-fach",
+    "es": "{n} vel.",
+    "fr": "{n} vitesses",
+    "pt": "{n} vel."
+  },
+  "driveConfig.data.maxCog": {
+    "en": "max cog {n} T",
+    "it": "pignone max {n} T",
+    "de": "max. Ritzel {n} Z",
+    "es": "piñón máx. {n} T",
+    "fr": "pignon max {n} T",
+    "pt": "carreto máx. {n} T"
+  },
+  "driveConfig.data.maxRing": {
+    "en": "max ring {n} T",
+    "it": "corona max {n} T",
+    "de": "max. Blatt {n} Z",
+    "es": "plato máx. {n} T",
+    "fr": "plateau max {n} T",
+    "pt": "prato máx. {n} T"
+  },
+  "driveConfig.data.capacity": {
+    "en": "capacity {n} T",
+    "it": "capacità {n} T",
+    "de": "Kapazität {n} Z",
+    "es": "capacidad {n} T",
+    "fr": "capacité {n} T",
+    "pt": "capacidade {n} T"
+  },
+  "driveConfig.data.minRatio": {
+    "en": "min ratio {n}",
+    "it": "rapporto min {n}",
+    "de": "min. Übersetzung {n}",
+    "es": "relación mín. {n}",
+    "fr": "rapport min {n}",
+    "pt": "relação mín. {n}"
+  },
+  "driveConfig.data.minRing": {
+    "en": "min ring {n} T",
+    "it": "corona min {n} T",
+    "de": "min. Blatt {n} Z",
+    "es": "plato mín. {n} T",
+    "fr": "plateau min {n} T",
+    "pt": "prato mín. {n} T"
+  },
+  "driveConfig.belt": {
+    "en": "Belt (Gates)",
+    "it": "Cinghia (Gates)",
+    "de": "Riemen (Gates)",
+    "es": "Correa (Gates)",
+    "fr": "Courroie (Gates)",
+    "pt": "Correia (Gates)"
+  },
+  "driveConfig.beltLine": {
+    "en": "Line",
+    "it": "Linea",
+    "de": "Linie",
+    "es": "Línea",
+    "fr": "Gamme",
+    "pt": "Linha"
+  },
+  "driveConfig.beltFront": {
+    "en": "Front sprocket",
+    "it": "Puleggia ant.",
+    "de": "Riemenscheibe vorn",
+    "es": "Polea delantera",
+    "fr": "Pignon avant",
+    "pt": "Polia dianteira"
+  },
+  "driveConfig.beltRear": {
+    "en": "Rear sprocket",
+    "it": "Puleggia post.",
+    "de": "Riemenscheibe hinten",
+    "es": "Polea trasera",
+    "fr": "Pignon arrière",
+    "pt": "Polia traseira"
+  },
+  "driveConfig.tension": {
+    "en": "Tensioning",
+    "it": "Tensionamento",
+    "de": "Spannung",
+    "es": "Tensado",
+    "fr": "Tension",
+    "pt": "Tensionamento"
+  },
+  "driveConfig.tension.sliding": {
+    "en": "Sliding dropout",
+    "it": "Forcellino scorrevole",
+    "de": "Schiebeausfallende",
+    "es": "Puntera deslizante",
+    "fr": "Patte coulissante",
+    "pt": "Ponteira deslizante"
+  },
+  "driveConfig.tension.rocker": {
+    "en": "Rocker dropout",
+    "it": "Forcellino basculante",
+    "de": "Schwingausfallende",
+    "es": "Puntera basculante",
+    "fr": "Patte basculante",
+    "pt": "Ponteira basculante"
+  },
+  "driveConfig.tension.eccentric": {
+    "en": "Eccentric BB",
+    "it": "Movimento eccentrico",
+    "de": "Exzentertretlager",
+    "es": "Pedalier excéntrico",
+    "fr": "Boîtier excentrique",
+    "pt": "Movimento excêntrico"
+  },
+  "driveConfig.tension.tensioner": {
+    "en": "Tensioner",
+    "it": "Tendicinghia",
+    "de": "Spanner",
+    "es": "Tensor",
+    "fr": "Tendeur",
+    "pt": "Tensor"
+  },
+  "driveConfig.tension.none": {
+    "en": "None (fixed)",
+    "it": "Nessuno (fisso)",
+    "de": "Keine (fest)",
+    "es": "Ninguno (fijo)",
+    "fr": "Aucun (fixe)",
+    "pt": "Nenhum (fixo)"
+  },
+  "driveConfig.travel": {
+    "en": "Adjustment",
+    "it": "Regolazione",
+    "de": "Verstellweg",
+    "es": "Ajuste",
+    "fr": "Réglage",
+    "pt": "Ajuste"
+  },
+  "driveConfig.shorter": {
+    "en": "Shorter: how much the centre distance closes to fit the belt",
+    "it": "Più corto: quanto si accorcia l'interasse per montare la cinghia",
+    "de": "Kürzer: um wie viel sich der Achsabstand zum Auflegen verkürzt",
+    "es": "Más corto: cuánto se acorta la distancia entre ejes para montar la correa",
+    "fr": "Plus court : de combien l'entraxe se réduit pour poser la courroie",
+    "pt": "Mais curto: quanto encurta a distância entre eixos para montar a correia"
+  },
+  "driveConfig.longer": {
+    "en": "Longer: how much it opens to tension it",
+    "it": "Più lungo: quanto si allunga per tenderla",
+    "de": "Länger: um wie viel er sich zum Spannen verlängert",
+    "es": "Más largo: cuánto se alarga para tensarla",
+    "fr": "Plus long : de combien il s'allonge pour la tendre",
+    "pt": "Mais longo: quanto alonga para a tensionar"
+  },
+  "driveConfig.split": {
+    "en": "The frame has a belt split",
+    "it": "Il telaio ha l'apertura per la cinghia",
+    "de": "Der Rahmen hat eine Riemenöffnung",
+    "es": "El cuadro tiene apertura para la correa",
+    "fr": "Le cadre a une ouverture pour courroie",
+    "pt": "O quadro tem abertura para a correia"
+  },
+  "driveConfig.centre": {
+    "en": "Centre distance (BB to rear axle): {mm} mm",
+    "it": "Interasse (movimento–asse posteriore): {mm} mm",
+    "de": "Achsabstand (Tretlager–Hinterachse): {mm} mm",
+    "es": "Distancia entre ejes (pedalier–eje trasero): {mm} mm",
+    "fr": "Entraxe (boîtier–axe arrière) : {mm} mm",
+    "pt": "Distância entre eixos (movimento–eixo traseiro): {mm} mm"
+  },
+  "driveConfig.beltCol": {
+    "en": "Belt",
+    "it": "Cinghia",
+    "de": "Riemen",
+    "es": "Correa",
+    "fr": "Courroie",
+    "pt": "Correia"
+  },
+  "driveConfig.centreCol": {
+    "en": "Centre mm",
+    "it": "Interasse mm",
+    "de": "Abstand mm",
+    "es": "Entre ejes mm",
+    "fr": "Entraxe mm",
+    "pt": "Entre eixos mm"
+  },
+  "driveConfig.adjustCol": {
+    "en": "Adjust mm",
+    "it": "Regolaz. mm",
+    "de": "Verstellung mm",
+    "es": "Ajuste mm",
+    "fr": "Réglage mm",
+    "pt": "Ajuste mm"
+  },
+  "driveConfig.verdict": {
+    "en": "Verdict",
+    "it": "Esito",
+    "de": "Ergebnis",
+    "es": "Resultado",
+    "fr": "Verdict",
+    "pt": "Resultado"
+  },
+  "driveConfig.fitsVerdict": {
+    "en": "This system fits",
+    "it": "Questo impianto è compatibile",
+    "de": "Dieses System passt",
+    "es": "Este sistema es compatible",
+    "fr": "Ce système convient",
+    "pt": "Este sistema é compatível"
+  },
+  "driveConfig.fails": {
+    "en": "This system does not fit yet",
+    "it": "Questo impianto non è ancora compatibile",
+    "de": "Dieses System passt noch nicht",
+    "es": "Este sistema aún no es compatible",
+    "fr": "Ce système ne convient pas encore",
+    "pt": "Este sistema ainda não é compatível"
+  },
+  "driveConfig.source": {
+    "en": "Source: {title}",
+    "it": "Fonte: {title}",
+    "de": "Quelle: {title}",
+    "es": "Fuente: {title}",
+    "fr": "Source : {title}",
+    "pt": "Fonte: {title}"
+  },
+  "driveConfig.applyBlocked": {
+    "en": "Cannot apply: {reason}",
+    "it": "Impossibile applicare: {reason}",
+    "de": "Anwenden nicht möglich: {reason}",
+    "es": "No se puede aplicar: {reason}",
+    "fr": "Impossible d'appliquer : {reason}",
+    "pt": "Não é possível aplicar: {reason}"
+  },
+  "driveConfig.gears": {
+    "en": "Gears",
+    "it": "Rapporti",
+    "de": "Gänge",
+    "es": "Desarrollos",
+    "fr": "Développements",
+    "pt": "Relações"
+  },
+  "driveConfig.cadence": {
+    "en": "Cadence",
+    "it": "Cadenza",
+    "de": "Trittfrequenz",
+    "es": "Cadencia",
+    "fr": "Cadence",
+    "pt": "Cadência"
+  },
+  "driveConfig.scale.ratio": {
+    "en": "Ratio",
+    "it": "Rapporto",
+    "de": "Übersetzung",
+    "es": "Relación",
+    "fr": "Rapport",
+    "pt": "Relação"
+  },
+  "driveConfig.scale.inches": {
+    "en": "Gear inches",
+    "it": "Pollici",
+    "de": "Zoll",
+    "es": "Pulgadas",
+    "fr": "Pouces",
+    "pt": "Polegadas"
+  },
+  "driveConfig.scale.development": {
+    "en": "Development",
+    "it": "Sviluppo",
+    "de": "Entfaltung",
+    "es": "Desarrollo",
+    "fr": "Développement",
+    "pt": "Desenvolvimento"
+  },
+  "driveConfig.scale.speed": {
+    "en": "Speed",
+    "it": "Velocità",
+    "de": "Geschwindigkeit",
+    "es": "Velocidad",
+    "fr": "Vitesse",
+    "pt": "Velocidade"
+  },
+  "driveConfig.noGears": {
+    "en": "No gears yet",
+    "it": "Ancora nessun rapporto",
+    "de": "Noch keine Gänge",
+    "es": "Aún sin desarrollos",
+    "fr": "Pas encore de développements",
+    "pt": "Ainda sem relações"
+  },
+  "driveConfig.wheel": {
+    "en": "Rear wheel from the project: {d} mm diameter, {c} mm circumference",
+    "it": "Ruota posteriore dal progetto: diametro {d} mm, circonferenza {c} mm",
+    "de": "Hinterrad aus dem Projekt: {d} mm Durchmesser, {c} mm Umfang",
+    "es": "Rueda trasera del proyecto: {d} mm de diámetro, {c} mm de circunferencia",
+    "fr": "Roue arrière du projet : {d} mm de diamètre, {c} mm de circonférence",
+    "pt": "Roda traseira do projeto: {d} mm de diâmetro, {c} mm de circunferência"
+  },
+  "driveConfig.range": {
+    "en": "Total range",
+    "it": "Escursione totale",
+    "de": "Gesamtbandbreite",
+    "es": "Rango total",
+    "fr": "Plage totale",
+    "pt": "Amplitude total"
+  },
+  "driveConfig.step": {
+    "en": "Mean step",
+    "it": "Salto medio",
+    "de": "Mittlerer Sprung",
+    "es": "Salto medio",
+    "fr": "Saut moyen",
+    "pt": "Salto médio"
+  },
+  "driveConfig.speedAt": {
+    "en": "Speed at {rpm} rpm",
+    "it": "Velocità a {rpm} rpm",
+    "de": "Tempo bei {rpm} U/min",
+    "es": "Velocidad a {rpm} rpm",
+    "fr": "Vitesse à {rpm} tr/min",
+    "pt": "Velocidade a {rpm} rpm"
+  },
+  "driveConfig.gearN": {
+    "en": "{teeth}, gear {n}",
+    "it": "{teeth}, marcia {n}",
+    "de": "{teeth}, Gang {n}",
+    "es": "{teeth}, marcha {n}",
+    "fr": "{teeth}, vitesse {n}",
+    "pt": "{teeth}, mudança {n}"
+  },
+  "driveConfig.col.cog": {
+    "en": "Cog",
+    "it": "Pignone",
+    "de": "Ritzel",
+    "es": "Piñón",
+    "fr": "Pignon",
+    "pt": "Carreto"
+  },
+  "driveConfig.col.group": {
+    "en": "Row",
+    "it": "Riga",
+    "de": "Reihe",
+    "es": "Fila",
+    "fr": "Ligne",
+    "pt": "Linha"
+  },
+  "driveConfig.col.gear": {
+    "en": "Gear",
+    "it": "Marcia",
+    "de": "Gang",
+    "es": "Marcha",
+    "fr": "Vitesse",
+    "pt": "Mudança"
+  },
+  "driveConfig.col.ratio": {
+    "en": "Ratio",
+    "it": "Rapporto",
+    "de": "Übers.",
+    "es": "Relación",
+    "fr": "Rapport",
+    "pt": "Relação"
+  },
+  "driveConfig.col.development": {
+    "en": "Development",
+    "it": "Sviluppo",
+    "de": "Entfaltung",
+    "es": "Desarrollo",
+    "fr": "Développement",
+    "pt": "Desenvolvimento"
+  },
+  "driveConfig.col.speed": {
+    "en": "km/h",
+    "it": "km/h",
+    "de": "km/h",
+    "es": "km/h",
+    "fr": "km/h",
+    "pt": "km/h"
+  },
+  "driveConfig.col.step": {
+    "en": "Step",
+    "it": "Salto",
+    "de": "Sprung",
+    "es": "Salto",
+    "fr": "Saut",
+    "pt": "Salto"
+  },
+  "driveConfig.mix.beltTwoSpeed": {
+    "en": "A two-speed bottom bracket does not run with a belt",
+    "it": "Il movimento a 2 velocità non funziona con la cinghia",
+    "de": "Ein 2-Gang-Tretlager läuft nicht mit Riemen",
+    "es": "El pedalier de 2 velocidades no funciona con correa",
+    "fr": "Le pédalier 2 vitesses ne fonctionne pas avec une courroie",
+    "pt": "O pedaleiro de 2 velocidades não funciona com correia"
+  },
+  "driveConfig.mix.beltRear": {
+    "en": "A belt needs a single rear sprocket or a hub gear",
+    "it": "La cinghia richiede una sola puleggia posteriore o un mozzo con cambio",
+    "de": "Ein Riemen braucht eine einzelne hintere Scheibe oder eine Nabenschaltung",
+    "es": "La correa necesita una sola polea trasera o un buje con cambio",
+    "fr": "Une courroie demande un seul pignon arrière ou un moyeu à vitesses",
+    "pt": "A correia precisa de uma só polia traseira ou de um cubo com mudanças"
+  },
+  "driveConfig.mix.gearboxRear": {
+    "en": "A gearbox drives one rear sprocket",
+    "it": "Il cambio al movimento centrale aziona un solo pignone posteriore",
+    "de": "Ein Getriebe treibt ein einzelnes Ritzel an",
+    "es": "La caja de cambios mueve un solo piñón trasero",
+    "fr": "Une boîte entraîne un seul pignon arrière",
+    "pt": "A caixa acciona um só carreto traseiro"
+  },
+  "driveConfig.mix.oneInternalStage": {
+    "en": "Only one internal gear stage at a time (front or rear)",
+    "it": "Un solo stadio a ingranaggi interni alla volta (davanti o dietro)",
+    "de": "Nur eine interne Getriebestufe (vorn oder hinten)",
+    "es": "Solo una etapa de engranajes internos (delante o detrás)",
+    "fr": "Un seul étage à engrenages internes (avant ou arrière)",
+    "pt": "Só um estágio de engrenagens internas (frente ou trás)"
+  },
+  "driveConfig.mix.beltOneRing": {
+    "en": "A belt runs on one front sprocket",
+    "it": "La cinghia lavora con una sola puleggia anteriore",
+    "de": "Ein Riemen läuft auf einer vorderen Scheibe",
+    "es": "La correa trabaja con una sola polea delantera",
+    "fr": "Une courroie tourne sur un seul pignon avant",
+    "pt": "A correia trabalha com uma só polia dianteira"
+  },
+  "driveConfig.mix.ringCount": {
+    "en": "At most {max} chainrings with this front",
+    "it": "Al massimo {max} corone con questa scelta davanti",
+    "de": "Höchstens {max} Kettenblätter mit dieser Front",
+    "es": "Como máximo {max} platos con este delantero",
+    "fr": "Au plus {max} plateaux avec cet avant",
+    "pt": "No máximo {max} pratos com esta frente"
+  },
+  "driveConfig.mix.cogCount": {
+    "en": "This rear takes {min} to {max} cogs",
+    "it": "Questa scelta dietro prende da {min} a {max} pignoni",
+    "de": "Diese Hinterseite nimmt {min} bis {max} Ritzel",
+    "es": "Este trasero admite de {min} a {max} piñones",
+    "fr": "Cet arrière prend de {min} à {max} pignons",
+    "pt": "Esta traseira leva de {min} a {max} carretos"
+  },
+  "driveConfig.rule.chooseProduct": {
+    "en": "Choose the hub or gearbox",
+    "it": "Scegli il mozzo o il cambio",
+    "de": "Nabe oder Getriebe wählen",
+    "es": "Elige el buje o la caja",
+    "fr": "Choisissez le moyeu ou la boîte",
+    "pt": "Escolha o cubo ou a caixa"
+  },
+  "driveConfig.rule.chooseCassette": {
+    "en": "Choose a cassette for the hub",
+    "it": "Scegli una cassetta per il mozzo",
+    "de": "Kassette für die Nabe wählen",
+    "es": "Elige un cassette para el buje",
+    "fr": "Choisissez une cassette pour le moyeu",
+    "pt": "Escolha uma cassete para o cubo"
+  },
+  "driveConfig.rule.frontNotApproved": {
+    "en": "{product}: the maker rules out a front derailleur or two chainrings",
+    "it": "{product}: il produttore esclude deragliatore anteriore o due corone",
+    "de": "{product}: der Hersteller schließt Umwerfer oder zwei Blätter aus",
+    "es": "{product}: el fabricante excluye desviador o dos platos",
+    "fr": "{product} : le fabricant exclut dérailleur avant ou deux plateaux",
+    "pt": "{product}: o fabricante exclui desviador ou dois pratos"
+  },
+  "driveConfig.rule.frontTensioner": {
+    "en": "{product}: two chainrings need the maker's chain tensioner",
+    "it": "{product}: due corone richiedono il tendicatena del produttore",
+    "de": "{product}: zwei Blätter brauchen den Kettenspanner des Herstellers",
+    "es": "{product}: dos platos necesitan el tensor del fabricante",
+    "fr": "{product} : deux plateaux demandent le tendeur du fabricant",
+    "pt": "{product}: dois pratos precisam do tensor do fabricante"
+  },
+  "driveConfig.rule.frontUnknown": {
+    "en": "{product}: the maker does not document a front derailleur; chain tension and chainline are yours to check",
+    "it": "{product}: il produttore non documenta il deragliatore anteriore; tensione e linea catena da verificare",
+    "de": "{product}: der Hersteller dokumentiert keinen Umwerfer; Kettenspannung und Kettenlinie selbst prüfen",
+    "es": "{product}: el fabricante no documenta desviador; revisa tensión y línea de cadena",
+    "fr": "{product} : le fabricant ne documente pas de dérailleur avant ; tension et ligne de chaîne à vérifier",
+    "pt": "{product}: o fabricante não documenta desviador; verifique tensão e linha da corrente"
+  },
+  "driveConfig.rule.beltNotApproved": {
+    "en": "{product}: not approved for a belt",
+    "it": "{product}: non approvato per la cinghia",
+    "de": "{product}: nicht für Riemen freigegeben",
+    "es": "{product}: no aprobado para correa",
+    "fr": "{product} : non homologué pour courroie",
+    "pt": "{product}: não aprovado para correia"
+  },
+  "driveConfig.rule.beltUnknown": {
+    "en": "{product}: belt use is not documented",
+    "it": "{product}: uso con cinghia non documentato",
+    "de": "{product}: Riemenbetrieb nicht dokumentiert",
+    "es": "{product}: uso con correa no documentado",
+    "fr": "{product} : usage avec courroie non documenté",
+    "pt": "{product}: uso com correia não documentado"
+  },
+  "driveConfig.rule.minRatio": {
+    "en": "{product}: ratio {ratio} is below the minimum {min}",
+    "it": "{product}: rapporto {ratio} sotto il minimo {min}",
+    "de": "{product}: Übersetzung {ratio} unter dem Minimum {min}",
+    "es": "{product}: relación {ratio} por debajo del mínimo {min}",
+    "fr": "{product} : rapport {ratio} sous le minimum {min}",
+    "pt": "{product}: relação {ratio} abaixo do mínimo {min}"
+  },
+  "driveConfig.rule.minRing": {
+    "en": "{product}: chainring {teeth} T, the minimum is {min} T",
+    "it": "{product}: corona {teeth} T, il minimo è {min} T",
+    "de": "{product}: Blatt {teeth} Z, Minimum {min} Z",
+    "es": "{product}: plato {teeth} T, el mínimo es {min} T",
+    "fr": "{product} : plateau {teeth} T, minimum {min} T",
+    "pt": "{product}: prato {teeth} T, o mínimo é {min} T"
+  },
+  "driveConfig.rule.maxCog": {
+    "en": "{product}: largest cog {teeth} T, the maximum is {max} T",
+    "it": "{product}: pignone più grande {teeth} T, il massimo è {max} T",
+    "de": "{product}: größtes Ritzel {teeth} Z, Maximum {max} Z",
+    "es": "{product}: piñón mayor {teeth} T, el máximo es {max} T",
+    "fr": "{product} : plus grand pignon {teeth} T, maximum {max} T",
+    "pt": "{product}: maior carreto {teeth} T, o máximo é {max} T"
+  },
+  "driveConfig.rule.minCog": {
+    "en": "{product}: smallest cog {teeth} T, the minimum is {min} T",
+    "it": "{product}: pignone più piccolo {teeth} T, il minimo è {min} T",
+    "de": "{product}: kleinstes Ritzel {teeth} Z, Minimum {min} Z",
+    "es": "{product}: piñón menor {teeth} T, el mínimo es {min} T",
+    "fr": "{product} : plus petit pignon {teeth} T, minimum {min} T",
+    "pt": "{product}: menor carreto {teeth} T, o mínimo é {min} T"
+  },
+  "driveConfig.rule.freehubSpacer": {
+    "en": "The cassette fits the {body} body with a spacer",
+    "it": "La cassetta va sul corpetto {body} con un distanziale",
+    "de": "Die Kassette passt mit Distanzring auf den {body}-Körper",
+    "es": "El cassette va en el núcleo {body} con un espaciador",
+    "fr": "La cassette va sur le corps {body} avec une entretoise",
+    "pt": "A cassete serve no núcleo {body} com um espaçador"
+  },
+  "driveConfig.rule.freehubMismatch": {
+    "en": "The cassette does not fit the {body} body; it needs {needs}",
+    "it": "La cassetta non va sul corpetto {body}; serve {needs}",
+    "de": "Die Kassette passt nicht auf den {body}-Körper; nötig ist {needs}",
+    "es": "El cassette no va en el núcleo {body}; necesita {needs}",
+    "fr": "La cassette ne va pas sur le corps {body} ; il faut {needs}",
+    "pt": "A cassete não serve no núcleo {body}; precisa de {needs}"
+  },
+  "driveConfig.rule.rearDerailleur": {
+    "en": "Rear derailleur: {reason}",
+    "it": "Deragliatore posteriore: {reason}",
+    "de": "Schaltwerk: {reason}",
+    "es": "Cambio trasero: {reason}",
+    "fr": "Dérailleur arrière : {reason}",
+    "pt": "Desviador traseiro: {reason}"
+  },
+  "driveConfig.rule.frontDerailleur": {
+    "en": "Front derailleur: {reason}",
+    "it": "Deragliatore anteriore: {reason}",
+    "de": "Umwerfer: {reason}",
+    "es": "Desviador delantero: {reason}",
+    "fr": "Dérailleur avant : {reason}",
+    "pt": "Desviador dianteiro: {reason}"
+  },
+  "driveConfig.rule.beltSplit": {
+    "en": "A belt needs a frame split (or a splittable stay): confirm the frame has one",
+    "it": "La cinghia richiede l'apertura del telaio (o un fodero apribile): conferma che il telaio ce l'ha",
+    "de": "Ein Riemen braucht eine Rahmenöffnung (oder teilbare Strebe): bitte bestätigen",
+    "es": "La correa necesita apertura en el cuadro (o vaina desmontable): confírmalo",
+    "fr": "Une courroie demande une ouverture du cadre (ou un hauban démontable) : confirmez-la",
+    "pt": "A correia precisa de abertura no quadro (ou escora desmontável): confirme"
+  },
+  "driveConfig.rule.beltNoFit": {
+    "en": "The {teeth} T belt does not fit this frame's centre distance and adjustment",
+    "it": "La cinghia da {teeth} T non è adatta a interasse e regolazione di questo telaio",
+    "de": "Der {teeth}-Z-Riemen passt nicht zu Achsabstand und Verstellweg dieses Rahmens",
+    "es": "La correa de {teeth} T no encaja con la distancia entre ejes y el ajuste",
+    "fr": "La courroie {teeth} T ne convient pas à l'entraxe et au réglage de ce cadre",
+    "pt": "A correia de {teeth} T não serve à distância entre eixos e ao ajuste"
+  },
+  "driveConfig.rule.beltNone": {
+    "en": "No belt of this line fits: change the sprockets, the line or the adjustment",
+    "it": "Nessuna cinghia di questa linea va bene: cambia pulegge, linea o regolazione",
+    "de": "Kein Riemen dieser Linie passt: Scheiben, Linie oder Verstellweg ändern",
+    "es": "Ninguna correa de esta línea encaja: cambia poleas, línea o ajuste",
+    "fr": "Aucune courroie de cette gamme ne convient : changez pignons, gamme ou réglage",
+    "pt": "Nenhuma correia desta linha serve: mude polias, linha ou ajuste"
+  },
+  "driveConfig.rule.beltMinRear": {
+    "en": "{line} needs a rear sprocket of at least {min} T (now {teeth} T)",
+    "it": "{line} richiede una puleggia posteriore di almeno {min} T (ora {teeth} T)",
+    "de": "{line} braucht hinten mindestens {min} Z (jetzt {teeth} Z)",
+    "es": "{line} necesita una polea trasera de al menos {min} T (ahora {teeth} T)",
+    "fr": "{line} demande un pignon arrière d'au moins {min} T (actuellement {teeth} T)",
+    "pt": "{line} precisa de polia traseira de pelo menos {min} T (agora {teeth} T)"
+  },
+  "driveConfig.reason.speeds": {
+    "en": "wrong number of speeds",
+    "it": "numero di velocità diverso",
+    "de": "falsche Gangzahl",
+    "es": "número de velocidades distinto",
+    "fr": "nombre de vitesses différent",
+    "pt": "número de velocidades diferente"
+  },
+  "driveConfig.reason.largest_cog": {
+    "en": "the largest cog is too big",
+    "it": "pignone più grande troppo grande",
+    "de": "größtes Ritzel zu groß",
+    "es": "piñón mayor demasiado grande",
+    "fr": "plus grand pignon trop grand",
+    "pt": "maior carreto demasiado grande"
+  },
+  "driveConfig.reason.smallest_cog": {
+    "en": "the smallest cog is too small",
+    "it": "pignone più piccolo troppo piccolo",
+    "de": "kleinstes Ritzel zu klein",
+    "es": "piñón menor demasiado pequeño",
+    "fr": "plus petit pignon trop petit",
+    "pt": "menor carreto demasiado pequeno"
+  },
+  "driveConfig.reason.capacity": {
+    "en": "not enough capacity",
+    "it": "capacità insufficiente",
+    "de": "zu wenig Kapazität",
+    "es": "capacidad insuficiente",
+    "fr": "capacité insuffisante",
+    "pt": "capacidade insuficiente"
+  },
+  "driveConfig.reason.front_difference": {
+    "en": "the chainring difference is too large",
+    "it": "differenza tra le corone troppo grande",
+    "de": "Blattdifferenz zu groß",
+    "es": "diferencia entre platos demasiado grande",
+    "fr": "écart entre plateaux trop grand",
+    "pt": "diferença entre pratos demasiado grande"
+  },
+  "driveConfig.reason.front_speeds": {
+    "en": "made for a different number of chainrings",
+    "it": "fatto per un altro numero di corone",
+    "de": "für eine andere Blattzahl gebaut",
+    "es": "hecho para otro número de platos",
+    "fr": "conçu pour un autre nombre de plateaux",
+    "pt": "feito para outro número de pratos"
+  },
+  "driveConfig.reason.largest_ring": {
+    "en": "the largest chainring is out of range",
+    "it": "corona più grande fuori intervallo",
+    "de": "größtes Blatt außerhalb des Bereichs",
+    "es": "plato mayor fuera de rango",
+    "fr": "plus grand plateau hors plage",
+    "pt": "maior prato fora do intervalo"
+  },
+  "driveConfig.reason.rings": {
+    "en": "wrong number of chainrings",
+    "it": "numero di corone diverso",
+    "de": "falsche Blattzahl",
+    "es": "número de platos distinto",
+    "fr": "nombre de plateaux différent",
+    "pt": "número de pratos diferente"
   }
 }
