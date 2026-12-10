@@ -226,6 +226,44 @@ fn apply_keeps_the_selected_travel_sample() {
 /// #217: an attached study can be detached later, one undoable step; the
 /// draft stays open as an unattached study.
 #[test]
+fn a_saved_study_can_be_detached_with_undo() {
+    let mut h = harness(english(), false);
+    app(&mut h).open_command(KINEMATICS);
+    settle(&mut h);
+    assert!(h.query_by_label("Detach from project").is_none(), "nothing to detach yet");
+    h.get_by_label("Apply to project").click();
+    settle(&mut h);
+    // An unrelated edit (Reach), then the window again.
+    app(&mut h).close_panel();
+    app(&mut h).open_command("primary");
+    let reach = app(&mut h).field_text(&bikecraft_egui::app::PRIMARY[0]);
+    let longer = format!("{:.1}", reach.parse::<f64>().unwrap() + 5.0);
+    app(&mut h).panel_mut().unwrap().draft[0] = longer.clone();
+    assert!(app(&mut h).apply_panel());
+    app(&mut h).close_panel();
+    app(&mut h).open_command(KINEMATICS);
+    settle(&mut h);
+    assert_eq!(steps(app(&mut h)), 3);
+    h.get_by_role_and_label(egui::Role::Slider, "Wheel travel").set_value_accesskit(68.6);
+    settle(&mut h);
+    let scrubbed = sample(app(&mut h));
+    assert!(scrubbed > 0);
+    h.get_by_label("Detach from project").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(steps(a), 4);
+    assert!(a.doc().document.get("suspension_kinematics").is_none());
+    assert_eq!(a.field_text(&bikecraft_egui::app::PRIMARY[0]), longer, "the unrelated edit stays");
+    assert!(study_open(a));
+    assert!(!a.panel_pending(), "the detached draft is not a pending edit");
+    assert!(h.query_by_label("Detach from project").is_none());
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["suspension_kinematics"]["version"], 1);
+    assert!(h.query_by_label("Detach from project").is_some());
+    assert_eq!(sample(app(&mut h)), scrubbed, "undo keeps the travel sample");
+}
+
 #[test]
 fn unapplied_edits_ask_before_the_window_closes() {
     let mut h = harness(english(), false);

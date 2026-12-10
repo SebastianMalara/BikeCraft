@@ -904,12 +904,18 @@ impl BikeCraftApp {
             // The study keeps its draft across unrelated edits and reopens when
             // the saved study changes (undo, redo). After its own Apply or
             // Detach the window already shows the saved study: it stays, with
-            // its travel sample.
+            // its travel sample, and so does Undo after Detach.
             if p.cmd == KINEMATICS {
                 match &mut p.study {
                     Some(s) if s.saved == saved => {}
-                    Some(s) if s.window.shows_saved(&saved) => s.saved = saved,
-                    _ => p.study = Some(KinematicsPanel::open(&d.document)),
+                    Some(s) => {
+                        if s.window.follow_saved(&saved) {
+                            s.saved = saved;
+                        } else {
+                            p.study = Some(KinematicsPanel::open(&d.document));
+                        }
+                    }
+                    None => p.study = Some(KinematicsPanel::open(&d.document)),
                 }
             }
         }
@@ -1076,6 +1082,31 @@ impl BikeCraftApp {
                 if next != self.doc().document {
                     self.commit(next, KINEMATICS, "");
                 }
+                true
+            }
+            Err(e) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.apply_failed(e);
+                }
+                false
+            }
+        }
+    }
+
+    /// Remove the project's saved kinematics study through
+    /// `project.kinematics.apply` with `null`: one undo step. The window keeps
+    /// its draft as an unattached study.
+    pub fn detach_kinematics(&mut self) -> bool {
+        if !self.has_doc() || saved_study(&self.doc().document).is_null() {
+            return false;
+        }
+        let payload = serde_json::json!({"document": self.doc().document, "study": Value::Null});
+        match self.engine.operation("project.kinematics.apply", payload) {
+            Ok(next) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.detached();
+                }
+                self.commit(next, KINEMATICS, "");
                 true
             }
             Err(e) => {

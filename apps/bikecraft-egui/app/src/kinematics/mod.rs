@@ -18,6 +18,14 @@ pub const TITLE: &str = "cmd.kinematics";
 type Text<'a> = dyn Fn(&str) -> &'static str + 'a;
 const SAMPLES: usize = 101;
 
+/// What the footer asked for this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Footer {
+    None,
+    Apply,
+    Detach,
+}
+
 /// Per-window controller. Construct from the active document whenever a
 /// study opens. After undo/redo or a document switch, reopen against the
 /// current saved study.
@@ -65,6 +73,20 @@ impl StudyWindow {
         self.attached && serde_json::from_value::<Study>(saved.clone()).is_ok_and(|study| as_value(&study) == self.baseline)
     }
 
+    /// [`shows_saved`](Self::shows_saved), and also when the window shows the
+    /// same study detached (Undo after Detach): it is attached again and keeps
+    /// its travel sample. Returns whether the window can stay.
+    pub fn follow_saved(&mut self, saved: &Value) -> bool {
+        let reattached = !self.edited
+            && !self.attached
+            && !saved.is_null()
+            && serde_json::from_value::<Study>(saved.clone()).is_ok_and(|study| as_value(&study) == self.baseline);
+        if reattached {
+            self.attached = true;
+        }
+        reattached || self.shows_saved(saved)
+    }
+
     /// Whether the editor differs from its opening or last applied state.
     /// Use this to guard dismissal, including when a draft fails validation.
     pub fn has_edits(&self) -> bool {
@@ -81,6 +103,15 @@ impl StudyWindow {
     pub fn applied(&mut self) {
         self.baseline = as_value(&self.draft);
         self.attached = true;
+        self.edited = false;
+        self.apply_error = None;
+    }
+
+    /// Call after the shell removed the saved study from its document: the draft
+    /// stays on screen as an unattached study that Apply can attach again.
+    pub fn detached(&mut self) {
+        self.baseline = as_value(&self.draft);
+        self.attached = false;
         self.edited = false;
         self.apply_error = None;
     }
@@ -173,17 +204,27 @@ impl StudyWindow {
         }
     }
 
-    /// Show the fixed footer. A true return is an explicit, validated Apply
-    /// request. Use `pending_study` to build the operation payload.
-    pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> bool {
+    /// Show the fixed footer (laid out right to left). Apply is an explicit,
+    /// validated request: use `pending_study` to build the operation payload.
+    /// Detach, offered while the project carries a study, asks the shell to
+    /// remove it (`project.kinematics.apply` with `null`).
+    pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
         let enabled = has_project && self.pending_study().is_some();
         let button = widgets::button(ui, tr("kinematics.apply"), widgets::Kind::Primary, enabled);
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
-            false
-        } else {
-            button.clicked()
+            return Footer::None;
         }
+        if button.clicked() {
+            return Footer::Apply;
+        }
+        if self.attached {
+            let detach = widgets::button(ui, tr("kinematics.detach"), widgets::Kind::Secondary, true);
+            if detach.on_hover_text(tr("kinematics.detach_hint")).clicked() {
+                return Footer::Detach;
+            }
+        }
+        Footer::None
     }
 
     fn resolve(&mut self) {

@@ -14,7 +14,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
-use kinematics::{Preset, StudyWindow};
+use kinematics::{Footer, Preset, StudyWindow};
 use serde_json::{json, Value};
 
 const TEXT: &str = include_str!("../assets/i18n/shell-kinematics.json");
@@ -68,13 +68,19 @@ fn harness(size: Vec2, dark: bool, attached: Option<Study>, render: bool) -> Har
                         .show(ui, |ui| state.study.body(ui, &tr, Some(365.0)));
                     ui.separator();
                     ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
-                        if state.study.footer(ui, &tr, true) {
-                            let study = state.study.pending_study().unwrap();
+                        let action = state.study.footer(ui, &tr, true);
+                        if action != Footer::None {
+                            let detach = action == Footer::Detach;
+                            let study = if detach { Value::Null } else { json!(state.study.pending_study().unwrap()) };
                             let payload = json!({"document": state.history.document(), "study": study});
                             match state.engine.operation("project.kinematics.apply", payload) {
                                 Ok(document) => {
                                     state.history.commit(document, "kinematics", "");
-                                    state.study.applied();
+                                    if detach {
+                                        state.study.detached();
+                                    } else {
+                                        state.study.applied();
+                                    }
                                 }
                                 Err(error) => state.study.apply_failed(error),
                             }
@@ -359,5 +365,24 @@ fn an_applied_window_shows_the_saved_study_and_keeps_its_sample() {
     let saved = h.state().history.document()["suspension_kinematics"].clone();
     assert!(h.state().study.shows_saved(&saved));
     assert!(!h.state().study.shows_saved(&Value::Null));
+    assert_eq!(h.state().study.sample(), sample);
+}
+
+/// #217: Undo after Detach finds the window showing the same study, detached:
+/// it is attached again and keeps its travel sample.
+#[test]
+fn a_detached_window_follows_the_restored_study() {
+    let mut h = harness(vec2(1440.0, 900.0), false, None, false);
+    step_slider(&mut h, "kinematics.wheel_travel", Key::End);
+    let sample = h.state().study.sample();
+    h.get_by_label(tr("kinematics.apply")).click();
+    settle(&mut h);
+    let saved = h.state().history.document()["suspension_kinematics"].clone();
+    h.get_by_label(tr("kinematics.detach")).click();
+    settle(&mut h);
+    assert!(h.state().study.shows_saved(&Value::Null));
+    assert!(!h.state().study.shows_saved(&saved), "a detached window does not show the saved study");
+    assert!(h.state_mut().study.follow_saved(&saved));
+    assert!(h.state().study.shows_saved(&saved), "attached again");
     assert_eq!(h.state().study.sample(), sample);
 }

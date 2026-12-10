@@ -258,7 +258,8 @@ fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::Laye
 
 /// The suspension kinematics study (K1) in the shared window frame: the shell
 /// places it, routes Esc, × and Cancel through the pending-changes question and
-/// sends Apply through [`BikeCraftApp::apply_kinematics`] (one undo step).
+/// sends Apply through [`BikeCraftApp::apply_kinematics`] and Detach through
+/// [`BikeCraftApp::detach_kinematics`] (one undo step each).
 /// Scrubbing and editing stay in the window's draft.
 fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let ctx = ui.ctx();
@@ -281,7 +282,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let tr = move |key: &str| lang.t(key);
     let tyre = tyre_radius(&app.doc().document);
     let Some(mut study) = app.panel_mut().and_then(|p| p.study.take()) else { return };
-    let mut apply = false;
+    let mut action = crate::kinematics::Footer::None;
     let mut dismiss = false;
     egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -308,7 +309,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         footer.spacing_mut().item_spacing.x = 6.0;
-        apply = study.window.footer(&mut footer, &tr, true);
+        action = study.window.footer(&mut footer, &tr, true);
         dismiss |= widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
     });
     if prefs != app.prefs() {
@@ -318,8 +319,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == crate::app::KINEMATICS && p.study.is_none()) {
         p.study = Some(study);
     }
-    if apply {
+    if action == crate::kinematics::Footer::Apply {
         app.apply_kinematics();
+    } else if action == crate::kinematics::Footer::Detach {
+        app.detach_kinematics();
     } else if dismiss {
         app.dismiss_panel();
     }
