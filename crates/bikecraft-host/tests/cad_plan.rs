@@ -126,6 +126,32 @@ fn plans_match_python_for_additional_profiles_and_cuts() {
 }
 
 #[test]
+fn albarda_default_plan_and_mesh_include_the_studio_yoke_envelope() {
+    let document: Value =
+        serde_json::from_str(include_str!("../../../examples/albarda-m.json")).unwrap();
+    let expected: Value = serde_json::from_str(include_str!(
+        "../../bikecraft-cad/tests/fixtures/albarda-m.plan.json"
+    ))
+    .unwrap();
+    let resources = resources();
+    let payload = json!({"document": document});
+    let actual = bikecraft_host::run("project.cad_plan", payload.clone(), &resources).unwrap();
+    let mut max_delta = 0.;
+    compare(&actual, &expected, "Albarda 3 M", &mut max_delta);
+    eprintln!("Albarda 3 M: maximum absolute plan delta {max_delta:e}");
+
+    let mesh = bikecraft_host::run("project.cad_mesh", payload, &resources).unwrap();
+    assert_eq!(mesh["limitations"], expected["limitations"]);
+    let bodies = mesh["bodies"].as_array().unwrap();
+    let expected = expected["bodies"].as_array().unwrap();
+    assert_eq!(bodies.len(), expected.len());
+    for (mesh, plan) in bodies.iter().zip(expected) {
+        assert_eq!(mesh["id"], plan["name"]);
+        assert!(!mesh["indices"].as_array().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn operation_resolves_base_and_role_paint_without_editing_the_document() {
     let project =
         serde_json::from_str(include_str!("../../../examples/advanced-tubing.json")).unwrap();

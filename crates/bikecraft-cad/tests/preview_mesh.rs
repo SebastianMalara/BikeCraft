@@ -17,11 +17,18 @@ fn cases() -> impl Iterator<Item = (String, Plan, Vec<Measurement>)> {
         serde_json::from_str(include_str!("ocp_preview_reference.json")).unwrap();
     let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../prototypes/cadrum-step/fixtures");
     assert_eq!(reference.len(), 11);
-    reference.into_iter().map(move |(case, measurements)| {
-        let input = std::fs::read(files.join(format!("{case}.plan.json"))).unwrap();
-        let plan: Plan = serde_json::from_slice(&input).unwrap();
-        (case, plan, measurements)
-    })
+    reference
+        .into_iter()
+        .map(move |(case, measurements)| {
+            let input = std::fs::read(files.join(format!("{case}.plan.json"))).unwrap();
+            let plan: Plan = serde_json::from_slice(&input).unwrap();
+            (case, plan, measurements)
+        })
+        .chain(std::iter::once((
+            "albarda-m".into(),
+            serde_json::from_str(include_str!("fixtures/albarda-m.plan.json")).unwrap(),
+            serde_json::from_str(include_str!("fixtures/albarda-m.ocp.json")).unwrap(),
+        )))
 }
 
 fn check_mesh(mesh: &BodyMesh) -> Result<(Bounds, f64), String> {
@@ -77,9 +84,13 @@ fn preview_matches_every_ocp_solid() {
     let mut failures = Vec::new();
     for (case, plan, expected) in cases() {
         assert_eq!(plan.bodies.len(), expected.len(), "{case}");
+        let (mut case_bounds, mut case_volume, mut triangles) = (0_f64, 0_f64, 0);
         for (body, expected) in plan.bodies.iter().zip(expected) {
             assert_eq!(body.name, expected.id);
-            let actual = tessellate_body(body).and_then(|mesh| check_mesh(&mesh));
+            let actual = tessellate_body(body).and_then(|mesh| {
+                triangles += mesh.indices.len() / 3;
+                check_mesh(&mesh)
+            });
             let (bounds, volume) = match actual {
                 Ok(measured) => measured,
                 Err(error) => {
@@ -102,19 +113,25 @@ fn preview_matches_every_ocp_solid() {
                     expected.volume_mm3
                 ));
             }
-            worst_bounds = worst_bounds.max(bbox_error);
-            worst_volume = worst_volume.max(volume_error);
+            case_bounds = case_bounds.max(bbox_error);
+            case_volume = case_volume.max(volume_error);
             count += 1;
         }
+        if case == "albarda-m" {
+            assert!(triangles < 50_000, "{case}: {triangles} triangles");
+            eprintln!("{case}: {triangles} triangles, maximum bounds delta {case_bounds:.5} mm, maximum volume delta {:.5}%", 100. * case_volume);
+        }
+        worst_bounds = worst_bounds.max(case_bounds);
+        worst_volume = worst_volume.max(case_volume);
     }
     eprintln!("{count} closed solids, maximum bounds delta {worst_bounds:.5} mm, maximum volume delta {:.5}%", 100. * worst_volume);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(count, 107);
+    assert_eq!(count, 117);
 }
 
 #[test]
 fn obj_preserves_body_objects_faces_and_welded_positions() {
-    let (_, plan, _) = cases().next().unwrap();
+    let (_, plan, _) = cases().find(|(name, _, _)| name == "albarda-m").unwrap();
     let mesh = tessellate(&plan).unwrap();
     let mut bytes = Vec::new();
     write_obj(&mesh, &mut bytes).unwrap();
