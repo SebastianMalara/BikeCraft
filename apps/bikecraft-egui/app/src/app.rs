@@ -853,9 +853,11 @@ impl BikeCraftApp {
 
     // ----- parameter panel ------------------------------------------------------------
 
-    /// A value as the fields show it: one decimal for angles, the length unit otherwise.
+    /// Display an editable value in its current units and precision.
     pub fn value_text(&self, key: &str, v: f64) -> String {
-        if key.ends_with("_angle") {
+        if key == "head_angle" {
+            bikecraft_presentation::standard_dimensions::number(v, 2, self.lang().code())
+        } else if key.ends_with("_angle") {
             format!("{v:.1}")
         } else {
             self.settings.units.format(v)

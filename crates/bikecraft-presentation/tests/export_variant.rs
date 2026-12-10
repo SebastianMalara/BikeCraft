@@ -8,6 +8,8 @@
 //! browser's fonts). The port must give the same SVG after normalising number
 //! printing, and the same documents for the DXF and the sheet, which the core
 //! then accepts unchanged.
+//! The Albarda and gravel SVG references use the current two-decimal
+//! head-angle labels and their remeasured browser text widths.
 
 use bikecraft_core::Resources;
 use bikecraft_presentation::drawing_parts::Profile;

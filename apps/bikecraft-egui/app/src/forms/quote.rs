@@ -411,16 +411,27 @@ fn readings(c: &Ctx) -> Form {
     let mut f = Form::default();
     let active = c.app.settings.readings;
     f.push(instant(c.check("active", "drawing.standardDimensions", active)));
-    for (group, ids) in standards::GROUPS {
-        f.heading(&c.t(&format!("drawing.settings.{group}")));
-        for id in ids {
-            let shown = !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
-            let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
-            f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+    let view = c.app.doc().sheet.view;
+    if view == View::Side {
+        for (group, ids) in standards::GROUPS {
+            f.heading(&c.t(&format!("drawing.settings.{group}")));
+            for id in ids {
+                let shown = !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
+                let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
+                f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+            }
         }
-    }
-    if c.app.doc().sheet.view == View::Side {
         f.info("summary", &c.t("drawing.standardDimensions"), readings_summary(c));
+    }
+    let ids = bikecraft_presentation::builder_readings::ids(view.id());
+    if ids.clone().next().is_some() {
+        f.heading(&c.t("quote.builderReadings"));
+        for id in ids {
+            let key = format!("sheet.reading.{id}");
+            let shown = c.app.settings.flags.get(&key) == Some(&true);
+            let label = c.t(&format!("quote.reading.{id}"));
+            f.push(instant(Field::new(key, label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
+        }
     } else {
         f.notes.push(c.t("quote.sideOnly"));
     }
@@ -431,6 +442,11 @@ fn readings_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let on = value == "true";
     if key == "active" {
         app.settings.readings = on;
+    } else if key
+        .strip_prefix("sheet.reading.")
+        .is_some_and(|id| bikecraft_presentation::builder_readings::ids(app.doc().sheet.view.id()).any(|valid| id == valid))
+    {
+        app.settings.flags.insert(key.into(), on);
     } else if let Some(id) = key.strip_prefix("r:") {
         let hidden = app.settings.hidden_readings.iter().any(|h| h == id);
         if hidden == on {
@@ -454,7 +470,7 @@ fn reset(c: &Ctx) -> Form {
     let moved: Vec<&str> = standards::LABELS.iter().filter(|(id, ..)| layout.contains_key(*id)).map(|(_, code, _)| *code).collect();
     f.info("moved", &c.t("quote.moved"), if moved.is_empty() { "—".into() } else { moved.join(", ") });
     f.push(layout_button(c));
-    f.notes.push(c.t("drawing.layout.help"));
+    f.notes.push(c.t("quote.sheetLayoutHelp"));
     f
 }
 
@@ -474,7 +490,7 @@ fn settings(c: &Ctx) -> Form {
     f.push(instant(c.check("grid", "sheet.grid", sheet::Options::for_app(c.app).grid)));
     f.push(instant(c.check("active", "drawing.standardDimensions", c.app.settings.readings)));
     f.push(layout_button(c));
-    f.notes.push(c.t("drawing.layout.help"));
+    f.notes.push(c.t("quote.sheetLayoutHelp"));
     f
 }
 
@@ -799,7 +815,7 @@ fn annotation(c: &Ctx) -> Form {
         }
     }
     let full = e.item.is_none() && all.len() >= MAX_ANNOTATIONS;
-    f.push(button(c, "save", "annotation.apply", !full));
+    f.push(button(c, "save", if e.item.is_some() { "annotation.saveChanges" } else { "annotation.addToDrawing" }, !full));
     if e.item.is_some() {
         f.push(button(c, "remove", "annotation.remove", true));
     }
@@ -851,7 +867,7 @@ fn annotation_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
 }
 
 fn annotation_apply(d: &Draft) -> Outcome {
-    let next = save(d.app, d.form, d.draft, d.sel)?;
+    let next = save(d.app, collect(d.app, d.form, d.draft, d.sel)?)?;
     Ok(Some(next))
 }
 
@@ -904,8 +920,7 @@ pub fn write(app: &BikeCraftApp, annotations: Vec<Value>) -> Result<Value, Strin
     app.engine.operation("project.annotations", payload).map_err(|message| app.lang().t(error_key(&message)).to_owned())
 }
 
-fn save(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Value, String> {
-    let item = collect(app, form, draft, sel)?;
+fn save(app: &BikeCraftApp, item: Value) -> Result<Value, String> {
     let current = items(&app.doc().document);
     let replaced = current.iter().any(|row| row["id"] == item["id"]);
     let next: Vec<Value> = if replaced {
@@ -921,8 +936,9 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "save" => {
             let form = app.form().unwrap_or_default();
             let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
-            let item_id = collect(app, &form, &draft, &sel)?["id"].as_str().unwrap_or_default().to_owned();
-            let next = save(app, &form, &draft, &sel)?;
+            let item = collect(app, &form, &draft, &sel)?;
+            let item_id = item["id"].as_str().unwrap_or_default().to_owned();
+            let next = save(app, item)?;
             if let Some(panel) = app.panel_mut() {
                 panel
                     .sel

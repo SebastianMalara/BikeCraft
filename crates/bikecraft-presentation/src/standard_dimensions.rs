@@ -216,9 +216,9 @@ pub fn number(value: f64, digits: usize, language: &str) -> String {
     }
 }
 
-/// The label drawn on a reading: its code and value ("Stack 604.2", "HA 68.9°").
+/// The label drawn on a reading: its code and value ("Stack 604.2", "HA 68.87°").
 pub fn label(id: &str, value: f64, language: &str) -> String {
-    let value = number(value, 1, language);
+    let value = number(value, if id == "head_angle" { 2 } else { 1 }, language);
     format!(
         "{} {value}{}",
         code(id),
@@ -228,7 +228,7 @@ pub fn label(id: &str, value: f64, language: &str) -> String {
 
 /// The accessible description: the full name and value with its unit.
 pub fn description(id: &str, value: f64, language: &str) -> String {
-    let value = number(value, 1, language);
+    let value = number(value, if id == "head_angle" { 2 } else { 1 }, language);
     format!(
         "{} {value}{}",
         text(message(id), language),
@@ -726,7 +726,7 @@ pub fn reading_annotation(row: &Reading, ground: Option<f64>) -> Value {
             ("head_bottom", "head_top", 85.)
         };
         // The angle opens from the horizontal behind the vertex, as BikeCraft reads it.
-        return json!({"id": id, "kind": "angle", "label": label, "offset_mm": json_number(f64::max(10., radius + step * SHEET_STEP)),
+        return json!({"id": id, "kind": "angle", "label": label, "offset_mm": json_number((radius + step * SHEET_STEP).clamp(15., 500.)),
             "anchors": [point_anchor([a[0] - 100., a[1]]), {"kind":"datum","datum":vertex}, {"kind":"datum","datum":end}]});
     }
     let kind = row.pair.map_or(row.kind.as_str(), |pair| pair.kind);
@@ -1397,7 +1397,11 @@ mod tests {
         assert_eq!(number(0.25, 1, "en"), "0.3");
         // Intl keeps the sign of a negative value that rounds to zero.
         assert_eq!(number(-0.04, 1, "en"), "-0");
-        assert_eq!(label("head_angle", 68.8656, "en"), "HA 68.9°");
+        assert_eq!(label("head_angle", 71.25, "en"), "HA 71.25°");
+        assert_eq!(
+            description("head_angle", 71.25, "it"),
+            "Angolo sterzo 71,25°"
+        );
         assert_eq!(description("stack", 604.19, "it"), "Stack 604,2 mm");
         assert_eq!(js_round(-2.5), -2.);
         assert_eq!(js_round(2.5), 3.);
@@ -1412,6 +1416,24 @@ mod tests {
         assert_eq!(reset_layout(&moved), assembly);
         let frame = json!({"geometry":{}, "dimension_layout":{"wheelbase":-2}});
         assert!(reset_layout(&frame).get("dimension_layout").is_none());
+    }
+
+    #[test]
+    fn extreme_layout_steps_keep_the_sheet_angle_valid() {
+        for step in [-LAYOUT_LIMIT, LAYOUT_LIMIT] {
+            let reading = Reading {
+                id: "head_angle",
+                value: 71.25,
+                a: [420., -420.],
+                b: [390., -550.],
+                kind: Kind::Angle,
+                lane: 78.,
+                pair: None,
+                step: Some(step),
+            };
+            let rows = json!([reading_annotation(&reading, Some(276.))]);
+            assert!(bikecraft_core::annotations::read(&rows).is_ok(), "{rows}");
+        }
     }
 
     #[test]

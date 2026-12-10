@@ -1,6 +1,7 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
 mod appearance;
+pub mod builder_readings;
 mod cable_drawing;
 pub mod comparison;
 pub mod component_edit;
@@ -238,6 +239,11 @@ fn fmt_mm(value: f64) -> String {
 
 const TUBE_OUTLINE: &str = r##"data-tube-outline="" fill="none" stroke="#365149" stroke-width="2.4" stroke-linejoin="round""##;
 
+fn svg_microns(mm: f64) -> f64 {
+    // Snap solver noise before making the half-micron rounding decision.
+    ((mm * 1e6).round() / 1e3).round()
+}
+
 fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
     let bands = rings
         .windows(2)
@@ -258,10 +264,7 @@ fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
         for band in bands {
             let contour: Vec<_> = band
                 .into_iter()
-                .map(|(x, y)| {
-                    let microns = |mm: f64| ((mm * 1e6).round() / 1e3).round() as i32;
-                    IntPoint::new(microns(x), microns(y))
-                })
+                .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
                 .collect();
             overlay.add_contour(&contour, ShapeType::Subject);
         }
@@ -348,9 +351,7 @@ fn centerline(
         return;
     }
     let mut coords = String::new();
-    // Snap sub-nanometre solver noise before rounding to SVG precision.
-    // Native and WASM can land on opposite sides of a half-micron tie.
-    let svg_mm = |mm: f64| ((mm * 1e6).round() / 1e3).round() / 1e3 + 0.;
+    let svg_mm = |mm: f64| svg_microns(mm) / 1e3 + 0.;
     for point in points {
         let (x, y) = project(point, side);
         write!(coords, "{:.3},{:.3} ", svg_mm(x), svg_mm(y)).unwrap();
@@ -579,17 +580,35 @@ fn plan_rear_dimension(
     id: &str,
     label: &str,
     x: f64,
-    drive: f64,
-    left: f64,
+    [drive, left]: [f64; 2],
     (color, font): (&str, f64),
-) {
+    technical: bool,
+) -> [(f64, f64); 2] {
     write!(markup, "<g data-rear-measure=\"{id}\">").unwrap();
     poly(markup, &[[x, drive, 0.], [x, left, 0.]], false, color, 1.5);
     for y in [drive, left] {
         ring(markup, [x, y, 0.], false, 3., "none", 0., color, "");
     }
-    write!(markup,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"{color}\" font-family=\"system-ui\" font-size=\"{font}\">{label}</text></g>",
-        x+8.,-left-10.).unwrap();
+    let top = (-left).min(-drive);
+    let bottom = (-left).max(-drive);
+    let (label_x, label_y, anchor) = match (technical, id) {
+        (true, "old") => (x - 8., top - 8., "end"),
+        (true, _) => (x + 8., bottom + font + 8., "start"),
+        _ => (x + 8., -left - 10., "start"),
+    };
+    let attrs = if technical {
+        format!(" text-anchor=\"{anchor}\"")
+    } else {
+        String::new()
+    };
+    write!(markup,"<text x=\"{label_x:.3}\" y=\"{label_y:.3}\"{attrs} fill=\"{color}\" font-family=\"system-ui\" font-size=\"{font}\">{label}</text></g>").unwrap();
+    let width = font * label.chars().count() as f64 * 0.62;
+    let (lo, hi) = if anchor == "end" {
+        (label_x - width, label_x)
+    } else {
+        (label_x, label_x + width)
+    };
+    [(lo, label_y - font), (hi, label_y + font * 0.25)]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -838,8 +857,12 @@ fn rear_projection(
                         });
                         let (x, y) =
                             project([0, 1, 2].map(|i| origin[i] + a * u[i] + b * v[i]), side);
-                        // Sort coincident projected bridge coordinates at SVG precision.
-                        if bucket == "bridges" {
+                        if style.technical && !side && bucket == "stays" {
+                            // Form both neighboring hulls from the same quantized section.
+                            // Rounding after the hulls are built can separate their common edge.
+                            (svg_microns(x) / 1e3, svg_microns(y) / 1e3)
+                        } else if bucket == "bridges" {
+                            // Sort coincident projected bridge coordinates at SVG precision.
                             let snap = |mm: f64| (mm * 1000. + 0.5).floor() / 1000.;
                             (snap(x), snap(y))
                         } else {
@@ -957,23 +980,23 @@ fn rear_projection(
     if !side {
         let old_x = axle_x.min(xmin) - 22.;
         let ds_x = xmax + 24.;
-        plan_rear_dimension(
+        let old_label = plan_rear_dimension(
             markup,
             "old",
             &format!("OLD {}", draw_length(style, old)),
             old_x,
-            -old / 2.,
-            old / 2.,
+            [-old / 2., old / 2.],
             ("#48665a", style.font(13.)),
+            style.technical,
         );
-        plan_rear_dimension(
+        let spacing_label = plan_rear_dimension(
             markup,
             "references",
             &format!("DS {}", draw_length(style, n(&d["reference_spacing_mm"]))),
             ds_x,
-            drive,
-            left,
+            [drive, left],
             ("#825c3c", style.font(13.)),
+            style.technical,
         );
         write!(markup,"<line x1=\"{axle_x:.3}\" y1=\"{:.3}\" x2=\"{axle_x:.3}\" y2=\"{:.3}\" stroke=\"#48665a\" stroke-dasharray=\"5 4\" data-rear-datum=\"axle\"/>", -old / 2., old / 2.).unwrap();
         ring(
@@ -992,7 +1015,9 @@ fn rear_projection(
             (ds_x, -drive),
             (old_x, old / 2.),
         ]);
-        if style.scale.is_some() {
+        if style.technical {
+            extents.extend(old_label.into_iter().chain(spacing_label));
+        } else if style.scale.is_some() {
             let font = style.font(13.);
             for (x, y, value) in [
                 (old_x, -old / 2., old),
@@ -1590,7 +1615,7 @@ fn render(
     mechanical: [Option<&Value>; 8],
     (view, layer, style, look, marks): (
         &str,
-        &annotations::Layer,
+        &mut annotations::Layer,
         Style,
         &Appearance,
         &[ResolvedMark<'_>],
@@ -2057,6 +2082,7 @@ fn render(
         }
         [x0, -half, x1 - x0, 2. * half]
     };
+    layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
         cable_drawing::schedule(&mut m, layout, style, &mut bounds);
@@ -2283,6 +2309,22 @@ pub fn technical_preview(document: &Value, view: &str, resources: &Resources) ->
     preview_inner(document, view, resources, None, style)
 }
 
+/// Render technical linework and any selected fabrication readings without a paper frame.
+pub fn technical_preview_with_readings(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+    language: &str,
+    readings: &Value,
+) -> CoreResult<Value> {
+    let mut style = Style::default();
+    style.technical = true;
+    style.switchable_labels = true;
+    style.language = drawing_language(Some(&json!(language)))?;
+    style.builder_readings = builder_readings::Selection::read(Some(readings))?;
+    preview_inner(document, view, resources, None, style)
+}
+
 fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
     match value {
         None => Ok(Language::It),
@@ -2340,9 +2382,10 @@ fn dxf_source_inner(
     technical_centerlines: Option<bool>,
 ) -> CoreResult<Value> {
     if payload.as_object().is_none_or(|fields| {
-        fields
-            .keys()
-            .any(|key| !["document", "view", "language", "components"].contains(&key.as_str()))
+        fields.keys().any(|key| {
+            !(["document", "view", "language", "components"].contains(&key.as_str())
+                || (technical_centerlines.is_some() && key == "builder_readings"))
+        })
     }) {
         return Err(CoreError::new(
             "validation_error",
@@ -2362,6 +2405,7 @@ fn dxf_source_inner(
     style.technical = technical_centerlines.is_some();
     style.centerlines = technical_centerlines.unwrap_or_default();
     style.language = drawing_language(payload.get("language"))?;
+    style.builder_readings = builder_readings::Selection::read(payload.get("builder_readings"))?;
     let mut source = preview_inner(document, view, resources, None, style)?;
     if let Some(components) = payload.get("components") {
         source["svg"] = json!(component_export::filter_svg(
@@ -2621,8 +2665,13 @@ fn preview_inner(
                 style,
             )
         } else {
-            annotations::Layer::default()
+            annotations::Layer::new(style)
         };
+        if view == "side" {
+            builder_readings::side(&mut layer, &spec, &geometry, wheels, style);
+        } else if let Some((family, plane)) = stay_plane::family(view).zip(plane_pose) {
+            builder_readings::clearances(&mut layer, &geometry, family, plane, style);
+        }
         if view == "side" {
             if let Some(report) = &rider {
                 component_edit::draw_rider(&mut layer, report);
@@ -2660,7 +2709,7 @@ fn preview_inner(
                 component("cables", cables),
                 component("cargo", cargo),
             ],
-            (view, &layer, style, &look, &marks),
+            (view, &mut layer, style, &look, &marks),
         )?;
         Ok((result, layer.data))
     };
@@ -2940,6 +2989,45 @@ mod tests {
         let outline = swept_outline(&sections, true);
         assert_eq!(outline.matches("M ").count(), 1);
         assert_eq!(outline.matches(" Z").count(), 1);
+    }
+
+    #[test]
+    fn technical_stay_planes_have_one_outline_and_centreline_per_stay() {
+        let resources = resources();
+        let document =
+            bikecraft_core::projects::new("metal_aluminium_gravel_m", None, &resources).unwrap();
+        for view in ["top", "seat_plan"] {
+            for show_components in [true, false] {
+                let drawing = sheet::from_payload(
+                    &json!({"document":document,"view":view,"show_components":show_components}),
+                    &resources,
+                )
+                .unwrap();
+                let svg = roxmltree::Document::parse(drawing["svg"].as_str().unwrap()).unwrap();
+                for id in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+                    let stay = svg
+                        .descendants()
+                        .find(|node| node.attribute("data-rear-part") == Some(id))
+                        .unwrap();
+                    let mut paths = stay
+                        .children()
+                        .filter(|n| n.has_attribute("data-tube-outline"));
+                    let outline = paths.next().unwrap();
+                    assert!(paths.next().is_none(), "{view} {id} has multiple outlines");
+                    let path = outline.attribute("d").unwrap();
+                    assert_eq!(path.matches("M ").count(), 1, "{view} {id} has seams");
+                    assert_eq!(path.matches(" Z").count(), 1, "{view} {id} is open");
+                    let mut axes = stay
+                        .children()
+                        .filter(|n| n.has_attribute("data-tube-centerline"));
+                    assert_eq!(
+                        axes.next().unwrap().attribute("stroke-dasharray"),
+                        Some("11 4 2 4")
+                    );
+                    assert!(axes.next().is_none(), "{view} {id} has multiple axes");
+                }
+            }
+        }
     }
 
     #[test]

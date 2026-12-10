@@ -86,16 +86,16 @@ fn drawing_scope(c: &Ctx, form: &mut Form, viewport: bool) -> String {
     if scope == "sheet" {
         current_settings(c, form);
     }
-    include_standards(c, form, scope.as_str());
+    include_standards(c, form);
     scope
 }
 
-fn include_standards(c: &Ctx, form: &mut Form, scope: &str) {
-    let enabled =
-        c.app.doc().sheet.view == sheet::View::Side && !standards::chosen(c.scene(), "side", &standard_choice(c.app)).rows.is_empty();
-    let default = scope != "sheet" && c.app.settings.readings && enabled;
+fn include_standards(c: &Ctx, form: &mut Form) {
+    let view = c.app.doc().sheet.view;
+    let enabled = (view == sheet::View::Side && !standards::chosen(c.scene(), "side", &standard_choice(c.app)).rows.is_empty())
+        || sheet::builder_readings(&c.app.settings, view).next().is_some();
     if enabled {
-        form.push(check(c, "standards", "export.standardInclude", default));
+        form.push(check(c, "standards", "export.standardInclude", c.app.settings.readings));
     }
 }
 
@@ -108,7 +108,7 @@ fn svg_form(c: &Ctx) -> Form {
 
 fn dxf_form(c: &Ctx) -> Form {
     let mut form = Form { notes: vec![c.t("export.dxfHelp")], ..Form::default() };
-    include_standards(c, &mut form, "view");
+    include_standards(c, &mut form);
     form.push(button(c, "download_dxf", "export.dxf", true));
     form
 }
@@ -130,7 +130,7 @@ fn image_form(c: &Ctx) -> Form {
 fn pdf_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     current_settings(c, &mut form);
-    include_standards(c, &mut form, "sheet");
+    include_standards(c, &mut form);
     form.push(button(c, "download_pdf", "sheet.downloadPdf", true));
     let pages = c.app.doc().sheet.imported().len() + 1;
     if pages > 1 {
@@ -235,7 +235,19 @@ fn standard_choice(app: &BikeCraftApp) -> Choice {
 
 fn scene(app: &BikeCraftApp) -> Result<Value, String> {
     let doc = app.doc();
-    bikecraft_presentation::technical_preview(&doc.document, doc.sheet.view.id(), app.engine.resources()).map_err(|error| error.message)
+    let ids = export_builder_readings(app);
+    if ids.is_empty() {
+        bikecraft_presentation::technical_preview(&doc.document, doc.sheet.view.id(), app.engine.resources()).map_err(|error| error.message)
+    } else {
+        bikecraft_presentation::technical_preview_with_readings(
+            &doc.document,
+            doc.sheet.view.id(),
+            app.engine.resources(),
+            app.lang().code(),
+            &json!(ids),
+        )
+        .map_err(|error| error.message)
+    }
 }
 
 fn canvas_size(app: &BikeCraftApp) -> [f64; 2] {
@@ -353,10 +365,18 @@ fn use_standards(app: &BikeCraftApp, default: bool) -> bool {
     selection(app, "standards", if default { "true" } else { "false" }) == "true"
 }
 
+fn export_builder_readings(app: &BikeCraftApp) -> Vec<&'static str> {
+    if use_standards(app, app.settings.readings) {
+        sheet::builder_readings(&app.settings, app.doc().sheet.view).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 fn current_sheet(app: &BikeCraftApp) -> Result<std::sync::Arc<sheet::Page>, String> {
     // drawing-sheet.js exports the standard readings as annotations on a copy;
     // the canvas sheet already carries them (P2's look), with the visible parts.
-    if use_standards(app, false) {
+    if use_standards(app, app.settings.readings) {
         sheet::current_page(app)
     } else {
         sheet::plain_page(app)
@@ -408,7 +428,7 @@ fn preview_key(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) ->
     (doc.sheet.view.id(), doc.sheet.centerlines, doc.sheet.imported().len()).hash(&mut h);
     (app.settings.readings, &app.settings.hidden_readings, app.settings.flags.get("show_rider")).hash(&mut h);
     let options = sheet::Options::for_app(app);
-    options.show_components.hash(&mut h);
+    (options.show_components, &options.builder_readings).hash(&mut h);
     serde_json::to_string(&options).unwrap_or_default().hash(&mut h);
     super::quote::export_profile(app, options.grid).snapshot().to_string().hash(&mut h);
     canvas_size(app).map(f64::to_bits).hash(&mut h);
@@ -461,7 +481,8 @@ fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
         doc.document.clone()
     };
     // DXF uses the sheet linework in model space at 1:1.
-    let payload = json!({"document": document, "view": view, "language": app.lang().code()});
+    let payload =
+        json!({"document": document, "view": view, "language": app.lang().code(), "builder_readings": export_builder_readings(app)});
     let mut source = technical_dxf_source(&payload, app.engine.resources(), doc.sheet.centerlines).map_err(|error| error.message)?;
     let mut svg = source["svg"].as_str().unwrap_or_default().to_owned();
     super::quote::Look::for_doc(&app.settings, doc).apply_visibility(&mut svg);

@@ -109,13 +109,7 @@ pub fn number(lang: Lang, v: &Value) -> String {
 }
 
 fn decimal(lang: Lang, n: f64) -> String {
-    let s = format!("{n:.2}");
-    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-    if lang == Lang::En {
-        s
-    } else {
-        s.replace('.', ",")
-    }
+    bikecraft_presentation::standard_dimensions::number(n, 2, lang.code())
 }
 
 /// `workshop.js: length`.

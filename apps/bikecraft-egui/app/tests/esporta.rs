@@ -79,6 +79,7 @@ fn sheet_and_dxf_exports_match_the_shared_encoders() {
         let options =
             Options { paper: paper.into(), orientation: orientation.into(), scale: Some(20), language: "en".into(), ..Options::default() };
         sheet::apply_options(app, options).unwrap();
+        app.settings.readings = false;
         // Studio bindDrawingSheet -> studio.sheet -> core-worker -> native encoders.
         let studio = bikecraft_presentation::sheet::from_payload(&json!({
             "document":app.doc().document, "view":"side", "ui_language":"en", "centerlines":true,
@@ -257,7 +258,7 @@ fn painted_projects_export_only_technical_frame_linework() {
         check_sheet(std::str::from_utf8(&svg.bytes).unwrap(), &ink);
     }
 
-    let page = sheet::plain_page(app).unwrap();
+    let page = sheet::current_page(app).unwrap();
     check_sheet(&page.svg, "#365149");
     let paper = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: page.page_mm };
     app.open_command("export_pdf");
@@ -277,6 +278,72 @@ fn painted_projects_export_only_technical_frame_linework() {
     assert!(dxf.contains("8\nCENTERLINES\n100\nAcDbPolyline\n"));
     assert!(dxf.contains("8\nCONTOURS\n100\nAcDbPolyline\n"));
     assert_eq!(revision(app), before);
+}
+
+#[test]
+fn stay_plane_exports_keep_the_same_unbroken_linework_as_the_sheet() {
+    use bikecraft_egui::export_job::Export;
+    use sheet_pdf::job::Job;
+
+    fn check_stays(svg: &str, components: bool) {
+        let xml = usvg::roxmltree::Document::parse(svg).unwrap();
+        assert_eq!(xml.descendants().any(|node| node.has_attribute("data-wheel")), components);
+        for id in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+            let stay = xml.descendants().find(|node| node.attribute("data-rear-part") == Some(id)).unwrap();
+            let outlines: Vec<_> = stay.children().filter(|node| node.has_attribute("data-tube-outline")).collect();
+            assert_eq!(outlines.len(), 1, "{id}");
+            assert_eq!(outlines[0].attribute("d").unwrap().matches("M ").count(), 1, "{id}");
+            let axes: Vec<_> = stay.children().filter(|node| node.has_attribute("data-tube-centerline")).collect();
+            assert_eq!(axes.len(), 1, "{id}");
+            assert_eq!(axes[0].attribute("stroke-dasharray"), Some("11 4 2 4"), "{id}");
+        }
+    }
+
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        let mut h = harness((1650., 962.), theme, 1., false);
+        let app = app(&mut h);
+        app.new_from_starter("metal_aluminium_gravel_m");
+        app.workspace = 1;
+        app.settings.readings = false;
+        for view in [View::Chainstay, View::Seatstay] {
+            sheet::select_view(app, view);
+            for components in [true, false] {
+                app.settings.flags.insert(sheet::COMPONENTS_FLAG.into(), components);
+                check_stays(&sheet::current_page(app).unwrap().svg, components);
+                app.open_command("export_svg");
+                for scope in ["sheet", "view"] {
+                    select(app, "scope", scope);
+                    let file = esporta::encode(app, "download_svg").unwrap();
+                    check_stays(std::str::from_utf8(&file.bytes).unwrap(), components);
+                }
+
+                app.open_command("export_pdf");
+                let export = esporta::export(app, "download_pdf").unwrap();
+                let Export::Encode { job: Job::Pdf { ref sheets }, .. } = export else { panic!("PDF job") };
+                check_stays(&sheets[0].svg, components);
+                assert!(export.into_bytes().unwrap().1.starts_with(b"%PDF-"));
+
+                app.open_command("export_png");
+                for (format, magic) in [("png", b"\x89PNG".as_slice()), ("jpg", b"\xff\xd8".as_slice())] {
+                    select(app, "format", format);
+                    edit(app, "dpi", "72");
+                    let export = esporta::export(app, "download_image").unwrap();
+                    let Export::Encode { job: Job::Raster { ref svg, .. }, .. } = export else { panic!("Raster job") };
+                    check_stays(svg, components);
+                    assert!(export.into_bytes().unwrap().1.starts_with(magic));
+                    app.reset_draft();
+                }
+
+                app.open_command("export_dxf");
+                check_stays(&esporta::preview_svg(app).unwrap(), components);
+                let file = esporta::encode(app, "download_dxf").unwrap();
+                let lines = String::from_utf8(file.bytes).unwrap();
+                assert!(lines.contains("8\nCONTOURS\n100\nAcDbPolyline\n"));
+                assert!(lines.contains("8\nCENTERLINES\n100\nAcDbPolyline\n"));
+                app.close_panel();
+            }
+        }
+    }
 }
 
 #[test]
@@ -591,4 +658,85 @@ fn studio_mass_csv_goldens() {
         assert_eq!(revision(app), before);
         assert!(!app.doc().history.can_undo());
     }
+}
+
+#[test]
+fn sheet_export_dimensions_follow_the_drawing_unless_overridden() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.workspace = 1;
+    for command in ["export_svg", "export_png", "export_pdf"] {
+        app.settings.readings = true;
+        app.open_command(command);
+        assert_eq!(app.form().unwrap().field("standards").unwrap().value, "true", "{command}");
+        assert!(esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        select(app, "standards", "false");
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        app.close_panel();
+        app.settings.readings = false;
+        app.open_command(command);
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
+        app.close_panel();
+    }
+}
+
+#[test]
+fn builder_readings_are_opt_in_and_follow_the_export_override() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.new_from_starter("metal_aluminium_gravel_m");
+    app.workspace = 1;
+    app.open_command("standard_dims");
+    assert_eq!(app.form().unwrap().field("sheet.reading.direct_front_center").unwrap().value, "false");
+    assert!(!sheet::current_page(app).unwrap().svg.contains("data-builder-reading"));
+    for id in bikecraft_presentation::builder_readings::ids("side") {
+        app.form_instant(&format!("sheet.reading.{id}"), "true");
+    }
+    app.open_command("export_svg");
+    for scope in ["sheet", "view"] {
+        select(app, "scope", scope);
+        let svg = esporta::preview_svg(app).unwrap();
+        for id in
+            ["direct_front_center", "bb_height", "down_tube_cc", "head_extension", "seat_extension", "standover", "rear_tire", "head_tube"]
+        {
+            assert!(svg.contains(&format!("data-builder-reading=\"{id}\"")), "{scope}: {id}");
+        }
+        assert!(svg.contains("Direct front-centre · 623.75 mm"), "{scope}");
+        if scope == "sheet" {
+            assert!(svg.contains("Horizontal front-centre · 618.98 mm"));
+        }
+        select(app, "standards", "false");
+        assert!(!esporta::preview_svg(app).unwrap().contains("data-builder-reading"));
+        select(app, "standards", "true");
+    }
+}
+
+#[test]
+fn annotated_gravel_sheet_keeps_requested_a3_scale_in_pdf() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1.0, false);
+    let app = app(&mut h);
+    app.new_from_starter("metal_aluminium_gravel_m");
+    app.workspace = 1;
+    let document = bikecraft_egui::forms::quote::write(
+        app,
+        vec![json!({
+            "id":"check-bb", "kind":"note", "label":"Check BB weld",
+            "anchors":[{"kind":"datum","datum":"bb"}], "offset_mm":0
+        })],
+    )
+    .unwrap();
+    app.commit(document, "drawing_annotations", "Check BB weld");
+    let options = Options { paper: "a3".into(), scale: Some(5), language: "en".into(), ..Options::default() };
+    sheet::apply_options(app, options).unwrap();
+    let page = sheet::current_page(app).unwrap();
+    assert_eq!(page.metadata["scale"], 5);
+    assert!(page.metadata["omitted_annotations"].as_array().unwrap().is_empty());
+    assert!(page.svg.contains("HA · 71.25°"));
+    assert_eq!(app.value_text("head_angle", app.reading_value("head_angle").unwrap()), "71.25");
+    let xml = usvg::roxmltree::Document::parse(&page.svg).unwrap();
+    let note = xml.descendants().find(|node| node.attribute("data-annotation") == Some("check-bb")).unwrap();
+    assert!(note.children().any(|node| node.has_tag_name("line")));
+    app.open_command("export_pdf");
+    let expected = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: [420., 297.] };
+    assert_eq!(esporta::encode(app, "download_pdf").unwrap().bytes, sheet_pdf::encode(&[expected]).unwrap());
 }

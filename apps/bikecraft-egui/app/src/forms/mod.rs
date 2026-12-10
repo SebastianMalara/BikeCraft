@@ -273,7 +273,14 @@ impl Ctx<'_> {
     }
     pub fn num(&self, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
         let (min, max) = limits(key);
-        Field::new(key, self.t(label), Kind::Number { unit, min, max }, v.map_or(String::new(), |v| format(self.units, unit, v)))
+        let value = v.map_or_else(String::new, |v| {
+            if key == "head_angle" && unit == Unit::Deg {
+                self.app.value_text(key, v)
+            } else {
+                format(self.units, unit, v)
+            }
+        });
+        Field::new(key, self.t(label), Kind::Number { unit, min, max }, value)
     }
     pub fn geo(&self, key: &str, unit: Unit) -> Field {
         self.num(key, &format!("geometry.field.{key}"), unit, self.value(key))
