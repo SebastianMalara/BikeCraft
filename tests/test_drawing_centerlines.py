@@ -41,12 +41,15 @@ def test_extra_member_and_tandem_have_axes():
 def test_sheet_axes_reach_the_pdf_without_changing_sheet_geometry():
     document = load("albarda-m")
     payload = {"document": document, "view": "side", "settings": {"scale": 10}}
-    plain = native_runtime.run("studio.sheet", payload)
+    # Technical sheets draw centrelines unless the request turns them off.
+    default = native_runtime.run("studio.sheet", payload)
+    plain = native_runtime.run("studio.sheet", {**payload, "centerlines": False})
     dashed = native_runtime.run("studio.sheet", {**payload, "centerlines": True})
     assert not axes(plain["svg"])
     assert axes(dashed["svg"])
+    assert default["svg"] == dashed["svg"]
     assert plain["sheet"] == dashed["sheet"]
 
-    assert native_runtime.drawing_pdf([payload])["content_base64"] != native_runtime.drawing_pdf([
+    assert native_runtime.drawing_pdf([{**payload, "centerlines": False}])["content_base64"] != native_runtime.drawing_pdf([
         {**payload, "centerlines": True},
     ])["content_base64"]

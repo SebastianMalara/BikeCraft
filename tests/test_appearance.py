@@ -51,8 +51,10 @@ def test_appearance_roundtrip_and_layer():
     assert artwork(preview['svg'], 'ridge').find('{*}polygon') is not None
     assert '<script>' not in preview['svg']
     assert artwork(native_runtime.preview(document, 'top')['svg'], 'name') is None
+    # The technical sheet shows tube outlines and centrelines only: no frame paint, no decals.
     sheet = native_runtime.drawing_sheet(document)
-    assert artwork(sheet['svg'], 'name') is not None
+    assert artwork(sheet['svg'], 'name') is None
+    assert '#9c432f' not in sheet['svg']
     changed = native_runtime.run('project.geometry', {
         'document': document, 'changes': {'reach': 412},
     })['document']
