@@ -21,6 +21,7 @@ mod component_library;
 pub mod connectivity;
 mod crank_sweep;
 pub mod documents;
+pub mod drive_config;
 mod drivetrain;
 mod drivetrain_lab;
 mod fenders;

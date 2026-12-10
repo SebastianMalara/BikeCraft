@@ -28,7 +28,7 @@ const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 /// room: Fit view and the dimension labels use the whole work area). The height
 /// is the one measured on the last frame; the estimate only sizes the first one.
 pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
-    if app.panel().is_some_and(|p| p.study.is_some()) {
+    if app.panel().is_some_and(|p| p.study.is_some() || p.cmd == crate::app::DRIVE_CONFIG) {
         return (0.0, true);
     }
     let measured = app.panel().and_then(|p| p.measured);
@@ -92,6 +92,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     };
     if app.panel().is_some_and(|p| p.study.is_some()) {
         kinematics_window(app, ui, title, icon);
+        return;
+    }
+    if cmd_id == crate::app::DRIVE_CONFIG {
+        crate::forms::trasmissione::configurator::window(app, ui, title, icon);
         return;
     }
     let form = app.form();
@@ -270,7 +274,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
 
 /// Esc pressed this frame without modifiers, even when the shell already
 /// consumed it (an active editor only loses focus there).
-fn escape_pressed(ctx: &egui::Context) -> bool {
+pub(crate) fn escape_pressed(ctx: &egui::Context) -> bool {
     ctx.input(|i| {
         i.raw
             .events
@@ -280,7 +284,7 @@ fn escape_pressed(ctx: &egui::Context) -> bool {
 }
 
 /// Nothing else is asking the user: Esc belongs to the window on top.
-fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::LayerId) -> bool {
+pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::LayerId) -> bool {
     ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == layer))
         && !app.settings_open
         && !app.about_open

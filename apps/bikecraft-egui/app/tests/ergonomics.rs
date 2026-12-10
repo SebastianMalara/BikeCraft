@@ -473,9 +473,6 @@ fn timed_walk_throughs() {
     fn command(cmd: &'static str) -> Step {
         Box::new(move |a: &mut BikeCraftApp| a.open_command(cmd))
     }
-    fn button(key: &'static str) -> Step {
-        Box::new(move |a: &mut BikeCraftApp| a.form_action(key))
-    }
     fn select(key: &'static str, value: &'static str) -> Step {
         Box::new(move |a: &mut BikeCraftApp| a.form_select(key, value.into()))
     }
@@ -503,13 +500,12 @@ fn timed_walk_throughs() {
             "set up the drivetrain",
             vec![
                 command("drive_wizard"),
-                button("next"),
-                typed("frontTeeth", "46 / 30"),
-                typed("length", "172.5"),
-                button("next"),
-                button("next"),
-                button("next"),
-                button("install"),
+                Box::new(|a: &mut BikeCraftApp| {
+                    let c = a.panel_mut().and_then(|p| p.drive.as_deref_mut()).expect("configurator");
+                    assert!(c.set_teeth(true, "46 / 30"));
+                    c.state.crank_length = 172.5;
+                }),
+                apply(),
             ],
             |a| a.doc().document["drivetrain"]["crank_length_mm"] == 172.5,
         ),

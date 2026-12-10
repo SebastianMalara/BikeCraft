@@ -447,6 +447,10 @@ impl Drivetrain {
         Ok(())
     }
 }
+/// Pitches a coplanar belt or chain needs at a centre distance (the sizing model).
+pub(crate) fn belt_pitches(distance: f64, teeth: (f64, f64), radii: (f64, f64), pitch: f64) -> f64 {
+    drive_sizing::pitches(distance, teeth, radii, pitch, 0.)
+}
 pub(crate) fn pitch_radius(pitch_mm: f64, teeth: u32) -> f64 {
     pitch_mm / (2. * (std::f64::consts::PI / f64::from(teeth)).sin())
 }
@@ -1306,6 +1310,23 @@ pub(crate) fn resolve(
     }
     if !outer_envelopes.is_empty() {
         result["sprocket_outer_envelopes"] = json!(outer_envelopes);
+    }
+    // A belt runs straight between the selected front and rear sprockets: a
+    // closed loop on the two belt pitch circles, so the drawing shows it.
+    if let Some(pitch) = s
+        .sizing
+        .as_ref()
+        .and_then(|sizing| sizing.belt_pitch())
+        .filter(|_| pose.is_none())
+    {
+        let mut route = rear_derailleur::pair_route(
+            rings[s.selected_chainring],
+            crate::drivetrain::pitch_radius(pitch, ring.teeth),
+            cogs[s.selected_cog],
+            crate::drivetrain::pitch_radius(pitch, cog.teeth),
+        );
+        route["kind"] = json!("belt");
+        result["drive_loop"] = route;
     }
     if let Some(pose) = pose {
         result["rear_derailleur"] = pose;

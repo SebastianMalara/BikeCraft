@@ -1,0 +1,932 @@
+{
+  "schema_version": 1,
+  "about": "Published limits the drivetrain configurator checks that the main catalogue does not carry. One source per record; quotes are short excerpts of the cited documents.",
+  "sources": [
+    {
+      "id": "gates-my25-line-compatibility",
+      "title": "Gates Carbon Drive MY25 Product Lines",
+      "publisher": "Gates",
+      "url": "https://www.gates.com/content/dam/documents-library/brochures/belt-drive-systems-product-line-brochure.pdf#page=9",
+      "accessed": "2026-12-04"
+    },
+    {
+      "id": "shimano-c731",
+      "title": "FREEHUB and cassette spline compatibility C-731",
+      "publisher": "Shimano Inc.",
+      "url": "https://productinfo.shimano.com/en/compatibility/C-731",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "shimano-compat-2021",
+      "title": "2021-2022 Compatibility chart Ver. 3.2 (Sep. 22, 2021), incl. C-647 Mechanical internal geared hub / SM (CJ) chart, IGH chain tensioner chart and C-649 LINKGLIDE/FREEHUB chart",
+      "publisher": "Shimano Inc.",
+      "url": "https://productinfo.shimano.com/pdfs/product/archive/2021-2022_Compatibility_v032_en.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "shimano-spec-2012",
+      "title": "2012-2013 Specifications v018 (Alfine and Nexus SG hub specification pages)",
+      "publisher": "Shimano Inc.",
+      "url": "https://productinfo.shimano.com/pdfs/product/archive/2012-2013_Specifications_v018_public_en.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "shimano-dm-casg004",
+      "title": "Dealer's Manual DM-CASG004 (ALFINE/NEXUS internal geared hubs) - NOT READ: HTTP 403",
+      "publisher": "Shimano Inc.",
+      "url": "https://si.shimano.com/en/pdfs/dm/CASG004/DM-CASG004-05-ENG.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "hoogstrate-alfine11",
+      "title": "Most complete page about the Shimano Alfine Inter 11 Internal Gear hub (unofficial)",
+      "publisher": "John Hoogstrate (private site, unofficial)",
+      "url": "https://bikeshed.johnhoogstrate.nl/bicycle/drivetrain/shimano_alfine_inter_11/",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "sheldon-alfine11",
+      "title": "Alfine 11 (unofficial)",
+      "publisher": "Sheldon Brown / Harris Cyclery (unofficial)",
+      "url": "https://www.sheldonbrown.com/alfine-11.html",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-handbook-tables",
+      "title": "SPEEDHUB handbook - Tables (Primary Transmission Factors, Inner gear ratio)",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/service/handbook/speedhub/tables",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-handbook-crankset",
+      "title": "SPEEDHUB handbook - Assembly - Crankset",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/service/handbook/speedhub/assembly/crankset",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-faqs",
+      "title": "Rohloff FAQs",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/service/handbook/faqs",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-news-13-14t",
+      "title": "Minimum Primary Transmission factor amendment - 13t & 14t Sprockets (05/19/2021)",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/company/news/news/minimum-primary-transmission-factor-amendment-13t-14t-sprockets",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-news-ebike",
+      "title": "Minimum Primary Transmisison Factors (eBike Applications) (08/03/2021)",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/company/news/news/minimum-primary-transmisison-factors-ebike-applications",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "rohloff-news-2012",
+      "title": "SPEEDHUB 500/14 revised permitted transmission factor now 2.1 (12/11/2012, superseded)",
+      "publisher": "Rohloff AG",
+      "url": "https://www.rohloff.de/en/company/news/news/speedhub-500-14-revised-permitted-transmission-factor-now-21",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "enviolo-spec",
+      "title": "Technical Specifications for all Enviolo Hub variants (Help Center)",
+      "publisher": "enviolo",
+      "url": "https://support.enviolo.com/hc/en-us/articles/19809857460882-Technical-Specifications-for-all-Enviolo-CVP-hubs",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "enviolo-tm-2022",
+      "title": "enviolo Technical Manual CY2022 (May 2022)",
+      "publisher": "enviolo",
+      "url": "https://enviolo.com/wp-content/uploads/Technical-Manual-enviolo-CY2022-May-2022.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "kindernay-vii-manual",
+      "title": "Kindernay VII Installation Manual Ver 1.0.6",
+      "publisher": "Kindernay AS",
+      "url": "https://api.kindernay.com/wp-content/uploads/2024/02/Kindernay-VII-Installation-Manual.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "kindernay-xiv-manual",
+      "title": "Kindernay XIV Installation Manual",
+      "publisher": "Kindernay AS",
+      "url": "https://api.kindernay.com/wp-content/uploads/2024/02/Kindernay-XIV-Installation-Manual.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "pinion-owners-2016",
+      "title": "Pinion Owner's manual 06-2016 (P-Line; hosted copy)",
+      "publisher": "Pinion GmbH (copy hosted by a retailer on Shopify CDN)",
+      "url": "https://cdn.shopify.com/s/files/1/0039/6296/2032/files/PinionOwnersManual.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "pinion-cline",
+      "title": "C-Line Gearboxes (specifications)",
+      "publisher": "Pinion GmbH",
+      "url": "https://pinion.eu/en/c-line/",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "pinion-pline",
+      "title": "P-Line Gearboxes (specifications)",
+      "publisher": "Pinion GmbH",
+      "url": "https://pinion.eu/en/p-line/",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "pinion-faq-ratio",
+      "title": "How can I customize the ratio? (modified 5 Sep 2022)",
+      "publisher": "Pinion GmbH",
+      "url": "https://service.pinion.eu/en/support/solutions/articles/36000053981-how-can-i-customize-the-ratio-",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "effigear-mimic-evo-en",
+      "title": "MIMIC Evo gearbox (English product page)",
+      "publisher": "Effigear",
+      "url": "https://www.effigear.com/en/content/50-mimic-evo",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "effigear-mimic-evo-fr",
+      "title": "MIMIC Evo boite de vitesses (French product page)",
+      "publisher": "Effigear",
+      "url": "https://www.effigear.com/fr/content/50-mimic-evo",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "schlumpf-sd-manual",
+      "title": "speed-drive workshop handbook (English)",
+      "publisher": "schlumpf innovations gmbh (hosted by Florian Schlumpf)",
+      "url": "https://florianschlumpf.swiss/images/handbuecher_getriebe/WHB.sd.engl.mZ.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "schlumpf-md-manual",
+      "title": "mountain-drive workshop handbook (English)",
+      "publisher": "schlumpf innovations gmbh (hosted by Florian Schlumpf)",
+      "url": "https://florianschlumpf.swiss/images/handbuecher_getriebe/WHB.md.engl.mZ.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "schlumpf-hsd-manual",
+      "title": "high-speed-drive workshop handbook (English)",
+      "publisher": "schlumpf innovations gmbh (hosted by Florian Schlumpf)",
+      "url": "https://florianschlumpf.swiss/images/handbuecher_getriebe/WHB.hsd.engl.mZ.pdf",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "schlumpf-bicycle-gear",
+      "title": "Bicycle gear (history and current manufacturer)",
+      "publisher": "Florian Schlumpf",
+      "url": "https://www.florianschlumpf.swiss/en/bicycle-gear",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-bike-compat",
+      "title": "Bike compatibility checklist",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278023305501",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-ebikes",
+      "title": "Is Classified compatible with Ebikes?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14361237851293-Is-Classified-compatible-with-Ebikes",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-chainring",
+      "title": "What size chainring do I need?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14362793082269-What-size-chainring-do-I-need",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-ratio",
+      "title": "Is the ratio always 0.7, or can I choose my own ratio?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/33860727866781-Is-the-ratio-always-0-7-or-can-I-choose-my-own-ratio",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-ratio-2x",
+      "title": "Is the ratio similar to what you'd find on a 2x-setup?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14346680839453-Is-the-ratio-similar-to-what-you-d-find-on-a-2x-setup",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-select-hub",
+      "title": "Selecting the correct Powershift Hub",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/33839899826333-Selecting-the-correct-Powershift-Hub",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-lockring-matrix",
+      "title": "Cassette - Powershift hub - lockring compatibility matrix",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/25166607498909-Cassette-Powershift-hub-lockring-compatibility-matrix",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-9spline",
+      "title": "Chainring and sprocket sizes for the 9-spline hub",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278144344605-Chainring-and-sprocket-sizes-for-the-9-spline-hub",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-groupsets",
+      "title": "Integration with groupset manufacturers",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/15278213972253-Integration-with-groupset-manufacturers",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-vs-fd",
+      "title": "Why is Classified better than a front derailleur?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14362891645981-Why-is-Classified-better-than-a-front-derailleur",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "classified-crank",
+      "title": "Do I need a new crank or chainring?",
+      "publisher": "Classified Cycling",
+      "url": "https://support.classified-cycling.cc/hc/en-us/articles/14363154480029-Do-I-need-a-new-crank-or-chainring",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "sram-xd-xdr-explained",
+      "title": "SRAM XD and XDR Driver Body Explained",
+      "publisher": "SRAM LLC",
+      "url": "https://www.sram.com/en/service/articles/sram-xd-and-xdr-driver-body-explained",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "sram-support-xd-xdr",
+      "title": "What is the difference between XD and XDR driver bodies?",
+      "publisher": "SRAM LLC",
+      "url": "https://support.sram.com/hc/en-us/articles/6129210475035-What-is-the-difference-between-XD-and-XDR-driver-bodies",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "sram-support-xd-cassette",
+      "title": "Do I need an XD or XDR driver to use an XD compatible cassette?",
+      "publisher": "SRAM LLC",
+      "url": "https://support.sram.com/hc/en-us/articles/6129438720027-Do-I-need-an-XD-or-XDR-driver-to-use-an-XD-compatible-cassette",
+      "accessed": "2026-12-10"
+    },
+    {
+      "id": "campagnolo-n3w",
+      "title": "NEXT 3 WAYS (N3W) - standard page (Italian)",
+      "publisher": "Campagnolo S.r.l.",
+      "url": "https://www.campagnolo.com/livestory-pages/n3w-campagnolo-next-3-ways.html",
+      "accessed": "2026-12-10"
+    }
+  ],
+  "belt_lines": [
+    {
+      "line": "CDX",
+      "min_rear_teeth": 19,
+      "source_ids": [
+        "gates-my25-line-compatibility"
+      ]
+    },
+    {
+      "line": "CDC",
+      "min_rear_teeth": 20,
+      "source_ids": [
+        "gates-my25-line-compatibility"
+      ]
+    },
+    {
+      "line": "CDN",
+      "min_rear_teeth": 22,
+      "source_ids": [
+        "gates-my25-line-compatibility"
+      ]
+    }
+  ],
+  "freehub_bodies": [
+    {
+      "id": "hg",
+      "name": "Shimano HG",
+      "description": "Shimano HG spline M (8/9/10-speed and MTB 11-speed; 34.9 mm)",
+      "speeds": "8-, 9-, 10-speed cassettes, MTB 11-speed, ROAD 11-speed CS-HG800/CS-HG700/CS-RS400; 7-speed only CS-HG210-7 and CS-HG400-7. 10-speed road cassettes CS-7900/7800/6700/6600/5700/5600 need a 1.0 mm spacer.",
+      "source_ids": [
+        "shimano-c731"
+      ],
+      "quotes": [
+        "shimano-c731: HG spline M (10/9/8/7-speed, MTB 11-speed) | 9 | 34.9",
+        "shimano-c731: *4 CS-HG800 / CS-HG700 / CS-RS400 of ROAD 11-speed are compatible with HG spline M.",
+        "shimano-c731: *5 Need 1.0 mm spacer for the 10-speed ROAD cassettes below. CS-7900 / CS-7800 / CS-6700 / CS-6600 / CS-5700 / CS-5600"
+      ]
+    },
+    {
+      "id": "hg11_road",
+      "name": "Shimano HG L (road 11/12-speed)",
+      "description": "Shimano HG spline L (ROAD 12/11-speed; 36.75 mm)",
+      "speeds": "Shimano ROAD 11-speed and ROAD 12-speed cassettes without a spacer; MTB 11-speed and 10/9/8-speed cassettes with a 1.85 mm low spacer.",
+      "accepts": [
+        "hg_l2"
+      ],
+      "accepts_with_spacer": [
+        "hg"
+      ],
+      "source_ids": [
+        "shimano-c731",
+        "shimano-compat-2021"
+      ],
+      "quotes": [
+        "shimano-c731: HG spline L (ROAD 12/11-speed) | 9 | 36.75 | MTB 11-speed ✔ *1 | ROAD 12-speed ✔ | ROAD 11-speed ✔ *3 | 10/9/8-speed ✔ *2",
+        "shimano-c731: *1 Need 1.85 mm low spacer.",
+        "shimano-c731: *2 Need 1.85 mm low spacer and 1.0 mm spacer for the cassette below. CS-7900 / CS-7800 / CS-6700 / CS-6600 / CS-5700 / CS-5600 (1.0 mm spacer is included)",
+        "shimano-c731: *3 CS-HG800 / CS-HG700 / CS-RS400 of ROAD 11-speed are compatible with HG spline L by installing 1.85 mm spacer.",
+        "shimano-compat-2021 (C-649, LINKGLIDE): HG 11-speed (ROAD) ... ✔ *1 ... *1 Need low spacer (1.85 mm.)"
+      ]
+    },
+    {
+      "id": "hg_l2",
+      "name": "Shimano HG L2 (road 12-speed)",
+      "description": "Shimano HG spline L2 (ROAD 12-speed dedicated; 18 splines, 37.65 mm)",
+      "speeds": "Shimano ROAD 12-speed cassettes only.",
+      "source_ids": [
+        "shimano-c731"
+      ],
+      "quotes": [
+        "shimano-c731: HG spline L2 (ROAD 12-speed dedicated) | 18 | 37.65 | MTB 12-speed - | MTB 11-speed - | ROAD 12-speed ✔ | ROAD 11-speed - | 10/9/8-speed - | 7-speed -"
+      ]
+    },
+    {
+      "id": "microspline",
+      "name": "Shimano Micro Spline",
+      "description": "Shimano MICRO SPLINE (23 splines, 26 mm)",
+      "speeds": "Shimano MTB 12-speed cassettes only. LINKGLIDE cassettes do not fit.",
+      "source_ids": [
+        "shimano-c731",
+        "shimano-compat-2021"
+      ],
+      "quotes": [
+        "shimano-c731: MICRO SPLINE | 23 | 26 | MTB 12-speed ✔ | (all other columns -)",
+        "shimano-compat-2021: LINKGLIDE cassette sprockets are not compatible with MICRO SPLINE FREEHUB."
+      ]
+    },
+    {
+      "id": "xd",
+      "name": "SRAM XD",
+      "description": "SRAM XD driver body",
+      "speeds": "SRAM XD cassettes (10T-start, MTB and 1x road); same hub spacing as 8/9/10-speed HyperGlide freehubs.",
+      "source_ids": [
+        "sram-xd-xdr-explained",
+        "sram-support-xd-cassette"
+      ],
+      "quotes": [
+        "sram-xd-xdr-explained: \"The XD interface is designed for mountain bike applications and maintains the same hub spacing and flange locations used for 8, 9, and 10-speed compatible HyperGlide freehub bodies.\"",
+        "sram-support-xd-cassette: \"XD drivers require XD cassettes.\""
+      ]
+    },
+    {
+      "id": "xdr",
+      "name": "SRAM XDR",
+      "description": "SRAM XDR driver body (1.85 mm longer than XD)",
+      "speeds": "SRAM XDR road cassettes; XD cassettes with a 1.85 mm spacer behind the cassette. Same space as an 11-speed road HyperGlide freehub.",
+      "accepts_with_spacer": [
+        "xd"
+      ],
+      "source_ids": [
+        "sram-xd-xdr-explained",
+        "sram-support-xd-xdr",
+        "sram-support-xd-cassette"
+      ],
+      "quotes": [
+        "sram-xd-xdr-explained: \"The XDR interface is 1.85mm longer than XD and is designed for road hub applications. XDR maintains the same hub spacing and flange locations used for 11-speed road compatible HyperGlide freehub bodies. XDR driver bodies are compatible with all XD cassettes when the cassette is installed with a 1.85mm spacer behind it.\"",
+        "sram-support-xd-xdr: \"XDR is 1.85mm longer than the XD. If you have an XDR driver body, you can make it XD compatible by adding a 1.85mm spacer.\"",
+        "sram-support-xd-cassette: \"With an XDR driver you can install an XD cassette if you install a 1.85mm spacer behind it.\""
+      ]
+    },
+    {
+      "id": "campagnolo_n3w",
+      "name": "Campagnolo N3W",
+      "description": "Campagnolo N3W (Next 3 Ways; same spline profile as Campagnolo classic, 4.4 mm shorter)",
+      "speeds": "Campagnolo 11-, 12- and 13-speed cassettes with 9T or 10T start fit directly. 11T-start cassettes (10/11/12-speed, per Campagnolo also older 9- and 10-speed) need the N3W ring + lockring kit AC21-N3W, which restores classic length. Not for Shimano/SRAM cassettes.",
+      "accepts_with_spacer": [
+        "campagnolo_fw"
+      ],
+      "source_ids": [
+        "campagnolo-n3w"
+      ],
+      "quotes": [
+        "campagnolo-n3w: \"N3W è uno standard brevettato di corpetto ruota libera ingegnerizzato per ospitare cassette 11, 12 e 13 velocità con partenza 9, 10 e 11 denti: NEXT 3 WAYS. Mantiene inoltre la compatibilità con le cassette meno recenti 9 e 10 velocità.\" (EN: N3W is a patented freehub body standard designed to take 11-, 12- and 13-speed cassettes starting at 9, 10 and 11 teeth. It also keeps compatibility with older 9- and 10-speed cassettes.)",
+        "campagnolo-n3w: \"N3W mantiene lo stesso profilo di scanalatura del corpetto Campagnolo classic ma con una lunghezza di 4,4 mm inferiore ... Per renderlo compatibile con tutte le attuali cassette partenza 11 denti è sufficiente utilizzare l'anello N3W (kit anello + ghiera cod. AC21-N3W) che ne ripristina la lunghezza a quella del corpetto classic.\" (EN: same spline profile as the classic body but 4.4 mm shorter; for all current 11T-start cassettes use the N3W ring, kit ring + lockring code AC21-N3W, which restores classic length.)",
+        "campagnolo-n3w: \"CORPETTO CAMPAGNOLO N3W + ADATTATORE N3W Retrocompatibilità con cassette 10-11-12 velocità\" (EN: N3W body + N3W adapter: backward compatibility with 10-11-12-speed cassettes)"
+      ]
+    },
+    {
+      "id": "campagnolo_fw",
+      "name": "Campagnolo",
+      "description": "Campagnolo classic freehub body",
+      "speeds": "Campagnolo 10-, 11- and 12-speed cassettes per the current official page (9-speed historically, not stated on that page). 9T/10T-start 13-speed cassettes need N3W.",
+      "source_ids": [
+        "campagnolo-n3w"
+      ],
+      "quotes": [
+        "campagnolo-n3w: \"CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità\" (EN: Campagnolo classic body, compatible with 10-11-12-speed cassettes)"
+      ]
+    },
+    {
+      "id": "classified_cd27",
+      "name": "Classified CD27",
+      "description": "Classified Powershift CD27 driver (27 mm, current)",
+      "speeds": "Proprietary Classified cassettes only, 10T-start and 11T-start (11T needs the red CD27-to-11T centering ring and X11 lockring).",
+      "accepts_with_spacer": [
+        "classified_cd33"
+      ],
+      "source_ids": [
+        "classified-select-hub",
+        "classified-lockring-matrix"
+      ],
+      "quotes": [
+        "classified-select-hub: \"The CD27 driver interface enables you to use both 10T and 11T cassettes using the right cassette spacer and lockring. The driver has a 27mm diameter so the smaller 10T cassette diameter can be fitted.\"",
+        "classified-lockring-matrix: \"A cassette whose smallest sprocket has 10 teeth (10T) is only compatible with the CD27 Powershift hub.\"",
+        "classified-lockring-matrix: \"Each box with cassettes, starting with 11T in the smallest sprocket, includes 2 centering rings (nr. 2) and two lockrings (nr. 3) to accomodate for assembly on CD27 and CD33.\""
+      ]
+    },
+    {
+      "id": "classified_cd33",
+      "name": "Classified CD33",
+      "description": "Classified Powershift CD33 driver (33 mm, legacy, no longer produced)",
+      "speeds": "Proprietary Classified 11T-start cassettes only.",
+      "source_ids": [
+        "classified-select-hub",
+        "classified-lockring-matrix"
+      ],
+      "quotes": [
+        "classified-select-hub: \"Our CD33 driver is the original driver interface, with a 33mm driver, made for 11T cassettes. These Powershift hubs are currently not produced by Classified anymore, and are replaced by the CD27 Powershift Hub.\"",
+        "classified-lockring-matrix: \"A cassette whose smallest sprocket has 11 teeth (11T) is compatible with: - The CD33 Powershift hub cassette interface (1) - The CD27 Powershift hub cassette interface (2)\""
+      ]
+    }
+  ],
+  "systems": [
+    {
+      "name": "Shimano Alfine 11 (SG-S7001-11, SG-S700, SG-S7051-11 Di2)",
+      "ids": [
+        "shimano-sg-s700",
+        "shimano-sg-s7001-11",
+        "shimano-sg-s7051-11"
+      ],
+      "min_ratio_level": "warn",
+      "min_ratio": 1.9,
+      "min_ratio_note": "UNOFFICIAL. Shimano's dealer manual (DM-CASG004) could not be read (HTTP 403). The 1.9 figure is only confirmed from a secondary source, which itself calls it a vague recommendation and cites no document. Official indirect limit: the published sprocket sizes are 18-23T (18T only in outward assembly or with CS-S500/CT-S500), so with the Shimano-listed sprockets the minimum ratio is set by the chainring.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "Published internal gear ratios are output/input (wheel turns per sprocket turn): 0.527 (1st) ... 0.995 (5th) ... 2.153 (11th), total 409% (SG-S700).",
+      "other_limits": [
+        "Sprocket teeth (SG-S700 spec): CT-S500 use 18T, 20T (CS-S500); inward assembling 20, 21, 22, 23T; outward assembling 18, 20, 21, 22, 23T.",
+        "Chain tensioners CT-S500 (with CS-S500) and CT-S510 (with SM-GEAR) are listed as OK for ALFINE 11S/8S with vertical (type D) dropouts; Shimano compatibility charts list only single chainrings (chain guard variants), never a double crankset or front derailleur for IGH.",
+        "No official Shimano statement found approving or forbidding a front derailleur."
+      ],
+      "quotes": [
+        "shimano-spec-2012: Sprocket Teeth | CT-S500 use 18T,20T(CS-S500) | Inward Assembling 20,21,22,23T | Outward Assembling 18,20,21,22,23T (SG-S700)",
+        "shimano-spec-2012: Gear Ratio 1 0.527 ... 5 0.995 ... 10 1.888 ... 11 2.153; Total 409% (SG-S700)",
+        "shimano-compat-2021 (C-647): ALFINE-11 SG-S7001-11 11s, Disc brake, Premium | SM-S700 CJ-S700 | SM-S700-BD *1 CJ-S700-BD *1 ... *1 : Dedicated specs for belt drive system",
+        "shimano-compat-2021: ALFINE 11S / 8S ... D OK CT-S500 CS-S500 ... OK CT-S510 SM-GEAR",
+        "hoogstrate-alfine11 (unofficial): \"Shimano recommends a ratio of around 1.9 for the chain ring and rear sprocket.\"",
+        "sheldon-alfine11 (unofficial): the hub \"uses 3-lug sprockets common to many brands, 16 teeth and up.\""
+      ],
+      "source_ids": [
+        "hoogstrate-alfine11",
+        "shimano-spec-2012",
+        "shimano-compat-2021",
+        "sheldon-alfine11",
+        "shimano-dm-casg004"
+      ]
+    },
+    {
+      "name": "Shimano Alfine 8 (SG-S7001-8, SG-S501, SG-S7051-8 Di2)",
+      "ids": [
+        "shimano-sg-s501",
+        "shimano-sg-s7000-8",
+        "shimano-sg-s7001-8",
+        "shimano-sg-s7051-8"
+      ],
+      "min_ratio_note": "No official minimum found (Shimano dealer manual unreadable, HTTP 403). Official sprocket range is 16-23T (SG-S501 spec).",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "Output/input (wheel turns per sprocket turn): 0.527 (1st), 1 (5th, direct), 1.615 (8th), total 307% (SG-S501).",
+      "other_limits": [
+        "Sprocket teeth (SG-S501 spec): CT-S500 use 18T, 20T (CS-S500); inward 18-23T; outward 16, 18-23T.",
+        "Chain tensioners CT-S500 / CT-S510 listed OK for ALFINE 11S/8S on vertical dropouts."
+      ],
+      "quotes": [
+        "shimano-spec-2012: Sprocket Teeth | CT-S500 use 18T,20T(CS-S500) | Inward Assembling 18,19,20,21,22,23T | Outward Assembling 16,18,19,20,21,22,23T (SG-S501)",
+        "shimano-spec-2012: Gear Ratio 1 0.527 ... 5 1 ... 8 1.615; Total 307% (SG-S501)",
+        "shimano-compat-2021 (C-647): ALFINE-8 SG-S7001-8 8s, Disc brake, Premium | SM-S7000-8 CJ-S7000-8 | SM-S7000-8BD *1 CJ-S7000-8BD *1 ... *1 : Dedicated specs for belt drive system"
+      ],
+      "source_ids": [
+        "shimano-spec-2012",
+        "shimano-compat-2021",
+        "shimano-dm-casg004"
+      ]
+    },
+    {
+      "name": "Shimano Nexus 8 (INTER-8: SG-C6001-8, SG-C6011-8, SG-8R31/8R36/8C31)",
+      "id_prefixes": [
+        "shimano-sg-c600",
+        "shimano-sg-c601",
+        "shimano-sg-c606",
+        "shimano-sg-8r3",
+        "shimano-sg-8c3"
+      ],
+      "min_ratio_note": "No official minimum found (dealer manual unreadable).",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "Output/input: 0.527 (1st) ... 1.615 (8th), total 307%.",
+      "other_limits": [
+        "Sprocket teeth 16T, 18T-23T (SG-8R31/8R36/8C31 spec).",
+        "Coaster-brake Nexus hubs: chain tensioners NR (not recommended) per IGH tensioner chart ('*3 Structure of CT-S500 can't transfer chain tension by back pedalling.')."
+      ],
+      "quotes": [
+        "shimano-spec-2012: Sprocket Teeth 16T,18T,19T,20T,21T,22T,23T (SG-8R31 / SG-8C31)",
+        "shimano-compat-2021 (C-647): INTER-8 ... SM-8S31 CJ-8S20 / CJ-8S40 | SM-8S31BD *1 CJ-8S20BD *1 ... *1 : Dedicated specs for belt drive system",
+        "shimano-compat-2021: *3 Structure of CT-S500 can't transfer chain tension by back pedalling."
+      ],
+      "source_ids": [
+        "shimano-spec-2012",
+        "shimano-compat-2021"
+      ]
+    },
+    {
+      "name": "Shimano Nexus 7 (INTER-7: SG-C3001-7, SG-7R50, SG-7C30)",
+      "id_prefixes": [
+        "shimano-sg-c300",
+        "shimano-sg-7r50",
+        "shimano-sg-7c30"
+      ],
+      "min_ratio_note": "No official minimum found.",
+      "front_derailleur": "unknown",
+      "belt": "unknown",
+      "ratio_convention": "Output/input: 0.632 (1st) ... 1.545 (7th), total 244% (SG-7R50).",
+      "other_limits": [
+        "Sprocket teeth 16T, 18T-23T.",
+        "Belt: the C-647 chart row for INTER-7 shows 'SM-7C25 *1' where *1 = 'Dedicated specs for belt drive system', but the PDF text layout makes the assignment ambiguous, so belt is left unknown."
+      ],
+      "quotes": [
+        "shimano-spec-2012: Gear Ratio 1 0.632 ... 7 1.545; Total 244%; Sprocket Teeth 16T,18T,19T,20T,21T,22T,23T (SG-7R50)"
+      ],
+      "source_ids": [
+        "shimano-spec-2012",
+        "shimano-compat-2021"
+      ]
+    },
+    {
+      "name": "Shimano Nexus 3 (INTER-3: SG-3R40, SG-3C41, SG-3D55, SG-3R75)",
+      "id_prefixes": [
+        "shimano-sg-3r",
+        "shimano-sg-3c",
+        "shimano-sg-3d"
+      ],
+      "min_ratio_note": "No official minimum found.",
+      "front_derailleur": "unknown",
+      "belt": "unknown",
+      "ratio_convention": "Output/input: 0.733 / 1.000 / 1.360, total 186% (SG-3R40, SG-3C41).",
+      "other_limits": [
+        "Sprocket teeth 15T, 16T, 18T-23T (SG-3R40, SG-3C41); 16T, 18T-23T (SG-3R75)."
+      ],
+      "quotes": [
+        "shimano-spec-2012: Gear Ratio 1 0.733 2 1.000 3 1.360; Total 186%; Sprocket Teeth 15T, 16T, 18T, 19T, 20T, 21T, 22T, 23T (SG-3R40)"
+      ],
+      "source_ids": [
+        "shimano-spec-2012"
+      ]
+    },
+    {
+      "name": "Rohloff Speedhub 500/14",
+      "id_prefixes": [
+        "rohloff-"
+      ],
+      "min_ratio": 1.9,
+      "min_ratio_note": "1.9 for solo riders <=100 kg; 2.5 for tandem, cargo, recumbent or riders >100 kg; 3.0 with 13T or 14T sprockets (any use, since 19 May 2021); e-bike cargo/recumbent with system weight >250 kg: 3.0. An older 2012 notice gave 2.1 for solo riders; the current handbook (last update 19/05/2021) and the 2021 e-bike notice give 1.9.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "Inner gear ratio table is output/input (wheel turns per sprocket turn): 0.279 (1st) ... 1.000 (11th) ... 1.467 (14th).",
+      "other_limits": [
+        "E-bike: max 130 Nm input torque at the SPEEDHUB sprocket; input = (rider + motor torque) / primary transmission factor; EU motors max 250 W nominal / 800 W peak.",
+        "Rohloff chain tensioner span capacity: 10 links or 20 teeth.",
+        "No Rohloff statement found that approves a front derailleur. The FAQ only says that on a double crank the required ring goes in the outer position, and the crankset page says the middle and small rings must be removed. Rohloff recommends only the Schlumpf speed-drive as a BB two-speed (per the Schlumpf manual).",
+        "Belt: Gates Carbon Drive is the only belt system Rohloff authorizes (FAQ)."
+      ],
+      "quotes": [
+        "rohloff-handbook-tables: \"Solo cyclists under 100 kg = 1.9\"; \"Tandem, Cargo, Recumbent applications or cyclists over 100 kg = 2.5\"; \"Sprockets 13 or 14 teeth = 3.0\"",
+        "rohloff-handbook-tables: \"The Rohloff SPEEDHUB 500/14 comes standard with a 16 tooth sprocket.\" \"13-19 + 21tooth sprockets are available as alternatives.\"",
+        "rohloff-handbook-tables: Inner gear ratio | IGR | 0.279 | 0.316 | 0.360 | 0.409 | 0.464 | 0.528 | 0.600 | 0.682 | 0.774 | 0.881 | 1.000 | 1.135 | 1.292 | 1.467",
+        "rohloff-news-13-14t: 13- and 14-tooth splined sprockets only with \"a minimum primary transmission factor of 3.0\", \"regardless of application area.\"",
+        "rohloff-news-ebike: Solo Bicycle, Rider weight = <=100kg, PTF 1.9; Tandem / Rider weight = >100kg, PTF 2.5; Cargo / Recumbent, max. system weight 250 kg: PTF 2.5; >250 kg: PTF 3.0; \"130Nm input = force created by rider, plus motor, divided by Primary Transmission Factor (PTF)\"",
+        "rohloff-news-2012 (superseded): \"reduced the transmission factor further to just 2.1 for solo cyclists under 100kg\"",
+        "rohloff-faqs: \"Double chainring crank sets, should definitely mount the required chainring in the outer most position.\"",
+        "rohloff-faqs: \"The span capacity of the Rohloff chain tensioner is 10 links or 20 teeth.\"",
+        "rohloff-faqs: \"The Splined Carrier and Splined Sprockets replace the original threaded sprockets.\"",
+        "rohloff-handbook-crankset: the Carbon Drive system with the standard lock-ring splined carrier (Art.#8540L) \"will create a belt-line of 55 mm (+/-1mm).\"",
+        "schlumpf-md-manual: \"Please note, that Rohloff only recommends to combine its Speedhub with Schlumpf speed-drive., due to a minimal chainring size required.\""
+      ],
+      "source_ids": [
+        "rohloff-handbook-tables",
+        "rohloff-news-13-14t",
+        "rohloff-news-ebike",
+        "rohloff-news-2012",
+        "rohloff-handbook-crankset",
+        "rohloff-faqs",
+        "schlumpf-md-manual"
+      ]
+    },
+    {
+      "name": "enviolo (Urban, City, Trekking, Heavy Duty, Extreme, Utility; no hub currently named 'Cargo')",
+      "id_prefixes": [
+        "enviolo-"
+      ],
+      "min_ratio": 2.0,
+      "min_ratio_note": "'Minimum sprocket ratio 2:1' for every current hub variant. Torque/weight limits per hub: Urban 60 Nm @140 kg; City 75 Nm @160 kg; Trekking 85 Nm @180 kg; Heavy Duty 85 Nm @250 kg or 100 Nm @160 kg; Extreme 85 Nm @300 kg or 100 Nm @250 kg (Extreme Gearbox 85 Nm @500 kg); Utility (MY2026) 120 Nm @180 kg. Speed-pedelec use only Heavy Duty and Extreme.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "Output/input: published 'Maximum Underdrive' (e.g. 0.541 City/Trekking) and 'Minimum Overdrive' (e.g. 1.65 City, 1.825 Trekking, 1.88 Heavy Duty).",
+      "other_limits": [
+        "Vertical dropouts need a secondary chain-tension adjustment (eccentric BB or chain tensioner).",
+        "No enviolo statement on front derailleurs found."
+      ],
+      "quotes": [
+        "enviolo-spec: Minimum sprocket ratio | 2:1 | 2:1 | 2:1 (repeated for Urban, City, Trekking, Heavy Duty, Extreme, Utility)",
+        "enviolo-spec: Max torque at GVW1 | 75 Nm @160 Kg (City); 85 Nm @180 Kg (Trekking); Heavy Duty: Max torque at GVW1 85 Nm @ 250 kg, Max torque at GVW2 100 Nm @ 160 kg",
+        "enviolo-spec: Sprocket type | 9-spline, one side flat; Sprocket retention | Threaded lockring; Sprocket sizes (belt) | 22 - 26T",
+        "enviolo-tm-2022: \"enviolo requires the use of a sprocket ratio of minimally 2.0\"",
+        "enviolo-tm-2022: \"Using a vertical dropout requires a secondary chain tension adjustment option (e.g. eccentric bottom bracket or chain tensioner).\""
+      ],
+      "source_ids": [
+        "enviolo-spec",
+        "enviolo-tm-2022"
+      ],
+      "stepless_underdrive": 0.541,
+      "stepless_note": "Published 'Maximum Underdrive' 0.541 (City, Trekking). Other variants are drawn from the same underdrive; the top end follows each hub's ratio range."
+    },
+    {
+      "name": "Kindernay VII",
+      "id_prefixes": [
+        "kindernay-vii"
+      ],
+      "min_ratio": 1.6,
+      "min_ratio_note": "Minimum sprocket ratio 1.6 and minimum chainring 32T on e-bikes, 30T on non-assisted bikes; going lower voids the warranty.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "unknown (no official per-gear ratio table found)",
+      "other_limits": [
+        "Max crank torque 160 Nm; max motor power 1000 W.",
+        "Belt line 45.5 mm."
+      ],
+      "quotes": [
+        "kindernay-vii-manual: \"The minimum sprocket ratio of the VII is 1.6. The minimum front chainring is 32T on E-bike and 30T on a non-assisted bike.\" \"Using a lower sprocket ratio or chainring size will void the hub warranty.\"",
+        "kindernay-vii-manual: \"The maximum crank torque is 160 Nm and the maximum motor power is 1000 W.\"",
+        "kindernay-vii-manual: \"The Kindernay VII is compatible with offset Gates HG HMN sprockets, such as the CT1122HMN. The belt line is 45.5 mm.\""
+      ],
+      "source_ids": [
+        "kindernay-vii-manual"
+      ]
+    },
+    {
+      "name": "Kindernay XIV",
+      "id_prefixes": [
+        "kindernay-xiv"
+      ],
+      "min_ratio": 1.9,
+      "min_ratio_note": "Minimum sprocket ratio 1.9 and minimum chainring 32T on e-bikes, 30T on non-assisted bikes; going lower voids the warranty.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "unknown (no official per-gear ratio table found)",
+      "other_limits": [
+        "Max crank torque 160 Nm; max motor power 1000 W.",
+        "Belt line 45.5 mm."
+      ],
+      "quotes": [
+        "kindernay-xiv-manual: \"The minimum sprocket ratio of the XIV is 1.9. The minimum front chainring is 32T on E-bike and 30T on a non-assisted bike.\" \"Using a lower sprocket ratio or chainring size will void the hub warranty.\"",
+        "kindernay-xiv-manual: \"The maximum crank torque is 160 Nm and the maximum motor power is 1000 W.\"",
+        "kindernay-xiv-manual: \"The XIV is compatible with 9, 10 or 11 speed chains.\""
+      ],
+      "source_ids": [
+        "kindernay-xiv-manual"
+      ]
+    },
+    {
+      "name": "Pinion C-Line (C1.12, C1.9, C1.6)",
+      "id_prefixes": [
+        "pinion-c1"
+      ],
+      "min_ratio_note": "Pinion's support FAQ states there is no limit on the secondary (front/rear sprocket) ratio. No minimum primary ratio is published.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "primary_reduction": "Published 'Easiest gear' / 'Fastest gear' are the whole gearbox ratio (crank to output sprocket). Pinion gives only a recommended secondary ratio for its development tables (P1.18: rear 21 : front 24) and states that there is no limit on the secondary ratio.",
+      "ratio_convention": "input/output (crank turns per output-sprocket turn): C1.12 easiest 1.82, fastest 0.30; C1.9 1.82 / 0.32; C1.6 0.95 / 0.32. Inferred from Pinion's 2016 P1.18 development table: 1.82 matches 1.3 m per crank turn on 26x2.2 with 24:21, so a larger number means a lower gear.",
+      "other_limits": [
+        "Max torque 250 Nm.",
+        "Q-factor 166 mm.",
+        "Chain 6.6-6.8 mm (9-speed) or a Pinion-approved toothed belt (2016 manual)."
+      ],
+      "quotes": [
+        "pinion-cline: Number of gears 12 9 6 | Total range 600 % 568 % 295 % | Easiest gear 1.82 1.82 0.95 | Fastest Gear 0.30 0.32 0.32",
+        "pinion-cline: Sprocket mount: Pinion Center Lock; Max. Torque: 250 Nm",
+        "pinion-faq-ratio: \"With the Pinion gearbox, there are no limits to the secondary gear ratio, which means that the gear ratio can be reduced to fast and slow.\"",
+        "pinion-faq-ratio: \"With belt drive please make sure that the front, rear pulley, belt and adjustment range of the bicycle frame fit together.\"",
+        "pinion-owners-2016: \"Pinion bicycle transmissions must never be used in combination with a rigid single gear rear hub!\"",
+        "pinion-owners-2016: \"Use exclusively a bicycle chain with a width of 6.6 - 6.8 mm (9-speed) and an appropriately sized sprocket, or a toothed belt system approved by Pinion.\""
+      ],
+      "source_ids": [
+        "pinion-cline",
+        "pinion-faq-ratio",
+        "pinion-owners-2016"
+      ]
+    },
+    {
+      "name": "Pinion P-Line (P1.18, P1.12, P1.9XR, P1.9CR)",
+      "id_prefixes": [
+        "pinion-p1"
+      ],
+      "min_ratio_note": "No minimum secondary ratio. Pinion FAQ: no limits. Recommended P1.18 ratio is rear:front 21:24 = 0.875 (front/rear 1.14).",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "primary_reduction": "Published ratios are the whole gearbox (crank to output sprocket). Pinion recommends a secondary ratio of rear 21 : front 24 (= 0.875) for its development table but publishes no minimum.",
+      "ratio_convention": "input/output (crank turns per output-sprocket turn): 2016 manual 'Ratio in 1st gear' 1.82 (P1.18, P1.12), 1.30 (P1.9CR); 'Ratio in the fastest gear' 0.29 / 0.30 / 0.32 / 0.36. Verified against the manual's development table: P1.18 gear 1 = 1.3 m per crank turn and gear 18 = 8.3 m per crank turn with a 24:21 drive on 26x2.2.",
+      "other_limits": [
+        "Input torque max 250 Nm.",
+        "Rider weight max 110 kg (rider + backpack etc.; 2016 manual).",
+        "Q-factor 174 mm; chainline 54 mm with Pinion chainring."
+      ],
+      "quotes": [
+        "pinion-owners-2016: Type name P1.18 P1.12 P1.9XR P1.9CR | Gear ratio, total 636 600 568 364 % | Ratio in 1st gear 1.82 ... 1.30 | Ratio in the fastest gear 0.29 0.30 0.32 0.36 | Input torque max. 250 N·m | Rider weight max. 110 kg",
+        "pinion-owners-2016: \"The specified values in m (ft) per crank revolution correspond to the recommended ratio for sprocket (rear) : chain ring (front) 21 : 24 = 0.875.\"",
+        "pinion-owners-2016: \"for use with a rear cassette freewheel rear hub with spacers for setting the correct chainline.\" \"for use with a suitable chain tensioner system.\"",
+        "pinion-pline: Sprocket mount: Pinion Center Lock; Chainline / Beltline: 54 / 56 mm; Max. Torque: 250 Nm"
+      ],
+      "source_ids": [
+        "pinion-owners-2016",
+        "pinion-pline",
+        "pinion-faq-ratio"
+      ]
+    },
+    {
+      "name": "Effigear Mimic / Mimic Evo (6- and 9-speed)",
+      "id_prefixes": [
+        "effigear-mimic"
+      ],
+      "min_ratio_note": "No public minimum secondary ratio found. The full technical documentation is only available on request.",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "primary_reduction": "The published 'lowest ratio' / 'highest ratio' cover the whole gearbox (crank to output sprocket). The secondary drive (output sprocket to rear sprocket) comes on top.",
+      "ratio_convention": "output/input (output-sprocket turns per crank turn). Inferred: Effigear lists the lowest gear as the smaller number (9-speed: lowest 0.85, highest 4.00, range 469% = 4.00/0.853; 6-speed: lowest 1.35, highest 3.42). That is the opposite of Pinion's convention. Effigear does not define the convention in words.",
+      "other_limits": [
+        "Max input torque 250 Nm.",
+        "6-speed range stated as 259% although 3.42/1.35 = 2.53 (small inconsistency on the official page).",
+        "BB axle ISIS; Q-factor 177 mm."
+      ],
+      "quotes": [
+        "effigear-mimic-evo-en: \"9-speed configuration\" \"Maximum range: 469%\" \"Lowest ratio: 0,85\" \"Highest ratio: 4,00\"",
+        "effigear-mimic-evo-en: \"6-speed configuration\" \"Maximum range: 259%\" \"Lowest ratio: 1,35\" \"Highest ratio: 3,42\"",
+        "effigear-mimic-evo-fr: \"Démultiplication la plus basse : 0,85\" \"Démultiplication la plus haute : 4,00\"",
+        "effigear-mimic-evo-en: \"Compatible with chain or Gates belt\"; \"Output sprocket type ISO 4156 (Valeo / Effigear) 9 Spline / HG\"",
+        "effigear-mimic-evo-fr: \"Couple d'entrée maximum 250 Nm\""
+      ],
+      "source_ids": [
+        "effigear-mimic-evo-en",
+        "effigear-mimic-evo-fr"
+      ]
+    },
+    {
+      "name": "Schlumpf speed-drive (2-speed BB, direct 1:1 and overdrive 1:1.65)",
+      "id_prefixes": [
+        "schlumpf-speed-drive"
+      ],
+      "min_ratio_note": "No minimum ratio published. Tandem caution: the smaller chainring raises torque on the rear gearing.",
+      "front_derailleur": "approved",
+      "belt": "unknown",
+      "primary_reduction": "Overdrive step 1:1.65: the chainring turns 1.65 times per crank turn in high gear (27T acts like about 45T).",
+      "ratio_convention": "chainring turns per crank turn: 1.0 (direct) / 1.65 (overdrive).",
+      "other_limits": [
+        "front_derailleur 'approved' is inferred: the manual documents double chainrings on the spider ('Bikes built for double chainrings can easily accommodate any speed-drive') but does not mention a front derailleur by name.",
+        "Combines with derailleur and hub gear systems ('in combination mit internal hubs as well as derailleur systems').",
+        "Not for fixed-gear (one-way clutch).",
+        "Production taken over by upride GmbH (drive-mobility.com); manuals are the original schlumpf innovations editions."
+      ],
+      "quotes": [
+        "schlumpf-sd-manual: \"Double chainrings Bikes built for double chainrings can easily accommodate any speed-drive. speed-drive always comes with a steel spider, that is strong enough for holding two chainrings. One chainring is fitted to the right side of the spider, one to the left. Always use a 2mm spacer between.\"",
+        "schlumpf-sd-manual: \"The speed-drive is a perfect solution for single speed bikes with its step of 1:1.65.\"",
+        "schlumpf-sd-manual: \"The 27t. chainring equals one of 45t. in high gear!\" \"The 27t. setup offers in combination mit internal hubs as well as derailleur systems an ideal number of speeds.\"",
+        "schlumpf-sd-manual: \"speed-drive can be used on tandems. Please note, that speed-drive, due to its smaller chainring, increases the torque exerted on the rear gearing system.\"",
+        "schlumpf-bicycle-gear: \"The speed-drive transmission creates more speed: at the push of a button, the chainring rotates 1.65 times faster.\""
+      ],
+      "source_ids": [
+        "schlumpf-sd-manual",
+        "schlumpf-bicycle-gear"
+      ]
+    },
+    {
+      "name": "Schlumpf mountain-drive (2-speed BB, direct 1:1 and reduction 1:2.5)",
+      "id_prefixes": [
+        "schlumpf-mountain-drive"
+      ],
+      "min_ratio_note": "No minimum ratio published. Tandem caution: the reduction greatly increases torque on the rear gearing.",
+      "front_derailleur": "approved",
+      "belt": "unknown",
+      "primary_reduction": "Reduction 1:2.5: the chainring turns 0.4 times per crank turn in low gear.",
+      "ratio_convention": "chainring turns per crank turn: 1.0 (direct) / 0.4 (reduction 1:2.5).",
+      "other_limits": [
+        "front_derailleur 'approved' is inferred: the manual documents double and triple chainrings on the spider (steel spider required) but does not name a front derailleur.",
+        "Designed to multiply derailleur or hub gear ranges.",
+        "Not recommended with Rohloff Speedhub (Rohloff recommends only the speed-drive)."
+      ],
+      "quotes": [
+        "schlumpf-md-manual: \"Double chainrings Bikes built for double chainrings can easily accommodate any mountain-drive. For heavy-duty applications, please use the steel spider, which takes 8 screws.\"",
+        "schlumpf-md-manual: \"Triple chainrings It is possible to mount three chainrings on a mountain-drive, if required. Always use the steel spider!\"",
+        "schlumpf-md-manual: \"the step of 1 : 2.5 of the mountain-drive may be too big with no other gearing system for smaller steps!\"",
+        "schlumpf-md-manual: \"mountain-drive greatly increases the torque exerted on the rear gearing system. Combined with the torque generated by two riders, it can overload the rear gearing system.\"",
+        "schlumpf-bicycle-gear: \"a bottom bracket shifting system which, thanks to a reduction of 2.5 times, was able to more than double the existing gears of a derailleur or hub gearshifting system\""
+      ],
+      "source_ids": [
+        "schlumpf-md-manual",
+        "schlumpf-bicycle-gear"
+      ]
+    },
+    {
+      "name": "Schlumpf high-speed-drive (2-speed BB, direct 1:1 and overdrive 1:2.5)",
+      "id_prefixes": [
+        "schlumpf-high-speed-drive"
+      ],
+      "min_ratio_note": "No minimum ratio published.",
+      "front_derailleur": "not_approved",
+      "belt": "unknown",
+      "primary_reduction": "Overdrive 1:2.5: the 27T chainring acts like a 67T in high gear.",
+      "ratio_convention": "chainring turns per crank turn: 1.0 (direct) / 2.5 (overdrive).",
+      "other_limits": [
+        "Double chainrings impossible, so no front derailleur.",
+        "No chain tensioner or chainguard holder may be clamped between BB shell and gear housing."
+      ],
+      "quotes": [
+        "schlumpf-hsd-manual: \"Double chainrings It isn't possible to mount two chainrings on a high-speed-drive spider.\"",
+        "schlumpf-hsd-manual: \"A 27t. chainring acts in high gear like a 67t. chainring!\"",
+        "schlumpf-hsd-manual: \"Please note, that no chainguard holder, chain tensioner or other item may be clamped between bottom bracket shell and gear housing!\""
+      ],
+      "source_ids": [
+        "schlumpf-hsd-manual",
+        "schlumpf-bicycle-gear"
+      ]
+    },
+    {
+      "name": "Classified Powershift (2-speed rear hub, direct 1:1 and underdrive 0.686, with Classified cassette)",
+      "id_prefixes": [
+        "classified-powershift"
+      ],
+      "min_ratio_note": "Classified publishes chainring minimums, not a ratio: 142 mm road/gravel hub at least 42T (with 11-40T cassette); 148 mm MTB hub at least 30T. E-bike page: 142 mm 'at least 46 teeth for all applications' but also 'Minimum 40T chainring' with 11-27...11-34 cassettes (contradictory on the same page). No 44T rule found. For the 9-spline (belt/single-sprocket) hub there is a table of minimum chainring per sprocket: about chainring/sprocket >= 1.28 on 142 mm (e.g. 20T -> 26T, 40T -> 51T) and >= 0.75 on 148 mm (e.g. 20T -> 15T, 40T -> 30T).",
+      "front_derailleur": "unknown",
+      "belt": "approved",
+      "ratio_convention": "output/input (wheel turns per cassette turn): 1.0 direct, 0.686 underdrive ('0.7'). One FAQ says the chainring is 'multiplied by 0.67', slightly inconsistent with 0.686.",
+      "other_limits": [
+        "Max cassette 11-40T on non-electric bikes (142 mm and 148 mm); max 11-34T on e-bikes (142 mm); not for e-MTB; max 70 Nm mid-drive motor.",
+        "Rear derailleurs: Shimano or SRAM 11/12-speed and Campagnolo 11/13-speed, preferably with a clutch (groupset page); cassette page lists Shimano/SRAM 11-13-speed and Campagnolo 13-speed.",
+        "Front derailleur: Classified says the hub replaces the front derailleur and is 'optimised for 1X chainrings'. No official statement allowing or forbidding a 2x crank was found."
+      ],
+      "quotes": [
+        "classified-bike-compat: \"Front chainring size: for Road & Gravel setup with the 142mm Powershift hub, the front chainring size must be at least 42T ( SL 04012024: in combination with 11-40T cassette)\"",
+        "classified-bike-compat: \"E-bike: for E-bikes, the maximal size of cassette to be used is 11-34, so 11-40 is not compatible with E-bike applications.\" \"Front chainring: for MTB setup with the 148mm Powershift boost hub, the front chainring size must be at least 30T.\"",
+        "classified-ebikes: \"Front chainring with at least 46 teeth for all applications\" \"Minimum 40T chainring use in combination with 11-27, 11-30, 11-32 and 11-34 cassettes.\" \"Maximum 11-34T cassette for electric bicycles\" \"Maximum 11-40T cassette for non-electric bicycles\" \"Maximum 70 Nm mid-drive motor\" (148 mm: \"Maximum 11-40T cassette for all applications\", \"Not suitable for use in electric mountain bikes\")",
+        "classified-ebikes: \"The classified Powershift hub also exists with a 9-spline interface and can also be used on e-bikes with a belt drive.\"",
+        "classified-crank: \"Classified hubs are optimised for 1X chainrings with a minimum of 42T for Road & Gravel applications using the 142mm Powershift hub. (minimal 30T for MTB applications using the 148mm Powershift boost hub)\"",
+        "classified-ratio: \"Yes, the ratio is always 0.7. (0,686 to be exact)\"",
+        "classified-ratio-2x: \"In Direct Drive it is 1:1; meaning the cassette and hub have the same speed. In Under Drive it has a ratio of 0,686, which means that for each revolution on the cassette, the wheel rotates 0,686 revolutions.\"",
+        "classified-chainring: \"When in the reduction ratio, the Classified Powershift hub will mutiply your chainring size by 0.67.\"",
+        "classified-select-hub: \"CD33 Only 11T cassette compatibility | CD27 11T and 10T cassette compatibility | 9-spline Belt or single sprocket compatibility\" \"NOTE: Classified Powershift Hubs only fit proprietary Classified cassettes.\"",
+        "classified-9spline: Sprocket size (T) | Minimum chainring size 142 mm | 148 mm: 20 | 26 | 15 ... 40 | 51 | 30",
+        "classified-vs-fd: \"Classified hubs replace the functionality of a front-derailleur, hence it's ratio is similar.\""
+      ],
+      "source_ids": [
+        "classified-bike-compat",
+        "classified-ebikes",
+        "classified-chainring",
+        "classified-crank",
+        "classified-ratio",
+        "classified-ratio-2x",
+        "classified-select-hub",
+        "classified-lockring-matrix",
+        "classified-9spline",
+        "classified-groupsets",
+        "classified-vs-fd"
+      ]
+    }
+  ]
+}

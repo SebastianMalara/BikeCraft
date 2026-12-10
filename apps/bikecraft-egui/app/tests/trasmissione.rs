@@ -1,6 +1,8 @@
 //! Studio drivetrain parity through the app's public panel entry points.
 
+use bikecraft_core::drive_config::{Front, Level, Line, Rear, Tensioner};
 use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::forms::trasmissione::configurator::DriveConfig;
 use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
@@ -361,43 +363,6 @@ fn core_errors_leave_the_document_and_history_unchanged() {
 }
 
 #[test]
-fn wizard_reviews_the_studio_candidate_then_installs_once() {
-    let mut h = harness();
-    let app = app(&mut h);
-    let current = &app.doc().document;
-    let changes = json!({
-        "crank_length_mm": 172.5,
-        "chainrings":[{"teeth":46,"chainline_mm":47.5,"thickness_mm":3},{"teeth":30,"chainline_mm":42.5,"thickness_mm":3}],
-        "selected_chainring":0
-    });
-    let changes = if current["drivetrain"]["sizing"].is_object() {
-        let mut changes = changes;
-        changes["sizing"] = current["drivetrain"]["sizing"].clone();
-        changes
-    } else {
-        changes
-    };
-    let mut expected = studio(app, "assembly.drivetrain", json!({"document":current,"changes":changes}))["document"].clone();
-    expected["previous_drivetrain"] = json!({"drivetrain":current["drivetrain"]});
-    let before = current.clone();
-    app.open_command("drive_wizard");
-    assert!(app.form().unwrap().window);
-    app.form_action("next");
-    set(app, "frontTeeth", "46 / 30");
-    set(app, "length", "172.5");
-    for _ in 0..3 {
-        app.form_action("next");
-        assert_no_error(app);
-    }
-    assert_eq!(app.doc().document, before);
-    assert!(app.form().unwrap().field("install").is_some());
-    compare_edit(app, &expected, |app| app.form_action("install"));
-    app.form_action("restore");
-    assert_no_error(app);
-    assert_eq!(app.doc().document["drivetrain"], before["drivetrain"]);
-}
-
-#[test]
 fn compatibility_displays_known_catalog_mismatches() {
     let mut h = harness();
     let app = app(&mut h);
@@ -519,28 +484,6 @@ fn lab_reproduces_the_core_on_every_openable_example() {
     assert!(count >= 20, "Only {count} examples opened");
 }
 
-#[test]
-fn wizard_belt_aligns_the_new_pair_before_review() {
-    let mut h = harness();
-    let app = app(&mut h);
-    app.open_command("drive_wizard");
-    set(app, "type", "belt");
-    for _ in 0..4 {
-        app.form_action("next");
-        assert_no_error(app);
-    }
-    assert!(app.form().unwrap().field("install").is_some());
-    app.form_action("install");
-    assert_no_error(app);
-    let drivetrain = &app.doc().document["drivetrain"];
-    assert_eq!(drivetrain["chainrings"].as_array().unwrap().len(), 1);
-    assert_eq!(drivetrain["cassette"].as_array().unwrap().len(), 1);
-    assert_eq!(drivetrain["sizing"]["mode"], "belt");
-    assert_eq!(drivetrain["chainrings"][0]["teeth"], 40);
-    assert_eq!(drivetrain["chainrings"][0]["chainline_mm"], drivetrain["cassette"][0]["chainline_mm"]);
-    assert_eq!(app.doc().history.steps().len(), 2);
-}
-
 /// The lab's Open button goes through the panel file hook (native dialog or the
 /// browser's file chooser), and the results show Studio's cable plot next to the
 /// tables: the target as is, take-up and release moved by the offset.
@@ -607,4 +550,267 @@ fn empty_chainrings_points_to_the_setup_button() {
     assert!(form.notes.iter().any(|note| note.contains(&setup.label)));
     a.form_action("attach");
     assert_eq!(a.panel().unwrap().cmd, "drive_wizard");
+}
+
+// ----- drivetrain configurator ------------------------------------------------
+
+fn configurator(app: &mut BikeCraftApp) -> &mut DriveConfig {
+    if app.panel().is_none_or(|p| p.cmd != "drive_wizard") {
+        app.open_command("drive_wizard");
+    }
+    app.panel_mut().and_then(|p| p.drive.as_deref_mut()).expect("configurator open")
+}
+
+fn keys(c: &DriveConfig) -> Vec<&'static str> {
+    c.findings().into_iter().map(|f| f.key).collect()
+}
+
+/// Apply through the panel: one undo step, the window closes, undo restores.
+fn apply_once(app: &mut BikeCraftApp) {
+    let before = app.doc().document.clone();
+    let steps = app.doc().history.steps().len();
+    assert!(app.apply_panel(), "{:?}", app.panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()));
+    assert!(app.panel().is_none(), "Apply closes the window");
+    assert_eq!(app.doc().history.steps().len(), steps + 1, "one undo step");
+    let after = app.doc().document.clone();
+    app.go_to(steps - 1);
+    assert_eq!(app.doc().document, before);
+    app.go_to(steps);
+    assert_eq!(app.doc().document, after);
+}
+
+fn side_svg(app: &BikeCraftApp) -> String {
+    let preview =
+        bikecraft_presentation::preview_in_language(&app.doc().document, "side", app.engine.resources(), Some(&json!("en")), None)
+            .expect("side view");
+    preview["svg"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn configurator_opens_whole_at_1280_by_720_with_a_single_apply() {
+    let mut h = Harness::builder().with_size(Vec2::new(1280.0, 720.0)).with_pixels_per_point(1.0).build_ui_state(
+        |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false)).ui(ui),
+        None,
+    );
+    h.step();
+    load(app(&mut h));
+    app(&mut h).open_command("drive_wizard");
+    for _ in 0..4 {
+        h.step();
+    }
+    let window = app(&mut h).probe.window.expect("window drawn");
+    let screen = egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0));
+    assert!(screen.contains_rect(window), "{window:?} inside {screen:?}");
+    let apply = app(&mut h).lang().t("apply").to_string();
+    assert_eq!(h.query_all_by_label(&apply).count(), 1, "one Apply");
+    // Nothing changed yet: Apply is offered, writes nothing and closes.
+    let steps = app(&mut h).doc().history.steps().len();
+    assert!(!configurator(app(&mut h)).has_edits());
+    h.get_by_label(&apply).click();
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(app(&mut h).panel().is_none());
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps);
+}
+
+#[test]
+fn configurator_cancel_discards_the_draft() {
+    let mut h = harness();
+    let before = app(&mut h).doc().document.clone();
+    let steps = app(&mut h).doc().history.steps().len();
+    let c = configurator(app(&mut h));
+    c.set_ring_count(3);
+    assert!(c.has_edits());
+    for _ in 0..3 {
+        h.step();
+    }
+    let cancel = app(&mut h).lang().t("cancel").to_string();
+    h.get_by_label(&cancel).click();
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(app(&mut h).panel().is_none());
+    assert_eq!(app(&mut h).doc().document, before);
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps);
+}
+
+#[test]
+fn configurator_derailleur_flow_applies_once() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    c.set_line(Line::Chain);
+    c.set_front(Front::Rings);
+    c.set_rear(Rear::Cassette);
+    c.set_ring_count(2);
+    c.set_speeds(12);
+    c.pick("freehub", "xdr");
+    // Every list follows the earlier choices: 12 speeds on an XDR body.
+    let cassettes = c.cassettes();
+    assert!(!cassettes.is_empty());
+    for cassette in &cassettes {
+        assert_eq!(cassette["parameters"]["cassette_teeth"].as_array().unwrap().len(), 12, "{}", cassette["id"]);
+    }
+    let first = bikecraft_egui::forms::trasmissione::configurator::snapshot_key(&cassettes[0]);
+    c.pick("cassette", &first);
+    assert_eq!(c.state.plan.cogs.len(), 12);
+    let rd = c.rear_derailleurs();
+    assert!(!rd.is_empty() && rd.len() < 40, "{} rear derailleurs", rd.len());
+    let rd = rd[0]["id"].as_str().unwrap().to_string();
+    c.pick("rear_derailleur", &rd);
+    assert!(c.fits(), "{:?}", keys(c));
+    let (rings, cogs) = (c.state.plan.rings.clone(), c.state.plan.cogs.clone());
+    apply_once(app);
+    let drive = &app.doc().document["drivetrain"];
+    let teeth = |key: &str| drive[key].as_array().unwrap().iter().map(|r| r["teeth"].as_u64().unwrap() as u32).collect::<Vec<_>>();
+    assert_eq!(teeth("chainrings"), rings);
+    assert_eq!(teeth("cassette"), cogs);
+    assert_eq!(drive["catalog"]["rear_derailleur_id"], rd.as_str());
+    assert_eq!(drive["catalog"]["frame_fit"]["rear_sprocket_interface"], "xdr");
+}
+
+#[test]
+fn configurator_mixes_a_hub_with_two_chainrings_on_a_chain_only() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    // Chain: every rear stage, and a hub keeps two chainrings.
+    assert_eq!(bikecraft_core::drive_config::rear_choices(Front::Rings, Line::Chain).len(), 4);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    c.set_ring_count(2);
+    assert_eq!(c.state.plan.rings.len(), 2);
+    assert_eq!(c.state.plan.cogs.len(), 1);
+    let findings = c.findings();
+    assert!(
+        findings.iter().any(|f| f.key == "driveConfig.rule.frontUnknown" && f.level == Level::Warn && f.source.is_some()),
+        "{findings:?}"
+    );
+    assert!(c.fits(), "{:?}", keys(c));
+    // Four gear rows of 11: two rings times the hub.
+    let table = c.table();
+    assert_eq!(table.rows.len(), 2);
+    assert!(table.rows.iter().all(|r| r.gears.len() == 11));
+    apply_once(app);
+    let drive = &app.doc().document["drivetrain"];
+    assert_eq!(drive["catalog"]["internal_drive"]["id"], "shimano-sg-s7001-11");
+    assert_eq!(drive["chainrings"].as_array().unwrap().len(), 2);
+    // The core takes the hub with two chainrings and one sprocket.
+    let checks = &app.doc().drawing.scene["drivetrain"]["catalog"]["internal_drive"]["checks"];
+    assert_eq!(checks["external_sprockets"]["status"], "compatible", "{checks}");
+    // Belt: one ring, single cog or hub only.
+    let c = configurator(app);
+    c.set_line(Line::Belt);
+    assert_eq!(c.state.plan.rings.len(), 1);
+    assert_eq!(bikecraft_core::drive_config::rear_choices(Front::Rings, Line::Belt), [Rear::Cog, Rear::Hub]);
+    assert_eq!(c.state.plan.rear, Rear::Hub);
+    c.set_front(Front::TwoSpeed);
+    assert_eq!(c.state.plan.front, Front::Rings, "no two-speed bottom bracket with a belt");
+    // Gearbox: one rear sprocket.
+    c.set_line(Line::Chain);
+    c.set_front(Front::Gearbox);
+    assert_eq!(c.state.plan.rear, Rear::Cog);
+    c.set_rear(Rear::Cassette);
+    assert_eq!(c.state.plan.rear, Rear::Cog);
+    // Two-speed bottom bracket with a cassette, Classified hub with its cassette.
+    c.set_front(Front::TwoSpeed);
+    c.set_rear(Rear::Cassette);
+    assert_eq!(c.state.plan.rear, Rear::Cassette);
+    c.set_front(Front::Rings);
+    c.set_rear(Rear::HubCassette);
+    c.pick("rear_product", "classified-powershift-hub-142-cd27");
+    assert!(c.cassettes().iter().all(|s| s["brand"] == "Classified"), "Classified cassettes only");
+}
+
+#[test]
+fn configurator_freehub_body_filters_cassettes_and_blocks_a_mismatch() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    c.set_rear(Rear::Cassette);
+    c.set_speeds(12);
+    let all = c.cassettes().len();
+    c.pick("freehub", "microspline");
+    let micro = c.cassettes();
+    assert!(!micro.is_empty() && micro.len() < all, "{} of {all}", micro.len());
+    for s in &micro {
+        let text = bikecraft_egui::forms::trasmissione::configurator::cassette_freehub(s);
+        let bodies = bikecraft_core::drive_config::body_ids(&text);
+        assert!(
+            bodies.is_empty()
+                || bikecraft_core::drive_config::body_fit("microspline", &bodies) != bikecraft_core::drive_config::BodyFit::Mismatch,
+            "{text}"
+        );
+    }
+    // A cassette for another body: blocked with the fix, Apply refused, nothing written.
+    let xdr = all_cassettes_for(c, "SRAM XDR");
+    c.state.cassette = xdr;
+    let findings = c.findings();
+    let mismatch = findings.iter().find(|f| f.key == "driveConfig.rule.freehubMismatch").expect("mismatch");
+    assert_eq!(mismatch.level, Level::Block);
+    assert!(mismatch.args.iter().any(|(k, v)| *k == "needs" && v.contains("XDR")), "{mismatch:?}");
+    assert!(!c.fits());
+    let steps = app.doc().history.steps().len();
+    assert!(!app.apply_panel());
+    assert!(app.panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).is_some());
+    assert_eq!(app.doc().history.steps().len(), steps);
+}
+
+fn all_cassettes_for(c: &mut DriveConfig, freehub: &str) -> String {
+    let body = c.state.freehub.clone();
+    c.state.freehub.clear();
+    let found = c
+        .cassettes()
+        .into_iter()
+        .find(|s| bikecraft_egui::forms::trasmissione::configurator::cassette_freehub(s) == freehub)
+        .map(|s| bikecraft_egui::forms::trasmissione::configurator::snapshot_key(&s))
+        .expect("cassette for the body");
+    c.state.freehub = body;
+    found
+}
+
+#[test]
+fn configurator_belt_and_hub_flow_sizes_the_belt_and_draws_a_loop() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    c.set_line(Line::Belt);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    c.pick("belt_line", "CDX");
+    c.set_tensioner(Tensioner::SlidingDropout);
+    assert!(keys(c).contains(&"driveConfig.rule.beltSplit"));
+    c.state.split = true;
+    let fits = c.belt_fits();
+    assert!(!fits.is_empty());
+    // The chosen belt is one that fits this frame's centre distance.
+    let chosen = fits.iter().find(|b| b.id == c.state.belt).expect("a belt is chosen");
+    assert_eq!(chosen.fits, Some(true), "{chosen:?} at {} mm", c.centre_mm);
+    assert!(c.fits(), "{:?}", keys(c));
+    apply_once(app);
+    let drive = app.doc().document["drivetrain"].clone();
+    assert_eq!(drive["sizing"]["mode"], "belt");
+    assert_eq!(drive["sizing"]["gates"]["product_line"], "CDX");
+    assert_eq!(drive["sizing"]["gates"]["tensioner_kind"], "sliding_dropout");
+    assert_eq!(drive["sizing"]["gates"]["frame_opening"], "frame_split");
+    assert!(drive["sizing"]["gates"]["belt_part_number"].is_string());
+    assert_eq!(drive["chainrings"].as_array().unwrap().len(), 1);
+    assert_eq!(drive["cassette"].as_array().unwrap().len(), 1);
+    assert_eq!(drive["chainrings"][0]["chainline_mm"], drive["cassette"][0]["chainline_mm"]);
+    assert_eq!(drive["catalog"]["internal_drive"]["id"], "shimano-sg-s7001-11");
+    assert_eq!(drive["catalog"]["frame_fit"]["drive_line"], "belt");
+    assert!(drive["rear_derailleur"].is_null() && drive["front_derailleur"].is_null());
+    // Drawn as a closed loop between the sprockets, outlined like the chain.
+    let svg = side_svg(app);
+    let at = svg.find(r#"data-drivetrain="belt" data-drivetrain-part="chain_route"><polygon"#).expect("belt loop in the side view");
+    let loop_markup = &svg[at..at + svg[at..].find("</g>").unwrap()];
+    assert!(loop_markup.contains(r##"stroke="#71522e""##) && !loop_markup.contains("dasharray"), "{loop_markup}");
+    let points = loop_markup.split("points=\"").nth(1).unwrap().split('"').next().unwrap();
+    let xs: Vec<f64> = points.split(' ').map(|p| p.split(',').next().unwrap().parse().unwrap()).collect();
+    let (min, max) = xs.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+    // It spans the chainstay: from behind the rear axle to just ahead of the bottom bracket.
+    let ring_radius = 11.0 * f64::from(drive["chainrings"][0]["teeth"].as_u64().unwrap() as u32) / (2.0 * std::f64::consts::PI);
+    assert!(max <= ring_radius * 1.05 + 1.0, "loop ends at the front sprocket, not past the BB: {max}");
+    assert!(min < -300.0, "loop reaches the rear sprocket: {min}");
 }

@@ -137,6 +137,13 @@ pub(super) struct DriveSizing {
     gates: Option<GatesBeltConfig>,
 }
 
+impl DriveSizing {
+    /// The belt pitch when the drive is a belt.
+    pub(super) fn belt_pitch(&self) -> Option<f64> {
+        (self.mode == Mode::Belt).then_some(self.belt_pitch_mm)
+    }
+}
+
 impl Default for DriveSizing {
     fn default() -> Self {
         Self {
@@ -204,7 +211,13 @@ fn travel(frame: &FrameSpec, axle: Vector, distance: f64) -> (&'static str, f64,
     ("fixed", distance, distance)
 }
 
-fn pitches(distance: f64, teeth: (f64, f64), radii: (f64, f64), pitch: f64, offset: f64) -> f64 {
+pub(super) fn pitches(
+    distance: f64,
+    teeth: (f64, f64),
+    radii: (f64, f64),
+    pitch: f64,
+    offset: f64,
+) -> f64 {
     let difference = radii.0 - radii.1;
     let angle = (difference / distance).asin();
     let tangent = ((distance - difference) * (distance + difference)).sqrt();
