@@ -40,6 +40,9 @@ _FAILURE_COPY = {
 }
 ID = re.compile(r'^[0-9a-f]{32}$')
 TIMEOUT_SECONDS = 300
+# Finished jobs (their files, STEP and logs) are deleted after this many days
+# without changes; BIKECRAFT_JOB_RETENTION_DAYS overrides it.
+RETENTION_DAYS = 30
 
 
 def build_body_names(validation):
@@ -101,6 +104,25 @@ class BuildJobs:
         self.queue, self.owner = queue, owner
         self.root = Path(root or output_root() / 'jobs').resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Ids of jobs deleted by _prune, for callers that cache their downloads.
+        self.removed = set()
+
+    def _prune(self):
+        """Delete finished jobs untouched for the retention period (under the lock)."""
+        days = float(os.environ.get('BIKECRAFT_JOB_RETENTION_DAYS', RETENTION_DAYS))
+        cutoff = time.time() - days * 86400
+        for folder in self.root.iterdir():
+            if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir(): continue
+            try:
+                record = folder / 'job.json'
+                job = json.loads(record.read_text())
+                # A job written without timestamps (an import, an older layout) ages
+                # from its file, never from 1970.
+                stamp = job.get('updated_at', job.get('created_at')) or record.stat().st_mtime
+            except (OSError, ValueError): continue
+            if job.get('status') in TERMINAL and stamp < cutoff:
+                shutil.rmtree(folder, ignore_errors=True)
+                self.removed.add(folder.name)
 
     @contextmanager
     def _lock(self):
@@ -347,6 +369,7 @@ class BuildJobs:
         identity = self._identity()
         job_id = hashlib.sha256(idempotency_key.encode()).hexdigest()[:32] if idempotency_key is not None else uuid.uuid4().hex
         with self._lock():
+            self._prune()
             folder = self.root / job_id
             # An already admitted job owns a private snapshot. A retry of the
             # same idempotent request must survive later loss of the original.

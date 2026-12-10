@@ -456,6 +456,18 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     }
     asset_prefix, versioned_assets = _versioned_studio_assets()
 
+    def forget_removed_jobs(jobs, artifacts, job_downloads):
+        # Downloads of jobs deleted by the retention period (a job store without
+        # retention has no `removed`).
+        removed = getattr(jobs, 'removed', None)
+        if not removed: return
+        with download_lock:
+            jobs.removed = set()
+            for url in [url for url, target in artifacts.items() if isinstance(target, tuple) and target[0] in removed]:
+                del artifacts[url]
+            for key in [key for key in job_downloads if key[0] in removed]:
+                del job_downloads[key]
+
     def public_job(job, artifacts=artifacts, job_downloads=job_downloads):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
         data['source_job_id'] = job['source']['job_id'] if job.get('source') else None
@@ -1094,6 +1106,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     jobs, artifacts, job_downloads = self.cad_state()
                     job = jobs.start(payload['document'], payload.get('idempotency_key'),
                                      source_job_id=payload.get('source_job_id'), **options)
+                    forget_removed_jobs(jobs, artifacts, job_downloads)
                     self.reply(200, public_job(job, artifacts, job_downloads))
                     return
                 if self.path == "/api/project-wizard":
