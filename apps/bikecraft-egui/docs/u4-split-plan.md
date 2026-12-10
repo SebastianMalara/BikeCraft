@@ -354,7 +354,7 @@ included: `miters` is registered in `officina.rs`).
   the same harness and timing as `ergonomics.rs: timed_walk_throughs` (Disegno,
   paper A3, scale 1:5, export PDF), at 1440 × 900 and 1024 × 768, 100 and
   150 %, rules checked after every action, time written to `walkthroughs.txt`.
-  The P0 owner moves it into the gate list when merging.
+  The P0 owner moves it into the gate list when merging (done: README gate list).
 - **Size:** record the wasm size (raw, gzip, brotli) with the encoders in use;
   budget +0.6 MB brotli over U3. Over budget, say so; splitting is U5's.
 
