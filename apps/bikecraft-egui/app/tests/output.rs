@@ -177,3 +177,39 @@ fn fit_view_zoom_and_the_body_eye_reach_the_3d_view() {
     assert!(a.doc().model.hidden.contains(&body), "the first body is hidden");
     assert!(a.panel().is_none(), "the eye opens no panel");
 }
+
+#[test]
+fn the_exported_obj_reopens_in_the_3d_viewer() {
+    use bikecraft_egui::{forms::genera, model3d::Model};
+    let mut h = harness(Vec2::new(1440.0, 900.0));
+    h.step();
+    let a = app(&mut h);
+    a.open_sample();
+    a.screen = Screen::Work;
+    a.workspace = 2;
+    a.open_command("export_mesh");
+    settle(&mut h);
+    let a = app(&mut h);
+    let shown = a.doc().model.model.clone().expect("the sample's mesh");
+    let file = genera::encode(a, genera::DOWNLOAD_OBJ).unwrap();
+    let reopened = Model::parse_obj(std::str::from_utf8(&file.bytes).unwrap()).expect("the viewer reads the OBJ");
+    let ids = |m: &Model| m.bodies.iter().map(|b| (b.id.clone(), b.count)).collect::<Vec<_>>();
+    assert_eq!(ids(&reopened), ids(&shown), "same bodies and triangles");
+    for (r, s) in reopened.first.iter().chain(&reopened.last).zip(shown.first.iter().chain(&shown.last)) {
+        assert!((r - s).abs() < 0.01, "same box within the OBJ's precision: {r} vs {s}");
+    }
+}
+
+#[test]
+fn open_in_is_offered_only_for_an_installed_program() {
+    use bikecraft_egui::commands::{find, search, Hit};
+    use bikecraft_egui::forms::genera::Program;
+    use bikecraft_egui::i18n::Lang;
+    for (id, program) in [("open_solidcraft", Program::SolidCraft), ("open_freecad", Program::FreeCad)] {
+        let shown = find(id).unwrap().shown();
+        assert_eq!(shown, program.locate().is_some(), "{id}");
+        let found = search(program.name(), Lang::En, 20).iter().any(|h| matches!(h, Hit::Command(c) if c.id == id));
+        assert_eq!(found, shown, "{id}: the search offers it only when installed");
+    }
+    assert!(bikecraft_egui::commands::COMMANDS.iter().filter(|c| !c.id.starts_with("open_")).all(|c| c.shown()));
+}

@@ -290,3 +290,401 @@ fn appearance_screenshots() {
         }
     }
 }
+
+// ----- Genera, Esporta 3D, Open in (P6 part two) ------------------------------------------
+
+use bikecraft_egui::forms::genera::{self, Opener, Program, State};
+use std::path::{Path, PathBuf};
+
+fn example(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../examples/{name}.json"));
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn loaded(name: &str) -> BikeCraftApp {
+    let mut app = app();
+    assert!(app.load(example(name), None, "opened", true));
+    app
+}
+
+fn core(app: &BikeCraftApp, operation: &str, payload: Value) -> Value {
+    let response =
+        bikecraft_core::execute(&json!({"contract_version": 1, "operation": operation, "payload": payload}), app.engine.resources());
+    assert_eq!(response["ok"], true, "{operation}: {}", response["errors"]);
+    response["result"].clone()
+}
+
+/// What Studio's viewer reads from an OBJ (`cad-preview.js: parseCadMesh`): one
+/// object per body, its vertex count and bounding box.
+fn parse_obj(text: &str) -> Vec<(String, usize, [f64; 6])> {
+    let mut bodies: Vec<(String, usize, [f64; 6])> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for line in text.lines() {
+        if let Some(name) = line.strip_prefix("o ") {
+            bodies.push((name.to_owned(), 0, [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN]));
+        } else if let Some(v) = line.strip_prefix("v ") {
+            // The OBJ prints f32 positions.
+            let p: Vec<f64> = v.split(' ').map(|n| n.parse::<f32>().unwrap() as f64).collect();
+            let body = bodies.last_mut().unwrap();
+            body.1 += 1;
+            for i in 0..3 {
+                body.2[i] = body.2[i].min(p[i]);
+                body.2[i + 3] = body.2[i + 3].max(p[i]);
+            }
+        } else if let Some(f) = line.strip_prefix("f ") {
+            for corner in f.split(' ') {
+                seen.insert(corner.split("//").next().unwrap().parse::<usize>().unwrap());
+            }
+        }
+    }
+    assert!(seen.iter().all(|&i| i >= 1 && i <= bodies.iter().map(|b| b.1).sum::<usize>()));
+    bodies
+}
+
+fn step_without_header(step: &str) -> String {
+    // The STEP header carries the write time.
+    step.lines().filter(|line| !line.starts_with("FILE_NAME(")).collect::<Vec<_>>().join("\n")
+}
+
+/// A program that only records the file it was asked to open.
+fn fake_program(dir: &Path) -> PathBuf {
+    let script = dir.join("fake-cad.sh");
+    std::fs::write(&script, "#!/bin/sh\nprintf '%s' \"$1\" > \"$(dirname \"$0\")/opened.txt\"\n").unwrap();
+    std::process::Command::new("chmod").arg("+x").arg(&script).status().unwrap();
+    script
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("bikecraft-p6-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn generate_matches_c3_solids_and_volumes_on_three_examples() {
+    for name in ["albarda-custom-m", "advanced-tubing", "albarda-custom-assembly"] {
+        let mut app = loaded(name);
+        let before = bytes(&app);
+        let steps = app.doc().history.steps().len();
+        app.open_command("generate_step");
+        assert_eq!(genera::state(&app), State::Idle);
+        app.form_action("genera.generate");
+        assert!(matches!(genera::state(&app), State::Running { .. }), "{name}");
+        genera::wait(&app);
+        let Some(built) = genera::built(&app) else { panic!("{name}: {:?}", genera::state(&app)) };
+        assert_eq!(genera::state(&app), State::Complete { current: true, bodies: built.output.bodies.len() });
+        let built = genera::built(&app).unwrap();
+
+        // C3: the same operation and payload as project.cad_step, same solids and volumes.
+        let direct = core(&app, "project.cad_step", json!({"document": app.doc().document}));
+        let report = built.output.report.as_ref().unwrap();
+        assert_eq!(report["solid_count"], direct["report"]["solid_count"], "{name}");
+        assert_eq!(report["solid_count"].as_u64().unwrap() as usize, built.output.bodies.len());
+        for (mine, theirs) in report["bodies"].as_array().unwrap().iter().zip(direct["report"]["bodies"].as_array().unwrap()) {
+            assert_eq!(mine["name"], theirs["name"]);
+            for key in ["volume_mm3", "reopened_volume_mm3", "expected_volume_mm3"] {
+                assert_eq!(mine[key], theirs[key], "{name} {} {key}", mine["name"]);
+            }
+            let (v, e) = (mine["reopened_volume_mm3"].as_f64().unwrap(), mine["expected_volume_mm3"].as_f64().unwrap());
+            assert!((v - e).abs() <= e * mine["volume_relative_tolerance"].as_f64().unwrap() + 1e-9, "{name}");
+        }
+        let file = genera::encode(&app, genera::DOWNLOAD_STEP).unwrap();
+        assert_eq!(file.name, "frame.step");
+        assert_eq!(step_without_header(std::str::from_utf8(&file.bytes).unwrap()), step_without_header(direct["step"].as_str().unwrap()));
+        assert_eq!(std::str::from_utf8(&file.bytes).unwrap().matches("MANIFOLD_SOLID_BREP(").count(), built.output.bodies.len());
+
+        // One STEP per body, each with one named solid.
+        assert_eq!(built.output.body_steps.len(), built.output.bodies.len());
+        let (body, step) = &built.output.body_steps[0];
+        let single = core(&app, "project.cad_step", json!({"document": app.doc().document, "body_name": body}));
+        assert_eq!(step_without_header(step), step_without_header(single["step"].as_str().unwrap()));
+        assert_eq!(single["report"]["solid_count"], 1);
+
+        // The preview mesh is C2's, and its OBJ reopens with the same bodies.
+        let mesh: bikecraft_core::cad::PreviewMesh =
+            serde_json::from_value(core(&app, "project.cad_mesh", json!({"document": app.doc().document}))).unwrap();
+        assert_eq!(*built.output.mesh, mesh);
+        let obj = genera::encode(&app, genera::DOWNLOAD_OBJ).unwrap();
+        assert!(obj.name.starts_with("bikecraft-preview-") && obj.name.ends_with(".obj"));
+        let mut expected = Vec::new();
+        bikecraft_core::cad::write_obj(&mesh, &mut expected).unwrap();
+        assert_eq!(obj.bytes, expected);
+        let parsed = parse_obj(std::str::from_utf8(&obj.bytes).unwrap());
+        assert_eq!(parsed.iter().map(|b| b.0.clone()).collect::<Vec<_>>(), built.output.bodies, "{name}");
+        for ((_, _, bbox), body) in parsed.iter().zip(&mesh.bodies) {
+            // The viewer's box comes from the vertices; within C2's 0.5 mm of the body's.
+            for axis in 0..3 {
+                let values = body.vertices.iter().map(|v| v[axis] as f64);
+                let (lo, hi) = values.fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+                assert_eq!((bbox[axis], bbox[axis + 3]), (lo, hi), "{name} {}", body.id);
+                assert!((lo - body.bbox_mm[0][axis]).abs() <= 0.5 && (hi - body.bbox_mm[1][axis]).abs() <= 0.5, "{name} {}", body.id);
+            }
+        }
+
+        // A build and its exports never change the document or the history.
+        assert_eq!(bytes(&app), before);
+        assert_eq!(app.doc().history.steps().len(), steps);
+        assert!(app.panel().unwrap().error.is_none());
+    }
+}
+
+#[test]
+fn single_bodies_reports_and_names_follow_studio() {
+    let mut app = loaded("albarda-custom-m");
+    app.open_command("export_bodies");
+    let form = app.form().unwrap();
+    let names: Vec<String> = match &form.field("genera.body").unwrap().kind {
+        bikecraft_egui::forms::Kind::Choice(options) => options.iter().map(|(v, _)| v.clone()).collect(),
+        other => panic!("{other:?}"),
+    };
+    assert!(names.contains(&"seat_tube".to_string()));
+    // Before a build: the body mesh works, the body STEP waits for Generate.
+    assert!(!form.field(genera::DOWNLOAD_BODY_STEP).unwrap().enabled);
+    app.form_select("genera.body", "seat_tube".into());
+    let obj = genera::encode(&app, genera::DOWNLOAD_BODY_OBJ).unwrap();
+    assert_eq!(obj.name, "seat_tube.obj");
+    assert_eq!(parse_obj(std::str::from_utf8(&obj.bytes).unwrap()).len(), 1);
+    assert!(genera::encode(&app, genera::DOWNLOAD_BODY_STEP).is_err());
+
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    let form = app.form().unwrap();
+    assert!(form.field(genera::DOWNLOAD_BODY_STEP).unwrap().enabled);
+    let file = genera::encode(&app, genera::DOWNLOAD_BODY_STEP).unwrap();
+    assert_eq!(file.name, "seat_tube.step");
+    let text = String::from_utf8(file.bytes).unwrap();
+    assert_eq!(text.matches("MANIFOLD_SOLID_BREP(").count(), 1);
+    assert!(text.contains("MANIFOLD_SOLID_BREP('seat_tube',"));
+
+    // build_jobs.py: re.sub(r'[^A-Za-z0-9._-]+', '-', body).strip('.-')[:100] + '.step'
+    assert_eq!(genera::body_file_name("front wheel / rim", "step"), "front-wheel-rim.step");
+    assert_eq!(genera::body_file_name("..-a--b ++c-.", "step"), "a--b-c.step");
+    assert_eq!(genera::body_file_name("ünï", "step"), "n.step");
+    assert_eq!(genera::body_file_name("ü", "step"), "body.step");
+    assert_eq!(genera::body_file_name(&"x".repeat(150), "obj").len(), 104);
+
+    // The validation report is C3's report, pretty printed.
+    let report = genera::encode(&app, genera::DOWNLOAD_VALIDATION).unwrap();
+    assert_eq!(report.name, "validation.json");
+    let parsed: Value = serde_json::from_slice(&report.bytes).unwrap();
+    let report = genera::built(&app).unwrap().output.report.clone().unwrap();
+    assert_eq!(parsed, serde_json::from_str::<Value>(&bikecraft_host::json::pretty(&report)).unwrap());
+    assert_eq!(parsed["solid_count"], 9);
+}
+
+#[test]
+fn mass_report_and_bom_use_assembly_mass_properties_and_p4_writer() {
+    for name in ["gravel-mass", "albarda-custom-m"] {
+        let mut app = loaded(name);
+        let before = bytes(&app);
+        app.open_command("export_reports");
+        let mass = genera::encode(&app, genera::DOWNLOAD_MASS).unwrap();
+        assert_eq!(mass.name, "mass-report.json");
+        let report: Value = serde_json::from_slice(&mass.bytes).unwrap();
+        assert_eq!(report["schema_version"], 1);
+        assert_eq!(report["engine_metadata"]["engine"]["id"], "rust-native");
+        let scene = &app.doc().drawing.scene;
+        let expected = if scene["mass_properties"].is_null() {
+            // No mass data yet: assembly.mass_properties on a copy, then the preview.
+            let attached = core(&app, "assembly.mass_properties", json!({"document": app.doc().document}));
+            bikecraft_presentation::preview_in_language(&attached["document"], "side", app.engine.resources(), Some(&json!("it")), None)
+                .unwrap()["mass_properties"]
+                .clone()
+        } else {
+            scene["mass_properties"].clone()
+        };
+        // The file prints numbers as JavaScript does (2600, not 2600.0).
+        let printed: Value = serde_json::from_str(&bikecraft_host::json::pretty(&expected)).unwrap();
+        assert_eq!(report["mass_properties"], printed, "{name}");
+        let bom = genera::encode(&app, genera::DOWNLOAD_BOM).unwrap();
+        assert_eq!(bom.name, "BOM.csv");
+        let evidence = report["catalog_evidence"].as_array().cloned().unwrap_or_default();
+        assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::mass_csv(&expected, &evidence).into_bytes());
+        if name == "gravel-mass" {
+            // With mass data, the BOM is byte for byte P4's Studio massCsv export.
+            assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::encode(&app, "download_bom").unwrap().bytes);
+        }
+        assert_eq!(bytes(&app), before);
+        assert_eq!(app.doc().history.steps().len(), 1);
+    }
+}
+
+#[test]
+fn cancel_stops_a_build_and_leaves_no_file() {
+    let dir = scratch("cancel");
+    let mut app = loaded("albarda-custom-m");
+    let opener = Opener { program: Program::SolidCraft, path: fake_program(&dir), dir: dir.join("out") };
+    app.open_command("open_solidcraft");
+    genera::open_with(&mut app, opener).unwrap();
+    assert!(matches!(genera::state(&app), State::Running { .. }));
+    let form = app.form().unwrap();
+    assert!(form.notes.iter().any(|n| n.contains("SolidCraft")), "{:?}", form.notes);
+    app.form_action("genera.cancel");
+    assert!(matches!(genera::state(&app), State::Running { cancelling: true, .. } | State::Cancelled));
+    genera::wait(&app);
+    assert_eq!(genera::state(&app), State::Cancelled);
+    assert!(genera::built(&app).is_none());
+    assert!(genera::encode(&app, genera::DOWNLOAD_STEP).is_err());
+    assert!(!dir.join("out").exists(), "a cancelled build writes nothing");
+    assert!(!dir.join("opened.txt").exists());
+    assert!(genera::tree(&app)[0].rows.len() == 1 || genera::tree(&app)[0].rows.iter().all(|r| r.cmd != "export_step"));
+
+    // Retry builds again and Open in then writes the STEP and hands it over.
+    app.open_command("generate_step");
+    let form = app.form().unwrap();
+    assert_eq!(form.field("genera.generate").unwrap().label, app.lang().t("build.retry"));
+    let opener = Opener { program: Program::SolidCraft, path: fake_program(&dir), dir: dir.join("out") };
+    genera::open_with(&mut app, opener).unwrap();
+    genera::wait(&app);
+    assert!(matches!(genera::state(&app), State::Complete { current: true, .. }));
+    let written: Vec<_> = std::fs::read_dir(dir.join("out")).unwrap().flatten().map(|e| e.path()).collect();
+    assert_eq!(written.len(), 1);
+    assert_eq!(written[0].extension().unwrap(), "step");
+    let step = std::fs::read_to_string(&written[0]).unwrap();
+    assert_eq!(step, genera::built(&app).unwrap().output.step.clone().unwrap());
+    for _ in 0..200 {
+        if dir.join("opened.txt").exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(std::fs::read_to_string(dir.join("opened.txt")).unwrap(), written[0].display().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn edits_make_the_build_stale_and_step_errors_stay_in_the_panel() {
+    let mut app = loaded("albarda-custom-m");
+    app.open_command("export_step");
+    let form = app.form().unwrap();
+    assert!(!form.field(genera::DOWNLOAD_STEP).unwrap().enabled);
+    assert!(form.field("genera.generate").is_some());
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    assert!(app.form().unwrap().field(genera::DOWNLOAD_STEP).unwrap().enabled);
+    let current = app.lang().t("build.currentResults").to_owned();
+    assert!(app.form().unwrap().notes.contains(&current));
+
+    // An edit: the results stay, marked as from an earlier revision.
+    app.open_command("colours");
+    set(&mut app, "top_tube", "#d87530");
+    assert!(app.apply_panel());
+    app.open_command("export_step");
+    assert_eq!(genera::state(&app), State::Complete { current: false, bodies: 9 });
+    assert!(app.form().unwrap().notes.contains(&app.lang().t("build.staleResults").to_owned()));
+    let tree = genera::tree(&app);
+    assert_eq!(tree[0].rows[0].value, app.lang().t("genera.earlier"));
+
+    // Attached drivetrain geometry has no CAD body: the core's refusal shows in
+    // the panel, nothing is built and nothing changes. (The sample's yoke
+    // chainstays build since the sleeved-chainstay envelope.)
+    let mut app = loaded("gravel-drivetrain");
+    let before = bytes(&app);
+    app.open_command("generate_step");
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    let State::Failed(message) = genera::state(&app) else { panic!("{:?}", genera::state(&app)) };
+    let refusal = app.engine.query("project.cad_plan", json!({"document": app.doc().document})).unwrap_err();
+    assert_eq!(message, refusal);
+    assert!(app.form().unwrap().notes.contains(&message));
+    assert!(genera::built(&app).is_none());
+    assert_eq!(bytes(&app), before);
+    assert_eq!(app.doc().history.steps().len(), 1);
+}
+
+#[test]
+fn native_only_commands_and_the_web_mesh_export() {
+    use bikecraft_egui::commands::{find, When};
+    for id in ["generate_step", "open_solidcraft", "open_freecad", "export_step"] {
+        assert_eq!(find(id).unwrap().when, When::Native, "{id}");
+    }
+    for id in ["export_mesh", "export_bodies", "export_reports"] {
+        assert_eq!(find(id).unwrap().when, When::Document, "{id}");
+    }
+    // The mesh export needs no build (the web has none): straight from C2.
+    let mut app = loaded("advanced-tubing");
+    app.open_command("export_mesh");
+    let form = app.form().unwrap();
+    assert!(form.field(genera::DOWNLOAD_OBJ).unwrap().enabled);
+    assert_eq!(genera::state(&app), State::Idle);
+    let file = genera::encode(&app, genera::DOWNLOAD_OBJ).unwrap();
+    assert!(!parse_obj(std::str::from_utf8(&file.bytes).unwrap()).is_empty());
+    assert!(genera::tree(&app).is_empty(), "no Generated group before a build");
+}
+
+#[test]
+fn open_in_finds_installed_programs_only() {
+    for program in [Program::SolidCraft, Program::FreeCad] {
+        let found = program.locate();
+        let mut app = app();
+        app.open_command(if program == Program::SolidCraft { "open_solidcraft" } else { "open_freecad" });
+        let form = app.form().unwrap();
+        let key = if program == Program::SolidCraft { "genera.open.solidcraft" } else { "genera.open.freecad" };
+        let missing = app.lang().f("genera.openIn.missing", &[("program", program.name())]);
+        assert_eq!(form.field(key).unwrap().enabled, found.is_some());
+        assert_eq!(form.notes.contains(&missing), found.is_none());
+        if found.is_none() {
+            app.form_action(key);
+            assert_eq!(app.panel().unwrap().error.as_deref(), Some(missing.as_str()));
+        }
+    }
+}
+
+#[test]
+fn generate_panels_fit_at_both_scales_and_themes() {
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        for scale in [1.0, 1.5] {
+            let mut h = harness(Vec2::new(1440.0, 900.0), theme, scale, false);
+            let app = h.state_mut().as_mut().unwrap();
+            assert!(app.load(example("albarda-custom-m"), None, "opened", true));
+            app.workspace = 2;
+            app.open_command("generate_step");
+            app.form_action("genera.generate");
+            genera::wait(app);
+            for cmd in ["generate_step", "open_solidcraft", "open_freecad", "export_step", "export_bodies", "export_mesh", "export_reports"]
+            {
+                h.state_mut().as_mut().unwrap().open_command(cmd);
+                for _ in 0..3 {
+                    h.step();
+                }
+                let app = h.state().as_ref().unwrap();
+                let layout = app.probe.layout.unwrap();
+                let params = layout.params.unwrap();
+                assert!(layout.work.contains_rect(params), "{cmd} at {scale}");
+                assert!(layout.free_share() >= 0.55 - 1e-4, "{cmd} at {scale}");
+                assert!(params.width() <= 360.0);
+                if let Some(tree) = layout.tree {
+                    assert!(!params.intersects(tree));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn generate_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
+        let mut h = harness(Vec2::new(1440.0, 900.0), theme, 1.0, true);
+        let app = h.state_mut().as_mut().unwrap();
+        assert!(app.load(example("albarda-custom-m"), None, "opened", true));
+        app.workspace = 2;
+        app.open_command("generate_step");
+        app.form_action("genera.generate");
+        // While it runs.
+        for _ in 0..3 {
+            h.step();
+        }
+        h.render().expect("render").save(format!("{dir}/generate_running-{name}.png")).unwrap();
+        genera::wait(h.state().as_ref().unwrap());
+        for cmd in ["generate_step", "open_solidcraft", "open_freecad", "export_step", "export_bodies", "export_mesh", "export_reports"] {
+            h.state_mut().as_mut().unwrap().open_command(cmd);
+            for _ in 0..3 {
+                h.step();
+            }
+            h.render().expect("render").save(format!("{dir}/{cmd}-{name}.png")).unwrap();
+        }
+    }
+}

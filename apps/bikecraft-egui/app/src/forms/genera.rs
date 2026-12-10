@@ -1,9 +1,11 @@
-//! 3D › Aspetto: frame paint and tube-relative artwork.
+//! 3D › Aspetto (frame paint and tube-relative artwork), 3D › Genera (the 3D
+//! build as a background job, Open in SolidCraft or FreeCAD) and 3D › Esporta
+//! (STEP, single bodies, preview mesh, reports), with the Generated tree group.
 
 use bikecraft_core::appearance::{self, Appearance, Art, Mark};
 use serde_json::{json, Value};
 
-use super::{no_action, no_instant, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{no_action, no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::{app::BikeCraftApp, engine};
 
 const PARTS: &[&str] = &["top_tube", "down_tube", "seat_tube", "head_tube", "seat_stays", "chain_stays", "bb_shell", "fork"];
@@ -19,11 +21,14 @@ const PICK: &str = "appearance.pick";
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "colours", frame_lock: false, build: colours, apply: apply_colours, instant: no_instant, action: no_action },
     Panel { cmd: "decals", frame_lock: false, build: decals, apply: apply_decals, instant: no_instant, action: decal_action },
+    output_panel("generate_step", generate_form),
+    output_panel("open_solidcraft", open_solidcraft_form),
+    output_panel("open_freecad", open_freecad_form),
+    output_panel("export_step", step_form),
+    output_panel("export_bodies", bodies_form),
+    output_panel("export_mesh", mesh_form),
+    output_panel("export_reports", reports_form),
 ];
-
-pub fn tree(_app: &BikeCraftApp) -> Vec<TreeGroup> {
-    Vec::new()
-}
 
 fn read(app: &BikeCraftApp) -> Result<Appearance, String> {
     engine::frame(&app.doc().document).get("appearance").map_or_else(|| Ok(Appearance::default()), appearance::read).map_err(|e| e.message)
@@ -265,4 +270,898 @@ fn stage_decal(app: &mut BikeCraftApp, art: Art) -> Result<(), String> {
     panel.draft.extend(form.fields[old_len..].iter().map(|f| if f.key == include { "true".into() } else { f.value.clone() }));
     panel.focus = form.fields.iter().position(|f| f.key == focus);
     Ok(())
+}
+
+// ----- 3D › Genera and 3D › Esporta ---------------------------------------------------
+//
+// Studio builds the 3D model on its local server (`studio.js: startBuild`,
+// `runBuildCommand`, `/api/build/*`) and shows the job's state, its downloads and
+// the body exports. Here the same results come from the core without a server:
+// `project.cad_plan` (C1), `project.cad_mesh` (C2) and, natively, `project.cad_step`
+// (C3, with its validation report), run as a background job with progress and
+// cancel. Exports and builds never change the document or add a history step.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use crate::app::ToastKind;
+use crate::io;
+
+const GENERATE: &str = "genera.generate";
+const CANCEL: &str = "genera.cancel";
+const BODY: &str = "genera.body";
+const OPEN_SOLIDCRAFT: &str = "genera.open.solidcraft";
+const OPEN_FREECAD: &str = "genera.open.freecad";
+/// Download buttons: the field key is the export key of [`encode`].
+pub const DOWNLOAD_STEP: &str = "download_step";
+pub const DOWNLOAD_BODY_STEP: &str = "download_body_step";
+pub const DOWNLOAD_BODY_OBJ: &str = "download_body_obj";
+pub const DOWNLOAD_OBJ: &str = "download_obj";
+pub const DOWNLOAD_VALIDATION: &str = "download_validation";
+pub const DOWNLOAD_MASS: &str = "download_mass";
+pub const DOWNLOAD_BOM: &str = "download_bom";
+
+/// STEP needs cadrum and OCCT, which only the native build links.
+const STEP: bool = cfg!(not(target_family = "wasm"));
+
+const fn output_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
+    Panel { cmd, frame_lock: false, build, apply: no_apply, instant: no_instant, action: output_action }
+}
+
+fn no_apply(_: &Draft) -> Outcome {
+    Ok(None)
+}
+
+/// A program that opens the generated STEP (Q77): installed copies only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Program {
+    SolidCraft,
+    FreeCad,
+}
+
+impl Program {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::SolidCraft => "SolidCraft",
+            Self::FreeCad => "FreeCAD",
+        }
+    }
+
+    /// The installed program: `BIKECRAFT_SOLIDCRAFT_APP` / `BIKECRAFT_FREECAD_APP`
+    /// (empty: treat as absent), else the usual places. Looked up once per run.
+    pub fn locate(self) -> Option<std::path::PathBuf> {
+        #[cfg(not(target_family = "wasm"))]
+        {
+            use std::sync::OnceLock;
+            static FOUND: [OnceLock<Option<std::path::PathBuf>>; 2] = [OnceLock::new(), OnceLock::new()];
+            FOUND[self as usize].get_or_init(|| self.search()).clone()
+        }
+        #[cfg(target_family = "wasm")]
+        None
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn search(self) -> Option<std::path::PathBuf> {
+        use std::path::{Path, PathBuf};
+        let (variable, app, executables): (&str, &str, &[&str]) = match self {
+            Self::SolidCraft => ("BIKECRAFT_SOLIDCRAFT_APP", "SolidCraft.app", &["solidcraft", "SolidCraft"]),
+            Self::FreeCad => ("BIKECRAFT_FREECAD_APP", "FreeCAD.app", &["freecad", "FreeCAD"]),
+        };
+        if let Some(path) = std::env::var_os(variable) {
+            return (!path.is_empty() && Path::new(&path).exists()).then(|| PathBuf::from(path));
+        }
+        let mut candidates = Vec::new();
+        if cfg!(target_os = "macos") {
+            candidates.push(Path::new("/Applications").join(app));
+            if let Some(home) = std::env::var_os("HOME") {
+                candidates.push(Path::new(&home).join("Applications").join(app));
+            }
+        }
+        let suffix = if cfg!(windows) { ".exe" } else { "" };
+        for dir in std::env::var_os("PATH").iter().flat_map(std::env::split_paths) {
+            candidates.extend(executables.iter().map(|name| dir.join(format!("{name}{suffix}"))));
+        }
+        if cfg!(windows) && self == Self::FreeCad {
+            for root in ["ProgramFiles", "ProgramW6432"].iter().filter_map(std::env::var_os) {
+                let found = std::fs::read_dir(&root).into_iter().flatten().flatten().map(|entry| entry.path());
+                candidates.extend(
+                    found
+                        .filter(|path| path.file_name().is_some_and(|n| n.to_string_lossy().starts_with("FreeCAD")))
+                        .map(|path| path.join("bin").join("freecad.exe")),
+                );
+            }
+        }
+        candidates.into_iter().find(|path| path.exists())
+    }
+}
+
+/// Where Open in writes the STEP and the program that opens it.
+#[derive(Clone, Debug)]
+pub struct Opener {
+    pub program: Program,
+    pub path: std::path::PathBuf,
+    pub dir: std::path::PathBuf,
+}
+
+impl Opener {
+    fn installed(program: Program) -> Option<Self> {
+        Some(Self { program, path: program.locate()?, dir: std::env::temp_dir().join("bikecraft-step") })
+    }
+
+    /// Write `step` as `<stem>.step` and open it; the written file on success.
+    fn open(&self, stem: &str, step: &str) -> Result<std::path::PathBuf, String> {
+        #[cfg(not(target_family = "wasm"))]
+        {
+            std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
+            let file = self.dir.join(format!("{stem}.step"));
+            std::fs::write(&file, step).map_err(|e| e.to_string())?;
+            let mut command = if cfg!(target_os = "macos") && self.path.extension().is_some_and(|e| e == "app") {
+                let mut open = std::process::Command::new("open");
+                open.arg("-a").arg(&self.path);
+                open
+            } else {
+                std::process::Command::new(&self.path)
+            };
+            command.arg(&file).spawn().map_err(|e| e.to_string())?;
+            Ok(file)
+        }
+        #[cfg(target_family = "wasm")]
+        {
+            let _ = (stem, step);
+            Err("native app only".into())
+        }
+    }
+}
+
+// ----- the build job --------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stage {
+    #[default]
+    Plan,
+    Mesh,
+    Step,
+    Bodies,
+}
+
+impl Stage {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Plan => "genera.stage.plan",
+            Self::Mesh => "genera.stage.mesh",
+            Self::Step => "genera.stage.step",
+            Self::Bodies => "genera.stage.bodies",
+        }
+    }
+}
+
+/// What a finished build produced (Studio's `record.download` and `body_downloads`).
+#[derive(Debug)]
+pub struct Output {
+    /// The plan's body names, in plan order.
+    pub bodies: Vec<String>,
+    pub mesh: Arc<bikecraft_core::cad::PreviewMesh>,
+    /// `project.cad_step`'s text and validation report (native).
+    pub step: Option<String>,
+    pub report: Option<Value>,
+    /// One STEP per body, in plan order (native).
+    pub body_steps: Vec<(String, String)>,
+    /// The core's engine metadata of the build.
+    pub metadata: Value,
+}
+
+#[derive(Debug)]
+enum Failure {
+    Cancelled,
+    Failed(String),
+    /// `project.cad_step` refused the geometry (Studio's `step.unsupported`).
+    Step(String),
+}
+
+#[derive(Default)]
+struct Progress {
+    stage: Stage,
+    done: usize,
+    total: usize,
+    body: String,
+    result: Option<Result<Output, Failure>>,
+    /// The STEP file Open in wrote, or why it could not.
+    opened: Option<(Program, Result<std::path::PathBuf, String>)>,
+}
+
+/// Shared between the UI thread and the worker.
+#[derive(Default)]
+struct Shared {
+    cancel: AtomicBool,
+    progress: Mutex<Progress>,
+    open: Mutex<Option<Opener>>,
+}
+
+struct Job {
+    revision: String,
+    digest: String,
+    shared: Arc<Shared>,
+    /// The build ended without results: cancelled, or failed with a message.
+    ended: Option<Failure>,
+}
+
+/// A finished build of one project tab.
+pub struct Built {
+    pub revision: String,
+    pub name: String,
+    /// The first 12 hex digits of the saved document's SHA-256.
+    pub digest: String,
+    pub output: Arc<Output>,
+}
+
+#[derive(Default)]
+struct Entry {
+    job: Option<Job>,
+    built: Option<Built>,
+    /// The current revision's preview mesh, for exports without a build (web).
+    mesh: Option<(String, Arc<bikecraft_core::cad::PreviewMesh>)>,
+    /// The last Open in: the program and the STEP file written, or the error.
+    opened: Option<(Program, Result<std::path::PathBuf, String>)>,
+}
+
+thread_local! {
+    // Per project tab: its id and the revision it opened with (a build depends on
+    // the document only). The UI thread owns it; workers share `Shared`.
+    static BUILDS: RefCell<BTreeMap<(u64, String), Entry>> = RefCell::default();
+}
+
+static WAKER: Mutex<Option<egui::Context>> = Mutex::new(None);
+
+/// The native window's context, so a running build repaints the panel when it
+/// moves on (`main.rs`). Without it the panel updates on the next frame.
+pub fn set_waker(ctx: egui::Context) {
+    if let Ok(mut waker) = WAKER.lock() {
+        *waker = Some(ctx);
+    }
+}
+
+fn wake() {
+    if let Some(ctx) = WAKER.lock().ok().and_then(|w| w.clone()) {
+        ctx.request_repaint();
+    }
+}
+
+fn with_entry<R>(app: &BikeCraftApp, f: impl FnOnce(&mut Entry) -> R) -> R {
+    let doc = app.doc();
+    let key = (doc.id, doc.history.steps().first().map(|s| s.revision.clone()).unwrap_or_default());
+    BUILDS.with(|builds| {
+        let mut builds = builds.borrow_mut();
+        // Forget closed tabs.
+        builds.retain(|(id, _), _| *id == doc.id || app.doc_index(*id).is_some());
+        f(builds.entry(key).or_default())
+    })
+}
+
+fn revision(app: &BikeCraftApp) -> String {
+    app.doc().history.revision().to_string()
+}
+
+fn digest(document: &Value) -> String {
+    bikecraft_host::json::sha256_hex(&bikecraft_host::project::save(document))[..12].to_string()
+}
+
+/// Move a finished job's results into the tab (called before every read).
+fn sync(app: &BikeCraftApp) {
+    let name = app.doc().name(app.lang());
+    with_entry(app, |entry| {
+        let Some(job) = entry.job.as_mut() else { return };
+        let mut progress = job.shared.progress.lock().unwrap();
+        if let Some(opened) = progress.opened.take() {
+            entry.opened = Some(opened);
+        }
+        match progress.result.take() {
+            Some(Ok(output)) => {
+                drop(progress);
+                let job = entry.job.take().unwrap();
+                entry.built = Some(Built { revision: job.revision, name, digest: job.digest, output: Arc::new(output) });
+            }
+            Some(Err(failure)) => {
+                drop(progress);
+                job.ended = Some(failure);
+            }
+            None => {}
+        }
+    });
+}
+
+/// The state shown in the panels and the tree.
+#[derive(Debug, PartialEq)]
+pub enum State {
+    Idle,
+    Running { stage: Stage, done: usize, total: usize, body: String, cancelling: bool },
+    Cancelled,
+    Failed(String),
+    Complete { current: bool, bodies: usize },
+}
+
+pub fn state(app: &BikeCraftApp) -> State {
+    sync(app);
+    let current = revision(app);
+    with_entry(app, |entry| match &entry.job {
+        Some(Job { ended: Some(Failure::Cancelled), .. }) => State::Cancelled,
+        Some(Job { ended: Some(Failure::Failed(message)), .. }) => State::Failed(message.clone()),
+        Some(Job { ended: Some(Failure::Step(reason)), .. }) => State::Failed(app.lang().f("step.unsupported", &[("reason", reason)])),
+        Some(job) => {
+            let progress = job.shared.progress.lock().unwrap();
+            State::Running {
+                stage: progress.stage,
+                done: progress.done,
+                total: progress.total,
+                body: progress.body.clone(),
+                cancelling: job.shared.cancel.load(Ordering::SeqCst),
+            }
+        }
+        None => match &entry.built {
+            Some(built) => State::Complete { current: built.revision == current, bodies: built.output.bodies.len() },
+            None => State::Idle,
+        },
+    })
+}
+
+/// The last finished build of the active tab, as the panels show it.
+pub struct BuiltView {
+    pub name: String,
+    pub digest: String,
+    pub output: Arc<Output>,
+    /// Built from the tab's current revision (Studio: `build.currentResults`).
+    pub current: bool,
+}
+
+/// The last finished build of the active tab, if any.
+pub fn built(app: &BikeCraftApp) -> Option<BuiltView> {
+    sync(app);
+    let current = revision(app);
+    with_entry(app, |entry| {
+        entry.built.as_ref().map(|b| BuiltView {
+            name: b.name.clone(),
+            digest: b.digest.clone(),
+            output: b.output.clone(),
+            current: b.revision == current,
+        })
+    })
+}
+
+/// Block until the active tab's build has finished (tests, smokes).
+pub fn wait(app: &BikeCraftApp) {
+    loop {
+        if !matches!(state(app), State::Running { .. }) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+/// Start a build of the active tab's current revision (no-op while one runs).
+pub fn start(app: &mut BikeCraftApp, open: Option<Opener>) {
+    if matches!(state(app), State::Running { .. }) {
+        if let Some(open) = open {
+            with_entry(app, |entry| {
+                if let Some(job) = &entry.job {
+                    *job.shared.open.lock().unwrap() = Some(open);
+                }
+            });
+        }
+        return;
+    }
+    let document = app.doc().document.clone();
+    let digest = digest(&document);
+    let stem = stem(app, &digest);
+    let shared = Arc::new(Shared { open: Mutex::new(open), ..Shared::default() });
+    let job = Job { revision: revision(app), digest, shared: shared.clone(), ended: None };
+    with_entry(app, |entry| entry.job = Some(job));
+    let resources = app.engine.resources().clone();
+    let run = move || {
+        let result = work(&document, &resources, &shared);
+        let open = shared.open.lock().unwrap().take();
+        let opened = match (&result, open) {
+            (Ok(Output { step: Some(step), .. }), Some(opener)) => Some((opener.program, opener.open(&stem, step))),
+            _ => None,
+        };
+        let mut progress = shared.progress.lock().unwrap();
+        progress.result = Some(result);
+        progress.opened = opened;
+        drop(progress);
+        wake();
+    };
+    #[cfg(not(target_family = "wasm"))]
+    std::thread::spawn(run);
+    // The web build has no STEP and the preview mesh takes milliseconds.
+    #[cfg(target_family = "wasm")]
+    run();
+}
+
+/// Ask the running build to stop; it stops at the next stage and keeps nothing.
+pub fn cancel(app: &BikeCraftApp) {
+    with_entry(app, |entry| {
+        if let Some(job) = &entry.job {
+            job.shared.cancel.store(true, Ordering::SeqCst);
+        }
+    });
+}
+
+/// One core operation, as Studio's worker sends it; the result and the engine metadata.
+fn operation(resources: &bikecraft_core::Resources, op: &str, payload: Value) -> Result<(Value, Value), Failure> {
+    let mut response = bikecraft_core::execute(&json!({"contract_version": 1, "operation": op, "payload": payload}), resources);
+    if response["ok"] != true {
+        let error = &response["errors"][0];
+        let message = error["message"].as_str().or(error["code"].as_str()).unwrap_or("error").to_string();
+        return Err(Failure::Failed(message));
+    }
+    let result = response["result"].take();
+    let metadata = json!({
+        "contract_version": response["contract_version"],
+        "engine": response["engine"],
+        "generator_versions": response["generator_versions"],
+    });
+    Ok((result, metadata))
+}
+
+fn work(document: &Value, resources: &bikecraft_core::Resources, shared: &Shared) -> Result<Output, Failure> {
+    let step = |stage: Stage, done: usize, total: usize, body: &str| {
+        if shared.cancel.load(Ordering::SeqCst) {
+            return Err(Failure::Cancelled);
+        }
+        let mut progress = shared.progress.lock().unwrap();
+        (progress.stage, progress.done, progress.total, progress.body) = (stage, done, total, body.to_string());
+        drop(progress);
+        wake();
+        Ok(())
+    };
+    step(Stage::Plan, 0, 2, "")?;
+    let (plan, metadata) = operation(resources, "project.cad_plan", json!({"document": document}))?;
+    let bodies: Vec<String> =
+        plan["bodies"].as_array().into_iter().flatten().filter_map(|b| b["name"].as_str().map(str::to_owned)).collect();
+    let total = if STEP { 3 + bodies.len() } else { 2 };
+    step(Stage::Mesh, 1, total, "")?;
+    let (mesh, _) = operation(resources, "project.cad_mesh", json!({"document": document}))?;
+    let mesh = Arc::new(serde_json::from_value(mesh).map_err(|e| Failure::Failed(e.to_string()))?);
+    let mut output = Output { bodies, mesh, step: None, report: None, body_steps: Vec::new(), metadata };
+    if STEP {
+        step(Stage::Step, 2, total, "")?;
+        let (mut export, _) = operation(resources, "project.cad_step", json!({"document": document})).map_err(step_failure)?;
+        output.step = export["step"].as_str().map(str::to_owned);
+        output.report = Some(export["report"].take());
+        for (i, name) in output.bodies.clone().iter().enumerate() {
+            step(Stage::Bodies, 3 + i, total, name)?;
+            let (one, _) =
+                operation(resources, "project.cad_step", json!({"document": document, "body_name": name})).map_err(step_failure)?;
+            output.body_steps.push((name.clone(), one["step"].as_str().unwrap_or_default().to_owned()));
+        }
+    }
+    step(Stage::Bodies, total, total, "")?;
+    Ok(output)
+}
+
+fn step_failure(failure: Failure) -> Failure {
+    match failure {
+        Failure::Failed(reason) => Failure::Step(reason),
+        other => other,
+    }
+}
+
+/// The STEP file name Open in writes: the project's file name and the revision digest.
+fn stem(app: &BikeCraftApp, digest: &str) -> String {
+    format!("{}-{digest}", io::file_name_for(&app.doc().name(app.lang())).trim_end_matches(".json"))
+}
+
+/// The current revision's preview mesh: the build's when current, else computed
+/// once per revision (`project.cad_mesh`, milliseconds; the web has no build).
+pub fn current_mesh(app: &BikeCraftApp) -> Result<Arc<bikecraft_core::cad::PreviewMesh>, String> {
+    if let Some(b) = built(app).filter(|b| b.current) {
+        return Ok(b.output.mesh.clone());
+    }
+    let current = revision(app);
+    if let Some(mesh) = with_entry(app, |entry| entry.mesh.as_ref().filter(|(r, _)| *r == current).map(|(_, m)| m.clone())) {
+        return Ok(mesh);
+    }
+    let value = app.engine.query("project.cad_mesh", json!({"document": app.doc().document}))?;
+    let mesh: Arc<bikecraft_core::cad::PreviewMesh> = Arc::new(serde_json::from_value(value).map_err(|e| e.to_string())?);
+    with_entry(app, |entry| entry.mesh = Some((current, mesh.clone())));
+    Ok(mesh)
+}
+
+// ----- panels -----------------------------------------------------------------------------
+
+fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
+    Field::new(key, c.t(label), Kind::Button, "").enabled(enabled)
+}
+
+/// Studio's build feedback (`syncBuild`): the state, the progress and the last
+/// build's revision, current or earlier.
+fn status_fields(c: &Ctx, form: &mut Form) -> State {
+    let state = state(c.app);
+    let status = match &state {
+        State::Idle => c.t("genera.idle"),
+        State::Running { cancelling: true, .. } => c.t("build.state.cancelling"),
+        State::Running { .. } => c.t("genera.running"),
+        State::Cancelled => c.t("build.state.cancelled"),
+        State::Failed(_) => c.t("build.state.failed"),
+        State::Complete { .. } => c.t("build.state.complete"),
+    };
+    // Shown values must not change while the panel is open (a changed value reads
+    // as a pending edit), so the build's state is the row's label.
+    form.push(Field::new("genera.statusRow", status, Kind::Info, ""));
+    if let State::Running { stage, done, total, body, .. } = &state {
+        let stage = if body.is_empty() { c.t(stage.key()) } else { format!("{} · {body}", c.t(stage.key())) };
+        let text = c.lang.f("genera.progress", &[("stage", &stage), ("done", &done.to_string()), ("total", &total.to_string())]);
+        form.notes.push(text);
+    }
+    if let State::Failed(message) = &state {
+        form.notes.push(message.clone());
+    }
+    if let Some(b) = built(c.app) {
+        let count = b.output.report.as_ref().and_then(|r| r["solid_count"].as_u64()).unwrap_or(b.output.bodies.len() as u64);
+        let key = if count == 1 { "build.verifiedBody" } else { "build.verifiedBodies" };
+        let bodies = if b.output.step.is_some() {
+            c.lang.f(key, &[("count", &count.to_string())])
+        } else {
+            format!("{count} {}", c.t("genera.bodies").to_lowercase())
+        };
+        let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
+        form.push(Field::new("genera.revisionRow", label, Kind::Info, ""));
+        form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
+    }
+    state
+}
+
+/// Generate, Retry or Cancel, as the state allows.
+fn build_controls(c: &Ctx, form: &mut Form, state: &State) {
+    match state {
+        State::Running { cancelling, .. } => form.push(button(c, CANCEL, "build.cancel", !cancelling)),
+        State::Cancelled | State::Failed(_) => form.push(button(c, GENERATE, "build.retry", true)),
+        _ => form.push(button(c, GENERATE, "build.generate", true)),
+    }
+}
+
+fn generate_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    let state = status_fields(c, &mut form);
+    build_controls(c, &mut form, &state);
+    if let Some(b) = built(c.app) {
+        results_table(c, &mut form, &b);
+    }
+    form.notes.push(c.t("genera.scope"));
+    form
+}
+
+/// The validation report per body: Studio lists the verified bodies; the
+/// reopened volume and its difference from the expected one come from C3.
+fn results_table(c: &Ctx, form: &mut Form, b: &BuiltView) {
+    let columns = vec![c.t("genera.table.body"), c.t("genera.table.volume"), c.t("genera.table.difference")];
+    let rows = match &b.output.report {
+        Some(report) => report["bodies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|body| {
+                let volume = body["reopened_volume_mm3"].as_f64().unwrap_or(f64::NAN);
+                let expected = body["expected_volume_mm3"].as_f64().unwrap_or(f64::NAN);
+                let difference = if expected.abs() > 0.0 { (volume - expected) / expected * 100.0 } else { f64::NAN };
+                // No "-0.000 %" for differences below the printed precision.
+                let difference = if difference.abs() < 0.0005 { 0.0 } else { difference };
+                vec![body["name"].as_str().unwrap_or_default().to_owned(), format!("{volume:.0}"), format!("{difference:.3} %")]
+            })
+            .collect(),
+        None => b.output.bodies.iter().map(|name| vec![name.clone(), "—".into(), "—".into()]).collect(),
+    };
+    form.push(Field::new("genera.results", c.t("build.results"), Kind::Table { columns, rows }, ""));
+}
+
+fn open_form(c: &Ctx, program: Program, key: &str) -> Form {
+    let mut form = Form::default();
+    let name = program.name();
+    let opener = Opener::installed(program);
+    match &opener {
+        Some(o) => {
+            let file = o.path.file_name().map_or_else(|| o.path.display().to_string(), |f| f.to_string_lossy().into_owned());
+            form.info("genera.programRow", &c.t("genera.program"), file);
+        }
+        None => form.notes.push(c.lang.f("genera.openIn.missing", &[("program", name)])),
+    }
+    let state = status_fields(c, &mut form);
+    let running = matches!(state, State::Running { .. });
+    let label = c.lang.f("genera.openIn", &[("program", name)]);
+    form.push(Field::new(key, label, Kind::Button, "").enabled(opener.is_some() && STEP && !running));
+    if running {
+        let pending = with_entry(c.app, |entry| {
+            entry.job.as_ref().and_then(|job| job.shared.open.lock().ok()?.as_ref().map(|o| o.program)) == Some(program)
+        });
+        if pending {
+            form.notes.push(c.lang.f("genera.openIn.after", &[("program", name)]));
+        }
+        build_controls(c, &mut form, &state);
+    }
+    match with_entry(c.app, |entry| entry.opened.clone()) {
+        Some((p, Ok(file))) if p == program => {
+            form.notes.push(c.lang.f("genera.openIn.opened", &[("program", name), ("file", &file.display().to_string())]))
+        }
+        Some((p, Err(error))) if p == program => form.notes.push(error),
+        _ => {}
+    }
+    form.notes.push(c.lang.f("genera.openIn.help", &[("program", name)]));
+    form
+}
+
+fn open_solidcraft_form(c: &Ctx) -> Form {
+    open_form(c, Program::SolidCraft, OPEN_SOLIDCRAFT)
+}
+
+fn open_freecad_form(c: &Ctx) -> Form {
+    open_form(c, Program::FreeCad, OPEN_FREECAD)
+}
+
+fn step_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    let state = status_fields(c, &mut form);
+    let ready = built(c.app).is_some_and(|b| b.output.step.is_some());
+    form.push(button(c, DOWNLOAD_STEP, "freecad.downloadStep", ready));
+    build_controls(c, &mut form, &state);
+    form.notes.push(c.t("genera.scope"));
+    form
+}
+
+fn selected_body(app: &BikeCraftApp, sel: &BTreeMap<String, String>, mesh: &bikecraft_core::cad::PreviewMesh) -> Option<String> {
+    let chosen = sel.get(BODY).filter(|name| mesh.bodies.iter().any(|b| b.id == **name));
+    chosen.cloned().or_else(|| mesh.bodies.first().map(|b| b.id.clone())).filter(|_| app.has_doc())
+}
+
+fn bodies_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    let mesh = match current_mesh(c.app) {
+        Ok(mesh) => mesh,
+        Err(error) => {
+            form.notes.push(error);
+            return form;
+        }
+    };
+    let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), b.id.clone())).collect();
+    form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
+    form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
+    if STEP {
+        let state = status_fields(c, &mut form);
+        let ready = built(c.app).is_some_and(|b| b.output.body_steps.iter().any(|(name, _)| *name == body));
+        form.push(button(c, DOWNLOAD_BODY_STEP, "componentExport.step", ready));
+        build_controls(c, &mut form, &state);
+    } else {
+        form.notes.push(c.t("genera.stepNative"));
+    }
+    form
+}
+
+fn mesh_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    match current_mesh(c.app) {
+        Ok(mesh) => {
+            let triangles: usize = mesh.bodies.iter().map(|b| b.indices.len() / 3).sum();
+            form.info("genera.bodiesRow", &c.t("genera.bodies"), mesh.bodies.len().to_string());
+            form.info("genera.trianglesRow", &c.t("genera.triangles"), triangles.to_string());
+            form.push(button(c, DOWNLOAD_OBJ, "componentExport.obj", true));
+        }
+        Err(error) => form.notes.push(error),
+    }
+    form.notes.push(c.t("genera.meshHelp"));
+    form
+}
+
+fn reports_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    if STEP {
+        let state = status_fields(c, &mut form);
+        let ready = built(c.app).is_some_and(|b| b.output.report.is_some());
+        form.push(button(c, DOWNLOAD_VALIDATION, "build.report.validation", ready));
+        build_controls(c, &mut form, &state);
+    } else {
+        form.notes.push(c.t("genera.stepNative"));
+    }
+    form.push(button(c, DOWNLOAD_MASS, "build.report.mass", true));
+    form.push(button(c, DOWNLOAD_BOM, "build.report.bom", true));
+    if c.scene()["mass_properties"].is_null() {
+        form.notes.push(c.t("genera.massEstimated"));
+    }
+    form
+}
+
+// ----- files --------------------------------------------------------------------------------
+
+use super::esporta::File;
+
+/// `build_jobs.py: export_body`'s file name: runs of other characters become one
+/// dash, dots and dashes trimmed, at most 100 characters.
+pub fn body_file_name(body: &str, extension: &str) -> String {
+    let mut name = String::new();
+    let mut replaced = false;
+    for ch in body.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
+            name.push(ch);
+            replaced = false;
+        } else if !replaced {
+            name.push('-');
+            replaced = true;
+        }
+    }
+    let name: String = name.trim_matches(|c| c == '.' || c == '-').chars().take(100).collect();
+    format!("{}.{extension}", if name.is_empty() { "body" } else { &name })
+}
+
+fn obj(mesh: &bikecraft_core::cad::PreviewMesh) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    bikecraft_core::cad::write_obj(mesh, &mut bytes).map_err(|e| e.to_string())?;
+    Ok(bytes)
+}
+
+/// The mass report Studio's build writes (`solidcraft.py`: `mass-report.json`)
+/// and its catalogue evidence. Without mass data in the project, the report of
+/// `assembly.mass_properties` with no changes, on a copy (the document is untouched).
+fn mass(app: &BikeCraftApp) -> Result<(Value, Vec<Value>, Value), String> {
+    let lang = app.lang();
+    let document = &app.doc().document;
+    let (attached, metadata) =
+        operation(app.engine.resources(), "assembly.mass_properties", json!({"document": document})).map_err(|failure| match failure {
+            Failure::Failed(message) | Failure::Step(message) => message,
+            Failure::Cancelled => String::new(),
+        })?;
+    let scene = &app.doc().drawing.scene;
+    let (report, evidence) = if scene["mass_properties"].is_null() {
+        let preview = bikecraft_presentation::preview_in_language(
+            &attached["document"],
+            "side",
+            app.engine.resources(),
+            Some(&json!(lang.code())),
+            None,
+        )
+        .map_err(|e| e.message)?;
+        (preview["mass_properties"].clone(), super::esporta::catalog_evidence(&preview, lang))
+    } else {
+        (scene["mass_properties"].clone(), super::esporta::catalog_evidence(scene, lang))
+    };
+    if report.is_null() {
+        return Err(lang.t("esporta.noBom").into());
+    }
+    Ok((report, evidence, metadata))
+}
+
+/// The file behind a download button, as Studio's build names it.
+pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
+    let lang = app.lang();
+    let file = |name: &str, bytes: Vec<u8>| Ok(File { name: name.to_owned(), bytes });
+    let not_built = || lang.t("genera.idle").to_owned();
+    match key {
+        DOWNLOAD_STEP => {
+            let b = built(app).ok_or_else(not_built)?;
+            file("frame.step", b.output.step.clone().ok_or_else(not_built)?.into_bytes())
+        }
+        DOWNLOAD_VALIDATION => {
+            let b = built(app).ok_or_else(not_built)?;
+            let report = b.output.report.as_ref().ok_or_else(not_built)?;
+            file("validation.json", format!("{}\n", bikecraft_host::json::pretty(report)).into_bytes())
+        }
+        DOWNLOAD_BODY_STEP | DOWNLOAD_BODY_OBJ => {
+            let mesh = current_mesh(app)?;
+            let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+            let body = selected_body(app, &sel, &mesh).ok_or_else(not_built)?;
+            if key == DOWNLOAD_BODY_STEP {
+                let b = built(app).ok_or_else(not_built)?;
+                let (_, step) = b.output.body_steps.iter().find(|(name, _)| *name == body).ok_or_else(not_built)?;
+                return file(&body_file_name(&body, "step"), step.clone().into_bytes());
+            }
+            let one = bikecraft_core::cad::PreviewMesh {
+                bodies: mesh.bodies.iter().filter(|b| b.id == body).cloned().collect(),
+                limitations: Vec::new(),
+                ..(*mesh).clone()
+            };
+            file(&body_file_name(&body, "obj"), obj(&one)?)
+        }
+        DOWNLOAD_OBJ => {
+            // cad-preview.js names the file after the build's revision.
+            let mesh = current_mesh(app)?;
+            file(&format!("bikecraft-preview-{}.obj", digest(&app.doc().document)), obj(&mesh)?)
+        }
+        DOWNLOAD_MASS => {
+            let (report, evidence, metadata) = mass(app)?;
+            let document_sha256 = bikecraft_host::json::sha256_hex(&bikecraft_host::project::save(&app.doc().document));
+            let mut out = json!({
+                "schema_version": 1, "document_sha256": document_sha256,
+                "engine_metadata": metadata, "mass_properties": report,
+            });
+            if !evidence.is_empty() {
+                out["catalog_evidence"] = json!(evidence);
+            }
+            file("mass-report.json", format!("{}\n", bikecraft_host::json::pretty(&out)).into_bytes())
+        }
+        DOWNLOAD_BOM => {
+            let (report, evidence, _) = mass(app)?;
+            file("BOM.csv", super::esporta::mass_csv(&report, &evidence).into_bytes())
+        }
+        _ => Err(lang.t("core.exportFailed").into()),
+    }
+}
+
+/// Open the current build's STEP in `opener`'s program; without a current
+/// build, start one that opens it when it finishes.
+pub fn open_with(app: &mut BikeCraftApp, opener: Opener) -> Result<(), String> {
+    if !STEP {
+        return Err(app.lang().t("native_only").into());
+    }
+    if let Some(b) = built(app).filter(|b| b.current) {
+        if let Some(step) = &b.output.step {
+            let program = opener.program;
+            let opened = opener.open(&stem(app, &b.digest), step);
+            with_entry(app, |entry| entry.opened = Some((program, opened.clone())));
+            let file = opened?;
+            let text = app.lang().f("genera.openIn.opened", &[("program", program.name()), ("file", &file.display().to_string())]);
+            app.notify(text, ToastKind::Success);
+            return Ok(());
+        }
+    }
+    start(app, Some(opener));
+    Ok(())
+}
+
+fn output_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    match key {
+        GENERATE => start(app, None),
+        CANCEL => cancel(app),
+        OPEN_SOLIDCRAFT | OPEN_FREECAD => {
+            let program = if key == OPEN_SOLIDCRAFT { Program::SolidCraft } else { Program::FreeCad };
+            let opener = Opener::installed(program).ok_or_else(|| app.lang().f("genera.openIn.missing", &[("program", program.name())]))?;
+            open_with(app, opener)?;
+        }
+        _ => {
+            let file = encode(app, key)?;
+            io::export_file(&file.name, &file.bytes)?;
+        }
+    }
+    Ok(None)
+}
+
+// ----- tree ---------------------------------------------------------------------------------
+
+/// The Generated group: the last build and its files; Open in for installed programs.
+pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
+    let lang = app.lang();
+    let state = state(app);
+    if state == State::Idle {
+        return Vec::new();
+    }
+    let row = |label: String, value: String, cmd: &'static str, sel: Vec<(String, String)>| TreeRow { label, value, cmd, sel, eye: None };
+    let value = match &state {
+        State::Running { done, total, .. } => format!("{done} / {total}"),
+        State::Cancelled => lang.t("build.state.cancelled").to_owned(),
+        State::Failed(_) => lang.t("build.state.failed").to_owned(),
+        State::Complete { current: false, .. } => lang.t("genera.earlier").to_owned(),
+        State::Complete { bodies, .. } => bodies.to_string(),
+        State::Idle => String::new(),
+    };
+    let mut rows = vec![row(lang.t("genera.build").into(), value, "generate_step", Vec::new())];
+    if let Some(b) = built(app) {
+        if b.output.step.is_some() {
+            rows.push(row(lang.t("build.step").into(), "frame.step".into(), "export_step", Vec::new()));
+            rows.push(row(lang.t("build.report.validation").into(), "validation.json".into(), "export_reports", Vec::new()));
+        }
+        let triangles: usize = b.output.mesh.bodies.iter().map(|m| m.indices.len() / 3).sum();
+        rows.push(row(
+            lang.t("cmd.export_mesh").into(),
+            lang.f("genera.triangleCount", &[("count", &triangles.to_string())]),
+            "export_mesh",
+            Vec::new(),
+        ));
+        for name in &b.output.bodies {
+            let value = if b.output.body_steps.is_empty() { "OBJ" } else { "STEP" };
+            rows.push(row(name.clone(), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
+        }
+    }
+    for (program, cmd) in [(Program::SolidCraft, "open_solidcraft"), (Program::FreeCad, "open_freecad")] {
+        if STEP && program.locate().is_some() {
+            rows.push(row(lang.f("genera.openIn", &[("program", program.name())]), String::new(), cmd, Vec::new()));
+        }
+    }
+    vec![TreeGroup { icon: "bc-generate-model", label: lang.t("genera.generated").into(), rows }]
 }

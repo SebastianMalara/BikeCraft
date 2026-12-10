@@ -347,6 +347,19 @@ pub fn groups(env: Env, tab: &str) -> Vec<(&'static str, Vec<&'static Command>)>
 }
 
 impl Command {
+    /// Whether the ribbon and the command search offer the command: natively,
+    /// Open in only for a program that is installed; on the web it shows as
+    /// native-only like the other `When::Native` commands.
+    pub fn shown(&self) -> bool {
+        use crate::forms::genera::Program;
+        let program = match self.id {
+            "open_solidcraft" => Some(Program::SolidCraft),
+            "open_freecad" => Some(Program::FreeCad),
+            _ => None,
+        };
+        WEB || program.is_none_or(|p| p.locate().is_some())
+    }
+
     pub fn label(&self, lang: Lang) -> &'static str {
         lang.t(self.label)
     }
@@ -426,7 +439,7 @@ pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
         [rank(lang.t(key), &q), rank(Lang::En.t(key), &q).map(|r| r + 3), rank(id, &q).map(|r| r + 6)].into_iter().flatten().min()
     };
     let mut hits: Vec<(u8, usize, Hit)> = Vec::new();
-    for (i, c) in COMMANDS.iter().enumerate() {
+    for (i, c) in COMMANDS.iter().enumerate().filter(|(_, c)| c.shown()) {
         if let Some(r) = best(c.label, c.id) {
             hits.push((r, i, Hit::Command(c)));
         }

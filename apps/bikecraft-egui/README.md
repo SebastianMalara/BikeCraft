@@ -287,6 +287,11 @@ without conflicts (the plan's "Sharing the registry with K1").
 
 ## Build, run, test
 
+The native app links OCCT for STEP (U4 P6 turns on `bikecraft-host/step`; the
+web build never does). The first native build downloads cadrum's prebuilt OCCT
+8.0.2 into the target folder, or set `OCCT_ROOT` to an existing copy; see
+`docs/deploy/native-step-occt.md` for the from-source route.
+
 ```sh
 export CARGO_TARGET_DIR=/Volumes/Workspace/Archivio/ghostex-prove/egui-u2/target
 cd apps/bikecraft-egui
@@ -335,6 +340,8 @@ budget is U3 + 0.6 MB brotli (4.19 MB), so this is 0.31 MB over; splitting the
 wasm is U5's work.
 With P3, P5 (3D view), C3 (STEP off in the app) and the sleeved-chainstay CAD
 plan: 18.78 MB raw, 6.53 MB gzip, 4.57 MB brotli (0.38 MB over the U4 budget).
+With P6 (Generate, Export 3D, Open in; STEP stays native-only): 18.86 MB raw,
+6.55 MB gzip, 4.59 MB brotli (0.40 MB over).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables

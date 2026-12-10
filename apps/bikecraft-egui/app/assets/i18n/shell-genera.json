@@ -22,5 +22,229 @@
     "es": "Incluir calcomanía",
     "fr": "Inclure le marquage",
     "pt": "Incluir decalque"
+  },
+  "genera.idle": {
+    "it": "Nessuna generazione 3D. Genera il modello per esportare i file STEP e il rapporto di verifica.",
+    "en": "No 3D build yet. Generate the model to export the STEP files and the verification report.",
+    "de": "Noch kein 3D-Modell. Erzeugen Sie das Modell, um die STEP-Dateien und den Prüfbericht zu exportieren.",
+    "es": "Aún no hay modelo 3D. Genera el modelo para exportar los archivos STEP y el informe de verificación.",
+    "fr": "Aucun modèle 3D pour l’instant. Générez le modèle pour exporter les fichiers STEP et le rapport de vérification.",
+    "pt": "Ainda não há modelo 3D. Gere o modelo para exportar os ficheiros STEP e o relatório de verificação."
+  },
+  "genera.running": {
+    "it": "Generazione del modello 3D…",
+    "en": "Building the 3D model…",
+    "de": "3D-Modell wird erzeugt…",
+    "es": "Generando el modelo 3D…",
+    "fr": "Génération du modèle 3D…",
+    "pt": "A gerar o modelo 3D…"
+  },
+  "genera.progress": {
+    "it": "{stage} · {done} di {total}",
+    "en": "{stage} · {done} of {total}",
+    "de": "{stage} · {done} von {total}",
+    "es": "{stage} · {done} de {total}",
+    "fr": "{stage} · {done} sur {total}",
+    "pt": "{stage} · {done} de {total}"
+  },
+  "genera.stage.plan": {
+    "it": "Piano dei corpi",
+    "en": "Body plan",
+    "de": "Körperplan",
+    "es": "Plan de cuerpos",
+    "fr": "Plan des corps",
+    "pt": "Plano dos corpos"
+  },
+  "genera.stage.mesh": {
+    "it": "Mesh di anteprima",
+    "en": "Preview mesh",
+    "de": "Vorschaunetz",
+    "es": "Malla de vista previa",
+    "fr": "Maillage d’aperçu",
+    "pt": "Malha de pré-visualização"
+  },
+  "genera.stage.step": {
+    "it": "STEP e verifica",
+    "en": "STEP and verification",
+    "de": "STEP und Prüfung",
+    "es": "STEP y verificación",
+    "fr": "STEP et vérification",
+    "pt": "STEP e verificação"
+  },
+  "genera.stage.bodies": {
+    "it": "Corpi singoli",
+    "en": "Single bodies",
+    "de": "Einzelne Körper",
+    "es": "Cuerpos individuales",
+    "fr": "Corps individuels",
+    "pt": "Corpos individuais"
+  },
+  "genera.revision": {
+    "it": "Revisione",
+    "en": "Revision",
+    "de": "Revision",
+    "es": "Revisión",
+    "fr": "Révision",
+    "pt": "Revisão"
+  },
+  "genera.bodies": {
+    "it": "Corpi",
+    "en": "Bodies",
+    "de": "Körper",
+    "es": "Cuerpos",
+    "fr": "Corps",
+    "pt": "Corpos"
+  },
+  "genera.triangles": {
+    "it": "Triangoli",
+    "en": "Triangles",
+    "de": "Dreiecke",
+    "es": "Triángulos",
+    "fr": "Triangles",
+    "pt": "Triângulos"
+  },
+  "genera.triangleCount": {
+    "it": "{count} triangoli",
+    "en": "{count} triangles",
+    "de": "{count} Dreiecke",
+    "es": "{count} triángulos",
+    "fr": "{count} triangles",
+    "pt": "{count} triângulos"
+  },
+  "genera.scope": {
+    "it": "Solidi nominali dal piano dei corpi: le parti sovrapposte restano sovrapposte e i tubi ovali hanno bordi spline. Mitre, filetti e interferenze richiedono lavoro CAD.",
+    "en": "Nominal solids from the body plan: overlapping parts still overlap and oval tubes have spline edges. Miters, threads and interference checks need CAD work.",
+    "de": "Nominale Volumenkörper aus dem Körperplan: Überlappende Teile überlappen weiterhin, ovale Rohre haben Spline-Kanten. Gehrungen, Gewinde und Kollisionsprüfungen erfordern CAD-Arbeit.",
+    "es": "Sólidos nominales del plan de cuerpos: las piezas superpuestas siguen superpuestas y los tubos ovalados tienen bordes spline. Ingletes, roscas y comprobaciones de interferencia requieren trabajo CAD.",
+    "fr": "Solides nominaux du plan des corps : les pièces qui se chevauchent se chevauchent toujours et les tubes ovales ont des arêtes spline. Onglets, filetages et contrôles d’interférence demandent un travail CAO.",
+    "pt": "Sólidos nominais do plano dos corpos: as peças sobrepostas continuam sobrepostas e os tubos ovais têm arestas spline. Meias-esquadrias, roscas e verificações de interferência exigem trabalho CAD."
+  },
+  "genera.table.body": {
+    "it": "Corpo",
+    "en": "Body",
+    "de": "Körper",
+    "es": "Cuerpo",
+    "fr": "Corps",
+    "pt": "Corpo"
+  },
+  "genera.table.volume": {
+    "it": "Volume (mm³)",
+    "en": "Volume (mm³)",
+    "de": "Volumen (mm³)",
+    "es": "Volumen (mm³)",
+    "fr": "Volume (mm³)",
+    "pt": "Volume (mm³)"
+  },
+  "genera.table.difference": {
+    "it": "Scarto",
+    "en": "Difference",
+    "de": "Abweichung",
+    "es": "Diferencia",
+    "fr": "Écart",
+    "pt": "Diferença"
+  },
+  "genera.program": {
+    "it": "Programma",
+    "en": "Program",
+    "de": "Programm",
+    "es": "Programa",
+    "fr": "Programme",
+    "pt": "Programa"
+  },
+  "genera.openIn": {
+    "it": "Apri in {program}",
+    "en": "Open in {program}",
+    "de": "In {program} öffnen",
+    "es": "Abrir en {program}",
+    "fr": "Ouvrir dans {program}",
+    "pt": "Abrir no {program}"
+  },
+  "genera.openIn.missing": {
+    "it": "{program} non è installato su questo computer.",
+    "en": "{program} is not installed on this computer.",
+    "de": "{program} ist auf diesem Computer nicht installiert.",
+    "es": "{program} no está instalado en este ordenador.",
+    "fr": "{program} n’est pas installé sur cet ordinateur.",
+    "pt": "O {program} não está instalado neste computador."
+  },
+  "genera.openIn.after": {
+    "it": "Lo STEP si apre in {program} al termine della generazione.",
+    "en": "The STEP opens in {program} when the build finishes.",
+    "de": "Die STEP-Datei öffnet sich in {program}, sobald das Modell fertig ist.",
+    "es": "El STEP se abre en {program} al terminar la generación.",
+    "fr": "Le STEP s’ouvre dans {program} à la fin de la génération.",
+    "pt": "O STEP abre no {program} quando a geração terminar."
+  },
+  "genera.openIn.opened": {
+    "it": "STEP aperto in {program}: {file}",
+    "en": "STEP opened in {program}: {file}",
+    "de": "STEP in {program} geöffnet: {file}",
+    "es": "STEP abierto en {program}: {file}",
+    "fr": "STEP ouvert dans {program} : {file}",
+    "pt": "STEP aberto no {program}: {file}"
+  },
+  "genera.openIn.help": {
+    "it": "Scrive lo STEP della revisione corrente in un file temporaneo e lo apre in {program}. Le modifiche fatte lì non tornano in BikeCraft.",
+    "en": "Writes the current revision’s STEP to a temporary file and opens it in {program}. Changes made there do not come back to BikeCraft.",
+    "de": "Schreibt die STEP-Datei der aktuellen Revision in eine temporäre Datei und öffnet sie in {program}. Änderungen dort fließen nicht in BikeCraft zurück.",
+    "es": "Escribe el STEP de la revisión actual en un archivo temporal y lo abre en {program}. Los cambios hechos allí no vuelven a BikeCraft.",
+    "fr": "Écrit le STEP de la révision actuelle dans un fichier temporaire et l’ouvre dans {program}. Les modifications faites là-bas ne reviennent pas dans BikeCraft.",
+    "pt": "Escreve o STEP da revisão atual num ficheiro temporário e abre-o no {program}. As alterações feitas lá não voltam ao BikeCraft."
+  },
+  "genera.bodyObj": {
+    "it": "Scarica mesh del corpo (OBJ)",
+    "en": "Download body mesh (OBJ)",
+    "de": "Körpernetz herunterladen (OBJ)",
+    "es": "Descargar malla del cuerpo (OBJ)",
+    "fr": "Télécharger le maillage du corps (OBJ)",
+    "pt": "Descarregar malha do corpo (OBJ)"
+  },
+  "genera.stepNative": {
+    "it": "I file STEP e il rapporto di verifica sono disponibili solo nell'app nativa.",
+    "en": "STEP files and the verification report are available in the native app only.",
+    "de": "STEP-Dateien und der Prüfbericht gibt es nur in der nativen App.",
+    "es": "Los archivos STEP y el informe de verificación solo están disponibles en la aplicación nativa.",
+    "fr": "Les fichiers STEP et le rapport de vérification ne sont disponibles que dans l’application native.",
+    "pt": "Os ficheiros STEP e o relatório de verificação só estão disponíveis na aplicação nativa."
+  },
+  "genera.meshHelp": {
+    "it": "Mesh di anteprima della revisione corrente, un oggetto per corpo, in millimetri. Le parti sovrapposte non sono unite.",
+    "en": "Preview mesh of the current revision, one object per body, in millimetres. Overlapping parts are not merged.",
+    "de": "Vorschaunetz der aktuellen Revision, ein Objekt pro Körper, in Millimetern. Überlappende Teile werden nicht vereinigt.",
+    "es": "Malla de vista previa de la revisión actual, un objeto por cuerpo, en milímetros. Las piezas superpuestas no se unen.",
+    "fr": "Maillage d’aperçu de la révision actuelle, un objet par corps, en millimètres. Les pièces qui se chevauchent ne sont pas fusionnées.",
+    "pt": "Malha de pré-visualização da revisão atual, um objeto por corpo, em milímetros. As peças sobrepostas não são unidas."
+  },
+  "genera.massEstimated": {
+    "it": "Il progetto non ha dati di massa: i rapporti usano le stime predefinite. Aggiungi i dati di massa in Progetto per affinarli.",
+    "en": "The project has no mass data: the reports use the default estimates. Add mass data in Progetto to refine them.",
+    "de": "Das Projekt hat keine Massendaten: Die Berichte verwenden die Standardschätzungen. Ergänzen Sie Massendaten in Progetto, um sie zu verfeinern.",
+    "es": "El proyecto no tiene datos de masa: los informes usan las estimaciones predeterminadas. Añade datos de masa en Progetto para afinarlos.",
+    "fr": "Le projet n’a pas de données de masse : les rapports utilisent les estimations par défaut. Ajoutez des données de masse dans Progetto pour les affiner.",
+    "pt": "O projeto não tem dados de massa: os relatórios usam as estimativas predefinidas. Adicione dados de massa em Progetto para os afinar."
+  },
+  "genera.earlier": {
+    "it": "revisione precedente",
+    "en": "earlier revision",
+    "de": "frühere Revision",
+    "es": "revisión anterior",
+    "fr": "révision précédente",
+    "pt": "revisão anterior"
+  },
+  "genera.build": {
+    "it": "Generazione 3D",
+    "en": "3D build",
+    "de": "3D-Erzeugung",
+    "es": "Generación 3D",
+    "fr": "Génération 3D",
+    "pt": "Geração 3D"
+  },
+  "genera.generated": {
+    "it": "Generato",
+    "en": "Generated",
+    "de": "Erzeugt",
+    "es": "Generado",
+    "fr": "Généré",
+    "pt": "Gerado"
   }
 }

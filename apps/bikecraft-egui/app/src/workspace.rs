@@ -46,6 +46,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             label: lang.t(&format!("group.{gid}")).to_string(),
             buttons: cmds
                 .into_iter()
+                .filter(|c| c.shown())
                 .map(|c| {
                     let label = c.label(lang).to_string();
                     let mut tooltip = label.clone();
