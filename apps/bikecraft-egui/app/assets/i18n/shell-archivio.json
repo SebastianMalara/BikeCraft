@@ -110,5 +110,53 @@
     "es": "La revisión archivada se ha alterado y no se puede abrir.",
     "fr": "La révision archivée a été modifiée et ne peut pas être ouverte.",
     "pt": "A revisão arquivada foi alterada e não pode ser aberta."
+  },
+  "share_no_project": {
+    "it": "Apri un progetto o scegli una revisione archiviata per crearne una copia cifrata.",
+    "en": "Open a project or choose an archived revision to create an encrypted copy.",
+    "de": "Öffnen Sie ein Projekt oder wählen Sie eine archivierte Revision, um eine verschlüsselte Kopie zu erstellen.",
+    "es": "Abre un proyecto o elige una revisión archivada para crear una copia cifrada.",
+    "fr": "Ouvrez un projet ou choisissez une révision archivée pour créer une copie chiffrée.",
+    "pt": "Abra um projeto ou escolha uma revisão arquivada para criar uma cópia cifrada."
+  },
+  "share_copy_key": {
+    "it": "Copia la chiave",
+    "en": "Copy key",
+    "de": "Schlüssel kopieren",
+    "es": "Copiar clave",
+    "fr": "Copier la clé",
+    "pt": "Copiar chave"
+  },
+  "share_key_copied": {
+    "it": "Chiave copiata negli appunti. Inviala separatamente dal file.",
+    "en": "Key copied to the clipboard. Send it separately from the file.",
+    "de": "Schlüssel in die Zwischenablage kopiert. Senden Sie ihn getrennt von der Datei.",
+    "es": "Clave copiada al portapapeles. Envíala por separado del archivo.",
+    "fr": "Clé copiée dans le presse-papiers. Envoyez-la séparément du fichier.",
+    "pt": "Chave copiada para a área de transferência. Envie-a separadamente do ficheiro."
+  },
+  "share_choose_file": {
+    "it": "Scegli il file cifrato…",
+    "en": "Choose encrypted file…",
+    "de": "Verschlüsselte Datei wählen…",
+    "es": "Elegir archivo cifrado…",
+    "fr": "Choisir le fichier chiffré…",
+    "pt": "Escolher ficheiro cifrado…"
+  },
+  "share_no_file": {
+    "it": "Nessun file scelto",
+    "en": "No file chosen",
+    "de": "Keine Datei gewählt",
+    "es": "Ningún archivo elegido",
+    "fr": "Aucun fichier choisi",
+    "pt": "Nenhum ficheiro escolhido"
+  },
+  "share_opened_step": {
+    "it": "Aperto da copia cifrata",
+    "en": "Opened from an encrypted copy",
+    "de": "Aus verschlüsselter Kopie geöffnet",
+    "es": "Abierto desde una copia cifrada",
+    "fr": "Ouvert depuis une copie chiffrée",
+    "pt": "Aberto a partir de uma cópia cifrada"
   }
 }

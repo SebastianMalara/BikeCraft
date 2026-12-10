@@ -38,6 +38,11 @@ resvg.workspace = true
 # JPEG photos for the comparison overlay, pure Rust so it runs on wasm too.
 zune-jpeg = "0.5"
 zune-core = "0.5"
+# Encrypted sharing (BikeCraft share v1): AES-256-GCM in pure Rust, the same
+# container Studio wrote with WebCrypto. Keys and nonces come from the platform's
+# random source below (getrandom natively, crypto.getRandomValues in the browser).
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+base64 = "0.22"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Native STEP (U4 P6, C3): cadrum and OCCT, never in the web build.
@@ -45,6 +50,7 @@ bikecraft-host = { path = "../../../crates/bikecraft-host", features = ["step"] 
 bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf", features = ["embedded-fonts"] }
 pollster = "0.4"
 rfd = "0.18"
+getrandom = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = "0.22"
@@ -52,7 +58,7 @@ muda = "0.22"
 [target.'cfg(target_family = "wasm")'.dependencies]
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Performance", "Location", "Storage", "HtmlInputElement", "HtmlAnchorElement", "FileList", "File", "Blob", "BlobPropertyBag", "Url", "BeforeUnloadEvent", "Event", "EventTarget", "Response"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Performance", "Location", "Storage", "HtmlInputElement", "HtmlAnchorElement", "FileList", "File", "Blob", "BlobPropertyBag", "Url", "BeforeUnloadEvent", "Event", "EventTarget", "Response", "Crypto"] }
 js-sys = "0.3"
 
 [build-dependencies]

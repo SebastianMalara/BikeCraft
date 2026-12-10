@@ -85,6 +85,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         app.send(Action::Archive);
     }
     y += size::FILE_NAV_HEIGHT;
+    if rail_item(ui, item(y), "lock", lang.t("share.entry"), &sc("share"), false).clicked() {
+        app.send(Action::Share);
+    }
+    y += size::FILE_NAV_HEIGHT;
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     for (icon, key, action) in [("settings", "settings", Action::Settings), ("info", "about", Action::About)] {

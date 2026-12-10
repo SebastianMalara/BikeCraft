@@ -1,6 +1,7 @@
 //! Project-level windows of the Start page and the File commands (UI plan §3.1,
-//! §3.5): the revision archive. They are modal, like Studio's dialogs, and keep
-//! their state in the app so tests can drive them without pixels.
+//! §3.5): the revision archive and encrypted sharing. They are modal, like
+//! Studio's dialogs, and keep their state in the app so tests can drive them
+//! without pixels.
 
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::widgets;
@@ -10,6 +11,7 @@ use serde_json::Value;
 use crate::app::BikeCraftApp;
 use crate::archive;
 use crate::i18n::Lang;
+use crate::share;
 
 /// The open archive window.
 #[derive(Default)]
@@ -19,6 +21,22 @@ pub struct ArchiveWindow {
     pub query: String,
     /// The rows matching `query`, newest first.
     pub rows: Vec<archive::Row>,
+    pub status: String,
+    pub error: Option<String>,
+}
+
+/// The open encrypted sharing window. Its keys live only here and go when it closes.
+#[derive(Default)]
+pub struct ShareWindow {
+    /// An archived revision to share instead of the open project: document, name
+    /// and revision id (Studio's **Share encrypted** on an archive row).
+    pub source: Option<(Value, String, String)>,
+    /// The key of the copy just created, to send separately.
+    pub key_out: String,
+    /// The encrypted file chosen to open: name and bytes.
+    pub file: Option<(String, Vec<u8>)>,
+    /// The key received separately.
+    pub key_in: String,
     pub status: String,
     pub error: Option<String>,
 }
@@ -161,6 +179,100 @@ impl BikeCraftApp {
         }
     }
 
+    /// **Share encrypted** on an archive row: the sharing window for that revision.
+    pub fn share_archived(&mut self, revision: &str) {
+        let lang = self.lang();
+        match archive::get(self.store.as_ref(), revision) {
+            Ok((row, document)) => {
+                self.archive = None;
+                self.open_share(Some((document, row.name, row.revision)));
+            }
+            Err(e) => {
+                if let Some(w) = self.archive.as_mut() {
+                    w.error = Some(lang.t(e.key()).to_string());
+                }
+            }
+        }
+    }
+
+    /// Open the sharing window for the open project, or for an archived revision.
+    pub fn open_share(&mut self, source: Option<(Value, String, String)>) {
+        self.share = Some(ShareWindow { source, ..Default::default() });
+    }
+
+    /// Close the sharing window, forgetting both keys; back to the archive when
+    /// it was opened from an archive row.
+    pub fn close_share(&mut self) {
+        if let Some(w) = self.share.take() {
+            if w.source.is_some() {
+                self.open_archive();
+            }
+        }
+    }
+
+    /// **Download encrypted copy**: a new key and nonce on this device, the file
+    /// downloaded, the key shown to copy. Returns the file.
+    pub fn share_export(&mut self) -> Result<Vec<u8>, String> {
+        let lang = self.lang();
+        let document = match self.share.as_ref().and_then(|w| w.source.as_ref()) {
+            Some((document, ..)) => document.clone(),
+            None if self.has_doc() => self.doc().history.document().clone(),
+            None => return Err(lang.t("share_no_project").to_string()),
+        };
+        let result = share::seal(&document)
+            .map_err(|e| lang.t(e.key()).to_string())
+            .and_then(|sealed| crate::io::export_bytes(share::FILE_NAME, &sealed.file, "application/octet-stream").map(|()| sealed));
+        let w = self.share.get_or_insert_with(ShareWindow::default);
+        match result {
+            Ok(sealed) => {
+                w.error = None;
+                w.key_out = sealed.key;
+                w.status = lang.t("share.exported").to_string();
+                Ok(sealed.file)
+            }
+            Err(e) => {
+                w.key_out.clear();
+                w.status.clear();
+                w.error = Some(e.clone());
+                Err(e)
+            }
+        }
+    }
+
+    /// The encrypted file chosen in the sharing window.
+    pub fn share_file(&mut self, label: String, bytes: Vec<u8>) {
+        let w = self.share.get_or_insert_with(ShareWindow::default);
+        w.error = None;
+        w.status.clear();
+        w.file = Some((label, bytes));
+    }
+
+    /// **Open encrypted copy**: authenticate and decrypt with the key typed, then
+    /// open the project in a new tab, unsaved. A wrong key or file changes nothing.
+    pub fn share_import(&mut self) -> bool {
+        let lang = self.lang();
+        let Some(w) = self.share.as_ref() else { return false };
+        let Some((label, bytes)) = w.file.as_ref() else { return false };
+        let label = label.clone();
+        let opened = share::open(bytes, &w.key_in);
+        match opened {
+            Ok(document) => {
+                if !self.load(document, None, "share", false) {
+                    return false;
+                }
+                self.share = None;
+                self.toast(format!("{}: {label}", lang.t("opened")), false);
+                true
+            }
+            Err(e) => {
+                if let Some(w) = self.share.as_mut() {
+                    w.error = Some(lang.t(e.key()).to_string());
+                }
+                false
+            }
+        }
+    }
+
     /// **Download JSON** of an archived revision (Studio's Save format), without
     /// touching the open projects.
     pub fn download_archived(&mut self, revision: &str) {
@@ -184,6 +296,103 @@ impl BikeCraftApp {
 /// Draw the open project windows.
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui) {
     archive_window(app, ui);
+    share_window(app, ui);
+}
+
+fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
+    let Some(mut w) = app.share.take() else { return };
+    let lang = app.lang();
+    let t = app.tokens;
+    let ctx = ui.ctx().clone();
+    let can_export = w.source.is_some() || app.has_doc();
+    let mut export = false;
+    let mut pick = false;
+    let mut import = false;
+    let mut close = false;
+    let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 560.0);
+    egui::Modal::new(Id::NULL.with("encrypted-share")).show(&ctx, |ui| {
+        ui.set_width(width);
+        ui.label(RichText::new(lang.t("share.entry")).font(theme::font_semibold(size::FONT_HEADING)));
+        ui.label(RichText::new(lang.t("share.help")).size(size::FONT_SMALL).color(t.text_dim));
+        ui.add_space(8.0);
+        ui.label(RichText::new(lang.t("share.exportHeading")).font(theme::font_semibold(size::FONT_BODY)));
+        if let Some((_, name, revision)) = &w.source {
+            ui.label(RichText::new(lang.f("share.archiveSource", &[("name", name), ("revision", revision)])).size(size::FONT_SMALL));
+        } else if app.has_doc() {
+            ui.label(RichText::new(app.doc_name()).size(size::FONT_SMALL));
+        } else {
+            ui.label(RichText::new(lang.t("share_no_project")).size(size::FONT_SMALL).color(t.text_dim));
+        }
+        ui.label(RichText::new(lang.t("share.exportHelp")).size(size::FONT_SMALL).color(t.text_dim));
+        if widgets::button(ui, lang.t("share.export"), widgets::Kind::Primary, can_export).clicked() {
+            export = true;
+        }
+        if !w.key_out.is_empty() {
+            ui.label(RichText::new(lang.t("share.exportKey")).size(size::FONT_SMALL));
+            ui.horizontal(|ui| {
+                let mut shown = w.key_out.clone();
+                ui.add(
+                    egui::TextEdit::singleline(&mut shown)
+                        .id(Id::NULL.with("share-key-out"))
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width((width - 120.0).max(160.0)),
+                );
+                if widgets::button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, true).clicked() {
+                    ui.ctx().copy_text(w.key_out.clone());
+                    w.status = lang.t("share_key_copied").to_string();
+                }
+            });
+        }
+        if w.source.is_none() {
+            ui.add_space(10.0);
+            ui.separator();
+            ui.label(RichText::new(lang.t("share.importHeading")).font(theme::font_semibold(size::FONT_BODY)));
+            ui.horizontal(|ui| {
+                if widgets::button(ui, lang.t("share_choose_file"), widgets::Kind::Secondary, true).clicked() {
+                    pick = true;
+                }
+                let name = w.file.as_ref().map_or_else(|| lang.t("share_no_file").to_string(), |(n, _)| n.clone());
+                ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
+            });
+            ui.label(RichText::new(lang.t("share.importKey")).size(size::FONT_SMALL));
+            let key = ui.add(
+                egui::TextEdit::singleline(&mut w.key_in)
+                    .id(Id::NULL.with("share-key-in"))
+                    .font(egui::TextStyle::Monospace)
+                    .char_limit(64)
+                    .desired_width(f32::INFINITY),
+            );
+            let ready = w.file.is_some() && !w.key_in.trim().is_empty();
+            if ready && key.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                import = true;
+            }
+            if widgets::button(ui, lang.t("share.import"), widgets::Kind::Primary, ready).clicked() {
+                import = true;
+            }
+        }
+        if let Some(e) = &w.error {
+            ui.label(RichText::new(e).color(t.error));
+        }
+        if !w.status.is_empty() {
+            ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
+        }
+        ui.add_space(8.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+                close = true;
+            }
+        });
+    });
+    app.share = Some(w);
+    if close {
+        app.close_share();
+    } else if export {
+        let _ = app.share_export();
+    } else if import {
+        app.share_import();
+    } else if pick {
+        app.send_pick_share(&ctx);
+    }
 }
 
 fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
@@ -198,6 +407,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut close = false;
     let mut open: Option<String> = None;
     let mut download: Option<String> = None;
+    let mut share_row: Option<String> = None;
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
     egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
         ui.set_width(width);
@@ -272,6 +482,9 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         if widgets::button(ui, lang.t("archive.download"), widgets::Kind::Quiet, true).clicked() {
                             download = Some(row.revision.clone());
                         }
+                        if widgets::button(ui, lang.t("archive.share"), widgets::Kind::Quiet, true).clicked() {
+                            share_row = Some(row.revision.clone());
+                        }
                     });
                 });
                 ui.separator();
@@ -300,6 +513,8 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         app.open_archived(&rev);
     } else if let Some(rev) = download {
         app.download_archived(&rev);
+    } else if let Some(rev) = share_row {
+        app.share_archived(&rev);
     }
 }
 

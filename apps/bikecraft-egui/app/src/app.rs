@@ -32,6 +32,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "opened" => ("opened_step", "folder-open"),
         "example" => ("opened_step", "book-open"),
         "archived" => ("archive_opened_step", "history"),
+        "share" => ("share_opened_step", "lock"),
         "new" => ("new_step", "file-plus"),
         "imported" => ("imported", "file-input"),
         "params" => ("params_change", "ruler"),
@@ -382,6 +383,8 @@ pub struct BikeCraftApp {
     pub link_dialog: Option<String>,
     /// The project archive window ([`crate::project_windows`]).
     pub archive: Option<crate::project_windows::ArchiveWindow>,
+    /// The encrypted sharing window; its keys go when it closes.
+    pub share: Option<crate::project_windows::ShareWindow>,
     /// Where the archive lives: `localStorage` in the browser, a data folder natively.
     pub store: Box<dyn crate::store::Store>,
     pub import_review: Option<ImportReview>,
@@ -534,6 +537,7 @@ impl BikeCraftApp {
             search: String::new(),
             link_dialog: None,
             archive: None,
+            share: None,
             store: crate::store::default_store(),
             import_review: None,
             about_open: false,
@@ -1458,6 +1462,7 @@ impl BikeCraftApp {
             Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, None),
             Action::ImportBcad => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bcad, None),
             Action::Archive => self.open_archive(),
+            Action::Share => self.open_share(None),
             Action::Save => self.save_doc(self.active, ctx, false),
             Action::SaveAs => self.save_doc(self.active, ctx, true),
             Action::CloseTab => self.request_close(self.active),
@@ -1533,6 +1538,11 @@ impl BikeCraftApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
+    /// Pick the encrypted file for the sharing window.
+    pub fn send_pick_share(&self, ctx: &egui::Context) {
+        io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Share, None);
+    }
+
     pub fn send(&self, action: Action) {
         let _ = self.tx.send(Msg::Action(action));
     }
@@ -1585,6 +1595,7 @@ impl BikeCraftApp {
                         self.toast(msg, true);
                     }
                 },
+                Msg::Opened { purpose: Purpose::Share, label, bytes, .. } => self.share_file(label, bytes),
                 // The file a panel asked for: its action runs again and takes it.
                 Msg::Opened { purpose: Purpose::Panel(key), label, bytes, .. } => {
                     if self.panel().is_some() {
@@ -1826,6 +1837,8 @@ impl BikeCraftApp {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {
                 self.link_dialog = None;
+            } else if self.share.is_some() {
+                self.close_share();
             } else if self.archive.is_some() {
                 self.archive = None;
             } else if self.import_review.is_some() {

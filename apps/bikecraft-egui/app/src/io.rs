@@ -20,6 +20,8 @@ pub enum Action {
     ImportBcad,
     /// The project revision archive window.
     Archive,
+    /// The encrypted sharing window (create or open a `.bikecraft-share` copy).
+    Share,
     /// Close the active project's tab (asks when it has unsaved changes).
     CloseTab,
     NextTab,
@@ -50,6 +52,8 @@ pub enum Purpose {
     Project,
     Bikegeocalc,
     Bcad,
+    /// An encrypted `.bikecraft-share` copy for the sharing window.
+    Share,
     /// A JSON file for the open panel's action `key` (a study to load).
     Panel(&'static str),
 }
@@ -109,6 +113,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Project => ("BikeCraft JSON", &["json"]),
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
         Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
+        Purpose::Share => ("BikeCraft share", &["bikecraft-share"]),
         Purpose::Panel(_) => ("JSON", &["json"]),
     }
 }
@@ -266,10 +271,15 @@ pub mod web {
     }
 
     pub fn download(bytes: &[u8], name: &str) -> Result<(), String> {
+        download_typed(bytes, name, "application/json")
+    }
+
+    /// A download of `bytes` named `name` with the media type `mime`.
+    pub fn download_typed(bytes: &[u8], name: &str, mime: &str) -> Result<(), String> {
         let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
         let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
         let options = web_sys::BlobPropertyBag::new();
-        options.set_type("application/json");
+        options.set_type(mime);
         let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(err)?;
         let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(err)?;
         let link: web_sys::HtmlAnchorElement = document.create_element("a").map_err(err)?.dyn_into().map_err(|_| "a")?;
@@ -339,6 +349,18 @@ pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
 #[cfg(target_family = "wasm")]
 pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
     web::download(bytes, name)
+}
+
+/// Export a binary file (an encrypted share): the native save dialog, or in the
+/// browser a download of media type `mime`.
+pub fn export_bytes(name: &str, bytes: &[u8], mime: &str) -> Result<(), String> {
+    #[cfg(target_family = "wasm")]
+    return web::download_typed(bytes, name, mime);
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let _ = mime;
+        export_file(name, bytes)
+    }
 }
 
 /// A file name from a project name: letters, digits, dashes.

@@ -25,6 +25,7 @@ pub mod preview;
 pub mod project_windows;
 pub mod raster;
 pub mod settings;
+pub mod share;
 pub mod sheet;
 pub mod store;
 pub mod tree;
