@@ -18,6 +18,10 @@ pub enum Action {
     SaveAs,
     ImportBikegeocalc,
     ImportBcad,
+    /// A CSV geometry table read with a mapping preset (docs/IMPORT_PRESETS.md).
+    ImportCsv,
+    /// A JSON mapping preset for the CSV import under review.
+    ImportCsvPreset,
     /// Close the active project's tab (asks when it has unsaved changes).
     CloseTab,
     NextTab,
@@ -48,6 +52,8 @@ pub enum Purpose {
     Project,
     Bikegeocalc,
     Bcad,
+    Csv,
+    CsvPreset,
     /// A JSON file for the open panel's action `key` (a study to load).
     Panel(&'static str),
 }
@@ -107,6 +113,8 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Project => ("BikeCraft JSON", &["json"]),
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
         Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
+        Purpose::Csv => ("CSV", &["csv", "tsv", "txt"]),
+        Purpose::CsvPreset => ("JSON", &["json"]),
         Purpose::Panel(_) => ("JSON", &["json"]),
     }
 }
@@ -222,6 +230,14 @@ pub mod web {
 
         pub(crate) fn open(&self, name: &str) -> Option<Vec<u8>> {
             self.0.iter().find(|snapshot| snapshot.entry.path == name).map(|snapshot| snapshot.json.as_bytes().to_vec())
+        }
+
+        /// Forget every snapshot (Settings → Privacy).
+        pub(crate) fn clear(&mut self) {
+            self.0.clear();
+            if let Some(storage) = Self::storage() {
+                let _ = storage.remove_item(Self::KEY);
+            }
         }
 
         pub(crate) fn record(&mut self, entry: Recent, bytes: Vec<u8>) -> bool {

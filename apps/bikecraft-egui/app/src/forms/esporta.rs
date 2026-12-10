@@ -218,12 +218,221 @@ fn component_form(c: &Ctx) -> Form {
 fn bom_form(c: &Ctx) -> Form {
     let enabled = !c.scene()["mass_properties"].is_null();
     let mut form = Form::default();
-    form.push(button(c, "download_bom", "mass.downloadCsv", enabled));
-    if !enabled {
-        form.notes.push(c.t("esporta.noBom"));
-    }
+    form.heading(&c.t("tubeBom.massHeading"));
+    // Without mass records the reason sits under the disabled button, not at the form's end.
+    let hint = if enabled { "tubeBom.massHint" } else { "esporta.noBom" };
+    form.push(button(c, "download_bom", "mass.downloadCsv", enabled).hint(c.t(hint)));
+    // Tube procurement (#208): the cut list's members with their sizes and stock.
+    form.heading(&c.t("tubeBom.heading"));
+    let allowance = c.sel(TUBE_ALLOWANCE, &super::format(c.units, Unit::Mm, DEFAULT_ALLOWANCE_MM));
+    form.push(
+        Field::new(TUBE_ALLOWANCE, c.t("tubeBom.allowance"), Kind::Number { unit: Unit::Mm, min: Some(0.0), max: Some(200.0) }, allowance)
+            .behaviour(Behaviour::Selector)
+            .hint(c.t("tubeBom.allowanceHint")),
+    );
+    form.push(button(c, "download_tubes", "tubeBom.download", true));
+    form.notes.push(c.t("tubeBom.note"));
     form
 }
+
+const TUBE_ALLOWANCE: &str = "allowance";
+/// Cutting allowance at each end of a tube, millimetres.
+pub const DEFAULT_ALLOWANCE_MM: f64 = 10.0;
+/// The tube procurement file's columns.
+pub const TUBE_COLUMNS: &[&str] = &[
+    "member",
+    "label",
+    "quantity",
+    "material",
+    "stock_code",
+    "stock_source",
+    "od_mm",
+    "wall_end_mm",
+    "wall_middle_mm",
+    "butting",
+    "developed_length_mm",
+    "cut_allowance_mm",
+    "cut_length_mm",
+    "stock_length_mm",
+    "stock_fits",
+    "basis",
+    "needs",
+];
+
+/// One purchasable tube: a cut-list member with its section and stock.
+struct TubeLine {
+    members: Vec<String>,
+    label: String,
+    material: String,
+    stock_code: String,
+    stock_source: String,
+    od: Option<f64>,
+    wall_end: Option<f64>,
+    wall_middle: Option<f64>,
+    butting: &'static str,
+    developed: f64,
+    stock_length: Option<f64>,
+    basis: String,
+    needs: Vec<&'static str>,
+}
+
+/// The walls along a member: from a butting profile (`[[s, wall], …]`), a single
+/// wall, or a bore and outside diameter.
+fn walls(details: &Value) -> Vec<f64> {
+    let profile: Vec<f64> = array(&details["profile"]).iter().filter_map(|p| p[1].as_f64()).collect();
+    if !profile.is_empty() {
+        return profile;
+    }
+    if let Some(wall) = details["wall"].as_f64() {
+        return vec![wall];
+    }
+    match (details["diameters"][0].as_f64(), details["bore"].as_f64()) {
+        (Some(od), Some(bore)) if od > bore => vec![(od - bore) / 2.0],
+        _ => Vec::new(),
+    }
+}
+
+/// End wall, middle (thinnest) wall and the butting the profile shows.
+fn butting(walls: &[f64]) -> (Option<f64>, Option<f64>, &'static str) {
+    let (Some(first), Some(last)) = (walls.first().copied(), walls.last().copied()) else { return (None, None, "") };
+    let thin = walls.iter().copied().fold(f64::INFINITY, f64::min);
+    let thick = |w: f64| w > thin + 1e-6;
+    let kind = match (thick(first), thick(last)) {
+        _ if walls.iter().all(|w| (w - thin).abs() <= 1e-6) => "plain",
+        (true, true) => "double",
+        (true, false) | (false, true) => "single",
+        (false, false) => "custom",
+    };
+    (Some(first.max(last)), Some(thin), kind)
+}
+
+/// The material of a member: an added tube's own, else the frame's mass record.
+fn material(document: &Value, details: &Value) -> String {
+    let frame = &document["mass"]["components"]["frame"]["material"]["name"];
+    details["material"].as_str().or(frame.as_str()).unwrap_or_default().to_owned()
+}
+
+/// The tube procurement CSV: one line per purchasable tube (identical left and
+/// right stays share a line with quantity 2), with outside diameter, wall and
+/// butting, developed length plus `allowance_mm` at each end, material and stock.
+/// `needs` names what the project must still say before ordering: `material`,
+/// `tube_size`, `stock`. Built from the workshop cut list (`frame.workshop`) and
+/// the drawing's tube details, so it agrees with Workshop → Cut list.
+pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, allowance_mm: f64, lang: Lang) -> String {
+    let mut lines: Vec<TubeLine> = Vec::new();
+    for m in array(&workshop["cutlist"]["members"]) {
+        let id = m["id"].as_str().unwrap_or_default();
+        let d = &details[id];
+        let stock = &m["stock"];
+        let walls = walls(d);
+        let (wall_end, wall_middle, kind) = butting(&walls);
+        let od = d["diameters"][0].as_f64();
+        let material = material(document, d);
+        let mut needs = Vec::new();
+        if material.is_empty() {
+            needs.push("material");
+        }
+        if od.is_none() || walls.is_empty() {
+            needs.push("tube_size");
+        }
+        let stock_length = stock["length_mm"].as_f64();
+        if stock_length.is_none() && !matches!(id, "head_tube" | "bb_shell") {
+            needs.push("stock");
+        }
+        let line = TubeLine {
+            members: vec![id.to_owned()],
+            label: crate::workspace::part_label(lang, id),
+            material,
+            stock_code: stock["code"].as_str().unwrap_or_default().to_owned(),
+            stock_source: stock["source"].as_str().unwrap_or_default().to_owned(),
+            od,
+            wall_end,
+            wall_middle,
+            butting: kind,
+            developed: m["developed_length_mm"].as_f64().unwrap_or_default(),
+            stock_length,
+            basis: m["basis"].as_str().unwrap_or_default().to_owned(),
+            needs,
+        };
+        // A left and a right member of the same tube, size and length is one line.
+        let pair = |a: &TubeLine| {
+            let base = |s: &str| s.trim_end_matches("_left").trim_end_matches("_drive").to_owned();
+            base(&a.members[0]) == base(id)
+                && a.members[0] != id
+                && (id.ends_with("_left") || id.ends_with("_drive"))
+                && a.od == line.od
+                && a.wall_end == line.wall_end
+                && a.wall_middle == line.wall_middle
+                && a.stock_code == line.stock_code
+                && a.material == line.material
+                && (a.developed - line.developed).abs() < 0.5
+        };
+        match lines.iter_mut().find(|a| pair(a)) {
+            Some(existing) => existing.members.push(id.to_owned()),
+            None => lines.push(line),
+        }
+    }
+    let number = |v: Option<f64>| v.map_or(Value::Null, |v| json!((v * 10.0).round() / 10.0));
+    let mut out = TUBE_COLUMNS.iter().map(|c| quote(&json!(c))).collect::<Vec<_>>().join(",");
+    out.push_str("\r\n");
+    for l in &lines {
+        let cut = l.developed + 2.0 * allowance_mm;
+        let fits = l.stock_length.map_or(Value::Null, |s| json!(if cut <= s + 1e-6 { "yes" } else { "no" }));
+        // A pair is named by the plural ("Chainstays"); the quantity column counts it.
+        let plural = match l.members[0].trim_end_matches("_left").trim_end_matches("_drive") {
+            "chainstay" => Some("frame.chainStays"),
+            "seatstay" => Some("frame.seatStays"),
+            _ => None,
+        };
+        let label = match plural {
+            Some(key) if l.members.len() > 1 => lang.t(key).to_string(),
+            _ if l.members.len() > 1 => format!("{} ×{}", l.label, l.members.len()),
+            _ => l.label.clone(),
+        };
+        let row = [
+            json!(l.members.join("+")),
+            json!(label),
+            json!(l.members.len()),
+            json!(l.material),
+            json!(l.stock_code),
+            json!(l.stock_source),
+            number(l.od),
+            number(l.wall_end),
+            number(l.wall_middle),
+            json!(l.butting),
+            number(Some(l.developed)),
+            number(Some(allowance_mm)),
+            number(Some(cut)),
+            number(l.stock_length),
+            fits,
+            json!(l.basis),
+            json!(l.needs.join(";")),
+        ];
+        out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
+        out.push_str("\r\n");
+    }
+    out
+}
+
+/// The tube procurement file of the open project.
+fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
+    let lang = app.lang();
+    let typed = typed_number(app, TUBE_ALLOWANCE, &super::format(app.settings.units, Unit::Mm, DEFAULT_ALLOWANCE_MM));
+    let allowance = super::parse(app.settings.units, Unit::Mm, &typed)
+        .filter(|v| (0.0..=200.0).contains(v))
+        .ok_or_else(|| lang.t("tubeBom.allowanceRange").to_owned())?;
+    let doc = app.doc();
+    let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
+    let workshop = app
+        .engine
+        .query("frame.workshop", json!({"document": &doc.document, "setup": setup}))
+        .map_err(|_| lang.t("shop.failure").to_owned())?;
+    let csv = tube_purchase_csv(&workshop, &doc.drawing.scene["tube_details"], &doc.document, allowance, lang);
+    Ok(FileExport::ready(TUBE_FILE, csv))
+}
+
+/// The tube procurement file's name.
+pub const TUBE_FILE: &str = "bikecraft-tubes.csv";
 
 fn array(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
@@ -651,6 +860,7 @@ pub fn export(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             }
             Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&report, &[])))
         }
+        "download_tubes" => tube_file(app),
         "download_bom" => {
             let scene = &app.doc().drawing.scene;
             let report = &scene["mass_properties"];

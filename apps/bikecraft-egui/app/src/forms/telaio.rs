@@ -271,7 +271,10 @@ fn import_geometry(c: &Ctx) -> Form {
     let mut f = Form::default();
     f.push(Field::new("file", c.t("bikegeocalc.file"), Kind::Button, ""));
     f.push(Field::new("link", c.t("bikegeocalc.link"), Kind::Button, ""));
-    f.notes.push(c.t("bikegeocalc.intro"));
+    // CSV tables with a mapping preset and explicit units (docs/IMPORT_PRESETS.md).
+    f.heading(&c.t("import.csv"));
+    f.push(Field::new("csv", c.t("import_csv").trim_end_matches('…'), Kind::Button, ""));
+    f.notes.push(c.t("import.csvIntro"));
     f
 }
 
@@ -421,6 +424,7 @@ fn import_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     match key {
         "file" => app.send(crate::io::Action::ImportBikegeocalc),
         "link" => app.link_dialog = Some(String::new()),
+        "csv" => app.send(crate::io::Action::ImportCsv),
         _ => {}
     }
     Ok(None)

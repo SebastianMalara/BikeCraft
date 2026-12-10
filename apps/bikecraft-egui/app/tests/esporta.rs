@@ -740,3 +740,68 @@ fn annotated_gravel_sheet_keeps_requested_a3_scale_in_pdf() {
     let expected = sheet_pdf::Sheet { svg: paper_svg(app, &page.svg).unwrap(), page_mm: [420., 297.] };
     assert_eq!(esporta::encode(app, "download_pdf").unwrap().bytes, sheet_pdf::encode(&[expected]).unwrap());
 }
+
+/// #208: Drawing → Export → Bill of materials also downloads a tube purchase list
+/// for the starter frames: tube OD, wall and butting, developed length plus the
+/// cutting allowance, material, stock and quantity, as in Workshop → Cut list.
+#[test]
+fn starter_frame_tube_purchase_list() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    app.new_from_starter("metal_aluminium_gravel_m");
+    app.workspace = 1;
+    app.open_command("export_bom");
+    let form = app.form().unwrap();
+    assert!(form.field("download_tubes").is_some_and(|f| f.enabled), "the tube list is offered");
+    assert!(form.field("allowance").is_some());
+    let file = esporta::encode(app, "download_tubes").unwrap();
+    assert_eq!(file.name, esporta::TUBE_FILE);
+    let text = String::from_utf8(file.bytes).unwrap();
+    let rows: Vec<Vec<String>> =
+        text.split("\r\n").filter(|l| !l.is_empty()).map(|l| l.split("\",\"").map(|c| c.trim_matches('"').to_owned()).collect()).collect();
+    assert_eq!(rows[0], esporta::TUBE_COLUMNS, "columns");
+    let col = |name: &str| esporta::TUBE_COLUMNS.iter().position(|c| *c == name).unwrap();
+    let row = |member: &str| rows.iter().find(|r| r[0] == member).unwrap_or_else(|| panic!("{member} in {text}"));
+    let num = |r: &Vec<String>, c: &str| r[col(c)].parse::<f64>().unwrap_or_else(|_| panic!("{c} of {:?}", r));
+    // Main tubes from the catalog stock, with their size, butting and stock length.
+    let top = row("top_tube");
+    assert_eq!(top[col("stock_code")], "nominal/35x1x750");
+    assert_eq!(num(top, "od_mm"), 35.0);
+    assert_eq!(num(top, "stock_length_mm"), 750.0);
+    assert_eq!(top[col("stock_fits")], "yes");
+    assert!((num(top, "cut_length_mm") - num(top, "developed_length_mm") - 20.0).abs() < 0.11, "10 mm per end");
+    assert!(!top[col("butting")].is_empty() && num(top, "wall_middle_mm") > 0.0);
+    // Stays pair up: one line, quantity 2.
+    let chain = row("chainstay_left+chainstay_drive");
+    assert_eq!(chain[col("quantity")], "2");
+    assert_eq!(chain[col("label")], app.lang().t("frame.chainStays"), "a pair takes the plural name");
+    assert_eq!(num(chain, "od_mm"), 19.0);
+    assert_eq!(num(chain, "wall_end_mm"), 0.9);
+    let seat = row("seatstay_left+seatstay_drive");
+    assert_eq!((num(seat, "od_mm"), seat[col("quantity")].as_str()), (16.0, "2"));
+    for member in ["down_tube", "seat_tube", "head_tube"] {
+        assert!(num(row(member), "od_mm") > 0.0, "{member} OD");
+        assert!(num(row(member), "wall_end_mm") > 0.0, "{member} wall");
+    }
+    // The starter declares no BB shell bore: its wall stays empty and is asked for.
+    let shell = row("bb_shell");
+    assert!(num(shell, "od_mm") > 0.0 && shell[col("wall_end_mm")].is_empty());
+    assert!(shell[col("needs")].contains("tube_size"));
+    // The starter states no material: every line says so instead of guessing.
+    assert!(rows[1..].iter().all(|r| r[col("material")].is_empty() && r[col("needs")].contains("material")), "{text}");
+    // A typed allowance changes the cut length.
+    let i = app.form().unwrap().fields.iter().position(|f| f.key == "allowance").unwrap();
+    app.panel_mut().unwrap().draft[i] = "15".into();
+    let text = String::from_utf8(esporta::encode(app, "download_tubes").unwrap().bytes).unwrap();
+    let top = text
+        .lines()
+        .find(|l| l.starts_with("\"top_tube\""))
+        .unwrap()
+        .split("\",\"")
+        .map(|c| c.trim_matches('"').to_owned())
+        .collect::<Vec<_>>();
+    assert!((num(&top, "cut_length_mm") - num(&top, "developed_length_mm") - 30.0).abs() < 0.11);
+    assert_eq!(num(&top, "cut_allowance_mm"), 15.0);
+    app.panel_mut().unwrap().draft[i] = "-3".into();
+    assert!(esporta::encode(app, "download_tubes").is_err(), "a negative allowance is refused");
+}

@@ -65,7 +65,7 @@ fn accelerator(s: Shortcut) -> Option<Accelerator> {
 /// The menus and the commands in them, in order ("-" is a separator).
 const LAYOUT: &[(&str, &[&str])] = &[
     ("", &["about", "-", "settings", "-", "hide", "-", "quit"]),
-    ("file", &["home", "-", "new", "open", "import", "import_bcad", "-", "save", "save_as", "-", "close_tab"]),
+    ("file", &["home", "-", "new", "open", "import", "import_bcad", "import_csv", "-", "save", "save_as", "-", "close_tab"]),
     ("edit", &["undo", "redo", "-", "cut", "copy", "paste", "select_all"]),
     ("view", &["ws0", "ws1", "ws2", "-", "toggle_tree", "toggle_params", "-", "zoom_in", "zoom_out", "fit_view", "-", "theme_toggle"]),
     ("window", &["next_tab", "prev_tab", "-", "minimize"]),

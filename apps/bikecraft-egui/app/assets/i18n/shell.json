@@ -1568,12 +1568,12 @@
     "pt": "bikegeocalc: link de partilha…"
   },
   "import_sub": {
-    "it": "bikegeocalc (file o link), BikeCAD .bcad",
-    "en": "bikegeocalc (file or link), BikeCAD .bcad",
-    "de": "bikegeocalc (Datei oder Link), BikeCAD .bcad",
-    "es": "bikegeocalc (archivo o enlace), BikeCAD .bcad",
-    "fr": "bikegeocalc (fichier ou lien), BikeCAD .bcad",
-    "pt": "bikegeocalc (ficheiro ou link), BikeCAD .bcad"
+    "it": "bikegeocalc (file o link), BikeCAD .bcad, tabella CSV",
+    "en": "bikegeocalc (file or link), BikeCAD .bcad, CSV table",
+    "de": "bikegeocalc (Datei oder Link), BikeCAD .bcad, CSV-Tabelle",
+    "es": "bikegeocalc (archivo o enlace), BikeCAD .bcad, tabla CSV",
+    "fr": "bikegeocalc (fichier ou lien), BikeCAD .bcad, tableau CSV",
+    "pt": "bikegeocalc (ficheiro ou link), BikeCAD .bcad, tabela CSV"
   },
   "imported": {
     "it": "Importato",

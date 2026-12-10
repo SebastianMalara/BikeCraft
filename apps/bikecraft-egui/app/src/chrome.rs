@@ -512,8 +512,10 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
 }
 
-/// The review of an import (BikeCAD or geometry calculator), as Studio shows it before
-/// "Use imported project": the dimensions read, the notes, the preset for `.bcad`.
+/// The review of an import (a `.bcad` file, a geometry calculator export or a CSV
+/// table), as Studio shows it before "Use imported project": the dimensions read, the
+/// notes, the preset for `.bcad`; for a CSV table also the mapping preset, the units
+/// and the rows to open.
 fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     let Some(review) = app.import_review.as_ref() else { return };
     let lang = app.lang();
@@ -521,14 +523,26 @@ fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     let t = app.tokens;
     let bcad_preset = match &review.source {
         crate::app::ImportSource::Bcad { preset, .. } => Some(preset.clone()),
-        crate::app::ImportSource::Bikegeocalc => None,
+        _ => None,
+    };
+    let csv = match &review.source {
+        crate::app::ImportSource::Csv(csv) => Some(csv.as_ref()),
+        _ => None,
     };
     let mut accept = false;
     let mut close = false;
     let mut new_preset: Option<String> = None;
+    let mut csv_change: Option<CsvChange> = None;
+    let title = if bcad_preset.is_some() {
+        lang.t("import_bcad")
+    } else if csv.is_some() {
+        lang.t("import_csv")
+    } else {
+        lang.t("import")
+    };
     egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
-        ui.set_width(480.0);
-        modal_title(ui, lang.t(if bcad_preset.is_some() { "import_bcad" } else { "import" }));
+        ui.set_width(if csv.is_some() { 560.0 } else { 480.0 });
+        modal_title(ui, title.trim_end_matches('…'));
         ui.label(RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(8.0);
         if let Some(preset) = &bcad_preset {
@@ -546,27 +560,54 @@ fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.label(RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(6.0);
         }
+        if let Some(csv) = csv {
+            csv_change = csv_controls(ui, lang, &t, csv);
+        }
         match &review.result {
             Err(e) => {
                 ui.label(RichText::new(e).color(t.error));
+                if csv.is_some() {
+                    ui.label(RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim));
+                }
             }
             Ok(imported) => {
-                ui.label(RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY)));
-                ui.add_space(4.0);
-                egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                    for (label, value) in &imported.rows {
-                        widgets::value_row(ui, label, value, 300.0);
+                if let Some(csv) = csv.filter(|c| c.models.len() > 1) {
+                    if let Some(change) = csv_rows(ui, lang, &t, csv) {
+                        csv_change = Some(change);
                     }
                     ui.add_space(6.0);
-                    for note in &imported.notes {
-                        ui.label(RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim));
-                    }
+                }
+                ui.label(RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY)));
+                ui.add_space(4.0);
+                // The rows get a fixed width short of the scroll bar, which floats over
+                // the content and would cover the right-aligned values.
+                let width = ui.available_width() - 16.0;
+                egui::ScrollArea::vertical().id_salt("import-review-rows").auto_shrink([false, true]).max_height(240.0).show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(width);
+                        for (label, value) in &imported.rows {
+                            widgets::value_row(ui, label, value, 300.0);
+                        }
+                        ui.add_space(6.0);
+                        for note in &imported.notes {
+                            ui.label(RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim));
+                        }
+                    });
                 });
             }
         }
         ui.add_space(12.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::button(ui, lang.t("import.apply"), widgets::Kind::Primary, review.result.is_ok()).clicked() {
+            let chosen = csv.map_or(1, |c| c.chosen.len());
+            let label = if chosen > 1 {
+                lang.f("import.csvOpenMany", &[("count", &chosen.to_string())])
+            } else {
+                lang.t("import.apply").to_string()
+            };
+            let ready = review.result.is_ok() && chosen > 0;
+            if widgets::button(ui, &label, widgets::Kind::Primary, ready).clicked()
+                || (ready && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+            {
                 accept = true;
             }
             if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -580,11 +621,126 @@ fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
                 app.review_bcad(review.file, text, preset);
             }
         }
+    } else if let Some(change) = csv_change {
+        match change {
+            CsvChange::Builtin(id) => app.change_csv(|c| {
+                c.preset = crate::app::CsvPreset::Builtin(id);
+                c.length = None;
+                c.angle = None;
+            }),
+            CsvChange::PickPreset => app.send(crate::io::Action::ImportCsvPreset),
+            CsvChange::Length(unit) => app.change_csv(|c| c.length = Some(unit)),
+            CsvChange::Angle(unit) => app.change_csv(|c| c.angle = Some(unit)),
+            CsvChange::Show(i) => app.show_csv_model(i),
+            CsvChange::Choose(i, on) => {
+                if let Some(crate::app::ImportSource::Csv(csv)) = app.import_review.as_mut().map(|r| &mut r.source) {
+                    if on {
+                        csv.chosen.insert(i);
+                    } else {
+                        csv.chosen.remove(&i);
+                    }
+                }
+            }
+            CsvChange::All(on) => {
+                if let Some(crate::app::ImportSource::Csv(csv)) = app.import_review.as_mut().map(|r| &mut r.source) {
+                    csv.chosen = if on { (0..csv.models.len()).collect() } else { Default::default() };
+                }
+            }
+        }
     } else if accept {
         app.accept_import();
     } else if close {
         app.import_review = None;
     }
+}
+
+/// What the user changed in a CSV import review.
+enum CsvChange {
+    Builtin(&'static str),
+    PickPreset,
+    Length(String),
+    Angle(String),
+    Show(usize),
+    Choose(usize, bool),
+    All(bool),
+}
+
+/// The CSV review's mapping preset and units: the units are always explicit, the
+/// preset's own until the user picks others.
+fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImport) -> Option<CsvChange> {
+    use bikecraft_host::csv_import::{uniform_unit, ANGLE_UNITS, BUILTIN, LENGTH_UNITS};
+    let mut change = None;
+    let base = csv.base_preset().ok();
+    let preset_name = |id: &str| lang.t(&format!("import.csvPreset.{id}")).to_string();
+    let shown = match &csv.preset {
+        crate::app::CsvPreset::Builtin(id) => preset_name(id),
+        crate::app::CsvPreset::File(name, _) => name.clone(),
+    };
+    egui::Grid::new("csv-import-controls").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+        ui.label(lang.t("import.mapping"));
+        egui::ComboBox::from_id_salt("csv-preset").selected_text(shown).width(320.0).show_ui(ui, |ui| {
+            for (id, _) in BUILTIN {
+                let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
+                if ui.selectable_label(on, preset_name(id)).clicked() && !on {
+                    change = Some(CsvChange::Builtin(id));
+                }
+            }
+            if ui.selectable_label(matches!(csv.preset, crate::app::CsvPreset::File(..)), lang.t("import.csvPresetFile")).clicked() {
+                change = Some(CsvChange::PickPreset);
+            }
+        });
+        ui.end_row();
+        for (angle, label, units) in [(false, "import.csvLength", &LENGTH_UNITS[..]), (true, "import.csvAngle", &ANGLE_UNITS[..])] {
+            ui.label(lang.t(label));
+            let current = if angle { csv.angle.clone() } else { csv.length.clone() }
+                .or_else(|| base.as_ref().and_then(|p| uniform_unit(p, angle)))
+                .unwrap_or_default();
+            // No unit is selected while the preset mixes units: the user picks one.
+            let current: &'static str = units.iter().copied().find(|u| *u == current).unwrap_or("");
+            let mut picked = current;
+            let options: Vec<(&'static str, String)> =
+                units.iter().map(|u| (*u, if *u == "deg" { "°".to_string() } else { u.to_string() })).collect();
+            widgets::segmented(ui, Id::NULL.with(("csv-unit", angle)), &mut picked, &options);
+            if picked != current {
+                change = Some(if angle { CsvChange::Angle(picked.into()) } else { CsvChange::Length(picked.into()) });
+            }
+            ui.end_row();
+        }
+    });
+    ui.label(RichText::new(lang.t("import.mappingHelp")).size(size::FONT_SMALL).color(t.text_dim));
+    ui.add_space(6.0);
+    change
+}
+
+/// The rows of a CSV table: one check per row to open it, a click shows its values.
+fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImport) -> Option<CsvChange> {
+    let mut change = None;
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(lang.f("import.csvRows", &[("count", &csv.models.len().to_string())]))
+                .font(theme::font_semibold(size::FONT_BODY)),
+        );
+        let all = csv.chosen.len() == csv.models.len();
+        let mut on = all;
+        if ui.checkbox(&mut on, lang.t("import.csvAll")).changed() {
+            change = Some(CsvChange::All(on));
+        }
+    });
+    egui::ScrollArea::vertical().id_salt("csv-import-models").max_height(150.0).show(ui, |ui| {
+        for (i, model) in csv.models.iter().enumerate() {
+            ui.horizontal(|ui| {
+                let mut on = csv.chosen.contains(&i);
+                if ui.checkbox(&mut on, "").changed() {
+                    change = Some(CsvChange::Choose(i, on));
+                }
+                let label = RichText::new(model.label(lang)).color(if i == csv.shown { t.accent } else { t.text });
+                if ui.selectable_label(i == csv.shown, label).clicked() {
+                    change = Some(CsvChange::Show(i));
+                }
+            });
+        }
+    });
+    change
 }
 
 /// Toasts at the bottom right, above the bottom bar: four seconds, errors eight.

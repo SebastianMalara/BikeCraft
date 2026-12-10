@@ -1,0 +1,386 @@
+{
+  "import_csv": {
+    "it": "Tabella CSV…",
+    "en": "CSV table…",
+    "de": "CSV-Tabelle…",
+    "es": "Tabla CSV…",
+    "fr": "Tableau CSV…",
+    "pt": "Tabela CSV…"
+  },
+  "import.csvIntro": {
+    "it": "Legge una tabella di geometrie con un preset di mappatura JSON. Ogni colonna ha un’unità esplicita; una o più righe si aprono come progetti.",
+    "en": "Reads a geometry table with a JSON mapping preset. Every column has an explicit unit; one or more rows open as projects.",
+    "de": "Liest eine Geometrietabelle mit einer JSON-Zuordnungsvorlage. Jede Spalte hat eine ausdrückliche Einheit; eine oder mehrere Zeilen öffnen sich als Projekte.",
+    "es": "Lee una tabla de geometrías con un preset de asignación JSON. Cada columna tiene una unidad explícita; una o varias filas se abren como proyectos.",
+    "fr": "Lit un tableau de géométries avec un préréglage de correspondance JSON. Chaque colonne a une unité explicite ; une ou plusieurs lignes s’ouvrent comme projets.",
+    "pt": "Lê uma tabela de geometrias com um preset de mapeamento JSON. Cada coluna tem uma unidade explícita; uma ou mais linhas abrem-se como projetos."
+  },
+  "import.csvPreset.geometry-table-v1": {
+    "it": "Tabella geometrie (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "en": "Geometry table (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "de": "Geometrietabelle (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "es": "Tabla de geometrías (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "fr": "Tableau de géométries (Reach, Stack, HA, HT, SA, ST, CS, Drop)",
+    "pt": "Tabela de geometrias (Reach, Stack, HA, HT, SA, ST, CS, Drop)"
+  },
+  "import.csvPreset.vertical-export-it": {
+    "it": "Esportazione verticale, un modello (etichette italiane)",
+    "en": "Vertical export, one model (Italian labels)",
+    "de": "Vertikaler Export, ein Modell (italienische Bezeichnungen)",
+    "es": "Exportación vertical, un modelo (etiquetas en italiano)",
+    "fr": "Export vertical, un modèle (libellés italiens)",
+    "pt": "Exportação vertical, um modelo (etiquetas em italiano)"
+  },
+  "import.csvPresetFile": {
+    "it": "File preset (JSON)…",
+    "en": "Preset file (JSON)…",
+    "de": "Vorlagendatei (JSON)…",
+    "es": "Archivo de preset (JSON)…",
+    "fr": "Fichier de préréglage (JSON)…",
+    "pt": "Ficheiro de preset (JSON)…"
+  },
+  "import.csvLength": {
+    "it": "Unità delle lunghezze",
+    "en": "Length unit",
+    "de": "Längeneinheit",
+    "es": "Unidad de longitud",
+    "fr": "Unité de longueur",
+    "pt": "Unidade de comprimento"
+  },
+  "import.csvAngle": {
+    "it": "Unità degli angoli",
+    "en": "Angle unit",
+    "de": "Winkeleinheit",
+    "es": "Unidad de ángulo",
+    "fr": "Unité d’angle",
+    "pt": "Unidade de ângulo"
+  },
+  "import.csvUnits": {
+    "it": "Unità lette: lunghezze {length}, angoli {angle}. Il progetto le salva in mm e gradi.",
+    "en": "Units read: lengths {length}, angles {angle}. The project stores them in mm and degrees.",
+    "de": "Gelesene Einheiten: Längen {length}, Winkel {angle}. Das Projekt speichert sie in mm und Grad.",
+    "es": "Unidades leídas: longitudes {length}, ángulos {angle}. El proyecto las guarda en mm y grados.",
+    "fr": "Unités lues : longueurs {length}, angles {angle}. Le projet les enregistre en mm et en degrés.",
+    "pt": "Unidades lidas: comprimentos {length}, ângulos {angle}. O projeto guarda-as em mm e graus."
+  },
+  "import.csvUnitHint": {
+    "it": "Se le misure sono in pollici o in cm, scegli l’unità qui sopra: la tabella viene riletta.",
+    "en": "If the sizes are in inches or cm, pick the unit above: the table is read again.",
+    "de": "Sind die Maße in Zoll oder cm, wähle oben die Einheit: die Tabelle wird neu gelesen.",
+    "es": "Si las medidas están en pulgadas o cm, elige la unidad arriba: la tabla se vuelve a leer.",
+    "fr": "Si les cotes sont en pouces ou en cm, choisis l’unité ci-dessus : le tableau est relu.",
+    "pt": "Se as medidas estão em polegadas ou cm, escolhe a unidade acima: a tabela é lida de novo."
+  },
+  "import.csvMixedUnits": {
+    "it": "come nel preset (miste)",
+    "en": "as in the preset (mixed)",
+    "de": "wie in der Vorlage (gemischt)",
+    "es": "como en el preset (mixtas)",
+    "fr": "comme dans le préréglage (mixtes)",
+    "pt": "como no preset (mistas)"
+  },
+  "import.csvRows": {
+    "it": "Righe nel file ({count})",
+    "en": "Rows in the file ({count})",
+    "de": "Zeilen in der Datei ({count})",
+    "es": "Filas en el archivo ({count})",
+    "fr": "Lignes du fichier ({count})",
+    "pt": "Linhas no ficheiro ({count})"
+  },
+  "import.csvAll": {
+    "it": "Tutte",
+    "en": "All",
+    "de": "Alle",
+    "es": "Todas",
+    "fr": "Toutes",
+    "pt": "Todas"
+  },
+  "import.csvOpenMany": {
+    "it": "Apri {count} progetti",
+    "en": "Open {count} projects",
+    "de": "{count} Projekte öffnen",
+    "es": "Abrir {count} proyectos",
+    "fr": "Ouvrir {count} projets",
+    "pt": "Abrir {count} projetos"
+  },
+  "settings.group.look": {
+    "it": "Aspetto",
+    "en": "Look",
+    "de": "Darstellung",
+    "es": "Aspecto",
+    "fr": "Apparence",
+    "pt": "Aspeto"
+  },
+  "settings.group.work": {
+    "it": "Lavoro",
+    "en": "Work",
+    "de": "Arbeit",
+    "es": "Trabajo",
+    "fr": "Travail",
+    "pt": "Trabalho"
+  },
+  "settings.group.input": {
+    "it": "Input",
+    "en": "Input",
+    "de": "Eingabe",
+    "es": "Entrada",
+    "fr": "Saisie",
+    "pt": "Entrada"
+  },
+  "settings.group.extend": {
+    "it": "Estendi",
+    "en": "Extend",
+    "de": "Erweitern",
+    "es": "Ampliar",
+    "fr": "Étendre",
+    "pt": "Expandir"
+  },
+  "settings.page.drawing": {
+    "it": "Disegno e quote",
+    "en": "Drawing and dimensions",
+    "de": "Zeichnung und Maße",
+    "es": "Dibujo y cotas",
+    "fr": "Dessin et cotes",
+    "pt": "Desenho e cotas"
+  },
+  "settings.page.catalogs": {
+    "it": "Cataloghi",
+    "en": "Catalogs",
+    "de": "Kataloge",
+    "es": "Catálogos",
+    "fr": "Catalogues",
+    "pt": "Catálogos"
+  },
+  "settings.page.cad": {
+    "it": "CAD e STEP",
+    "en": "CAD and STEP",
+    "de": "CAD und STEP",
+    "es": "CAD y STEP",
+    "fr": "CAO et STEP",
+    "pt": "CAD e STEP"
+  },
+  "settings.page.privacy": {
+    "it": "Privacy",
+    "en": "Privacy",
+    "de": "Datenschutz",
+    "es": "Privacidad",
+    "fr": "Confidentialité",
+    "pt": "Privacidade"
+  },
+  "settings.search": {
+    "it": "Cerca impostazioni",
+    "en": "Search settings",
+    "de": "Einstellungen suchen",
+    "es": "Buscar ajustes",
+    "fr": "Rechercher un réglage",
+    "pt": "Pesquisar definições"
+  },
+  "settings.noMatch": {
+    "it": "Nessuna impostazione per «{query}»",
+    "en": "No settings match “{query}”",
+    "de": "Keine Einstellung passt zu „{query}“",
+    "es": "Ningún ajuste coincide con «{query}»",
+    "fr": "Aucun réglage ne correspond à « {query} »",
+    "pt": "Nenhuma definição corresponde a «{query}»"
+  },
+  "settings.readings": {
+    "it": "Letture delle quote standard",
+    "en": "Standard dimension readings",
+    "de": "Standardmaß-Ablesungen",
+    "es": "Lecturas de cotas estándar",
+    "fr": "Lectures des cotes standard",
+    "pt": "Leituras das cotas padrão"
+  },
+  "settings.readingsHint": {
+    "it": "Mostra le quote standard sul disegno laterale e nelle esportazioni.",
+    "en": "Shows the standard dimensions on the side drawing and in exports.",
+    "de": "Zeigt die Standardmaße auf der Seitenansicht und in Exporten.",
+    "es": "Muestra las cotas estándar en el dibujo lateral y en las exportaciones.",
+    "fr": "Affiche les cotes standard sur la vue latérale et dans les exports.",
+    "pt": "Mostra as cotas padrão no desenho lateral e nas exportações."
+  },
+  "settings.hiddenReadings": {
+    "it": "Letture nascoste",
+    "en": "Hidden readings",
+    "de": "Ausgeblendete Ablesungen",
+    "es": "Lecturas ocultas",
+    "fr": "Lectures masquées",
+    "pt": "Leituras ocultas"
+  },
+  "settings.hiddenCount": {
+    "it": "{count} nascoste sul disegno",
+    "en": "{count} hidden on the drawing",
+    "de": "{count} auf der Zeichnung ausgeblendet",
+    "es": "{count} ocultas en el dibujo",
+    "fr": "{count} masquées sur le dessin",
+    "pt": "{count} ocultas no desenho"
+  },
+  "settings.showHidden": {
+    "it": "Mostra di nuovo tutte",
+    "en": "Show all again",
+    "de": "Alle wieder anzeigen",
+    "es": "Mostrar todas de nuevo",
+    "fr": "Tout réafficher",
+    "pt": "Mostrar todas novamente"
+  },
+  "settings.tubeCatalog": {
+    "it": "Catalogo tubi",
+    "en": "Tube catalog",
+    "de": "Rohrkatalog",
+    "es": "Catálogo de tubos",
+    "fr": "Catalogue de tubes",
+    "pt": "Catálogo de tubos"
+  },
+  "settings.tubeCatalogBody": {
+    "it": "{count} tubi dal catalogo incluso, in sola lettura.",
+    "en": "{count} tubes from the bundled catalog, read-only.",
+    "de": "{count} Rohre aus dem mitgelieferten Katalog, nur lesbar.",
+    "es": "{count} tubos del catálogo incluido, solo lectura.",
+    "fr": "{count} tubes du catalogue fourni, en lecture seule.",
+    "pt": "{count} tubos do catálogo incluído, só de leitura."
+  },
+  "settings.tubeCatalogHint": {
+    "it": "I tubi si assegnano per progetto nei pannelli Tubi; l’editor dei tubi aggiunge sezioni personalizzate.",
+    "en": "Tubes are assigned per project in the Tubes panels; the tube editor adds custom sections.",
+    "de": "Rohre werden pro Projekt in den Rohr-Bedienfeldern zugewiesen; der Rohreditor fügt eigene Querschnitte hinzu.",
+    "es": "Los tubos se asignan por proyecto en los paneles de Tubos; el editor de tubos añade secciones personalizadas.",
+    "fr": "Les tubes s’attribuent par projet dans les panneaux Tubes ; l’éditeur de tubes ajoute des sections personnalisées.",
+    "pt": "Os tubos atribuem-se por projeto nos painéis de Tubos; o editor de tubos acrescenta secções personalizadas."
+  },
+  "settings.step": {
+    "it": "Esportazione STEP",
+    "en": "STEP export",
+    "de": "STEP-Export",
+    "es": "Exportación STEP",
+    "fr": "Export STEP",
+    "pt": "Exportação STEP"
+  },
+  "settings.stepHint": {
+    "it": "Questa app scrive i file STEP con OpenCASCADE: non serve un programma esterno.",
+    "en": "This app writes STEP files with OpenCASCADE: no external program is needed.",
+    "de": "Diese App schreibt STEP-Dateien mit OpenCASCADE: Es ist kein externes Programm nötig.",
+    "es": "Esta aplicación escribe archivos STEP con OpenCASCADE: no hace falta un programa externo.",
+    "fr": "Cette application écrit les fichiers STEP avec OpenCASCADE : aucun programme externe n’est nécessaire.",
+    "pt": "Esta aplicação escreve ficheiros STEP com OpenCASCADE: não é preciso um programa externo."
+  },
+  "settings.programs": {
+    "it": "Programmi CAD locali",
+    "en": "Local CAD programs",
+    "de": "Lokale CAD-Programme",
+    "es": "Programas CAD locales",
+    "fr": "Logiciels de CAO locaux",
+    "pt": "Programas CAD locais"
+  },
+  "settings.programsHint": {
+    "it": "«Apri in» usa questi programmi. Imposta BIKECRAFT_SOLIDCRAFT_APP o BIKECRAFT_FREECAD_APP per sceglierne un’altra installazione.",
+    "en": "Open in uses these programs. Set BIKECRAFT_SOLIDCRAFT_APP or BIKECRAFT_FREECAD_APP to choose another installation.",
+    "de": "„Öffnen in“ verwendet diese Programme. Setze BIKECRAFT_SOLIDCRAFT_APP oder BIKECRAFT_FREECAD_APP, um eine andere Installation zu wählen.",
+    "es": "«Abrir en» usa estos programas. Define BIKECRAFT_SOLIDCRAFT_APP o BIKECRAFT_FREECAD_APP para elegir otra instalación.",
+    "fr": "« Ouvrir dans » utilise ces logiciels. Définissez BIKECRAFT_SOLIDCRAFT_APP ou BIKECRAFT_FREECAD_APP pour choisir une autre installation.",
+    "pt": "«Abrir em» usa estes programas. Defina BIKECRAFT_SOLIDCRAFT_APP ou BIKECRAFT_FREECAD_APP para escolher outra instalação."
+  },
+  "settings.notFound": {
+    "it": "non trovato",
+    "en": "not found",
+    "de": "nicht gefunden",
+    "es": "no encontrado",
+    "fr": "introuvable",
+    "pt": "não encontrado"
+  },
+  "settings.stored": {
+    "it": "Dati su questo dispositivo",
+    "en": "Data on this device",
+    "de": "Daten auf diesem Gerät",
+    "es": "Datos en este dispositivo",
+    "fr": "Données sur cet appareil",
+    "pt": "Dados neste dispositivo"
+  },
+  "settings.storedHint": {
+    "it": "Preferenze, disposizione dei pannelli e progetti recenti sono salvati solo su questo dispositivo (nel browser per la versione Online).",
+    "en": "Preferences, panel layout and recent projects are stored only on this device (in the browser for the Online edition).",
+    "de": "Einstellungen, Bedienfeldanordnung und zuletzt verwendete Projekte werden nur auf diesem Gerät gespeichert (im Browser bei der Online-Ausgabe).",
+    "es": "Las preferencias, la disposición de los paneles y los proyectos recientes se guardan solo en este dispositivo (en el navegador en la edición Online).",
+    "fr": "Les préférences, la disposition des panneaux et les projets récents sont enregistrés uniquement sur cet appareil (dans le navigateur pour l’édition Online).",
+    "pt": "As preferências, a disposição dos painéis e os projetos recentes são guardados apenas neste dispositivo (no navegador na edição Online)."
+  },
+  "settings.clearRecent": {
+    "it": "Cancella progetti recenti",
+    "en": "Clear recent projects",
+    "de": "Zuletzt verwendete Projekte löschen",
+    "es": "Borrar proyectos recientes",
+    "fr": "Effacer les projets récents",
+    "pt": "Limpar projetos recentes"
+  },
+  "settings.clearRecentHint": {
+    "it": "{count} nell’elenco. I file su disco restano.",
+    "en": "{count} in the list. Files on disk are kept.",
+    "de": "{count} in der Liste. Dateien auf dem Datenträger bleiben erhalten.",
+    "es": "{count} en la lista. Los archivos en disco se conservan.",
+    "fr": "{count} dans la liste. Les fichiers sur le disque sont conservés.",
+    "pt": "{count} na lista. Os ficheiros no disco mantêm-se."
+  },
+  "tubeBom.massHeading": {
+    "it": "Distinta delle masse",
+    "en": "Mass bill of materials",
+    "de": "Massenstückliste",
+    "es": "Lista de masas",
+    "fr": "Nomenclature des masses",
+    "pt": "Lista de massas"
+  },
+  "tubeBom.massHint": {
+    "it": "Masse e baricentri dei componenti. Le righe senza massa o materiale hanno stato «missing».",
+    "en": "Component masses and centres. Rows without a mass or material record have the status “missing”.",
+    "de": "Massen und Schwerpunkte der Bauteile. Zeilen ohne Masse oder Werkstoff haben den Status „missing“.",
+    "es": "Masas y centros de los componentes. Las filas sin masa ni material tienen el estado «missing».",
+    "fr": "Masses et centres des composants. Les lignes sans masse ni matériau ont l’état « missing ».",
+    "pt": "Massas e centros dos componentes. As linhas sem massa nem material têm o estado «missing»."
+  },
+  "tubeBom.heading": {
+    "it": "Acquisto tubi",
+    "en": "Tube purchasing",
+    "de": "Rohreinkauf",
+    "es": "Compra de tubos",
+    "fr": "Achat de tubes",
+    "pt": "Compra de tubos"
+  },
+  "tubeBom.allowance": {
+    "it": "Sovrametallo per estremità",
+    "en": "Allowance per end",
+    "de": "Zugabe pro Ende",
+    "es": "Sobrante por extremo",
+    "fr": "Surlongueur par bout",
+    "pt": "Sobremedida por ponta"
+  },
+  "tubeBom.allowanceHint": {
+    "it": "Aggiunto a entrambe le estremità della lunghezza sviluppata.",
+    "en": "Added to both ends of the developed length.",
+    "de": "Wird an beiden Enden der abgewickelten Länge hinzugefügt.",
+    "es": "Se suma a ambos extremos de la longitud desarrollada.",
+    "fr": "Ajoutée aux deux extrémités de la longueur développée.",
+    "pt": "Somada às duas extremidades do comprimento desenvolvido."
+  },
+  "tubeBom.allowanceRange": {
+    "it": "Il sovrametallo deve essere fra 0 e 200 mm.",
+    "en": "The allowance must be between 0 and 200 mm.",
+    "de": "Die Zugabe muss zwischen 0 und 200 mm liegen.",
+    "es": "El sobrante debe estar entre 0 y 200 mm.",
+    "fr": "La surlongueur doit être comprise entre 0 et 200 mm.",
+    "pt": "A sobremedida deve estar entre 0 e 200 mm."
+  },
+  "tubeBom.download": {
+    "it": "Scarica elenco tubi (CSV)",
+    "en": "Download tube list (CSV)",
+    "de": "Rohrliste herunterladen (CSV)",
+    "es": "Descargar lista de tubos (CSV)",
+    "fr": "Télécharger la liste des tubes (CSV)",
+    "pt": "Transferir lista de tubos (CSV)"
+  },
+  "tubeBom.note": {
+    "it": "Una riga per tubo da acquistare: diametro esterno, spessore e rastremazione, materiale, lunghezza sviluppata più sovrametallo e barra di catalogo, come nella distinta di taglio dell’Officina. La colonna needs indica cosa manca al progetto: material (registro masse del telaio), tube_size, stock (tubo di catalogo o lunghezza barra).",
+    "en": "One line per tube to buy: outside diameter, wall and butting, material, developed length plus allowance and the catalog stock, as in Workshop → Cut list. The needs column says what the project still lacks: material (frame mass record), tube_size, stock (catalog tube or stock length).",
+    "de": "Eine Zeile pro zu kaufendem Rohr: Außendurchmesser, Wandstärke und Konifizierung, Werkstoff, abgewickelte Länge plus Zugabe und Katalogstange, wie in Werkstatt → Zuschnittliste. Die Spalte needs nennt, was dem Projekt noch fehlt: material (Massendatensatz des Rahmens), tube_size, stock (Katalogrohr oder Stangenlänge).",
+    "es": "Una fila por tubo a comprar: diámetro exterior, espesor y conificado, material, longitud desarrollada más sobrante y la barra de catálogo, como en Taller → Lista de corte. La columna needs indica lo que aún falta al proyecto: material (registro de masa del cuadro), tube_size, stock (tubo de catálogo o longitud de barra).",
+    "fr": "Une ligne par tube à acheter : diamètre extérieur, épaisseur et conicité, matériau, longueur développée plus surlongueur et la barre du catalogue, comme dans Atelier → Liste de coupe. La colonne needs indique ce qui manque encore au projet : material (fiche de masse du cadre), tube_size, stock (tube du catalogue ou longueur de barre).",
+    "pt": "Uma linha por tubo a comprar: diâmetro exterior, espessura e conificação, material, comprimento desenvolvido mais sobremedida e a barra de catálogo, como em Oficina → Lista de corte. A coluna needs indica o que ainda falta ao projeto: material (registo de massa do quadro), tube_size, stock (tubo de catálogo ou comprimento de barra)."
+  }
+}

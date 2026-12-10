@@ -60,6 +60,86 @@ pub enum ImportSource {
         preset: String,
     },
     Bikegeocalc,
+    /// A CSV table read with a mapping preset: every row it holds, to open one or
+    /// several (batch import).
+    Csv(Box<CsvImport>),
+}
+
+/// Where a CSV mapping preset comes from.
+#[derive(Clone)]
+pub enum CsvPreset {
+    /// One of [`bikecraft_host::csv_import::BUILTIN`], by id.
+    Builtin(&'static str),
+    /// A preset file the user picked: its name and validated JSON.
+    File(String, Value),
+}
+
+/// One model (row) of a CSV import.
+pub struct CsvModel {
+    /// Zero-based data row after the header.
+    pub row: usize,
+    pub name: String,
+    pub document: Value,
+    /// (label, value) of the imported dimensions.
+    pub rows: Vec<(String, String)>,
+}
+
+impl CsvModel {
+    /// "Row 0 · name", numbered like the core's errors; just "Row 0" when the name
+    /// is the core's default, which already ends with the row.
+    pub fn label(&self, lang: Lang) -> String {
+        if self.name.ends_with(&format!("row {}", self.row)) {
+            format!("{} {}", lang.t("import.rowLabel"), self.row)
+        } else {
+            lang.f("import.projectCSV", &[("source", lang.t("import.rowLabel")), ("row", &self.row.to_string()), ("name", &self.name)])
+        }
+    }
+}
+
+/// A CSV import under review: the text, the preset and the units the user picked
+/// (`None`: the preset's own), the rows read and the rows chosen for opening.
+pub struct CsvImport {
+    pub text: String,
+    pub preset: CsvPreset,
+    pub length: Option<String>,
+    pub angle: Option<String>,
+    pub models: Vec<CsvModel>,
+    /// Indexes into `models` to open.
+    pub chosen: BTreeSet<usize>,
+    /// The model whose dimensions the review shows.
+    pub shown: usize,
+}
+
+impl CsvImport {
+    pub fn new(text: String) -> Self {
+        Self {
+            text,
+            preset: CsvPreset::Builtin(bikecraft_host::csv_import::BUILTIN[0].0),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: BTreeSet::new(),
+            shown: 0,
+        }
+    }
+
+    /// The preset as picked, before the unit choice.
+    pub fn base_preset(&self) -> Result<Value, HostError> {
+        match &self.preset {
+            CsvPreset::Builtin(id) => {
+                let text = bikecraft_host::csv_import::BUILTIN.iter().find(|b| b.0 == *id).map_or("{}", |b| b.1);
+                let raw: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+                bikecraft_host::csv_import::validate_preset(&raw)
+            }
+            CsvPreset::File(_, preset) => Ok(preset.clone()),
+        }
+    }
+
+    /// The preset the import uses: the picked one with the picked units.
+    pub fn preset(&self) -> Result<Value, HostError> {
+        let base = self.base_preset()?;
+        Ok(bikecraft_host::csv_import::with_units(&base, self.length.as_deref(), self.angle.as_deref()))
+    }
 }
 
 /// A reviewed import: what Studio shows before "Use imported project".
@@ -386,6 +466,8 @@ pub struct BikeCraftApp {
     pub search: String,
     pub link_dialog: Option<String>,
     pub import_review: Option<ImportReview>,
+    /// The Settings window's search text.
+    pub settings_query: String,
     pub about_open: bool,
     pub toasts: Vec<Toast>,
     pub prompt: Option<Prompt>,
@@ -535,6 +617,7 @@ impl BikeCraftApp {
             search: String::new(),
             link_dialog: None,
             import_review: None,
+            settings_query: String::new(),
             about_open: false,
             toasts: Vec::new(),
             prompt: None,
@@ -1497,6 +1580,8 @@ impl BikeCraftApp {
             }
             Action::ImportBikegeocalc => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bikegeocalc, None),
             Action::ImportBcad => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bcad, None),
+            Action::ImportCsv => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Csv, None),
+            Action::ImportCsvPreset => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::CsvPreset, None),
             Action::Save => self.save_doc(self.active, ctx, false),
             Action::SaveAs => self.save_doc(self.active, ctx, true),
             Action::CloseTab => self.request_close(self.active),
@@ -1624,6 +1709,14 @@ impl BikeCraftApp {
                         self.toast(msg, true);
                     }
                 },
+                Msg::Opened { purpose: Purpose::Csv, label, bytes, .. } => match bikecraft_host::csv_import::decode(&bytes) {
+                    Ok(text) => self.review_csv(label, CsvImport::new(text)),
+                    Err(e) => {
+                        let msg = format!("{label}: {}", self.host_error(&e));
+                        self.toast(msg, true);
+                    }
+                },
+                Msg::Opened { purpose: Purpose::CsvPreset, label, bytes, .. } => self.use_csv_preset(label, &bytes),
                 // The file a panel asked for: its action runs again and takes it.
                 Msg::Opened { purpose: Purpose::Panel(key), label, bytes, .. } => {
                     if self.panel().is_some() {
@@ -1818,9 +1911,136 @@ impl BikeCraftApp {
         self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result });
     }
 
-    /// "Use imported project": open it in a new tab, unsaved.
+    /// Read a CSV text with its preset and units and show the review: every row
+    /// becomes a model; all of them start chosen, the first one is shown.
+    pub fn review_csv(&mut self, file: String, mut csv: CsvImport) {
+        let lang = self.lang();
+        let result = csv.preset().and_then(|preset| {
+            bikecraft_host::csv_import::import(&csv.text, &preset, None, self.engine.resources()).map(|report| (preset, report))
+        });
+        let result = result.map_err(|e| self.host_error(&e)).map(|(preset, report)| {
+            let fields: Vec<String> =
+                report["imported_fields"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+            let angle = |f: &str| matches!(f, "head_angle" | "seat_angle");
+            csv.models = report["results"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|r| {
+                    let row = r["row"].as_u64().unwrap_or(0) as usize;
+                    let geometry = &r["document"]["geometry"];
+                    CsvModel {
+                        row,
+                        name: bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string(),
+                        document: r["document"].clone(),
+                        rows: fields
+                            .iter()
+                            .map(|f| (self.import_field(f), self.quantity(&geometry[f.as_str()], if angle(f) { "deg" } else { "mm" })))
+                            .collect(),
+                    }
+                })
+                .collect();
+            csv.chosen = (0..csv.models.len()).collect();
+            csv.shown = 0;
+            let mut notes = Vec::new();
+            let ignored: Vec<&str> = report["ignored_columns"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            if !ignored.is_empty() {
+                notes.push(lang.f("import.ignored", &[("columns", &ignored.join(", "))]));
+            }
+            for w in report["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let key = match w {
+                    "Tabular import only; this is not a .bcad parser." => Some("import.warning.table"),
+                    "Vertical CSV import only; this is not a .bcad parser." => Some("import.warning.vertical"),
+                    "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent." => Some("import.warning.seat"),
+                    "Assumed fields remain demonstration defaults and require review." => Some("import.warning.assumed"),
+                    _ => None,
+                };
+                notes.push(key.map_or_else(|| w.to_string(), |k| lang.t(k).to_string()));
+            }
+            let assumed = report["results"][0]["assumed_fields"].as_array().map_or(0, Vec::len);
+            if assumed > 0 {
+                notes.push(lang.f("import.assumptions", &[("count", &assumed.to_string())]));
+            }
+            let units = |angle: bool| {
+                bikecraft_host::csv_import::uniform_unit(&preset, angle).unwrap_or_else(|| lang.t("import.csvMixedUnits").to_string())
+            };
+            notes.push(lang.f("import.csvUnits", &[("length", &units(false)), ("angle", &units(true))]));
+            notes
+        });
+        let result = result.map(|notes| self.csv_imported(&csv, notes));
+        self.import_review = Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result });
+    }
+
+    /// The review's dimensions and title for the shown model of a CSV import.
+    fn csv_imported(&self, csv: &CsvImport, notes: Vec<String>) -> Imported {
+        let lang = self.lang();
+        let Some(model) = csv.models.get(csv.shown) else {
+            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), notes };
+        };
+        Imported { name: model.label(lang), document: model.document.clone(), rows: model.rows.clone(), notes }
+    }
+
+    /// Show another row of the CSV import under review.
+    pub fn show_csv_model(&mut self, index: usize) {
+        let Some(review) = self.import_review.take() else { return };
+        let mut review = review;
+        if let (ImportSource::Csv(csv), Ok(imported)) = (&mut review.source, &review.result) {
+            if index < csv.models.len() {
+                csv.shown = index;
+                let notes = imported.notes.clone();
+                review.result = Ok(self.csv_imported(csv, notes));
+            }
+        }
+        self.import_review = Some(review);
+    }
+
+    /// Change the preset or the units of the CSV import under review and read it again.
+    pub fn change_csv(&mut self, change: impl FnOnce(&mut CsvImport)) {
+        let Some(review) = self.import_review.take() else { return };
+        match review.source {
+            ImportSource::Csv(mut csv) => {
+                change(&mut csv);
+                self.review_csv(review.file, *csv);
+            }
+            source => self.import_review = Some(ImportReview { source, ..review }),
+        }
+    }
+
+    /// A picked mapping preset file for the CSV import under review.
+    fn use_csv_preset(&mut self, label: String, bytes: &[u8]) {
+        let preset = serde_json::from_slice::<Value>(bytes)
+            .map_err(|_| self.lang().t("import.error.json").to_string())
+            .and_then(|raw| bikecraft_host::csv_import::validate_preset(&raw).map_err(|e| self.host_error(&e)));
+        match preset {
+            Ok(preset) if matches!(self.import_review.as_ref().map(|r| &r.source), Some(ImportSource::Csv(_))) => {
+                self.change_csv(|csv| {
+                    csv.preset = CsvPreset::File(label, preset);
+                    csv.length = None;
+                    csv.angle = None;
+                });
+            }
+            Ok(_) => {}
+            Err(e) => self.toast(format!("{label}: {e}"), true),
+        }
+    }
+
+    /// "Use imported project": open it in a new tab, unsaved. A CSV import opens
+    /// every chosen row, each in its own tab.
     pub fn accept_import(&mut self) {
         let Some(review) = self.import_review.take() else { return };
+        if let ImportSource::Csv(csv) = review.source {
+            let mut opened = 0;
+            for (i, model) in csv.models.into_iter().enumerate() {
+                if csv.chosen.contains(&i) && self.load(model.document, None, "imported", false) {
+                    opened += 1;
+                }
+            }
+            if opened > 0 {
+                let msg = format!("{}: {} ({opened})", self.lang().t("imported"), review.file);
+                self.toast(msg, false);
+            }
+            return;
+        }
         let Ok(imported) = review.result else { return };
         if self.load(imported.document, None, "imported", false) {
             let msg = format!("{}: {}", self.lang().t("imported"), review.file);
@@ -1962,7 +2182,7 @@ impl BikeCraftApp {
             crate::sheet::show_detached(self, ui.ctx());
         }
         if self.settings_open {
-            let note = {
+            let layout_note = {
                 let p = self.prefs();
                 format!(
                     "{} · {:?} · {} {:.0} pt, {} {:.0} pt",
@@ -1977,7 +2197,18 @@ impl BikeCraftApp {
             let mut page = self.settings_page;
             let before = self.prefs();
             let mut win = before;
-            let outs = settings::window(ui, &mut self.settings, &mut page, &note, &mut win);
+            let info = settings::Info {
+                layout_note,
+                tube_records: self.engine.resources().tubes.len(),
+                recent: self.recent_projects().count(),
+                programs: [crate::forms::genera::Program::SolidCraft, crate::forms::genera::Program::FreeCad]
+                    .into_iter()
+                    .map(|p| (p.name(), p.locate().map(|path| path.display().to_string())))
+                    .collect(),
+            };
+            let mut query = std::mem::take(&mut self.settings_query);
+            let outs = settings::window(ui, &mut self.settings, &mut page, &mut query, &info, &mut win);
+            self.settings_query = query;
             if win != before {
                 self.set_prefs(win);
             }
@@ -1985,6 +2216,11 @@ impl BikeCraftApp {
                 match out {
                     settings::Out::Close => self.settings_open = false,
                     settings::Out::ResetLayout => self.settings.layout.reset(),
+                    settings::Out::ClearRecent => {
+                        self.settings.recent.clear();
+                        #[cfg(target_family = "wasm")]
+                        self.web_recents.clear();
+                    }
                 }
             }
             self.settings_page = page;
