@@ -492,7 +492,10 @@ mod tests {
         assert_eq!(find("primary").unwrap().phase(), "");
         assert_eq!(find("rear").unwrap().phase(), "", "a registered panel is live");
         assert_eq!(find("special").unwrap().phase(), "", "P1 made the special frames live");
-        assert_eq!(find("miters").unwrap().phase(), "U4", "a command still waiting shows its phase");
+        assert_eq!(find("miters").unwrap().phase(), "", "U4 P3 made the miters live");
+        // A command still waiting shows its phase (whichever is left as packages land).
+        let waiting = COMMANDS.iter().find(|c| matches!(c.run, Run::Panel { phase } if !phase.is_empty()) && !crate::forms::has_form(c.id));
+        assert!(waiting.is_some_and(|c| !c.phase().is_empty()), "{:?}", waiting.map(|c| c.id));
     }
 
     #[test]

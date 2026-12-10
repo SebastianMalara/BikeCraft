@@ -76,6 +76,14 @@ pub enum Msg {
     Failed(String),
 }
 
+/// macOS opens dialogs only from the main thread, which runs the app's frames.
+/// Off it (the headless tests) rfd panics in a helper thread, so the pickers act
+/// as cancelled instead.
+#[cfg(not(target_family = "wasm"))]
+fn no_dialogs() -> bool {
+    cfg!(target_os = "macos") && std::thread::current().name() != Some("main")
+}
+
 #[cfg(not(target_family = "wasm"))]
 fn spawn(fut: impl Future<Output = ()> + Send + 'static) {
     std::thread::spawn(move || pollster::block_on(fut));
@@ -105,6 +113,9 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
 /// (as Studio's Open does). The bytes come back as [`Msg::Opened`].
 #[cfg(not(target_family = "wasm"))]
 pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current: Option<PathBuf>) {
+    if no_dialogs() {
+        return;
+    }
     let (name, ext) = filter(purpose);
     let dialog = rfd::AsyncFileDialog::new().add_filter(name, ext).set_directory(default_dir(current.as_ref()));
     spawn(async move {
@@ -121,6 +132,11 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current:
 /// counts as done once the download starts. The result comes back as [`Msg::Saved`].
 #[cfg(not(target_family = "wasm"))]
 pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
+    if no_dialogs() {
+        let _ = tx.send(Msg::SaveCancelled { doc });
+        ctx.request_repaint();
+        return;
+    }
     let file_name = current.as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or(name);
     let dialog = rfd::AsyncFileDialog::new()
         .add_filter("BikeCraft JSON", &["json"])
@@ -261,6 +277,9 @@ pub fn write_now(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
 /// error. Panels call it from their actions.
 #[cfg(not(target_family = "wasm"))]
 pub fn export_file(name: &str, bytes: &[u8]) -> Result<(), String> {
+    if no_dialogs() {
+        return Ok(());
+    }
     if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
         write_now(&path, bytes)?;
     }

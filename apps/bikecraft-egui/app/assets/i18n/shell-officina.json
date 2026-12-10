@@ -1,1 +1,34 @@
-{}
+{
+  "officina.wrap": {
+    "it": "Sviluppo (mm)",
+    "en": "Developed length (mm)",
+    "de": "Abwicklung (mm)",
+    "es": "Desarrollo (mm)",
+    "fr": "Développé (mm)",
+    "pt": "Desenvolvimento (mm)"
+  },
+  "officina.axial": {
+    "it": "Posizione assiale (mm)",
+    "en": "Axial position (mm)",
+    "de": "Axiale Position (mm)",
+    "es": "Posición axial (mm)",
+    "fr": "Position axiale (mm)",
+    "pt": "Posição axial (mm)"
+  },
+  "officina.bagMissing": {
+    "it": "Aggiungi una borsa nel triangolo in Componenti › Borse e carichi per esportarne la sagoma.",
+    "en": "Add a frame bag in Components › Bags and loads to export its template.",
+    "de": "Füge unter Komponenten › Taschen und Ladung eine Rahmentasche hinzu, um ihre Schablone zu exportieren.",
+    "es": "Añade una bolsa de cuadro en Componentes › Bolsas y cargas para exportar su plantilla.",
+    "fr": "Ajoute une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
+    "pt": "Adiciona uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
+  },
+  "officina.bagTiles": {
+    "it": "{count} fogli A4 ({columns} × {rows})",
+    "en": "{count} A4 sheets ({columns} × {rows})",
+    "de": "{count} A4-Blätter ({columns} × {rows})",
+    "es": "{count} hojas A4 ({columns} × {rows})",
+    "fr": "{count} feuilles A4 ({columns} × {rows})",
+    "pt": "{count} folhas A4 ({columns} × {rows})"
+  }
+}

@@ -1,16 +1,1395 @@
-//! Disegno › Officina (U4 P3), plus Progetto's Tubi › Officina › Miters: cut list
-//! (`frame.workshop`), miter templates (`frame.miter`), CNC (`frame.miter_cnc`) and the
-//! frame-bag template (`project.frame_bag_template`).
+//! Disegno › Officina (U4 P3), plus Progetto's Tubi › Officina › Miters: the
+//! workshop dimensions and cut list (`frame.workshop`, Studio's `workshop.js`), the
+//! miter templates (`frame.miter`, the miter dialog in `studio.js`), the CNC
+//! simulation (`frame.miter_cnc`, `miter-cnc.js`) and the frame-bag template
+//! (`project.frame_bag_template` and `studio.frame_bag_pdf`, `bindCargo.exportBag`).
 //!
-//! Package 0 left the table empty: the commands keep their "U4" stub until a row
-//! is added here. See `docs/u4-split-plan.md` for the owner and the rules.
+//! None of these panels edits the project: results are read-only reports and files.
+//! Core reports are cached per document revision and request, so a form rebuilt on
+//! every frame never reruns the core. Every file goes through [`export_bytes`]
+//! (what the tests compare with Studio's bytes) and then `io::export_file`.
 
-use super::{Panel, TreeGroup};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+
+use serde_json::{json, Value};
+
+use super::{format, no_instant, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
+use crate::form_ui::WINDOW_APPLY;
+use crate::i18n::Lang;
 
-pub const PANELS: &[Panel] = &[];
+pub const PANELS: &[Panel] = &[
+    Panel { cmd: "cut_list", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
+    Panel { cmd: "miter_templates", frame_lock: false, build: miter, apply: |_| Ok(None), instant: miter_instant, action: miter_action },
+    // Tubi › Officina › Miters (Progetto) opens the same window (the U3 leftover).
+    Panel { cmd: "miters", frame_lock: false, build: miter, apply: |_| Ok(None), instant: miter_instant, action: miter_action },
+    Panel { cmd: "cnc", frame_lock: false, build: cnc, apply: |_| Ok(None), instant: no_instant, action: cnc_action },
+    Panel { cmd: "frame_bag", frame_lock: false, build: bag, apply: |_| Ok(None), instant: no_instant, action: bag_action },
+];
 
-/// Workshop outputs in the workspace tree (none yet: `tree.rs` keeps its placeholder rows).
-pub fn tree(_app: &BikeCraftApp) -> Vec<TreeGroup> {
-    Vec::new()
+/// Workshop group in the Disegno tree: the frame's tubes with their developed
+/// lengths (the cut list at the default fixture setup); a row opens the cut list
+/// on that tube.
+pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
+    if !app.has_doc() {
+        return Vec::new();
+    }
+    let lang = app.lang();
+    let Ok(report) = cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()})) else { return Vec::new() };
+    let rows: Vec<TreeRow> = array(&report["cutlist"]["members"])
+        .iter()
+        .map(|m| {
+            let id = m["id"].as_str().unwrap_or_default();
+            TreeRow {
+                label: member_label(lang, id),
+                value: length(lang, &m["developed_length_mm"]),
+                cmd: "cut_list",
+                sel: vec![("view".into(), "cutlist".into()), ("member".into(), id.into())],
+            }
+        })
+        .collect();
+    if rows.is_empty() {
+        return Vec::new();
+    }
+    vec![TreeGroup { icon: "scissors", label: lang.t("shop.entry").into(), rows }]
+}
+
+// ----- shared helpers -------------------------------------------------------------------------
+
+type Report = Result<Rc<Value>, String>;
+
+thread_local! {
+    // Forms rebuild during layout and for dirty checks; one result per slot, keyed by
+    // the document revision and the request, keeps them from rerunning the core.
+    static REPORTS: RefCell<BTreeMap<&'static str, (String, Value, Report)>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+/// `op` on the active document with `params` (every payload key but `document`).
+fn cached(app: &BikeCraftApp, slot: &'static str, op: &str, params: &Value) -> Report {
+    let revision = app.doc().history.revision();
+    REPORTS.with_borrow_mut(|reports| {
+        if let Some((rev, p, out)) = reports.get(slot) {
+            if rev == revision && p == params {
+                return out.clone();
+            }
+        }
+        let mut payload = params.clone();
+        payload["document"] = app.doc().document.clone();
+        let out = app.engine.query(op, payload).map(Rc::new);
+        reports.insert(slot, (revision.to_owned(), params.clone(), out.clone()));
+        out
+    })
+}
+
+fn array(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], Vec::as_slice)
+}
+
+/// JavaScript truthiness of a report value (`Boolean(x)`).
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+/// Studio's `number(x, 2)` (`i18n.js`): at most two decimals, no grouping, the
+/// language's decimal mark; "—" when not a number.
+pub fn number(lang: Lang, v: &Value) -> String {
+    match v.as_f64().filter(|n| n.is_finite()) {
+        Some(n) => decimal(lang, n),
+        None => "—".into(),
+    }
+}
+
+fn decimal(lang: Lang, n: f64) -> String {
+    let s = format!("{n:.2}");
+    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
+    if lang == Lang::En {
+        s
+    } else {
+        s.replace('.', ",")
+    }
+}
+
+/// `workshop.js: length`.
+fn length(lang: Lang, v: &Value) -> String {
+    if v.is_null() {
+        "—".into()
+    } else {
+        format!("{} mm", number(lang, v))
+    }
+}
+
+/// `workshop.js: range`.
+fn range(lang: Lang, v: &Value) -> String {
+    match v.as_array() {
+        Some(values) => format!("{} mm", values.iter().map(|x| number(lang, x)).collect::<Vec<_>>().join("–")),
+        None => "—".into(),
+    }
+}
+
+/// A Studio message when the key exists, the fallback otherwise (`pointLabels[id] ? text(…) : id`).
+fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
+    let text = lang.t(key);
+    if text == "?" || text.is_empty() {
+        fallback.to_string()
+    } else {
+        text.to_string()
+    }
+}
+
+fn member_label(lang: Lang, id: &str) -> String {
+    label_or(lang, &format!("shop.memberLabels.{id}"), id)
+}
+
+/// Studio's `fileWord` (`i18n.js`): ASCII words joined by hyphens.
+pub fn file_word(s: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for c in s.replace('ß', "ss").chars().flat_map(char::to_lowercase).map(fold) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            if gap && !out.is_empty() {
+                out.push('-');
+            }
+            gap = false;
+            out.push(c);
+        } else {
+            gap = true;
+        }
+    }
+    out
+}
+
+/// The letter a lowercase accented letter decomposes to (NFD without its marks).
+fn fold(c: char) -> char {
+    match c {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'č' => 'c',
+        'ď' => 'd',
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+        'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' => 'i',
+        'ñ' | 'ń' | 'ň' => 'n',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' | 'ő' => 'o',
+        'ř' => 'r',
+        'ś' | 'š' => 's',
+        'ť' => 't',
+        'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z',
+        c => c,
+    }
+}
+
+/// Studio's `fileName(id, values, extension)`.
+pub fn file_name(lang: Lang, id: &str, values: &[(&str, &str)], extension: &str) -> String {
+    let words: Vec<(&str, String)> = values.iter().map(|(k, v)| (*k, file_word(v))).collect();
+    let pairs: Vec<(&str, &str)> = words.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    format!("{}.{extension}", file_word(&lang.f(id, &pairs)))
+}
+
+/// The typed text of a field of the open panel.
+fn typed(app: &BikeCraftApp, key: &str) -> Option<String> {
+    let form = app.form()?;
+    let i = form.fields.iter().position(|f| f.key == key)?;
+    app.panel()?.draft.get(i).map(|s| s.trim().to_string())
+}
+
+fn sel_of(app: &BikeCraftApp, key: &str) -> Option<String> {
+    app.panel().and_then(|p| p.sel.get(key).cloned())
+}
+
+fn store(app: &mut BikeCraftApp, key: &str, value: impl Into<String>) {
+    if let Some(p) = app.panel_mut() {
+        p.sel.insert(key.into(), value.into());
+    }
+}
+
+/// A new action replaces the message of the last one (Studio's status line).
+fn clear_error(app: &mut BikeCraftApp) {
+    if let Some(p) = app.panel_mut() {
+        p.error = None;
+    }
+}
+
+fn forget(app: &mut BikeCraftApp, keys: &[&str]) {
+    if let Some(p) = app.panel_mut() {
+        for k in keys {
+            p.sel.remove(*k);
+        }
+    }
+}
+
+fn choices(lang: Lang, options: &[(&str, &str)]) -> Vec<(String, String)> {
+    options.iter().map(|(v, k)| (v.to_string(), lang.t(k).to_string())).collect()
+}
+
+fn selector(key: &str, label: &str, options: Vec<(String, String)>, value: &str) -> Field {
+    Field::new(key, label, Kind::Choice(options), value).behaviour(Behaviour::Selector)
+}
+
+fn button(key: &str, label: impl Into<String>) -> Field {
+    Field::new(key, label, Kind::Button, "")
+}
+
+/// A heading whose hint carries a line of results (Studio's status paragraphs).
+fn line(key: &str, label: impl Into<String>, text: impl Into<String>) -> Field {
+    Field::new(key, label, Kind::Heading, "").hint(text)
+}
+
+/// Every file a P3 panel writes: (Studio's file name, bytes) for the button `key`
+/// of the open panel, or `None` when that key is not an export. The panel's
+/// action saves it with `io::export_file`; the tests compare it with Studio's.
+pub fn export_bytes(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
+    match cmd {
+        "cut_list" => workshop_file(app, key),
+        "miter_templates" | "miters" => miter_file(app, key),
+        "cnc" => cnc_file(app, key),
+        "frame_bag" => bag_file(app, key),
+        _ => Ok(None),
+    }
+}
+
+fn save(app: &mut BikeCraftApp, key: &str) -> Result<bool, String> {
+    match export_bytes(app, key)? {
+        Some((name, bytes)) => {
+            crate::io::export_file(&name, &bytes)?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+// ----- workshop: fixture and cut list (`workshop.js`) ---------------------------------------------
+
+const ORIGINS: &[(&str, &str)] = &[("bb", "shop.bb"), ("rear_axle", "shop.rear")];
+
+fn default_setup() -> Value {
+    json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0})
+}
+
+/// The fixture setup last applied (Studio's form values at Calculate).
+fn setup_of(sel: &BTreeMap<String, String>) -> Value {
+    sel.get("setup").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_else(default_setup)
+}
+
+/// `workshop.js: calculate`'s error mapping.
+fn workshop_error(lang: Lang, e: &str) -> String {
+    let key = if e == "Invalid fixture tilt, extension or support spacing" { "shop.invalidFixture" } else { "shop.failure" };
+    lang.t(key).into()
+}
+
+fn workshop(ctx: &Ctx) -> Form {
+    let lang = ctx.lang;
+    let mut form = Form { window: true, ..Default::default() };
+    let view = ctx.sel("view", "fixture");
+    let setup = setup_of(ctx.sel);
+    form.push(selector("view", &ctx.t("shop.view"), choices(lang, &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist")]), &view));
+    let report = cached(ctx.app, "workshop", "frame.workshop", &json!({"setup": setup}));
+    if view == "fixture" {
+        form.heading(&ctx.t("shop.setup"));
+        let origin = setup["origin"].as_str().unwrap_or("bb");
+        form.push(Field::new("origin", ctx.t("shop.origin"), Kind::Choice(choices(lang, ORIGINS)), origin));
+        let num = |key: &str, label: &str, unit: Unit, v: &Value| {
+            Field::new(key, ctx.t(label), Kind::Number { unit, min: None, max: None }, format(ctx.units, unit, v.as_f64().unwrap_or(0.0)))
+        };
+        form.push(num("tilt", "shop.tilt", Unit::Deg, &setup["tilt_deg"]));
+        form.push(num("lower", "shop.lower", Unit::Mm, &setup["head_lower_extension_mm"]));
+        form.push(num("upper", "shop.upper", Unit::Mm, &setup["head_upper_extension_mm"]).hint(ctx.t("shop.setupHelp")));
+        form.push(button("reset", ctx.t("shop.reset")));
+        form.push(button(WINDOW_APPLY, ctx.t("shop.apply")));
+    }
+    let report = match report {
+        Ok(r) => r,
+        Err(e) => {
+            form.notes.push(workshop_error(lang, &e));
+            return form;
+        }
+    };
+    if let Some(status) = ctx.sel.get("status") {
+        form.notes.push(lang.t(status).into());
+    }
+    if view == "fixture" {
+        form.push(line("fixture.title", ctx.t("shop.fixtureTitle"), ctx.t("shop.coordinates")));
+        let rows = array(&report["fixture"]["points"])
+            .iter()
+            .map(|p| {
+                let id = p["id"].as_str().unwrap_or_default();
+                let mut row = vec![label_or(lang, &format!("shop.pointLabels.{id}"), id)];
+                row.extend(array(&p["point_mm"]).iter().map(|v| number(lang, v)));
+                row
+            })
+            .collect();
+        let columns = vec![ctx.t("shop.reference"), "X".into(), "Y".into(), "Z".into()];
+        form.push(Field::new("fixture.points", ctx.t("shop.table"), Kind::Table { columns, rows }, ""));
+        form.heading(&ctx.t("shop.angles"));
+        for (i, s) in array(&report["fixture"]["settings"]).iter().enumerate() {
+            let id = s["id"].as_str().unwrap_or_default();
+            let unit = if s["unit"] == "deg" { "°" } else { " mm" };
+            form.info(
+                &format!("fixture.setting.{i}"),
+                &label_or(lang, &format!("shop.settingLabels.{id}"), id),
+                format!("{}{unit}", number(lang, &s["value"])),
+            );
+        }
+        form.push(button("download", ctx.t("shop.downloadFixture")));
+    } else {
+        form.push(line("cutlist.title", ctx.t("shop.cutlist"), ctx.t("shop.cutHelp")));
+        let members = array(&report["cutlist"]["members"]);
+        let rows = members
+            .iter()
+            .map(|m| {
+                let id = m["id"].as_str().unwrap_or_default();
+                let mut row = vec![member_label(lang, id)];
+                row.extend([&m["center_to_center_mm"], &m["developed_length_mm"], &m["stock"]["length_mm"]].map(|v| number(lang, v)));
+                row
+            })
+            .collect();
+        let columns = vec![ctx.t("shop.tube"), ctx.t("shop.cc"), ctx.t("shop.developed"), ctx.t("shop.stock")];
+        form.push(Field::new("cutlist.members", ctx.t("shop.tubeTable"), Kind::Table { columns, rows }, ""));
+        // `render`: keep the inspected tube, else the down tube, else the first.
+        let ids: Vec<&str> = members.iter().filter_map(|m| m["id"].as_str()).collect();
+        let chosen = ctx.sel.get("member").map(String::as_str).filter(|id| ids.contains(id));
+        let chosen = chosen.or_else(|| ids.iter().copied().find(|id| *id == "down_tube")).or_else(|| ids.first().copied());
+        if let Some(id) = chosen {
+            form.heading(&ctx.t("shop.detail"));
+            let options = ids.iter().map(|id| (id.to_string(), member_label(lang, id))).collect();
+            form.push(selector("member", &ctx.t("shop.member"), options, id));
+            let row = members.iter().find(|m| m["id"] == id).expect("chosen member");
+            for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
+                form.info(&format!("member.{i}"), &label, value);
+            }
+        }
+        form.push(button("download", ctx.t("shop.downloadCutlist")));
+    }
+    form
+}
+
+/// `workshop.js: showMember`.
+fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
+    let t = |k: &str| lang.t(k).to_string();
+    let stock = &row["stock"];
+    let basis = row["basis"].as_str().unwrap_or_default();
+    let text_or_dash = |v: &Value| v.as_str().map_or("—".to_string(), str::to_string);
+    let reversed = match stock["reversed"].as_bool() {
+        None => "—".into(),
+        Some(true) => t("shop.label4"),
+        Some(false) => t("shop.label5"),
+    };
+    let mut out = vec![
+        (t("shop.label0"), label_or(lang, &format!("shop.basisLabels.{basis}"), basis)),
+        (t("shop.label1"), text_or_dash(&stock["code"])),
+        (t("shop.label2"), text_or_dash(&stock["source"])),
+        (t("shop.label3"), reversed),
+        (t("shop.label6"), length(lang, &stock["trim_start_mm"])),
+        (t("shop.label7"), length(lang, &stock["trim_end_mm"])),
+    ];
+    for cut in array(&row["cuts"]) {
+        let joint = cut["joint"].as_str().unwrap_or_default();
+        let name = match joint.strip_prefix("extra:") {
+            Some(rest) => t(&format!("cables.guide.{}", rest.split(':').nth(1).unwrap_or_default())),
+            None => t(&format!("shop.jointLabels.{joint}")),
+        };
+        let flange = format!("shop.flangeLabels.{}", cut["flange_status"].as_str().unwrap_or_default());
+        let status = if lang.t(&flange) != "?" && cut["flange_status"].is_string() {
+            t(&flange)
+        } else {
+            t(&format!("shop.statusLabels.{}", cut["status"].as_str().unwrap_or_default()))
+        };
+        out.push((name, status));
+        if truthy(&cut["outer_depth_mm"]) {
+            out.push((t("shop.label8"), range(lang, &cut["outer_depth_mm"])));
+        }
+        if truthy(&cut["inner_depth_mm"]) {
+            out.push((t("shop.label9"), range(lang, &cut["inner_depth_mm"])));
+        }
+    }
+    let finished = &row["finished"];
+    if truthy(finished) {
+        out.push((t("shop.label10"), range(lang, &finished["pointwise_span_mm"])));
+        out.push((t("shop.label11"), length(lang, &finished["axial_envelope_mm"])));
+        out.push((t("shop.label12"), length(lang, &finished["outer_top_span_mm"])));
+        out.push((t("shop.label13"), length(lang, &finished["outer_bottom_span_mm"])));
+    } else {
+        let developed = row["developed_length_mm"].as_f64().unwrap_or(0.0);
+        let cc = row["center_to_center_mm"].as_f64().unwrap_or(0.0);
+        let curved = basis == "declared_path" && developed - cc > 1e-6;
+        let id = row["id"].as_str().unwrap_or_default();
+        let key = if curved && array(&row["cuts"]).len() == 2 {
+            if id.ends_with("_bridge") {
+                "shop.label15"
+            } else {
+                "shop.label16"
+            }
+        } else {
+            "shop.label17"
+        };
+        out.push((t("shop.label14"), t(key)));
+    }
+    out
+}
+
+/// The setup typed in the window, range-checked as Studio's inputs (tilt ±45°,
+/// extensions ±100 mm).
+fn typed_setup(app: &BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let units = app.settings.units;
+    let invalid = || lang.t("shop.invalidFixture").to_string();
+    let number = |key: &str, unit: Unit, limit: f64| {
+        let v = typed(app, key).and_then(|t| parse(units, unit, &t)).ok_or_else(invalid)?;
+        if v.abs() > limit {
+            return Err(invalid());
+        }
+        Ok(v)
+    };
+    let origin = typed(app, "origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)).unwrap_or_else(|| "bb".into());
+    Ok(json!({
+        "origin": origin,
+        "tilt_deg": number("tilt", Unit::Deg, 45.0)?,
+        "head_lower_extension_mm": number("lower", Unit::Mm, 100.0)?,
+        "head_upper_extension_mm": number("upper", Unit::Mm, 100.0)?,
+    }))
+}
+
+fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    clear_error(app);
+    let lang = app.lang();
+    match key {
+        WINDOW_APPLY => {
+            let setup = typed_setup(app)?;
+            // A setup the core refuses keeps the last report, as Studio does.
+            cached(app, "workshop", "frame.workshop", &json!({"setup": setup})).map_err(|e| workshop_error(lang, &e))?;
+            store(app, "setup", setup.to_string());
+            store(app, "status", "shop.updated");
+            app.reset_draft();
+        }
+        "reset" => {
+            forget(app, &["setup", "status"]);
+            app.reset_draft();
+        }
+        _ => {
+            save(app, key)?;
+        }
+    }
+    Ok(None)
+}
+
+fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    if key != "download" {
+        return Ok(None);
+    }
+    let lang = app.lang();
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
+    // `workshop.js`: the button exports the view on screen.
+    let (csv, id) = if sel.get("view").map(String::as_str) == Some("cutlist") {
+        (&report["cutlist_csv"], "file.cutlist")
+    } else {
+        (&report["fixture_csv"], "file.fixture")
+    };
+    Ok(Some((file_name(lang, id, &[], "csv"), csv.as_str().unwrap_or_default().as_bytes().to_vec())))
+}
+
+// ----- miter templates (`studio.js`, the miter dialog) ------------------------------------------
+
+const MAIN_JOINTS: &[&str] = &["top_head", "top_seat", "down_head", "down_bb", "down_bb_seat"];
+const STAY_JOINTS: &[&str] = &["seat_left_seat", "seat_drive_seat", "chain_left_bb", "chain_drive_bb"];
+const DROPOUT_JOINTS: &[&str] = &["seat_left_dropout", "seat_drive_dropout", "chain_left_dropout", "chain_drive_dropout"];
+const BRIDGE_JOINTS: &[(&str, &str)] = &[
+    ("chain_bridge_drive", "chain_bridge"),
+    ("chain_bridge_left", "chain_bridge"),
+    ("seat_bridge_drive", "seat_bridge"),
+    ("seat_bridge_left", "seat_bridge"),
+];
+const FORMATS: &[(&str, &str)] = &[("svg", "miter.export.svg"), ("pdf", "miter.export.pdf"), ("dxf", "miter.export.dxf")];
+const PAPERS: &[&str] = &["a4", "a3", "letter"];
+
+/// Studio's `miterEntry` click: the joints the project offers, in the select's
+/// order, with their labels (extra tubes with a material last).
+pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
+    let lang = app.lang();
+    let scene = &app.doc().drawing.scene;
+    let topology = &scene["effective_geometry"]["topology"];
+    let mut out: Vec<(String, String)> = MAIN_JOINTS
+        .iter()
+        .filter(|id| !(id.starts_with("top_") && truthy(&topology["omit_top_tube"])))
+        .filter(|id| !(id.starts_with("down_") && truthy(&topology["omit_down_tube"])))
+        .map(|id| (id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()))
+        .collect();
+    let rear = &scene["rear_triangle"];
+    if truthy(rear) {
+        out.extend(STAY_JOINTS.iter().map(|id| (id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string())));
+        for id in DROPOUT_JOINTS {
+            if dropout_offered(rear, id) {
+                out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()));
+            }
+        }
+        for (id, bridge) in BRIDGE_JOINTS {
+            if bridge_segment(rear, bridge).is_some() {
+                out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()));
+            }
+        }
+    }
+    for tube in array(&topology["extra_tubes"]) {
+        if truthy(&tube["material"]) {
+            let id = tube["id"].as_str().unwrap_or_default();
+            for end in ["start", "end"] {
+                out.push((format!("extra:{id}:{end}"), format!("{id} · {}", lang.t(&format!("cables.guide.{end}")))));
+            }
+        }
+    }
+    out
+}
+
+fn dropout_role(id: &str) -> &str {
+    id.strip_suffix("_dropout").unwrap_or(id)
+}
+
+/// A dropout joint is offered with a flange on its stay or a hood envelope on its side.
+fn dropout_offered(rear: &Value, id: &str) -> bool {
+    let role = dropout_role(id);
+    let side = if role.ends_with("_left") { "left" } else { "drive" };
+    truthy(&rear["stays"][role]["dropout_flange"]) || truthy(&rear["dropouts"]["hood_envelopes"][side])
+}
+
+fn bridge_segment<'a>(rear: &'a Value, bridge: &str) -> Option<&'a Value> {
+    rear["bridges"][bridge]["segments"].get(0).filter(|s| truthy(s))
+}
+
+fn is_bridge(id: &str) -> bool {
+    BRIDGE_JOINTS.iter().any(|(j, _)| *j == id)
+}
+
+fn is_rear(id: &str) -> bool {
+    is_bridge(id) || STAY_JOINTS.contains(&id) || DROPOUT_JOINTS.contains(&id)
+}
+
+fn is_curved_bridge(scene: &Value, id: &str) -> bool {
+    BRIDGE_JOINTS.iter().any(|(j, b)| *j == id && bridge_segment(&scene["rear_triangle"], b).is_some_and(|s| s["kind"] == "arc"))
+}
+
+/// The joint shown: the chosen one while offered, else the first offered.
+fn miter_joint(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<(String, Vec<(String, String)>)> {
+    let joints = miter_joints(app);
+    let chosen = sel.get("joint").filter(|j| joints.iter().any(|(id, _)| id == *j)).cloned();
+    let joint = chosen.or_else(|| joints.first().map(|(id, _)| id.clone()))?;
+    Some((joint, joints))
+}
+
+/// The project's head-tube diameters (`effective_geometry.head_od`, `head_upper_od ?? head_od`).
+fn head_diameters(scene: &Value) -> [f64; 2] {
+    let g = &scene["effective_geometry"];
+    let lower = g["head_od"].as_f64().unwrap_or(f64::NAN);
+    [lower, g["head_upper_od"].as_f64().unwrap_or(lower)]
+}
+
+/// The request last calculated (Studio's `currentMiterPayload` without the document).
+fn miter_request(sel: &BTreeMap<String, String>, joint: &str) -> Option<Value> {
+    sel.get("computed").and_then(|s| serde_json::from_str::<Value>(s).ok()).filter(|p| p["joint"] == joint)
+}
+
+/// The miter report of the last calculation, when it is for the joint shown.
+fn miter_report(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<(Value, Report)> {
+    let (joint, _) = miter_joint(app, sel)?;
+    let request = miter_request(sel, &joint)?;
+    let report = cached(app, "miter", "frame.miter", &request);
+    Some((request, report))
+}
+
+/// The template the miter window shows (Studio's `miterPreview.innerHTML`), for
+/// `Kind::Svg` (step 0.2): `None` before a calculation or when the joint has none.
+pub fn miter_preview_svg(app: &BikeCraftApp) -> Option<String> {
+    let sel = &app.panel()?.sel;
+    let (_, report) = miter_report(app, sel)?;
+    report.ok()?["template_svg"].as_str().map(str::to_string)
+}
+
+/// Height of the template previews, in points.
+const PREVIEW_HEIGHT: f32 = 220.0;
+
+/// The template as a read-only preview (`Kind::Svg`), when there is one.
+fn push_preview(form: &mut Form, label: String, svg: Option<String>) {
+    if let Some(svg) = svg {
+        form.push(Field::new("template", label, Kind::Svg { svg, height: PREVIEW_HEIGHT }, ""));
+    }
+}
+
+/// Studio's mapping of the core's miter errors.
+fn miter_error(lang: Lang, e: &str) -> String {
+    const ERRORS: &[(&str, &str)] = &[
+        ("Miter development requires", "miter.error.development"),
+        ("round seat target", "miter.error.seat"),
+        ("straight mating stay segment", "miter.error.stay"),
+        ("curved mating stay segment end", "miter.error.curvedEdge"),
+        ("may reach a mating stay segment end", "miter.error.straightEdge"),
+        ("cannot prove one continuous cut", "miter.error.continuity"),
+    ];
+    ERRORS.iter().find(|(m, _)| e.contains(m)).map_or_else(|| e.to_string(), |(_, k)| lang.t(k).to_string())
+}
+
+fn miter(ctx: &Ctx) -> Form {
+    let lang = ctx.lang;
+    let app = ctx.app;
+    let scene = ctx.scene();
+    let mut form = Form { window: true, ..Default::default() };
+    let Some((joint, joints)) = miter_joint(app, ctx.sel) else {
+        form.notes.push(ctx.t("miter.error.development"));
+        return form;
+    };
+    let rear = &scene["rear_triangle"];
+    form.push(selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t("miter.help")));
+    if !truthy(rear) {
+        form.notes.push(ctx.t("miter.rearHint"));
+    } else if !is_bridge(&joint) && DROPOUT_JOINTS.iter().any(|id| !dropout_offered(rear, id)) {
+        form.notes.push(ctx.t("miter.hoodHint"));
+    }
+    if joint.ends_with("_dropout") {
+        // `syncMiterBuild`: the hood note follows the flange and its wall.
+        let flange = &rear["stays"][dropout_role(&joint)]["dropout_flange"];
+        let key = if !truthy(flange) {
+            "miter.hood.cylinder"
+        } else if flange["wall_mm"].is_null() {
+            "miter.hood.thickness"
+        } else {
+            "miter.hood.sector"
+        };
+        form.notes.push(ctx.t(key));
+    }
+    if joint.ends_with("_head") {
+        let on = ctx.sel.get("head_override").is_some_and(|v| v == "true");
+        form.heading(&ctx.t("miter.head.options"));
+        form.push(Field::new("head_override", ctx.t("miter.head.override"), Kind::Check, on.to_string()).behaviour(Behaviour::Instant));
+        let typed: Option<[f64; 2]> = ctx.sel.get("head_diameters").and_then(|d| serde_json::from_str(d).ok());
+        let [lower, upper] = typed.filter(|_| on).unwrap_or_else(|| head_diameters(scene));
+        let mm = |key: &str, label: &str, v: f64| {
+            Field::new(key, ctx.t(label), Kind::Number { unit: Unit::Mm, min: None, max: None }, format(ctx.units, Unit::Mm, v)).enabled(on)
+        };
+        form.push(mm("head_lower", "miter.head.lower", lower));
+        form.push(mm("head_upper", "miter.head.upper", upper).hint(ctx.t("miter.head.optionsHelp")));
+    }
+    let curved = is_curved_bridge(scene, &joint);
+    let compute = button("compute", ctx.t(if curved { "miter.compute.cut" } else { "miter.compute.template" }));
+    let Some((request, report)) = miter_report(app, ctx.sel) else {
+        form.push(compute);
+        return form;
+    };
+    let result = match report {
+        Ok(r) => r,
+        Err(e) => {
+            form.push(compute.hint(miter_error(lang, &e)));
+            return form;
+        }
+    };
+    let sector = &result["target"]["flange_sector"];
+    let curved_bridge = result["source"]["path_kind"] == "arc" && result["status"] == "lateral_contact";
+    if result["template_svg"].as_str().is_none() && !curved_bridge {
+        let key = match sector["status"].as_str() {
+            Some("outside_sector") => "miter.status.outsideSector",
+            Some("axial_edge") => "miter.status.axialEdge",
+            Some("unresolved_footprint") => "miter.status.unresolvedFootprint",
+            _ if joint.ends_with("_dropout") => "miter.status.incompleteDropout",
+            _ if is_bridge(&joint) => "miter.status.incompleteBridge",
+            _ if is_rear(&joint) => "miter.status.incompleteRear",
+            _ => "miter.status.incomplete",
+        };
+        form.push(compute.hint(ctx.t(key)));
+        return form;
+    }
+    let status = if curved_bridge {
+        "miter.status.curved"
+    } else if result["status"] == "target_end_contact" {
+        "miter.status.targetEdge"
+    } else if sector["status"] == "within_sector" {
+        "miter.status.withinSector"
+    } else {
+        "miter.status.calculated"
+    };
+    form.push(compute.hint(ctx.t(status)));
+    let depth = array(&result["outer_depth_range_mm"]);
+    let low = number(lang, depth.first().unwrap_or(&Value::Null));
+    let high = number(lang, depth.get(1).unwrap_or(&Value::Null));
+    let target = &result["target"];
+    let host = match target["path_kind"].as_str() {
+        Some("blend") => ctx.t("miter.measure.blend"),
+        Some("arc") => lang.f("miter.measure.curvedStay", &[("radius", &number(lang, &target["radius_mm"]))]),
+        _ => String::new(),
+    };
+    if curved_bridge {
+        let source = lang.f("miter.measure.curvedSource", &[("radius", &number(lang, &result["source"]["bend_radius_mm"]))]);
+        let depth = lang.f("miter.measure.curvedDepth", &[("low", &low), ("high", &high)]);
+        let text = [source, host, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        form.push(line("result", ctx.t("miter.preview.curvedTitle"), text));
+        push_preview(&mut form, ctx.t("miter.preview.curvedTitle"), miter_preview_svg(app));
+        return form;
+    }
+    let section = &result["source"]["outside_section"];
+    let conical = section["kind"] == "round_taper";
+    let size = |k: &str| number(lang, &section[k]);
+    let dims = [("width", size("width_mm")), ("height", size("height_mm"))];
+    let dims: Vec<(&str, &str)> = dims.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let source = if is_bridge(&joint) && section["kind"] == "oval" {
+        lang.f("miter.measure.ovalBridge", &dims)
+    } else if is_rear(&joint) {
+        lang.f("miter.measure.straightSpan", &[("span", &number(lang, &result["source"]["straight_span_mm"]))])
+    } else if conical {
+        lang.f("miter.measure.taper", &[("from", &size("joint_diameter_mm")), ("to", &size("far_diameter_mm"))])
+    } else if truthy(section) {
+        lang.f("miter.measure.oval", &dims)
+    } else {
+        String::new()
+    };
+    let diameters = array(&target["outside_diameters_mm"]);
+    let study = !request["head_diameters_mm"].is_null();
+    let target_text = if !host.is_empty() {
+        host
+    } else if study || diameters.first() != diameters.get(1) {
+        let list = diameters.iter().map(|d| number(lang, d)).collect::<Vec<_>>().join(" / ");
+        lang.f(if study { "miter.measure.studyHead" } else { "miter.measure.projectHead" }, &[("diameters", &list)])
+    } else {
+        String::new()
+    };
+    let development = if conical {
+        lang.f("miter.measure.sector", &[("angle", &number(lang, &section["sector_angle_deg"]))])
+    } else {
+        lang.f("miter.measure.wrap", &[("wrap", &number(lang, &result["wrap_mm"]))])
+    };
+    let depth = lang.f("miter.measure.depth", &[("low", &low), ("high", &high)]);
+    let text = [source, target_text, development, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    form.push(line("result", ctx.t("miter.preview.title"), text));
+    push_preview(&mut form, ctx.t("miter.preview.title"), miter_preview_svg(app));
+    let setup = &result["head_setup"];
+    if truthy(setup) {
+        let edge = |e: &Value| {
+            let size = number(lang, &e["target_diameter_mm"]);
+            if e["on_target_end"] == true {
+                lang.f("miter.head.endFace", &[("size", &size)])
+            } else {
+                format!("{size} mm")
+            }
+        };
+        let edges = lang.f("miter.head.edges", &[("top", &edge(&setup["outer_top"])), ("bottom", &edge(&setup["outer_bottom"]))]);
+        let precut = &setup["precut_reference"];
+        let reference = if truthy(precut) {
+            let angle = number(lang, &precut["angle_to_source_axis_deg"]);
+            let diameter = number(lang, &precut["sampled_target_diameter_range_mm"][0]);
+            lang.f("miter.head.precutReference", &[("angle", &angle), ("diameter", &diameter)])
+        } else {
+            ctx.t("miter.head.precutUnavailable")
+        };
+        form.push(line("head_setup", ctx.t("miter.head.precut"), format!("{edges}\n{reference}")));
+    }
+    let fmt = ctx.sel("format", "svg");
+    form.push(selector("format", &ctx.t("miter.export.format"), choices(lang, FORMATS), &fmt));
+    let paper = ctx.sel("paper", "a4");
+    if fmt == "pdf" {
+        let options = PAPERS.iter().map(|p| (p.to_string(), if *p == "letter" { "Letter".into() } else { p.to_uppercase() })).collect();
+        form.push(selector("paper", &ctx.t("miter.export.paper"), options, &paper));
+    }
+    let download = button("download", lang.f("miter.export.download", &[("format", &fmt.to_uppercase())]));
+    form.push(download.hint(ctx.t(&format!("miter.export.{fmt}Help"))));
+    if let Some(status) = ctx.sel.get("export_status").and_then(|s| s.strip_prefix(&export_tag(ctx.sel))) {
+        form.notes.push(status.to_string());
+    }
+    form
+}
+
+/// What an export status message belongs to: the calculation, format and paper.
+fn export_tag(sel: &BTreeMap<String, String>) -> String {
+    format!(
+        "{}|{}|{}|",
+        sel.get("computed").map_or("", String::as_str),
+        sel.get("format").map_or("svg", String::as_str),
+        sel.get("paper").map_or("a4", String::as_str)
+    )
+}
+
+fn miter_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    if key == "head_override" {
+        store(app, key, value);
+        forget(app, &["computed", "export_status"]);
+    }
+    Ok(None)
+}
+
+/// The miter request from the window (Studio's submit): joint, language and the
+/// study head diameters when set.
+fn typed_miter_request(app: &BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let (joint, _) = miter_joint(app, &sel).ok_or_else(|| lang.t("miter.error.development").to_string())?;
+    let mut request = json!({"joint": joint, "template_language": lang.code()});
+    if joint.ends_with("_head") && sel.get("head_override").is_some_and(|v| v == "true") {
+        let units = app.settings.units;
+        let diameter = |key: &str| {
+            typed(app, key)
+                .and_then(|t| parse(units, Unit::Mm, &t))
+                .filter(|v| (30.0..=90.0).contains(v))
+                .ok_or_else(|| lang.t("miter.error.headRange").to_string())
+        };
+        request["head_diameters_mm"] = json!([diameter("head_lower")?, diameter("head_upper")?]);
+    }
+    Ok(request)
+}
+
+fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    clear_error(app);
+    if key == "compute" {
+        let request = typed_miter_request(app)?;
+        store(app, "computed", request.to_string());
+        // The typed study diameters stay in their fields, as in Studio's form.
+        match request.get("head_diameters_mm") {
+            Some(d) => store(app, "head_diameters", d.to_string()),
+            None => forget(app, &["head_diameters"]),
+        }
+        forget(app, &["export_status"]);
+        app.reset_draft();
+        return Ok(None);
+    }
+    if key == "download" {
+        let tag = app.panel().map(|p| export_tag(&p.sel)).unwrap_or_default();
+        let saved = save(app, key)?;
+        if saved {
+            if let Some(status) = sel_of(app, "export_meta") {
+                store(app, "export_status", format!("{tag}{status}"));
+            }
+        }
+    }
+    app.reset_draft();
+    Ok(None)
+}
+
+/// The JavaScript `atob` the miter export goes through.
+fn base64(text: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut buffer, mut bits) = (0u32, 0u32);
+    for b in text.bytes() {
+        let v = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b'\n' | b'\r' | b' ' => continue,
+            _ => return Err("invalid base64".into()),
+        };
+        buffer = (buffer << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+            buffer &= (1 << bits) - 1;
+        }
+    }
+    Ok(out)
+}
+
+/// Studio's `miterFileName(joint, extension, paper)`: the joint's label (and
+/// the paper) in the interface language.
+fn miter_file_name(app: &BikeCraftApp, joint: &str, extension: &str, paper: Option<&str>) -> String {
+    let lang = app.lang();
+    let label = miter_joints(app).into_iter().find(|(id, _)| id == joint).map_or_else(|| joint.to_string(), |(_, l)| l);
+    let joint = match paper {
+        Some(p) => format!("{label} {p}"),
+        None => label,
+    };
+    file_name(lang, "file.miterName", &[("joint", &joint)], extension)
+}
+
+fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    if key != "download" {
+        return Ok(None);
+    }
+    let lang = app.lang();
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let unavailable = || lang.t("miter.export.unavailable").to_string();
+    let (request, report) = miter_report(app, &sel).ok_or_else(unavailable)?;
+    let result = report.map_err(|e| miter_error(lang, &e))?;
+    let svg = result["template_svg"].as_str().ok_or_else(unavailable)?;
+    let joint = result["joint"].as_str().unwrap_or_default().to_string();
+    let format = sel.get("format").cloned().unwrap_or_else(|| "svg".into());
+    if format == "svg" {
+        forget(app, &["export_meta"]);
+        return Ok(Some((miter_file_name(app, &joint, "svg", None), svg.as_bytes().to_vec())));
+    }
+    // `miterDownload`: the same request with the template format (and paper).
+    let mut payload = request;
+    payload["template_format"] = json!(format);
+    if format == "pdf" {
+        payload["paper"] = json!(sel.get("paper").cloned().unwrap_or_else(|| "a4".into()));
+    }
+    payload["document"] = app.doc().document.clone();
+    let result = app.engine.query("frame.miter", payload)?;
+    let file = &result["template_export"];
+    let content = file["content_base64"].as_str().ok_or_else(unavailable)?;
+    let bytes = base64(content).map_err(|_| unavailable())?;
+    let name = miter_file_name(app, &joint, file["format"].as_str().unwrap_or(&format), file["paper"].as_str());
+    let pages = file["pages"].as_f64().unwrap_or(1.0);
+    let status = if pages > 1.0 {
+        lang.f("miter.export.tiled", &[("pages", &number(lang, &file["pages"])), ("overlap", &number(lang, &file["overlap_mm"]))])
+    } else {
+        lang.f("miter.export.ready", &[("format", &format.to_uppercase())])
+    };
+    store(app, "export_meta", status);
+    Ok(Some((name, bytes)))
+}
+
+// ----- CNC (`miter-cnc.js`) ----------------------------------------------------------------------
+
+const CNC_REAR: &[&str] = &[
+    "seat_left_seat",
+    "seat_drive_seat",
+    "chain_left_bb",
+    "chain_drive_bb",
+    "seat_left_dropout",
+    "seat_drive_dropout",
+    "chain_left_dropout",
+    "chain_drive_dropout",
+];
+/// Studio's limit for a machine profile.
+const PROFILE_MAX_BYTES: usize = 32_000;
+const CNC_EXAMPLE: &str = include_str!("../../../../../src/bikecraft/studio_assets/miter-cnc-example.json");
+const CNC_DRILL_EXAMPLE: &str = include_str!("../../../../../src/bikecraft/studio_assets/miter-cnc-drill-example.json");
+/// The panel file key the machine profile comes back on.
+pub const CNC_PROFILE: &str = "profile";
+
+/// `miter-cnc.js: stayRole`.
+fn stay_role(joint: &str) -> &str {
+    for suffix in ["_bb", "_seat", "_dropout"] {
+        if let Some(role) = joint.strip_suffix(suffix) {
+            return role;
+        }
+    }
+    joint
+}
+
+/// `syncJoints`: a rear joint is eligible when its stay exists and, at the dropout,
+/// it has a flange or a hood envelope.
+fn cnc_eligible(rear: &Value, joint: &str) -> bool {
+    let role = stay_role(joint);
+    let side = if role.ends_with("_left") { "left" } else { "drive" };
+    truthy(&rear["stays"][role])
+        && (!joint.ends_with("_dropout")
+            || truthy(&rear["stays"][role]["dropout_flange"])
+            || truthy(&rear["dropouts"]["hood_envelopes"][side]))
+}
+
+/// The CNC window's joints (main, then the eligible stays).
+pub fn cnc_joints(app: &BikeCraftApp) -> Vec<String> {
+    let rear = &app.doc().drawing.scene["rear_triangle"];
+    let mut out: Vec<String> = MAIN_JOINTS.iter().map(|s| s.to_string()).collect();
+    if truthy(rear) {
+        out.extend(CNC_REAR.iter().filter(|j| cnc_eligible(rear, j)).map(|s| s.to_string()));
+    }
+    out
+}
+
+/// `syncPairOptions`: the second ends offered for `joint`.
+fn cnc_pairs(app: &BikeCraftApp, joint: &str) -> Vec<String> {
+    let main: &[&str] = match joint {
+        "top_head" => &["top_seat"],
+        "top_seat" => &["top_head"],
+        "down_head" => &["down_bb", "down_bb_seat"],
+        "down_bb" | "down_bb_seat" => &["down_head"],
+        _ => &[],
+    };
+    if MAIN_JOINTS.contains(&joint) {
+        return main.iter().map(|s| s.to_string()).collect();
+    }
+    let rear = &app.doc().drawing.scene["rear_triangle"];
+    if array(&rear["stays"][stay_role(joint)]["segments"]).len() != 1 {
+        return Vec::new();
+    }
+    CNC_REAR.iter().filter(|j| **j != joint && cnc_eligible(rear, j) && stay_role(j) == stay_role(joint)).map(|s| s.to_string()).collect()
+}
+
+fn cnc_inputs(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> (String, String, Vec<String>) {
+    let joints = cnc_joints(app);
+    let joint = sel.get("joint").filter(|j| joints.contains(j)).cloned().unwrap_or_else(|| "top_head".into());
+    let pairs = cnc_pairs(app, &joint);
+    let end = sel.get("end_joint").filter(|e| pairs.contains(e)).cloned().unwrap_or_default();
+    (joint, end, pairs)
+}
+
+/// The CNC request for the window's joint, second end and profile.
+fn cnc_request(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<Value> {
+    let machine: Value = serde_json::from_str(sel.get("machine")?).ok()?;
+    let (joint, end, _) = cnc_inputs(app, sel);
+    let mut request = json!({"joint": joint, "machine": machine});
+    if !end.is_empty() {
+        request["end_joint"] = json!(end);
+    }
+    Some(request)
+}
+
+/// The last calculated report, when it is for the inputs shown.
+fn cnc_report(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<Report> {
+    let request = cnc_request(app, sel)?;
+    let computed: Value = serde_json::from_str(sel.get("computed")?).ok()?;
+    (computed == request).then(|| cached(app, "cnc", "frame.miter_cnc", &request))
+}
+
+/// `miter-cnc.js: failureId`: the core's Italian messages name the problem.
+fn cnc_error(lang: Lang, e: &str) -> String {
+    const KNOWN: &[&str] = &[
+        "cnc.machineInvalid",
+        "cnc.machineSettings",
+        "cnc.axisStraight",
+        "cnc.sectionRound",
+        "cnc.completeMiter",
+        "cnc.toolRadius",
+        "cnc.contourIncomplete",
+        "cnc.feedInvalid",
+        "cnc.pairOpposite",
+        "cnc.curvedStay",
+        "cnc.pairAxis",
+        "cnc.pairDiameter",
+        "cnc.pairOverlap",
+        "cnc.drillInvalid",
+        "cnc.drillSettings",
+        "cnc.drillMount",
+        "cnc.drillRadial",
+        "cnc.drillTool",
+        "cnc.drillMiter",
+        "cnc.drillOverlap",
+    ];
+    let key = if e.contains("prima parete") {
+        "cnc.drillWall"
+    } else if e.contains("corsa dichiarata") {
+        "cnc.range"
+    } else {
+        KNOWN.iter().copied().find(|k| e.contains(Lang::It.t(k))).unwrap_or("cnc.failure")
+    };
+    lang.t(key).into()
+}
+
+/// The program shown: one of a pair's programs, or the report itself.
+fn cnc_program<'a>(report: &'a Value, sel: &BTreeMap<String, String>) -> &'a Value {
+    match report["programs"].as_array() {
+        Some(programs) => {
+            let i = sel.get("program").and_then(|p| p.parse::<usize>().ok()).filter(|i| *i < programs.len()).unwrap_or(0);
+            &programs[i]
+        }
+        None => report,
+    }
+}
+
+fn cnc(ctx: &Ctx) -> Form {
+    let lang = ctx.lang;
+    let app = ctx.app;
+    let mut form = Form { window: true, ..Default::default() };
+    form.notes.push(ctx.t("cnc.help"));
+    let (joint, end, pairs) = cnc_inputs(app, ctx.sel);
+    let joint_label = |j: &str| lang.t(&format!("shop.jointLabels.{j}")).to_string();
+    let joints = cnc_joints(app).into_iter().map(|j| (j.clone(), joint_label(&j))).collect();
+    form.push(selector("joint", &ctx.t("cnc.joint"), joints, &joint));
+    if !pairs.is_empty() {
+        let mut options = vec![(String::new(), ctx.t("cnc.single"))];
+        options.extend(pairs.iter().map(|j| (j.clone(), joint_label(j))));
+        form.push(selector("end_joint", &ctx.t("cnc.end"), options, &end).hint(ctx.t("cnc.pairHelp")));
+    }
+    let profile = button(CNC_PROFILE, ctx.t("cnc.profile"));
+    form.push(match ctx.sel.get("machine_name") {
+        Some(name) => profile.hint(format!("{name} · {}", ctx.t("cnc.loaded"))),
+        None => profile,
+    });
+    form.push(button("example", ctx.t("cnc.example")));
+    form.push(button("drill_example", ctx.t("cnc.drillExample")));
+    form.push(button("calculate", ctx.t("cnc.calculate")).enabled(ctx.sel.contains_key("machine")));
+    let report = match cnc_report(app, ctx.sel) {
+        None => return form,
+        Some(Err(e)) => {
+            form.notes.push(cnc_error(lang, &e));
+            return form;
+        }
+        Some(Ok(r)) => r,
+    };
+    form.notes.push(ctx.t("cnc.ready"));
+    form.heading(&ctx.t("cnc.result"));
+    if let Some(programs) = report["programs"].as_array() {
+        let options =
+            programs.iter().enumerate().map(|(i, p)| (i.to_string(), joint_label(p["joint"].as_str().unwrap_or_default()))).collect();
+        form.push(selector("program", &ctx.t("cnc.program"), options, &ctx.sel("program", "0")));
+    }
+    let program = cnc_program(&report, ctx.sel);
+    let points = array(&program["points"]);
+    let series = [("cut_axial_mm", "cnc.contour"), ("center_axial_mm", "cnc.tool")]
+        .iter()
+        .map(|(k, label)| {
+            let line = points.iter().filter_map(|p| Some([p["wrap_mm"].as_f64()?, p[*k].as_f64()?])).collect();
+            (ctx.t(label), line)
+        })
+        .collect();
+    form.push(Field::new("plot", ctx.t("cnc.plot"), Kind::Plot { x: ctx.t("officina.wrap"), y: ctx.t("officina.axial"), series }, ""));
+    let xs: Vec<f64> = points.iter().filter_map(|p| p["x_mm"].as_f64()).collect();
+    let min = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let a = |p: Option<&Value>| number(lang, p.map_or(&Value::Null, |p| &p["a_deg"]));
+    let summary = lang.f(
+        "cnc.summary",
+        &[
+            ("min", &number(lang, &json!(min))),
+            ("max", &number(lang, &json!(max))),
+            ("a0", &a(points.first())),
+            ("a1", &a(points.last())),
+            ("minutes", &number(lang, &program["contour_feed_minutes"])),
+        ],
+    );
+    let scope = program["source"]["study_scope"].as_str();
+    let setup = if report["programs"].is_array() {
+        Some(lang.f("cnc.pairSetup", &[("span", &number(lang, &report["datum_span_mm"]))]))
+    } else {
+        scope.map(|s| {
+            let key = if s == "end_segment" { "cnc.dropoutSetup" } else { "cnc.frameSetup" };
+            lang.f(key, &[("span", &number(lang, &program["source"]["straight_span_mm"]))])
+        })
+    };
+    let summary = match setup {
+        Some(s) => format!("{summary}\n{s}"),
+        None => summary,
+    };
+    form.push(line("summary", format!("{} · {}", ctx.t("cnc.contour"), ctx.t("cnc.tool")), summary));
+    let drill = &report["drill"];
+    if truthy(drill) {
+        let s = &drill["settings"];
+        let surface = s["surface_z_mm"].as_f64().unwrap_or(0.0);
+        let depth = lang.f(
+            "cnc.drillDepth",
+            &[
+                ("surface", &number(lang, &s["surface_z_mm"])),
+                ("bottom", &decimal(lang, surface - s["depth_mm"].as_f64().unwrap_or(0.0))),
+                ("retract", &number(lang, &s["retract_z_mm"])),
+            ],
+        );
+        form.push(line("drill", ctx.t("cnc.drill"), depth));
+        let rows = array(&drill["holes"])
+            .iter()
+            .map(|h| {
+                vec![lang.f(
+                    "cnc.drillPoint",
+                    &[
+                        ("mount", h["mount_id"].as_str().unwrap_or_default()),
+                        ("boss", h["boss"].to_string().trim_matches('"')),
+                        ("x", &number(lang, &h["x_mm"])),
+                        ("a", &number(lang, &h["a_deg"])),
+                    ],
+                )]
+            })
+            .collect();
+        form.push(Field::new("drill.holes", ctx.t("cnc.drill"), Kind::Table { columns: vec![ctx.t("cnc.drill")], rows }, ""));
+    }
+    form.push(button("gcode", ctx.t("cnc.gcode")));
+    if truthy(drill) {
+        form.push(button("drill_gcode", ctx.t("cnc.drillGcode")));
+    }
+    form.push(button("report", ctx.t("cnc.report")));
+    form
+}
+
+/// The CNC window's buttons; the fields shown follow the profile and the result,
+/// so the draft is realigned after each (the error is set after this returns).
+fn cnc_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let out = cnc_step(app, key);
+    app.reset_draft();
+    out
+}
+
+fn cnc_step(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let lang = app.lang();
+    match key {
+        CNC_PROFILE => {
+            let Some((name, bytes)) = app.take_panel_file() else {
+                app.pick_panel_file(CNC_PROFILE);
+                return Ok(None);
+            };
+            forget(app, &["machine", "machine_name", "computed", "program"]);
+            if bytes.len() > PROFILE_MAX_BYTES {
+                return Err(lang.t("cnc.profileLarge").into());
+            }
+            let parsed: Value = serde_json::from_slice(&bytes).map_err(|_| lang.t("cnc.profileInvalid").to_string())?;
+            if !parsed.is_object() {
+                return Err(lang.t("cnc.profileObject").into());
+            }
+            store(app, "machine", parsed.to_string());
+            store(app, "machine_name", name);
+        }
+        "calculate" => {
+            let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+            let request = cnc_request(app, &sel).ok_or_else(|| lang.t("cnc.machineInvalid").to_string())?;
+            store(app, "computed", request.to_string());
+            forget(app, &["program"]);
+            if let Err(e) = cached(app, "cnc", "frame.miter_cnc", &request) {
+                return Err(cnc_error(lang, &e));
+            }
+        }
+        _ => {
+            save(app, key)?;
+        }
+    }
+    Ok(None)
+}
+
+fn cnc_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    match key {
+        "example" => return Ok(Some(("miter-cnc-example.json".into(), CNC_EXAMPLE.as_bytes().to_vec()))),
+        "drill_example" => return Ok(Some(("miter-cnc-drill-example.json".into(), CNC_DRILL_EXAMPLE.as_bytes().to_vec()))),
+        "gcode" | "drill_gcode" | "report" => {}
+        _ => return Ok(None),
+    }
+    let lang = app.lang();
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let report = cnc_report(app, &sel).ok_or_else(|| lang.t("cnc.failure").to_string())?.map_err(|e| cnc_error(lang, &e))?;
+    let file = |v: &Value| {
+        (v["filename"].as_str().unwrap_or("bikecraft-cnc.ngc").to_string(), v["gcode"].as_str().unwrap_or_default().as_bytes().to_vec())
+    };
+    Ok(Some(match key {
+        "gcode" => file(cnc_program(&report, &sel)),
+        "drill_gcode" if truthy(&report["drill"]) => file(&report["drill"]),
+        "drill_gcode" => return Ok(None),
+        // `JSON.stringify(report, null, 2) + "\n"`.
+        _ => ("bikecraft-cnc-simulation.json".into(), bikecraft_host::json::pretty(&report).into_bytes()),
+    }))
+}
+
+// ----- frame-bag template (`bindCargo.exportBag`) --------------------------------------------------
+
+/// The frame-bag template (`project.frame_bag_template`): the full-scale SVG and its size.
+fn bag_template(app: &BikeCraftApp) -> Report {
+    cached(app, "bag", "project.frame_bag_template", &json!({}))
+}
+
+/// The template the frame-bag panel would preview, for `Kind::Svg` (step 0.2).
+pub fn frame_bag_preview_svg(app: &BikeCraftApp) -> Option<String> {
+    bag_template(app).ok()?["svg"].as_str().map(str::to_string)
+}
+
+/// The sheet Studio sends to `studio.frame_bag_pdf`: the page size rounded with
+/// `Number(x.toFixed(6))`, read as the wasm adapter reads it.
+fn bag_sheet(template: &Value) -> Result<crate::sheet_pdf::Sheet, String> {
+    let round = |v: &Value| v.as_f64().map(|x| format!("{x:.6}").parse::<f64>().unwrap_or(x)).unwrap_or(f64::NAN);
+    let page = json!({"svg": template["svg"], "page_mm": [round(&template["width_mm"]), round(&template["height_mm"])]});
+    serde_json::from_value(page).map_err(|_| "Sagoma non valida.".to_string())
+}
+
+type Tiles = Result<[usize; 2], String>;
+
+/// The A4 tiles of the template: (columns, rows), cached per revision.
+pub fn bag_tiles(app: &BikeCraftApp) -> Result<[usize; 2], String> {
+    thread_local! {
+        static TILES: RefCell<Option<(String, Tiles)>> = const { RefCell::new(None) };
+    }
+    let revision = app.doc().history.revision().to_owned();
+    TILES.with_borrow_mut(|cache| {
+        if let Some((rev, out)) = cache.as_ref() {
+            if *rev == revision {
+                return out.clone();
+            }
+        }
+        let out = bag_template(app).and_then(|t| crate::sheet_pdf::encode_bag_a4(&bag_sheet(&t)?)).map(|(_, grid)| grid);
+        *cache = Some((revision, out.clone()));
+        out
+    })
+}
+
+fn bag(ctx: &Ctx) -> Form {
+    let lang = ctx.lang;
+    let mut form = Form::default();
+    let template = match bag_template(ctx.app) {
+        Ok(t) => t,
+        Err(e) => {
+            // `updateButtons`: Studio hides the template without a saved bag.
+            let missing = ctx.app.doc().document["assembly_version"].is_null() || e.contains("Add a frame bag");
+            form.notes.push(if missing { ctx.t("officina.bagMissing") } else { e });
+            form.push(button("configure", ctx.t("cargo.bag.configure")));
+            return form;
+        }
+    };
+    let size = format!("{} × {} mm", number(lang, &template["width_mm"]), number(lang, &template["height_mm"]));
+    form.info("size", &ctx.t("cargo.bag.title"), size);
+    push_preview(&mut form, ctx.t("cargo.bag.title"), frame_bag_preview_svg(ctx.app));
+    let paper = ctx.sel("paper", "full");
+    form.push(selector(
+        "paper",
+        &ctx.t("cargo.bag.pdfPaper"),
+        choices(lang, &[("full", "cargo.bag.pdfFull"), ("a4", "cargo.bag.pdfA4")]),
+        &paper,
+    ));
+    if paper == "a4" {
+        let tiles = match bag_tiles(ctx.app) {
+            Ok([columns, rows]) => {
+                let n = |v: usize| v.to_string();
+                lang.f("officina.bagTiles", &[("count", &n(columns * rows)), ("columns", &n(columns)), ("rows", &n(rows))])
+            }
+            Err(e) => e,
+        };
+        form.info("tiles", &ctx.t("cargo.bag.pdfA4"), tiles);
+    }
+    form.push(button("pdf", ctx.t("cargo.bag.pdfExport")).hint(ctx.t("cargo.bag.pdfHelp")));
+    form.push(button("svg", ctx.t("cargo.bag.templateExport")).hint(ctx.t("cargo.bag.templateHelp")));
+    form
+}
+
+fn bag_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    clear_error(app);
+    if key == "configure" {
+        app.open_command("bags");
+        return Ok(None);
+    }
+    save(app, key)?;
+    app.reset_draft();
+    Ok(None)
+}
+
+fn bag_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    if !matches!(key, "pdf" | "svg") {
+        return Ok(None);
+    }
+    let lang = app.lang();
+    let template = bag_template(app)?;
+    if key == "svg" {
+        let svg = template["svg"].as_str().unwrap_or_default();
+        return Ok(Some((file_name(lang, "file.bagTemplate", &[], "svg"), svg.as_bytes().to_vec())));
+    }
+    let a4 = sel_of(app, "paper").as_deref() == Some("a4");
+    let outside = |v: &Value| v.as_f64().is_none_or(|v| !(100.0..=2000.0).contains(&v));
+    if !a4 && (outside(&template["width_mm"]) || outside(&template["height_mm"])) {
+        return Err(lang.t("cargo.bag.pdfTooLarge").into());
+    }
+    let sheet = bag_sheet(&template)?;
+    let bytes = if a4 { crate::sheet_pdf::encode_bag_a4(&sheet)?.0 } else { crate::sheet_pdf::encode_bag_template(sheet)? };
+    let name = file_name(lang, "file.bagTemplate", &[], "pdf");
+    let name = if a4 { name.replace(".pdf", "-a4.pdf") } else { name };
+    Ok(Some((name, bytes)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_words_follow_studio() {
+        assert_eq!(file_word("Obliquo → movimento e piantone a4"), "obliquo-movimento-e-piantone-a4");
+        assert_eq!(file_word("  Straße – Größe "), "strasse-grosse");
+        assert_eq!(file_word("Tube oblique → boîtier de pédalier"), "tube-oblique-boitier-de-pedalier");
+        assert_eq!(file_word("ªœ"), "");
+    }
+
+    #[test]
+    fn numbers_follow_studio() {
+        assert_eq!(decimal(Lang::En, 12.0), "12");
+        assert_eq!(decimal(Lang::En, 12.345), "12.35");
+        assert_eq!(decimal(Lang::It, 1234.5), "1234,5");
+        assert_eq!(number(Lang::It, &Value::Null), "—");
+    }
+
+    #[test]
+    fn base64_decodes_like_atob() {
+        assert_eq!(base64("SGVsbG8sIHdvcmxkIQ==").unwrap(), b"Hello, world!");
+        assert_eq!(base64("YQ==").unwrap(), b"a");
+        assert!(base64("*").is_err());
+    }
 }

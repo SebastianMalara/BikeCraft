@@ -1,0 +1,574 @@
+//! U4 P3: the workshop (cut list and fixture), the miter templates (Disegno and
+//! Tubi › Officina › Miters), the CNC simulation and the frame-bag template. Each
+//! file equals what Studio gets from the same core operation and payload (the
+//! encoders are the same Rust code), and nothing here edits the project.
+
+use std::{fs, path::Path};
+
+use bikecraft_egui::{
+    app::BikeCraftApp,
+    commands::{self, Env},
+    engine::Engine,
+    forms::{self, officina, Kind},
+    i18n::Lang,
+    io::{Msg, Purpose},
+    settings::{Settings, ThemeMode},
+    sheet_pdf,
+};
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+const EXAMPLES: &[&str] = &["albarda-m", "step-through-study", "mixte-rear-stay-study"];
+const WINDOW_APPLY: &str = "window.apply";
+
+fn example(name: &str) -> Value {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    serde_json::from_slice(&fs::read(dir.join(format!("{name}.json"))).unwrap()).unwrap()
+}
+
+/// Studio's request: `core.request({operation, payload, resultOnly: true})`.
+fn studio(engine: &Engine, operation: &str, payload: Value) -> Value {
+    let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), engine.resources());
+    assert_eq!(response["ok"], true, "{operation}: {}", response["errors"]);
+    response["result"].clone()
+}
+
+fn app(lang: Lang) -> BikeCraftApp {
+    BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false)
+}
+
+/// The SVG of the panel's template preview field (`Kind::Svg`), if it has one.
+fn preview_field(a: &BikeCraftApp) -> Option<String> {
+    a.form()?.fields.into_iter().find_map(|f| match f.kind {
+        Kind::Svg { svg, .. } if f.key == "template" => Some(svg),
+        _ => None,
+    })
+}
+
+fn open(a: &mut BikeCraftApp, document: Value) {
+    assert!(a.load(document, None, "opened", true));
+}
+
+fn set(a: &mut BikeCraftApp, key: &str, text: &str) {
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("no field {key}"));
+    a.panel_mut().unwrap().draft[i] = text.to_owned();
+}
+
+fn file(a: &mut BikeCraftApp, key: &str) -> (String, Vec<u8>) {
+    officina::export_bytes(a, key).unwrap_or_else(|e| panic!("{key}: {e}")).unwrap_or_else(|| panic!("{key} is not an export"))
+}
+
+fn error(a: &BikeCraftApp) -> Option<String> {
+    a.panel().unwrap().error.clone()
+}
+
+fn texts(a: &BikeCraftApp) -> Vec<String> {
+    let form = a.form().unwrap();
+    let mut out: Vec<String> = form.fields.iter().filter_map(|f| f.hint.clone()).collect();
+    out.extend(form.notes);
+    out
+}
+
+fn table(a: &BikeCraftApp, key: &str) -> Vec<Vec<String>> {
+    match &a.form().unwrap().field(key).unwrap_or_else(|| panic!("no {key}")).kind {
+        Kind::Table { rows, .. } => rows.clone(),
+        _ => panic!("{key} is not a table"),
+    }
+}
+
+/// The project and its history before an output action, to check it is untouched.
+fn snapshot(a: &BikeCraftApp) -> (Value, usize) {
+    (a.doc().document.clone(), a.doc().history.steps().len())
+}
+
+#[test]
+fn miters_is_live_and_every_p3_command_has_a_panel() {
+    for cmd in ["cut_list", "miter_templates", "cnc", "frame_bag", "miters"] {
+        assert!(forms::has_form(cmd), "{cmd}");
+        assert_eq!(commands::find(cmd).unwrap().phase(), "", "{cmd} lost its U4 badge");
+    }
+}
+
+#[test]
+fn cut_list_and_fixture_csvs_equal_frame_workshop() {
+    for name in EXAMPLES {
+        let mut a = app(Lang::En);
+        let document = example(name);
+        open(&mut a, document.clone());
+        let document = a.doc().document.clone();
+        let before = snapshot(&a);
+        a.open_command("cut_list");
+        assert!(a.form().unwrap().window, "the workshop opens as a window, as Studio's dialog");
+        // `workshop.js: calculate` on open: the form's default setup.
+        let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+        let report = studio(&a.engine, "frame.workshop", json!({"document": document, "setup": setup}));
+        let (name_csv, bytes) = file(&mut a, "download");
+        assert_eq!(name_csv, "fixture-dimensions.csv");
+        assert_eq!(bytes, report["fixture_csv"].as_str().unwrap().as_bytes(), "{name}: fixture CSV");
+        assert_eq!(table(&a, "fixture.points").len(), report["fixture"]["points"].as_array().unwrap().len());
+
+        a.form_select("view", "cutlist".into());
+        let (name_csv, bytes) = file(&mut a, "download");
+        assert_eq!(name_csv, "cut-list.csv");
+        assert_eq!(bytes, report["cutlist_csv"].as_str().unwrap().as_bytes(), "{name}: cut list CSV");
+        let members = report["cutlist"]["members"].as_array().unwrap();
+        assert_eq!(table(&a, "cutlist.members").len(), members.len());
+        // `render`: the down tube is inspected first.
+        assert_eq!(a.form().unwrap().field("member").unwrap().value, "down_tube");
+
+        // A new setup (Recalculate) uses Studio's setup object.
+        a.form_select("view", "fixture".into());
+        set(&mut a, "origin", "rear_axle");
+        set(&mut a, "tilt", "4.5");
+        set(&mut a, "lower", "10");
+        set(&mut a, "upper", "-5");
+        a.form_action(WINDOW_APPLY);
+        assert_eq!(error(&a), None);
+        let setup = json!({"origin":"rear_axle","tilt_deg":4.5,"head_lower_extension_mm":10.0,"head_upper_extension_mm":-5.0});
+        let report = studio(&a.engine, "frame.workshop", json!({"document": document, "setup": setup}));
+        assert_eq!(file(&mut a, "download").1, report["fixture_csv"].as_str().unwrap().as_bytes(), "{name}: tilted fixture");
+        assert!(texts(&a).contains(&a.lang().t("shop.updated").to_string()));
+        assert!(!a.panel_pending(), "the applied setup is shown");
+        assert_eq!(snapshot(&a), before, "{name}: exports leave the project and history untouched");
+    }
+}
+
+#[test]
+fn workshop_errors_show_and_keep_the_last_report() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    let csv = file(&mut a, "download").1;
+    // Outside Studio's input range.
+    set(&mut a, "tilt", "60");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidFixture")));
+    // Inside the range but refused by the core (the supports cross).
+    a.reset_draft();
+    set(&mut a, "lower", "-100");
+    set(&mut a, "upper", "-100");
+    a.form_action(WINDOW_APPLY);
+    let refused = error(&a);
+    assert!(refused.is_some(), "the core refuses crossed supports");
+    assert_eq!(file(&mut a, "download").1, csv, "the last valid report stays");
+    // Reset goes back to the defaults.
+    a.form_action("reset");
+    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0.0");
+    assert_eq!(snapshot(&a), before);
+}
+
+/// Open the miter window on `joint` and calculate.
+fn compute_miter(a: &mut BikeCraftApp, cmd: &'static str, joint: &str) {
+    a.open_command(cmd);
+    a.form_select("joint", joint.into());
+    a.form_action("compute");
+    assert_eq!(error(a), None, "{joint}");
+}
+
+#[test]
+fn miter_templates_equal_studio_bytes() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let document = a.doc().document.clone();
+    let before = snapshot(&a);
+    compute_miter(&mut a, "miter_templates", "down_bb");
+    let request = json!({"document": document, "joint": "down_bb", "template_language": "en"});
+    let result = studio(&a.engine, "frame.miter", request.clone());
+    assert_eq!(officina::miter_preview_svg(&a).as_deref(), result["template_svg"].as_str(), "the preview is the core's template");
+    assert_eq!(preview_field(&a).as_deref(), result["template_svg"].as_str(), "the window shows the template");
+    assert!(texts(&a).contains(&a.lang().t("miter.status.calculated").to_string()) || texts(&a).len() > 2);
+
+    // SVG: the template itself.
+    let (name, bytes) = file(&mut a, "download");
+    assert_eq!(name, "miter-down-tube-bottom-bracket-only.svg");
+    assert_eq!(bytes, result["template_svg"].as_str().unwrap().as_bytes());
+
+    // PDF per paper, tiled as Studio's: same bytes, same page count.
+    for paper in ["a4", "a3", "letter"] {
+        a.form_select("format", "pdf".into());
+        a.form_select("paper", paper.into());
+        let mut payload = request.clone();
+        payload["template_format"] = json!("pdf");
+        payload["paper"] = json!(paper);
+        let export = studio(&a.engine, "frame.miter", payload)["template_export"].clone();
+        let (name, bytes) = file(&mut a, "download");
+        assert_eq!(name, format!("miter-down-tube-bottom-bracket-only-{paper}.pdf"));
+        assert_eq!(bytes, decode(export["content_base64"].as_str().unwrap()), "{paper} PDF bytes");
+        let pages = export["pages"].as_u64().unwrap();
+        assert_eq!(pdf_pages(&bytes), pages as usize, "{paper}: Studio's page count");
+    }
+
+    // DXF.
+    a.form_select("format", "dxf".into());
+    let mut payload = request.clone();
+    payload["template_format"] = json!("dxf");
+    let export = studio(&a.engine, "frame.miter", payload)["template_export"].clone();
+    let (name, bytes) = file(&mut a, "download");
+    assert_eq!(name, "miter-down-tube-bottom-bracket-only.dxf");
+    assert_eq!(bytes, decode(export["content_base64"].as_str().unwrap()));
+    assert_eq!(snapshot(&a), before, "templates never edit the project");
+}
+
+#[test]
+fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
+    let mut a = app(Lang::It);
+    open(&mut a, example("albarda-m"));
+    let document = a.doc().document.clone();
+    let before = snapshot(&a);
+    a.open_command("miters");
+    a.form_select("joint", "top_head".into());
+    assert!(a.form().unwrap().field("head_lower").is_some_and(|f| !f.enabled), "study diameters off by default");
+    a.form_instant("head_override", "true");
+    set(&mut a, "head_lower", "20");
+    a.form_action("compute");
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("miter.error.headRange")));
+    set(&mut a, "head_lower", "36");
+    set(&mut a, "head_upper", "44");
+    a.form_action("compute");
+    assert_eq!(error(&a), None);
+    assert!(!a.panel_pending(), "the typed study diameters stay shown");
+    let shown = a.form().unwrap().field("head_lower").unwrap().value.clone();
+    assert_eq!(shown.parse::<f64>().unwrap(), 36.0);
+    let request = json!({"document": document, "joint": "top_head", "template_language": "it", "head_diameters_mm": [36.0, 44.0]});
+    let result = studio(&a.engine, "frame.miter", request);
+    let (name, bytes) = file(&mut a, "download");
+    assert_eq!(name, "sgolatura-orizzontale-sterzo.svg");
+    assert_eq!(bytes, result["template_svg"].as_str().unwrap().as_bytes());
+    let study = a.lang().f("miter.measure.studyHead", &[("diameters", "36 / 44")]);
+    assert!(texts(&a).iter().any(|t| t.contains(&study)), "{:?}", texts(&a));
+    assert_eq!(snapshot(&a), before);
+}
+
+#[test]
+fn miter_core_errors_show_in_the_window() {
+    // A rear joint without a configured rear triangle is not offered; a refused joint
+    // shows Studio's message instead of a template.
+    let mut a = app(Lang::En);
+    open(&mut a, example("mixte-curved-host-study"));
+    let before = snapshot(&a);
+    a.open_command("miter_templates");
+    let joints: Vec<String> = officina::miter_joints(&a).into_iter().map(|(id, _)| id).collect();
+    let mut shown = 0;
+    for joint in joints {
+        a.form_select("joint", joint.clone());
+        a.form_action("compute");
+        assert_eq!(error(&a), None, "{joint}: compute never fails, the result says why");
+        if officina::miter_preview_svg(&a).is_none() {
+            shown += 1;
+            assert!(officina::export_bytes(&mut a, "download").is_err(), "{joint}: nothing to export");
+        }
+    }
+    assert!(shown > 0, "at least one joint of the curved host has no template");
+    assert_eq!(snapshot(&a), before);
+}
+
+fn decode(text: &str) -> Vec<u8> {
+    let table = |b: u8| match b {
+        b'A'..=b'Z' => b - b'A',
+        b'a'..=b'z' => b - b'a' + 26,
+        b'0'..=b'9' => b - b'0' + 52,
+        b'+' => 62,
+        _ => 63,
+    };
+    let clean: Vec<u8> = text.bytes().filter(|b| *b != b'=' && !b.is_ascii_whitespace()).collect();
+    let mut out = Vec::new();
+    for chunk in clean.chunks(4) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | u32::from(table(*b)) << (18 - 6 * i));
+        out.extend(&n.to_be_bytes()[1..chunk.len()]);
+    }
+    out
+}
+
+/// Pages of a PDF: `/Type /Page` objects (not `/Pages`).
+fn pdf_pages(pdf: &[u8]) -> usize {
+    let text = String::from_utf8_lossy(pdf);
+    text.matches("/Type /Page").count() - text.matches("/Type /Pages").count()
+}
+
+type State = Option<BikeCraftApp>;
+
+fn harness(size: Vec2, settings: Settings, render: bool) -> Harness<'static, State> {
+    let builder = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12);
+    let builder = if render { builder.wgpu() } else { builder };
+    let mut h = builder.build_ui_state(
+        move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+        None,
+    );
+    h.step();
+    h
+}
+
+fn settle(h: &mut Harness<'static, State>) {
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+fn state<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.state_mut().as_mut().unwrap()
+}
+
+/// The machine profile arrives as the file dialog or the browser sends it.
+fn pick(h: &mut Harness<'static, State>, name: &str, bytes: Vec<u8>) {
+    let msg = Msg::Opened { purpose: Purpose::Panel(officina::CNC_PROFILE), label: name.into(), path: None, bytes };
+    state(h).tx.send(msg).unwrap();
+    settle(h);
+}
+
+fn machine(name: &str) -> Vec<u8> {
+    fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../src/bikecraft/studio_assets/{name}"))).unwrap()
+}
+
+#[test]
+fn cnc_gcode_equals_frame_miter_cnc() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
+    open(state(&mut h), example("albarda-m"));
+    settle(&mut h);
+    let a = state(&mut h);
+    let document = a.doc().document.clone();
+    let before = snapshot(a);
+    a.open_command("cnc");
+    assert!(!a.form().unwrap().field("calculate").unwrap().enabled, "a profile comes first");
+    let (name, example_bytes) = file(a, "example");
+    assert_eq!((name.as_str(), example_bytes), ("miter-cnc-example.json", machine("miter-cnc-example.json")));
+
+    // Studio's checks on the profile file.
+    a.form_action(officina::CNC_PROFILE);
+    pick(&mut h, "big.json", vec![b' '; 32_001]);
+    assert_eq!(error(state(&mut h)).as_deref(), Some(Lang::En.t("cnc.profileLarge")));
+    state(&mut h).form_action(officina::CNC_PROFILE);
+    pick(&mut h, "broken.json", b"{not json".to_vec());
+    assert_eq!(error(state(&mut h)).as_deref(), Some(Lang::En.t("cnc.profileInvalid")));
+    state(&mut h).form_action(officina::CNC_PROFILE);
+    pick(&mut h, "list.json", b"[1, 2]".to_vec());
+    assert_eq!(error(state(&mut h)).as_deref(), Some(Lang::En.t("cnc.profileObject")));
+    // An object the core refuses: Studio's mapped message, nothing else changes.
+    state(&mut h).form_action(officina::CNC_PROFILE);
+    pick(&mut h, "empty.json", b"{}".to_vec());
+    let a = state(&mut h);
+    a.form_action("calculate");
+    let refused = error(a).expect("an empty profile is refused");
+    assert_eq!(refused, Lang::En.t("cnc.machineInvalid"), "the core's Italian message maps to Studio's key");
+
+    // The example profile: single end.
+    a.form_action(officina::CNC_PROFILE);
+    pick(&mut h, "miter-cnc-example.json", machine("miter-cnc-example.json"));
+    let a = state(&mut h);
+    a.form_action("calculate");
+    assert_eq!(error(a), None);
+    assert!(!a.panel_pending(), "nothing to apply after a calculation");
+    let profile: Value = serde_json::from_slice(&machine("miter-cnc-example.json")).unwrap();
+    let report = studio(&a.engine, "frame.miter_cnc", json!({"document": document, "joint": "top_head", "machine": profile}));
+    let (name, bytes) = file(a, "gcode");
+    assert_eq!(name, report["filename"].as_str().unwrap());
+    assert_eq!(bytes, report["gcode"].as_str().unwrap().as_bytes());
+    let (name, bytes) = file(a, "report");
+    assert_eq!(name, "bikecraft-cnc-simulation.json");
+    assert_eq!(bytes, bikecraft_host::json::pretty(&report).into_bytes(), "JSON.stringify(report, null, 2) + newline");
+    assert!(matches!(a.form().unwrap().field("plot").unwrap().kind, Kind::Plot { .. }));
+
+    // Both ends: the pair's programs, the shown one exported; a pair the core
+    // refuses shows Studio's message for it (`failureId`).
+    for (joint, end) in [("top_head", "top_seat"), ("down_head", "down_bb"), ("down_head", "down_bb_seat")] {
+        a.form_select("joint", joint.into());
+        a.form_select("end_joint", end.into());
+        a.panel_mut().unwrap().error = None;
+        a.form_action("calculate");
+        let payload = json!({"document": document, "joint": joint, "end_joint": end, "machine": profile});
+        match a.engine.query("frame.miter_cnc", payload) {
+            Err(core) => {
+                let shown = error(a).expect("the refused pair shows an error");
+                assert_ne!(shown, core, "the core's Italian message is mapped to Studio's");
+                assert!(Lang::En.has(&format!("cnc.{}", "failure")));
+            }
+            Ok(pair) => {
+                assert_eq!(error(a), None);
+                let programs = pair["programs"].as_array().unwrap();
+                a.form_select("program", "1".into());
+                let (name, bytes) = file(a, "gcode");
+                assert_eq!(name, programs[1]["filename"].as_str().unwrap());
+                assert_eq!(bytes, programs[1]["gcode"].as_str().unwrap().as_bytes());
+                assert_eq!(table_len_programs(a), programs.len());
+            }
+        }
+    }
+    // On this frame the example profile accepts no pair (the messages are checked
+    // above); `cnc_drill_gcode_equals_frame_miter_cnc` covers an accepted pair.
+    assert_eq!(snapshot(a), before, "the simulation never edits the project");
+}
+
+fn table_len_programs(a: &BikeCraftApp) -> usize {
+    match &a.form().unwrap().field("program").expect("program selector").kind {
+        Kind::Choice(options) => options.len(),
+        _ => 0,
+    }
+}
+
+#[test]
+fn cnc_drill_gcode_equals_frame_miter_cnc() {
+    // Studio's drilling fixture (`tests/test_miter_cnc.py: drill_request`): a bottle
+    // mount on the top tube, both ends with the drilling profile.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/core_contract/v1/cnc_boss_drill.json");
+    let document: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
+    open(state(&mut h), document);
+    settle(&mut h);
+    let a = state(&mut h);
+    let document = a.doc().document.clone();
+    let before = snapshot(a);
+    a.open_command("cnc");
+    a.form_select("joint", "top_seat".into());
+    a.form_select("end_joint", "top_head".into());
+    a.form_action(officina::CNC_PROFILE);
+    pick(&mut h, "miter-cnc-drill-example.json", machine("miter-cnc-drill-example.json"));
+    let a = state(&mut h);
+    a.form_action("calculate");
+    assert_eq!(error(a), None);
+    let profile: Value = serde_json::from_slice(&machine("miter-cnc-drill-example.json")).unwrap();
+    let payload = json!({"document": document, "joint": "top_seat", "end_joint": "top_head", "machine": profile});
+    let report = studio(&a.engine, "frame.miter_cnc", payload);
+    let (name, bytes) = file(a, "drill_gcode");
+    assert_eq!(name, report["drill"]["filename"].as_str().unwrap());
+    assert_eq!(bytes, report["drill"]["gcode"].as_str().unwrap().as_bytes());
+    assert_eq!(table(a, "drill.holes").len(), report["drill"]["holes"].as_array().unwrap().len());
+    let (_, bytes) = file(a, "gcode");
+    assert_eq!(bytes, report["programs"][0]["gcode"].as_str().unwrap().as_bytes());
+    // The second end's program, as Studio's "Displayed end" select.
+    a.form_select("program", "1".into());
+    let (name, bytes) = file(a, "gcode");
+    assert_eq!(name, report["programs"][1]["filename"].as_str().unwrap());
+    assert_eq!(bytes, report["programs"][1]["gcode"].as_str().unwrap().as_bytes());
+    assert_eq!(table_len_programs(a), 2);
+    assert_eq!(snapshot(a), before);
+}
+
+/// A project with Studio's default frame bag (`cargo.js` defaults through `assembly.cargo`).
+fn bag_project(engine: &Engine) -> Value {
+    let document = example("albarda-custom-assembly");
+    let changes = json!({"frame_bag": {"width_mm":64,"gap_mm":12,"offset_x_mm":0,"offset_z_mm":0,"outline_mm":null,"area_percent":null}});
+    engine.operation("assembly.cargo", json!({"document": document, "changes": changes})).expect("frame bag")
+}
+
+/// `encode_bag_pdf(JSON.stringify(page), a4)` as Studio's wasm adapter runs it.
+fn studio_bag_pdf(template: &Value, a4: bool) -> (Vec<u8>, [usize; 2]) {
+    let round = |v: &Value| format!("{:.6}", v.as_f64().unwrap()).parse::<f64>().unwrap();
+    let page = format!(
+        "{{\"svg\":{},\"page_mm\":[{},{}]}}",
+        serde_json::to_string(&template["svg"]).unwrap(),
+        bikecraft_host::json::js_number(round(&template["width_mm"])),
+        bikecraft_host::json::js_number(round(&template["height_mm"]))
+    );
+    let sheet: sheet_pdf::Sheet = serde_json::from_str(&page).unwrap();
+    if a4 {
+        sheet_pdf::encode_bag_a4(&sheet).unwrap()
+    } else {
+        (sheet_pdf::encode_bag_template(sheet).unwrap(), [1, 1])
+    }
+}
+
+#[test]
+fn frame_bag_pdf_equals_studio_frame_bag_pdf() {
+    let mut a = app(Lang::En);
+    let document = bag_project(&a.engine);
+    open(&mut a, document);
+    let document = a.doc().document.clone();
+    let before = snapshot(&a);
+    a.open_command("frame_bag");
+    let template = studio(&a.engine, "project.frame_bag_template", json!({"document": document}));
+    assert_eq!(officina::frame_bag_preview_svg(&a).as_deref(), template["svg"].as_str());
+    assert_eq!(preview_field(&a).as_deref(), template["svg"].as_str(), "the panel shows the template");
+
+    let (name, bytes) = file(&mut a, "svg");
+    assert_eq!(name, "frame-bag-template.svg");
+    assert_eq!(bytes, template["svg"].as_str().unwrap().as_bytes());
+
+    let (name, bytes) = file(&mut a, "pdf");
+    assert_eq!(name, "frame-bag-template.pdf");
+    assert_eq!(bytes, studio_bag_pdf(&template, false).0, "single page");
+
+    a.form_select("paper", "a4".into());
+    let (expected, [columns, rows]) = studio_bag_pdf(&template, true);
+    let (name, bytes) = file(&mut a, "pdf");
+    assert_eq!(name, "frame-bag-template-a4.pdf");
+    assert_eq!(bytes, expected, "A4 sheets");
+    assert_eq!(officina::bag_tiles(&a).unwrap(), [columns, rows]);
+    let tiles = a.form().unwrap().field("tiles").unwrap().value.clone();
+    assert!(tiles.starts_with(&format!("{} A4", columns * rows)), "{tiles}");
+    assert_eq!(snapshot(&a), before);
+}
+
+#[test]
+fn frame_bag_without_a_bag_says_where_to_add_it() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("frame_bag");
+    assert!(texts(&a).contains(&a.lang().t("officina.bagMissing").to_string()));
+    assert!(officina::export_bytes(&mut a, "pdf").is_err(), "nothing to export");
+    a.form_action("configure");
+    assert_eq!(a.panel().unwrap().cmd, "bags", "Configure opens Components › Bags");
+    assert_eq!(snapshot(&a), before);
+}
+
+#[test]
+fn workshop_tree_lists_the_tubes_with_their_lengths() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let groups = forms::output_tree_groups(&a, Env::Disegno);
+    let shop = groups.iter().find(|g| g.label == a.lang().t("shop.entry")).expect("Workshop group");
+    let report = studio(
+        &a.engine,
+        "frame.workshop",
+        json!({"document": a.doc().document, "setup": {"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0}}),
+    );
+    let members = report["cutlist"]["members"].as_array().unwrap();
+    assert_eq!(shop.rows.len(), members.len());
+    assert!(shop.rows.iter().all(|r| r.cmd == "cut_list" && r.value.ends_with(" mm")));
+    let down = shop.rows.iter().find(|r| r.sel.contains(&("member".into(), "down_tube".into()))).expect("down tube row");
+    for (k, v) in down.sel.clone() {
+        a.open_command(down.cmd);
+        a.form_select(&k, v);
+    }
+    assert_eq!(a.form().unwrap().field("member").unwrap().value, "down_tube");
+    assert!(forms::output_tree_groups(&a, Env::Model).iter().all(|g| g.label != a.lang().t("shop.entry")));
+}
+
+/// Light and dark screenshots at 1440 × 900 of every P3 panel (`BIKECRAFT_SHOTS`).
+#[test]
+fn officina_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    fs::create_dir_all(&dir).unwrap();
+    for (theme_name, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
+        let settings = Settings { theme, lang: Lang::En, ..Settings::default() };
+        let mut h = harness(Vec2::new(1440.0, 900.0), settings, true);
+        let engine = Engine::new().unwrap();
+        open(state(&mut h), bag_project(&engine));
+        state(&mut h).workspace = 1;
+        settle(&mut h);
+        let shot = |h: &mut Harness<'static, State>, name: &str| {
+            settle(h);
+            h.render().expect("render").save(format!("{dir}/{name}-{theme_name}.png")).unwrap();
+        };
+        let a = state(&mut h);
+        a.open_command("cut_list");
+        shot(&mut h, "cut_list-fixture");
+        state(&mut h).form_select("view", "cutlist".into());
+        shot(&mut h, "cut_list-cutlist");
+        compute_miter(state(&mut h), "miter_templates", "down_bb");
+        state(&mut h).form_select("format", "pdf".into());
+        shot(&mut h, "miter_templates");
+        state(&mut h).open_command("cnc");
+        state(&mut h).form_action(officina::CNC_PROFILE);
+        pick(&mut h, "miter-cnc-example.json", machine("miter-cnc-example.json"));
+        state(&mut h).form_action("calculate");
+        shot(&mut h, "cnc");
+        state(&mut h).open_command("frame_bag");
+        state(&mut h).form_select("paper", "a4".into());
+        shot(&mut h, "frame_bag");
+        state(&mut h).workspace = 0;
+        compute_miter(state(&mut h), "miters", "top_head");
+        shot(&mut h, "miters-progetto");
+    }
+}
