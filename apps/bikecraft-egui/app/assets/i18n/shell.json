@@ -1544,12 +1544,12 @@
     "pt": "Importar"
   },
   "import_bcad": {
-    "it": "BikeCAD (.bcad)…",
-    "en": "BikeCAD (.bcad)…",
-    "de": "BikeCAD (.bcad)…",
-    "es": "BikeCAD (.bcad)…",
-    "fr": "BikeCAD (.bcad)…",
-    "pt": "BikeCAD (.bcad)…"
+    "it": "File di progetto BCAD (.bcad)…",
+    "en": "BCAD project file (.bcad)…",
+    "de": "BCAD-Projektdatei (.bcad)…",
+    "es": "Archivo de proyecto BCAD (.bcad)…",
+    "fr": "Fichier de projet BCAD (.bcad)…",
+    "pt": "Ficheiro de projeto BCAD (.bcad)…"
   },
   "import_bgc_file": {
     "it": "bikegeocalc: file…",

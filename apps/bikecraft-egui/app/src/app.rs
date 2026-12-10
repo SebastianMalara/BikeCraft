@@ -58,7 +58,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
 
 /// Where an import under review came from.
 pub enum ImportSource {
-    /// A BikeCAD file: its text and the preset that fills what it lacks.
+    /// A `.bcad` project file: its text and the preset that fills what it lacks.
     Bcad {
         text: String,
         preset: String,
