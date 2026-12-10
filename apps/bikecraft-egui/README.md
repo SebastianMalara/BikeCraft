@@ -403,6 +403,17 @@ U4 complete, with the gate fixes: 19.18 MB raw, 6.69 MB gzip, 4.67 MB brotli
 measured 4 674 545 with wasm-bindgen 0.2.130).
 With K1 P2 (the kinematics study in the shell): 19.25 MB raw, 6.72 MB gzip,
 4.70 MB brotli (4 697 002 bytes, 507 002 over).
+U5 (export encoders in a lazy worker, `docs/u5-export-worker.md`): 4 069 950 bytes
+brotli, back under the U4 budget.
+Wave 1 issue fixes and the drivetrain configurator: 17.39 MB raw, 5.87 MB gzip,
+4 182 384 bytes brotli.
+Wave 2 (rider wizard and sizes, CSV import with Settings search and the tube list,
+revision archive, encrypted sharing and templates): 17.66 MB raw, 5.97 MB gzip,
+4 253 634 bytes brotli (+32.0 KB CSV import, Settings and tube list; +13.4 KB wizard;
++26.8 KB archive, sharing and templates, of which the AES-GCM crates are 2–3 KB).
+**Budget raised to 4.26 MB (4 260 000 bytes)** for wave 2 by the user's decision
+(2026-12-10): 6 366 bytes left. The next large item that could leave the module is
+the embedded component catalogue (2.49 MB raw, about 84 KB brotli).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables
