@@ -370,7 +370,7 @@ fn typed(c: &Ctx, key: &str, default: &str) -> String {
 fn photo(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Form::default() };
     f.notes.push(c.t("comparison.photoHelp"));
-    f.push(button(c, OPEN_PHOTO, "comparison.photoFile", true));
+    f.push(button(c, OPEN_PHOTO, "quote.photoFile", true));
     let loaded =
         with(c.app, |state| state.photo.as_ref().map(|p| (p.name.clone(), p.width, p.height, p.href.clone(), p.calibration.clone())));
     let Some((name, width, height, href, calibration)) = loaded else {

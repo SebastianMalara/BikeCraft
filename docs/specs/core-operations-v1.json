@@ -5,6 +5,11 @@
   "fixture_root": "tests/fixtures/core_contract/v1",
   "fixture_manifest": "tests/fixtures/core_contract/v1/manifest.json",
   "proof_suite": "tests/test_core_contract.py",
+  "operation_boundaries": {
+    "core-target": "Domain operation with a Python reference contract and Rust parity coverage",
+    "rust-core": "Domain operation exposed by Rust native and WebAssembly, with Rust contract tests",
+    "host-compatibility": "Operation implemented by a host adapter"
+  },
   "comparison": {
     "length_mm_absolute": 0.000001,
     "angle_deg_absolute": 0.00000001,
@@ -14,6 +19,94 @@
     "informative": ["human-readable diagnostics", "floating-point serialization", "CAD and SVG byte serialization"]
   },
   "operations": [
+    {
+      "id": "beam.document.create",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["rear_support"],
+      "result": "Validated Beam study document built from a reference assembly, with an optional rear support",
+      "fixtures": [],
+      "independent_proof": "Creating a study from the beam plate-path example produces a document that can be loaded and compiled.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_beam_operations"]
+    },
+    {
+      "id": "beam.document.load",
+      "boundary": "rust-core",
+      "required_payload_fields": ["study"],
+      "optional_payload_fields": [],
+      "result": "Normalized study document and its resolved Beam data",
+      "fixtures": [],
+      "independent_proof": "The example study loads and returns the same Beam data as compile. A rear axle too short to span the dropout plates is rejected.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_beam_operations"]
+    },
+    {
+      "id": "beam.compile",
+      "boundary": "rust-core",
+      "required_payload_fields": ["study"],
+      "optional_payload_fields": [],
+      "result": "CAD plan compiled from the Beam study, including resolved Beam data and engine metadata",
+      "fixtures": [],
+      "independent_proof": "The compiled example contains engine metadata and the same resolved Beam data as load.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_beam_operations"]
+    },
+    {
+      "id": "kinematics.solve",
+      "boundary": "rust-core",
+      "required_payload_fields": ["study"],
+      "optional_payload_fields": ["sample_count"],
+      "result": "Suspension travel sweep with sampled poses, leverage and drivetrain measurements, and diagnostics. The sample count is 2 to 1001 and defaults to 101.",
+      "fixtures": [],
+      "independent_proof": "The middle pose of a three-sample sweep on the Horst four-bar fixture equals a direct midpoint query.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_kinematics_operations"]
+    },
+    {
+      "id": "kinematics.pose",
+      "boundary": "rust-core",
+      "required_payload_fields": ["study", "fraction"],
+      "optional_payload_fields": [],
+      "result": "One suspension pose and its measurements at a sweep fraction from 0 (top-out) to 1 (end of travel)",
+      "fixtures": [],
+      "independent_proof": "A midpoint query agrees with the sampled sweep and still agrees after the study is saved and reopened.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_kinematics_operations"]
+    },
+    {
+      "id": "project.kinematics.apply",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document", "study"],
+      "optional_payload_fields": [],
+      "result": "Updated project document with the validated study stored in suspension_kinematics. A null study clears it.",
+      "fixtures": [],
+      "independent_proof": "A study applied to a new project survives normalization and yields the same midpoint pose when reopened.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_exposes_kinematics_operations"]
+    },
+    {
+      "id": "project.cad_plan",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["space"],
+      "result": "CAD body plan with shape parameters in ground coordinates by default, or frame coordinates when requested",
+      "fixtures": [],
+      "independent_proof": "The advanced tubing example yields a nine-body frame plan with a section loft and preserves the request ID.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_executes_cad_plan"]
+    },
+    {
+      "id": "project.cad_mesh",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["space"],
+      "result": "Tessellated preview mesh with per-body vertices and triangle indices in ground coordinates by default, or frame coordinates when requested",
+      "fixtures": [],
+      "independent_proof": "The advanced tubing example yields nine preview bodies, each with a nonempty index buffer.",
+      "proof_suite": "crates/bikecraft-wasm/src/lib.rs",
+      "tests": ["engine_executes_cad_mesh"]
+    },
     {
       "id": "drivetrain.picker",
       "boundary": "core-target",

@@ -10,9 +10,9 @@
 //! wasm. The pixmap is uploaded as one texture and drawn by egui.
 //!
 //! Colours: the core paints its SVG with Studio's fixed green-grey palette. On
-//! screen every colour is replaced by a role from the theme's drawing tokens
-//! ([`themed`]), so the sheet, grid and bike follow light and dark mode and carry no
-//! decorative green. Exports (PDF, SVG) are produced by the core and keep white paper.
+//! screen the default colours follow the theme's drawing tokens ([`themed`]).
+//! Project paint and decal colours keep their own RGB values in both themes.
+//! Exports (PDF, SVG) are produced by the core and keep white paper.
 
 use crate::engine::{Cap, Drawing, Prim, Rgba, Seg};
 use bikecraft_ui_kit::theme::DrawingTokens;
@@ -44,6 +44,9 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 /// reads in both themes and stays neutral.
 pub fn themed(c: Rgba, d: &DrawingTokens) -> Color {
     let rgb = [(c.r * 255.0).round() as u8, (c.g * 255.0).round() as u8, (c.b * 255.0).round() as u8];
+    if c.authored {
+        return skia(Color32::from_rgb(rgb[0], rgb[1], rgb[2]), c.a);
+    }
     let role = match rgb {
         // Sheet, axle caps, the background rectangle.
         [0xf7, 0xfa, 0xf6] | [0xff, 0xff, 0xff] | [0xf8, 0xfb, 0xf7] => d.bg,
@@ -208,6 +211,41 @@ mod tests {
     use super::*;
     use crate::engine::Engine;
     use bikecraft_ui_kit::theme::Tokens;
+
+    #[test]
+    fn side_view_keeps_authored_paint_and_decals_in_both_themes() {
+        let engine = Engine::new().unwrap();
+        let appearance = serde_json::json!({
+            "base": "#eb3b47",
+            "colors": { "bb_shell": "#edf3ef", "fork": "#f8fff9" },
+            "marks": [
+                { "id": "test-vector", "tube": "seat_tube", "station_pct": 50, "offset_mm": 0,
+                  "size_mm": 35, "rotation_deg": 0, "color": "#38b4e8",
+                  "art": { "kind": "vector", "polygons": [[[-0.4,-0.4], [0.4,-0.4], [0,0.4]]] } },
+                { "id": "test-text", "tube": "down_tube", "station_pct": 50, "offset_mm": 0,
+                  "size_mm": 35, "rotation_deg": 0, "color": "#d08328",
+                  "art": { "kind": "text", "text": "BikeCraft" } }
+            ]
+        });
+        let applied = engine
+            .query("project.appearance", serde_json::json!({"document": Engine::sample_document(), "appearance": appearance}))
+            .unwrap();
+        let drawing = engine.side(&applied["document"], "en").unwrap();
+        let colors: Vec<_> = drawing.prims.iter().flat_map(|p| p.fill.iter().chain(p.stroke.iter().map(|s| &s.color))).collect();
+        let rgb = |c: &Rgba| [c.r, c.g, c.b].map(|channel| (channel * 255.0).round() as u8);
+        for expected in [[235, 59, 71], [237, 243, 239], [248, 255, 249], [56, 180, 232], [208, 131, 40]] {
+            let paint = colors.iter().find(|c| c.authored && rgb(c) == expected).expect("authored paint");
+            for tokens in [Tokens::light(), Tokens::dark()] {
+                let px = themed(**paint, &tokens.drawing).to_color_u8();
+                assert_eq!([px.red(), px.green(), px.blue()], expected);
+            }
+        }
+        // The BB interior and centre lines use the same SVG colours as these
+        // overrides, but still provide their usual contrast in both themes.
+        for expected in [[237, 243, 239], [248, 255, 249]] {
+            assert!(colors.iter().any(|c| !c.authored && rgb(c) == expected));
+        }
+    }
 
     /// Every colour the side view paints maps to a neutral or accent theme colour, in both themes.
     #[test]

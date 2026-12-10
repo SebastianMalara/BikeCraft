@@ -11,9 +11,8 @@
 
 use bikecraft_core::Resources;
 use bikecraft_presentation::drawing_parts::Profile;
-use bikecraft_presentation::export_variant::Rect;
 use bikecraft_presentation::export_variant::{export_variant, Options, TextItem};
-use bikecraft_presentation::standard_dimensions::{self, Choice, Screen};
+use bikecraft_presentation::standard_dimensions::{self, Choice, Rect, Screen};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 

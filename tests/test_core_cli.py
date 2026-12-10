@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -8,6 +9,13 @@ import sys
 def invoke(*args):
     return subprocess.run([sys.executable, '-m', 'bikecraft.cli', *args], text=True,
                           capture_output=True, env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+
+
+def python_operation_ids(inventory):
+    return {
+        row['id'] for row in inventory['operations']
+        if row['boundary'] in {'core-target', 'host-compatibility'}
+    }
 
 
 def test_contract_cli_schema_success_and_structured_failure(tmp_path):
@@ -120,18 +128,25 @@ main()
     )
     assert exported == invoke('core-schema').stdout
     inventory = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
-    assert set(json.loads(exported)['operations']) == {row['id'] for row in inventory['operations']}
+    assert set(json.loads(exported)['operations']) == python_operation_ids(inventory)
 
 
 def test_inventory_operations_fixtures_and_proofs_remain_linked():
     import ast
     from bikecraft.core_payloads import operation_schemas
     matrix = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
-    assert {row['id'] for row in matrix['operations']} == set(operation_schemas())
+    assert python_operation_ids(matrix) == set(operation_schemas())
     for row in matrix['operations']:
-        proof_file = row.get('proof_suite', matrix['proof_suite'])
-        proofs = {node.name for node in ast.walk(ast.parse(Path(proof_file).read_text()))
-                  if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        assert row['boundary'] in matrix['operation_boundaries']
+        proof_file = Path(row.get('proof_suite', matrix['proof_suite']))
+        source = proof_file.read_text()
+        if row['boundary'] == 'rust-core':
+            assert proof_file.suffix == '.rs'
+            proofs = set(re.findall(r'#\[test\]\s*fn\s+(\w+)\(', source))
+        else:
+            assert proof_file.suffix == '.py'
+            proofs = {node.name for node in ast.walk(ast.parse(source))
+                      if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
         assert row['tests'] and set(row['tests']) <= proofs
         for fixture in row['fixtures']:
             assert (Path(matrix['fixture_root']) / fixture).is_file(), fixture

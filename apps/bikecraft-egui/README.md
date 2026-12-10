@@ -22,7 +22,7 @@ a stub panel that names the phase bringing their interface.
 | `app/assets/i18n/` | `shell.json` (the app's own keys, six languages), one `shell-<group>.json` per U3 package (merged at load; a key lives in one file only) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`) |
 | `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
 | `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
-| `app/src/sheet.rs`, `model3d.rs` | The Disegno and 3D canvases (U4; placeholders until their packages land) |
+| `app/src/sheet.rs`, `model3d.rs` | The Disegno sheet and the 3D view (U4) |
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `app/tests/componenti.rs`, `trasmissione.rs`, `ciclista.rs`, `verifiche.rs`, `studi.rs`, `beam.rs`, `vista.rs` | The U3 packages' checks: Studio payload parity, one undo step per edit, core errors, windows, screenshots |
 | `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
@@ -275,15 +275,44 @@ Shared pieces added while merging (package 0 follow-ups):
 
 ## U4 (`docs/u4-split-plan.md`)
 
-Package 0 is on this branch: a second panel table (`forms::OUTPUT`) with one
-module per U4 package (`tavola`, `quote`, `confronta`, `officina`, `esporta`,
-`modello`, `genera`), their tree hooks (`forms::output_tree_groups`), the Disegno
-and 3D canvases in `sheet.rs` and `model3d.rs` with per-tab state (`Doc::sheet`,
-`Doc::model`), eframe's wgpu state for the 3D view (`BikeCraftApp::wgpu`),
-`Engine::query` for core results that are not documents, the
-`bikecraft-sheet-pdf` encoders, and one empty `shell-<group>.json` per package.
-Progetto's tables are untouched, so the kinematics tab (K1) shares the registry
-without conflicts (the plan's "Sharing the registry with K1").
+All of U4 is on this branch. Package 0 laid the frame: a second panel table
+(`forms::OUTPUT`) with one module per package (`tavola`, `quote`, `confronta`,
+`officina`, `esporta`, `modello`, `genera`), their tree hooks
+(`forms::output_tree_groups`), the Disegno and 3D canvases in `sheet.rs` and
+`model3d.rs` with per-tab state (`Doc::sheet`, `Doc::model`), eframe's wgpu state
+for the 3D view (`BikeCraftApp::wgpu`), `Engine::query` for core results that are
+not documents, the `bikecraft-sheet-pdf` encoders, and one `shell-<group>.json` per
+package. Progetto's tables are untouched, so the kinematics tab (K1) shares the
+registry (the plan's "Sharing the registry with K1"). The packages:
+
+- **P1 sheet and views**: paper, scale and views on the Disegno sheet; the drawing
+  can open in a separate native window that follows edits live.
+- **P2 dimensions, notes, compare**: dimensions and notes placed on the sheet
+  (a point pick belongs to the panel that asked for it and is cancelled when
+  another panel opens; `Pick::Point` is in model mm, z up); Compare overlays a
+  project, a geometry or a photo, calibrated from two clicked points (A, B) and a
+  template (P2b), JPG and PNG.
+- **P3 workshop**: miter templates and the frame bag, each with its preview.
+- **P4 exports**: PDF, SVG, PNG and DXF sheets, CSV, BOM, component and report
+  files, each drawing export with a preview of the file it makes; the new icons.
+- **P5 3D view**: the wgpu model view (orbit, section, Fit view and zoom on the
+  camera, an eye per body in the tree).
+- **P6 Generate, Export 3D, Open in**: the Rust CAD plan (C1–C4) builds the bodies;
+  OBJ/STL everywhere, STEP natively through OCCT; Open in SolidCraft or FreeCAD
+  only shows when the program is installed and reads "native app only" on the web.
+- **Appearance**: the 2D canvas paints frame, fork and decals with the project's
+  colours in both themes.
+
+U4 integration gate (2026-12-10, on `be252643` plus the gate fixes): §3.7
+ergonomics at the six sizes, both workspaces and themes (≥ 55 % canvas
+uncovered); the four timed walk-throughs at 1440 × 900 and 1024 × 768, 100 and
+150 % (16/16, 56–412 ms headless); native Metal orbit of 53 856 triangles at
+1650 × 962: 206 fps mean at 1 px/pt, 109 fps at 2 px/pt (target 60); browser orbit
+120 fps on WebGPU and on WebGL2 in both themes (target 30); browser PDF (one A4
+landscape page, reopened); 36/36 output commands in the browser with no console
+errors; Compare calibrated from real browser clicks; Open in hidden with the CAD
+paths empty. **Not met:** the wasm is 4.67 MB brotli, 484 545 bytes over the U4
+budget of 4.19 MB (see Measurements); the split is U5's work.
 
 ## Build, run, test
 
@@ -346,6 +375,9 @@ With P2 (dimensions, notes, compare): 19.14 MB raw, 6.67 MB gzip, 4.66 MB
 brotli (0.47 MB over).
 With P2b (photo calibration, clickable photo points): 19.18 MB raw, 6.69 MB
 gzip, 4.68 MB brotli (0.49 MB over).
+U4 complete, with the gate fixes: 19.18 MB raw, 6.69 MB gzip, 4.67 MB brotli
+(4 674 597 bytes, 484 597 over the 4 190 000-byte U4 budget; the gate report
+measured 4 674 545 with wasm-bindgen 0.2.130).
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables

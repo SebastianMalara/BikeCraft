@@ -1,4 +1,12 @@
 {
+  "quote.photoFile": {
+    "it": "Foto locale (JPG o PNG)",
+    "en": "Local photo (JPG or PNG)",
+    "de": "Lokales Foto (JPG oder PNG)",
+    "es": "Foto local (JPG o PNG)",
+    "fr": "Photo locale (JPG ou PNG)",
+    "pt": "Fotografia local (JPG ou PNG)"
+  },
   "quote.annotations": {
     "it": "Quote e note",
     "en": "Dimensions and notes",

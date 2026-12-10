@@ -564,6 +564,36 @@ fn the_3d_view_keeps_the_layout_rules_at_six_sizes() {
     }
 }
 
+/// U4 acceptance screenshots with the tree and section panel open after Fit.
+#[test]
+fn ergonomics_screenshots() {
+    let Some(dir) = std::env::var_os("BIKECRAFT_SHOTS") else { return };
+    let dir = PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (theme, name) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+        for &(width, height) in SIZES {
+            let mut h = harness(vec2(width, height), settings(theme, 1.0), true);
+            open_3d(&mut h, EXAMPLE);
+            let a = app(&mut h);
+            a.open_command("section");
+            a.doc_mut().model.request_fit();
+            settle(&mut h);
+            h.render().unwrap().save(dir.join(format!("model-ergonomics-{width}x{height}-{name}.png"))).unwrap();
+            if (width, height) == (1920.0, 1080.0) {
+                let a = app(&mut h);
+                let before = a.doc().model.camera;
+                let mut prefs = a.prefs();
+                prefs.tree_width = panels::TREE.max;
+                prefs.params_width = panels::PARAMS.max;
+                a.set_prefs(prefs);
+                settle(&mut h);
+                assert_eq!(app(&mut h).doc().model.camera, before);
+                h.render().unwrap().save(dir.join(format!("model-wide-panels-{name}.png"))).unwrap();
+            }
+        }
+    }
+}
+
 /// Screenshots for the report (`BIKECRAFT_SHOTS=<dir>`): every P5 panel at
 /// 1440 × 900, light and dark, plus Progetto's 2D/3D switch and the core's refusal.
 #[test]
