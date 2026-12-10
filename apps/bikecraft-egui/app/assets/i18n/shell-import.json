@@ -318,5 +318,69 @@
     "es": "{count} en la lista. Los archivos en disco se conservan.",
     "fr": "{count} dans la liste. Les fichiers sur le disque sont conservés.",
     "pt": "{count} na lista. Os ficheiros no disco mantêm-se."
+  },
+  "tubeBom.massHeading": {
+    "it": "Distinta delle masse",
+    "en": "Mass bill of materials",
+    "de": "Massenstückliste",
+    "es": "Lista de masas",
+    "fr": "Nomenclature des masses",
+    "pt": "Lista de massas"
+  },
+  "tubeBom.massHint": {
+    "it": "Masse e baricentri dei componenti. Le righe senza massa o materiale hanno stato «missing».",
+    "en": "Component masses and centres. Rows without a mass or material record have the status “missing”.",
+    "de": "Massen und Schwerpunkte der Bauteile. Zeilen ohne Masse oder Werkstoff haben den Status „missing“.",
+    "es": "Masas y centros de los componentes. Las filas sin masa ni material tienen el estado «missing».",
+    "fr": "Masses et centres des composants. Les lignes sans masse ni matériau ont l’état « missing ».",
+    "pt": "Massas e centros dos componentes. As linhas sem massa nem material têm o estado «missing»."
+  },
+  "tubeBom.heading": {
+    "it": "Acquisto tubi",
+    "en": "Tube purchasing",
+    "de": "Rohreinkauf",
+    "es": "Compra de tubos",
+    "fr": "Achat de tubes",
+    "pt": "Compra de tubos"
+  },
+  "tubeBom.allowance": {
+    "it": "Sovrametallo per estremità",
+    "en": "Allowance per end",
+    "de": "Zugabe pro Ende",
+    "es": "Sobrante por extremo",
+    "fr": "Surlongueur par bout",
+    "pt": "Sobremedida por ponta"
+  },
+  "tubeBom.allowanceHint": {
+    "it": "Aggiunto a entrambe le estremità della lunghezza sviluppata.",
+    "en": "Added to both ends of the developed length.",
+    "de": "Wird an beiden Enden der abgewickelten Länge hinzugefügt.",
+    "es": "Se suma a ambos extremos de la longitud desarrollada.",
+    "fr": "Ajoutée aux deux extrémités de la longueur développée.",
+    "pt": "Somada às duas extremidades do comprimento desenvolvido."
+  },
+  "tubeBom.allowanceRange": {
+    "it": "Il sovrametallo deve essere fra 0 e 200 mm.",
+    "en": "The allowance must be between 0 and 200 mm.",
+    "de": "Die Zugabe muss zwischen 0 und 200 mm liegen.",
+    "es": "El sobrante debe estar entre 0 y 200 mm.",
+    "fr": "La surlongueur doit être comprise entre 0 et 200 mm.",
+    "pt": "A sobremedida deve estar entre 0 e 200 mm."
+  },
+  "tubeBom.download": {
+    "it": "Scarica elenco tubi (CSV)",
+    "en": "Download tube list (CSV)",
+    "de": "Rohrliste herunterladen (CSV)",
+    "es": "Descargar lista de tubos (CSV)",
+    "fr": "Télécharger la liste des tubes (CSV)",
+    "pt": "Transferir lista de tubos (CSV)"
+  },
+  "tubeBom.note": {
+    "it": "Una riga per tubo da acquistare: diametro esterno, spessore e rastremazione, materiale, lunghezza sviluppata più sovrametallo e barra di catalogo, come nella distinta di taglio dell’Officina. La colonna needs indica cosa manca al progetto: material (registro masse del telaio), tube_size, stock (tubo di catalogo o lunghezza barra).",
+    "en": "One line per tube to buy: outside diameter, wall and butting, material, developed length plus allowance and the catalog stock, as in Workshop → Cut list. The needs column says what the project still lacks: material (frame mass record), tube_size, stock (catalog tube or stock length).",
+    "de": "Eine Zeile pro zu kaufendem Rohr: Außendurchmesser, Wandstärke und Konifizierung, Werkstoff, abgewickelte Länge plus Zugabe und Katalogstange, wie in Werkstatt → Zuschnittliste. Die Spalte needs nennt, was dem Projekt noch fehlt: material (Massendatensatz des Rahmens), tube_size, stock (Katalogrohr oder Stangenlänge).",
+    "es": "Una fila por tubo a comprar: diámetro exterior, espesor y conificado, material, longitud desarrollada más sobrante y la barra de catálogo, como en Taller → Lista de corte. La columna needs indica lo que aún falta al proyecto: material (registro de masa del cuadro), tube_size, stock (tubo de catálogo o longitud de barra).",
+    "fr": "Une ligne par tube à acheter : diamètre extérieur, épaisseur et conicité, matériau, longueur développée plus surlongueur et la barre du catalogue, comme dans Atelier → Liste de coupe. La colonne needs indique ce qui manque encore au projet : material (fiche de masse du cadre), tube_size, stock (tube du catalogue ou longueur de barre).",
+    "pt": "Uma linha por tubo a comprar: diâmetro exterior, espessura e conificação, material, comprimento desenvolvido mais sobremedida e a barra de catálogo, como em Oficina → Lista de corte. A coluna needs indica o que ainda falta ao projeto: material (registo de massa do quadro), tube_size, stock (tubo de catálogo ou comprimento de barra)."
   }
 }
