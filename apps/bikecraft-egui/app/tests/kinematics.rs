@@ -262,6 +262,25 @@ fn presets_and_translations_are_complete() {
     }
 }
 
+/// #209: the high-pivot preset drives a 230 × 57.5 shock at a plausible
+/// leverage, progressive through the sweep and within its stroke.
+#[test]
+fn the_high_pivot_preset_has_a_plausible_shock_layout() {
+    let study = Preset::HighPivot.study();
+    assert_eq!(study.stroke_limit_mm, Some(57.5));
+    let sweep = study.solve(101).unwrap();
+    let ratio = |pose: &bikecraft_core::kinematics::Pose| pose.leverage_ratio.unwrap();
+    let (first, last) = (sweep.poses.first().unwrap(), sweep.poses.last().unwrap());
+    assert!((2.6..=3.3).contains(&ratio(first)), "top-out {}", ratio(first));
+    assert!(ratio(last) < ratio(first), "progressive: {} then {}", ratio(first), ratio(last));
+    assert!((140.0..=175.0).contains(&last.axle_shift_mm.z), "travel {}", last.axle_shift_mm.z);
+    assert!(last.compression_mm <= 57.5, "stroke {}", last.compression_mm);
+    assert!(sweep.poses.iter().all(|pose| !pose.diagnostics.contains(&bikecraft_core::kinematics::Diagnostic::Overstroke)));
+}
+
+/// #210: with the drive route on, every metric keeps its label on one line,
+/// at the shell's wide window and at the compact one.
+#[test]
 #[test]
 fn compact_and_wide_study_in_both_themes() {
     let shots = std::env::var_os("BIKECRAFT_K1_SHOTS").map(std::path::PathBuf::from);

@@ -91,6 +91,7 @@ impl StudyWindow {
                 .response
                 .labelled_by(label.id);
         });
+        ui.small(tr("kinematics.preset_note"));
         if let Some(error) = &self.apply_error {
             ui.colored_label(theme::tokens(ui.ctx()).error, error);
         }

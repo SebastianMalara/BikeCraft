@@ -582,5 +582,13 @@
     "es": "Pedalier al eje",
     "fr": "Pédalier à l’axe",
     "pt": "Pedaleiro ao eixo"
+  },
+  "kinematics.preset_note": {
+    "it": "Le preimpostazioni sono layout illustrativi, non bici misurate: verifica occhielli, corsa e escursione sul tuo telaio e ammortizzatore.",
+    "en": "Presets are illustrative layouts, not measured bikes: check the eyes, stroke and travel against your frame and shock.",
+    "de": "Vorlagen sind anschauliche Layouts, keine vermessenen Räder: Prüfe Augen, Hub und Federweg an deinem Rahmen und Dämpfer.",
+    "es": "Los preajustes son esquemas ilustrativos, no bicis medidas: comprueba los ojos, la carrera y el recorrido con tu cuadro y tu amortiguador.",
+    "fr": "Les préréglages sont des schémas indicatifs, pas des vélos mesurés : vérifiez les œillets, la course et le débattement sur votre cadre et votre amortisseur.",
+    "pt": "As predefinições são esquemas ilustrativos, não bicicletas medidas: verifique os olhais, o curso e o percurso com o seu quadro e amortecedor."
   }
 }
