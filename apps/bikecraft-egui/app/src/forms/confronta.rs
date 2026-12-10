@@ -15,6 +15,9 @@ use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup,
 use crate::app::{step_label, BikeCraftApp};
 use crate::{io, preview, sheet_pdf};
 
+mod calibrations;
+use calibrations::{Data, Datum, Point, Template};
+
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "vs_revision", frame_lock: false, build: revision, apply: no_apply, instant, action },
     Panel { cmd: "vs_photo", frame_lock: false, build: photo, apply: no_apply, instant, action },
@@ -58,6 +61,8 @@ pub struct Photo {
     href: String,
     /// `studio.calibrate_photo`'s result.
     pub calibration: Option<Value>,
+    sha256: String,
+    recipe: Option<[Point; 2]>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -74,6 +79,7 @@ struct Compare {
     serial: u64,
     cache: Option<(Key, Result<Value, String>)>,
     photo: Option<Photo>,
+    templates: Option<Result<calibrations::Library, String>>,
     status: Option<String>,
 }
 
@@ -163,7 +169,12 @@ fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
 }
 
 fn opacity_field(c: &Ctx) -> Field {
-    let options = OPACITY.iter().map(|p| (p.to_string(), format!("{p} %"))).collect();
+    let selected = opacity(c.app);
+    let mut options = OPACITY.to_vec();
+    if let Err(index) = options.binary_search(&selected) {
+        options.insert(index, selected);
+    }
+    let options = options.into_iter().map(|p| (p.to_string(), format!("{p} %"))).collect();
     c.choice("opacity", "comparison.opacity", options, sel(c.app, "opacity", "55")).behaviour(Behaviour::Instant)
 }
 
@@ -347,6 +358,8 @@ fn morph_fields(c: &Ctx, f: &mut Form) {
 
 // ----- against a photo -------------------------------------------------------------------------
 
+pub const PHOTO_PICKER_FIELD: &str = "confronta.photo_picker";
+
 const POINTS: [(&str, &str); 2] = [("A", "rear_axle"), ("B", "front_axle")];
 
 /// A typed text kept across rebuilds, or the default.
@@ -361,12 +374,18 @@ fn photo(c: &Ctx) -> Form {
     let loaded =
         with(c.app, |state| state.photo.as_ref().map(|p| (p.name.clone(), p.width, p.height, p.href.clone(), p.calibration.clone())));
     let Some((name, width, height, href, calibration)) = loaded else {
+        template_fields(c, &mut f, None, false);
         status_note(c, &mut f);
         return f;
     };
     f.info("photo", &c.t("comparison.photo"), format!("{name} · {width} × {height} px"));
     f.push(button(c, "clear_photo", "comparison.clearPhoto", true));
     f.heading(&c.t("comparison.calibrateWith"));
+    let points = POINTS.iter().map(|(point, _)| (point.to_string(), point.to_string())).collect();
+    f.push(c.choice("pick_point", "comparison.pointToPlace", points, sel(c.app, "pick_point", "A")).behaviour(Behaviour::Instant));
+    let svg = photo_points(c, &href, width, height);
+    f.push(Field::new(PHOTO_PICKER_FIELD, c.t("comparison.picker"), Kind::Svg { svg, height: 280.0 }, ""));
+    f.push(button(c, "calibrate", "comparison.applyCalibration", result(c.app, false).is_ok()));
     for (point, default) in POINTS {
         let p = point.to_lowercase();
         f.heading(&c.lang.f("comparison.point", &[("point", point)]));
@@ -404,39 +423,32 @@ fn photo(c: &Ctx) -> Form {
             }
         }
     }
-    let current = result(c.app, false);
-    f.push(button(c, "calibrate", "comparison.applyCalibration", current.is_ok()));
-    if calibration.is_some() {
-        f.push(opacity_field(c));
+    match (result(c.app, false), &calibration) {
+        (Ok(current), Some(calibration)) => {
+            f.push(opacity_field(c));
+            let svg = photo_overlay(&current, &href, width, height, calibration, opacity(c.app));
+            let mut label = legend(c, &current, false);
+            let scale = number(calibration["scale_mm_per_px"].as_f64().unwrap_or(f64::NAN), 3, c);
+            label.push_str(" | ");
+            label.push_str(&c.lang.f("comparison.legendPhoto", &[("file", &name), ("scale", &scale)]));
+            f.push(Field::new("preview", label, Kind::Svg { svg, height: 280.0 }, ""));
+        }
+        (Err(error), _) => f.notes.push(error),
+        _ => {}
     }
-    let svg = match (&current, &calibration) {
-        (Ok(result), Some(calibration)) => photo_overlay(result, &href, width, height, calibration, opacity(c.app)),
-        _ => photo_points(c, &href, width, height),
-    };
-    let mut label = String::new();
-    if let (Ok(result), Some(calibration)) = (&current, &calibration) {
-        label = legend(c, result, false);
-        let scale = number(calibration["scale_mm_per_px"].as_f64().unwrap_or(f64::NAN), 3, c);
-        label.push_str(" | ");
-        label.push_str(&c.lang.f("comparison.legendPhoto", &[("file", &name), ("scale", &scale)]));
-    }
-    f.push(Field::new("preview", label, Kind::Svg { svg, height: 280.0 }, ""));
-    if let Err(error) = current {
-        f.notes.push(error);
-    }
+    template_fields(c, &mut f, Some(&name), calibration.is_some());
     status_note(c, &mut f);
     f
 }
 
-/// The photo with the typed points (Studio's picker).
+/// The photo with its calibration markers (Studio's paintPicker).
 fn photo_points(c: &Ctx, href: &str, width: u32, height: u32) -> String {
     let radius = f64::from(width.min(height)) / 33.0;
     let mut marks = String::new();
-    for (index, (point, _)) in POINTS.iter().enumerate() {
+    for (point, _) in POINTS {
         let p = point.to_lowercase();
         let value = |axis: &str| typed(c, &format!("{p}{axis}"), "").trim().replace(',', ".").parse::<f64>().ok();
         let Some((x, y)) = value("x").zip(value("y")) else { continue };
-        let _ = index;
         marks.push_str(&format!(
             r##"<circle cx="{x}" cy="{y}" r="{radius}" fill="#24533d" stroke="white" stroke-width="{}"/><text x="{x}" y="{}" text-anchor="middle" font-size="{radius}" fill="white">{point}</text>"##,
             radius / 8.0,
@@ -482,7 +494,15 @@ pub fn open_photo(name: &str, bytes: &[u8], lang: crate::i18n::Lang) -> Result<P
         return Err(lang.t("comparison.photoSize").into());
     }
     let href = preview_png(&image).ok_or_else(|| lang.t("comparison.photoUnreadable").to_owned())?;
-    Ok(Photo { name: name.to_owned(), width, height, href, calibration: None })
+    Ok(Photo {
+        name: name.to_owned(),
+        width,
+        height,
+        href,
+        calibration: None,
+        sha256: bikecraft_host::json::sha256_hex(bytes),
+        recipe: None,
+    })
 }
 
 fn preview_png(image: &egui::ColorImage) -> Option<String> {
@@ -546,28 +566,248 @@ fn draft_text(app: &BikeCraftApp, key: &str) -> Option<String> {
 }
 
 fn calibrate(app: &BikeCraftApp) -> Result<(), String> {
-    let Some(size) = with(app, |c| c.photo.as_ref().map(|p| [p.width, p.height])) else { return Ok(()) };
+    let Some(size) = photo_size(app) else { return Ok(()) };
     let units = app.settings.units;
-    let plain = |key: &str| draft_text(app, key).and_then(|t| super::parse(units, Unit::Plain, &t)).unwrap_or(f64::NAN);
-    let mm = |key: &str| draft_text(app, key).and_then(|t| super::parse(units, Unit::Mm, &t)).unwrap_or(f64::NAN);
-    let mut points = [([f64::NAN; 2], "", None); 2];
-    for (slot, (point, default)) in points.iter_mut().zip(POINTS) {
+    let read = |key: &str, unit| draft_text(app, key).and_then(|t| super::parse(units, unit, &t)).unwrap_or(f64::NAN);
+    let recipe = POINTS.map(|(point, default)| {
         let p = point.to_lowercase();
+        let pixel = [read(&format!("{p}x"), Unit::Plain), read(&format!("{p}y"), Unit::Plain)];
         let target = sel(app, &format!("{p}target"), default);
-        let target = if target == "manual" { "manual" } else { ANCHORS.iter().find(|a| **a == target).copied().unwrap_or(default) };
-        *slot = ([plain(&format!("{p}x")), plain(&format!("{p}y"))], target, Some([mm(&format!("{p}mx")), mm(&format!("{p}mz"))]));
-    }
-    let payload = calibration_payload(app, size, &points)?;
-    let calibration = comparison::calibration(&payload, app.engine.resources()).map_err(|e| e.message)?;
+        if target == "manual" {
+            Point::Manual { pixel, xz_mm: [read(&format!("{p}mx"), Unit::Mm), read(&format!("{p}mz"), Unit::Mm)] }
+        } else {
+            let datum = Datum::from_id(target).or_else(|| Datum::from_id(default)).expect("default photo datum");
+            Point::Datum { pixel, datum }
+        }
+    });
+    let calibration = fit_photo(app, size, &recipe)?;
+    show_calibration(app, calibration, recipe);
+    Ok(())
+}
+
+fn fit_photo(app: &BikeCraftApp, size: [u32; 2], recipe: &[Point; 2]) -> Result<Value, String> {
+    let payload = calibration_payload(app, size, &recipe.map(|point| point.parts()))?;
+    comparison::calibration(&payload, app.engine.resources()).map_err(|e| e.message)
+}
+
+fn show_calibration(app: &BikeCraftApp, calibration: Value, recipe: [Point; 2]) -> String {
     let angle =
         bikecraft_presentation::standard_dimensions::number(calibration["rotation_svg_deg"].as_f64().unwrap_or(0.0), 3, app.lang().code());
     let status = app.lang().f("comparison.aligned", &[("angle", &angle)]);
     with(app, |c| {
         if let Some(photo) = &mut c.photo {
             photo.calibration = Some(calibration);
+            photo.recipe = Some(recipe);
         }
-        c.status = Some(status);
+        c.status = Some(status.clone());
     });
+    status
+}
+
+fn photo_size(app: &BikeCraftApp) -> Option<[u32; 2]> {
+    with(app, |state| state.photo.as_ref().map(|p| [p.width, p.height]))
+}
+
+/// Paint the photo picker and convert a click inside the fitted image to source pixels.
+/// The shared form renderer routes the returned point after it saves the text draft.
+pub fn draw_photo_picker(app: &BikeCraftApp, ui: &mut egui::Ui, label: &str, svg: &str, height: f32) -> Option<[f64; 2]> {
+    use bikecraft_ui_kit::theme::{self, size};
+    use egui::{pos2, vec2, Align2, Color32, CursorIcon, Rect, Sense, Stroke, StrokeKind};
+
+    let [width, height_px] = photo_size(app)?;
+    let t = theme::tokens(ui.ctx());
+    ui.label(egui::RichText::new(label).size(size::FONT_SMALL).color(t.text_dim));
+    let (frame, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    let painter = ui.painter();
+    painter.rect(frame, egui::CornerRadius::same(size::RADIUS_MD), preview::PAPER, Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let inner = frame.shrink(4.0);
+    let ppp = ui.ctx().pixels_per_point();
+    let w = (inner.width() * ppp).round() as u32;
+    let h = (inner.height() * ppp).round() as u32;
+    let texture = match preview::svg_texture(ui.ctx(), app.engine.svg_options(), svg, w, h) {
+        Ok(texture) => texture,
+        Err(error) => {
+            painter.text(inner.center(), Align2::CENTER_CENTER, error, theme::font(size::FONT_SMALL), t.error);
+            return None;
+        }
+    };
+    let img = Rect::from_center_size(inner.center(), texture.resolution_vec2() / ppp);
+    painter.image(texture.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, label));
+    if response.hover_pos().is_some_and(|point| img.contains(point)) {
+        ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+    }
+    ui.add_space(6.0);
+    let point = response.interact_pointer_pos().filter(|point| response.clicked() && img.contains(*point))?;
+    let x = f64::from((point.x - img.left()) / img.width()) * f64::from(width);
+    let y = f64::from((point.y - img.top()) / img.height()) * f64::from(height_px);
+    Some([x, y])
+}
+
+/// Record the selected marker and advance to the other, as Studio's picker click.
+pub fn pick_photo_point(app: &mut BikeCraftApp, pixel: [f64; 2]) {
+    let Some(size) = photo_size(app) else { return };
+    if pixel.into_iter().zip(size).any(|(n, limit)| !(0.0..=f64::from(limit)).contains(&n)) {
+        return;
+    }
+    stash(app);
+    let (point, next) = if sel(app, "pick_point", "A") == "A" { ("a", "B") } else { ("b", "A") };
+    if let Some(panel) = app.panel_mut() {
+        for (axis, number) in ["x", "y"].into_iter().zip(pixel) {
+            panel.sel.insert(format!("t:{point}{axis}"), format!("{number:.2}"));
+        }
+        panel.sel.insert("pick_point".into(), next.into());
+    }
+    mark_stale(app);
+    app.reset_draft();
+}
+
+fn mark_stale(app: &BikeCraftApp) {
+    if calibration(app).is_some() {
+        set_status(app, Some(app.lang().t("comparison.staleCalibration").into()));
+    }
+}
+
+fn template_fields(c: &Ctx, f: &mut Form, photo_name: Option<&str>, calibrated: bool) {
+    let names = with(c.app, |state| {
+        state
+            .templates
+            .get_or_insert_with(calibrations::load)
+            .as_ref()
+            .map(|library| library.keys().cloned().collect::<Vec<_>>())
+            .map_err(Clone::clone)
+    });
+    if photo_name.is_some() || names.as_ref().is_ok_and(|names| !names.is_empty()) {
+        f.heading(&c.t("comparison.templates"));
+    }
+    if let Some(name) = photo_name {
+        f.push(Field::new("template_name", c.t("quote.calibrationName"), Kind::Text, typed(c, "template_name", name)));
+        f.push(button(c, "save_template", "quote.saveCalibration", calibrated));
+    }
+    match names {
+        Ok(names) if !names.is_empty() => {
+            let selected = template_name(c.app, &names);
+            let options = names.iter().map(|name| (name.clone(), name.clone())).collect();
+            f.push(c.choice("template", "quote.savedCalibration", options, selected).behaviour(Behaviour::Instant));
+            f.push(button(c, "apply_template", "quote.applyCalibration", photo_name.is_some()));
+            f.push(button(c, "delete_template", "quote.deleteCalibration", true));
+        }
+        Err(detail) => f.notes.push(storage_error(c.app, &detail)),
+        _ => {}
+    }
+}
+
+fn template_name<'a>(app: &BikeCraftApp, names: &'a [String]) -> &'a str {
+    let selected = sel(app, "template", "");
+    names.iter().find(|name| name.as_str() == selected).or_else(|| names.first()).map_or("", String::as_str)
+}
+
+fn storage_error(app: &BikeCraftApp, detail: &str) -> String {
+    app.lang().f("quote.calibrationStorageError", &[("detail", detail)])
+}
+
+fn update_template_cache(app: &BikeCraftApp, library: calibrations::Library) {
+    // All project tabs share the library. Reload it when another tab next builds the panel.
+    STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        for compare in state.values_mut() {
+            compare.templates = None;
+        }
+        state.entry(app.doc().id).or_default().templates = Some(Ok(library));
+    });
+}
+
+fn templates_action(app: &mut BikeCraftApp, key: &str) -> Result<(), String> {
+    let lang = app.lang();
+    stash(app);
+    if key == "save_template" {
+        let Some(template) = photo_template(app) else { return Ok(()) };
+        let Some(name) = draft_text(app, "template_name").filter(|name| !name.is_empty()) else {
+            return Err(lang.t("quote.calibrationNameRequired").into());
+        };
+        let library = calibrations::update(|library| {
+            library.insert(name.clone(), template);
+        })
+        .map_err(|e| storage_error(app, &e))?;
+        update_template_cache(app, library);
+        if let Some(panel) = app.panel_mut() {
+            panel.sel.insert("template".into(), name);
+        }
+        set_status(app, Some(lang.t("quote.calibrationSaved").into()));
+    } else {
+        let selected = with(app, |state| {
+            let library = state.templates.get_or_insert_with(calibrations::load).as_ref().map_err(|e| storage_error(app, e))?;
+            let names: Vec<_> = library.keys().cloned().collect();
+            let name = template_name(app, &names);
+            Ok::<_, String>(library.get(name).map(|template| (name.to_owned(), template.clone())))
+        })?;
+        let Some((name, template)) = selected else { return Ok(()) };
+        if key == "apply_template" {
+            apply_photo_template(app, &template)?;
+        } else {
+            let library = calibrations::update(|library| {
+                library.remove(&name);
+            })
+            .map_err(|e| storage_error(app, &e))?;
+            update_template_cache(app, library);
+            set_status(app, Some(lang.t("quote.calibrationDeleted").into()));
+        }
+    }
+    app.reset_draft();
+    Ok(())
+}
+
+/// Studio's saveTemplate: use the applied recipe, even if the draft has since changed.
+pub fn photo_template(app: &BikeCraftApp) -> Option<Value> {
+    with(app, |c| {
+        let photo = c.photo.as_ref()?;
+        let template = Template {
+            template_version: 1,
+            kind: "photo_calibration".into(),
+            data: Data {
+                sha256: photo.sha256.clone(),
+                image_size_px: [photo.width, photo.height],
+                points: photo.recipe?,
+                opacity: opacity(app),
+            },
+        };
+        serde_json::to_value(template).ok()
+    })
+}
+
+/// Studio's templateFile action: validate the original photo and refit the recipe
+/// to the current project's datums before changing the panel or the overlay.
+pub fn apply_photo_template(app: &mut BikeCraftApp, template: &Value) -> Result<(), String> {
+    let lang = app.lang();
+    let data = Template::read(template).ok_or_else(|| lang.t("comparison.invalidTemplate").to_owned())?;
+    if !with(app, |c| {
+        c.photo.as_ref().is_some_and(|photo| photo.sha256 == data.sha256 && [photo.width, photo.height] == data.image_size_px)
+    }) {
+        return Err(lang.t("comparison.templateOtherPhoto").into());
+    }
+    let calibration = fit_photo(app, data.image_size_px, &data.points)?;
+    let units = app.settings.units;
+    if let Some(panel) = app.panel_mut() {
+        for ((point, _), recipe) in POINTS.into_iter().zip(data.points) {
+            let p = point.to_lowercase();
+            let ([x, y], target, manual) = recipe.parts();
+            panel.sel.insert(format!("t:{p}x"), x.to_string());
+            panel.sel.insert(format!("t:{p}y"), y.to_string());
+            panel.sel.insert(format!("{p}target"), target.into());
+            for (axis, value) in ["x", "z"].into_iter().zip(manual.unwrap_or([f64::NAN; 2])) {
+                let key = format!("t:{p}m{axis}");
+                if value.is_finite() {
+                    panel.sel.insert(key, units.show(value).to_string());
+                } else {
+                    panel.sel.remove(&key);
+                }
+            }
+        }
+        panel.sel.insert("opacity".into(), data.opacity.to_string());
+    }
+    let status = show_calibration(app, calibration, data.points);
+    set_status(app, Some(lang.f("comparison.templateApplied", &[("status", &status)])));
+    app.reset_draft();
     Ok(())
 }
 
@@ -656,10 +896,11 @@ pub fn load_photo(app: &mut BikeCraftApp, name: &str, bytes: &[u8]) -> Result<()
     let photo = open_photo(name, bytes, lang)?;
     with(app, |c| {
         c.photo = Some(photo);
+        c.templates = None;
         c.status = Some(lang.t("comparison.photoOpened").into());
     });
     if let Some(panel) = app.panel_mut() {
-        panel.sel.retain(|key, _| !key.starts_with("t:"));
+        panel.sel.retain(|key, _| !key.starts_with("t:") && key != "pick_point");
     }
     app.reset_draft();
     Ok(())
@@ -716,6 +957,7 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             c.photo = None;
             c.status = Some(lang.t("comparison.photoRemoved").into());
         }),
+        "save_template" | "apply_template" | "delete_template" => templates_action(app, key)?,
         "calibrate" => {
             stash(app);
             calibrate(app)?;
@@ -738,7 +980,7 @@ fn stash(app: &mut BikeCraftApp) {
     let Some(form) = app.form() else { return };
     let Some(panel) = app.panel_mut() else { return };
     for (field, text) in form.fields.iter().zip(&panel.draft) {
-        if matches!(field.kind, Kind::Number { .. }) {
+        if matches!(field.kind, Kind::Number { .. } | Kind::Text) {
             panel.sel.insert(format!("t:{}", field.key), text.clone());
         }
     }
@@ -750,11 +992,7 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
         panel.sel.insert(key.into(), value.into());
     }
     if key.ends_with("target") {
-        with(app, |c| {
-            if c.photo.as_ref().is_some_and(|p| p.calibration.is_some()) {
-                c.status = Some(app.lang().t("comparison.staleCalibration").into());
-            }
-        });
+        mark_stale(app);
     }
     Ok(None)
 }

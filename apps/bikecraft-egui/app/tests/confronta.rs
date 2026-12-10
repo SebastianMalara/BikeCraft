@@ -201,3 +201,105 @@ fn photo_calibration_returns_studios_scale() {
     assert_eq!(confronta::calibration(a), Some(studio));
     assert!(!a.doc().history.can_undo());
 }
+
+#[test]
+fn studio_photo_template_round_trips_the_applied_recipe() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("vs_photo");
+    let bytes = photo_png(2000, 1200);
+    confronta::load_photo(a, "bike.png", &bytes).unwrap();
+    a.form_instant("btarget", "manual");
+    for (field, value) in [("ax", "300"), ("ay", "900"), ("bx", "1700"), ("by", "880"), ("bmx", "600"), ("bmz", "62.25")] {
+        edit(a, field, value);
+    }
+    a.form_action("calibrate");
+    a.form_instant("opacity", "70");
+    let calibrated = confronta::calibration(a).unwrap();
+    edit(a, "ax", "350");
+    let template = confronta::photo_template(a).unwrap();
+    assert_eq!(
+        template,
+        json!({
+            "template_version": 1, "kind": "photo_calibration", "data": {
+                "sha256": bikecraft_host::json::sha256_hex(&bytes), "image_size_px": [2000, 1200],
+                "points": [{"pixel": [300.0, 900.0], "datum": "rear_axle"}, {"pixel": [1700.0, 880.0], "xz_mm": [600.0, 62.25]}],
+                "opacity": 70
+            }
+        })
+    );
+
+    confronta::load_photo(a, "renamed.png", &bytes).unwrap();
+    a.form_instant("opacity", "15");
+    confronta::apply_photo_template(a, &template).unwrap();
+    assert_eq!(confronta::calibration(a), Some(calibrated.clone()));
+    assert_eq!(confronta::photo_template(a), Some(template.clone()));
+    let form = a.form().unwrap();
+    assert_eq!(form.field("ax").unwrap().value, "300");
+    assert_eq!(form.field("btarget").unwrap().value, "manual");
+    assert_eq!(form.field("bmz").unwrap().value, "62.25");
+    assert_eq!(form.field("opacity").unwrap().value, "70");
+
+    let mut wrong_hash = template.clone();
+    wrong_hash["data"]["sha256"] = json!("0".repeat(64));
+    let err = confronta::apply_photo_template(a, &wrong_hash).unwrap_err();
+    assert_eq!(err, a.lang().t("comparison.templateOtherPhoto"));
+    let mut invalid = template.clone();
+    invalid["data"]["points"][0]["xz_mm"] = json!([0.0, 0.0]);
+    let err = confronta::apply_photo_template(a, &invalid).unwrap_err();
+    assert_eq!(err, a.lang().t("comparison.invalidTemplate"));
+    assert_eq!(confronta::calibration(a), Some(calibrated));
+    assert!(!a.doc().history.can_undo());
+}
+
+#[test]
+fn photo_picker_maps_letterboxed_clicks_to_pixels_and_alternates_markers() {
+    use egui::{pos2, Event, Modifiers, PointerButton};
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = Harness::builder().with_size(vec2(740.0, 500.0)).with_pixels_per_point(1.0).build_ui_state(
+        |ui, app: &mut State| {
+            let a = app.get_or_insert_with(|| {
+                let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Default::default() }, false);
+                a.open_sample();
+                a.open_command("vs_photo");
+                confronta::load_photo(&mut a, "bike.png", &photo_png(800, 800)).unwrap();
+                a
+            });
+            let form = a.form().unwrap();
+            let picker = form.field(confronta::PHOTO_PICKER_FIELD).unwrap();
+            let Kind::Svg { svg, height } = &picker.kind else { panic!("photo picker") };
+            if let Some(pixel) = confronta::draw_photo_picker(a, ui, &picker.label, svg, *height) {
+                confronta::pick_photo_point(a, pixel);
+            }
+        },
+        None,
+    );
+    settle(&mut h);
+    let picker = h.get_by_role_and_label(egui::Role::Image, "Photo for choosing points A and B").rect();
+    let click = |h: &mut Harness<'static, State>, pos| {
+        h.event(Event::PointerMoved(pos));
+        h.step();
+        for pressed in [true, false] {
+            h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+            h.step();
+        }
+        settle(h);
+    };
+    click(&mut h, pos2(picker.left() + 10.0, picker.center().y));
+    assert!(app(&mut h).form().unwrap().field("ax").unwrap().value.is_empty());
+
+    // The fitted photo is 272 by 272 points, centred in a wider frame.
+    click(&mut h, picker.center() + vec2(-68.0, 68.0));
+    click(&mut h, picker.center() + vec2(68.0, -68.0));
+    let a = app(&mut h);
+    let form = a.form().unwrap();
+    for (field, value) in [("ax", "200.00"), ("ay", "600.00"), ("bx", "600.00"), ("by", "200.00"), ("pick_point", "A")] {
+        assert_eq!(form.field(field).unwrap().value, value, "{field}");
+    }
+    let Kind::Svg { svg, .. } = &form.field(confronta::PHOTO_PICKER_FIELD).unwrap().kind else { panic!("photo picker") };
+    assert!(svg.contains("cx=\"200\" cy=\"600\""));
+    assert!(svg.contains("cx=\"600\" cy=\"200\""));
+    a.form_action("calibrate");
+    assert!(confronta::calibration(a).is_some());
+}

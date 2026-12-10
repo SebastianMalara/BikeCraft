@@ -46,5 +46,77 @@
     "es": "Diferencia",
     "fr": "Différence",
     "pt": "Diferença"
+  },
+  "quote.calibrationName": {
+    "it": "Nome del template",
+    "en": "Template name",
+    "de": "Vorlagenname",
+    "es": "Nombre de la plantilla",
+    "fr": "Nom du modèle",
+    "pt": "Nome do modelo"
+  },
+  "quote.calibrationNameRequired": {
+    "it": "Inserisci un nome per il template.",
+    "en": "Enter a template name.",
+    "de": "Geben Sie einen Vorlagennamen ein.",
+    "es": "Introduce un nombre para la plantilla.",
+    "fr": "Saisissez un nom pour le modèle.",
+    "pt": "Introduza um nome para o modelo."
+  },
+  "quote.saveCalibration": {
+    "it": "Salva template",
+    "en": "Save template",
+    "de": "Vorlage speichern",
+    "es": "Guardar plantilla",
+    "fr": "Enregistrer le modèle",
+    "pt": "Guardar modelo"
+  },
+  "quote.savedCalibration": {
+    "it": "Template salvato",
+    "en": "Saved template",
+    "de": "Gespeicherte Vorlage",
+    "es": "Plantilla guardada",
+    "fr": "Modèle enregistré",
+    "pt": "Modelo guardado"
+  },
+  "quote.deleteCalibration": {
+    "it": "Elimina template",
+    "en": "Delete template",
+    "de": "Vorlage löschen",
+    "es": "Eliminar plantilla",
+    "fr": "Supprimer le modèle",
+    "pt": "Eliminar modelo"
+  },
+  "quote.calibrationSaved": {
+    "it": "Template salvato.",
+    "en": "Template saved.",
+    "de": "Vorlage gespeichert.",
+    "es": "Plantilla guardada.",
+    "fr": "Modèle enregistré.",
+    "pt": "Modelo guardado."
+  },
+  "quote.calibrationDeleted": {
+    "it": "Template eliminato.",
+    "en": "Template deleted.",
+    "de": "Vorlage gelöscht.",
+    "es": "Plantilla eliminada.",
+    "fr": "Modèle supprimé.",
+    "pt": "Modelo eliminado."
+  },
+  "quote.calibrationStorageError": {
+    "it": "Archivio dei template non accessibile ({detail}).",
+    "en": "Calibration templates could not be accessed ({detail}).",
+    "de": "Auf die Kalibrierungsvorlagen konnte nicht zugegriffen werden ({detail}).",
+    "es": "No se pudo acceder a las plantillas de calibración ({detail}).",
+    "fr": "Impossible d’accéder aux modèles de calibration ({detail}).",
+    "pt": "Não foi possível aceder aos modelos de calibração ({detail})."
+  },
+  "quote.applyCalibration": {
+    "it": "Applica template",
+    "en": "Apply template",
+    "de": "Vorlage anwenden",
+    "es": "Aplicar plantilla",
+    "fr": "Appliquer le modèle",
+    "pt": "Aplicar modelo"
   }
 }

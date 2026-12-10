@@ -374,3 +374,52 @@ fn screenshots() {
         });
     }
 }
+
+#[test]
+fn saved_part_defaults_restore_each_plan_profile_and_its_enabled_switch() {
+    use sheet::View::{Chainstay, Cockpit, Seatstay, Side};
+
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("visible_parts");
+    a.form_instant("p:fork", "false");
+    for (view, part, wheel, mode) in
+        [(Chainstay, "chain-drive", "rear", "rim"), (Seatstay, "seat-left", "rear", "tire"), (Cockpit, "stem", "front", "rim")]
+    {
+        a.doc_mut().sheet.view = view;
+        a.form_instant("separate", "true");
+        a.form_instant(&format!("p:{part}"), "false");
+        a.form_instant(&format!("w:{wheel}"), mode);
+    }
+    a.form_instant("separate", "false");
+    a.form_action("save_defaults");
+    assert!(!a.doc().history.can_undo());
+
+    // Reload settings with eframe's format and open a fresh project.
+    let persisted = ron::to_string(&a.settings).unwrap();
+    a.settings = ron::from_str(&persisted).unwrap();
+    a.open_sample();
+    a.open_command("visible_parts");
+    for (view, part, wheel, mode) in [(Chainstay, "chain-drive", "rear", "rim"), (Seatstay, "seat-left", "rear", "tire")] {
+        a.doc_mut().sheet.view = view;
+        let profile = quote::export_profile(a, true);
+        assert!(profile.is_hidden(part));
+        assert_eq!(profile.wheel_mode(wheel), mode);
+    }
+    a.doc_mut().sheet.view = Cockpit;
+    assert!(!quote::export_profile(a, true).is_hidden("stem"));
+    a.form_instant("separate", "true");
+    let cockpit = quote::export_profile(a, true);
+    assert!(cockpit.is_hidden("stem"));
+    assert_eq!(cockpit.wheel_mode("front"), "rim");
+    a.doc_mut().sheet.view = Side;
+    assert!(quote::export_profile(a, true).is_hidden("fork"));
+
+    a.form_action("remove_defaults");
+    a.open_sample();
+    a.open_command("visible_parts");
+    assert!(!quote::export_profile(a, true).is_hidden("fork"));
+    a.doc_mut().sheet.view = Chainstay;
+    assert!(!quote::export_profile(a, true).is_hidden("chain-drive"));
+    assert!(!a.doc().history.can_undo());
+}
