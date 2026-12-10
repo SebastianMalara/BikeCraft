@@ -295,6 +295,28 @@ fn a_measurement_between_two_picked_vertices_equals_their_distance() {
     assert!(a.panel().is_none());
 }
 
+/// #216: a quick tap whose key-down and key-up reach the same frame still
+/// clears the measured points, as the Measure panel says.
+#[test]
+fn a_quick_escape_tap_clears_the_measurement() {
+    let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+    open_3d(&mut h, EXAMPLE);
+    let a = app(&mut h);
+    a.open_command("measure3d");
+    a.doc_mut().model.measure.a = Some(Pick::Extreme { body: None, which: 0 });
+    settle(&mut h);
+    assert!(app(&mut h).doc().model.measure.a.is_some());
+    // Both into one frame's input: `Harness::event` would run one frame per event.
+    for pressed in [true, false] {
+        let key = Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        h.input_mut().events.push(key);
+    }
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.doc().model.measure, model3d::Measure::default());
+    assert!(a.panel().is_none());
+}
+
 fn body_rows(a: &BikeCraftApp) -> Vec<(String, String)> {
     let groups = bikecraft_egui::forms::output_tree_groups(a, bikecraft_egui::commands::Env::Model);
     groups[0].rows.iter().map(|r| (r.label.clone(), r.value.clone())).collect()

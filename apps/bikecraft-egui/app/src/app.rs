@@ -1705,20 +1705,27 @@ impl BikeCraftApp {
                 self.link_dialog = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
-            } else if self.pick_request().is_some() {
-                // Esc first cancels a point pick, the panel stays.
-                self.cancel_pick();
-            } else if typing {
-                ctx.memory_mut(|m| {
-                    if let Some(id) = m.focused() {
-                        m.surrender_focus(id);
-                    }
-                });
-            } else if self.screen == Screen::Home && self.has_doc() {
-                self.screen = Screen::Work;
-            } else if self.panel().is_some() {
-                // Esc closes the parameter panel (= Cancel); the study asks first.
-                self.dismiss_panel();
+            } else {
+                // Every Esc that reaches the work area clears the 3D measurement,
+                // however briefly the key was down (the canvas never sees the event).
+                if self.has_doc() {
+                    self.doc_mut().model.clear_measure();
+                }
+                if self.pick_request().is_some() {
+                    // Esc first cancels a point pick, the panel stays.
+                    self.cancel_pick();
+                } else if typing {
+                    ctx.memory_mut(|m| {
+                        if let Some(id) = m.focused() {
+                            m.surrender_focus(id);
+                        }
+                    });
+                } else if self.screen == Screen::Home && self.has_doc() {
+                    self.screen = Screen::Work;
+                } else if self.panel().is_some() {
+                    // Esc closes the parameter panel (= Cancel); the study asks first.
+                    self.dismiss_panel();
+                }
             }
         }
         if !typing && ctx.input(|i| i.key_pressed(Key::S) && i.modifiers.is_none()) {
