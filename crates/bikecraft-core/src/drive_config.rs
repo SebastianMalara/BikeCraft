@@ -900,10 +900,17 @@ pub fn bodies_for(cassette: &[&str]) -> Vec<&'static str> {
         .collect()
 }
 
-/// The freehub finding for a cassette on a body.
+/// The freehub finding for a cassette on a body. A cassette whose record names
+/// no body this table knows gets a warning, whatever the hub, never a silent pass.
 pub fn freehub_rule(hub: Option<&str>, cassette: &Value) -> Option<Finding> {
-    let hub = hub?;
     let needs = cassette_bodies(cassette);
+    if !needs
+        .iter()
+        .any(|id| list(&data()["freehub_bodies"]).any(|b| b["id"] == *id))
+    {
+        return Some(Finding::new(Level::Warn, "driveConfig.rule.freehubUnknown"));
+    }
+    let hub = hub?;
     let source = list(&data()["freehub_bodies"])
         .find(|b| b["id"] == hub)
         .and_then(first_source);
@@ -1439,6 +1446,7 @@ mod tests {
         );
         assert_eq!(body_ids("Shimano HG L2 (road 12-speed)"), ["hg_l2"]);
         assert_eq!(body_ids("Campagnolo N3W"), ["campagnolo_n3w"]);
+        assert_eq!(body_ids("Campagnolo classic"), ["campagnolo_fw"]);
         assert_eq!(
             body_ids("Classified CD27 / Classified CD33"),
             ["classified_cd27", "classified_cd33"]
@@ -1462,6 +1470,21 @@ mod tests {
         );
         assert!(f.source.is_some());
         assert!(freehub_rule(Some("xdr"), &xdr).is_none());
+        // A cassette whose body the record does not name warns, with or without a hub.
+        let unknown = json!({"kind": "cassette", "interfaces": {"speeds": "11"}});
+        for hub in [Some("hg"), None] {
+            let f = freehub_rule(hub, &unknown).expect("unknown body warns");
+            assert_eq!(
+                (f.level, f.key),
+                (Level::Warn, "driveConfig.rule.freehubUnknown")
+            );
+        }
+        let rvolver = json!({"interfaces": {"freehub": "ROTOR Rvolver (13-speed hubs/wheels from ROTOR only)"}});
+        assert_eq!(
+            freehub_rule(Some("xd"), &rvolver).map(|f| f.key),
+            Some("driveConfig.rule.freehubUnknown")
+        );
+        assert!(freehub_rule(None, &xdr).is_none());
         // Every body has a name and a source.
         for b in data()["freehub_bodies"].as_array().unwrap() {
             assert!(

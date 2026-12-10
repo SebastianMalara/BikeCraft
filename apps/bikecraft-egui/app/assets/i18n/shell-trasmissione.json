@@ -1671,6 +1671,14 @@
     "fr": "La cassette va sur le corps {body} avec une entretoise",
     "pt": "A cassete serve no núcleo {body} com um espaçador"
   },
+  "driveConfig.rule.freehubUnknown": {
+    "en": "The catalogue does not say which freehub body this cassette needs: check it fits the hub",
+    "it": "Il catalogo non dice quale corpetto serve a questa cassetta: verifica che vada sul mozzo",
+    "de": "Der Katalog nennt nicht, welchen Freilaufkörper diese Kassette braucht: prüfe, ob sie auf die Nabe passt",
+    "es": "El catálogo no indica qué núcleo necesita este cassette: comprueba que va en el buje",
+    "fr": "Le catalogue n'indique pas quel corps de roue libre il faut à cette cassette : vérifie qu'elle va sur le moyeu",
+    "pt": "O catálogo não indica que núcleo esta cassete precisa: verifica se serve no cubo"
+  },
   "driveConfig.rule.freehubMismatch": {
     "en": "The cassette does not fit the {body} body; it needs {needs}",
     "it": "La cassetta non va sul corpetto {body}; serve {needs}",

@@ -4460,6 +4460,16 @@
       "official": true
     },
     {
+      "id": "campagnolo-n3w",
+      "title": "NEXT 3 WAYS (N3W) - standard page (Italian)",
+      "url": "https://www.campagnolo.com/livestory-pages/n3w-campagnolo-next-3-ways.html",
+      "reviewed_on": "2026-12-10",
+      "page_numbering": "Web page, unpaginated, sections 'Corpetto Campagnolo classic' and 'Corpetto Campagnolo N3W'",
+      "redistribution": "Published facts only, with attribution",
+      "publisher": "Campagnolo S.r.l.",
+      "official": true
+    },
+    {
       "id": "fc-12-13-tm",
       "title": "12s / 13s Ultra-Torque Crankset Technical Manual (C-FC-SUPER-RECORD-12S-TM1EN) (Rev. 08/10-2026)",
       "url": "https://media.campagnolo.com/seecommerce/original/C-FC-SUPER-RECORD-12S-TM1EN",
@@ -53058,13 +53068,15 @@
       "variant": "11–29T",
       "source_ids": [
         "spr12-tm",
-        "web-chorus12-spr"
+        "web-chorus12-spr",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,16,17,19,21,23,26,29",
-        "speeds": "12"
+        "speeds": "12",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 12-speed",
@@ -53098,6 +53110,9 @@
           "spr12-tm",
           "web-chorus12-spr"
         ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
+        ],
         "mass_g": [
           "web-chorus12-spr"
         ]
@@ -53105,7 +53120,8 @@
       "mass_g": 310,
       "mass_conditions": "Manufacturer's stated weight for the 11-29 version (Chorus 12s page) version",
       "notes": [
-        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Driver and chain not stated for these sets in the pages read (manual says only 'freewheel body'); not inferred."
+        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Chain not stated for these sets in the pages read; not inferred. The manual says only 'freewheel body'.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53117,13 +53133,15 @@
       "variant": "11–32T",
       "source_ids": [
         "spr12-tm",
-        "web-chorus12-spr"
+        "web-chorus12-spr",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,16,17,19,22,25,28,32",
-        "speeds": "12"
+        "speeds": "12",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 12-speed",
@@ -53156,10 +53174,14 @@
         "interfaces.speeds": [
           "spr12-tm",
           "web-chorus12-spr"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Driver and chain not stated for these sets in the pages read (manual says only 'freewheel body'); not inferred."
+        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Chain not stated for these sets in the pages read; not inferred. The manual says only 'freewheel body'.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53236,13 +53258,15 @@
       "variant": "11–34T",
       "source_ids": [
         "spr12-tm",
-        "web-chorus12-spr"
+        "web-chorus12-spr",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,16,17,19,22,25,29,34",
-        "speeds": "12"
+        "speeds": "12",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 12-speed",
@@ -53275,10 +53299,14 @@
         "interfaces.speeds": [
           "spr12-tm",
           "web-chorus12-spr"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Driver and chain not stated for these sets in the pages read (manual says only 'freewheel body'); not inferred."
+        "Manual page 4 'table of standard compositions' (spacers F=2.0 mm); Chorus 12 product page prints the same sequence. Sets 11-29/11-32 launched with Super Record/Record 12s; 11-34 for mechanical Super Record/Record/Chorus 12s (largest cog 34 needs a 29-34 marked cage per manual). Chain not stated for these sets in the pages read; not inferred. The manual says only 'freewheel body'.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53289,13 +53317,15 @@
       "model": "11s cassette",
       "variant": "11–25T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,16,17,19,21,23,25",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53324,10 +53354,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred)."
+        "Table of standard compositions in 11s sprockets user manual.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53338,13 +53372,15 @@
       "model": "11s cassette",
       "variant": "11–27T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,17,19,21,23,25,27",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53373,10 +53409,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred)."
+        "Table of standard compositions in 11s sprockets user manual.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53387,13 +53427,15 @@
       "model": "11s cassette",
       "variant": "11–29T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,17,19,21,23,26,29",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53422,10 +53464,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred). Catalogue 2017 availability: 11-25/11-27/11-29/12-27 listed for Campagnolo (Potenza) 11s; 11-29 sequence also printed in 2017 catalogue p.15 (11, 12, 13, 14, 15, 17, 19, 21, 23, 26, 29) for Super Record."
+        "Table of standard compositions in 11s sprockets user manual. Catalogue 2017 availability: 11-25/11-27/11-29/12-27 listed for Campagnolo (Potenza) 11s; 11-29 sequence also printed in 2017 catalogue p.15 (11, 12, 13, 14, 15, 17, 19, 21, 23, 26, 29) for Super Record.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53436,13 +53482,15 @@
       "model": "11s cassette",
       "variant": "11–32T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,17,19,22,25,28,32",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53471,10 +53519,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred)."
+        "Table of standard compositions in 11s sprockets user manual.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53485,13 +53537,15 @@
       "model": "11s cassette",
       "variant": "12–27T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "12,13,14,15,16,17,19,21,23,25,27",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53520,10 +53574,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred)."
+        "Table of standard compositions in 11s sprockets user manual.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53534,13 +53592,15 @@
       "model": "11s cassette",
       "variant": "12–32T",
       "source_ids": [
-        "um-11s"
+        "um-11s",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "12,13,14,15,16,17,19,22,25,28,32",
-        "speeds": "11"
+        "speeds": "11",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 11-speed",
@@ -53569,10 +53629,14 @@
         ],
         "interfaces.speeds": [
           "um-11s"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions in 11s sprockets user manual. Driver not stated (not inferred)."
+        "Table of standard compositions in 11s sprockets user manual.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53584,13 +53648,15 @@
       "variant": "11–23T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,16,17,19,21,23",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53621,10 +53687,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53636,13 +53706,15 @@
       "variant": "11–25T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "11,12,13,14,15,17,19,21,23,25",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53673,10 +53745,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53688,13 +53764,15 @@
       "variant": "12–23T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "12,13,14,15,16,17,18,19,21,23",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53725,10 +53803,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53740,13 +53822,15 @@
       "variant": "12–25T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "12,13,14,15,16,17,19,21,23,25",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53777,10 +53861,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53792,13 +53880,15 @@
       "variant": "13–26T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "13,14,15,16,17,18,19,21,23,26",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53829,10 +53919,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53844,13 +53938,15 @@
       "variant": "13–29T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "13,14,15,16,17,19,21,23,26,29",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53881,10 +53977,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {
@@ -53896,13 +53996,15 @@
       "variant": "14–23T",
       "source_ids": [
         "tm-10s11s",
-        "cat2017"
+        "cat2017",
+        "campagnolo-n3w"
       ],
       "geometry_status": "metadata_only",
       "geometry_quality": "metadata",
       "interfaces": {
         "sprocket_teeth": "14,15,16,17,18,19,20,21,22,23",
-        "speeds": "10"
+        "speeds": "10",
+        "freehub": "Campagnolo classic"
       },
       "drivetrain": {
         "family": "Campagnolo 10-speed",
@@ -53933,10 +54035,14 @@
         "interfaces.speeds": [
           "tm-10s11s",
           "cat2017"
+        ],
+        "interfaces.freehub": [
+          "campagnolo-n3w"
         ]
       },
       "notes": [
-        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29. Driver not stated."
+        "Table of standard compositions (10 sprockets) in '10s / 11s sprockets' technical manual; manual page does not name the groupsets. 2017 catalogue lists Centaur UD 10s 12-27, 12-30, 14-23 and Veloce UD 10s 11-25, 12-23, 12-25, 13-26, 13-29.",
+        "Freehub body from Campagnolo's N3W standard page: the classic body takes 10-, 11- and 12-speed cassettes ('CORPETTO CAMPAGNOLO CLASSIC Compatibile con pacchi pignoni 10-11-12 velocità'); an 11T-start cassette goes on an N3W body only with the N3W ring (kit AC21-N3W), which restores classic length."
       ]
     },
     {

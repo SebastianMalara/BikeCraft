@@ -798,6 +798,36 @@ fn configurator_freehub_body_filters_cassettes_and_blocks_a_mismatch() {
     assert_eq!(app.doc().history.steps().len(), steps);
 }
 
+#[test]
+fn configurator_warns_when_the_cassette_body_is_unknown() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    c.set_rear(Rear::Cassette);
+    c.set_speeds(8);
+    // A record that names no freehub body: a visible warning, not a silent pass.
+    c.state.cassette = c
+        .cassettes()
+        .into_iter()
+        .find(|s| bikecraft_egui::forms::trasmissione::configurator::cassette_freehub(s).is_empty())
+        .map(|s| bikecraft_egui::forms::trasmissione::configurator::snapshot_key(&s))
+        .expect("an 8-speed cassette with no body");
+    for body in ["", "hg"] {
+        c.state.freehub = body.to_string();
+        let unknown = c.findings().into_iter().find(|f| f.key == "driveConfig.rule.freehubUnknown").expect("warning");
+        assert_eq!(unknown.level, Level::Warn, "{body:?}");
+    }
+    // The Campagnolo 10-12-speed sets now name the classic body: they fit it,
+    // and an N3W body takes them with its ring.
+    c.state.freehub.clear();
+    c.set_speeds(12);
+    c.state.cassette = all_cassettes_for(c, "Campagnolo classic");
+    c.state.freehub = "campagnolo_fw".into();
+    assert!(!keys(c).iter().any(|k| k.starts_with("driveConfig.rule.freehub")), "{:?}", keys(c));
+    c.state.freehub = "campagnolo_n3w".into();
+    assert!(keys(c).contains(&"driveConfig.rule.freehubSpacer"), "{:?}", keys(c));
+}
+
 fn all_cassettes_for(c: &mut DriveConfig, freehub: &str) -> String {
     let body = c.state.freehub.clone();
     c.state.freehub.clear();
