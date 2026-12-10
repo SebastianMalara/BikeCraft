@@ -579,6 +579,11 @@ impl DriveConfig {
         self.findings().iter().all(|f| f.level != Level::Block)
     }
 
+    /// Whether the rear hub is stepless (its two gears are the range ends).
+    pub fn stepless(&self) -> bool {
+        self.rear_record().is_some_and(|r| dc::stepless_ends(r).is_some())
+    }
+
     /// The combined gears.
     pub fn table(&self) -> dc::GearTable {
         let plan = &self.state.plan;
@@ -960,6 +965,15 @@ fn key_data(lang: Lang, r: &Value) -> String {
                 parts.push(n("driveConfig.data.speeds", s.to_string()));
             }
         }
+        Some("internal_drive") if dc::system_type(r) == "cvt_hub" => {
+            parts.push(lang.t("driveConfig.data.stepless").to_string());
+            if let Some(p) = d["ratio_range_percent"].as_f64() {
+                parts.push(format!("{p:.0}%"));
+            }
+            if let Some(m) = dc::limits(r).and_then(|l| l["min_ratio"].as_f64()) {
+                parts.push(n("driveConfig.data.minRatio", format!("{m:.2}")));
+            }
+        }
         Some("internal_drive") => {
             let ratios = dc::internal_ratios(r);
             parts.push(n("driveConfig.data.speeds", ratios.len().to_string()));
@@ -975,7 +989,7 @@ fn key_data(lang: Lang, r: &Value) -> String {
             }
         }
         Some("belt_sprocket") => {
-            parts.push(format!("{} T", gates_teeth(r)));
+            // The teeth are in the name already.
             if let Some(mount) = r["interfaces"]["mount"].as_str() {
                 parts.push(mount.replace('_', " "));
             }
@@ -1150,10 +1164,16 @@ fn picker(
         let text = widgets::elide(ui, &shown, egui::TextStyle::Button.resolve(ui.style()), width - 30.0);
         let combo = egui::ComboBox::from_id_salt(id).selected_text(text).width(width).height(320.0);
         let filter = filters.entry(key).or_default();
-        combo.show_ui(ui, |ui| {
+        let focused = id.with("filter-focused");
+        let open = combo.show_ui(ui, |ui| {
             ui.set_min_width(width.max(300.0));
             if items.len() > 12 {
-                ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
+                let edit = ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
+                // Typing goes straight to the filter when the list opens.
+                if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
+                    edit.request_focus();
+                    ui.data_mut(|d| d.insert_temp(focused, true));
+                }
             }
             if let Some(empty) = empty {
                 if ui.selectable_label(current.is_empty(), empty).clicked() {
@@ -1175,6 +1195,9 @@ fn picker(
                 ui.label(RichText::new(lang.t("driveConfig.noMatch")).color(t.text_dim));
             }
         });
+        if open.inner.is_none() {
+            ui.data_mut(|d| d.remove::<bool>(focused));
+        }
         if let Some((_, _, data)) = items.iter().find(|(i, _, _)| i == current).filter(|(_, _, d)| !d.is_empty()) {
             note(ui, data, t.text_dim);
         } else if items.is_empty() {
@@ -1564,7 +1587,7 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let w = (ui.available_width() - 16.0) / 3.0;
         for (label, value) in [
             (tr("driveConfig.range"), format!("{:.0}%", table.range_pct)),
-            (tr("driveConfig.step"), format!("{:.1}%", table.mean_step_pct)),
+            (tr("driveConfig.step"), if c.stepless() { tr("driveConfig.data.stepless") } else { format!("{:.1}%", table.mean_step_pct) }),
             (
                 lang.f("driveConfig.speedAt", &[("rpm", format!("{:.0}", c.state.cadence).as_str())]),
                 format!("{:.1}–{:.1} km/h", speed(table.lowest), speed(table.highest)),
@@ -1639,7 +1662,10 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
         return;
     }
     let value = |r: f64| dc::scaled(r, c.scale, c.wheel_mm, c.state.cadence);
-    let (lo, hi) = (value(table.lowest), value(table.highest));
+    let (mut lo, mut hi) = (value(table.lowest), value(table.highest));
+    // A single gear (or a very narrow range) still gets a readable axis.
+    let pad = ((hi.abs() * 0.25) - (hi - lo)).max(0.0) / 2.0;
+    (lo, hi) = (lo - pad, hi + pad);
     let step = nice_step((hi - lo).max(1e-6));
     let start = (lo / step).floor() * step;
     let end = (hi / step).ceil() * step;
@@ -1652,7 +1678,7 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
         p.text(pos2(px, plot.bottom() + 4.0), Align2::CENTER_TOP, format_value(c.scale, tick), theme::font(size::FONT_SMALL), t.text_dim);
         tick += step;
     }
-    p.text(pos2(rect.right() - 6.0, rect.bottom() - 2.0), Align2::RIGHT_BOTTOM, unit(c.scale), theme::font(size::FONT_SMALL), t.text_dim);
+    p.text(pos2(rect.left() + 10.0, plot.bottom() + 4.0), Align2::LEFT_TOP, unit(c.scale), theme::font(size::FONT_SMALL), t.text_dim);
     let hover = resp.hover_pos();
     let mut hovered: Option<(dc::Gear, f32, f32)> = None;
     for (i, r) in rows.iter().enumerate() {
@@ -1720,6 +1746,7 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
                 for (i, g) in r.gears.iter().enumerate() {
                     ui.label(small(if i == 0 { label.clone() } else { String::new() }, t.text_dim));
                     let gear = match (g.front_gear, g.rear_gear, r.rear_gear) {
+                        (_, Some(n), None) if c.stepless() => tr(if n == 0 { "driveConfig.lowEnd" } else { "driveConfig.highEnd" }),
                         (_, Some(n), None) => (n + 1).to_string(),
                         (Some(n), _, _) if r.gears.len() == 1 => (n + 1).to_string(),
                         _ => format!("{}×{}", g.ring, g.cog),
@@ -1728,7 +1755,8 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
                     ui.label(small(format!("{:.2}", g.ratio), t.text));
                     ui.label(small(format!("{:.2} m", dc::scaled(g.ratio, Scale::Development, c.wheel_mm, c.state.cadence)), t.text));
                     ui.label(small(format!("{:.1}", speed(g.ratio)), t.text));
-                    ui.label(small(if i == 0 { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) }, t.text_dim));
+                    let step = if i == 0 || c.stepless() { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) };
+                    ui.label(small(step, t.text_dim));
                     ui.end_row();
                 }
             }

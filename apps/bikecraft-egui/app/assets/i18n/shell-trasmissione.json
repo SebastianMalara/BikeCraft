@@ -1782,5 +1782,29 @@
     "es": "número de platos distinto",
     "fr": "nombre de plateaux différent",
     "pt": "número de pratos diferente"
+  },
+  "driveConfig.data.stepless": {
+    "en": "stepless",
+    "it": "continuo",
+    "de": "stufenlos",
+    "es": "continuo",
+    "fr": "continu",
+    "pt": "contínuo"
+  },
+  "driveConfig.lowEnd": {
+    "en": "Lowest",
+    "it": "Minimo",
+    "de": "Kleinste",
+    "es": "Mínimo",
+    "fr": "Minimum",
+    "pt": "Mínimo"
+  },
+  "driveConfig.highEnd": {
+    "en": "Highest",
+    "it": "Massimo",
+    "de": "Größte",
+    "es": "Máximo",
+    "fr": "Maximum",
+    "pt": "Máximo"
   }
 }
