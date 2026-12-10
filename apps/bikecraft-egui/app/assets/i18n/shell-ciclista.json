@@ -119,13 +119,53 @@
   "fr": "Éléments",
   "pt": "Elementos"
  },
+ "p4.advisory": {
+  "en": "Advisory",
+  "it": "Da valutare",
+  "de": "Hinweis",
+  "es": "Aviso",
+  "fr": "À vérifier",
+  "pt": "A avaliar"
+ },
  "p4.noFindings": {
-  "en": "No issues found",
-  "it": "Nessun problema rilevato",
-  "de": "Keine Probleme gefunden",
-  "es": "Sin problemas detectados",
-  "fr": "Aucun problème détecté",
-  "pt": "Sem problemas detetados"
+  "en": "No findings in this model",
+  "it": "Nessun problema rilevato nel modello",
+  "de": "Keine Auffälligkeiten in diesem Modell",
+  "es": "Sin incidencias en este modelo",
+  "fr": "Aucune anomalie relevée dans ce modèle",
+  "pt": "Sem ocorrências neste modelo"
+ },
+ "p4.projectChecksScope": {
+  "en": "These checks cover selected component fit and clearances as well as unusual geometry in the current model. Steering is sampled at the saved crank position when shoes are modelled. Assess handling for the intended use and verify strength, safety and regulatory compliance separately.",
+  "it": "Questi controlli riguardano alcune verifiche di compatibilità e interferenza tra componenti e le geometrie insolite del modello attuale. Se sono modellate le scarpe, lo sterzo viene controllato a più angoli con le pedivelle nella posizione salvata. Valuta il comportamento per l’uso previsto e verifica separatamente resistenza, sicurezza e conformità alle norme.",
+  "de": "Diese Prüfungen erfassen ausgewählte Bauteilabstände, die Kompatibilität bestimmter Komponenten und ungewöhnliche Geometrie im aktuellen Modell. Bei modellierten Schuhen werden mehrere Lenkwinkel in der gespeicherten Kurbelstellung geprüft. Beurteile das Fahrverhalten für den vorgesehenen Einsatz und prüfe Festigkeit, Sicherheit und Normenkonformität separat.",
+  "es": "Estas comprobaciones cubren determinadas compatibilidades y holguras entre componentes y geometrías inusuales del modelo actual. Si se han modelado los zapatos, se prueban varios ángulos de dirección con las bielas en la posición guardada. Evalúa el comportamiento para el uso previsto y comprueba por separado la resistencia, la seguridad y el cumplimiento normativo.",
+  "fr": "Ces contrôles portent sur la compatibilité de certains composants, leurs dégagements et les géométries inhabituelles du modèle actuel. Si des chaussures sont modélisées, plusieurs angles de braquage sont vérifiés avec les manivelles dans la position enregistrée. Évaluez le comportement pour l’usage prévu et vérifiez séparément la résistance, la sécurité et la conformité aux normes.",
+  "pt": "Estas verificações abrangem a compatibilidade de alguns componentes, as suas folgas e geometrias invulgares no modelo atual. Se os sapatos estiverem modelados, são testados vários ângulos de direção com as manivelas na posição guardada. Avalie o comportamento para a utilização prevista e verifique separadamente a resistência, a segurança e a conformidade com as normas."
+ },
+ "p4.negativeBbDrop": {
+  "en": "Negative BB drop ({value} {unit}). The bottom bracket is above the rear axle.",
+  "it": "Drop del movimento centrale negativo ({value} {unit}). Il movimento è sopra l’asse posteriore.",
+  "de": "Negative Tretlagerabsenkung ({value} {unit}). Das Tretlager liegt oberhalb der Hinterachse.",
+  "es": "Caída del pedalier negativa ({value} {unit}). El pedalier está por encima del eje trasero.",
+  "fr": "Abaissement du boîtier de pédalier négatif ({value} {unit}). Le boîtier est au-dessus de l’axe arrière.",
+  "pt": "Desnível negativo do movimento pedaleiro ({value} {unit}). O movimento pedaleiro está acima do eixo traseiro."
+ },
+ "p4.unusualTrail": {
+  "en": "Trail of {value} {unit} is outside the broad reference range ({lower}–{upper} {unit}). Consider the bike’s intended use.",
+  "it": "L’avancorsa di {value} {unit} è fuori dall’ampio intervallo di riferimento ({lower}–{upper} {unit}). Considera l’uso previsto della bici.",
+  "de": "Der Nachlauf von {value} {unit} liegt außerhalb des weiten Vergleichsbereichs ({lower}–{upper} {unit}). Berücksichtige den vorgesehenen Einsatz.",
+  "es": "El avance de {value} {unit} queda fuera del intervalo orientativo ({lower}–{upper} {unit}). Ten en cuenta el uso previsto de la bicicleta.",
+  "fr": "La chasse de {value} {unit} dépasse les limites de la plage de référence ({lower}–{upper} {unit}). Tenez compte de l’usage prévu du vélo.",
+  "pt": "O avanço de {value} {unit} está fora do intervalo de referência ({lower}–{upper} {unit}). Tenha em conta a utilização prevista da bicicleta."
+ },
+ "p4.toeOverlap": {
+  "en": "Shoe–tyre overlap at {angle}° of steering in the saved crank position.",
+  "it": "Interferenza tra scarpa e pneumatico con sterzo a {angle}° e pedivelle nella posizione salvata.",
+  "de": "Schuh und Reifen überlappen bei {angle}° Lenkwinkel in der gespeicherten Kurbelstellung.",
+  "es": "Interferencia entre el zapato y el neumático con un ángulo de giro de {angle}° en la posición guardada de las bielas.",
+  "fr": "Interférence entre la chaussure et le pneu à {angle}° de braquage, avec les manivelles dans la position enregistrée.",
+  "pt": "Interferência entre o sapato e o pneu a {angle}° de direção na posição guardada das manivelas."
  },
  "p4.off": {
   "en": "Off",

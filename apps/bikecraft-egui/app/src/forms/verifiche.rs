@@ -706,48 +706,20 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
 
 fn project(ctx: &Ctx) -> Form {
     let mut form = window();
-    // studio.js syncProjectChecks, on the same solved scene and findings.
     let mut rows: Vec<_> = ctx.scene()["project_review"]["findings"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|finding| {
-            let subject = finding["subject"].as_str().unwrap_or("");
-            let text = match finding["kind"].as_str() {
-                Some("fork_axle_diameter_missing") => ctx.t("projectChecks.axle"),
-                Some("fender_tire_overlap") => {
-                    let part = localized(ctx, "fender.", subject);
-                    if finding["cause"] == "profile" {
-                        ctx.lang.f("projectChecks.fenderSides", &[("part", &part)])
-                    } else {
-                        ctx.lang.f("projectChecks.fender", &[("part", &part), ("mm", &display(&finding["crown_clearance_mm"], ""))])
-                    }
-                }
-                Some("rack_overlap") => ctx.t("projectChecks.rack"),
-                Some("cargo_overlap") => {
-                    let part = match subject {
-                        "frame_bag" => ctx.t("cargo.bag.title"),
-                        "pannier_left" => ctx.t("cargo.pannier.left"),
-                        "pannier_right" => ctx.t("cargo.pannier.right"),
-                        "rack_load" => ctx.t("cargo.load.title"),
-                        _ => subject.into(),
-                    };
-                    ctx.lang.f("projectChecks.cargo", &[("part", &part)])
-                }
-                Some("cage_boss_count") => ctx.lang.f("projectChecks.cageNeedsBosses", &[("id", subject)]),
-                Some("cage_boss_misalignment") => ctx.lang.f("projectChecks.cageMisaligned", &[("id", subject)]),
-                Some("rear_member_tire_overlap") => ctx.lang.f("projectChecks.rearTyre", &[("part", &member(ctx, subject))]),
-                Some("stay_drivetrain_overlap") => ctx.lang.f("projectChecks.rearDrivetrain", &[("part", &member(ctx, subject))]),
-                Some("rear_wheel_side_overlap") => ctx.lang.f("projectChecks.rearGap", &[("part", &member(ctx, subject))]),
-                other => other.unwrap_or_default().into(),
-            };
-            vec![text, ctx.t("p4.fail")]
+            let status = if finding["severity"] == "advisory" { "p4.advisory" } else { "p4.fail" };
+            vec![crate::bottom::finding_text(ctx.lang, ctx.units, finding), ctx.t(status)]
         })
         .collect();
     if rows.is_empty() {
-        rows.push(vec![ctx.t("p4.noFindings"), ctx.t("p4.pass")]);
+        rows.push(vec![ctx.t("p4.noFindings"), "—".into()]);
     }
     form.push(table(ctx, "findings", &["p4.measure", "p4.status"], rows));
+    form.notes.push(ctx.t("p4.projectChecksScope"));
     let constraints = &ctx.scene()["constraints"];
     if constraints.is_object() {
         let rows = [

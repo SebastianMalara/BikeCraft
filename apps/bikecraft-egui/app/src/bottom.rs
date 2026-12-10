@@ -46,6 +46,7 @@ pub fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) 
         match a {
             history_bar::Action::GoTo(i) => app.go_to(i),
             history_bar::Action::ToggleOpen => app.settings.bottom_open = !app.settings.bottom_open,
+            history_bar::Action::ProjectChecks => app.open_command("project_checks"),
         }
     }
     if open_h > 0.0 {
@@ -92,7 +93,7 @@ pub fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) 
                 ui.label(RichText::new(lang.t("no_warnings")).size(size::FONT_BODY).color(t.text_dim));
             }
             for finding in findings.into_iter().flatten() {
-                ui.label(RichText::new(finding_text(lang, finding)).size(size::FONT_BODY));
+                ui.label(RichText::new(finding_text(lang, units, finding)).size(size::FONT_BODY));
             }
         });
         if let Some(i) = go_to {
@@ -124,10 +125,20 @@ fn metric_label(key: &str, lang: crate::i18n::Lang) -> String {
 }
 
 // Studio's syncProjectChecks translates structured findings from the preview.
-fn finding_text(lang: crate::i18n::Lang, finding: &serde_json::Value) -> String {
+pub(crate) fn finding_text(lang: crate::i18n::Lang, units: crate::settings::Units, finding: &serde_json::Value) -> String {
     let subject = finding["subject"].as_str().unwrap_or_default();
     let with_part = |key, part| lang.f(key, &[("part", part)]);
+    let length = |field: &str| finding[field].as_f64().map_or_else(String::new, |mm| units.format(mm));
     match finding["kind"].as_str().unwrap_or_default() {
+        "negative_bb_drop" => lang.f("p4.negativeBbDrop", &[("value", &length("value_mm")), ("unit", units.suffix())]),
+        "unusual_trail" => lang.f(
+            "p4.unusualTrail",
+            &[("value", &length("value_mm")), ("lower", &length("lower_mm")), ("upper", &length("upper_mm")), ("unit", units.suffix())],
+        ),
+        "toe_overlap" => {
+            let angle = finding["angle_deg"].as_f64().unwrap_or_default();
+            lang.f("p4.toeOverlap", &[("angle", &format!("{angle:.0}"))])
+        }
         "fork_axle_diameter_missing" => lang.t("projectChecks.axle").to_owned(),
         "fender_tire_overlap" => {
             let part = lang.t(&format!("fender.{subject}"));
