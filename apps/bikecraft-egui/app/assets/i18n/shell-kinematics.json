@@ -1,0 +1,586 @@
+{
+  "cmd.kinematics": {
+    "en": "Suspension kinematics",
+    "it": "Cinematica della sospensione",
+    "de": "Hinterbaukinematik",
+    "es": "Cinemática de la suspensión",
+    "fr": "Cinématique de la suspension",
+    "pt": "Cinemática da suspensão"
+  },
+  "kinematics.preset": {
+    "en": "Preset",
+    "it": "Preimpostazione",
+    "de": "Vorlage",
+    "es": "Preajuste",
+    "fr": "Préréglage",
+    "pt": "Predefinição"
+  },
+  "kinematics.custom": {
+    "en": "Custom study",
+    "it": "Studio personalizzato",
+    "de": "Eigene Studie",
+    "es": "Estudio personalizado",
+    "fr": "Étude personnalisée",
+    "pt": "Estudo personalizado"
+  },
+  "kinematics.preset.direct": {
+    "en": "Direct single pivot",
+    "it": "Monoperno diretto",
+    "de": "Direkter Eingelenker",
+    "es": "Monopivote directo",
+    "fr": "Mono-pivot direct",
+    "pt": "Pivô único direto"
+  },
+  "kinematics.preset.rocker": {
+    "en": "Rocker-driven single pivot",
+    "it": "Monoperno con bilanciere",
+    "de": "Eingelenker mit Umlenkwippe",
+    "es": "Monopivote con balancín",
+    "fr": "Mono-pivot à basculeur",
+    "pt": "Pivô único com balancim"
+  },
+  "kinematics.preset.horst": {
+    "en": "Horst-type four-bar",
+    "it": "Quadrilatero tipo Horst",
+    "de": "Horst-Viergelenker",
+    "es": "Cuadrilátero tipo Horst",
+    "fr": "Quadrilatère type Horst",
+    "pt": "Quadrilátero tipo Horst"
+  },
+  "kinematics.preset.twin": {
+    "en": "Twin short links",
+    "it": "Due biellette corte",
+    "de": "Zwei kurze Lenker",
+    "es": "Dos bieletas cortas",
+    "fr": "Deux biellettes courtes",
+    "pt": "Duas bieletas curtas"
+  },
+  "kinematics.preset.high": {
+    "en": "High pivot with idler",
+    "it": "Perno alto con puleggia",
+    "de": "Hoher Drehpunkt mit Umlenkrolle",
+    "es": "Pivote alto con polea",
+    "fr": "Pivot haut avec galet",
+    "pt": "Pivô alto com roldana"
+  },
+  "kinematics.wheel_travel": {
+    "en": "Wheel travel",
+    "it": "Corsa ruota",
+    "de": "Federweg",
+    "es": "Recorrido de rueda",
+    "fr": "Débattement de roue",
+    "pt": "Curso da roda"
+  },
+  "kinematics.sweep_position": {
+    "en": "Sweep position",
+    "it": "Posizione nella rotazione",
+    "de": "Position im Schwenkbereich",
+    "es": "Posición en el giro",
+    "fr": "Position dans la rotation",
+    "pt": "Posição na rotação"
+  },
+  "kinematics.ambiguous": {
+    "en": "Wheel travel stops or reverses within this sweep.",
+    "it": "La corsa ruota si arresta o si inverte durante la rotazione.",
+    "de": "Der Federweg stagniert oder kehrt sich im Schwenkbereich um.",
+    "es": "El recorrido de rueda se detiene o se invierte durante el giro.",
+    "fr": "Le débattement de roue s’arrête ou s’inverse pendant la rotation.",
+    "pt": "O curso da roda para ou se inverte durante a rotação."
+  },
+  "kinematics.apply": {
+    "en": "Apply to project",
+    "it": "Applica al progetto",
+    "de": "Auf Projekt anwenden",
+    "es": "Aplicar al proyecto",
+    "fr": "Appliquer au projet",
+    "pt": "Aplicar ao projeto"
+  },
+  "kinematics.needs_project": {
+    "en": "Open a project to apply the study.",
+    "it": "Apri un progetto per applicare lo studio.",
+    "de": "Zum Anwenden der Studie ein Projekt öffnen.",
+    "es": "Abre un proyecto para aplicar el estudio.",
+    "fr": "Ouvrez un projet pour appliquer l’étude.",
+    "pt": "Abra um projeto para aplicar o estudo."
+  },
+  "kinematics.schematic": {
+    "en": "Linkage · XZ plane",
+    "it": "Leveraggio · piano XZ",
+    "de": "Gelenksystem · XZ-Ebene",
+    "es": "Articulación · plano XZ",
+    "fr": "Articulation · plan XZ",
+    "pt": "Articulação · plano XZ"
+  },
+  "kinematics.invalid": {
+    "en": "The draft could not be solved.",
+    "it": "Impossibile risolvere la bozza.",
+    "de": "Der Entwurf ist nicht lösbar.",
+    "es": "No se pudo resolver el borrador.",
+    "fr": "Impossible de résoudre le brouillon.",
+    "pt": "Não foi possível resolver o rascunho."
+  },
+  "kinematics.dimensions": {
+    "en": "Linkage dimensions",
+    "it": "Quote del leveraggio",
+    "de": "Gelenkmaße",
+    "es": "Cotas de la articulación",
+    "fr": "Cotes de l’articulation",
+    "pt": "Cotas da articulação"
+  },
+  "kinematics.layout": {
+    "en": "Linkage type",
+    "it": "Tipo di leveraggio",
+    "de": "Gelenktyp",
+    "es": "Tipo de articulación",
+    "fr": "Type d’articulation",
+    "pt": "Tipo de articulação"
+  },
+  "kinematics.single_pivot": {
+    "en": "Single pivot",
+    "it": "Monoperno",
+    "de": "Eingelenker",
+    "es": "Monopivote",
+    "fr": "Mono-pivot",
+    "pt": "Pivô único"
+  },
+  "kinematics.four_bar": {
+    "en": "Four-bar",
+    "it": "Quadrilatero",
+    "de": "Viergelenker",
+    "es": "Cuadrilátero",
+    "fr": "Quadrilatère",
+    "pt": "Quadrilátero"
+  },
+  "kinematics.datum": {
+    "en": "At top-out · BB origin · X forward, Z up",
+    "it": "A fine estensione · origine MC · X avanti, Z in alto",
+    "de": "Ausgefedert · Tretlager als Ursprung · X vor, Z hoch",
+    "es": "En extensión · origen en el pedalier · X delante, Z arriba",
+    "fr": "En extension · origine au pédalier · X vers l’avant, Z vers le haut",
+    "pt": "Em extensão · origem no pedaleiro · X à frente, Z para cima"
+  },
+  "kinematics.pivot": {
+    "en": "Pivot",
+    "it": "Perno",
+    "de": "Drehpunkt",
+    "es": "Pivote",
+    "fr": "Pivot",
+    "pt": "Pivô"
+  },
+  "kinematics.end_angle": {
+    "en": "Driver sweep angle",
+    "it": "Angolo di rotazione della manovella",
+    "de": "Schwenkwinkel der Antriebsschwinge",
+    "es": "Ángulo de giro de la bieleta motriz",
+    "fr": "Angle de rotation du bras moteur",
+    "pt": "Ângulo de rotação do braço motor"
+  },
+  "kinematics.attachments": {
+    "en": "Axle and shock eyes",
+    "it": "Asse e occhielli ammortizzatore",
+    "de": "Achse und Dämpferaugen",
+    "es": "Eje y anclajes del amortiguador",
+    "fr": "Axe et œillets d’amortisseur",
+    "pt": "Eixo e olhais do amortecedor"
+  },
+  "kinematics.axle": {
+    "en": "Rear axle",
+    "it": "Asse posteriore",
+    "de": "Hinterachse",
+    "es": "Eje trasero",
+    "fr": "Axe arrière",
+    "pt": "Eixo traseiro"
+  },
+  "kinematics.eye1": {
+    "en": "Shock eye 1",
+    "it": "Occhiello 1",
+    "de": "Dämpferauge 1",
+    "es": "Anclaje 1",
+    "fr": "Œillet 1",
+    "pt": "Olhal 1"
+  },
+  "kinematics.eye2": {
+    "en": "Shock eye 2",
+    "it": "Occhiello 2",
+    "de": "Dämpferauge 2",
+    "es": "Anclaje 2",
+    "fr": "Œillet 2",
+    "pt": "Olhal 2"
+  },
+  "kinematics.stroke_limit": {
+    "en": "Limit shock stroke",
+    "it": "Limita la corsa ammortizzatore",
+    "de": "Dämpferhub begrenzen",
+    "es": "Limitar la carrera del amortiguador",
+    "fr": "Limiter la course de l’amortisseur",
+    "pt": "Limitar o curso do amortecedor"
+  },
+  "kinematics.stroke": {
+    "en": "Maximum shock stroke",
+    "it": "Corsa massima ammortizzatore",
+    "de": "Maximaler Dämpferhub",
+    "es": "Carrera máxima del amortiguador",
+    "fr": "Course maximale de l’amortisseur",
+    "pt": "Curso máximo do amortecedor"
+  },
+  "kinematics.drive": {
+    "en": "Drive route",
+    "it": "Percorso catena",
+    "de": "Kettenverlauf",
+    "es": "Recorrido de cadena",
+    "fr": "Trajet de chaîne",
+    "pt": "Trajeto da corrente"
+  },
+  "kinematics.provenance": {
+    "en": "Source notes",
+    "it": "Note sulla fonte",
+    "de": "Quellenangaben",
+    "es": "Notas de procedencia",
+    "fr": "Notes de provenance",
+    "pt": "Notas sobre a fonte"
+  },
+  "kinematics.body.frame": {
+    "en": "Frame",
+    "it": "Telaio",
+    "de": "Rahmen",
+    "es": "Cuadro",
+    "fr": "Cadre",
+    "pt": "Quadro"
+  },
+  "kinematics.body.driver": {
+    "en": "Driver",
+    "it": "Manovella",
+    "de": "Antriebsschwinge",
+    "es": "Brazo motriz",
+    "fr": "Bras moteur",
+    "pt": "Braço motor"
+  },
+  "kinematics.body.coupler": {
+    "en": "Coupler",
+    "it": "Biella",
+    "de": "Koppel",
+    "es": "Acoplador",
+    "fr": "Bielle",
+    "pt": "Acoplador"
+  },
+  "kinematics.body.rocker": {
+    "en": "Rocker",
+    "it": "Bilanciere",
+    "de": "Umlenkwippe",
+    "es": "Balancín",
+    "fr": "Basculeur",
+    "pt": "Balancim"
+  },
+  "kinematics.enable_drive": {
+    "en": "Show drive route",
+    "it": "Mostra percorso catena",
+    "de": "Kettenverlauf anzeigen",
+    "es": "Mostrar recorrido de cadena",
+    "fr": "Afficher le trajet de chaîne",
+    "pt": "Mostrar trajeto da corrente"
+  },
+  "kinematics.drive_ring": {
+    "en": "Chainring",
+    "it": "Corona",
+    "de": "Kettenblatt",
+    "es": "Plato",
+    "fr": "Plateau",
+    "pt": "Coroa"
+  },
+  "kinematics.drive_cog": {
+    "en": "Rear cog",
+    "it": "Pignone posteriore",
+    "de": "Hinteres Ritzel",
+    "es": "Piñón trasero",
+    "fr": "Pignon arrière",
+    "pt": "Pinhão traseiro"
+  },
+  "kinematics.use_idler": {
+    "en": "Use an idler",
+    "it": "Usa una puleggia",
+    "de": "Umlenkrolle verwenden",
+    "es": "Utilizar una polea",
+    "fr": "Utiliser un galet",
+    "pt": "Usar uma roldana"
+  },
+  "kinematics.idler": {
+    "en": "Idler",
+    "it": "Puleggia",
+    "de": "Umlenkrolle",
+    "es": "Polea",
+    "fr": "Galet",
+    "pt": "Roldana"
+  },
+  "kinematics.pitch_radius": {
+    "en": "Pitch radius",
+    "it": "Raggio primitivo",
+    "de": "Teilkreisradius",
+    "es": "Radio primitivo",
+    "fr": "Rayon primitif",
+    "pt": "Raio primitivo"
+  },
+  "kinematics.tangent_side": {
+    "en": "Contact side along the chainring-to-cog tangent",
+    "it": "Lato di contatto lungo la tangente dalla corona al pignone",
+    "de": "Kontaktseite entlang der Tangente vom Kettenblatt zum Ritzel",
+    "es": "Lado de contacto en la tangente del plato al piñón",
+    "fr": "Côté de contact le long de la tangente du plateau au pignon",
+    "pt": "Lado de contacto na tangente da coroa ao pinhão"
+  },
+  "kinematics.side.left": {
+    "en": "Left",
+    "it": "Sinistra",
+    "de": "Links",
+    "es": "Izquierda",
+    "fr": "Gauche",
+    "pt": "Esquerda"
+  },
+  "kinematics.side.right": {
+    "en": "Right",
+    "it": "Destra",
+    "de": "Rechts",
+    "es": "Derecha",
+    "fr": "Droite",
+    "pt": "Direita"
+  },
+  "kinematics.top_out": {
+    "en": "Top-out",
+    "it": "Fine estensione",
+    "de": "Ausgefedert",
+    "es": "Extensión",
+    "fr": "Extension",
+    "pt": "Extensão"
+  },
+  "kinematics.end_of_sweep": {
+    "en": "Sweep end",
+    "it": "Fine rotazione",
+    "de": "Schwenkende",
+    "es": "Fin del giro",
+    "fr": "Fin de rotation",
+    "pt": "Fim da rotação"
+  },
+  "kinematics.ic": {
+    "en": "IC",
+    "it": "CI",
+    "de": "MP",
+    "es": "CI",
+    "fr": "CI",
+    "pt": "CI"
+  },
+  "kinematics.ic_infinity": {
+    "en": "Instant centre at infinity",
+    "it": "Centro istantaneo all’infinito",
+    "de": "Momentanpol im Unendlichen",
+    "es": "Centro instantáneo en el infinito",
+    "fr": "Centre instantané à l’infini",
+    "pt": "Centro instantâneo no infinito"
+  },
+  "kinematics.ic_stationary": {
+    "en": "Axle carrier stationary",
+    "it": "Supporto asse fermo",
+    "de": "Achsträger in Ruhe",
+    "es": "Portaeje inmóvil",
+    "fr": "Porte-axe immobile",
+    "pt": "Porta-eixo imóvel"
+  },
+  "kinematics.shift": {
+    "en": "Fore/aft shift",
+    "it": "Spostamento orizzontale",
+    "de": "Horizontalversatz",
+    "es": "Desplazamiento horizontal",
+    "fr": "Déplacement horizontal",
+    "pt": "Deslocamento horizontal"
+  },
+  "kinematics.compression": {
+    "en": "Shock compression",
+    "it": "Compressione ammortizzatore",
+    "de": "Dämpferkompression",
+    "es": "Compresión del amortiguador",
+    "fr": "Compression de l’amortisseur",
+    "pt": "Compressão do amortecedor"
+  },
+  "kinematics.leverage": {
+    "en": "Leverage",
+    "it": "Rapporto di leva",
+    "de": "Übersetzung",
+    "es": "Relación de palanca",
+    "fr": "Ratio de levier",
+    "pt": "Relação de alavanca"
+  },
+  "kinematics.progression": {
+    "en": "Progression",
+    "it": "Progressività",
+    "de": "Progression",
+    "es": "Progresividad",
+    "fr": "Progressivité",
+    "pt": "Progressividade"
+  },
+  "kinematics.route_length": {
+    "en": "Drive length",
+    "it": "Lunghezza percorso catena",
+    "de": "Kettenweglänge",
+    "es": "Longitud del recorrido",
+    "fr": "Longueur du trajet",
+    "pt": "Comprimento do trajeto"
+  },
+  "kinematics.route_growth": {
+    "en": "Drive growth",
+    "it": "Variazione percorso catena",
+    "de": "Kettenwegänderung",
+    "es": "Variación del recorrido",
+    "fr": "Variation du trajet",
+    "pt": "Variação do trajeto"
+  },
+  "kinematics.axle_path": {
+    "en": "Axle path",
+    "it": "Traiettoria asse",
+    "de": "Achsbahn",
+    "es": "Trayectoria del eje",
+    "fr": "Trajectoire de l’axe",
+    "pt": "Trajetória do eixo"
+  },
+  "kinematics.leverage_plot": {
+    "en": "Leverage ratio",
+    "it": "Rapporto di leva",
+    "de": "Übersetzungsverhältnis",
+    "es": "Relación de palanca",
+    "fr": "Ratio de levier",
+    "pt": "Relação de alavanca"
+  },
+  "kinematics.drive_plot": {
+    "en": "Drive growth",
+    "it": "Variazione percorso catena",
+    "de": "Kettenwegänderung",
+    "es": "Variación del recorrido",
+    "fr": "Variation du trajet",
+    "pt": "Variação do trajeto"
+  },
+  "kinematics.scrub_plot": {
+    "en": "Click or drag to select a pose.",
+    "it": "Fai clic o trascina per scegliere una posizione.",
+    "de": "Klicken oder ziehen, um eine Position zu wählen.",
+    "es": "Haz clic o arrastra para elegir una posición.",
+    "fr": "Cliquez ou faites glisser pour sélectionner une position.",
+    "pt": "Clique ou arraste para selecionar uma posição."
+  },
+  "kinematics.shift_mm": {
+    "en": "Fore/aft shift (mm)",
+    "it": "Spostamento orizzontale (mm)",
+    "de": "Horizontalversatz (mm)",
+    "es": "Desplazamiento horizontal (mm)",
+    "fr": "Déplacement horizontal (mm)",
+    "pt": "Deslocamento horizontal (mm)"
+  },
+  "kinematics.travel_mm": {
+    "en": "Wheel travel (mm)",
+    "it": "Corsa ruota (mm)",
+    "de": "Federweg (mm)",
+    "es": "Recorrido de rueda (mm)",
+    "fr": "Débattement de roue (mm)",
+    "pt": "Curso da roda (mm)"
+  },
+  "kinematics.ratio_units": {
+    "en": "Wheel mm / shock mm",
+    "it": "mm ruota / mm ammortizzatore",
+    "de": "mm Federweg / mm Dämpferhub",
+    "es": "mm rueda / mm amortiguador",
+    "fr": "mm roue / mm amortisseur",
+    "pt": "mm roda / mm amortecedor"
+  },
+  "kinematics.growth_mm": {
+    "en": "Growth from top-out (mm)",
+    "it": "Variazione da fine estensione (mm)",
+    "de": "Änderung ab Ausfederung (mm)",
+    "es": "Variación desde extensión (mm)",
+    "fr": "Variation depuis l’extension (mm)",
+    "pt": "Variação desde a extensão (mm)"
+  },
+  "kinematics.diagnostic.wheel_reversal": {
+    "en": "Wheel travel reverses.",
+    "it": "La corsa ruota si inverte.",
+    "de": "Der Federweg kehrt sich um.",
+    "es": "El recorrido de rueda se invierte.",
+    "fr": "Le débattement de roue s’inverse.",
+    "pt": "O curso da roda se inverte."
+  },
+  "kinematics.diagnostic.stationary_wheel": {
+    "en": "Wheel travel is momentarily stationary.",
+    "it": "La corsa ruota si arresta in questo punto.",
+    "de": "Der Federweg stagniert an diesem Punkt.",
+    "es": "El recorrido de rueda se detiene en este punto.",
+    "fr": "Le débattement de roue s’arrête à ce point.",
+    "pt": "O curso da roda para neste ponto."
+  },
+  "kinematics.diagnostic.shock_reversal": {
+    "en": "Shock motion reverses.",
+    "it": "Il moto dell’ammortizzatore si inverte.",
+    "de": "Die Dämpferbewegung kehrt sich um.",
+    "es": "El movimiento del amortiguador se invierte.",
+    "fr": "Le mouvement de l’amortisseur s’inverse.",
+    "pt": "O movimento do amortecedor se inverte."
+  },
+  "kinematics.diagnostic.stationary_shock": {
+    "en": "Shock is stationary. Leverage is unavailable.",
+    "it": "L’ammortizzatore è fermo. Rapporto di leva non disponibile.",
+    "de": "Der Dämpfer steht. Die Übersetzung ist nicht verfügbar.",
+    "es": "El amortiguador está inmóvil. Relación de palanca no disponible.",
+    "fr": "L’amortisseur est immobile. Ratio de levier indisponible.",
+    "pt": "O amortecedor está imóvel. Relação de alavanca indisponível."
+  },
+  "kinematics.diagnostic.coincident_shock": {
+    "en": "Shock eyes coincide.",
+    "it": "Gli occhielli coincidono.",
+    "de": "Die Dämpferaugen fallen zusammen.",
+    "es": "Los anclajes del amortiguador coinciden.",
+    "fr": "Les œillets de l’amortisseur coïncident.",
+    "pt": "Os olhais do amortecedor coincidem."
+  },
+  "kinematics.diagnostic.overstroke": {
+    "en": "Shock exceeds the stroke limit.",
+    "it": "L’ammortizzatore supera il limite di corsa.",
+    "de": "Der Dämpfer überschreitet die Hubgrenze.",
+    "es": "El amortiguador supera el límite de carrera.",
+    "fr": "L’amortisseur dépasse la limite de course.",
+    "pt": "O amortecedor ultrapassa o limite de curso."
+  },
+  "kinematics.diagnostic.overlap": {
+    "en": "Drive pitch circles overlap.",
+    "it": "Le circonferenze primitive si sovrappongono.",
+    "de": "Die Teilkreise überlappen sich.",
+    "es": "Los círculos primitivos se solapan.",
+    "fr": "Les cercles primitifs se chevauchent.",
+    "pt": "Os círculos primitivos sobrepõem-se."
+  },
+  "kinematics.diagnostic.obstruction": {
+    "en": "A drive tangent is obstructed.",
+    "it": "Una tangente della catena è ostruita.",
+    "de": "Eine Kettentangente ist blockiert.",
+    "es": "Una tangente de la cadena está obstruida.",
+    "fr": "Une tangente de chaîne est obstruée.",
+    "pt": "Uma tangente da corrente está obstruída."
+  },
+  "kinematics.diagnostic.wrap": {
+    "en": "Idler wrap exceeds 180°.",
+    "it": "L’avvolgimento sulla puleggia supera 180°.",
+    "de": "Der Umschlingungswinkel der Umlenkrolle überschreitet 180°.",
+    "es": "El ángulo de contacto en la polea supera 180°.",
+    "fr": "L’enroulement sur le galet dépasse 180°.",
+    "pt": "O ângulo de envolvimento na roldana excede 180°."
+  },
+  "kinematics.diagnostic.drive_reference": {
+    "en": "Drive route unavailable at top-out.",
+    "it": "Percorso catena non disponibile a fine estensione.",
+    "de": "Kettenverlauf bei voller Ausfederung nicht verfügbar.",
+    "es": "Recorrido de cadena no disponible en extensión.",
+    "fr": "Trajet de chaîne indisponible en extension.",
+    "pt": "Trajeto da corrente indisponível em extensão."
+  },
+  "kinematics.bb_to_axle": {
+    "en": "BB to axle",
+    "it": "Distanza MC–asse",
+    "de": "Tretlager bis Achse",
+    "es": "Pedalier al eje",
+    "fr": "Pédalier à l’axe",
+    "pt": "Pedaleiro ao eixo"
+  }
+}
