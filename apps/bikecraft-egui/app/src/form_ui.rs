@@ -612,9 +612,6 @@ fn short(v: f64) -> String {
     }
 }
 
-/// A read-only line chart in the panel's width: a framed plot, one line per
-/// series in its own colour, the ranges at the axis ends with the axis titles,
-/// the series names below, and the nearest point's values on hover.
 /// A read-only SVG preview on light paper, across the panel width (Kind::Svg).
 fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32) {
     let t = theme::tokens(ui.ctx());
@@ -642,6 +639,9 @@ fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, he
     ui.add_space(6.0);
 }
 
+/// A read-only line chart in the panel's width: a framed plot, one line per
+/// series in its own colour, the ranges at the axis ends with the axis titles,
+/// the series names below, and the nearest point's values on hover.
 fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
     let t = theme::tokens(ui.ctx());
     let colours = [t.accent, t.warning, t.success, t.error, t.text_dim];

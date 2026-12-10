@@ -291,6 +291,7 @@ cargo run --release                      # native window, 1650 x 962
 cargo test                               # kit + app + ergonomic checks
 cargo clippy --all-targets
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell --test drawing   # also writes screenshots
+cargo test --test esporta export_sheet_walk_through -- --nocapture   # U4 gate walk-through and its times
 packaging/macos/build-app.sh             # -> $CARGO_TARGET_DIR/macos/BikeCraft.app
 PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DIR/web-dist
 (cd $CARGO_TARGET_DIR/web-dist && python3 -m http.server 8795) &
@@ -325,6 +326,10 @@ U3 with P2–P6 and Beam merged: 16.46 MB raw, 5.29 MB gzip, 3.78 MB brotli
 U3 complete (P1–P6, Beam, follow-ups): 16.67 MB raw, 5.36 MB gzip, 3.82 MB brotli
 U3 with on-demand web languages (it/en embedded): 15.22 MB raw, 4.99 MB gzip, 3.59 MB brotli
 (+0.82 MB raw, +0.21 MB brotli over the 1.6 merge).
+U4 with P1 (sheet and views) and P4 (exports, icons, preview) merged: 18.56 MB raw,
+6.43 MB gzip, 4.50 MB brotli (P4 alone measured 4.49 MB). **Over budget:** the U4
+budget is U3 + 0.6 MB brotli (4.19 MB), so this is 0.31 MB over; splitting the
+wasm is U5's work.
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables
@@ -352,7 +357,9 @@ runs, brotli served by a local static server. U1 grows by the six message tables
 - Timed walk-throughs (U3 gate) at 1440 × 900 and 1024 × 768, 100 and 150 %:
   change stack and reach (4 actions), swap a tube section (6), set up the
   drivetrain (8); the rules hold after every action, so no panel is moved by hand.
-  Headless, each task takes 15–120 ms. Exporting a sheet waits for U4.
+  Headless, each task takes 15–120 ms. U4 adds "export a sheet" in
+  `esporta.rs: export_sheet_walk_through` (Disegno, paper A3, scale 1:5, export
+  PDF: 6 actions) at the same sizes and scales.
 - Screenshots (`BIKECRAFT_SHOTS`): the plan's six sizes (1280 × 800, 1440 × 900,
   1650 × 962, 1920 × 1080, 1024 × 768, 1366 × 1024) and 1440 × 900 at 125 and
   150 %, light and dark.

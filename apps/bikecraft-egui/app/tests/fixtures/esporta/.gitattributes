@@ -1,0 +1,2 @@
+# Studio writes CRLF, and the export test compares the original bytes.
+*.csv binary

@@ -417,7 +417,11 @@ pub fn output_tree_groups(app: &BikeCraftApp, env: crate::commands::Env) -> Vec<
 pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> Form {
     let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
     let Some(p) = panel(cmd) else { return Form::default() };
-    let mut form = (p.build)(&c).letter();
+    let mut form = (p.build)(&c);
+    if let Some(preview) = esporta::preview_field(app, cmd, sel) {
+        form.fields.insert(0, preview);
+    }
+    let mut form = form.letter();
     // Locking the frame freezes its geometry; the reference, the lock itself and
     // the sources stay open, as in Studio.
     if p.frame_lock && c.locked() {

@@ -6,7 +6,7 @@ use bikecraft_egui::app::{BikeCraftApp, Pick, Screen};
 use bikecraft_egui::commands::When;
 use bikecraft_egui::settings::Settings;
 use egui::{pos2, Event, Key, Modifiers, PointerButton, Pos2, Vec2};
-use egui_kittest::Harness;
+use egui_kittest::{kittest::Queryable, Harness};
 
 type State = Option<BikeCraftApp>;
 
@@ -115,4 +115,25 @@ fn native_only_commands_run_natively_with_a_project() {
     app(&mut h).open_sample();
     settle(&mut h);
     assert!(app(&mut h).enabled(When::Native));
+}
+
+#[test]
+fn drawing_exports_show_the_file_they_make_as_a_preview() {
+    use bikecraft_egui::forms::{esporta, Kind};
+    let mut h = disegno();
+    for cmd in ["export_svg", "export_dxf", "export_png", "export_pdf"] {
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        let a = app(&mut h);
+        let form = a.form().expect("export form");
+        let first = &form.fields[0];
+        assert_eq!(first.key, "preview", "{cmd}");
+        let Kind::Svg { svg, .. } = &first.kind else { panic!("{cmd}: no preview: {}", first.value) };
+        assert_eq!(svg, &esporta::preview_svg(a).unwrap(), "{cmd}: the preview is not the exported drawing");
+        assert!(h.query_by_role_and_label(egui::accesskit::Role::Image, &first.label).is_some(), "{cmd}: preview not drawn");
+    }
+    // Panels without a drawing file keep their form as it was.
+    app(&mut h).open_command("export_bom");
+    settle(&mut h);
+    assert!(app(&mut h).form().unwrap().fields.iter().all(|f| f.key != "preview"));
 }

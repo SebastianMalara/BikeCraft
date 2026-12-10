@@ -1,15 +1,778 @@
-//! Disegno › Esporta (U4 P4): SVG, DXF, PNG/JPG, PDF, construction CSV, components
-//! only (#175) and BOM, through `bikecraft-sheet-pdf` and `io::export_file`.
-//!
-//! Package 0 left the table empty: the commands keep their "U4" stub until a row
-//! is added here. See `docs/u4-split-plan.md` for the owner and the rules.
+//! Disegno exports, following Studio's drawing-export.js, drawing-sheet.js,
+//! construction-export.js and component-export.js.
 
-use super::{Panel, TreeGroup};
-use crate::app::BikeCraftApp;
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use crate::{app::BikeCraftApp, i18n::Lang, io, sheet, sheet_pdf};
+use bikecraft_presentation::{
+    component_export, construction,
+    drawing_parts::Profile,
+    dxf_source,
+    export_variant::{self, Export},
+    standard_dimensions::{self as standards, Choice, Screen},
+};
+use serde_json::{json, Value};
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    hash::{DefaultHasher, Hash, Hasher},
+};
+use usvg::roxmltree::Document;
 
-pub const PANELS: &[Panel] = &[];
+pub const PANELS: &[Panel] = &[
+    panel("export_svg", svg_form),
+    panel("export_dxf", dxf_form),
+    panel("export_png", image_form),
+    panel("export_pdf", pdf_form),
+    panel("export_csv", construction_form),
+    panel("export_components", component_form),
+    panel("export_bom", bom_form),
+];
 
-/// Exports in the workspace tree (none yet: `tree.rs` keeps its placeholder rows).
-pub fn tree(_app: &BikeCraftApp) -> Vec<TreeGroup> {
+const fn panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
+    Panel { cmd, frame_lock: false, build, apply: no_apply, instant, action }
+}
+
+fn no_apply(_: &Draft) -> Outcome {
+    Ok(None)
+}
+
+pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
     Vec::new()
+}
+
+fn choice(c: &Ctx, key: &str, label: &str, pairs: &[(&str, &str)], default: &str) -> Field {
+    let choices = pairs
+        .iter()
+        .map(|(value, label)| {
+            let label = if label.contains('.') { c.t(label) } else { (*label).to_owned() };
+            ((*value).to_owned(), label)
+        })
+        .collect();
+    c.choice(key, label, choices, &c.sel(key, default)).behaviour(Behaviour::Instant)
+}
+
+fn check(c: &Ctx, key: &str, label: &str, default: bool) -> Field {
+    c.check(key, label, c.sel(key, if default { "true" } else { "false" }) == "true").behaviour(Behaviour::Selector)
+}
+
+fn number(c: &Ctx, key: &str, label: &str, default: &str) -> Field {
+    Field::new(key, c.t(label), Kind::Number { unit: Unit::Plain, min: None, max: None }, c.sel(key, default))
+        .behaviour(Behaviour::Selector)
+}
+
+fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
+    Field::new(key, c.t(label), Kind::Button, "").enabled(enabled)
+}
+
+fn current_settings(c: &Ctx, form: &mut Form) {
+    let options = sheet::Options::for_app(c.app);
+    form.info("paper", &c.t("common.format"), options.paper_label().into());
+    form.info("scale", &c.t("sheet.scale"), options.scale.map_or_else(|| c.t("sheet.auto"), |n| n.to_string()));
+}
+
+fn drawing_scope(c: &Ctx, form: &mut Form, viewport: bool) -> String {
+    let mut scopes = vec![("sheet", "tab.tavola"), ("view", "export.whole")];
+    if viewport && c.app.doc().sheet.view == sheet::View::Side {
+        scopes.push(("viewport", "esporta.framedView"));
+    }
+    form.push(choice(c, "scope", "export.scope", &scopes, "sheet"));
+    let scope = c.sel("scope", "sheet");
+    if scope == "sheet" {
+        current_settings(c, form);
+    }
+    include_standards(c, form, scope.as_str());
+    scope
+}
+
+fn include_standards(c: &Ctx, form: &mut Form, scope: &str) {
+    let enabled =
+        c.app.doc().sheet.view == sheet::View::Side && !standards::chosen(c.scene(), "side", &standard_choice(c.app)).rows.is_empty();
+    let default = scope != "sheet" && c.app.settings.readings && enabled;
+    if enabled {
+        form.push(check(c, "standards", "export.standardInclude", default));
+    }
+}
+
+fn svg_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    let scope = drawing_scope(c, &mut form, false);
+    form.push(button(c, "download_svg", if scope == "sheet" { "sheet.downloadSvg" } else { "export.svg" }, true));
+    form
+}
+
+fn dxf_form(c: &Ctx) -> Form {
+    let mut form = Form { notes: vec![c.t("export.dxfHelp")], ..Form::default() };
+    include_standards(c, &mut form, "view");
+    form.push(button(c, "download_dxf", "export.dxf", true));
+    form
+}
+
+fn image_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    let scope = drawing_scope(c, &mut form, true);
+    form.push(choice(c, "format", "sheet.imageFormat", &[("png", "PNG"), ("jpg", "JPG"), ("bmp", "BMP")], "png"));
+    if scope == "sheet" {
+        form.push(number(c, "dpi", "sheet.dpi", "150").hint(c.t("sheet.dpiLimit")));
+    } else {
+        let width = if scope == "viewport" { format!("{:.0}", canvas_size(c.app)[0]) } else { "1600".into() };
+        form.push(number(c, "width", "export.width", &width).hint(c.t("export.sizeLimit")));
+    }
+    form.push(button(c, "download_image", "export.downloadImage", true));
+    form
+}
+
+fn pdf_form(c: &Ctx) -> Form {
+    let mut form = Form::default();
+    current_settings(c, &mut form);
+    include_standards(c, &mut form, "sheet");
+    form.push(button(c, "download_pdf", "sheet.downloadPdf", true));
+    let pages = c.app.doc().sheet.imported().len() + 1;
+    if pages > 1 {
+        form.heading(&c.lang.f("sheet.collection.other", &[("count", &pages.to_string())]));
+        form.push(button(c, "download_multi_pdf", "sheet.batchPdf", true));
+        form.push(choice(c, "archive", "sheet.batchFormat", &[("pdf", "PDF"), ("svg", "SVG")], "pdf"));
+        form.push(button(c, "download_zip", "sheet.downloadZip", true));
+    }
+    form
+}
+
+fn construction_form(c: &Ctx) -> Form {
+    let mut form = Form { window: true, ..Form::default() };
+    form.push(button(c, "download_construction", "export.downloadConstruction", true));
+    form.push(button(c, "reset_columns", "export.resetColumns", true));
+    let catalog = construction::catalog();
+    let mut group = "";
+    for field in array(&catalog["fields"]) {
+        let next = field["group"].as_str().unwrap_or_default();
+        if group != next {
+            group = next;
+            let title = match group {
+                "Telaio" => "construction.group.frame",
+                "Quote a terra" => "construction.group.ground",
+                _ => "construction.group.wheels",
+            };
+            form.heading(&c.t(title));
+        }
+        let id = field["id"].as_str().unwrap_or_default();
+        form.push(check(c, id, &format!("construction.field.{id}"), field["default"] == true));
+    }
+    form
+}
+
+const COMPONENT_GROUPS: &[(&str, &[&str])] = &[
+    ("frame", &["frame"]),
+    ("wheels", &["front_wheel", "rear_wheel"]),
+    ("front", &["fork", "headset", "spacers", "stem", "handlebar", "seatpost", "saddle"]),
+    ("drive", &["crankset", "cassette", "front_derailleur", "rear_derailleur", "pedals", "chain", "front_brake", "rear_brake"]),
+    ("accessories", &["accessory_mounts", "fender_set", "frame_pump", "rear_rack", "cables", "cargo"]),
+];
+
+fn component_form(c: &Ctx) -> Form {
+    let mut form = Form { window: true, ..Form::default() };
+    let scene = c.scene();
+    if c.app.doc().document["assembly_version"].is_null() {
+        form.notes.push(c.t("esporta.noAssembly"));
+        return form;
+    }
+    let raw = scene["svg"].as_str().unwrap_or_default();
+    let inventory = array(&scene["mass_properties"]["inventory"]);
+    let ids: Vec<_> = inventory.iter().filter_map(|row| row["id"].as_str()).collect();
+    // Studio's component-export.js combines the inventory with SVG-only parts.
+    let available = |id: &str| match id {
+        "pedals" => ids.contains(&"pedal_left") || ids.contains(&"pedal_right"),
+        "cables" => ids.iter().any(|id| id.starts_with("cable_")) || raw.contains("data-cable-guide"),
+        "chain" => raw.contains("data-drivetrain-part=\"chain_route\""),
+        "cargo" => raw.contains("data-cargo="),
+        _ => ids.contains(&id),
+    };
+    let has_selection = c.sel.iter().any(|(key, value)| value == "true" && (key.starts_with("group:") || available(key)));
+    let has_inventory = !inventory.is_empty();
+    form.push(button(c, "download_components_svg", "export.svg", has_selection));
+    form.push(button(c, "download_components_bom", "componentExport.bom", has_selection && has_inventory));
+    if !has_selection {
+        form.info("selection", &c.t("componentExport.choose"), c.t("componentExport.empty"));
+    }
+    for (group, ids) in COMPONENT_GROUPS {
+        let shown: Vec<_> = ids.iter().copied().filter(|id| available(id)).collect();
+        if shown.is_empty() {
+            continue;
+        }
+        form.heading(&c.t(&format!("drawingLayers.group.{group}")));
+        if shown.len() > 1 {
+            form.push(check(c, &format!("group:{group}"), "componentExport.all", false));
+        }
+        for id in shown {
+            let prefix = if matches!(id, "pedals" | "chain" | "cables" | "cargo") { "drawingLayers.part." } else { "mass.part." };
+            form.push(check(c, id, &format!("{prefix}{id}"), false));
+        }
+    }
+    form
+}
+
+fn bom_form(c: &Ctx) -> Form {
+    let enabled = !c.scene()["mass_properties"].is_null();
+    let mut form = Form::default();
+    form.push(button(c, "download_bom", "mass.downloadCsv", enabled));
+    if !enabled {
+        form.notes.push(c.t("esporta.noBom"));
+    }
+    form
+}
+
+fn array(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+fn standard_choice(app: &BikeCraftApp) -> Choice {
+    Choice { active: app.settings.readings, hidden: app.settings.hidden_readings.iter().cloned().collect() }
+}
+
+fn scene(app: &BikeCraftApp) -> Result<Value, String> {
+    let doc = app.doc();
+    bikecraft_presentation::preview_switchable(&doc.document, doc.sheet.view.id(), app.engine.resources()).map_err(|error| error.message)
+}
+
+fn canvas_size(app: &BikeCraftApp) -> [f64; 2] {
+    app.probe.canvas.filter(|rect| rect.is_positive()).map_or([1440., 900.], |rect| [rect.width().into(), rect.height().into()])
+}
+
+fn draw_variant(app: &BikeCraftApp, scene: &Value, framed: bool) -> Result<Export, String> {
+    let view = app.doc().sheet.view.id();
+    let grid = sheet::Options::for_app(app).grid;
+    let mut parts = Profile::reset(grid);
+    if app.settings.flags.get("show_rider") == Some(&false) {
+        parts.set_visible("rider", false);
+    }
+    let svg = scene["svg"].as_str().ok_or_else(|| app.lang().t("tavola.renderError").to_owned())?;
+    let [width, height] = canvas_size(app);
+    let bounds = if framed {
+        app.probe.canvas.zip(app.doc().views[0]).map(|(rect, transform)| transform.visible(rect).map(f64::from))
+    } else {
+        None
+    };
+    // C4 places the export readings in CSS pixels. Fit the chosen raw drawing
+    // in the viewport, or use the saved side view's transform for a framed image.
+    let invalid = || app.lang().t("tavola.renderError").to_owned();
+    let xml = Document::parse(svg).map_err(|_| invalid())?;
+    let view_box = xml.root_element().attribute("viewBox").and_then(parse_view_box).ok_or_else(invalid)?;
+    let mut export = export_variant::export_variant(
+        scene,
+        &export_variant::Options {
+            view,
+            language: app.lang().code(),
+            parts: &parts,
+            centerlines: app.doc().sheet.centerlines,
+            grid,
+            choice: &standard_choice(app),
+            rear_clear_plan: false,
+            component_selection: None,
+            screen: Screen::fit(width, height, bounds.unwrap_or(view_box)),
+            large_text: false,
+            narrow: width < 600.,
+            text_width: &|label| label.chars().count() as f64 * 7.,
+            text_box: &export_variant::estimate_text_box,
+        },
+    )
+    .map_err(|error| error.message)?;
+    let framed_box = bounds.map(|bounds| bounds.map(|n| n.to_string()).join(" "));
+    for variant in [&mut export.plain, &mut export.standard] {
+        clean_drawing(&mut variant.svg, None).map_err(|_| invalid())?;
+        clean_drawing(&mut variant.viewport_svg, framed_box.as_deref()).map_err(|_| invalid())?;
+    }
+    Ok(export)
+}
+
+// C4 regards display/visibility as render state. Drop hidden subtrees from
+// standalone files as well, preserving the original bytes of visible nodes.
+fn clean_drawing(svg: &mut String, framed_box: Option<&str>) -> Result<(), usvg::roxmltree::Error> {
+    let xml = Document::parse(svg)?;
+    let root = xml.root_element();
+    let hidden =
+        |node: usvg::roxmltree::Node<'_, '_>| node.attribute("display") == Some("none") || node.attribute("visibility") == Some("hidden");
+    let removals: Vec<_> =
+        root.descendants().skip(1).filter(|node| hidden(*node) && !node.ancestors().skip(1).any(hidden)).map(|node| node.range()).collect();
+    let view_box = root.attributes().find(|attr| attr.name() == "viewBox").map(|attr| attr.range_value());
+    for range in removals.into_iter().rev() {
+        svg.replace_range(range, "");
+    }
+    if let Some((view_box, framed_box)) = view_box.zip(framed_box) {
+        svg.replace_range(view_box, framed_box);
+    }
+    Ok(())
+}
+
+fn parse_view_box(text: &str) -> Option<[f64; 4]> {
+    let values = text.split_whitespace().map(str::parse).collect::<Result<Vec<f64>, _>>().ok()?;
+    values.try_into().ok()
+}
+
+fn selection<'a>(app: &'a BikeCraftApp, key: &str, default: &'a str) -> &'a str {
+    app.panel().and_then(|panel| panel.sel.get(key)).map_or(default, String::as_str)
+}
+
+fn typed_number(app: &BikeCraftApp, key: &str, default: &str) -> String {
+    app.form()
+        .and_then(|form| form.fields.iter().position(|field| field.key == key))
+        .and_then(|index| app.panel()?.draft.get(index))
+        .cloned()
+        .unwrap_or_else(|| default.to_owned())
+}
+
+fn integer(app: &BikeCraftApp, field: &str, default: &str, range: std::ops::RangeInclusive<u16>) -> Option<u16> {
+    let text = typed_number(app, field, default);
+    super::parse(app.settings.units, Unit::Plain, &text)
+        .filter(|value| value.fract() == 0. && (f64::from(*range.start())..=f64::from(*range.end())).contains(value))
+        .map(|value| value as u16)
+}
+
+fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    // Choice changes rebuild the form. Keep a typed resolution/width while
+    // changing format or readings, and give each scope its own initial size.
+    let dimension = if selection(app, "scope", "sheet") == "sheet" { "dpi" } else { "width" };
+    let typed = if app.panel().is_some_and(|panel| panel.cmd == "export_png") { typed_number(app, dimension, "") } else { String::new() };
+    if let Some(panel) = app.panel_mut() {
+        if key == "scope" {
+            panel.sel.remove("width");
+            panel.sel.remove("dpi");
+        } else if !typed.is_empty() {
+            panel.sel.insert(dimension.into(), typed);
+        }
+        panel.sel.insert(key.into(), value.into());
+    }
+    Ok(None)
+}
+
+fn use_standards(app: &BikeCraftApp, default: bool) -> bool {
+    selection(app, "standards", if default { "true" } else { "false" }) == "true"
+}
+
+fn current_sheet(app: &BikeCraftApp) -> Result<std::sync::Arc<sheet::Page>, String> {
+    let page = sheet::current_page(app)?;
+    if !use_standards(app, false) || app.doc().sheet.view != sheet::View::Side {
+        return Ok(page);
+    }
+    // drawing-sheet.js exports the standard readings as annotations on a copy.
+    let scene = &app.doc().drawing.scene;
+    let chosen = standards::chosen(scene, "side", &standard_choice(app));
+    let (standard, _) = standards::export_standards(&app.doc().document, &chosen, None);
+    if standard.codes.is_empty() {
+        return Ok(page);
+    }
+    let mut with_dimensions = sheet::render_project(
+        &app.engine,
+        &standard.document,
+        &sheet::Options::for_app(app),
+        sheet::View::Side,
+        app.lang(),
+        app.doc().sheet.centerlines,
+        page.label.clone(),
+    )?;
+    if standard.codes.contains(&"BBD") {
+        let svg = &mut with_dimensions.svg;
+        let xml = Document::parse(svg).map_err(|_| app.lang().t("tavola.renderError").to_owned())?;
+        let legacy = xml.descendants().find(|node| node.attribute("data-view-part") == Some("dimensions")).map(|node| node.range());
+        if let Some(range) = legacy {
+            svg.replace_range(range, "");
+        }
+    }
+    Ok(with_dimensions.into())
+}
+
+/// Drawing export panels that can add the shared SVG preview field.
+pub fn supports_preview(cmd: &str) -> bool {
+    matches!(cmd, "export_svg" | "export_dxf" | "export_png" | "export_pdf" | "export_components")
+}
+
+/// Height of the export preview, in points.
+const PREVIEW_HEIGHT: f32 = 200.0;
+
+thread_local! {
+    // The last preview and the state it was drawn from: forms are rebuilt every
+    // frame, the export behind a preview only when its inputs change.
+    static PREVIEW: RefCell<Option<(u64, Result<String, String>)>> = const { RefCell::new(None) };
+    // Set while a preview is drawn: the component preview reads the form again.
+    static DRAWING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The preview field of the active drawing export panel `cmd`: the file the
+/// download makes, or why there is none. Kept first so draft indices stay put.
+pub fn preview_field(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> Option<Field> {
+    if !supports_preview(cmd) || app.panel().map(|p| p.cmd) != Some(cmd) || DRAWING.get() {
+        return None;
+    }
+    let key = preview_key(app, cmd, sel);
+    let cached = PREVIEW.with_borrow(|last| last.as_ref().filter(|(k, _)| *k == key).map(|(_, svg)| svg.clone()));
+    let svg = cached.unwrap_or_else(|| {
+        DRAWING.set(true);
+        let svg = preview_svg(app);
+        DRAWING.set(false);
+        PREVIEW.set(Some((key, svg.clone())));
+        svg
+    });
+    let label = app.lang().t("esporta.preview").to_owned();
+    Some(match svg {
+        Ok(svg) => Field::new("preview", label, Kind::Svg { svg, height: PREVIEW_HEIGHT }, ""),
+        Err(error) => Field::new("preview", label, Kind::Info, error),
+    })
+}
+
+fn preview_key(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> u64 {
+    let doc = app.doc();
+    let mut h = DefaultHasher::new();
+    (doc.id, doc.history.revision(), cmd, sel, app.lang().code()).hash(&mut h);
+    (doc.sheet.view.id(), doc.sheet.centerlines, doc.sheet.imported().len()).hash(&mut h);
+    (app.settings.readings, &app.settings.hidden_readings, app.settings.flags.get("show_rider")).hash(&mut h);
+    serde_json::to_string(&sheet::Options::for_app(app)).unwrap_or_default().hash(&mut h);
+    canvas_size(app).map(f64::to_bits).hash(&mut h);
+    h.finish()
+}
+
+/// SVG for the P0 preview field. Call when preparing a preview for the active
+/// export panel. This returns the same sheet or drawing the download uses.
+pub fn preview_svg(app: &BikeCraftApp) -> Result<String, String> {
+    match app.panel().map(|p| p.cmd) {
+        Some("export_components") => {
+            let components = selected_components(app)?;
+            let export = draw_variant(app, &scene(app)?, false)?;
+            component_svg(app, &export.plain.svg, &components)
+        }
+        Some("export_dxf") => Ok(dxf_drawing(app)?["svg"].as_str().unwrap_or_default().into()),
+        Some("export_pdf") => Ok(current_sheet(app)?.svg.clone()),
+        Some("export_svg" | "export_png") => drawing_svg(app, selection(app, "scope", "sheet")),
+        _ => Err(app.lang().t("core.exportFailed").into()),
+    }
+}
+
+fn drawing_svg(app: &BikeCraftApp, scope: &str) -> Result<String, String> {
+    if scope == "sheet" {
+        return Ok(current_sheet(app)?.svg.clone());
+    }
+    let export = draw_variant(app, &scene(app)?, scope == "viewport")?;
+    let variant = if use_standards(app, export.standard_by_default) { export.standard } else { export.plain };
+    Ok(if scope == "viewport" { variant.viewport_svg } else { variant.svg })
+}
+
+fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
+    let scene = scene(app)?;
+    let export = draw_variant(app, &scene, false)?;
+    let doc = app.doc();
+    let view = doc.sheet.view.id();
+    let chosen = standards::chosen(&scene, view, &standard_choice(app));
+    let document = if use_standards(app, export.standard_by_default) {
+        standards::export_standards(&doc.document, &chosen, Some(&export.drawn)).0.document
+    } else {
+        doc.document.clone()
+    };
+    // studio.js makeDxf and core-worker.js studio.dxf.
+    let payload = json!({"document": document, "view": view, "language": app.lang().code()});
+    dxf_source(&payload, app.engine.resources()).map_err(|error| error.message)
+}
+
+fn selected_components(app: &BikeCraftApp) -> Result<Value, String> {
+    let form = app.form().unwrap_or_default();
+    let ids: Vec<_> = form.fields.iter().filter(|f| f.kind == Kind::Check && f.value == "true").map(|f| f.key.as_str()).collect();
+    if ids.is_empty() {
+        return Err(app.lang().t("componentExport.empty").into());
+    }
+    Ok(json!(ids))
+}
+
+fn component_svg(app: &BikeCraftApp, svg: &str, components: &Value) -> Result<String, String> {
+    component_export::filter_svg(svg, components).map_err(|error| {
+        if error.path == "/payload/components" && error.message == "The selected components have no geometry in this view." {
+            app.lang().t("componentExport.noGeometry").into()
+        } else {
+            error.message
+        }
+    })
+}
+
+/// The selected format's default name and encoded file, shared with the
+/// export action so encoder parity can be checked without opening a dialog.
+pub struct File {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+impl File {
+    fn new(name: String, bytes: impl Into<Vec<u8>>) -> Self {
+        Self { name, bytes: bytes.into() }
+    }
+}
+
+fn sheet_name(lang: Lang, view: sheet::View, extension: &str) -> String {
+    let label = file_word(view.label(lang));
+    format!("{}.{extension}", file_word(&lang.f("file.sheetName", &[("view", &label)])))
+}
+
+// Studio's fileWord for the six shipped filename translations.
+fn file_word(text: &str) -> String {
+    let mut word = String::new();
+    for c in text.to_lowercase().chars() {
+        match c {
+            'a'..='z' | '0'..='9' => word.push(c),
+            'à' | 'á' | 'â' | 'ã' | 'ä' => word.push('a'),
+            'è' | 'é' | 'ê' | 'ë' => word.push('e'),
+            'ì' | 'í' | 'î' | 'ï' => word.push('i'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => word.push('o'),
+            'ù' | 'ú' | 'û' | 'ü' => word.push('u'),
+            'ç' => word.push('c'),
+            'ñ' => word.push('n'),
+            'ß' => word.push_str("ss"),
+            _ if !word.is_empty() && !word.ends_with('-') => word.push('-'),
+            _ => {}
+        }
+    }
+    word.trim_end_matches('-').into()
+}
+
+fn image_file(app: &BikeCraftApp, scope: &str) -> Result<File, String> {
+    use sheet_pdf::raster::{Format, Size};
+    let format = match selection(app, "format", "png") {
+        "jpg" => Format::Jpg,
+        "bmp" => Format::Bmp,
+        _ => Format::Png,
+    };
+    let lang = app.lang();
+    let (svg, size) = if scope == "sheet" {
+        let dpi = integer(app, "dpi", "150", 72..=300).ok_or_else(|| lang.t("sheet.dpiLimit").to_owned())?;
+        let page = current_sheet(app)?;
+        let page_mm = serde_json::from_value(page.metadata["page_mm"].clone()).map_err(|_| lang.t("tavola.renderError").to_owned())?;
+        (page.svg.clone(), Size::Paper { dpi, page_mm })
+    } else {
+        let [w, h] = canvas_size(app);
+        let default = if scope == "viewport" { format!("{w:.0}") } else { "1600".into() };
+        let width_px = u32::from(integer(app, "width", &default, 1..=6000).ok_or_else(|| lang.t("export.sizeLimit").to_owned())?);
+        let size = if scope == "viewport" {
+            Size::Viewport { width_px, height_px: (f64::from(width_px) * h / w).round() as u32 }
+        } else {
+            Size::Width { width_px }
+        };
+        (drawing_svg(app, scope)?, size)
+    };
+    let image = sheet_pdf::raster::encode(&svg, format, size)?;
+    let view = app.doc().sheet.view;
+    let extension = format.extension();
+    let name = if scope == "sheet" { sheet_name(lang, view, extension) } else { format!("bikecraft-{}.{extension}", view.id()) };
+    Ok(File::new(name, image.bytes))
+}
+
+fn pdf_file(app: &BikeCraftApp, key: &str) -> Result<File, String> {
+    use sheet_pdf::batch;
+    let lang = app.lang();
+    if key == "download_pdf" {
+        let page = current_sheet(app)?;
+        return Ok(File::new(sheet_name(lang, app.doc().sheet.view, "pdf"), sheet_pdf::encode(&[page.pdf()])?));
+    }
+    let mut pages = sheet::batch_pages(app)?;
+    pages[0] = current_sheet(app)?;
+    let base = file_word(lang.t("file.sheetBatch"));
+    if key == "download_multi_pdf" {
+        let pdf: Vec<_> = pages.iter().map(|page| page.pdf()).collect();
+        return Ok(File::new(format!("{base}.pdf"), sheet_pdf::encode(&pdf)?));
+    }
+    let format = if selection(app, "archive", "pdf") == "svg" { batch::Format::Svg } else { batch::Format::Pdf };
+    let entries = pages
+        .iter()
+        .map(|page| {
+            let label = &page.label;
+            let base = label.get(..label.len().saturating_sub(5));
+            let suffix = base.and_then(|base| label.get(base.len()..));
+            let label = if suffix.is_some_and(|suffix| suffix.eq_ignore_ascii_case(".json")) { base.unwrap_or(label) } else { label };
+            batch::Entry { label: label.to_owned(), svg: page.svg.clone(), sheet: page.metadata.clone() }
+        })
+        .collect();
+    Ok(File::new(format!("{base}.zip"), batch::encode(entries, format)?.bytes))
+}
+
+fn construction_file(app: &BikeCraftApp) -> Result<File, String> {
+    let form = app.form().unwrap_or_default();
+    let fields: Vec<_> = form.fields.iter().filter(|f| f.kind == Kind::Check && f.value == "true").map(|f| f.key.as_str()).collect();
+    // construction-export.js sends the selected column ids in UI order.
+    let payload = json!({"documents": [&app.doc().document], "fields": fields});
+    let result = construction::from_payload(&payload, app.engine.resources()).map_err(|error| error.message)?;
+    Ok(File::new(result["filename"].as_str().unwrap_or_default().into(), result["csv"].as_str().unwrap_or_default()))
+}
+
+pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
+    let view = app.doc().sheet.view;
+    let lang = app.lang();
+    let scope = selection(app, "scope", "sheet");
+    match key {
+        "download_svg" => {
+            let name = if scope == "sheet" { sheet_name(lang, view, "svg") } else { format!("bikecraft-{}.svg", view.id()) };
+            Ok(File::new(name, drawing_svg(app, scope)?))
+        }
+        "download_dxf" => {
+            let source = dxf_drawing(app)?;
+            let bytes = sheet_pdf::dxf::encode(
+                source["svg"].as_str().unwrap_or_default(),
+                source["view"].as_str().unwrap_or_default(),
+                source["revision"].as_str().unwrap_or_default(),
+            )?;
+            Ok(File::new(format!("bikecraft-{}.dxf", view.id()), bytes))
+        }
+        "download_image" => image_file(app, scope),
+        "download_pdf" | "download_multi_pdf" | "download_zip" => pdf_file(app, key),
+        "download_construction" => construction_file(app),
+        "download_components_svg" => Ok(File::new(format!("bikecraft-{}.svg", view.id()), preview_svg(app)?)),
+        "download_components_bom" => {
+            let components = selected_components(app)?;
+            let report = component_export::filter_inventory(&app.doc().drawing.scene["mass_properties"], &components)
+                .map_err(|error| error.message)?;
+            if array(&report["inventory"]).is_empty() {
+                return Err(lang.t("esporta.noBom").into());
+            }
+            Ok(File::new("bikecraft-components.csv".into(), mass_csv(&report, &[])))
+        }
+        "download_bom" => {
+            let scene = &app.doc().drawing.scene;
+            let report = &scene["mass_properties"];
+            if report.is_null() {
+                return Err(lang.t("esporta.noBom").into());
+            }
+            Ok(File::new("bikecraft-distinta.csv".into(), mass_csv(report, &catalog_evidence(scene, lang))))
+        }
+        _ => Err(lang.t("core.exportFailed").into()),
+    }
+}
+
+fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "reset_columns" {
+        if let Some(panel) = app.panel_mut() {
+            panel.sel.clear();
+        }
+        app.reset_draft();
+        return Ok(None);
+    }
+    let file = encode(app, key)?;
+    io::export_file(&file.name, &file.bytes)?;
+    let size_field = if selection(app, "scope", "sheet") == "sheet" { "dpi" } else { "width" };
+    let size = typed_number(app, size_field, "");
+    if !size.is_empty() {
+        app.form_select(size_field, size);
+    } else if let Some(panel) = app.panel_mut() {
+        panel.error = None;
+    }
+    Ok(None)
+}
+
+/// studio.js massCatalogEvidence. Object iteration follows the preview's order.
+pub fn catalog_evidence(scene: &Value, lang: Lang) -> Vec<Value> {
+    scene["drivetrain"]["catalog"]
+        .as_object()
+        .into_iter()
+        .flat_map(|catalog| catalog.values())
+        .flat_map(|row| {
+            row["unofficial_values"].as_object().into_iter().flatten().map(move |(field, item)| {
+                let mut evidence = json!({
+                    "component_id": row["id"], "component_name": row["name"], "field": field,
+                    "provenance": "third_party", "label": lang.t("catalogEvidence.unofficial"),
+                });
+                if let (Some(target), Some(source)) = (evidence.as_object_mut(), item.as_object()) {
+                    target.extend(source.clone());
+                }
+                evidence
+            })
+        })
+        .collect()
+}
+
+fn compact_json(value: &Value) -> String {
+    // Reuse the host's JS number printing and JS object key order. Strip the
+    // pretty printer's layout whitespace, keeping whitespace in strings.
+    let mut in_string = false;
+    let mut escaped = false;
+    bikecraft_host::json::pretty(value)
+        .chars()
+        .filter(|&ch| {
+            if in_string {
+                if escaped {
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    in_string = false;
+                }
+                true
+            } else {
+                in_string = ch == '"';
+                !ch.is_ascii_whitespace()
+            }
+        })
+        .collect()
+}
+
+fn quote(value: &Value) -> String {
+    let value_text = match value {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        Value::Number(n) => bikecraft_host::json::js_number(n.as_f64().unwrap_or_default()),
+        _ => value.to_string(),
+    };
+    // JavaScript trimStart uses BOM as whitespace and excludes NEL.
+    let whitespace = |c: char| (c.is_whitespace() && c != '\u{0085}') || c == '\u{feff}';
+    let needs_prefix = value.is_string()
+        && (value_text.chars().take_while(|c| whitespace(*c)).any(|ch| matches!(ch, '\t' | '\r' | '\n'))
+            || value_text.trim_start_matches(whitespace).starts_with(['=', '+', '-', '@', '−']));
+    let prefix = if needs_prefix { "'" } else { "" };
+    format!("\"{prefix}{}\"", value_text.replace('"', "\"\""))
+}
+
+/// studio.js massCsv, including its optional cable and catalogue columns,
+/// spreadsheet escaping and CRLF line endings. Reused by the 3D reports.
+pub fn mass_csv(report: &Value, evidence: &[Value]) -> String {
+    const BASE: &[&str] = &[
+        "row_type",
+        "id",
+        "label",
+        "category",
+        "variant",
+        "quantity",
+        "status",
+        "unit_mass_g",
+        "known_mass_g",
+        "mass_min_g",
+        "mass_max_g",
+        "center_x_mm",
+        "center_y_mm",
+        "center_z_mm",
+        "record_json",
+    ];
+    let cables: &[&str] = if array(&report["inventory"]).iter().any(|row| row.get("preset_id").is_some()) {
+        &["preset_id", "preset_revision", "nominal_length_mm", "route_status", "routing"]
+    } else {
+        &[]
+    };
+    let catalog: &[&str] =
+        if evidence.is_empty() { &[] } else { &["catalog_field", "catalog_value", "catalog_notice", "catalog_citations_json"] };
+    let columns = [BASE, cables, catalog].concat();
+    let mut output = columns.iter().map(|column| quote(&json!(column))).collect::<Vec<_>>().join(",");
+    output.push_str("\r\n");
+    let mut line = |values: Vec<Value>| {
+        output.push_str(&values.iter().map(quote).collect::<Vec<_>>().join(","));
+        output.push_str("\r\n");
+    };
+    for (kind, key) in [("inventory", "inventory"), ("orphan", "orphan_components"), ("load", "loads")] {
+        for row in array(&report[key]) {
+            let mut values = vec![json!(kind)];
+            values.extend(BASE[1..9].iter().map(|key| row[*key].clone()));
+            values.extend((0..2).map(|i| row["mass_interval_g"][i].clone()));
+            values.extend((0..3).map(|i| row["center_mm"][i].clone()));
+            values.push(if row["record"].is_null() { Value::Null } else { json!(compact_json(&row["record"])) });
+            values.extend(cables.iter().map(|key| row[*key].clone()));
+            values.extend(std::iter::repeat_n(Value::Null, catalog.len()));
+            line(values);
+        }
+    }
+    for entry in evidence {
+        let row = json!({
+            "row_type": "catalog", "id": entry["component_id"], "label": entry["component_name"],
+            "status": if entry["note_only"] == true { "reference_only" } else { "active" },
+            "catalog_field": entry["field"], "catalog_value": entry["citations"][0]["printed"], "catalog_notice": entry["label"],
+            "catalog_citations_json": compact_json(&entry["citations"]),
+        });
+        line(columns.iter().map(|key| row[*key].clone()).collect());
+    }
+    output
 }
