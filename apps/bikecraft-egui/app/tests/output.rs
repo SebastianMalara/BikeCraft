@@ -60,7 +60,12 @@ fn a_click_on_the_sheet_answers_a_pick_with_a_point_or_a_datum() {
     let a = app(&mut h);
     assert_eq!(a.pick_request(), Some("probe"));
     let view = a.probe.sheet_view.expect("side view on the sheet");
-    let vb = a.doc().drawing.view_box;
+    // The sheet's nested drawing (its viewBox grows with the standard readings).
+    let page = bikecraft_egui::sheet::current_page(a).unwrap();
+    let xml = usvg::roxmltree::Document::parse(&page.svg).unwrap();
+    let nested = xml.root_element().children().find(|n| n.has_tag_name("svg")).unwrap();
+    let vb: Vec<f32> = nested.attribute("viewBox").unwrap().split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let vb = [vb[0], vb[1], vb[2], vb[3]];
     let covered = a.probe.layout.unwrap().panels();
     let to_screen =
         |xy: [f32; 2]| pos2(view.left() + (xy[0] - vb[0]) / vb[2] * view.width(), view.top() + (xy[1] - vb[1]) / vb[3] * view.height());

@@ -4,9 +4,7 @@
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::{app::BikeCraftApp, i18n::Lang, io, sheet, sheet_pdf};
 use bikecraft_presentation::{
-    component_export, construction,
-    drawing_parts::Profile,
-    dxf_source,
+    component_export, construction, dxf_source,
     export_variant::{self, Export},
     standard_dimensions::{self as standards, Choice, Screen},
 };
@@ -234,7 +232,8 @@ fn canvas_size(app: &BikeCraftApp) -> [f64; 2] {
 fn draw_variant(app: &BikeCraftApp, scene: &Value, framed: bool) -> Result<Export, String> {
     let view = app.doc().sheet.view.id();
     let grid = sheet::Options::for_app(app).grid;
-    let mut parts = Profile::reset(grid);
+    // The visible parts of Disegno › Quote e note (P2).
+    let mut parts = super::quote::export_profile(app, grid);
     if app.settings.flags.get("show_rider") == Some(&false) {
         parts.set_visible("rider", false);
     }
@@ -342,35 +341,13 @@ fn use_standards(app: &BikeCraftApp, default: bool) -> bool {
 }
 
 fn current_sheet(app: &BikeCraftApp) -> Result<std::sync::Arc<sheet::Page>, String> {
-    let page = sheet::current_page(app)?;
-    if !use_standards(app, false) || app.doc().sheet.view != sheet::View::Side {
-        return Ok(page);
+    // drawing-sheet.js exports the standard readings as annotations on a copy;
+    // the canvas sheet already carries them (P2's look), with the visible parts.
+    if use_standards(app, false) {
+        sheet::current_page(app)
+    } else {
+        sheet::plain_page(app)
     }
-    // drawing-sheet.js exports the standard readings as annotations on a copy.
-    let scene = &app.doc().drawing.scene;
-    let chosen = standards::chosen(scene, "side", &standard_choice(app));
-    let (standard, _) = standards::export_standards(&app.doc().document, &chosen, None);
-    if standard.codes.is_empty() {
-        return Ok(page);
-    }
-    let mut with_dimensions = sheet::render_project(
-        &app.engine,
-        &standard.document,
-        &sheet::Options::for_app(app),
-        sheet::View::Side,
-        app.lang(),
-        app.doc().sheet.centerlines,
-        page.label.clone(),
-    )?;
-    if standard.codes.contains(&"BBD") {
-        let svg = &mut with_dimensions.svg;
-        let xml = Document::parse(svg).map_err(|_| app.lang().t("tavola.renderError").to_owned())?;
-        let legacy = xml.descendants().find(|node| node.attribute("data-view-part") == Some("dimensions")).map(|node| node.range());
-        if let Some(range) = legacy {
-            svg.replace_range(range, "");
-        }
-    }
-    Ok(with_dimensions.into())
 }
 
 /// Drawing export panels that can add the shared SVG preview field.

@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 
 use crate::app::{BikeCraftApp, Doc, Pick, ViewXf};
 use crate::engine::Engine;
+use crate::forms::quote::Look;
 use crate::i18n::Lang;
 use crate::workspace::{navigate, paint_gradient};
 
@@ -137,6 +138,8 @@ struct CacheKey {
     view: View,
     lang: Lang,
     centerlines: bool,
+    /// The standard readings and visible parts the sheet carries (U4 P2).
+    look: Look,
 }
 
 #[derive(Clone, Debug)]
@@ -239,8 +242,7 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
     let available =
         key.view == View::Side || bikecraft_presentation::preview_switchable(&doc.document, key.view.id(), engine.resources()).is_ok();
     let page = if available {
-        render_project(engine, &doc.document, &key.options, key.view, key.lang, key.centerlines, key.options.page_label(label))
-            .map(Arc::new)
+        render_with_look(engine, doc, &key, key.options.page_label(label)).map(Arc::new)
     } else {
         Err(key.lang.f("tavola.viewUnavailable", &[("view", key.view.label(key.lang))]))
     };
@@ -248,13 +250,34 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
     page
 }
 
-fn cache_key(doc: &Doc, options: Options, lang: Lang) -> CacheKey {
-    CacheKey { revision: doc.history.revision().into(), options, view: doc.sheet.view, lang, centerlines: doc.sheet.centerlines }
+/// The tab's sheet with the P2 look: the chosen standard readings travel as
+/// annotations of a document copy (drawing-sheet.js), the hidden parts leave
+/// the page.
+fn render_with_look(engine: &Engine, doc: &Doc, key: &CacheKey, label: String) -> Result<Page, String> {
+    let (document, owned) = key.look.document(doc);
+    let mut page = render_project(engine, &document, &key.options, key.view, key.lang, key.centerlines, label)?;
+    key.look.finish(&mut page.svg, owned);
+    Ok(page)
+}
+
+fn cache_key(doc: &Doc, options: Options, lang: Lang, look: Look) -> CacheKey {
+    CacheKey { revision: doc.history.revision().into(), options, view: doc.sheet.view, lang, centerlines: doc.sheet.centerlines, look }
 }
 
 pub fn current_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
-    let key = cache_key(app.doc(), Options::for_app(app), app.lang());
+    let key = cache_key(app.doc(), Options::for_app(app), app.lang(), Look::for_doc(&app.settings, app.doc()));
     cached_page(&app.engine, app.doc(), key, app.doc_name())
+}
+
+/// The current sheet without the standard readings, for exports that leave
+/// them out (the visible parts still apply).
+pub fn plain_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
+    let look = Look::for_doc(&app.settings, app.doc());
+    if !look.has_readings() {
+        return current_page(app);
+    }
+    let key = cache_key(app.doc(), Options::for_app(app), app.lang(), look.without_readings());
+    render_with_look(&app.engine, app.doc(), &key, key.options.page_label(app.doc_name())).map(Arc::new)
 }
 
 /// The current sheet is always first. Imported sheets keep the settings and
@@ -266,9 +289,9 @@ pub fn batch_pages(app: &BikeCraftApp) -> Result<Vec<Arc<Page>>, String> {
 /// Validate with Studio's renderer before publishing any change to the canvas.
 pub fn apply_options(app: &BikeCraftApp, options: Options) -> Result<(), String> {
     let doc = app.doc();
-    let key = cache_key(doc, options, app.lang());
+    let key = cache_key(doc, options, app.lang(), Look::for_doc(&app.settings, doc));
     let label = key.options.page_label(app.doc_name());
-    let page = render_project(&app.engine, &doc.document, &key.options, key.view, key.lang, key.centerlines, label)?;
+    let page = render_with_look(&app.engine, doc, &key, label)?;
     *doc.sheet.options.borrow_mut() = Some(key.options.clone());
     *doc.sheet.rendered.borrow_mut() = Some(Rendered { key, page: Ok(Arc::new(page)) });
     Ok(())
@@ -334,6 +357,13 @@ impl DrawingFrame {
         let [x, y, w, h] = self.view_box;
         Rect::from_two_pos(transform.to_screen(self.to_paper([x, y])), transform.to_screen(self.to_paper([x + w, y + h])))
     }
+}
+
+/// Where a drawing point (model x, svg y = -z, in millimetres) lands on the
+/// paper of `page`, in paper millimetres; `None` when the page has no nested
+/// drawing. Overlays (U4 P2) map it with [`PaperTransform::to_screen`].
+pub fn drawing_to_paper(page: &Page, xy: [f32; 2]) -> Option<[f32; 2]> {
+    DrawingFrame::of(page).map(|drawing| drawing.to_paper(xy))
 }
 
 /// Answer the canvas side of the P0 pick hook. The nested SVG's viewBox
@@ -585,7 +615,8 @@ pub fn show_detached(app: &mut BikeCraftApp, ctx: &egui::Context) {
             language: lang.code().into(),
             ..Options::default()
         });
-        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang), doc.name(lang));
+        let look = Look::for_doc(&app.settings, doc);
+        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang, look), doc.name(lang));
         let id = detached_id(doc);
         ctx.show_viewport_deferred(id, egui::ViewportBuilder::default().with_title(title).with_inner_size([900.0, 650.0]), move |ui, _| {
             if ui.input(|input| input.viewport().close_requested()) {

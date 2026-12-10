@@ -127,6 +127,9 @@ fn p1_collection_produces_three_pages_and_a_zip_in_order() {
         tavola::import(app, name.into(), &example(name), View::Side).unwrap();
     }
     app.open_command("export_pdf");
+    // The canvas sheet carries the chosen standard readings (P2); with them
+    // included, the first page is the canvas page.
+    select(app, "standards", "true");
     let before = revision(app);
     let pages = sheet::batch_pages(app).unwrap();
     let pdf = esporta::encode(app, "download_multi_pdf").unwrap();
