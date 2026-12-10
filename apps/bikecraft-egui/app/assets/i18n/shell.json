@@ -1760,12 +1760,12 @@
     "pt": "Nenhum projeto aberto"
   },
   "no_recent": {
-    "it": "Nessun progetto recente. Apri o crea un progetto: comparirà qui.",
-    "en": "No recent projects yet. Open or create one and it will show here.",
-    "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder erstelle eines, dann erscheint es hier.",
-    "es": "Aún no hay proyectos recientes. Abre o crea uno y aparecerá aquí.",
-    "fr": "Aucun projet récent pour l’instant. Ouvrez-en ou créez-en un et il apparaîtra ici.",
-    "pt": "Ainda não há projetos recentes. Abra ou crie um e aparecerá aqui."
+    "it": "Nessun progetto recente. Apri o salva un progetto per vederlo qui.",
+    "en": "No recent projects yet. Open or save a project to see it here.",
+    "de": "Noch keine zuletzt verwendeten Projekte. Öffne oder speichere ein Projekt, damit es hier erscheint.",
+    "es": "Aún no hay proyectos recientes. Abre o guarda un proyecto para verlo aquí.",
+    "fr": "Aucun projet récent pour l’instant. Ouvrez ou enregistrez un projet pour le voir ici.",
+    "pt": "Ainda não há projetos recentes. Abra ou guarde um projeto para o ver aqui."
   },
   "no_warnings": {
     "it": "Nessun avviso dalla revisione del progetto.",
@@ -2750,5 +2750,13 @@
     "es": "Ocultar",
     "fr": "Masquer",
     "pt": "Ocultar"
+  },
+  "recent_storage_failed": {
+    "en": "This recent project is available for this session only. The browser could not store a copy.",
+    "it": "Il progetto recente è disponibile solo per questa sessione. Il browser non ha potuto salvarne una copia.",
+    "de": "Dieses zuletzt verwendete Projekt ist nur in dieser Sitzung verfügbar. Der Browser konnte keine Kopie speichern.",
+    "es": "Este proyecto reciente solo está disponible en esta sesión. El navegador no ha podido guardar una copia.",
+    "fr": "Ce projet récent est disponible uniquement pour cette session. Le navigateur n’a pas pu en enregistrer une copie.",
+    "pt": "Este projeto recente só está disponível nesta sessão. O navegador não conseguiu guardar uma cópia."
   }
 }

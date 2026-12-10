@@ -338,6 +338,8 @@ pub enum Prompt {
 pub struct BikeCraftApp {
     pub engine: Engine,
     pub settings: Settings,
+    #[cfg(target_family = "wasm")]
+    web_recents: io::web::Recents,
     pub tokens: Tokens,
     pub screen: Screen,
     pub workspace: usize,
@@ -532,6 +534,8 @@ impl BikeCraftApp {
             frames: 0,
             search_key_text: 0,
             settings,
+            #[cfg(target_family = "wasm")]
+            web_recents: io::web::Recents::load(),
             #[cfg(target_os = "macos")]
             menu,
         };
@@ -1466,6 +1470,11 @@ impl BikeCraftApp {
                                     let name = self.doc_name();
                                     self.settings.add_recent(&name, &p.display().to_string(), unix_now());
                                 }
+                                #[cfg(target_family = "wasm")]
+                                {
+                                    let snapshot = bikecraft_host::project::save(&self.doc().document);
+                                    self.record_web_recent(self.doc_name(), label, snapshot);
+                                }
                             }
                         }
                         Err(e) => {
@@ -1499,9 +1508,16 @@ impl BikeCraftApp {
                         self.panel_file = None;
                     }
                 }
-                Msg::Saved { doc, label, path, revision } => {
+                Msg::Saved {
+                    doc,
+                    label,
+                    path,
+                    revision,
+                    #[cfg(target_family = "wasm")]
+                    bytes,
+                } => {
                     let Some(i) = self.doc_index(doc) else { continue };
-                    let shown = path.as_ref().map_or(label, |p| p.display().to_string());
+                    let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
                     let d = &mut self.docs[i];
                     d.history.set_saved(revision);
@@ -1509,6 +1525,11 @@ impl BikeCraftApp {
                         let name = d.name(lang);
                         d.path = Some(p.clone());
                         self.settings.add_recent(&name, &p.display().to_string(), unix_now());
+                    }
+                    #[cfg(target_family = "wasm")]
+                    {
+                        let name = d.name(lang);
+                        self.record_web_recent(name, label, bytes);
                     }
                     if self.close_after_save == Some(doc) {
                         self.close_after_save = None;
@@ -1528,7 +1549,22 @@ impl BikeCraftApp {
         }
     }
 
-    /// Open a recent file by path (native only).
+    pub fn recent_projects(&self) -> impl Iterator<Item = &settings::Recent> {
+        #[cfg(not(target_family = "wasm"))]
+        return self.settings.recent.iter();
+        #[cfg(target_family = "wasm")]
+        self.web_recents.entries()
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn record_web_recent(&mut self, name: String, label: String, bytes: Vec<u8>) {
+        let entry = settings::Recent { name, path: label, when: unix_now() };
+        if !self.web_recents.record(entry, bytes) {
+            self.toast(self.lang().t("recent_storage_failed"), true);
+        }
+    }
+
+    /// Open a recent project from disk or from a browser-local snapshot.
     pub fn open_recent(&mut self, path: &str) {
         #[cfg(not(target_family = "wasm"))]
         match std::fs::read(path) {
@@ -1546,7 +1582,9 @@ impl BikeCraftApp {
             }
         }
         #[cfg(target_family = "wasm")]
-        let _ = path;
+        if let Some(bytes) = self.web_recents.open(path) {
+            let _ = self.tx.send(Msg::Opened { purpose: Purpose::Project, label: path.to_owned(), path: None, bytes });
+        }
     }
 
     pub fn new_from_starter(&mut self, id: &str) {

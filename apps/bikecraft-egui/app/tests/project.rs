@@ -122,11 +122,21 @@ fn a_save_that_finishes_after_more_edits_leaves_them_unsaved() {
     settle(&mut h);
     let a = app(&mut h);
     let rev0 = a.doc().history.revision().to_string();
+    #[cfg(target_family = "wasm")]
+    let bytes = bikecraft_host::project::save(a.doc().history.document());
     let reach = a.doc().drawing.reach;
     let next = a.engine.set_geometry(&a.doc().document, &[("reach", reach + 3.0)]).unwrap();
     a.commit(next, "params", "A");
     let id = a.doc().id;
-    a.tx.send(Msg::Saved { doc: id, label: "x.json".into(), path: None, revision: rev0 }).unwrap();
+    a.tx.send(Msg::Saved {
+        doc: id,
+        label: "x.json".into(),
+        path: None,
+        revision: rev0,
+        #[cfg(target_family = "wasm")]
+        bytes,
+    })
+    .unwrap();
     settle(&mut h);
     assert!(app(&mut h).doc().dirty());
 }

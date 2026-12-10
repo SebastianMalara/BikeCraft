@@ -68,6 +68,8 @@ pub enum Msg {
         label: String,
         path: Option<PathBuf>,
         revision: String,
+        #[cfg(target_family = "wasm")]
+        bytes: Vec<u8>,
     },
     /// The save dialog for `doc` was dismissed.
     SaveCancelled {
@@ -166,7 +168,7 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current
 #[cfg(target_family = "wasm")]
 pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, _current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
     let msg = match web::download(&bytes, &name) {
-        Ok(()) => Msg::Saved { doc, label: name, path: None, revision },
+        Ok(()) => Msg::Saved { doc, label: name, path: None, revision, bytes },
         Err(e) => Msg::Failed(e),
     };
     let _ = tx.send(msg);
@@ -185,6 +187,52 @@ pub mod web {
     use wasm_bindgen::{JsCast, JsValue};
 
     use super::{filter, Msg, Purpose};
+    use crate::settings::{Recent, RECENT_LIMIT};
+
+    #[derive(serde::Deserialize, serde::Serialize)]
+    struct Snapshot {
+        entry: Recent,
+        json: String,
+    }
+
+    /// Keep a small, origin-local list of reopenable project snapshots separate
+    /// from UI preferences, so storage limits cannot prevent saving settings.
+    #[derive(Default)]
+    pub(crate) struct Recents(Vec<Snapshot>);
+
+    impl Recents {
+        const KEY: &str = "bikecraft.recent-projects.v1";
+
+        fn storage() -> Option<web_sys::Storage> {
+            web_sys::window()?.local_storage().ok()?
+        }
+
+        pub(crate) fn load() -> Self {
+            Self(
+                Self::storage()
+                    .and_then(|store| store.get_item(Self::KEY).ok().flatten())
+                    .and_then(|json| serde_json::from_str(&json).ok())
+                    .unwrap_or_default(),
+            )
+        }
+
+        pub(crate) fn entries(&self) -> impl Iterator<Item = &Recent> {
+            self.0.iter().map(|snapshot| &snapshot.entry)
+        }
+
+        pub(crate) fn open(&self, name: &str) -> Option<Vec<u8>> {
+            self.0.iter().find(|snapshot| snapshot.entry.path == name).map(|snapshot| snapshot.json.as_bytes().to_vec())
+        }
+
+        pub(crate) fn record(&mut self, entry: Recent, bytes: Vec<u8>) -> bool {
+            let Ok(json) = String::from_utf8(bytes) else { return false };
+            self.0.retain(|snapshot| snapshot.entry.path != entry.path);
+            self.0.insert(0, Snapshot { entry, json });
+            self.0.truncate(RECENT_LIMIT);
+            let Some(storage) = Self::storage() else { return false };
+            serde_json::to_string(&self.0).is_ok_and(|json| storage.set_item(Self::KEY, &json).is_ok())
+        }
+    }
 
     fn err(e: JsValue) -> String {
         e.as_string().unwrap_or_else(|| format!("{e:?}"))

@@ -116,13 +116,15 @@ impl Default for Settings {
     }
 }
 
+pub const RECENT_LIMIT: usize = 8;
+
 impl Settings {
     pub const SCALES: [f32; 3] = [1.0, 1.25, 1.5];
 
     pub fn add_recent(&mut self, name: &str, path: &str, when: u64) {
         self.recent.retain(|r| r.path != path);
         self.recent.insert(0, Recent { name: name.to_owned(), path: path.to_owned(), when });
-        self.recent.truncate(8);
+        self.recent.truncate(RECENT_LIMIT);
     }
 }
 
