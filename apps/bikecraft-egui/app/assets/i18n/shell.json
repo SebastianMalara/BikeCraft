@@ -2632,20 +2632,20 @@
     "pt": "Janela"
   },
   "wizard_sub": {
-    "it": "Domande sul tipo di bici (arriva in U3)",
-    "en": "Questions about the bike (comes in U3)",
-    "de": "Fragen zum Fahrrad (kommt in U3)",
-    "es": "Preguntas sobre la bici (llega en U3)",
-    "fr": "Questions sur le vélo (arrive en U3)",
-    "pt": "Perguntas sobre a bicicleta (chega no U3)"
+    "it": "Le tue misure e l'uso propongono il telaio",
+    "en": "Your measurements and use propose the frame",
+    "de": "Ihre Maße und der Einsatz schlagen den Rahmen vor",
+    "es": "Tus medidas y el uso proponen el cuadro",
+    "fr": "Vos mesures et l'usage proposent le cadre",
+    "pt": "As suas medidas e o uso propõem o quadro"
   },
   "wizard_title": {
-    "it": "Con la procedura guidata",
-    "en": "With the wizard",
-    "de": "Mit dem Assistenten",
-    "es": "Con el asistente",
-    "fr": "Avec l’assistant",
-    "pt": "Com o assistente"
+    "it": "Parti dal ciclista",
+    "en": "Start from the rider",
+    "de": "Beim Fahrer beginnen",
+    "es": "Empieza por el ciclista",
+    "fr": "Partir du cycliste",
+    "pt": "Começar pelo ciclista"
   },
   "ws_3d": {
     "it": "3D",

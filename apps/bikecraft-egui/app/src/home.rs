@@ -137,7 +137,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             let resp = sp::tile(ui, r, icon, lang.t(title).trim_end_matches('…'), lang.t(sub), *primary);
             match *title {
                 "blank_title" if resp.clicked() => app.new_from_starter("blank"),
-                "wizard_title" if resp.clicked() => app.toast(lang.t("wizard_sub"), false),
+                "wizard_title" if resp.clicked() => app.wizard = Some(crate::wizard::Wizard::new()),
                 "open" if resp.clicked() => app.send(Action::Open),
                 "import" => {
                     egui::Popup::menu(&resp).show(|ui| {
@@ -179,14 +179,24 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             y += 12.0;
         }
 
-        // Starters, with the approximate size guide (#196): what S, M and L mean
-        // and the inseam each metal size suits.
+        // Starters, with the approximate size guide (#196): what S, M and L mean,
+        // the inseam each metal size suits, and the wizard's suggestion from your measurements.
         sp::section_title(ui, pos2(left, y), lang.t("starters"));
         y += 30.0;
         let guide = ui.painter().layout(lang.t("startWizard.card.note").to_owned(), theme::font(size::FONT_SMALL), t.text_dim, width);
         let gh = guide.size().y;
         ui.painter().galley(pos2(left, y), guide, t.text_dim);
-        y += gh + 10.0;
+        y += gh + 2.0;
+        let find_text = lang.t("startWizard.card.find");
+        let find_w = ui.painter().layout_no_wrap(find_text.into(), theme::font(size::FONT_SMALL), t.accent).size().x + 6.0;
+        let find = ui.put(
+            Rect::from_min_size(pos2(left, y), vec2(find_w.min(width), 20.0)),
+            egui::Link::new(egui::RichText::new(find_text).size(size::FONT_SMALL)),
+        );
+        if find.clicked() {
+            app.wizard = Some(crate::wizard::Wizard::new());
+        }
+        y += 28.0;
         let cols = if width > 900.0 {
             3
         } else if width > ONE_COLUMN {

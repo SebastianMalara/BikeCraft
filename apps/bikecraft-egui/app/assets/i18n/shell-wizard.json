@@ -1,4 +1,84 @@
 {
+  "riderFile.applied": {
+    "it": "Profilo ciclista caricato: {name}",
+    "en": "Rider profile loaded: {name}",
+    "de": "Fahrerprofil geladen: {name}",
+    "es": "Perfil de ciclista cargado: {name}",
+    "fr": "Profil de cycliste chargé : {name}",
+    "pt": "Perfil de ciclista carregado: {name}"
+  },
+  "riderFile.invalid": {
+    "it": "Profilo ciclista non valido: {message}",
+    "en": "Invalid rider profile: {message}",
+    "de": "Ungültiges Fahrerprofil: {message}",
+    "es": "Perfil de ciclista no válido: {message}",
+    "fr": "Profil de cycliste non valide : {message}",
+    "pt": "Perfil de ciclista inválido: {message}"
+  },
+  "riderFile.load": {
+    "it": "Carica profilo ciclista…",
+    "en": "Load rider profile…",
+    "de": "Fahrerprofil laden…",
+    "es": "Cargar perfil de ciclista…",
+    "fr": "Charger un profil de cycliste…",
+    "pt": "Carregar perfil de ciclista…"
+  },
+  "riderFile.loaded": {
+    "it": "Profilo: {name}",
+    "en": "Profile: {name}",
+    "de": "Profil: {name}",
+    "es": "Perfil: {name}",
+    "fr": "Profil : {name}",
+    "pt": "Perfil: {name}"
+  },
+  "riderFile.notRider": {
+    "it": "Il file non è un profilo ciclista BikeCraft né un progetto con un ciclista.",
+    "en": "The file is neither a BikeCraft rider profile nor a project with a rider.",
+    "de": "Die Datei ist weder ein BikeCraft-Fahrerprofil noch ein Projekt mit Fahrer.",
+    "es": "El archivo no es un perfil de ciclista de BikeCraft ni un proyecto con ciclista.",
+    "fr": "Le fichier n'est ni un profil de cycliste BikeCraft ni un projet avec cycliste.",
+    "pt": "O ficheiro não é um perfil de ciclista BikeCraft nem um projeto com ciclista."
+  },
+  "riderFile.save": {
+    "it": "Salva profilo ciclista…",
+    "en": "Save rider profile…",
+    "de": "Fahrerprofil speichern…",
+    "es": "Guardar perfil de ciclista…",
+    "fr": "Enregistrer le profil de cycliste…",
+    "pt": "Guardar perfil de ciclista…"
+  },
+  "riderFile.version": {
+    "it": "Profilo ciclista versione {version}: questa versione di BikeCraft legge la versione 1.",
+    "en": "Rider profile version {version}: this BikeCraft reads version 1.",
+    "de": "Fahrerprofil Version {version}: Diese BikeCraft-Version liest Version 1.",
+    "es": "Perfil de ciclista versión {version}: esta versión de BikeCraft lee la versión 1.",
+    "fr": "Profil de cycliste version {version} : cette version de BikeCraft lit la version 1.",
+    "pt": "Perfil de ciclista versão {version}: esta versão do BikeCraft lê a versão 1."
+  },
+  "startWizard.after.frame": {
+    "it": "Il progetto contiene solo il telaio; puoi aggiungere le misure in seguito in Ciclista → Profilo.",
+    "en": "The project holds the frame only; you can add measurements later in Rider → Profile.",
+    "de": "Das Projekt enthält nur den Rahmen; Maße können Sie später in Fahrer → Profil ergänzen.",
+    "es": "El proyecto contiene solo el cuadro; puedes añadir medidas más tarde en Ciclista → Perfil.",
+    "fr": "Le projet ne contient que le cadre ; vous pourrez ajouter vos mesures plus tard dans Cycliste → Profil.",
+    "pt": "O projeto contém apenas o quadro; pode adicionar medidas mais tarde em Ciclista → Perfil."
+  },
+  "startWizard.after.rider": {
+    "it": "Il progetto nasce con le tue misure in Ciclista → Profilo, pronte per il Fit assistito.",
+    "en": "The project starts with your measurements in Rider → Profile, ready for Assisted fit.",
+    "de": "Das Projekt beginnt mit Ihren Maßen in Fahrer → Profil, bereit für den Fit-Assistenten.",
+    "es": "El proyecto empieza con tus medidas en Ciclista → Perfil, listas para el ajuste asistido.",
+    "fr": "Le projet démarre avec vos mesures dans Cycliste → Profil, prêtes pour le positionnement assisté.",
+    "pt": "O projeto começa com as suas medidas em Ciclista → Perfil, prontas para o ajuste assistido."
+  },
+  "startWizard.card.find": {
+    "it": "Trova la tua taglia con la procedura guidata",
+    "en": "Find your size with the wizard",
+    "de": "Ihre Größe mit dem Assistenten finden",
+    "es": "Encuentra tu talla con el asistente",
+    "fr": "Trouvez votre taille avec l'assistant",
+    "pt": "Encontre o seu tamanho com o assistente"
+  },
   "startWizard.card.from": {
     "it": "≈ cavallo da {value} · indicativo",
     "en": "≈ inseam from {value} · approximate",
@@ -30,5 +110,221 @@
     "es": "≈ entrepierna hasta {value} · aproximado",
     "fr": "≈ entrejambe jusqu'à {value} · approximatif",
     "pt": "≈ entrepernas até {value} · aproximado"
+  },
+  "startWizard.dim.reach": {
+    "it": "Reach",
+    "en": "Reach",
+    "de": "Reach",
+    "es": "Reach",
+    "fr": "Reach",
+    "pt": "Reach"
+  },
+  "startWizard.dim.seat": {
+    "it": "Piantone",
+    "en": "Seat tube",
+    "de": "Sitzrohr",
+    "es": "Tubo de sillín",
+    "fr": "Tube de selle",
+    "pt": "Tubo do selim"
+  },
+  "startWizard.dim.stack": {
+    "it": "Stack",
+    "en": "Stack",
+    "de": "Stack",
+    "es": "Stack",
+    "fr": "Stack",
+    "pt": "Stack"
+  },
+  "startWizard.dim.standover": {
+    "it": "Altezza di scavalco",
+    "en": "Standover",
+    "de": "Überstandshöhe",
+    "es": "Altura de paso",
+    "fr": "Hauteur d'enjambement",
+    "pt": "Altura de passagem"
+  },
+  "startWizard.frame": {
+    "it": "Tipo di telaio",
+    "en": "Frame type",
+    "de": "Rahmenform",
+    "es": "Tipo de cuadro",
+    "fr": "Type de cadre",
+    "pt": "Tipo de quadro"
+  },
+  "startWizard.guide.caveat": {
+    "it": "Indicativa: si basa solo sull'altezza del telaio sopra il tubo orizzontale, calcolata sul telaio a diamante. La posizione dipende anche dal tipo di telaio, dalla postura e dagli obiettivi: fra due taglie la più piccola è più raccolta e agile, la più grande più distesa. Verifica con Ciclista → Fit assistito.",
+    "en": "Approximate: based only on the standover of the diamond frame. Fit also depends on frame type, riding position and goals: between two sizes the smaller is more upright and nimble, the larger longer and more stretched. Check with Rider → Assisted fit.",
+    "de": "Ungefähr: nur auf Basis der Überstandshöhe des Diamantrahmens. Die Passform hängt auch von Rahmenform, Sitzposition und Zielen ab: Zwischen zwei Größen ist die kleinere aufrechter und wendiger, die größere länger und gestreckter. Prüfen Sie mit Fahrer → Fit-Assistent.",
+    "es": "Aproximada: se basa solo en la altura de paso del cuadro diamante. El ajuste también depende del tipo de cuadro, la postura y los objetivos: entre dos tallas, la menor es más erguida y ágil, la mayor más larga y estirada. Compruébalo con Ciclista → Ajuste asistido.",
+    "fr": "Approximatif : fondé uniquement sur l'enjambement du cadre diamant. La position dépend aussi du type de cadre, de la posture et des objectifs : entre deux tailles, la plus petite est plus droite et vive, la plus grande plus longue et allongée. Vérifiez avec Cycliste → Positionnement assisté.",
+    "pt": "Aproximado: baseia-se apenas na altura ao tubo superior do quadro diamante. O ajuste depende também do tipo de quadro, da postura e dos objetivos: entre dois tamanhos, o menor é mais direito e ágil, o maior mais longo e esticado. Verifique com Ciclista → Ajuste assistido."
+  },
+  "startWizard.guide.estimated": {
+    "it": "Cavallo stimato dall'altezza ({inseam}, ANSUR II): misuralo per un consiglio migliore.",
+    "en": "Inseam estimated from your height ({inseam}, ANSUR II): measure it for a better suggestion.",
+    "de": "Schrittlänge aus der Körpergröße geschätzt ({inseam}, ANSUR II): messen Sie sie für eine bessere Empfehlung.",
+    "es": "Entrepierna estimada a partir de tu altura ({inseam}, ANSUR II): mídela para una mejor sugerencia.",
+    "fr": "Entrejambe estimé à partir de votre taille ({inseam}, ANSUR II) : mesurez-le pour une meilleure suggestion.",
+    "pt": "Entrepernas estimado a partir da altura ({inseam}, ANSUR II): meça-o para uma sugestão melhor."
+  },
+  "startWizard.guide.frame": {
+    "it": "Con un telaio aperto o mixte l'altezza sopra il tubo non è un limite: la taglia dipende da reach e altezza sella, quindi prova anche la taglia vicina.",
+    "en": "With a step-through or mixte frame, standover is not a limit: size follows reach and saddle height, so also try the neighbouring size.",
+    "de": "Bei Tiefeinstieg oder Mixte begrenzt die Überstandshöhe nicht: Die Größe folgt Reach und Sattelhöhe, probieren Sie also auch die Nachbargröße.",
+    "es": "Con un cuadro abierto o mixte la altura de paso no limita: la talla depende del reach y la altura del sillín, así que prueba también la talla vecina.",
+    "fr": "Avec un cadre ouvert ou mixte, l'enjambement ne limite pas : la taille dépend du reach et de la hauteur de selle, essayez donc aussi la taille voisine.",
+    "pt": "Com um quadro aberto ou mixte, a altura ao tubo não limita: o tamanho segue o reach e a altura do selim, por isso experimente também o tamanho vizinho."
+  },
+  "startWizard.guide.large": {
+    "it": "Sei oltre la taglia L: parti dalla L e allunga il telaio.",
+    "en": "You are beyond size L: start from L and lengthen the frame.",
+    "de": "Sie liegen über Größe L: Starten Sie mit L und verlängern Sie den Rahmen.",
+    "es": "Superas la talla L: parte de la L y alarga el cuadro.",
+    "fr": "Vous dépassez la taille L : partez de la L et allongez le cadre.",
+    "pt": "Está acima do tamanho L: comece pelo L e alongue o quadro."
+  },
+  "startWizard.guide.none": {
+    "it": "Inserisci altezza o cavallo per una taglia indicativa.",
+    "en": "Enter your height or inseam for an approximate size.",
+    "de": "Geben Sie Körpergröße oder Schrittlänge für eine ungefähre Größe ein.",
+    "es": "Introduce tu altura o entrepierna para una talla aproximada.",
+    "fr": "Saisissez votre taille ou votre entrejambe pour une taille approximative.",
+    "pt": "Introduza a altura ou o entrepernas para um tamanho aproximado."
+  },
+  "startWizard.guide.small": {
+    "it": "Anche la S lascia poco spazio sopra il tubo orizzontale: valuta un telaio aperto o mixte, oppure un telaio più piccolo su misura.",
+    "en": "Even size S leaves little room over the top tube: consider a step-through or mixte frame, or a smaller custom frame.",
+    "de": "Selbst Größe S lässt wenig Platz über dem Oberrohr: erwägen Sie einen Tiefeinstieg, einen Mixte-Rahmen oder einen kleineren Maßrahmen.",
+    "es": "Incluso la talla S deja poco espacio sobre el tubo superior: considera un cuadro abierto o mixte, o un cuadro a medida más pequeño.",
+    "fr": "Même la taille S laisse peu de place au-dessus du tube supérieur : envisagez un cadre ouvert ou mixte, ou un cadre sur mesure plus petit.",
+    "pt": "Mesmo o tamanho S deixa pouco espaço sobre o tubo superior: considere um quadro aberto ou mixte, ou um quadro por medida mais pequeno."
+  },
+  "startWizard.guide.suggest": {
+    "it": "Taglia di partenza consigliata: {size}. Lascia circa {clearance} fra tubo orizzontale e cavallo.",
+    "en": "Suggested starting size: {size}. It leaves about {clearance} between the top tube and your inseam.",
+    "de": "Empfohlene Ausgangsgröße: {size}. Zwischen Oberrohr und Schritt bleiben etwa {clearance}.",
+    "es": "Talla inicial sugerida: {size}. Deja unos {clearance} entre el tubo superior y tu entrepierna.",
+    "fr": "Taille de départ suggérée : {size}. Elle laisse environ {clearance} entre le tube supérieur et votre entrejambe.",
+    "pt": "Tamanho inicial sugerido: {size}. Deixa cerca de {clearance} entre o tubo superior e o entrepernas."
+  },
+  "startWizard.guide.title": {
+    "it": "Guida alla taglia (indicativa)",
+    "en": "Size guide (approximate)",
+    "de": "Größenhilfe (ungefähr)",
+    "es": "Guía de talla (aproximada)",
+    "fr": "Guide des tailles (approximatif)",
+    "pt": "Guia de tamanhos (aproximado)"
+  },
+  "startWizard.invalid": {
+    "it": "Controlla le misure: altezza 900–2300 mm, cavallo 450–1100 mm.",
+    "en": "Check the measurements: height 900–2300 mm, inseam 450–1100 mm.",
+    "de": "Maße prüfen: Körpergröße 900–2300 mm, Schrittlänge 450–1100 mm.",
+    "es": "Revisa las medidas: altura 900–2300 mm, entrepierna 450–1100 mm.",
+    "fr": "Vérifiez les mesures : taille 900–2300 mm, entrejambe 450–1100 mm.",
+    "pt": "Verifique as medidas: altura 900–2300 mm, entrepernas 450–1100 mm."
+  },
+  "startWizard.more": {
+    "it": "Altre misure (facoltative): busto, braccio, piede",
+    "en": "More measurements (optional): torso, arm, foot",
+    "de": "Weitere Maße (optional): Rumpf, Arm, Fuß",
+    "es": "Más medidas (opcionales): torso, brazo, pie",
+    "fr": "Autres mesures (facultatives) : buste, bras, pied",
+    "pt": "Mais medidas (opcionais): tronco, braço, pé"
+  },
+  "startWizard.rider": {
+    "it": "Il ciclista",
+    "en": "The rider",
+    "de": "Der Fahrer",
+    "es": "El ciclista",
+    "fr": "Le cycliste",
+    "pt": "O ciclista"
+  },
+  "startWizard.riderHelp": {
+    "it": "Per una bici su misura si parte dal ciclista: carica un profilo salvato o inserisci altezza e cavallo. Con la sola altezza il cavallo viene stimato.",
+    "en": "A custom bike starts from the rider: load a saved profile or enter height and inseam. With height alone, the inseam is estimated.",
+    "de": "Ein Maßrad beginnt beim Fahrer: Laden Sie ein gespeichertes Profil oder geben Sie Körpergröße und Schrittlänge ein. Mit der Körpergröße allein wird die Schrittlänge geschätzt.",
+    "es": "Una bici a medida empieza por el ciclista: carga un perfil guardado o introduce altura y entrepierna. Con la altura sola, la entrepierna se estima.",
+    "fr": "Un vélo sur mesure part du cycliste : chargez un profil enregistré ou saisissez taille et entrejambe. Avec la seule taille, l'entrejambe est estimé.",
+    "pt": "Uma bicicleta por medida começa pelo ciclista: carregue um perfil guardado ou introduza altura e entrepernas. Só com a altura, o entrepernas é estimado."
+  },
+  "startWizard.size": {
+    "it": "Taglia",
+    "en": "Size",
+    "de": "Größe",
+    "es": "Talla",
+    "fr": "Taille du cadre",
+    "pt": "Tamanho"
+  },
+  "startWizard.suggested": {
+    "it": "consigliata",
+    "en": "suggested",
+    "de": "empfohlen",
+    "es": "sugerida",
+    "fr": "suggérée",
+    "pt": "sugerido"
+  },
+  "startWizard.summary": {
+    "it": "Progetto di partenza",
+    "en": "Starting project",
+    "de": "Ausgangsprojekt",
+    "es": "Proyecto inicial",
+    "fr": "Projet de départ",
+    "pt": "Projeto inicial"
+  },
+  "startWizard.use.bikepacking": {
+    "it": "Bikepacking",
+    "en": "Bikepacking",
+    "de": "Bikepacking",
+    "es": "Bikepacking",
+    "fr": "Bikepacking",
+    "pt": "Bikepacking"
+  },
+  "startWizard.use.city": {
+    "it": "Città",
+    "en": "City",
+    "de": "Stadt",
+    "es": "Ciudad",
+    "fr": "Ville",
+    "pt": "Cidade"
+  },
+  "startWizard.use.gravel": {
+    "it": "Gravel",
+    "en": "Gravel",
+    "de": "Gravel",
+    "es": "Gravel",
+    "fr": "Gravel",
+    "pt": "Gravel"
+  },
+  "startWizard.use.road": {
+    "it": "Strada",
+    "en": "Road",
+    "de": "Rennrad",
+    "es": "Carretera",
+    "fr": "Route",
+    "pt": "Estrada"
+  },
+  "startWizard.use.touring": {
+    "it": "Cicloturismo",
+    "en": "Touring",
+    "de": "Reiserad",
+    "es": "Cicloturismo",
+    "fr": "Randonnée",
+    "pt": "Cicloturismo"
+  },
+  "startWizard.use.trail": {
+    "it": "Trail (MTB)",
+    "en": "Trail (MTB)",
+    "de": "Trail (MTB)",
+    "es": "Trail (MTB)",
+    "fr": "Trail (VTT)",
+    "pt": "Trail (BTT)"
+  },
+  "startWizard.useSuggested": {
+    "it": "Torna alla taglia consigliata",
+    "en": "Back to the suggested size",
+    "de": "Zur empfohlenen Größe",
+    "es": "Volver a la talla sugerida",
+    "fr": "Revenir à la taille suggérée",
+    "pt": "Voltar ao tamanho sugerido"
   }
 }

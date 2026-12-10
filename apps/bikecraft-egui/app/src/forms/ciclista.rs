@@ -16,7 +16,7 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "show_rider", frame_lock: false, build: visibility, apply: unchanged, instant: show_rider, action: no_action },
 ];
 
-const BODY: [(&str, f64, f64); 5] =
+pub(crate) const BODY: [(&str, f64, f64); 5] =
     [("height_mm", 900., 2300.), ("inseam_mm", 450., 1100.), ("torso_mm", 350., 850.), ("arm_mm", 450., 950.), ("foot_mm", 150., 350.)];
 const PROVENANCE: [(&str, &str); 3] = [
     ("self_measured", "riderProfile.provenance.self_measured"),
@@ -182,6 +182,9 @@ fn profile(ctx: &Ctx) -> Form {
     form.push(ctx.check("replace_manual", "riderProfile.prefill.replaceAll", false));
     form.push(button(ctx, "prefill", "riderProfile.prefill.apply"));
     form.push(button(ctx, "estimates", "riderProfile.applyEstimates").enabled(body.is_object()));
+    // The reusable rider profile file (Q128): save this rider, or load one into this project.
+    form.push(button(ctx, "save_rider", "riderFile.save").enabled(rider.is_object()));
+    form.push(button(ctx, "load_rider", "riderFile.load"));
     if ctx.app.doc().document["assembly_version"].is_null() {
         form.notes.push(ctx.t("riderProfile.frameNote"));
     }
@@ -209,7 +212,7 @@ const AVATAR_DEFAULTS: [(&str, f64); 8] = [
 
 // rider-profile.js withProfile: preserve explicit and legacy avatar lengths,
 // and derive the same ANSUR II estimates via the core's shared implementation.
-fn with_profile(rider: &Value, body: Value, posture: Value, force: bool) -> Value {
+pub(crate) fn with_profile(rider: &Value, body: Value, posture: Value, force: bool) -> Value {
     let mut config = rider.as_object().cloned().unwrap_or_else(|| Map::from_iter([("avatar_basis".into(), json!("example"))]));
     config.remove("body_measurements");
     config.remove("posture_preference");
@@ -296,6 +299,18 @@ fn save_profile(d: &Draft) -> Outcome {
 }
 
 fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "save_rider" {
+        let rider = &app.doc().document["rider"];
+        if rider.is_object() {
+            let bytes = crate::rider_file::save(rider);
+            crate::io::export_file(&crate::rider_file::file_name(&app.doc_name()), &bytes)?;
+        }
+        return Ok(None);
+    }
+    if key == "load_rider" {
+        app.send(crate::io::Action::OpenRider);
+        return Ok(None);
+    }
     let rider = &app.doc().document["rider"];
     if key == "estimates" {
         return rider_edit(app, with_profile(rider, rider["body_measurements"].clone(), rider["posture_preference"].clone(), true));

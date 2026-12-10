@@ -381,6 +381,8 @@ pub struct BikeCraftApp {
     pub link_dialog: Option<String>,
     pub import_review: Option<ImportReview>,
     pub about_open: bool,
+    /// The bike wizard's draft while its window is open (Start page, #188).
+    pub wizard: Option<crate::wizard::Wizard>,
     pub toasts: Vec<Toast>,
     pub prompt: Option<Prompt>,
     /// Close this document as soon as its save finishes.
@@ -530,6 +532,7 @@ impl BikeCraftApp {
             link_dialog: None,
             import_review: None,
             about_open: false,
+            wizard: None,
             toasts: Vec::new(),
             prompt: None,
             close_after_save: None,
@@ -1507,6 +1510,7 @@ impl BikeCraftApp {
             Action::ZoomOut => self.zoom_step(1.0 / ZOOM_STEP),
             Action::About => self.about_open = true,
             Action::PickPanelFile(key) => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Panel(key), None),
+            Action::OpenRider => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Rider, None),
             Action::Quit => {
                 if self.docs.iter().any(Doc::dirty) && !self.quit_confirmed {
                     self.prompt = Some(Prompt::Quit);
@@ -1577,6 +1581,7 @@ impl BikeCraftApp {
                         self.toast(msg, true);
                     }
                 },
+                Msg::Opened { purpose: Purpose::Rider, label, bytes, .. } => self.rider_opened(label, &bytes),
                 // The file a panel asked for: its action runs again and takes it.
                 Msg::Opened { purpose: Purpose::Panel(key), label, bytes, .. } => {
                     if self.panel().is_some() {
@@ -1661,6 +1666,41 @@ impl BikeCraftApp {
         #[cfg(target_family = "wasm")]
         if let Some(bytes) = self.web_recents.open(path) {
             let _ = self.tx.send(Msg::Opened { purpose: Purpose::Project, label: path.to_owned(), path: None, bytes });
+        }
+    }
+
+    /// A rider profile file arrived: into the open bike wizard, else into the
+    /// active project from Rider → Profile (one undo step).
+    pub fn rider_opened(&mut self, label: String, bytes: &[u8]) {
+        let lang = self.lang();
+        let rider = match crate::rider_file::load(bytes, &self.engine) {
+            Ok(rider) => rider,
+            Err(e) => {
+                let text = crate::rider_file::error_text(lang, &e);
+                match self.wizard.as_mut() {
+                    Some(w) => w.error = Some(text),
+                    None => self.toast(text, true),
+                }
+                return;
+            }
+        };
+        let units = self.settings.units;
+        if let Some(w) = self.wizard.as_mut() {
+            w.load_profile(label, rider, units);
+            return;
+        }
+        if !self.has_doc() {
+            return;
+        }
+        match crate::rider_file::apply(&self.engine, &self.doc().document, &rider) {
+            Ok(next) => {
+                if next != self.doc().document {
+                    self.commit(next, "rider_profile", "");
+                }
+                self.reset_draft();
+                self.toast(lang.f("riderFile.applied", &[("name", &label)]), false);
+            }
+            Err(e) => self.toast(lang.f("riderFile.invalid", &[("message", &e)]), true),
         }
     }
 
@@ -1820,6 +1860,8 @@ impl BikeCraftApp {
                 self.link_dialog = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
+            } else if self.wizard.is_some() {
+                self.wizard = None;
             } else {
                 // Every Esc that reaches the work area clears the 3D measurement,
                 // however briefly the key was down (the canvas never sees the event).
@@ -1942,6 +1984,7 @@ impl BikeCraftApp {
             self.settings_page = page;
         }
         crate::chrome::dialogs(self, ui);
+        crate::wizard::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
         #[cfg(target_family = "wasm")]

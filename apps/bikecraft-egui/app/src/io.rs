@@ -40,6 +40,8 @@ pub enum Action {
     /// Pick a JSON file for the open panel; when one is chosen the panel's action
     /// `key` runs again with the file ([`crate::app::BikeCraftApp::pick_panel_file`]).
     PickPanelFile(&'static str),
+    /// Pick a rider profile (`.bcrider`) for the bike wizard or Rider → Profile.
+    OpenRider,
 }
 
 /// What a picked file is for.
@@ -50,6 +52,8 @@ pub enum Purpose {
     Bcad,
     /// A JSON file for the open panel's action `key` (a study to load).
     Panel(&'static str),
+    /// A rider profile (`.bcrider`, or a project with a rider).
+    Rider,
 }
 
 pub enum Msg {
@@ -108,6 +112,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
         Purpose::Bcad => ("BikeCAD", &["bcad", "xml"]),
         Purpose::Panel(_) => ("JSON", &["json"]),
+        Purpose::Rider => ("BikeCraft rider", &["bcrider", "json"]),
     }
 }
 
