@@ -55,9 +55,14 @@ impl Preset {
                 end_angle_deg: -38.0,
                 ..direct
             },
+            // A yoke rises 180 mm from the high main pivot and drives a 230 × 57.5
+            // shock anchored low in the front triangle: about 162 mm of travel,
+            // leverage 2.95 falling to 2.71, 57 mm of stroke used.
             Self::HighPivot => Study {
                 layout: Layout::SinglePivot { a: point(-37.0, 163.0) },
-                shock_eyes: [attachment(Body::Frame, 75.0, 290.0), attachment(Body::Driver, -154.0, 166.0)],
+                shock_eyes: [attachment(Body::Frame, 140.0, 195.0), attachment(Body::Driver, -37.0, 343.0)],
+                end_angle_deg: -22.0,
+                stroke_limit_mm: Some(57.5),
                 drive: Some(Drive {
                     ring_radius_mm: 64.0,
                     cog_radius_mm: 32.0,

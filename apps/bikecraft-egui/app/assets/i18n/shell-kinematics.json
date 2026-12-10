@@ -582,5 +582,29 @@
     "es": "Pedalier al eje",
     "fr": "Pédalier à l’axe",
     "pt": "Pedaleiro ao eixo"
+  },
+  "kinematics.preset_note": {
+    "it": "Le preimpostazioni sono layout illustrativi, non bici misurate: verifica occhielli, corsa e escursione sul tuo telaio e ammortizzatore.",
+    "en": "Presets are illustrative layouts, not measured bikes: check the eyes, stroke and travel against your frame and shock.",
+    "de": "Vorlagen sind anschauliche Layouts, keine vermessenen Räder: Prüfe Augen, Hub und Federweg an deinem Rahmen und Dämpfer.",
+    "es": "Los preajustes son esquemas ilustrativos, no bicis medidas: comprueba los ojos, la carrera y el recorrido con tu cuadro y tu amortiguador.",
+    "fr": "Les préréglages sont des schémas indicatifs, pas des vélos mesurés : vérifiez les œillets, la course et le débattement sur votre cadre et votre amortisseur.",
+    "pt": "As predefinições são esquemas ilustrativos, não bicicletas medidas: verifique os olhais, o curso e o percurso com o seu quadro e amortecedor."
+  },
+  "kinematics.detach": {
+    "it": "Stacca dal progetto",
+    "en": "Detach from project",
+    "de": "Vom Projekt lösen",
+    "es": "Quitar del proyecto",
+    "fr": "Retirer du projet",
+    "pt": "Retirar do projeto"
+  },
+  "kinematics.detach_hint": {
+    "it": "Rimuove lo studio salvato dal progetto (un passo annullabile). La bozza resta aperta.",
+    "en": "Removes the saved study from the project (one undoable step). The draft stays open.",
+    "de": "Entfernt die gespeicherte Studie aus dem Projekt (ein rückgängig machbarer Schritt). Der Entwurf bleibt offen.",
+    "es": "Quita el estudio guardado del proyecto (un paso que se puede deshacer). El borrador sigue abierto.",
+    "fr": "Retire l'étude enregistrée du projet (une étape annulable). Le brouillon reste ouvert.",
+    "pt": "Remove o estudo guardado do projeto (um passo anulável). O rascunho continua aberto."
   }
 }

@@ -300,7 +300,6 @@ pub struct State {
     seen_sel: Option<String>,
     /// What the P5 panels show, to refresh their fields when the canvas changes it.
     shown: String,
-    esc_down: bool,
     outline: Option<(OutlineKey, Arc<Vec<[f32; 3]>>)>,
     bench: Bench,
 }
@@ -309,6 +308,12 @@ impl State {
     /// Fit the visible bodies on the next frame (Fit view).
     pub fn request_fit(&mut self) {
         self.fit = Some(Fit::All);
+    }
+
+    /// Forget the measured points and the hovered vertex (Esc, Clear).
+    pub fn clear_measure(&mut self) {
+        self.measure = Measure::default();
+        self.hover = None;
     }
 
     /// Zoom by `factor` around the pivot (the canvas controls, ⌘+ and ⌘−).
@@ -594,15 +599,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
         return;
     };
     follow_panel(app);
-    let esc = ui.input(|i| i.key_down(egui::Key::Escape));
     {
+        // Esc clears the measurement in the shell's key handling ([`State::clear_measure`]).
         let st = &mut app.doc_mut().model;
-        // Esc clears the measurement (the app consumes the key event, not the key state).
-        if esc && !st.esc_down {
-            st.measure = Measure::default();
-            st.hover = None;
-        }
-        st.esc_down = esc;
         if let Some(p) = st.typed_position.take() {
             st.set_position(p);
         }

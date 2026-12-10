@@ -63,6 +63,28 @@ fn fit(h: &mut Harness<'static, State>) {
     settle(h);
 }
 
+/// #221: on a frame-only project the cockpit plan names the front-end parts it
+/// draws and opens their panels.
+#[test]
+fn cockpit_plan_names_the_front_end_it_needs_and_opens_its_panels() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1.0, false);
+    assert!(app(&mut h).load(example("albarda-m.json"), None, "example", true));
+    app(&mut h).workspace = 1;
+    app(&mut h).doc_mut().sheet.view = View::Cockpit;
+    settle(&mut h);
+    let needs = app(&mut h).lang().t("tavola.cockpitNeeds");
+    assert!(h.query_by_label(needs).is_some(), "the specific message");
+    for part in ["Fork", "Stem", "Handlebar"] {
+        assert!(h.query_by_role_and_label(egui::Role::Button, part).is_some(), "{part}");
+    }
+    h.get_by_role_and_label(egui::Role::Button, "Stem").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.panel().map(|p| p.cmd), Some("stem"));
+    assert_eq!(a.workspace, 0);
+}
+
 #[test]
 fn sheet_checkbox_changes_the_visible_assembly() {
     use egui_kittest::kittest::Queryable;
@@ -161,7 +183,11 @@ fn four_views_on_all_openable_examples() {
                 assert!(page.svg.contains("<svg"));
                 seen[index] += 1;
             } else {
-                assert_eq!(actual.unwrap_err(), format!("{} is unavailable for this project.", view.label(Lang::En)));
+                let expected = match view {
+                    View::Cockpit => Lang::En.t("tavola.cockpitNeeds").to_owned(),
+                    _ => format!("{} is unavailable for this project.", view.label(Lang::En)),
+                };
+                assert_eq!(actual.unwrap_err(), expected);
                 unavailable += 1;
             }
         }

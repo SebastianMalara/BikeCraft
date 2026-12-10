@@ -904,9 +904,21 @@ impl BikeCraftApp {
             p.draft = texts;
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
-            // the saved study changes (Apply, undo, redo).
-            if p.cmd == KINEMATICS && p.study.as_ref().is_none_or(|s| s.saved != saved) {
-                p.study = Some(KinematicsPanel::open(&d.document));
+            // the saved study changes (undo, redo). After its own Apply or
+            // Detach the window already shows the saved study: it stays, with
+            // its travel sample, and so does Undo after Detach.
+            if p.cmd == KINEMATICS {
+                match &mut p.study {
+                    Some(s) if s.saved == saved => {}
+                    Some(s) => {
+                        if s.window.follow_saved(&saved) {
+                            s.saved = saved;
+                        } else {
+                            p.study = Some(KinematicsPanel::open(&d.document));
+                        }
+                    }
+                    None => p.study = Some(KinematicsPanel::open(&d.document)),
+                }
             }
         }
     }
@@ -1072,6 +1084,31 @@ impl BikeCraftApp {
                 if next != self.doc().document {
                     self.commit(next, KINEMATICS, "");
                 }
+                true
+            }
+            Err(e) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.apply_failed(e);
+                }
+                false
+            }
+        }
+    }
+
+    /// Remove the project's saved kinematics study through
+    /// `project.kinematics.apply` with `null`: one undo step. The window keeps
+    /// its draft as an unattached study.
+    pub fn detach_kinematics(&mut self) -> bool {
+        if !self.has_doc() || saved_study(&self.doc().document).is_null() {
+            return false;
+        }
+        let payload = serde_json::json!({"document": self.doc().document, "study": Value::Null});
+        match self.engine.operation("project.kinematics.apply", payload) {
+            Ok(next) => {
+                if let Some(study) = self.panel_mut().and_then(|p| p.study.as_mut()) {
+                    study.window.detached();
+                }
+                self.commit(next, KINEMATICS, "");
                 true
             }
             Err(e) => {
@@ -1707,20 +1744,27 @@ impl BikeCraftApp {
                 self.link_dialog = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
-            } else if self.pick_request().is_some() {
-                // Esc first cancels a point pick, the panel stays.
-                self.cancel_pick();
-            } else if typing {
-                ctx.memory_mut(|m| {
-                    if let Some(id) = m.focused() {
-                        m.surrender_focus(id);
-                    }
-                });
-            } else if self.screen == Screen::Home && self.has_doc() {
-                self.screen = Screen::Work;
-            } else if self.panel().is_some() {
-                // Esc closes the parameter panel (= Cancel); the study asks first.
-                self.dismiss_panel();
+            } else {
+                // Every Esc that reaches the work area clears the 3D measurement,
+                // however briefly the key was down (the canvas never sees the event).
+                if self.has_doc() {
+                    self.doc_mut().model.clear_measure();
+                }
+                if self.pick_request().is_some() {
+                    // Esc first cancels a point pick, the panel stays.
+                    self.cancel_pick();
+                } else if typing {
+                    ctx.memory_mut(|m| {
+                        if let Some(id) = m.focused() {
+                            m.surrender_focus(id);
+                        }
+                    });
+                } else if self.screen == Screen::Home && self.has_doc() {
+                    self.screen = Screen::Work;
+                } else if self.panel().is_some() {
+                    // Esc closes the parameter panel (= Cancel); the study asks first.
+                    self.dismiss_panel();
+                }
             }
         }
         if !typing && ctx.input(|i| i.key_pressed(Key::S) && i.modifiers.is_none()) {

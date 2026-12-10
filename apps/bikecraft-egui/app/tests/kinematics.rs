@@ -10,8 +10,11 @@ use bikecraft_egui::engine::Engine;
 use bikecraft_host::history::History;
 use bikecraft_ui_kit::{panels, theme};
 use egui::{pos2, vec2, Align, Align2, Event, Key, Layout as UiLayout, Modifiers, PointerButton, Pos2, Rect, Vec2};
-use egui_kittest::{kittest::Queryable, Harness};
-use kinematics::{Preset, StudyWindow};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use kinematics::{Footer, Preset, StudyWindow};
 use serde_json::{json, Value};
 
 const TEXT: &str = include_str!("../assets/i18n/shell-kinematics.json");
@@ -65,13 +68,19 @@ fn harness(size: Vec2, dark: bool, attached: Option<Study>, render: bool) -> Har
                         .show(ui, |ui| state.study.body(ui, &tr, Some(365.0)));
                     ui.separator();
                     ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
-                        if state.study.footer(ui, &tr, true) {
-                            let study = state.study.pending_study().unwrap();
+                        let action = state.study.footer(ui, &tr, true);
+                        if action != Footer::None {
+                            let detach = action == Footer::Detach;
+                            let study = if detach { Value::Null } else { json!(state.study.pending_study().unwrap()) };
                             let payload = json!({"document": state.history.document(), "study": study});
                             match state.engine.operation("project.kinematics.apply", payload) {
                                 Ok(document) => {
                                     state.history.commit(document, "kinematics", "");
-                                    state.study.applied();
+                                    if detach {
+                                        state.study.detached();
+                                    } else {
+                                        state.study.applied();
+                                    }
                                 }
                                 Err(error) => state.study.apply_failed(error),
                             }
@@ -262,6 +271,49 @@ fn presets_and_translations_are_complete() {
     }
 }
 
+/// #209: the high-pivot preset drives a 230 × 57.5 shock at a plausible
+/// leverage, progressive through the sweep and within its stroke.
+#[test]
+fn the_high_pivot_preset_has_a_plausible_shock_layout() {
+    let study = Preset::HighPivot.study();
+    assert_eq!(study.stroke_limit_mm, Some(57.5));
+    let sweep = study.solve(101).unwrap();
+    let ratio = |pose: &bikecraft_core::kinematics::Pose| pose.leverage_ratio.unwrap();
+    let (first, last) = (sweep.poses.first().unwrap(), sweep.poses.last().unwrap());
+    assert!((2.6..=3.3).contains(&ratio(first)), "top-out {}", ratio(first));
+    assert!(ratio(last) < ratio(first), "progressive: {} then {}", ratio(first), ratio(last));
+    assert!((140.0..=175.0).contains(&last.axle_shift_mm.z), "travel {}", last.axle_shift_mm.z);
+    assert!(last.compression_mm <= 57.5, "stroke {}", last.compression_mm);
+    assert!(sweep.poses.iter().all(|pose| !pose.diagnostics.contains(&bikecraft_core::kinematics::Diagnostic::Overstroke)));
+}
+
+/// #210: with the drive route on, every metric keeps its label on one line,
+/// at the shell's wide window and at the compact one.
+#[test]
+fn drive_metrics_keep_one_line_labels() {
+    for size in [vec2(1440.0, 900.0), vec2(740.0, 840.0)] {
+        let h = harness(size, false, Some(Preset::HighPivot.study()), false);
+        let line = h.get_by_label(tr("kinematics.shift")).rect().height();
+        for key in [
+            "kinematics.bb_to_axle",
+            "kinematics.route_length",
+            "kinematics.route_growth",
+            "kinematics.progression",
+            "kinematics.compression",
+        ] {
+            // "Drive growth" also titles a plot: the readout is the lowest match.
+            let rect = h
+                .query_all_by_label(tr(key))
+                .filter_map(|n| n.accesskit_node().bounding_box())
+                .map(|b| Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32)))
+                .max_by(|a, b| a.top().total_cmp(&b.top()))
+                .unwrap_or_else(|| panic!("{key} at {size:?}"));
+            assert!(rect.height() <= line + 0.5, "{key} wraps at {size:?}: {rect:?}");
+            assert!(h.state().window.contains_rect(rect) || rect.top() > h.state().window.bottom(), "{key} at {size:?}");
+        }
+    }
+}
+
 #[test]
 fn compact_and_wide_study_in_both_themes() {
     let shots = std::env::var_os("BIKECRAFT_K1_SHOTS").map(std::path::PathBuf::from);
@@ -297,4 +349,40 @@ fn compact_and_wide_study_in_both_themes() {
             h.render().expect("render drive route").save(path.join(format!("drive-{name}.png"))).unwrap();
         }
     }
+}
+
+/// #218: after Apply the window shows the saved study, so the shell keeps the
+/// window and its travel sample instead of reopening it.
+#[test]
+fn an_applied_window_shows_the_saved_study_and_keeps_its_sample() {
+    let mut h = harness(vec2(1440.0, 900.0), false, None, false);
+    step_slider(&mut h, "kinematics.wheel_travel", Key::End);
+    let sample = h.state().study.sample();
+    assert!(sample > 0);
+    assert!(h.state().study.shows_saved(&Value::Null), "an unattached, unedited draft matches no saved study");
+    h.get_by_label(tr("kinematics.apply")).click();
+    settle(&mut h);
+    let saved = h.state().history.document()["suspension_kinematics"].clone();
+    assert!(h.state().study.shows_saved(&saved));
+    assert!(!h.state().study.shows_saved(&Value::Null));
+    assert_eq!(h.state().study.sample(), sample);
+}
+
+/// #217: Undo after Detach finds the window showing the same study, detached:
+/// it is attached again and keeps its travel sample.
+#[test]
+fn a_detached_window_follows_the_restored_study() {
+    let mut h = harness(vec2(1440.0, 900.0), false, None, false);
+    step_slider(&mut h, "kinematics.wheel_travel", Key::End);
+    let sample = h.state().study.sample();
+    h.get_by_label(tr("kinematics.apply")).click();
+    settle(&mut h);
+    let saved = h.state().history.document()["suspension_kinematics"].clone();
+    h.get_by_label(tr("kinematics.detach")).click();
+    settle(&mut h);
+    assert!(h.state().study.shows_saved(&Value::Null));
+    assert!(!h.state().study.shows_saved(&saved), "a detached window does not show the saved study");
+    assert!(h.state_mut().study.follow_saved(&saved));
+    assert!(h.state().study.shows_saved(&saved), "attached again");
+    assert_eq!(h.state().study.sample(), sample);
 }

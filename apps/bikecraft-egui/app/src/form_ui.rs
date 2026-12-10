@@ -5,7 +5,7 @@
 use bikecraft_ui_kit::panels::{self, ParamsMode};
 use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::widgets;
-use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
@@ -264,7 +264,8 @@ fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::Laye
 
 /// The suspension kinematics study (K1) in the shared window frame: the shell
 /// places it, routes Esc, × and Cancel through the pending-changes question and
-/// sends Apply through [`BikeCraftApp::apply_kinematics`] (one undo step).
+/// sends Apply through [`BikeCraftApp::apply_kinematics`] and Detach through
+/// [`BikeCraftApp::detach_kinematics`] (one undo step each).
 /// Scrubbing and editing stay in the window's draft.
 fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let ctx = ui.ctx();
@@ -287,7 +288,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let tr = move |key: &str| lang.t(key);
     let tyre = tyre_radius(&app.doc().document);
     let Some(mut study) = app.panel_mut().and_then(|p| p.study.take()) else { return };
-    let mut apply = false;
+    let mut action = crate::kinematics::Footer::None;
     let mut dismiss = false;
     egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -314,7 +315,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         footer.spacing_mut().item_spacing.x = 6.0;
-        apply = study.window.footer(&mut footer, &tr, true);
+        action = study.window.footer(&mut footer, &tr, true);
         dismiss |= widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
     });
     if prefs != app.prefs() {
@@ -324,8 +325,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == crate::app::KINEMATICS && p.study.is_none()) {
         p.study = Some(study);
     }
-    if apply {
+    if action == crate::kinematics::Footer::Apply {
         app.apply_kinematics();
+    } else if action == crate::kinematics::Footer::Detach {
+        app.detach_kinematics();
     } else if dismiss {
         app.dismiss_panel();
     }
@@ -578,8 +581,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
             Kind::Text => {
+                // A colour field (#RRGGBB) shows its colour, or the one its hint says it inherits.
+                let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
                 form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
-                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width()));
+                    let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
+                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width));
+                    if let Some(colour) = swatch {
+                        let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                        ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
+                    }
                 });
             }
             Kind::Table { columns, rows } => form_table(ui, columns, rows),
@@ -853,6 +863,12 @@ fn form_height(form: &crate::forms::Form) -> f32 {
         }
     }
     h + form.notes.len() as f32 * 44.0
+}
+
+/// `#RRGGBB` (trailing punctuation ignored) as a colour.
+fn hex_colour(text: &str) -> Option<Color32> {
+    let hex = text.trim().trim_end_matches(['.', ',', ')', ';']).strip_prefix('#')?;
+    (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| Color32::from_hex(&format!("#{hex}")).ok()).flatten()
 }
 
 /// A label–control row of the form panels: optional letter, label column, control.

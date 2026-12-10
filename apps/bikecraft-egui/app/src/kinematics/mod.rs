@@ -18,6 +18,14 @@ pub const TITLE: &str = "cmd.kinematics";
 type Text<'a> = dyn Fn(&str) -> &'static str + 'a;
 const SAMPLES: usize = 101;
 
+/// What the footer asked for this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Footer {
+    None,
+    Apply,
+    Detach,
+}
+
 /// Per-window controller. Construct from the active document whenever a
 /// study opens. After undo/redo or a document switch, reopen against the
 /// current saved study.
@@ -47,6 +55,38 @@ impl StudyWindow {
         (self.index, &self.solution.as_ref().unwrap().poses[self.index])
     }
 
+    /// The selected travel sample (0 is top-out).
+    pub fn sample(&self) -> usize {
+        self.index
+    }
+
+    /// Whether the window already shows `saved`, the project's study (`null`
+    /// when it has none) with nothing left to apply: then the shell keeps the
+    /// window, its draft and its travel sample instead of reopening it.
+    pub fn shows_saved(&self, saved: &Value) -> bool {
+        if self.edited {
+            return false;
+        }
+        if saved.is_null() {
+            return !self.attached;
+        }
+        self.attached && serde_json::from_value::<Study>(saved.clone()).is_ok_and(|study| as_value(&study) == self.baseline)
+    }
+
+    /// [`shows_saved`](Self::shows_saved), and also when the window shows the
+    /// same study detached (Undo after Detach): it is attached again and keeps
+    /// its travel sample. Returns whether the window can stay.
+    pub fn follow_saved(&mut self, saved: &Value) -> bool {
+        let reattached = !self.edited
+            && !self.attached
+            && !saved.is_null()
+            && serde_json::from_value::<Study>(saved.clone()).is_ok_and(|study| as_value(&study) == self.baseline);
+        if reattached {
+            self.attached = true;
+        }
+        reattached || self.shows_saved(saved)
+    }
+
     /// Whether the editor differs from its opening or last applied state.
     /// Use this to guard dismissal, including when a draft fails validation.
     pub fn has_edits(&self) -> bool {
@@ -63,6 +103,15 @@ impl StudyWindow {
     pub fn applied(&mut self) {
         self.baseline = as_value(&self.draft);
         self.attached = true;
+        self.edited = false;
+        self.apply_error = None;
+    }
+
+    /// Call after the shell removed the saved study from its document: the draft
+    /// stays on screen as an unattached study that Apply can attach again.
+    pub fn detached(&mut self) {
+        self.baseline = as_value(&self.draft);
+        self.attached = false;
         self.edited = false;
         self.apply_error = None;
     }
@@ -91,6 +140,7 @@ impl StudyWindow {
                 .response
                 .labelled_by(label.id);
         });
+        ui.small(tr("kinematics.preset_note"));
         if let Some(error) = &self.apply_error {
             ui.colored_label(theme::tokens(ui.ctx()).error, error);
         }
@@ -154,17 +204,27 @@ impl StudyWindow {
         }
     }
 
-    /// Show the fixed footer. A true return is an explicit, validated Apply
-    /// request. Use `pending_study` to build the operation payload.
-    pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> bool {
+    /// Show the fixed footer (laid out right to left). Apply is an explicit,
+    /// validated request: use `pending_study` to build the operation payload.
+    /// Detach, offered while the project carries a study, asks the shell to
+    /// remove it (`project.kinematics.apply` with `null`).
+    pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
         let enabled = has_project && self.pending_study().is_some();
         let button = widgets::button(ui, tr("kinematics.apply"), widgets::Kind::Primary, enabled);
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
-            false
-        } else {
-            button.clicked()
+            return Footer::None;
         }
+        if button.clicked() {
+            return Footer::Apply;
+        }
+        if self.attached {
+            let detach = widgets::button(ui, tr("kinematics.detach"), widgets::Kind::Secondary, true);
+            if detach.on_hover_text(tr("kinematics.detach_hint")).clicked() {
+                return Footer::Detach;
+            }
+        }
+        Footer::None
     }
 
     fn resolve(&mut self) {
@@ -250,10 +310,21 @@ fn as_value(study: &Study) -> Value {
 }
 
 fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, tr: &Text) {
+    // Each metric keeps its label and value on one line each: the group takes the
+    // width of its longer line and moves whole to the next row when it does not fit.
     let metric = |ui: &mut Ui, key: &str, value: Option<f64>, unit: &str| {
-        ui.vertical(|ui| {
-            ui.small(tr(key));
-            ui.strong(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}")));
+        let label = egui::RichText::new(tr(key)).small();
+        let value = egui::RichText::new(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}"))).strong();
+        let galley = |ui: &Ui, text: &egui::RichText| {
+            egui::WidgetText::from(text.clone())
+                .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)
+                .size()
+                .x
+        };
+        let width = galley(ui, &label).max(galley(ui, &value)).min(ui.max_rect().width());
+        ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.add(egui::Label::new(label).extend());
+            ui.add(egui::Label::new(value).extend());
         });
     };
     ui.horizontal_wrapped(|ui| {

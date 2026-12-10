@@ -246,6 +246,9 @@ pub fn builder_readings(settings: &crate::settings::Settings, view: View) -> imp
         .filter(move |id| settings.readings && settings.flags.get(&format!("sheet.reading.{id}")) == Some(&true))
 }
 
+/// The component panels that give the cockpit plan its front end.
+const COCKPIT_PARTS: [&str; 3] = ["fork", "stem", "handlebar"];
+
 /// Same payload as studio.js's bindDrawingSheet render callback after
 /// core-worker.js has added the view. Components are optional.
 pub fn payload(document: &Value, options: &Options, view: View, lang: Lang, centerlines: bool) -> Value {
@@ -289,6 +292,9 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
         key.view == View::Side || bikecraft_presentation::preview_switchable(&doc.document, key.view.id(), engine.resources()).is_ok();
     let page = if available {
         render_with_look(engine, doc, &key, key.options.page_label(label)).map(Arc::new)
+    } else if key.view == View::Cockpit {
+        // Name what the plan draws; the canvas offers the panels that add it.
+        Err(key.lang.t("tavola.cockpitNeeds").to_owned())
     } else {
         Err(key.lang.f("tavola.viewUnavailable", &[("view", key.view.label(key.lang))]))
     };
@@ -622,6 +628,29 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(fit_area).layout(egui::Layout::top_down(egui::Align::Center)));
             child.add_space(fit_area.height() * 0.4);
             child.label(error);
+            if app.doc().sheet.view == View::Cockpit {
+                // The front-end panels the cockpit plan needs, one click away.
+                child.add_space(8.0);
+                let mut chosen = None;
+                let labels = COCKPIT_PARTS.map(|id| crate::commands::find(id).map_or(id, |c| c.label(app.lang())));
+                child.horizontal(|ui| {
+                    // Centre the row: text widths plus each button's padding and the gaps.
+                    let pad = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x + 8.0;
+                    let width: f32 = labels
+                        .iter()
+                        .map(|l| ui.painter().layout_no_wrap((*l).into(), theme::font(size::FONT_LABEL), tokens.text).size().x + pad)
+                        .sum();
+                    ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                    for (id, label) in COCKPIT_PARTS.into_iter().zip(labels) {
+                        if bikecraft_ui_kit::widgets::button(ui, label, bikecraft_ui_kit::widgets::Kind::Secondary, true).clicked() {
+                            chosen = Some(id);
+                        }
+                    }
+                });
+                if let Some(id) = chosen {
+                    app.run_command(id, ui.ctx());
+                }
+            }
         }
     }
     bikecraft_ui_kit::widgets::paint_card(ui, components, &tokens);
