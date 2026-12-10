@@ -299,6 +299,47 @@ pub(crate) fn tire_vertices(
         .collect()
 }
 
+fn toe_shoes(solved: &Value) -> CoreResult<BTreeMap<&str, Prism>> {
+    solved["drivetrain"]["primitives"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|primitive| {
+            let side = primitive["id"].as_str()?.strip_prefix("shoe_")?;
+            Some(Prism::parse(primitive).map(|shoe| (side, shoe)))
+        })
+        .collect()
+}
+
+/// Find the first confirmed shoe–tyre overlap at the saved crank position,
+/// sampling steering every 15° through ±60°. For a full study use project.steering.
+pub fn first_toe_overlap(solved: &Value) -> CoreResult<Option<f64>> {
+    let shoes = toe_shoes(solved)?;
+    if shoes.is_empty() {
+        return Ok(None);
+    }
+    let geometry = &solved["geometry"];
+    let origin = vector(&geometry["points"]["head_top"])?;
+    let axis = vector(&geometry["steering_axis"])?;
+    let wheel = &solved["wheels"]["front"];
+    let center = vector(&wheel["center_mm"])?;
+    let profile: Vec<Point> = serde_json::from_value(wheel["profiles"]["tire"].clone())
+        .map_err(|_| CoreError::geometry("Invalid tire section"))?;
+    Ok([0., 15., -15., 30., -30., 45., -45., 60., -60.]
+        .into_iter()
+        .find(|&angle| {
+            let inverse = rotation(origin, axis, -angle);
+            shoes.values().any(|shoe| {
+                prism_clearance(
+                    shoe,
+                    |point| tire_distance(inverse(point), center, &profile),
+                    1.,
+                )["status"]
+                    == "overlap"
+            })
+        }))
+}
+
 pub(crate) fn analyze(
     solved: &Value,
     angle: f64,
@@ -321,20 +362,11 @@ pub(crate) fn analyze(
     } else {
         (70., "feet")
     };
-    let mut shoes = BTreeMap::new();
-    for primitive in solved["drivetrain"]["primitives"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|_| !front_analysis)
-    {
-        if let Some(side) = primitive["id"]
-            .as_str()
-            .and_then(|id| id.strip_prefix("shoe_"))
-        {
-            shoes.insert(side, Prism::parse(primitive)?);
-        }
-    }
+    let shoes = if front_analysis {
+        BTreeMap::new()
+    } else {
+        toe_shoes(solved)?
+    };
     let vertices: BTreeMap<_, _> = shoes
         .iter()
         .map(|(&side, shoe)| (side, shoe.vertices()))

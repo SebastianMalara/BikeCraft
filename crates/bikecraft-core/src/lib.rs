@@ -58,6 +58,7 @@ pub mod special_frames;
 pub mod stay_deformation;
 pub mod stay_section;
 mod steering;
+pub use steering::first_toe_overlap;
 mod tandem;
 mod tandem_project;
 pub mod templates;

@@ -2495,6 +2495,7 @@ fn preview_inner(
         preview["drawing_nodes"] = json!({});
         preview["drawing"] = Value::Null;
         preview["metrics"] = metrics;
+        preview["project_review"] = project_review(&preview, None);
         preview["reference_frame_controls"] = json!(true);
         component_edit::special_parts(&mut preview);
         preview["editable_parts"]["seat_tube"] = json!({
@@ -2825,11 +2826,11 @@ fn preview_inner(
     if view == "side" {
         side_dimensions::annotate(&mut result, &geometry, spec.bb_width);
     }
-    result["project_review"] = project_review(&result);
+    result["project_review"] = project_review(&result, local_assembly.as_ref());
     Ok(result)
 }
 
-fn project_review(preview: &Value) -> Value {
+fn project_review(preview: &Value, assembly: Option<&Value>) -> Value {
     let mut findings = Vec::new();
     if preview["front_hub_fit"] == "matched_old_only" {
         findings.push(json!({"kind":"fork_axle_diameter_missing"}));
@@ -2921,12 +2922,63 @@ fn project_review(preview: &Value) -> Value {
             findings.push(json!({"kind":"rear_wheel_side_overlap","subject":body}));
         }
     }
+    let metrics = &preview["metrics"];
+    if let Some(drop) = metrics["bb_drop_mm"].as_f64().filter(|&drop| drop < 0.) {
+        findings.push(json!({"kind":"negative_bb_drop","severity":"advisory","value_mm":drop}));
+    }
+    // Broad screening limits for conventional bikes. Handling requirements
+    // vary with riding discipline and the rest of the steering geometry.
+    let trail_band = 25. ..=130.;
+    if let Some(trail) = metrics["trail_mm"]
+        .as_f64()
+        .filter(|trail| !trail_band.contains(trail))
+    {
+        findings.push(
+            json!({"kind":"unusual_trail","severity":"advisory","value_mm":trail,
+            "lower_mm":trail_band.start(),"upper_mm":trail_band.end()}),
+        );
+    }
+    if let Some(angle) =
+        assembly.and_then(|solved| bikecraft_core::first_toe_overlap(solved).ok().flatten())
+    {
+        findings.push(json!({"kind":"toe_overlap","severity":"advisory","angle_deg":angle}));
+    }
     json!({"scope":"nominal_study_model","findings":findings})
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_review_flags_confirmed_toe_overlap_at_a_sampled_turn() {
+        let preview = json!({"metrics":{"trail_mm":60.,"bb_drop_mm":70.}});
+        let angle = 15_f64.to_radians();
+        let mut assembly = json!({
+            "geometry":{"points":{"head_top":[0.,0.,0.]},"steering_axis":[0.,0.,1.]},
+            "wheels":{"front":{"center_mm":[0.,0.,0.],
+                "profiles":{"tire":[[-5.,95.],[5.,95.],[5.,105.],[-5.,105.]]}}},
+            "drivetrain":{"primitives":[{"id":"shoe_left",
+                "origin_mm":[100. * angle.cos(),100. * angle.sin(),0.],
+                "x_axis":[1.,0.,0.],"y_axis":[0.,1.,0.],"z_axis":[0.,0.,1.],
+                "outline_mm":[[-1.,-1.],[1.,-1.],[1.,1.],[-1.,1.]],"height_mm":2.}]}
+        });
+        assert_eq!(
+            project_review(&preview, Some(&assembly))["findings"],
+            json!([{"kind":"toe_overlap","severity":"advisory","angle_deg":15.}]),
+        );
+        assembly["drivetrain"]["primitives"][0]["origin_mm"] = json!([200., 0., 0.]);
+        assert_eq!(
+            project_review(&preview, Some(&assembly))["findings"],
+            json!([])
+        );
+        assembly["drivetrain"]["primitives"] = json!([]);
+        assert_eq!(
+            project_review(&preview, Some(&assembly))["findings"],
+            json!([])
+        );
+    }
+
     fn resources() -> Resources {
         let catalog =
             serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();

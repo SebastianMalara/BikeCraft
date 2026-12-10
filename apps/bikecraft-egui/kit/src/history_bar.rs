@@ -35,6 +35,7 @@ pub struct Bar<'a> {
 pub enum Action {
     GoTo(usize),
     ToggleOpen,
+    ProjectChecks,
 }
 
 pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
@@ -60,11 +61,17 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
     right = toggle.left() - 8.0;
     let warn_color = if bar.warnings > 0 { t.warning } else { t.text_dim };
     let warn_text = format!("{} {}", bar.warnings, bar.warnings_label);
-    let g = ui.painter().layout_no_wrap(warn_text, theme::font_medium(size::FONT_CAPTION), warn_color);
+    let g = ui.painter().layout_no_wrap(warn_text.clone(), theme::font_medium(size::FONT_CAPTION), warn_color);
     let wr = Rect::from_min_max(pos2(right - g.size().x - 22.0, cy - 11.0), pos2(right, cy + 11.0));
-    p.rect(wr, CornerRadius::same(11), theme::NO_FILL, Stroke::new(1.0, warn_color.gamma_multiply(0.6)), StrokeKind::Inside);
+    let summary = ui.interact(wr, ui.scope_id().with("bar-warnings"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    summary.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &warn_text));
+    let fill = if summary.hovered() || summary.has_focus() { t.hover } else { theme::NO_FILL };
+    p.rect(wr, CornerRadius::same(11), fill, Stroke::new(1.0, warn_color.gamma_multiply(0.6)), StrokeKind::Inside);
     icons::paint(ui, Rect::from_center_size(pos2(wr.left() + 11.0, cy), vec2(12.0, 12.0)), "triangle-alert", warn_color);
     p.galley(pos2(wr.left() + 19.0, cy - g.size().y / 2.0), g, warn_color);
+    if summary.clicked() {
+        out.push(Action::ProjectChecks);
+    }
     right = wr.left() - 12.0;
     let mut measures_left = right;
     for (label, value) in bar.measures.iter().rev() {

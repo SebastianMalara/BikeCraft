@@ -130,7 +130,9 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
         .as_object()
         .ok_or_else(|| CoreError::validation("Expected ground dimension targets"))?;
     let mut trial = payload.clone();
-    trial.as_object_mut().unwrap().remove("ground_targets");
+    let edits = trial.as_object_mut().unwrap();
+    edits.remove("ground_targets");
+    edits.remove("document");
     let mut goals = std::collections::BTreeMap::new();
     let mut paths = vec![];
     for (key, value) in targets {
@@ -172,15 +174,53 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
         .as_str()
         .or(constraints["mode"].as_str())
         .unwrap_or("reach_stack");
-    if let Some(locks) = constraints["locked_fields"]
-        .as_array()
-        .filter(|l| !l.is_empty())
-    {
+    let locks = constraints["locked_fields"].as_array().unwrap();
+    let head_length_locked = locks.iter().any(|key| key == "head_length");
+    let geometry = &frame(&source)["geometry"];
+    // A length lock keeps the ordinary stack driver available, subject to the
+    // explicitly locked ground dimensions.
+    let stack_only = mode == "reach_stack"
+        && constraints["mode"] == mode
+        && !head_length_locked
+        && targets.len() == 1
+        && targets.contains_key("stack")
+        && ["reach", "bb_drop"].iter().all(|&key| {
+            trial["values"][key]
+                .as_f64()
+                .zip(geometry[key].as_f64())
+                .is_none_or(|(provided, current)| (provided - current).abs() <= 1e-8)
+        })
+        && trial
+            .as_object()
+            .unwrap()
+            .iter()
+            .all(|(key, value)| match key.as_str() {
+                "mode" | "values" => true,
+                "changes" => {
+                    value.is_null()
+                        || value
+                            .as_object()
+                            .is_some_and(|edits| edits.keys().all(|k| k == "stack"))
+                }
+                _ => value.is_null() || value.as_object().is_some_and(|edits| edits.is_empty()),
+            });
+    let preserve: &[&str] = if stack_only {
+        &["reach", "head_angle", "seat_angle", "bb_drop"]
+    } else {
+        &[]
+    };
+    if !locks.is_empty() || stack_only {
         let before = measure(&source, res)?;
         if locks.iter().any(|k| k == "reach" || k == "stack") {
             seed_cockpit(&mut trial, &source, mode, &before, res)?;
         }
-        for key in locks.iter().filter_map(Value::as_str) {
+        let keys = locks.iter().filter_map(Value::as_str).chain(
+            preserve
+                .iter()
+                .copied()
+                .filter(|key| !locks.iter().any(|lock| lock == key)),
+        );
+        for key in keys {
             if before[key].is_null() && !matches!(key, "chainstay" | "seat_bend_offset") {
                 continue; // An intrinsic dimension stays under the ordinary fabrication lock.
             }
@@ -202,7 +242,9 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
                 )));
             }
             goals.insert(key.to_owned(), old);
-            solved_locks.push(key);
+            if locks.iter().any(|lock| lock == key) {
+                solved_locks.push(key);
+            }
             let drivers = if key == "seat_angle" {
                 drivers_for_seat_angle(&mut trial, &source)
             } else {
@@ -246,6 +288,20 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
             .as_array_mut()
             .unwrap()
             .retain(|v| !solved_locks.contains(&v.as_str().unwrap_or("")));
+    }
+    // With both stack and BB drop constrained, the fork and wheels can keep
+    // their pose by moving the bottom of the head tube relative to its top.
+    // Give length priority over compensating via frame pitch. Respect an
+    // explicit length edit or lock, leaving the solve to reject conflicts.
+    if mode == "reach_stack"
+        && targets.contains_key("stack")
+        && goals.contains_key("bb_drop")
+        && !head_length_locked
+        && (trial["changes"].is_null() || trial["changes"].is_object())
+        && trial["changes"].get("head_length").is_none()
+    {
+        trial["changes"]["head_length"] = frame(&source)["geometry"]["head_length"].clone();
+        paths.insert(0, "/changes/head_length".to_owned());
     }
     if goals.is_empty() {
         return crate::assembly::apply_geometry(&source, &trial, res);

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::app::{BikeCraftApp, PRIMARY};
 use bikecraft_egui::engine::{self, Engine};
 use bikecraft_egui::forms::{self, Behaviour, Kind};
 use bikecraft_egui::settings::Settings;
@@ -350,5 +350,100 @@ fn u2c_screenshots() {
         for (path, img) in shots {
             img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
         }
+    }
+}
+
+fn blank_primary(a: &mut BikeCraftApp) {
+    a.new_from_starter("blank");
+    a.open_command("primary");
+    assert_eq!(a.doc().drawing.scene["constraints"]["mode"], "reach_stack");
+}
+
+fn set_primary(a: &mut BikeCraftApp, key: &str, value: &str) {
+    let panel = a.panel_mut().unwrap();
+    assert_eq!(panel.cmd, "primary");
+    let index = PRIMARY.iter().position(|field| field.key == key).unwrap();
+    panel.draft[index] = value.into();
+}
+
+fn ground(a: &BikeCraftApp, key: &str) -> f64 {
+    a.doc().drawing.scene["ground_controls"][key].as_f64().unwrap_or_else(|| geo(a)[key].as_f64().unwrap())
+}
+
+#[test]
+fn stack_edit_keeps_ground_geometry_with_and_without_locks() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let keys = ["reach", "head_angle", "seat_angle", "bb_drop"];
+    for locked in [false, true] {
+        blank_primary(a);
+        set_primary(a, "reach", "385");
+        apply_one(a);
+        assert!((ground(a, "reach") - 385.).abs() < 1e-7);
+        if locked {
+            a.open_command("lock");
+            for key in keys {
+                a.form_instant(&format!("lock:{key}"), "true");
+            }
+            assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"].as_array().unwrap().len(), keys.len());
+            a.open_command("primary");
+        }
+        let before = keys.map(|key| ground(a, key));
+        let head_length = ground(a, "head_length");
+        let locks = a.doc().drawing.scene["constraints"]["locked_fields"].clone();
+        let controls = &a.doc().drawing.scene["controls"];
+        let api_doc = a
+            .engine
+            .operation(
+                "project.geometry",
+                serde_json::json!({
+                    "document": a.doc().document,
+                    "mode": "reach_stack",
+                    "values": {
+                        "reach": controls["reach"],
+                        "stack": controls["stack"],
+                        "chainstay": controls["chainstay"],
+                        "bb_drop": controls["bb_drop"],
+                    },
+                    "ground_targets": { "stack": 590 },
+                }),
+            )
+            .unwrap();
+        set_primary(a, "stack", "590");
+        apply_one(a);
+        assert_eq!(&geo(a), engine::geometry(&api_doc));
+        assert!((ground(a, "stack") - 590.).abs() < 1e-7);
+        for (key, old) in keys.into_iter().zip(before) {
+            assert!((ground(a, key) - old).abs() < 1e-7, "{key}: {old} -> {}", ground(a, key));
+        }
+        assert!((ground(a, "head_length") - head_length).abs() > 1.);
+        assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"], locks);
+        if locked {
+            a.open_command("lock");
+            a.form_instant("lock:head_length", "true");
+            a.open_command("primary");
+            let before = a.doc().document.clone();
+            let history = steps(a);
+            set_primary(a, "stack", "600");
+            assert!(!a.apply_panel());
+            assert_eq!(a.doc().document, before);
+            assert_eq!(steps(a), history);
+        }
+    }
+}
+
+#[test]
+fn primary_applies_six_compatible_ground_targets_in_one_step() {
+    let mut h = harness();
+    let a = app(&mut h);
+    blank_primary(a);
+    let targets =
+        [("reach", "385"), ("stack", "590"), ("head_angle", "70.5"), ("seat_angle", "73.5"), ("chainstay", "435"), ("bb_drop", "72")];
+    for (key, value) in targets {
+        set_primary(a, key, value);
+    }
+    apply_one(a);
+    for (key, value) in targets {
+        assert!((ground(a, key) - value.parse::<f64>().unwrap()).abs() < 1e-7, "{key}: {}", ground(a, key));
     }
 }

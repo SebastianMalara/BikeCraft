@@ -1,11 +1,12 @@
 //! Check reports on real projects and undo/redo of the mass editors.
 
-use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::app::{BikeCraftApp, PRIMARY};
 use bikecraft_egui::commands::{self, Env};
 use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::Vec2;
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 
@@ -155,10 +156,16 @@ fn study_tables_match_the_core_on_two_examples() {
         );
 
         app.open_command("project_checks");
-        let findings = app.doc().drawing.scene["project_review"]["findings"].as_array().unwrap().len();
+        let findings = app.doc().drawing.scene["project_review"]["findings"].as_array().unwrap();
         let table = rows(&app, "findings");
-        assert_eq!(table.len(), findings.max(1));
-        assert!(table.iter().all(|row| row[1] == app.lang().t(if findings == 0 { "p4.pass" } else { "p4.fail" })));
+        assert_eq!(table.len(), findings.len().max(1));
+        if findings.is_empty() {
+            assert_eq!(table[0], [app.lang().t("p4.noFindings"), "—"]);
+        }
+        for (row, finding) in table.iter().zip(findings) {
+            let status = if finding["severity"] == "advisory" { "p4.advisory" } else { "p4.fail" };
+            assert_eq!(row[1], app.lang().t(status));
+        }
         assert_eq!(app.doc().history.revision(), before);
         assert_eq!(app.doc().history.steps().len(), 1);
     }
@@ -303,4 +310,41 @@ fn p4_panels_fit_at_both_scales_and_in_both_themes() {
             }
         }
     }
+}
+
+#[test]
+fn extreme_road_geometry_surfaces_advisories() {
+    let mut h = Harness::builder().with_size(Vec2::new(1650., 962.)).build_ui_state(
+        |ui, app: &mut State| {
+            let settings = Settings { lang: Lang::En, ..Settings::default() };
+            app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings, false)).ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let app = h.state_mut().as_mut().unwrap();
+    app.new_from_starter("road");
+    app.open_command("primary");
+    for (key, value) in [("reach", "300"), ("stack", "400"), ("head_angle", "59.5"), ("seat_angle", "60")] {
+        let index = PRIMARY.iter().position(|field| field.key == key).unwrap();
+        app.panel_mut().unwrap().draft[index] = value.into();
+    }
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let scene = &app.doc().drawing.scene;
+    let trail = scene["metrics"]["trail_mm"].as_f64().unwrap();
+    assert!((trail - 147.5).abs() < 0.1, "trail: {trail}");
+    let drop = scene["metrics"]["bb_drop_mm"].as_f64().unwrap();
+    assert!((drop + 26.0).abs() < 0.1, "BB drop: {drop}");
+    let findings = scene["project_review"]["findings"].as_array().unwrap();
+    for kind in ["negative_bb_drop", "unusual_trail"] {
+        assert!(findings.iter().any(|f| f["kind"] == kind), "{kind}: {findings:?}");
+    }
+    let summary = format!("{} {}", findings.len(), app.lang().t("warnings"));
+    h.run_steps(3);
+    h.get_by_label(&summary).click();
+    h.run_steps(3);
+    let app = h.state().as_ref().unwrap();
+    assert_eq!(app.panel().unwrap().cmd, "project_checks");
+    assert_eq!(rows(app, "findings").iter().filter(|row| row[1] == app.lang().t("p4.advisory")).count(), 2);
+    assert!(app.form().unwrap().notes.iter().any(|note| note == app.lang().t("p4.projectChecksScope")));
 }
