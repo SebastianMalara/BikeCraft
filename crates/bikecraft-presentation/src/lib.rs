@@ -239,6 +239,11 @@ fn fmt_mm(value: f64) -> String {
 
 const TUBE_OUTLINE: &str = r##"data-tube-outline="" fill="none" stroke="#365149" stroke-width="2.4" stroke-linejoin="round""##;
 
+fn svg_microns(mm: f64) -> f64 {
+    // Snap solver noise before making the half-micron rounding decision.
+    ((mm * 1e6).round() / 1e3).round()
+}
+
 fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
     let bands = rings
         .windows(2)
@@ -259,10 +264,7 @@ fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
         for band in bands {
             let contour: Vec<_> = band
                 .into_iter()
-                .map(|(x, y)| {
-                    let microns = |mm: f64| ((mm * 1e6).round() / 1e3).round() as i32;
-                    IntPoint::new(microns(x), microns(y))
-                })
+                .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
                 .collect();
             overlay.add_contour(&contour, ShapeType::Subject);
         }
@@ -349,9 +351,7 @@ fn centerline(
         return;
     }
     let mut coords = String::new();
-    // Snap sub-nanometre solver noise before rounding to SVG precision.
-    // Native and WASM can land on opposite sides of a half-micron tie.
-    let svg_mm = |mm: f64| ((mm * 1e6).round() / 1e3).round() / 1e3 + 0.;
+    let svg_mm = |mm: f64| svg_microns(mm) / 1e3 + 0.;
     for point in points {
         let (x, y) = project(point, side);
         write!(coords, "{:.3},{:.3} ", svg_mm(x), svg_mm(y)).unwrap();
@@ -857,8 +857,12 @@ fn rear_projection(
                         });
                         let (x, y) =
                             project([0, 1, 2].map(|i| origin[i] + a * u[i] + b * v[i]), side);
-                        // Sort coincident projected bridge coordinates at SVG precision.
-                        if bucket == "bridges" {
+                        if style.technical && !side && bucket == "stays" {
+                            // Form both neighboring hulls from the same quantized section.
+                            // Rounding after the hulls are built can separate their common edge.
+                            (svg_microns(x) / 1e3, svg_microns(y) / 1e3)
+                        } else if bucket == "bridges" {
+                            // Sort coincident projected bridge coordinates at SVG precision.
                             let snap = |mm: f64| (mm * 1000. + 0.5).floor() / 1000.;
                             (snap(x), snap(y))
                         } else {
@@ -2985,6 +2989,45 @@ mod tests {
         let outline = swept_outline(&sections, true);
         assert_eq!(outline.matches("M ").count(), 1);
         assert_eq!(outline.matches(" Z").count(), 1);
+    }
+
+    #[test]
+    fn technical_stay_planes_have_one_outline_and_centreline_per_stay() {
+        let resources = resources();
+        let document =
+            bikecraft_core::projects::new("metal_aluminium_gravel_m", None, &resources).unwrap();
+        for view in ["top", "seat_plan"] {
+            for show_components in [true, false] {
+                let drawing = sheet::from_payload(
+                    &json!({"document":document,"view":view,"show_components":show_components}),
+                    &resources,
+                )
+                .unwrap();
+                let svg = roxmltree::Document::parse(drawing["svg"].as_str().unwrap()).unwrap();
+                for id in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+                    let stay = svg
+                        .descendants()
+                        .find(|node| node.attribute("data-rear-part") == Some(id))
+                        .unwrap();
+                    let mut paths = stay
+                        .children()
+                        .filter(|n| n.has_attribute("data-tube-outline"));
+                    let outline = paths.next().unwrap();
+                    assert!(paths.next().is_none(), "{view} {id} has multiple outlines");
+                    let path = outline.attribute("d").unwrap();
+                    assert_eq!(path.matches("M ").count(), 1, "{view} {id} has seams");
+                    assert_eq!(path.matches(" Z").count(), 1, "{view} {id} is open");
+                    let mut axes = stay
+                        .children()
+                        .filter(|n| n.has_attribute("data-tube-centerline"));
+                    assert_eq!(
+                        axes.next().unwrap().attribute("stroke-dasharray"),
+                        Some("11 4 2 4")
+                    );
+                    assert!(axes.next().is_none(), "{view} {id} has multiple axes");
+                }
+            }
+        }
     }
 
     #[test]

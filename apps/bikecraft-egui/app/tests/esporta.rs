@@ -281,6 +281,72 @@ fn painted_projects_export_only_technical_frame_linework() {
 }
 
 #[test]
+fn stay_plane_exports_keep_the_same_unbroken_linework_as_the_sheet() {
+    use bikecraft_egui::export_job::Export;
+    use sheet_pdf::job::Job;
+
+    fn check_stays(svg: &str, components: bool) {
+        let xml = usvg::roxmltree::Document::parse(svg).unwrap();
+        assert_eq!(xml.descendants().any(|node| node.has_attribute("data-wheel")), components);
+        for id in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+            let stay = xml.descendants().find(|node| node.attribute("data-rear-part") == Some(id)).unwrap();
+            let outlines: Vec<_> = stay.children().filter(|node| node.has_attribute("data-tube-outline")).collect();
+            assert_eq!(outlines.len(), 1, "{id}");
+            assert_eq!(outlines[0].attribute("d").unwrap().matches("M ").count(), 1, "{id}");
+            let axes: Vec<_> = stay.children().filter(|node| node.has_attribute("data-tube-centerline")).collect();
+            assert_eq!(axes.len(), 1, "{id}");
+            assert_eq!(axes[0].attribute("stroke-dasharray"), Some("11 4 2 4"), "{id}");
+        }
+    }
+
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        let mut h = harness((1650., 962.), theme, 1., false);
+        let app = app(&mut h);
+        app.new_from_starter("metal_aluminium_gravel_m");
+        app.workspace = 1;
+        app.settings.readings = false;
+        for view in [View::Chainstay, View::Seatstay] {
+            sheet::select_view(app, view);
+            for components in [true, false] {
+                app.settings.flags.insert(sheet::COMPONENTS_FLAG.into(), components);
+                check_stays(&sheet::current_page(app).unwrap().svg, components);
+                app.open_command("export_svg");
+                for scope in ["sheet", "view"] {
+                    select(app, "scope", scope);
+                    let file = esporta::encode(app, "download_svg").unwrap();
+                    check_stays(std::str::from_utf8(&file.bytes).unwrap(), components);
+                }
+
+                app.open_command("export_pdf");
+                let export = esporta::export(app, "download_pdf").unwrap();
+                let Export::Encode { job: Job::Pdf { ref sheets }, .. } = export else { panic!("PDF job") };
+                check_stays(&sheets[0].svg, components);
+                assert!(export.into_bytes().unwrap().1.starts_with(b"%PDF-"));
+
+                app.open_command("export_png");
+                for (format, magic) in [("png", b"\x89PNG".as_slice()), ("jpg", b"\xff\xd8".as_slice())] {
+                    select(app, "format", format);
+                    edit(app, "dpi", "72");
+                    let export = esporta::export(app, "download_image").unwrap();
+                    let Export::Encode { job: Job::Raster { ref svg, .. }, .. } = export else { panic!("Raster job") };
+                    check_stays(svg, components);
+                    assert!(export.into_bytes().unwrap().1.starts_with(magic));
+                    app.reset_draft();
+                }
+
+                app.open_command("export_dxf");
+                check_stays(&esporta::preview_svg(app).unwrap(), components);
+                let file = esporta::encode(app, "download_dxf").unwrap();
+                let lines = String::from_utf8(file.bytes).unwrap();
+                assert!(lines.contains("8\nCONTOURS\n100\nAcDbPolyline\n"));
+                assert!(lines.contains("8\nCENTERLINES\n100\nAcDbPolyline\n"));
+                app.close_panel();
+            }
+        }
+    }
+}
+
+#[test]
 fn p1_collection_produces_three_pages_and_a_zip_in_order() {
     let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
     let app = app(&mut h);
