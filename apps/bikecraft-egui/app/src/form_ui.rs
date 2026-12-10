@@ -515,7 +515,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
     }
     let units = app.settings.units;
-    let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
+    // Rows without a letter keep their controls in line with the lettered ones.
+    let lettered = form.fields.iter().any(|f| f.letter.is_some());
+    let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let mut focus = app.panel_mut().and_then(|p| p.focus.take());
     if form.schematic && body_h > 300.0 {
         let w = ui.available_width();
@@ -526,8 +528,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         ui.add_space(4.0);
     }
-    // Rows without a letter keep their controls in line with the lettered ones.
-    let lettered = form.fields.iter().any(|f| f.letter.is_some());
     for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
         if form.window && f.key == WINDOW_APPLY {
             continue;
@@ -567,7 +567,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
                     // The chosen text is shortened so the box never runs past the panel.
                     let sp = ui.spacing();
@@ -594,7 +594,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Check => {
                 let mut on = text == "true";
                 let before = on;
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                // A lone checkbox needs little room: the label takes the rest of the row.
+                form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.checkbox(&mut on, "");
                     });
@@ -608,7 +609,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
             Kind::Text => {
-                form_row(ui, id, label_w, letter.as_deref(), &f.label, |ui| {
+                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
                     ui.add(egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width()));
                 });
             }
@@ -885,8 +886,41 @@ fn form_height(form: &crate::forms::Form) -> f32 {
     h + form.notes.len() as f32 * 44.0
 }
 
-/// A label–control row of the form panels: optional letter, label column, control.
-fn form_row(ui: &mut Ui, id: Id, label_w: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
+/// The least room a box (number, choice, text) keeps beside its label.
+const CONTROL_MIN: f32 = 96.0;
+/// The room a lone checkbox takes at the end of its row.
+const CHECK_WIDTH: f32 = 28.0;
+/// What the label column may leave a box at most: past this the labels shorten.
+const CONTROL_ROOM: f32 = 130.0;
+
+/// The label column of a form: wide enough for the longest label of the rows
+/// with a box beside them (number, choice, text), from `base` up to what leaves
+/// the boxes [`CONTROL_ROOM`]. Labels that still do not fit end with "…" and
+/// show in full on hover.
+fn label_column(ui: &Ui, form: &crate::forms::Form, lettered: bool, base: f32) -> f32 {
+    let font = theme::font(size::FONT_LABEL);
+    let longest = form
+        .fields
+        .iter()
+        .filter(|f| matches!(f.kind, Kind::Number { .. } | Kind::Choice(_) | Kind::Text))
+        .map(|f| {
+            let w = ui.painter().layout_no_wrap(f.label.clone(), font.clone(), theme::TEXTURE_TINT).size().x;
+            // An unlettered row of a lettered form has the letter's room as well.
+            if lettered && f.letter.is_none() {
+                w - 24.0
+            } else {
+                w
+            }
+        })
+        .fold(0.0, f32::max);
+    let badge = if lettered { 24.0 } else { 0.0 };
+    let most = (ui.available_width() - badge - 6.0 - CONTROL_ROOM).max(base);
+    (longest + 2.0).clamp(base, most)
+}
+
+/// A label–control row of the form panels: optional letter, label column, control
+/// (which keeps at least `control_min`).
+fn form_row(ui: &mut Ui, id: Id, label_w: f32, control_min: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), size::ROW_HEIGHT), Sense::hover());
     let mut x = row.left();
@@ -896,7 +930,7 @@ fn form_row(ui: &mut Ui, id: Id, label_w: f32, letter: Option<&str>, label: &str
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
         x += 24.0;
     }
-    let control_left = (x + label_w + 6.0).min(row.right() - 96.0);
+    let control_left = (x + label_w + 6.0).min(row.right() - control_min);
     let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(control_left - 6.0, row.bottom()));
     let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
     let resp = ui.interact(label_rect, id.with("label"), Sense::hover());

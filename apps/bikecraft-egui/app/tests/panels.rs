@@ -250,3 +250,30 @@ fn panels_open_with_their_last_row_above_the_footer() {
         }
     }
 }
+
+#[test]
+fn drawing_form_labels_use_the_row_width() {
+    let mut h = project(Vec2::new(1440.0, 900.0), "road");
+    let mut checked = 0;
+    for cmd in ["export_csv", "standard_dims", "visible_parts", "drawing_settings", "multi_sheet", "export_svg", "export_pdf"] {
+        app(&mut h).close_panel();
+        settle(&mut h);
+        run(&mut h, cmd);
+        let Some(form) = app(&mut h).form() else { continue };
+        let panel = open_panel(&mut h);
+        for f in form.fields.iter().filter(|f| matches!(f.kind, bikecraft_egui::forms::Kind::Check) && !f.label.is_empty()) {
+            let Some(label) = h
+                .query_all(By::new().role(egui::accesskit::Role::Label).label(&f.label))
+                .map(|n| n.rect())
+                .find(|r| panel.contains_rect(*r) && body(panel).contains_rect(*r))
+            else {
+                continue;
+            };
+            // The label runs up to the checkbox at the end of the row.
+            let room = panel.right() - 12.0 - label.right();
+            assert!(room <= 48.0, "{cmd}: '{}' stops {room} pt before the row's end ({label:?} in {panel:?})", f.label);
+            checked += 1;
+        }
+    }
+    assert!(checked >= 5, "checked {checked} checkbox rows");
+}
