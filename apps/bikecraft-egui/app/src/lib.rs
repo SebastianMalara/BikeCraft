@@ -2,6 +2,7 @@
 //! (WebAssembly); see `docs/planning/ui-solidcraft-style.md`.
 
 pub mod app;
+pub mod archive;
 pub mod bottom;
 pub mod chrome;
 pub mod commands;
@@ -21,11 +22,15 @@ pub mod kinematics;
 pub mod menu;
 pub mod model3d;
 pub mod preview;
+pub mod project_windows;
 pub mod raster;
 pub mod rider_file;
 pub mod settings;
+pub mod share;
 pub mod sheet;
 pub mod sizing;
+pub mod store;
+pub mod templates;
 pub mod tree;
 pub mod wizard;
 pub mod workspace;

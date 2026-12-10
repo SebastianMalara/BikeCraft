@@ -31,6 +31,10 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     let (key, icon) = match step.kind.as_str() {
         "opened" => ("opened_step", "folder-open"),
         "example" => ("opened_step", "book-open"),
+        "archived" => ("archive_opened_step", "history"),
+        "share" => ("share_opened_step", "lock"),
+        "template" => ("template_step", "layout-template"),
+        "template_new" => ("template_new_step", "layout-template"),
         "new" => ("new_step", "file-plus"),
         "imported" => ("imported", "file-input"),
         "params" => ("params_change", "ruler"),
@@ -465,6 +469,14 @@ pub struct BikeCraftApp {
     pub settings_page: settings::Page,
     pub search: String,
     pub link_dialog: Option<String>,
+    /// The project archive window ([`crate::project_windows`]).
+    pub archive: Option<crate::project_windows::ArchiveWindow>,
+    /// The encrypted sharing window; its keys go when it closes.
+    pub share: Option<crate::project_windows::ShareWindow>,
+    /// The reusable templates window.
+    pub templates: Option<crate::project_windows::TemplatesWindow>,
+    /// Where the archive lives: `localStorage` in the browser, a data folder natively.
+    pub store: Box<dyn crate::store::Store>,
     pub import_review: Option<ImportReview>,
     /// The Settings window's search text.
     pub settings_query: String,
@@ -618,6 +630,10 @@ impl BikeCraftApp {
             settings_page: settings::Page::General,
             search: String::new(),
             link_dialog: None,
+            archive: None,
+            share: None,
+            templates: None,
+            store: crate::store::default_store(),
             import_review: None,
             settings_query: String::new(),
             about_open: false,
@@ -1585,6 +1601,9 @@ impl BikeCraftApp {
             Action::ImportBcad => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Bcad, None),
             Action::ImportCsv => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Csv, None),
             Action::ImportCsvPreset => io::pick_open(self.tx.clone(), ctx.clone(), Purpose::CsvPreset, None),
+            Action::Archive => self.open_archive(),
+            Action::Share => self.open_share(None),
+            Action::Templates => self.open_templates(),
             Action::Save => self.save_doc(self.active, ctx, false),
             Action::SaveAs => self.save_doc(self.active, ctx, true),
             Action::CloseTab => self.request_close(self.active),
@@ -1661,6 +1680,17 @@ impl BikeCraftApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
+    /// Pick a template file: to start a new project from it, or to apply it.
+    pub fn send_pick_template(&self, ctx: &egui::Context, start: bool) {
+        let purpose = if start { Purpose::TemplateStart } else { Purpose::Template };
+        io::pick_open(self.tx.clone(), ctx.clone(), purpose, None);
+    }
+
+    /// Pick the encrypted file for the sharing window.
+    pub fn send_pick_share(&self, ctx: &egui::Context) {
+        io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Share, None);
+    }
+
     pub fn send(&self, action: Action) {
         let _ = self.tx.send(Msg::Action(action));
     }
@@ -1722,6 +1752,11 @@ impl BikeCraftApp {
                 },
                 Msg::Opened { purpose: Purpose::CsvPreset, label, bytes, .. } => self.use_csv_preset(label, &bytes),
                 Msg::Opened { purpose: Purpose::Rider, label, bytes, .. } => self.rider_opened(label, &bytes),
+                Msg::Opened { purpose: Purpose::Share, label, bytes, .. } => self.share_file(label, bytes),
+                Msg::Opened { purpose: Purpose::Template, label, bytes, .. } => self.template_file(label, bytes),
+                Msg::Opened { purpose: Purpose::TemplateStart, label, bytes, .. } => {
+                    self.start_from_template(&label, &bytes);
+                }
                 // The file a panel asked for: its action runs again and takes it.
                 Msg::Opened { purpose: Purpose::Panel(key), label, bytes, .. } => {
                     if self.panel().is_some() {
@@ -2126,6 +2161,12 @@ impl BikeCraftApp {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {
                 self.link_dialog = None;
+            } else if self.templates.is_some() {
+                self.templates = None;
+            } else if self.share.is_some() {
+                self.close_share();
+            } else if self.archive.is_some() {
+                self.archive = None;
             } else if self.import_review.is_some() {
                 self.import_review = None;
             } else if self.wizard.is_some() {
@@ -2269,6 +2310,7 @@ impl BikeCraftApp {
         }
         crate::chrome::dialogs(self, ui);
         crate::wizard::show(self, ui);
+        crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
         #[cfg(target_family = "wasm")]

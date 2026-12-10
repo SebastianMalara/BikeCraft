@@ -74,6 +74,8 @@ shell_files!(
     "shell-import.json",
     // The bike wizard and size guide of the Start page (#188, #196).
     "shell-wizard.json",
+    // Project archive, encrypted sharing and templates (Start page, File commands).
+    "shell-archivio.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

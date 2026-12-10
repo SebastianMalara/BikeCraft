@@ -1,0 +1,242 @@
+{
+  "revisions": {
+    "it": "Revisioni",
+    "en": "Revisions",
+    "de": "Revisionen",
+    "es": "Revisiones",
+    "fr": "Révisions",
+    "pt": "Revisões"
+  },
+  "archive_retention": {
+    "it": "Le revisioni restano in questo browser: fino a 24 revisioni o 4 MB. Cancellare i dati del sito le rimuove; scarica il JSON dei progetti da conservare.",
+    "en": "Revisions stay in this browser: up to 24 revisions or 4 MB. Clearing site data removes them; download the JSON of projects you want to keep.",
+    "de": "Revisionen bleiben in diesem Browser: bis zu 24 Revisionen oder 4 MB. Das Löschen der Websitedaten entfernt sie; laden Sie das JSON der Projekte herunter, die Sie behalten möchten.",
+    "es": "Las revisiones se guardan en este navegador: hasta 24 revisiones o 4 MB. Borrar los datos del sitio las elimina; descarga el JSON de los proyectos que quieras conservar.",
+    "fr": "Les révisions restent dans ce navigateur : jusqu’à 24 révisions ou 4 Mo. Effacer les données du site les supprime ; téléchargez le JSON des projets à conserver.",
+    "pt": "As revisões ficam neste navegador: até 24 revisões ou 4 MB. Limpar os dados do site remove-as; descarregue o JSON dos projetos que quer guardar."
+  },
+  "archive_retention_native": {
+    "it": "Le revisioni restano su questo computer: fino a 24 revisioni o 4 MB.",
+    "en": "Revisions stay on this computer: up to 24 revisions or 4 MB.",
+    "de": "Revisionen bleiben auf diesem Computer: bis zu 24 Revisionen oder 4 MB.",
+    "es": "Las revisiones se guardan en este ordenador: hasta 24 revisiones o 4 MB.",
+    "fr": "Les révisions restent sur cet ordinateur : jusqu’à 24 révisions ou 4 Mo.",
+    "pt": "As revisões ficam neste computador: até 24 revisões ou 4 MB."
+  },
+  "archive_no_project": {
+    "it": "Apri un progetto per archiviarne la revisione corrente.",
+    "en": "Open a project to archive its current revision.",
+    "de": "Öffnen Sie ein Projekt, um seine aktuelle Revision zu archivieren.",
+    "es": "Abre un proyecto para archivar su revisión actual.",
+    "fr": "Ouvrez un projet pour archiver sa révision actuelle.",
+    "pt": "Abra um projeto para arquivar a revisão atual."
+  },
+  "archive_opened_step": {
+    "it": "Aperto dall’archivio",
+    "en": "Opened from the archive",
+    "de": "Aus dem Archiv geöffnet",
+    "es": "Abierto desde el archivo",
+    "fr": "Ouvert depuis les archives",
+    "pt": "Aberto a partir do arquivo"
+  },
+  "archive_err_unavailable": {
+    "it": "Archivio locale non disponibile nel browser.",
+    "en": "The local archive is unavailable in this browser.",
+    "de": "Das lokale Archiv ist in diesem Browser nicht verfügbar.",
+    "es": "El archivo local no está disponible en este navegador.",
+    "fr": "Les archives locales sont indisponibles dans ce navigateur.",
+    "pt": "O arquivo local está indisponível neste navegador."
+  },
+  "archive_err_unreadable": {
+    "it": "Archivio locale illeggibile. Cancella i dati del sito e riprova.",
+    "en": "The local archive could not be read. Clear the site data and try again.",
+    "de": "Das lokale Archiv konnte nicht gelesen werden. Löschen Sie die Websitedaten und versuchen Sie es erneut.",
+    "es": "No se pudo leer el archivo local. Borra los datos del sitio y vuelve a intentarlo.",
+    "fr": "Les archives locales sont illisibles. Effacez les données du site puis réessayez.",
+    "pt": "Não foi possível ler o arquivo local. Limpe os dados do site e tente novamente."
+  },
+  "archive_err_full": {
+    "it": "Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.",
+    "en": "The browser archive is full (24 revisions or 4 MB). Export your projects as JSON, then clear the site data.",
+    "de": "Das Browserarchiv ist voll (24 Revisionen oder 4 MB). Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.",
+    "es": "El archivo del navegador está lleno (24 revisiones o 4 MB). Exporta tus proyectos como JSON y luego borra los datos del sitio.",
+    "fr": "Les archives du navigateur sont pleines (24 révisions ou 4 Mo). Exportez vos projets en JSON, puis effacez les données du site.",
+    "pt": "O arquivo do navegador está cheio (24 revisões ou 4 MB). Exporte os projetos como JSON e depois limpe os dados do site."
+  },
+  "archive_err_storage": {
+    "it": "Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.",
+    "en": "Browser storage is full or unavailable. Export your projects as JSON, then clear the site data.",
+    "de": "Der Browserspeicher ist voll oder nicht verfügbar. Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.",
+    "es": "El almacenamiento del navegador está lleno o no está disponible. Exporta tus proyectos como JSON y luego borra los datos del sitio.",
+    "fr": "Le stockage du navigateur est plein ou indisponible. Exportez vos projets en JSON, puis effacez les données du site.",
+    "pt": "O armazenamento do navegador está cheio ou indisponível. Exporte os projetos como JSON e depois limpe os dados do site."
+  },
+  "archive_err_size": {
+    "it": "Il progetto supera il limite di 512 kB dell'archivio.",
+    "en": "The project exceeds the archive limit of 512 kB.",
+    "de": "Das Projekt überschreitet die Archivgrenze von 512 kB.",
+    "es": "El proyecto supera el límite del archivo de 512 kB.",
+    "fr": "Le projet dépasse la limite d’archivage de 512 ko.",
+    "pt": "O projeto excede o limite de 512 kB do arquivo."
+  },
+  "archive_err_name": {
+    "it": "Il progetto non ha un nome valido.",
+    "en": "The project does not have a valid name.",
+    "de": "Das Projekt hat keinen gültigen Namen.",
+    "es": "El proyecto no tiene un nombre válido.",
+    "fr": "Le projet n’a pas de nom valide.",
+    "pt": "O projeto não tem um nome válido."
+  },
+  "archive_err_note": {
+    "it": "La nota può contenere fino a 120 caratteri, senza a capo né caratteri di controllo.",
+    "en": "An archive note can contain up to 120 characters, without line breaks or control characters.",
+    "de": "Eine Archivnotiz darf bis zu 120 Zeichen ohne Zeilenumbrüche oder Steuerzeichen enthalten.",
+    "es": "Una nota de archivo admite hasta 120 caracteres, sin saltos de línea ni caracteres de control.",
+    "fr": "Une note d’archive peut contenir jusqu’à 120 caractères, sans retour à la ligne ni caractère de contrôle.",
+    "pt": "Uma nota de arquivo pode conter até 120 caracteres, sem quebras de linha nem caracteres de controlo."
+  },
+  "archive_err_query": {
+    "it": "La ricerca può contenere fino a 120 caratteri.",
+    "en": "The search can contain up to 120 characters.",
+    "de": "Die Suche darf bis zu 120 Zeichen lang sein.",
+    "es": "La búsqueda admite hasta 120 caracteres.",
+    "fr": "La recherche peut contenir jusqu’à 120 caractères.",
+    "pt": "A pesquisa pode conter até 120 caracteres."
+  },
+  "archive_err_altered": {
+    "it": "La revisione archiviata è stata alterata e non può essere aperta.",
+    "en": "The archived revision was altered and cannot be opened.",
+    "de": "Die archivierte Revision wurde verändert und kann nicht geöffnet werden.",
+    "es": "La revisión archivada se ha alterado y no se puede abrir.",
+    "fr": "La révision archivée a été modifiée et ne peut pas être ouverte.",
+    "pt": "A revisão arquivada foi alterada e não pode ser aberta."
+  },
+  "share_no_project": {
+    "it": "Apri un progetto o scegli una revisione archiviata per crearne una copia cifrata.",
+    "en": "Open a project or choose an archived revision to create an encrypted copy.",
+    "de": "Öffnen Sie ein Projekt oder wählen Sie eine archivierte Revision, um eine verschlüsselte Kopie zu erstellen.",
+    "es": "Abre un proyecto o elige una revisión archivada para crear una copia cifrada.",
+    "fr": "Ouvrez un projet ou choisissez une révision archivée pour créer une copie chiffrée.",
+    "pt": "Abra um projeto ou escolha uma revisão arquivada para criar uma cópia cifrada."
+  },
+  "share_copy_key": {
+    "it": "Copia la chiave",
+    "en": "Copy key",
+    "de": "Schlüssel kopieren",
+    "es": "Copiar clave",
+    "fr": "Copier la clé",
+    "pt": "Copiar chave"
+  },
+  "share_key_copied": {
+    "it": "Chiave copiata negli appunti. Inviala separatamente dal file.",
+    "en": "Key copied to the clipboard. Send it separately from the file.",
+    "de": "Schlüssel in die Zwischenablage kopiert. Senden Sie ihn getrennt von der Datei.",
+    "es": "Clave copiada al portapapeles. Envíala por separado del archivo.",
+    "fr": "Clé copiée dans le presse-papiers. Envoyez-la séparément du fichier.",
+    "pt": "Chave copiada para a área de transferência. Envie-a separadamente do ficheiro."
+  },
+  "share_choose_file": {
+    "it": "Scegli il file cifrato…",
+    "en": "Choose encrypted file…",
+    "de": "Verschlüsselte Datei wählen…",
+    "es": "Elegir archivo cifrado…",
+    "fr": "Choisir le fichier chiffré…",
+    "pt": "Escolher ficheiro cifrado…"
+  },
+  "share_no_file": {
+    "it": "Nessun file scelto",
+    "en": "No file chosen",
+    "de": "Keine Datei gewählt",
+    "es": "Ningún archivo elegido",
+    "fr": "Aucun fichier choisi",
+    "pt": "Nenhum ficheiro escolhido"
+  },
+  "share_opened_step": {
+    "it": "Aperto da copia cifrata",
+    "en": "Opened from an encrypted copy",
+    "de": "Aus verschlüsselter Kopie geöffnet",
+    "es": "Abierto desde una copia cifrada",
+    "fr": "Ouvert depuis une copie chiffrée",
+    "pt": "Aberto a partir de uma cópia cifrada"
+  },
+  "template_help": {
+    "it": "Salva una parte del progetto o l’intero progetto come file JSON da riutilizzare, anche con Studio, CLI e MCP.",
+    "en": "Save part of the project, or all of it, as a JSON file to reuse, also with Studio, the CLI and MCP.",
+    "de": "Speichern Sie einen Teil des Projekts oder das ganze Projekt als JSON-Datei zur Wiederverwendung, auch mit Studio, CLI und MCP.",
+    "es": "Guarda una parte del proyecto, o todo, como archivo JSON para reutilizarlo, también con Studio, la CLI y MCP.",
+    "fr": "Enregistrez une partie du projet, ou sa totalité, dans un fichier JSON réutilisable, aussi avec Studio, la CLI et MCP.",
+    "pt": "Guarde parte do projeto, ou todo, como ficheiro JSON para reutilizar, também com o Studio, a CLI e o MCP."
+  },
+  "template_start_heading": {
+    "it": "Nuovo progetto da un template",
+    "en": "New project from a template",
+    "de": "Neues Projekt aus einer Vorlage",
+    "es": "Nuevo proyecto desde una plantilla",
+    "fr": "Nouveau projet à partir d’un modèle",
+    "pt": "Novo projeto a partir de um modelo"
+  },
+  "template_start_help": {
+    "it": "Un template «Progetto intero» si apre com’era; gli altri tipi si applicano a un telaio vuoto.",
+    "en": "An “Entire project” template opens as it was saved; other kinds are applied to a blank frame.",
+    "de": "Eine Vorlage „Ganzes Projekt“ öffnet sich wie gespeichert; andere Arten werden auf einen leeren Rahmen angewendet.",
+    "es": "Una plantilla «Proyecto completo» se abre tal como se guardó; los demás tipos se aplican a un cuadro vacío.",
+    "fr": "Un modèle « Projet entier » s’ouvre tel qu’il a été enregistré ; les autres types s’appliquent à un cadre vide.",
+    "pt": "Um modelo «Projeto inteiro» abre como foi guardado; os outros tipos aplicam-se a um quadro vazio."
+  },
+  "template_start": {
+    "it": "Scegli un template…",
+    "en": "Choose a template…",
+    "de": "Vorlage wählen…",
+    "es": "Elegir una plantilla…",
+    "fr": "Choisir un modèle…",
+    "pt": "Escolher um modelo…"
+  },
+  "template_apply_heading": {
+    "it": "Applica a {name}",
+    "en": "Apply to {name}",
+    "de": "Auf {name} anwenden",
+    "es": "Aplicar a {name}",
+    "fr": "Appliquer à {name}",
+    "pt": "Aplicar a {name}"
+  },
+  "template_saved": {
+    "it": "Template «{kind}» pronto da scaricare.",
+    "en": "“{kind}” template ready to download.",
+    "de": "Vorlage „{kind}“ zum Herunterladen bereit.",
+    "es": "Plantilla «{kind}» lista para descargar.",
+    "fr": "Modèle « {kind} » prêt à télécharger.",
+    "pt": "Modelo «{kind}» pronto a descarregar."
+  },
+  "template_no_project": {
+    "it": "Apri un progetto per crearne un template.",
+    "en": "Open a project to create a template from it.",
+    "de": "Öffnen Sie ein Projekt, um daraus eine Vorlage zu erstellen.",
+    "es": "Abre un proyecto para crear una plantilla a partir de él.",
+    "fr": "Ouvrez un projet pour en créer un modèle.",
+    "pt": "Abra um projeto para criar um modelo a partir dele."
+  },
+  "template_drawing_only": {
+    "it": "Questo template cambia le impostazioni del disegno di Studio (visibilità o tavola) e qui non si applica al progetto.",
+    "en": "This template changes Studio’s drawing settings (visibility or sheet) and does not apply to the project here.",
+    "de": "Diese Vorlage ändert die Zeichnungseinstellungen von Studio (Sichtbarkeit oder Blatt) und wird hier nicht auf das Projekt angewendet.",
+    "es": "Esta plantilla cambia los ajustes del dibujo de Studio (visibilidad o lámina) y aquí no se aplica al proyecto.",
+    "fr": "Ce modèle modifie les réglages du dessin de Studio (visibilité ou planche) et ne s’applique pas au projet ici.",
+    "pt": "Este modelo altera as definições do desenho do Studio (visibilidade ou folha) e aqui não se aplica ao projeto."
+  },
+  "template_step": {
+    "it": "Template:",
+    "en": "Template:",
+    "de": "Vorlage:",
+    "es": "Plantilla:",
+    "fr": "Modèle :",
+    "pt": "Modelo:"
+  },
+  "template_new_step": {
+    "it": "Nuovo da template",
+    "en": "New from a template",
+    "de": "Neu aus Vorlage",
+    "es": "Nuevo desde plantilla",
+    "fr": "Nouveau depuis un modèle",
+    "pt": "Novo a partir de modelo"
+  }
+}

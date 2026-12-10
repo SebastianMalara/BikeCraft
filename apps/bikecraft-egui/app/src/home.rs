@@ -70,6 +70,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         }
         y += size::FILE_NAV_HEIGHT;
     }
+    // Reusable project templates: start a project from one, or save one.
+    if rail_item(ui, item(y), "layout-template", lang.t("template.title"), &sc("templates"), false).clicked() {
+        app.send(Action::Templates);
+    }
+    y += size::FILE_NAV_HEIGHT;
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     let mac = crate::app::mac(ui.ctx());
@@ -82,6 +87,15 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             y += size::FILE_NAV_HEIGHT;
         }
     }
+    // The revision archive opens with or without a project (UI plan §3.5 "Revisions").
+    if rail_item(ui, item(y), "history", lang.t("revisions"), &sc("archive"), false).clicked() {
+        app.send(Action::Archive);
+    }
+    y += size::FILE_NAV_HEIGHT;
+    if rail_item(ui, item(y), "lock", lang.t("share.entry"), &sc("share"), false).clicked() {
+        app.send(Action::Share);
+    }
+    y += size::FILE_NAV_HEIGHT;
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     for (icon, key, action) in [("settings", "settings", Action::Settings), ("info", "about", Action::About)] {
