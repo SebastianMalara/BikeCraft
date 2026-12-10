@@ -256,6 +256,8 @@ pub const COMMANDS: &[Command] = &[
     rib!("tandem", "bc-tandem", Progetto, "studi", "altri", "U3"),
     rib!("power_unit", "cog", Progetto, "studi", "altri", "U3"),
     rib!("beam", "bc-top-tube", Progetto, "studi", "altri", "U3"),
+    // K1: the suspension kinematics study window (`docs/planning/k1-plan.md`).
+    rib!("kinematics", "spline", Progetto, "studi", "altri", ""),
     // Disegno (§3.2).
     rib!("paper", "bc-drawing-sheet", Disegno, "tavola", "tavola", "U4"),
     rib!("title_block", "bc-title-block", Disegno, "tavola", "tavola", "U4"),

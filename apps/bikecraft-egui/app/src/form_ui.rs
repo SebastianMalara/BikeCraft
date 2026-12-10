@@ -28,6 +28,9 @@ const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 /// (then it takes no side-panel room: Fit view and the dimension labels use the
 /// whole work area).
 pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
+    if app.panel().is_some_and(|p| p.study.is_some()) {
+        return (0.0, true);
+    }
     if let Some(form) = app.form() {
         if form.window {
             return (0.0, true);
@@ -67,6 +70,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
         None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
     };
+    if app.panel().is_some_and(|p| p.study.is_some()) {
+        kinematics_window(app, ui, title, icon);
+        return;
+    }
     let form = app.form();
     if let Some(form) = form.as_ref().filter(|form| form.window) {
         window(app, ui, title, icon, form);
@@ -164,22 +171,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
     let area = egui::Modal::default_area(id).fade_in(false);
     // The shell consumes Esc first. An active editor normally just loses
     // focus there, so also honor the original event for the study window.
-    let esc = ctx.input(|i| {
-        i.raw.events.iter().any(|e| {
-            matches!(e, egui::Event::Key {
-            key: egui::Key::Escape, pressed: true, modifiers, ..
-        } if modifiers.is_none())
-        })
-    });
-    if esc
-        && ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == area.layer()))
-        && !app.settings_open
-        && !app.about_open
-        && app.link_dialog.is_none()
-        && app.import_review.is_none()
-        && app.prompt.is_none()
-        && app.pending_cmd.is_none()
-    {
+    if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
         app.close_panel();
         return;
     }
@@ -240,6 +232,106 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
             app.close_panel();
         }
     });
+}
+
+/// Esc pressed this frame without modifiers, even when the shell already
+/// consumed it (an active editor only loses focus there).
+fn escape_pressed(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        i.raw
+            .events
+            .iter()
+            .any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape, pressed: true, modifiers, .. } if modifiers.is_none()))
+    })
+}
+
+/// Nothing else is asking the user: Esc belongs to the window on top.
+fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::LayerId) -> bool {
+    ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == layer))
+        && !app.settings_open
+        && !app.about_open
+        && app.link_dialog.is_none()
+        && app.import_review.is_none()
+        && app.prompt.is_none()
+        && app.pending_cmd.is_none()
+}
+
+/// The suspension kinematics study (K1) in the shared window frame: the shell
+/// places it, routes Esc, × and Cancel through the pending-changes question and
+/// sends Apply through [`BikeCraftApp::apply_kinematics`] (one undo step).
+/// Scrubbing and editing stay in the window's draft.
+fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
+    let ctx = ui.ctx();
+    let id = Id::unique(("form-window", app.doc().id, Some(crate::app::KINEMATICS)));
+    let area = egui::Modal::default_area(id).fade_in(false);
+    if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
+        app.dismiss_panel();
+        if app.panel().is_none() {
+            return;
+        }
+    }
+    let screen = ctx.content_rect();
+    let mut prefs = app.prefs();
+    // The study is taller than any screen: take the largest window and scroll.
+    let placed = panels::window_rect(screen, &prefs, screen.height());
+    let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
+    let size = placed.size();
+    let t = app.tokens;
+    let lang = app.lang();
+    let tr = move |key: &str| lang.t(key);
+    let tyre = tyre_radius(&app.doc().document);
+    let Some(mut study) = app.panel_mut().and_then(|p| p.study.take()) else { return };
+    let mut apply = false;
+    let mut dismiss = false;
+    egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        app.probe.window = Some(rect);
+        widgets::paint_card(ui, rect, &t);
+        ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
+        panel_header(ui, &t, rect, icon, title);
+        let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
+        window_moves(ui, &t, "form", head, rect, &mut prefs);
+        let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
+        dismiss |= widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
+        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+        ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+        let body = Rect::from_min_max(
+            pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
+            pos2(rect.right() - 12.0, foot.top() - 6.0),
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+        child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
+        egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
+            study.window.body(ui, &tr, tyre);
+        });
+        let mut footer = ui.new_child(
+            egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
+        );
+        footer.spacing_mut().item_spacing.x = 6.0;
+        apply = study.window.footer(&mut footer, &tr, true);
+        dismiss |= widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
+    });
+    if prefs != app.prefs() {
+        app.set_prefs(prefs);
+    }
+    // The panel may have closed or changed meanwhile (a shortcut, a tab switch).
+    if let Some(p) = app.panel_mut().filter(|p| p.cmd == crate::app::KINEMATICS && p.study.is_none()) {
+        p.study = Some(study);
+    }
+    if apply {
+        app.apply_kinematics();
+    } else if dismiss {
+        app.dismiss_panel();
+    }
+}
+
+/// The rear wheel's outer radius in mm (rim bead seat plus tyre height), when
+/// the project has one: the study draws the wheel outline with it.
+fn tyre_radius(document: &serde_json::Value) -> Option<f64> {
+    let geometry = crate::engine::geometry(document);
+    let bsd = geometry["rear_bsd"].as_f64()?;
+    let height = geometry["rear_tire_height"].as_f64()?;
+    (bsd > 0.0 && height >= 0.0).then_some(bsd / 2.0 + height)
 }
 
 fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {

@@ -68,7 +68,7 @@ shell_files!(
     "shell-esporta.json",
     "shell-modello.json",
     "shell-genera.json",
-    // K1 suspension kinematics (the study window; the shell registers it in K1 P2).
+    // K1 suspension kinematics: the study window of the `kinematics` command.
     "shell-kinematics.json",
 );
 
