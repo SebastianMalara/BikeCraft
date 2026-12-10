@@ -18,6 +18,9 @@ pub const MORE_BUTTON: f32 = 26.0;
 pub const NEW_TAB: f32 = 30.0;
 pub const TAB_HEIGHT: f32 = 28.0;
 const TAB_GAP: f32 = 2.0;
+/// Below this strip width (phones) the Start tab shows only its icon, so a
+/// project tab keeps room for its name.
+pub const NARROW_STRIP: f32 = 300.0;
 
 /// Which tabs the strip shows in `room` points: (first, how many, tab width). Tabs share
 /// the room up to [`MAX_TAB`] and shrink to [`MIN_TAB`]; past that a window of tabs
@@ -96,11 +99,13 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
     let font = theme::font_medium(size::FONT_BUTTON);
     let font_sel = theme::font_semibold(size::FONT_BUTTON);
 
-    // Start tab: icon and label.
+    // Start tab: icon and label (only the icon on a narrow strip).
     let home_on = strip.selected.is_none();
+    let narrow = rect.width() < NARROW_STRIP;
     let hg =
         ui.painter().layout_no_wrap(strip.labels.home.to_owned(), if home_on { font_sel.clone() } else { font.clone() }, t.app_bar_text);
-    let home = Rect::from_min_size(pos2(rect.left(), cy - TAB_HEIGHT / 2.0), vec2(hg.size().x + 40.0, TAB_HEIGHT));
+    let home_w = if narrow { 34.0 } else { hg.size().x + 40.0 };
+    let home = Rect::from_min_size(pos2(rect.left(), cy - TAB_HEIGHT / 2.0), vec2(home_w, TAB_HEIGHT));
     let resp = ui.interact(home, Id::NULL.with("app-tab-home"), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, home_on, strip.labels.home));
     if let Some(fill) = tab_fill(&t, home_on, resp.hovered()) {
@@ -108,7 +113,12 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
     }
     let ink = if home_on { t.app_bar_text } else { t.app_bar_dim };
     icons::paint(ui, Rect::from_center_size(pos2(home.left() + 17.0, cy), vec2(15.0, 15.0)), "house", ink);
-    ui.painter().galley(pos2(home.left() + 30.0, cy - hg.size().y / 2.0), hg, ink);
+    let resp = if narrow {
+        resp.on_hover_text(strip.labels.home)
+    } else {
+        ui.painter().galley(pos2(home.left() + 30.0, cy - hg.size().y / 2.0), hg, ink);
+        resp
+    };
     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         out.push(TabAction::Home);
     }

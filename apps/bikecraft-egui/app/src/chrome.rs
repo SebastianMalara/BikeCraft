@@ -30,6 +30,13 @@ fn tip(app: &BikeCraftApp, ui: &Ui, id: &str) -> String {
     }
 }
 
+/// Below this width the bar turns compact: no Undo and Redo (editing stays
+/// desktop-first, Q91) and the search folds into an icon that opens it over the tabs.
+pub const COMPACT_BAR: f32 = 700.0;
+/// Below this width (phones) the bar keeps only Open, and the theme toggle
+/// leaves for Settings: the project tabs keep room for a readable name.
+pub const PHONE_BAR: f32 = 480.0;
+
 pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let t = app.tokens;
     let lang = app.lang();
@@ -50,7 +57,16 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     }
     let b = 30.0;
     let cell = |x: f32| Rect::from_min_size(pos2(x, cy - b / 2.0), vec2(b, b));
-    for id in ["open", "save", "undo", "redo"] {
+    let compact = rect.width() < COMPACT_BAR;
+    let phone = rect.width() < PHONE_BAR;
+    let quick: &[&str] = if phone {
+        &["open"]
+    } else if compact {
+        &["open", "save"]
+    } else {
+        &["open", "save", "undo", "redo"]
+    };
+    for &id in quick {
         let c = commands::find(id).expect("app command");
         let enabled = app.enabled(c.when);
         if bar_icon(ui, cell(x), c.icon, &tip(app, ui, id), enabled, &t) {
@@ -67,16 +83,42 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         app.send(Action::Settings);
     }
     r -= b + 2.0;
-    let dark = t.dark;
-    if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
-        app.send(Action::ToggleTheme);
+    if !phone {
+        let dark = t.dark;
+        if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
+            app.send(Action::ToggleTheme);
+        }
+        r -= b + 2.0;
     }
-    r -= b + 2.0;
     r = language_button(app, ui, r, cy) - 8.0;
-    let search_w = ((r - tabs_left) * 0.3).clamp(150.0, 260.0);
-    let search = Rect::from_min_max(pos2(r - search_w, cy - 12.0), pos2(r, cy + 12.0));
-    search_field(app, ui, search);
-    r = search.left() - 12.0;
+    if compact {
+        // The search icon opens the field over the tabs; it folds back once it
+        // loses focus with nothing typed.
+        let id = Id::NULL.with("command-search");
+        let asked_id = Id::NULL.with("command-search-open");
+        let asked = ui.data(|d| d.get_temp::<bool>(asked_id)).unwrap_or(false);
+        if asked || ui.memory(|m| m.has_focus(id)) || !app.search.is_empty() {
+            if asked {
+                ui.memory_mut(|m| m.request_focus(id));
+            }
+            let search = Rect::from_min_max(pos2(tabs_left, cy - 12.0), pos2(r, cy + 12.0));
+            search_field(app, ui, search);
+            if ui.memory(|m| m.has_focus(id)) {
+                ui.data_mut(|d| d.remove::<bool>(asked_id));
+            }
+            app.probe.doc_tabs.clear();
+            return;
+        }
+        if bar_icon(ui, cell(r - b), "search", lang.t("search"), true, &t) {
+            ui.data_mut(|d| d.insert_temp(asked_id, true));
+        }
+        r -= b + 6.0;
+    } else {
+        let search_w = ((r - tabs_left) * 0.3).clamp(150.0, 260.0);
+        let search = Rect::from_min_max(pos2(r - search_w, cy - 12.0), pos2(r, cy + 12.0));
+        search_field(app, ui, search);
+        r = search.left() - 12.0;
+    }
 
     // Document tabs between the quick actions and the search.
     let names: Vec<String> = app.docs.iter().map(|d| d.name(lang)).collect();

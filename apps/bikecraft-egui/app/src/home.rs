@@ -1,5 +1,6 @@
 //! The Start page (Q84, UI plan §3.5): blue rail on the left, then "New" tiles,
-//! recent projects, starter projects and examples.
+//! recent projects, starter projects and examples. On phones (Q91) the rail
+//! keeps only its icons and the cards stack in one column.
 
 use bikecraft_ui_kit::start_page as sp;
 use bikecraft_ui_kit::theme::{self, size};
@@ -8,21 +9,42 @@ use egui::{pos2, vec2, Rect, Ui};
 use crate::app::{date, BikeCraftApp, Screen};
 use crate::io::Action;
 
+/// Below this width (phones) the rail keeps only its icons.
+pub const PHONE_WIDTH: f32 = 640.0;
+const PHONE_RAIL: f32 = 52.0;
+/// Below this content width the cards stack in one column.
+const ONE_COLUMN: f32 = 520.0;
+
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let t = app.tokens;
     let lang = app.lang();
     ui.painter().rect_filled(area, 0.0, t.file_background);
 
-    // The rail; narrower on tablets so the content keeps room.
-    let rail_w = if area.width() < 1100.0 { 208.0 } else { size::FILE_NAV_WIDTH };
+    // The rail; narrower on tablets so the content keeps room, icons only on phones.
+    let icons_only = area.width() < PHONE_WIDTH;
+    let rail_w = if icons_only {
+        PHONE_RAIL
+    } else if area.width() < 1100.0 {
+        208.0
+    } else {
+        size::FILE_NAV_WIDTH
+    };
     let rail = Rect::from_min_size(area.min, vec2(rail_w, area.height()));
     ui.painter().rect_filled(rail, 0.0, t.file_rail);
     let mut y = rail.top() + 10.0;
     let item = |y: f32| Rect::from_min_size(pos2(rail.left() + 8.0, y), vec2(rail.width() - 16.0, size::FILE_NAV_HEIGHT));
+    let rail_item = |ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, selected: bool| {
+        if icons_only {
+            sp::rail_icon(ui, rect, icon, label, selected)
+        } else {
+            sp::rail_item(ui, rect, icon, label, shortcut, selected)
+        }
+    };
     if app.has_doc() {
         let back = format!("{} {}", lang.t("back_to"), app.doc_name());
-        let back_label: String = if back.chars().count() > 26 { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
-        if sp::rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
+        let back_label: String =
+            if back.chars().count() > 26 && !icons_only { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
+        if rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
             app.screen = Screen::Work;
         }
         y += size::FILE_NAV_HEIGHT + 8.0;
@@ -37,7 +59,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         ("file-input", "import", "import", Some(Action::ImportBikegeocalc)),
     ];
     for (icon, key, cmd, action) in entries {
-        if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
+        if rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
             if let Some(a) = action {
                 app.send(a);
             }
@@ -50,7 +72,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
     if app.has_doc() {
         for (icon, key, action) in [("save", "save", Action::Save), ("save", "save_as", Action::SaveAs)] {
-            if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
+            if rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
                 app.send(action);
             }
             y += size::FILE_NAV_HEIGHT;
@@ -59,7 +81,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     y += 8.0;
     sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
     for (icon, key, action) in [("settings", "settings", Action::Settings), ("info", "about", Action::About)] {
-        if sp::rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
+        if rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
             app.send(action);
         }
         y += size::FILE_NAV_HEIGHT;
@@ -69,7 +91,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let content = Rect::from_min_max(pos2(rail.right(), area.top()), area.max);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::top_down(egui::Align::Min)));
     egui::ScrollArea::vertical().id_salt("home-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
-        let inset_x = if content.width() < 900.0 { 24.0 } else { 40.0 };
+        let inset_x = if content.width() < PHONE_WIDTH {
+            14.0
+        } else if content.width() < 900.0 {
+            24.0
+        } else {
+            40.0
+        };
         let width = (content.width() - 2.0 * inset_x).min(1100.0);
         let left = content.left() + inset_x;
         let top = ui.min_rect().top() + 28.0;
@@ -82,7 +110,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         // New
         sp::section_title(ui, pos2(left, y), lang.t("new_section"));
         y += 30.0;
-        let cols = if width > 900.0 { 4 } else { 2 };
+        let cols = if width > 900.0 {
+            4
+        } else if width > ONE_COLUMN {
+            2
+        } else {
+            1
+        };
         let gap = 14.0;
         let tw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
         let tiles: [(&str, &str, &str, bool); 4] = [
@@ -124,8 +158,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         sp::section_title(ui, pos2(left, y), lang.t("recent"));
         y += 30.0;
         if app.settings.recent.is_empty() {
-            ui.painter().text(pos2(left, y + 4.0), egui::Align2::LEFT_TOP, lang.t("no_recent"), theme::font(size::FONT_BODY), t.text_dim);
-            y += 34.0;
+            // Wrapped to the content width (two lines on a phone).
+            let note = ui.painter().layout(lang.t("no_recent").to_owned(), theme::font(size::FONT_BODY), t.text_dim, width);
+            let nh = note.size().y;
+            ui.painter().galley(pos2(left, y + 4.0), note, t.text_dim);
+            y += nh + 18.0;
         } else {
             let recent = app.settings.recent.clone();
             for r in recent.iter().take(5) {
@@ -141,7 +178,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         // Starters
         sp::section_title(ui, pos2(left, y), lang.t("starters"));
         y += 30.0;
-        let cols = if width > 900.0 { 3 } else { 2 };
+        let cols = if width > 900.0 {
+            3
+        } else if width > ONE_COLUMN {
+            2
+        } else {
+            1
+        };
         let cw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
         let starters = app.starters.clone();
         for (i, (id, label, desc)) in starters.iter().enumerate() {

@@ -302,3 +302,155 @@ fn drawing_form_labels_use_the_row_width() {
     }
     assert!(checked >= 5, "checked {checked} checkbox rows");
 }
+
+const PHONE: Vec2 = Vec2::new(390.0, 844.0);
+
+/// The clickable things of the app bar (buttons, tabs, menus, the search field).
+fn bar_controls(h: &Harness<'static, State>) -> Vec<(String, Rect)> {
+    use egui::accesskit::Role;
+    h.query_all(By::new().predicate(|n| matches!(n.role(), Role::Button | Role::Tab | Role::ComboBox | Role::TextInput)))
+        .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
+        .filter(|(_, r)| r.bottom() <= bikecraft_ui_kit::theme::size::APP_BAR_HEIGHT + 1.0 && r.width() > 0.0)
+        .collect()
+}
+
+/// The app bar's controls stay on screen and never sit on one another.
+fn assert_bar_fits(h: &Harness<'static, State>, at: &str) {
+    let controls = bar_controls(h);
+    assert!(controls.len() >= 4, "{at}: app bar controls {controls:?}");
+    for (i, (a, ra)) in controls.iter().enumerate() {
+        assert!(ra.left() >= -0.5 && ra.right() <= PHONE.x + 0.5, "{at}: '{a}' off screen {ra:?}");
+        for (b, rb) in &controls[i + 1..] {
+            let overlap = ra.intersect(*rb);
+            // The close × lies inside its own tab: that nesting is by design.
+            let nested = ra.contains_rect(*rb) || rb.contains_rect(*ra);
+            assert!(nested || overlap.width() <= 1.0 || overlap.height() <= 1.0, "{at}: '{a}' {ra:?} overlaps '{b}' {rb:?}");
+        }
+    }
+}
+
+#[test]
+fn the_phone_layout_keeps_start_and_the_project_usable() {
+    // Start at phone width: the rail keeps its icons and the cards one readable column.
+    let mut h = harness(PHONE);
+    settle(&mut h);
+    assert_bar_fits(&h, "Start");
+    let blank = h.get_by_label("Blank project").rect();
+    assert!(blank.width() >= 280.0 && blank.right() <= PHONE.x, "Blank project card {blank:?}");
+    let road = h.query_all_by_label("Road").map(|n| n.rect()).find(|r| r.top() > 36.0).expect("Road starter card");
+    assert!(road.width() >= 280.0 && road.right() <= PHONE.x, "Road starter card {road:?}");
+    let open = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("Open"))))
+        .map(|n| n.rect())
+        .find(|r| r.left() < 60.0 && r.top() > 36.0)
+        .expect("Open on the rail");
+    assert!(open.right() <= 60.0, "the rail keeps to its icons ({open:?})");
+
+    // Road opened at 1280 × 800, then the same page at phone width.
+    h.set_size(Vec2::new(1280.0, 800.0));
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    h.set_size(PHONE);
+    settle(&mut h);
+    assert_bar_fits(&h, "project");
+    let tab = app(&mut h).probe.doc_tabs.first().copied().expect("the project tab");
+    assert!(tab.width() >= 80.0, "the project tab keeps room for its name ({tab:?})");
+    // The ribbon: every workspace and tab control is on screen; the tabs open from a menu.
+    for n in h.query_all(By::new().role(egui::accesskit::Role::Tab)) {
+        let r = n.rect();
+        assert!(r.right() <= PHONE.x + 0.5, "'{}' cut off at {r:?}", n.accesskit_node().label().unwrap_or_default());
+    }
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Frame").click();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Rider").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(bikecraft_egui::commands::tabs(bikecraft_egui::commands::WORKSPACES[a.workspace].env)[a.tabs[a.workspace]], "ciclista");
+
+    // Exporting: the PDF panel docks across the phone with its buttons on screen.
+    run(&mut h, "export_pdf");
+    let panel = params(&mut h);
+    assert!(Rect::from_min_size(Pos2::ZERO, PHONE).contains_rect(panel), "export panel {panel:?}");
+    let done = h.get_by_label("Done").rect();
+    assert!(panel.contains_rect(done), "Done {done:?} in {panel:?}");
+    assert_bar_fits(&h, "export");
+}
+
+/// With `BIKECRAFT_SHOTS=<dir>`, the proof shots of the panels and layout fixes
+/// (needs a GPU adapter).
+#[test]
+fn panels_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut shots = Vec::new();
+    let desk = Vec2::new(1440.0, 900.0);
+    let open = |size: Vec2, starter: &str| {
+        let mut h = harness_with(size, true);
+        app(&mut h).new_from_starter(starter);
+        settle(&mut h);
+        h
+    };
+    // #185: panels on opening.
+    for (cmd, starter, size) in [
+        ("primary", "road", desk),
+        ("primary", "road", Vec2::new(1024.0, 768.0)),
+        ("assisted_fit", "road", desk),
+        ("steering", "blank", desk),
+        ("drive_wizard", "blank", desk),
+    ] {
+        let mut h = open(size, starter);
+        run(&mut h, cmd);
+        shots.push((format!("{dir}/185-{cmd}-{}x{}.png", size.x, size.y), h.render().expect("render")));
+    }
+    // #213: Drawing settings after scrolling Standard dimensions; the 3D report, then Drawing.
+    let mut h = open(desk, "road");
+    run(&mut h, "standard_dims");
+    let panel = params(&mut h);
+    for _ in 0..6 {
+        wheel(&mut h, body(panel).center(), -600.0);
+    }
+    run(&mut h, "drawing_settings");
+    shots.push((format!("{dir}/213-settings-after-scroll.png"), h.render().expect("render")));
+    run(&mut h, "export_reports");
+    h.get_by_role_and_label(egui::Role::Tab, "Drawing").click();
+    settle(&mut h);
+    shots.push((format!("{dir}/213-report-then-drawing.png"), h.render().expect("render")));
+    // #197: hovering a shortened tree label.
+    let mut h = open(desk, "road");
+    let tree = app(&mut h).probe.layout.and_then(|l| l.tree).expect("tree");
+    let row = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("Horizontal front-centre"))))
+        .map(|n| n.rect())
+        .find(|r| tree.contains_rect(*r))
+        .expect("row");
+    hover_for_tooltip(&mut h, row.left_center() + Vec2::new(60.0, 0.0));
+    shots.push((format!("{dir}/197-tree-hover.png"), h.render().expect("render")));
+    // #215: the construction table and Visible parts.
+    for cmd in ["export_csv", "visible_parts"] {
+        let mut h = open(desk, "road");
+        run(&mut h, cmd);
+        shots.push((format!("{dir}/215-{cmd}.png"), h.render().expect("render")));
+    }
+    // #187: phone Start, the project resized to phone, its tab menu and the PDF export.
+    let mut h = harness_with(PHONE, true);
+    settle(&mut h);
+    shots.push((format!("{dir}/187-phone-start.png"), h.render().expect("render")));
+    h.set_size(Vec2::new(1280.0, 800.0));
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    h.set_size(PHONE);
+    settle(&mut h);
+    shots.push((format!("{dir}/187-phone-project.png"), h.render().expect("render")));
+    if h.query_by_role_and_label(egui::accesskit::Role::ComboBox, "Frame").is_some() {
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Frame").click();
+        settle(&mut h);
+        shots.push((format!("{dir}/187-phone-tab-menu.png"), h.render().expect("render")));
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+    }
+    run(&mut h, "export_pdf");
+    shots.push((format!("{dir}/187-phone-export.png"), h.render().expect("render")));
+    for (path, img) in shots {
+        img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    }
+}

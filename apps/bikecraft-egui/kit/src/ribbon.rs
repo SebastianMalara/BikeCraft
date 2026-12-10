@@ -20,6 +20,11 @@ pub const BUTTON_MAX_WIDTH: f32 = 76.0;
 pub const BUTTON_HEIGHT: f32 = 56.0;
 pub const MORE_ROOM: f32 = 40.0;
 pub const TILE_WIDTH: f32 = 132.0;
+/// The workspace tile as icons only, below [`COMPACT_RIBBON`].
+pub const COMPACT_TILE_WIDTH: f32 = 48.0;
+/// Below this ribbon width (phones, narrow windows) the workspace tile keeps its
+/// icons only (names on hover).
+pub const COMPACT_RIBBON: f32 = 700.0;
 
 /// How a group is drawn on a row that may be too narrow for every button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -218,19 +223,23 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
     painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, t.border));
 
     // Level 1: the workspace tile, one row per workspace, spanning both rows.
-    let tile = Rect::from_min_size(rect.min, vec2(TILE_WIDTH, rect.height()));
+    let compact = rect.width() < COMPACT_RIBBON;
+    let tile = Rect::from_min_size(rect.min, vec2(if compact { COMPACT_TILE_WIDTH } else { TILE_WIDTH }, rect.height()));
     workspace_tile(ui, &t, r, tile, &mut actions);
 
     // Level 2a: the tab row.
     let accent = r.workspaces.get(r.active_workspace).map(|w| w.accent).unwrap_or(t.ws_project);
     let tabs_row = Rect::from_min_max(pos2(tile.right() + 8.0, rect.top()), pos2(rect.right() - 8.0, rect.top() + size::TAB_ROW_HEIGHT));
+    let tab_w = |tab: &Tab| ui.painter().layout_no_wrap(tab.label.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
+    let all_w = r.tabs.iter().map(|tab| tab_w(tab) + 2.0).sum::<f32>();
+    if all_w > tabs_row.width() && !r.tabs.is_empty() {
+        // Not every tab fits: the active one opens a menu of all of them.
+        tab_menu(ui, &t, r, tabs_row, accent, &mut actions);
+    }
     let mut x = tabs_row.left();
-    for (i, tab) in r.tabs.iter().enumerate() {
-        let w = ui.painter().layout_no_wrap(tab.label.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
+    for (i, tab) in r.tabs.iter().enumerate().filter(|_| all_w <= tabs_row.width()) {
+        let w = tab_w(tab);
         let tr = Rect::from_min_size(pos2(x, tabs_row.top() + 4.0), vec2(w, tabs_row.height() - 6.0));
-        if tr.right() > tabs_row.right() {
-            break;
-        }
         let resp = ui.interact(tr, ui.scope_id().with(("ribbon-tab", tab.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, i == r.active_tab, &tab.label));
         let active = i == r.active_tab;
@@ -316,6 +325,29 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
     actions
 }
 
+/// The tab row when its tabs do not fit: the active tab with a ▾ that lists every tab.
+fn tab_menu(ui: &Ui, t: &Tokens, r: &Ribbon, row: Rect, accent: TabAccent, actions: &mut Vec<Action>) {
+    let Some(active) = r.tabs.get(r.active_tab).or(r.tabs.first()) else { return };
+    let text = format!("{} ▾", active.label);
+    let w = ui.painter().layout_no_wrap(text.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
+    let tr = Rect::from_min_size(pos2(row.left(), row.top() + 4.0), vec2(w.min(row.width()), row.height() - 6.0));
+    let resp = ui.interact(tr, ui.scope_id().with("ribbon-tab-menu"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &active.label));
+    ui.painter().rect_filled(tr, CornerRadius::same(size::RADIUS_MD), accent.soft);
+    let shown = truncate(ui, &text, tr.width() - 12.0);
+    ui.painter().text(tr.center(), Align2::CENTER_CENTER, shown, theme::font_semibold(size::FONT_BUTTON), accent.ink);
+    egui::Popup::menu(&resp).show(|ui| {
+        ui.set_min_width(180.0);
+        for (i, tab) in r.tabs.iter().enumerate() {
+            let item = ui.selectable_label(i == r.active_tab, &tab.label);
+            item.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, i == r.active_tab, &tab.label));
+            if item.clicked() {
+                actions.push(Action::Tab(i));
+            }
+        }
+    });
+}
+
 fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>) {
     egui::Popup::menu(resp).show(|ui| {
         ui.set_min_width(200.0);
@@ -370,16 +402,16 @@ fn command_button(ui: &Ui, t: &Tokens, b: &Button, rect: Rect, dropdown: bool) -
 
 fn workspace_tile(ui: &Ui, t: &Tokens, r: &Ribbon, tile: Rect, actions: &mut Vec<Action>) {
     let painter = ui.painter();
+    let icons_only = tile.width() < TILE_WIDTH;
     painter.rect_filled(tile, 0.0, t.panel);
     painter.vline(tile.right() - 0.5, tile.y_range(), Stroke::new(1.0, t.border));
     let n = r.workspaces.len().max(1) as f32;
     let row_h = ((tile.height() - 8.0) / n).floor();
     for (i, ws) in r.workspaces.iter().enumerate() {
         let row = Rect::from_min_size(pos2(tile.left() + 6.0, tile.top() + 4.0 + i as f32 * row_h), vec2(tile.width() - 12.0, row_h - 2.0));
-        let resp = ui
-            .interact(row, ui.scope_id().with(("workspace", ws.id)), Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(&ws.shortcut);
+        let tip = if icons_only { format!("{} {}", ws.label, ws.shortcut).trim_end().to_owned() } else { ws.shortcut.clone() };
+        let resp = ui.interact(row, ui.scope_id().with(("workspace", ws.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
         let active = i == r.active_workspace;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, active, &ws.label));
         let fill = if active {
@@ -394,14 +426,17 @@ fn workspace_tile(ui: &Ui, t: &Tokens, r: &Ribbon, tile: Rect, actions: &mut Vec
         let stripe = Rect::from_min_size(row.min + vec2(0.0, 5.0), vec2(3.0, row.height() - 10.0));
         painter.rect_filled(stripe, CornerRadius::same(2), if active { ws.accent.color } else { ws.accent.color.gamma_multiply(0.45) });
         let ink = if active { ws.accent.ink } else { t.text };
+        let icon_x = if icons_only { row.center().x + 2.0 } else { row.left() + 20.0 };
         icons::paint(
             ui,
-            Rect::from_center_size(pos2(row.left() + 20.0, row.center().y), vec2(17.0, 17.0)),
+            Rect::from_center_size(pos2(icon_x, row.center().y), vec2(17.0, 17.0)),
             ws.icon,
             if active { ws.accent.color } else { t.icon },
         );
-        let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
-        painter.text(pos2(row.left() + 36.0, row.center().y), Align2::LEFT_CENTER, &ws.label, f, ink);
+        if !icons_only {
+            let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
+            painter.text(pos2(row.left() + 36.0, row.center().y), Align2::LEFT_CENTER, &ws.label, f, ink);
+        }
         if resp.clicked() {
             actions.push(Action::Workspace(i));
         }
