@@ -14,6 +14,8 @@ pub const PHONE_WIDTH: f32 = 640.0;
 const PHONE_RAIL: f32 = 52.0;
 /// Below this content width the cards stack in one column.
 const ONE_COLUMN: f32 = 520.0;
+/// Starter cards hold a name, a description and the approximate size line.
+const STARTER_HEIGHT: f32 = 92.0;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let t = app.tokens;
@@ -177,9 +179,14 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
             y += 12.0;
         }
 
-        // Starters
+        // Starters, with the approximate size guide (#196): what S, M and L mean
+        // and the inseam each metal size suits.
         sp::section_title(ui, pos2(left, y), lang.t("starters"));
         y += 30.0;
+        let guide = ui.painter().layout(lang.t("startWizard.card.note").to_owned(), theme::font(size::FONT_SMALL), t.text_dim, width);
+        let gh = guide.size().y;
+        ui.painter().galley(pos2(left, y), guide, t.text_dim);
+        y += gh + 10.0;
         let cols = if width > 900.0 {
             3
         } else if width > ONE_COLUMN {
@@ -189,13 +196,19 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         };
         let cw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
         let starters = app.starters.clone();
+        let card_h = STARTER_HEIGHT;
         for (i, (id, label, desc)) in starters.iter().enumerate() {
-            let r = Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (72.0 + gap)), vec2(cw, 72.0));
-            if sp::tile(ui, r, "bike", label, desc, false).clicked() {
+            let r =
+                Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (card_h + gap)), vec2(cw, card_h));
+            let sub = match crate::sizing::card_line(lang, app.settings.units, app.engine.resources(), id) {
+                Some(line) => format!("{desc}\n{line}"),
+                None => desc.clone(),
+            };
+            if sp::tile(ui, r, "bike", label, &sub, false).clicked() {
                 app.new_from_starter(id);
             }
         }
-        y += starters.len().div_ceil(cols) as f32 * (72.0 + gap) + 14.0;
+        y += starters.len().div_ceil(cols) as f32 * (card_h + gap) + 14.0;
 
         // Examples
         sp::section_title(ui, pos2(left, y), lang.t("examples"));

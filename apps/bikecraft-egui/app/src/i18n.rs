@@ -70,6 +70,8 @@ shell_files!(
     "shell-genera.json",
     // K1 suspension kinematics: the study window of the `kinematics` command.
     "shell-kinematics.json",
+    // The bike wizard and size guide of the Start page (#188, #196).
+    "shell-wizard.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

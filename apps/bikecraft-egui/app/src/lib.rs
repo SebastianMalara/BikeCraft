@@ -24,6 +24,7 @@ pub mod preview;
 pub mod raster;
 pub mod settings;
 pub mod sheet;
+pub mod sizing;
 pub mod tree;
 pub mod workspace;
 

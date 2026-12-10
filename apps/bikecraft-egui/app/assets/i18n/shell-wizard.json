@@ -1,0 +1,34 @@
+{
+  "startWizard.card.from": {
+    "it": "≈ cavallo da {value} · indicativo",
+    "en": "≈ inseam from {value} · approximate",
+    "de": "≈ Schrittlänge ab {value} · ungefähr",
+    "es": "≈ entrepierna desde {value} · aproximado",
+    "fr": "≈ entrejambe à partir de {value} · approximatif",
+    "pt": "≈ entrepernas a partir de {value} · aproximado"
+  },
+  "startWizard.card.note": {
+    "it": "S, M e L sono taglie di partenza indicative: i cavalli indicati lasciano circa 5 cm sopra il tubo orizzontale del telaio a diamante. La posizione dipende anche dal tipo di telaio e dagli obiettivi.",
+    "en": "S, M and L are approximate starting sizes: the inseams shown leave about 5 cm (2 in) over the top tube of the diamond frame. Fit also depends on frame type and your goals.",
+    "de": "S, M und L sind ungefähre Ausgangsgrößen: Die angegebenen Schrittlängen lassen etwa 5 cm über dem Oberrohr des Diamantrahmens. Die Passform hängt auch von Rahmenform und Zielen ab.",
+    "es": "S, M y L son tallas iniciales aproximadas: las entrepiernas indicadas dejan unos 5 cm sobre el tubo superior del cuadro diamante. El ajuste también depende del tipo de cuadro y de tus objetivos.",
+    "fr": "S, M et L sont des tailles de départ approximatives : les entrejambes indiqués laissent environ 5 cm au-dessus du tube supérieur du cadre diamant. La position dépend aussi du type de cadre et de vos objectifs.",
+    "pt": "S, M e L são tamanhos iniciais aproximados: os entrepernas indicados deixam cerca de 5 cm sobre o tubo superior do quadro diamante. O ajuste depende também do tipo de quadro e dos seus objetivos."
+  },
+  "startWizard.card.range": {
+    "it": "≈ cavallo {from}–{to} · indicativo",
+    "en": "≈ inseam {from}–{to} · approximate",
+    "de": "≈ Schrittlänge {from}–{to} · ungefähr",
+    "es": "≈ entrepierna {from}–{to} · aproximado",
+    "fr": "≈ entrejambe {from}–{to} · approximatif",
+    "pt": "≈ entrepernas {from}–{to} · aproximado"
+  },
+  "startWizard.card.upTo": {
+    "it": "≈ cavallo fino a {value} · indicativo",
+    "en": "≈ inseam up to {value} · approximate",
+    "de": "≈ Schrittlänge bis {value} · ungefähr",
+    "es": "≈ entrepierna hasta {value} · aproximado",
+    "fr": "≈ entrejambe jusqu'à {value} · approximatif",
+    "pt": "≈ entrepernas até {value} · aproximado"
+  }
+}
