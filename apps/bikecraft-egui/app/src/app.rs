@@ -239,6 +239,8 @@ pub struct Probe {
     pub doc_tabs: Vec<Rect>,
     /// The open form window (studies, wizard, lab, catalog).
     pub window: Option<Rect>,
+    /// Disegno: where the side view sits on the paper (its view box on screen).
+    pub sheet_view: Option<Rect>,
 }
 
 /// One open project: its document, file, history, drawing, view and panel.
@@ -347,8 +349,9 @@ pub struct BikeCraftApp {
     rx: Receiver<Msg>,
     /// The file a panel asked for ([`Self::pick_panel_file`]), while its action runs.
     panel_file: Option<(String, Vec<u8>)>,
-    /// The panel action waiting for a point on the sheet ([`Self::request_pick`]).
-    pick_request: Option<&'static str>,
+    /// The panel that asked for a point on the sheet and its action key
+    /// ([`Self::request_pick`]).
+    pick_request: Option<(&'static str, &'static str)>,
     /// The point the user picked, while that action runs.
     pick: Option<Pick>,
     /// The last point picked (kept after its action ran; the pick tests read it).
@@ -885,6 +888,7 @@ impl BikeCraftApp {
             self.pending_reading = Some(id);
             return;
         }
+        self.cancel_pick();
         self.doc_mut().panel = Some(ParamPanel { cmd: "dimension", target: Some(id), focus: Some(0), ..Default::default() });
         self.reset_draft();
         self.set_params_collapsed(false);
@@ -916,6 +920,7 @@ impl BikeCraftApp {
             self.pending_cmd = Some(cmd);
             return;
         }
+        self.cancel_pick();
         self.doc_mut().panel = Some(ParamPanel { cmd, ..Default::default() });
         self.reset_draft();
         self.set_params_collapsed(false);
@@ -930,6 +935,7 @@ impl BikeCraftApp {
     }
 
     pub fn close_panel(&mut self) {
+        self.cancel_pick();
         if self.has_doc() {
             self.doc_mut().panel = None;
         }
@@ -1054,24 +1060,27 @@ impl BikeCraftApp {
     /// the point ([`crate::sheet::pick_point`]); Esc or closing the panel cancels. One key for both steps:
     /// `let Some(pick) = app.take_pick() else { app.request_pick(KEY); return Ok(None) };`
     pub fn request_pick(&mut self, key: &'static str) {
-        self.pick_request = Some(key);
+        let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        self.pick_request = Some((cmd, key));
         self.pick = None;
     }
 
-    /// The action waiting for a pick, if any (the canvas shows the crosshair).
+    /// The action waiting for a pick, if any (the canvas shows the crosshair):
+    /// only while the panel that asked is the one open.
     pub fn pick_request(&self) -> Option<&'static str> {
-        self.pick_request.filter(|_| self.panel().is_some())
+        let (cmd, key) = self.pick_request?;
+        self.panel().is_some_and(|p| p.cmd == cmd).then_some(key)
     }
 
-    /// Answer a pick (the Disegno canvas): the waiting action runs with it.
+    /// Answer a pick (the Disegno canvas): the waiting action of the panel that
+    /// asked runs with it.
     pub fn answer_pick(&mut self, pick: Pick) {
-        let Some(key) = self.pick_request.take() else { return };
+        let Some(key) = self.pick_request() else { return };
+        self.pick_request = None;
         self.last_pick = Some(pick.clone());
         self.pick = Some(pick);
-        if self.panel().is_some() {
-            self.form_action(key);
-            self.pick = None;
-        }
+        self.form_action(key);
+        self.pick = None;
     }
 
     pub fn cancel_pick(&mut self) {

@@ -7,13 +7,14 @@ use std::{
 };
 
 use bikecraft_sheet_pdf::raster::{self, Format, Size};
-use bikecraft_ui_kit::theme;
+use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::app::{BikeCraftApp, Doc, Pick, ViewXf};
 use crate::engine::Engine;
+use crate::forms::quote::Look;
 use crate::i18n::Lang;
 use crate::workspace::{navigate, paint_gradient};
 
@@ -137,6 +138,8 @@ struct CacheKey {
     view: View,
     lang: Lang,
     centerlines: bool,
+    /// The standard readings and visible parts the sheet carries (U4 P2).
+    look: Look,
 }
 
 #[derive(Clone, Debug)]
@@ -239,8 +242,7 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
     let available =
         key.view == View::Side || bikecraft_presentation::preview_switchable(&doc.document, key.view.id(), engine.resources()).is_ok();
     let page = if available {
-        render_project(engine, &doc.document, &key.options, key.view, key.lang, key.centerlines, key.options.page_label(label))
-            .map(Arc::new)
+        render_with_look(engine, doc, &key, key.options.page_label(label)).map(Arc::new)
     } else {
         Err(key.lang.f("tavola.viewUnavailable", &[("view", key.view.label(key.lang))]))
     };
@@ -248,13 +250,34 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
     page
 }
 
-fn cache_key(doc: &Doc, options: Options, lang: Lang) -> CacheKey {
-    CacheKey { revision: doc.history.revision().into(), options, view: doc.sheet.view, lang, centerlines: doc.sheet.centerlines }
+/// The tab's sheet with the P2 look: the chosen standard readings travel as
+/// annotations of a document copy (drawing-sheet.js), the hidden parts leave
+/// the page.
+fn render_with_look(engine: &Engine, doc: &Doc, key: &CacheKey, label: String) -> Result<Page, String> {
+    let (document, owned) = key.look.document(doc);
+    let mut page = render_project(engine, &document, &key.options, key.view, key.lang, key.centerlines, label)?;
+    key.look.finish(&mut page.svg, owned);
+    Ok(page)
+}
+
+fn cache_key(doc: &Doc, options: Options, lang: Lang, look: Look) -> CacheKey {
+    CacheKey { revision: doc.history.revision().into(), options, view: doc.sheet.view, lang, centerlines: doc.sheet.centerlines, look }
 }
 
 pub fn current_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
-    let key = cache_key(app.doc(), Options::for_app(app), app.lang());
+    let key = cache_key(app.doc(), Options::for_app(app), app.lang(), Look::for_doc(&app.settings, app.doc()));
     cached_page(&app.engine, app.doc(), key, app.doc_name())
+}
+
+/// The current sheet without the standard readings, for exports that leave
+/// them out (the visible parts still apply).
+pub fn plain_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
+    let look = Look::for_doc(&app.settings, app.doc());
+    if !look.has_readings() {
+        return current_page(app);
+    }
+    let key = cache_key(app.doc(), Options::for_app(app), app.lang(), look.without_readings());
+    render_with_look(&app.engine, app.doc(), &key, key.options.page_label(app.doc_name())).map(Arc::new)
 }
 
 /// The current sheet is always first. Imported sheets keep the settings and
@@ -266,9 +289,9 @@ pub fn batch_pages(app: &BikeCraftApp) -> Result<Vec<Arc<Page>>, String> {
 /// Validate with Studio's renderer before publishing any change to the canvas.
 pub fn apply_options(app: &BikeCraftApp, options: Options) -> Result<(), String> {
     let doc = app.doc();
-    let key = cache_key(doc, options, app.lang());
+    let key = cache_key(doc, options, app.lang(), Look::for_doc(&app.settings, doc));
     let label = key.options.page_label(app.doc_name());
-    let page = render_project(&app.engine, &doc.document, &key.options, key.view, key.lang, key.centerlines, label)?;
+    let page = render_with_look(&app.engine, doc, &key, label)?;
     *doc.sheet.options.borrow_mut() = Some(key.options.clone());
     *doc.sheet.rendered.borrow_mut() = Some(Rendered { key, page: Ok(Arc::new(page)) });
     Ok(())
@@ -300,35 +323,47 @@ impl PaperTransform {
     }
 }
 
-/// The shared pick ([`BikeCraftApp::request_pick`], U4 step 0.2) on the paper:
-/// a hint, a crosshair, and on a click the nearest datum within 16 points or
-/// else the point in model millimetres ([`pick_point`]).
-fn answer_pick(app: &mut BikeCraftApp, ui: &Ui, canvas: &egui::Response, paper: Rect) {
-    let t = app.tokens;
-    let hint = app.lang().t("pick_point");
-    let painter = ui.painter();
-    let banner = painter.layout_no_wrap(hint.to_string(), theme::font_medium(theme::size::FONT_SMALL), t.on_accent);
-    let pill = Rect::from_center_size(pos2(paper.center().x, paper.top() + 16.0), banner.size() + vec2(20.0, 8.0));
-    painter.rect_filled(pill, CornerRadius::same(theme::size::RADIUS_LG), t.accent);
-    painter.galley(pill.center() - banner.size() / 2.0, banner, t.on_accent);
-    if canvas.hover_pos().is_some_and(|p| paper.contains(p)) {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+/// Where the nested drawing's viewBox (model x, -z) lands on the paper: the
+/// viewBox and the paper point of its origin and the scale (preserveAspectRatio
+/// meet, centred, as the sheet SVG renders it).
+#[derive(Clone, Copy, Debug)]
+struct DrawingFrame {
+    frame: Rect,
+    view_box: [f32; 4],
+    origin: Pos2,
+    scale: f32,
+}
+
+impl DrawingFrame {
+    fn of(page: &Page) -> Option<Self> {
+        let svg = usvg::roxmltree::Document::parse(&page.svg).ok()?;
+        let drawing = svg.root_element().children().find(|node| node.has_tag_name("svg"))?;
+        let number = |name| drawing.attribute(name)?.parse::<f32>().ok();
+        let frame = Rect::from_min_size(pos2(number("x")?, number("y")?), vec2(number("width")?, number("height")?));
+        let view_box: Vec<f32> = drawing.attribute("viewBox")?.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
+        let &[x, y, w, h] = view_box.as_slice() else { return None };
+        let scale = (frame.width() / w).min(frame.height() / h);
+        let origin = frame.center() - vec2(w, h) * (scale / 2.0);
+        Some(Self { frame, view_box: [x, y, w, h], origin, scale })
     }
-    if !canvas.clicked() {
-        return;
+
+    /// A drawing point (x, svg y) on the paper, in millimetres.
+    fn to_paper(self, [dx, dy]: [f32; 2]) -> [f32; 2] {
+        [self.origin.x + (dx - self.view_box[0]) * self.scale, self.origin.y + (dy - self.view_box[1]) * self.scale]
     }
-    let Some(at) = canvas.interact_pointer_pos() else { return };
-    let Some(answer) = pick_point(app, at, true).or_else(|| pick_point(app, at, false)) else { return };
-    let pick = match answer["kind"].as_str() {
-        Some("datum") => answer["datum"].as_str().map(|d| Pick::Datum(d.to_string())),
-        _ => match (answer["x_mm"].as_f64(), answer["z_mm"].as_f64()) {
-            (Some(x), Some(z)) => Some(Pick::Point([x, z])),
-            _ => None,
-        },
-    };
-    if let Some(pick) = pick {
-        app.answer_pick(pick);
+
+    /// The viewBox's rectangle on the canvas.
+    fn screen_rect(self, transform: PaperTransform) -> Rect {
+        let [x, y, w, h] = self.view_box;
+        Rect::from_two_pos(transform.to_screen(self.to_paper([x, y])), transform.to_screen(self.to_paper([x + w, y + h])))
     }
+}
+
+/// Where a drawing point (model x, svg y = -z, in millimetres) lands on the
+/// paper of `page`, in paper millimetres; `None` when the page has no nested
+/// drawing. Overlays (U4 P2) map it with [`PaperTransform::to_screen`].
+pub fn drawing_to_paper(page: &Page, xy: [f32; 2]) -> Option<[f32; 2]> {
+    DrawingFrame::of(page).map(|drawing| drawing.to_paper(xy))
 }
 
 /// Answer the canvas side of the P0 pick hook. The nested SVG's viewBox
@@ -348,18 +383,13 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
         return None;
     }
     let transform = PaperTransform { rect, page_mm: page.page_mm };
-    let svg = usvg::roxmltree::Document::parse(&page.svg).ok()?;
-    let drawing = svg.root_element().children().find(|node| node.has_tag_name("svg"))?;
-    let number = |name| drawing.attribute(name)?.parse::<f32>().ok();
-    let frame = Rect::from_min_size(pos2(number("x")?, number("y")?), vec2(number("width")?, number("height")?));
-    let view_box: Vec<f32> = drawing.attribute("viewBox")?.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
-    let &[x, y, w, h] = view_box.as_slice() else { return None };
+    let drawing = DrawingFrame::of(&page)?;
     let [px, py] = transform.to_paper(position);
-    if !frame.contains(pos2(px, py)) {
+    if !drawing.frame.contains(pos2(px, py)) {
         return None;
     }
-    let scale = (frame.width() / w).min(frame.height() / h);
-    let origin = frame.center() - vec2(w, h) * (scale / 2.0);
+    let [x, y, _, _] = drawing.view_box;
+    let (origin, scale) = (drawing.origin, drawing.scale);
     if nearest_datum {
         if app.doc().sheet.view != View::Side {
             return None;
@@ -370,7 +400,7 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
             .filter_map(|(id, coordinates)| {
                 let dx = coordinates[0].as_f64()? as f32;
                 let dz = coordinates[1].as_f64()? as f32;
-                let screen = transform.to_screen([origin.x + (dx - x) * scale, origin.y + (-dz - y) * scale]);
+                let screen = transform.to_screen(drawing.to_paper([dx, -dz]));
                 let distance = screen.distance(position);
                 (distance < 16.0).then_some((id, distance))
             })
@@ -381,6 +411,51 @@ pub fn pick_point(app: &BikeCraftApp, position: Pos2, nearest_datum: bool) -> Op
     Some(json!({
         "kind":"point", "x_mm":round(x + (px - origin.x) / scale), "z_mm":round(-y - (py - origin.y) / scale),
     }))
+}
+
+/// Nodes closer than this on screen are picked when no Studio datum is near.
+const NODE_RADIUS: f32 = 10.0;
+
+/// Step 0.2's pick on the real sheet: a panel asked for a point
+/// ([`BikeCraftApp::request_pick`]), so the canvas shows a banner and a
+/// crosshair; a click answers with the nearest datum (`pick_point`, Studio's
+/// `pickView`), else the nearest frame or component node, else the point in
+/// model millimetres, z up. Esc cancels (the shell's Esc handling).
+fn answer_pick(app: &mut BikeCraftApp, ui: &Ui, canvas: &egui::Response, transform: PaperTransform, drawing: DrawingFrame) {
+    let t = app.tokens;
+    let painter = ui.painter();
+    let banner = painter.layout_no_wrap(app.lang().t("pick_point").to_string(), theme::font_medium(size::FONT_SMALL), t.on_accent);
+    let pill = Rect::from_center_size(pos2(transform.rect.center().x, transform.rect.top() + 14.0), banner.size() + vec2(20.0, 8.0));
+    painter.rect_filled(pill, CornerRadius::same(size::RADIUS_LG), t.accent);
+    painter.galley(pill.center() - banner.size() / 2.0, banner, t.on_accent);
+    if canvas.hover_pos().is_some_and(|p| transform.rect.contains(p)) {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+    if !canvas.clicked() {
+        return;
+    }
+    let Some(at) = canvas.interact_pointer_pos().filter(|p| transform.rect.contains(*p)) else { return };
+    let datum = pick_point(app, at, true).and_then(|v| v["datum"].as_str().map(str::to_owned));
+    let to_screen = |xy: [f32; 2]| transform.to_screen(drawing.to_paper(xy));
+    let node = || {
+        let d = &app.doc().drawing;
+        d.nodes
+            .iter()
+            .chain(&d.component_nodes)
+            .map(|n| (n.id.clone(), to_screen(n.xy).distance(at)))
+            .filter(|(_, distance)| *distance <= NODE_RADIUS)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    };
+    let side = app.doc().sheet.view == View::Side;
+    let answer = match datum.or_else(|| node().filter(|_| side)) {
+        Some(id) => Some(Pick::Datum(id)),
+        // Model millimetres, z up, as `pick_point` gives them.
+        None => pick_point(app, at, false).and_then(|v| Some(Pick::Point([v["x_mm"].as_f64()?, v["z_mm"].as_f64()?]))),
+    };
+    if let Some(answer) = answer {
+        app.answer_pick(answer);
+    }
 }
 
 fn page_box([w, h]: [f32; 2]) -> [f32; 4] {
@@ -442,6 +517,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             let canvas = navigate(app, ui, work, &blocked, 1);
             let paper = app.doc().views[1].expect("sheet view").to_screen(work, bounds);
             app.probe.sheet = Some(paper);
+            let transform = PaperTransform { rect: paper, page_mm: page.page_mm };
+            let drawing = DrawingFrame::of(&page);
+            app.probe.sheet_view = drawing.map(|drawing| drawing.screen_rect(transform));
             painter.add(theme::card_shadow(&tokens).as_shape(paper, CornerRadius::same(2)));
             painter.rect_filled(paper, 0, Color32::WHITE);
             if paper.intersects(work) {
@@ -464,11 +542,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                     );
                 }
                 if let Some(overlay) = app.doc().sheet.overlay {
-                    overlay(app, &painter.with_clip_rect(paper), PaperTransform { rect: paper, page_mm: page.page_mm });
+                    overlay(app, &painter.with_clip_rect(paper), transform);
                 }
             }
-            if app.pick_request().is_some() {
-                answer_pick(app, ui, &canvas, paper);
+            if let Some(drawing) = drawing.filter(|_| app.pick_request().is_some()) {
+                answer_pick(app, ui, &canvas, transform, drawing);
             }
         }
         Err(error) => {
@@ -535,7 +613,8 @@ pub fn show_detached(app: &mut BikeCraftApp, ctx: &egui::Context) {
             language: lang.code().into(),
             ..Options::default()
         });
-        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang), doc.name(lang));
+        let look = Look::for_doc(&app.settings, doc);
+        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang, look), doc.name(lang));
         let id = detached_id(doc);
         ctx.show_viewport_deferred(id, egui::ViewportBuilder::default().with_title(title).with_inner_size([900.0, 650.0]), move |ui, _| {
             if ui.input(|input| input.viewport().close_requested()) {

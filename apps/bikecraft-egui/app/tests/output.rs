@@ -59,31 +59,56 @@ fn a_click_on_the_sheet_answers_a_pick_with_a_point_or_a_datum() {
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(a.pick_request(), Some("probe"));
-    let paper = a.probe.sheet.expect("paper on the canvas");
-    let grid: Vec<Pos2> = (1..60)
+    let view = a.probe.sheet_view.expect("side view on the sheet");
+    // The sheet's nested drawing (its viewBox grows with the standard readings).
+    let page = bikecraft_egui::sheet::current_page(a).unwrap();
+    let xml = usvg::roxmltree::Document::parse(&page.svg).unwrap();
+    let nested = xml.root_element().children().find(|n| n.has_tag_name("svg")).unwrap();
+    let vb: Vec<f32> = nested.attribute("viewBox").unwrap().split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let vb = [vb[0], vb[1], vb[2], vb[3]];
+    let covered = a.probe.layout.unwrap().panels();
+    let to_screen =
+        |xy: [f32; 2]| pos2(view.left() + (xy[0] - vb[0]) / vb[2] * view.width(), view.top() + (xy[1] - vb[1]) / vb[3] * view.height());
+    let nodes: Vec<(String, Pos2)> = a.doc().drawing.nodes.iter().map(|n| (n.id.clone(), to_screen(n.xy))).collect();
+    // A point far from every node: model millimetres, z up.
+    let at = (0..40)
         .flat_map(|i| {
-            (1..40).map(move |j| pos2(paper.left() + paper.width() * i as f32 / 60.0, paper.top() + paper.height() * j as f32 / 40.0))
+            (0..20)
+                .map(move |j| pos2(view.left() + 4.0 + i as f32 * view.width() / 40.0, view.top() + 4.0 + j as f32 * view.height() / 20.0))
         })
-        .collect();
-    let pick = |a: &BikeCraftApp, p: Pos2, datum: bool| bikecraft_egui::sheet::pick_point(a, p, datum);
-    // A point on the drawing away from every datum: model millimetres.
-    let at = *grid.iter().find(|p| pick(a, **p, true).is_none() && pick(a, **p, false).is_some()).expect("a free spot on the drawing");
-    let want = pick(a, at, false).unwrap();
-    let view_before = a.doc().views[1];
+        .find(|p| nodes.iter().all(|(_, n)| n.distance(*p) > 30.0) && !covered.iter().any(|r| r.expand(4.0).contains(*p)))
+        .expect("an empty spot");
     click(&mut h, at);
     let a = app(&mut h);
     assert_eq!(a.pick_request(), None, "answered");
-    assert_eq!(a.last_pick, Some(Pick::Point([want["x_mm"].as_f64().unwrap(), want["z_mm"].as_f64().unwrap()])));
+    let Some(Pick::Point([x, z])) = a.last_pick.clone() else { panic!("point expected, got {:?}", a.last_pick) };
+    let want = [vb[0] + (at.x - view.left()) / view.width() * vb[2], -(vb[1] + (at.y - view.top()) / view.height() * vb[3])];
+    assert!((x - want[0] as f64).abs() < 0.01 && (z - want[1] as f64).abs() < 0.01, "{x},{z} vs {want:?}");
     assert!(a.panel().is_some(), "the panel stays open");
-    assert_eq!(a.doc().views[1], view_before, "picking never moves the sheet");
+    let view_before = a.doc().views[1];
 
-    // Near a datum: that datum.
-    let at = *grid.iter().find(|p| pick(a, **p, true).is_some()).expect("a datum on the sheet");
-    let want = pick(a, at, true).unwrap();
+    // Near one of Studio's datums (annotations.js pickView, model x and z): that
+    // datum, which is what an annotation anchor takes.
+    let datums: Vec<(String, Pos2)> = a.doc().drawing.scene["drawing"]["datums"]
+        .as_object()
+        .expect("datums")
+        .iter()
+        .map(|(id, xz)| (id.clone(), to_screen([xz[0].as_f64().unwrap() as f32, -xz[1].as_f64().unwrap() as f32])))
+        .collect();
+    let (id, at) = datums
+        .iter()
+        .find(|(id, p)| {
+            view.contains(*p)
+                && !covered.iter().any(|r| r.expand(12.0).contains(*p))
+                && datums.iter().all(|(other, q)| other == id || q.distance(*p) > 24.0)
+        })
+        .cloned()
+        .expect("a free datum");
     app(&mut h).request_pick("probe");
     settle(&mut h);
-    click(&mut h, at);
-    assert_eq!(app(&mut h).last_pick, Some(Pick::Datum(want["datum"].as_str().unwrap().to_string())));
+    click(&mut h, at + egui::vec2(3.0, -2.0));
+    assert_eq!(app(&mut h).last_pick, Some(Pick::Datum(id)));
+    assert_eq!(app(&mut h).doc().views[1], view_before, "picking never moves the sheet");
 
     // Without a pick request a click picks nothing.
     app(&mut h).last_pick = None;
@@ -212,4 +237,24 @@ fn open_in_is_offered_only_for_an_installed_program() {
         assert_eq!(found, shown, "{id}: the search offers it only when installed");
     }
     assert!(bikecraft_egui::commands::COMMANDS.iter().filter(|c| !c.id.starts_with("open_")).all(|c| c.shown()));
+}
+
+#[test]
+fn opening_another_panel_cancels_a_pick() {
+    let mut h = disegno();
+    app(&mut h).request_pick("probe");
+    settle(&mut h);
+    assert_eq!(app(&mut h).pick_request(), Some("probe"));
+    // Another panel opens: the pick is gone, and a click on the drawing goes nowhere.
+    app(&mut h).open_command("paper");
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.pick_request(), None, "the pick belonged to the other panel");
+    let paper = a.probe.sheet.expect("paper");
+    click(&mut h, paper.center());
+    assert_eq!(app(&mut h).last_pick, None);
+    // Back to the first panel: the pick does not come back by itself.
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    assert_eq!(app(&mut h).pick_request(), None);
 }

@@ -1,1 +1,50 @@
-{}
+{
+  "quote.annotations": {
+    "it": "Quote e note",
+    "en": "Dimensions and notes",
+    "de": "Maße und Notizen",
+    "es": "Cotas y notas",
+    "fr": "Cotes et notes",
+    "pt": "Cotas e notas"
+  },
+  "quote.comparisons": {
+    "it": "Confronti",
+    "en": "Comparisons",
+    "de": "Vergleiche",
+    "es": "Comparaciones",
+    "fr": "Comparaisons",
+    "pt": "Comparações"
+  },
+  "quote.moved": {
+    "it": "Quote spostate",
+    "en": "Moved readings",
+    "de": "Verschobene Maße",
+    "es": "Cotas movidas",
+    "fr": "Cotes déplacées",
+    "pt": "Cotas movidas"
+  },
+  "quote.sideOnly": {
+    "it": "Le quote standard compaiono solo nella vista laterale.",
+    "en": "Standard dimensions appear in the side view only.",
+    "de": "Standardmaße erscheinen nur in der Seitenansicht.",
+    "es": "Las cotas estándar solo aparecen en la vista lateral.",
+    "fr": "Les cotes standard n’apparaissent que dans la vue latérale.",
+    "pt": "As cotas padrão só aparecem na vista lateral."
+  },
+  "quote.measure": {
+    "it": "Misura",
+    "en": "Measurement",
+    "de": "Maß",
+    "es": "Medida",
+    "fr": "Mesure",
+    "pt": "Medida"
+  },
+  "quote.delta": {
+    "it": "Differenza",
+    "en": "Difference",
+    "de": "Differenz",
+    "es": "Diferencia",
+    "fr": "Différence",
+    "pt": "Diferença"
+  }
+}
