@@ -28,6 +28,8 @@ Con raggio posteriore modellato `R`, denti anteriori `F`, posteriori `B`, lunghe
 
 I risultati sono disponibili per la marcia scelta e per tutte le combinazioni. Il raggio deriva dalla ruota posteriore montata; larghezza e altezza pneumatico restano quote distinte. La circonferenza modellata non include deformazione sotto carico o slittamento. La velocità è una conversione cinematica a cadenza costante, non una previsione di prestazione.
 
+Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html): the distance the bike travels over the distance the pedal travels in one crank turn. `R` includes the tyre height (bead seat diameter / 2 + tyre height); with an internal hub, a two-speed drive or a gearbox, `F/B` is multiplied by every active internal ratio. A longer crank lowers the gain ratio for the same gears. The egui drivetrain configurator shows it as the **Gain ratio** chart scale and as a **Gain** column in both speed table layouts, computed from the draft crank length before **Apply**; the installed drivetrain reports the same value per combination (`gain_ratio`). Both use `drive_config::gain_ratio`.
+
 La linea catena selezionata usa i due elementi effettivamente scelti; quella media è la media aritmetica dei piani dichiarati di ciascun gruppo. L’offset firmato è `linea anteriore − linea posteriore`, in mm. Le definizioni sono dichiarate per evitare di confondere la linea media di una doppia con il piano della singola corona.
 
 ## Diametro esterno per la luce dal carro

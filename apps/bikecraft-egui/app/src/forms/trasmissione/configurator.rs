@@ -585,6 +585,11 @@ impl DriveConfig {
     }
 
     /// The combined gears.
+    /// A ratio on `scale` with the draft's wheel, cadence and crank length.
+    pub fn value(&self, ratio: f64, scale: Scale) -> f64 {
+        dc::scaled(ratio, scale, self.wheel_mm, self.state.cadence, self.state.crank_length)
+    }
+
     pub fn table(&self) -> dc::GearTable {
         let plan = &self.state.plan;
         let front = self.front_record().map_or_else(|| vec![1.0], dc::internal_ratios);
@@ -1560,6 +1565,7 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             (Scale::GearInches, tr("driveConfig.scale.inches")),
             (Scale::Development, tr("driveConfig.scale.development")),
             (Scale::Speed, tr("driveConfig.scale.speed")),
+            (Scale::GainRatio, tr("driveConfig.scale.gain")),
         ];
         if widgets::segmented(ui, Id::unique("drive-scale"), &mut scale, &options) {
             c.scale = scale;
@@ -1581,8 +1587,18 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         &lang.f("driveConfig.wheel", &[("d", format!("{:.0}", c.wheel_mm).as_str()), ("c", format!("{circ:.0}").as_str())]),
         t.text_dim,
     );
+    if c.scale == Scale::GainRatio {
+        let radius = format!("{:.0}", c.wheel_mm / 2.0);
+        let crank = format!("{:.1}", c.state.crank_length);
+        ui.label(
+            RichText::new(lang.f("driveConfig.gainBasis", &[("r", radius.as_str()), ("crank", crank.as_str())]))
+                .size(size::FONT_SMALL)
+                .color(t.text_dim),
+        )
+        .on_hover_text(lang.t("driveConfig.gainHelp"));
+    }
     ui.add_space(6.0);
-    let speed = |r: f64| dc::scaled(r, Scale::Speed, c.wheel_mm, c.state.cadence);
+    let speed = |r: f64| c.value(r, Scale::Speed);
     ui.horizontal(|ui| {
         let w = (ui.available_width() - 16.0) / 3.0;
         for (label, value) in [
@@ -1635,6 +1651,7 @@ fn unit(scale: Scale) -> &'static str {
         Scale::GearInches => "in",
         Scale::Development => "m",
         Scale::Speed => "km/h",
+        Scale::GainRatio => "",
     }
 }
 
@@ -1644,6 +1661,7 @@ fn format_value(scale: Scale, v: f64) -> String {
         Scale::GearInches => format!("{v:.1}"),
         Scale::Development => format!("{v:.2}"),
         Scale::Speed => format!("{v:.1}"),
+        Scale::GainRatio => format!("{v:.2}"),
     }
 }
 
@@ -1661,7 +1679,7 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
         p.text(rect.center(), Align2::CENTER_CENTER, lang.t("driveConfig.noGears"), theme::font(size::FONT_BODY), t.text_dim);
         return;
     }
-    let value = |r: f64| dc::scaled(r, c.scale, c.wheel_mm, c.state.cadence);
+    let value = |r: f64| c.value(r, c.scale);
     let (mut lo, mut hi) = (value(table.lowest), value(table.highest));
     // A single gear (or a very narrow range) still gets a readable axis.
     let pad = ((hi.abs() * 0.25) - (hi - lo)).max(0.0) / 2.0;
@@ -1701,31 +1719,41 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
         if let Some(n) = g.front_gear.or(g.rear_gear) {
             text = lang.f("driveConfig.gearN", &[("teeth", text.as_str()), ("n", (n + 1).to_string().as_str())]);
         }
-        let speed = dc::scaled(g.ratio, Scale::Speed, c.wheel_mm, c.state.cadence);
-        let dev = dc::scaled(g.ratio, Scale::Development, c.wheel_mm, c.state.cadence);
-        resp.on_hover_text_at_pointer(format!("{text} · {:.2} · {dev:.2} m · {speed:.1} km/h", g.ratio));
+        let speed = c.value(g.ratio, Scale::Speed);
+        let dev = c.value(g.ratio, Scale::Development);
+        let gain = lang.f("driveConfig.gainValue", &[("g", format!("{:.2}", c.value(g.ratio, Scale::GainRatio)).as_str())]);
+        resp.on_hover_text_at_pointer(format!("{text} · {:.2} · {dev:.2} m · {speed:.1} km/h · {gain}", g.ratio));
+    } else if c.scale == Scale::GainRatio {
+        resp.on_hover_text(lang.t("driveConfig.gainHelp"));
     }
 }
 
-/// Speed per gear at the cadence: a matrix (cogs × chainrings) for a plain
-/// derailleur drive, one line per gear otherwise.
+/// Speed and gain ratio per gear at the cadence: a matrix (cogs × chainrings)
+/// for a plain derailleur drive, one line per gear otherwise.
 fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearTable) {
     let tr = |k: &str| lang.t(k).to_string();
-    let speed = |r: f64| dc::scaled(r, Scale::Speed, c.wheel_mm, c.state.cadence);
+    let speed = |r: f64| c.value(r, Scale::Speed);
+    let gain = |r: f64| format!("{:.2}", c.value(r, Scale::GainRatio));
     let small = |s: String, ink| RichText::new(s).size(size::FONT_SMALL).color(ink);
     let plain = c.state.plan.rear == Rear::Cassette && c.state.plan.front == Front::Rings;
+    if plain {
+        // Each ring gets a speed and a gain ratio column.
+        ui.label(small(tr("driveConfig.matrixLegend"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
+    }
     egui::Grid::new("drive-speed-table").striped(true).spacing(vec2(14.0, 2.0)).show(ui, |ui| {
         if plain {
             ui.label(small(tr("driveConfig.col.cog"), t.text_dim));
             for r in &table.rows {
                 ui.label(small(format!("{} T", r.ring), t.text_dim));
+                ui.label(small(tr("driveConfig.col.gain"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
             }
             ui.end_row();
             for &cog in &c.state.plan.cogs {
                 ui.label(small(format!("{cog} T"), t.text_dim));
                 for r in &table.rows {
-                    let v = r.gears.iter().find(|g| g.cog == cog).map_or("—".into(), |g| format!("{:.1}", speed(g.ratio)));
-                    ui.label(small(v, t.text));
+                    let g = r.gears.iter().find(|g| g.cog == cog);
+                    ui.label(small(g.map_or("—".into(), |g| format!("{:.1}", speed(g.ratio))), t.text));
+                    ui.label(small(g.map_or("—".into(), |g| gain(g.ratio)), t.text_dim));
                 }
                 ui.end_row();
             }
@@ -1736,9 +1764,13 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
                 "driveConfig.col.ratio",
                 "driveConfig.col.development",
                 "driveConfig.col.speed",
+                "driveConfig.col.gain",
                 "driveConfig.col.step",
             ] {
-                ui.label(small(tr(h), t.text_dim));
+                let head = ui.label(small(tr(h), t.text_dim));
+                if h == "driveConfig.col.gain" {
+                    head.on_hover_text(tr("driveConfig.gainHelp"));
+                }
             }
             ui.end_row();
             for r in &table.rows {
@@ -1753,8 +1785,9 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
                     };
                     ui.label(small(gear, t.text));
                     ui.label(small(format!("{:.2}", g.ratio), t.text));
-                    ui.label(small(format!("{:.2} m", dc::scaled(g.ratio, Scale::Development, c.wheel_mm, c.state.cadence)), t.text));
+                    ui.label(small(format!("{:.2} m", c.value(g.ratio, Scale::Development)), t.text));
                     ui.label(small(format!("{:.1}", speed(g.ratio)), t.text));
+                    ui.label(small(gain(g.ratio), t.text));
                     let step = if i == 0 || c.stepless() { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) };
                     ui.label(small(step, t.text_dim));
                     ui.end_row();

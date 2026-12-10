@@ -1415,6 +1415,14 @@
     "fr": "Vitesse",
     "pt": "Velocidade"
   },
+  "driveConfig.scale.gain": {
+    "en": "Gain ratio",
+    "it": "Gain ratio",
+    "de": "Gain Ratio",
+    "es": "Gain ratio",
+    "fr": "Gain ratio",
+    "pt": "Gain ratio"
+  },
   "driveConfig.noGears": {
     "en": "No gears yet",
     "it": "Ancora nessun rapporto",
@@ -1430,6 +1438,30 @@
     "es": "Rueda trasera del proyecto: {d} mm de diámetro, {c} mm de circunferencia",
     "fr": "Roue arrière du projet : {d} mm de diamètre, {c} mm de circonférence",
     "pt": "Roda traseira do projeto: {d} mm de diâmetro, {c} mm de circunferência"
+  },
+  "driveConfig.gainBasis": {
+    "en": "Gain ratio: {r} mm wheel radius (tyre included) ÷ {crank} mm crank × gear ratio",
+    "it": "Gain ratio: raggio ruota {r} mm (pneumatico incluso) ÷ pedivella {crank} mm × rapporto",
+    "de": "Gain Ratio: {r} mm Radradius (mit Reifen) ÷ {crank} mm Kurbel × Übersetzung",
+    "es": "Gain ratio: radio de rueda {r} mm (con neumático) ÷ biela {crank} mm × relación",
+    "fr": "Gain ratio : rayon de roue {r} mm (pneu compris) ÷ manivelle {crank} mm × rapport",
+    "pt": "Gain ratio: raio da roda {r} mm (com pneu) ÷ pedivela {crank} mm × relação"
+  },
+  "driveConfig.gainHelp": {
+    "en": "Gain ratio: how far the bike travels for each unit of distance the pedal travels in one crank turn. It is the wheel radius (tyre included) divided by the crank length, times the gear ratio (and any hub or gearbox ratio). A longer crank lowers the gain ratio for the same gears. Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html)",
+    "it": "Gain ratio: quanta strada fa la bici per ogni unità di strada percorsa dal pedale in un giro di pedivella. È il raggio della ruota (pneumatico incluso) diviso la lunghezza della pedivella, per il rapporto (e l'eventuale rapporto del mozzo o del cambio al movimento centrale). Una pedivella più lunga abbassa il gain ratio a parità di rapporti. Gain ratio secondo Sheldon Brown (sheldonbrown.com/gain.html)",
+    "de": "Gain Ratio: wie weit das Rad pro Einheit Pedalweg in einer Kurbelumdrehung fährt. Es ist der Radradius (mit Reifen) geteilt durch die Kurbellänge, mal die Übersetzung (und eine Naben- oder Getriebeübersetzung). Eine längere Kurbel senkt die Gain Ratio bei gleichen Gängen. Gain Ratio nach Sheldon Brown (sheldonbrown.com/gain.html)",
+    "es": "Gain ratio: cuánto avanza la bici por cada unidad de recorrido del pedal en una vuelta de biela. Es el radio de la rueda (con neumático) dividido por la longitud de biela, por la relación (y la de un buje o caja de cambios). Una biela más larga reduce el gain ratio con los mismos desarrollos. Gain ratio según Sheldon Brown (sheldonbrown.com/gain.html)",
+    "fr": "Gain ratio : la distance parcourue par le vélo pour chaque unité de distance parcourue par la pédale en un tour de manivelle. C'est le rayon de roue (pneu compris) divisé par la longueur de manivelle, multiplié par le rapport (et celui d'un moyeu ou d'une boîte). Une manivelle plus longue abaisse le gain ratio pour les mêmes développements. Gain ratio d'après Sheldon Brown (sheldonbrown.com/gain.html)",
+    "pt": "Gain ratio: quanto a bicicleta avança por cada unidade de percurso do pedal numa volta da pedivela. É o raio da roda (com pneu) dividido pelo comprimento da pedivela, vezes a relação (e a de um cubo ou caixa de velocidades). Uma pedivela mais longa baixa o gain ratio com as mesmas relações. Gain ratio segundo Sheldon Brown (sheldonbrown.com/gain.html)"
+  },
+  "driveConfig.gainValue": {
+    "en": "gain ratio {g}",
+    "it": "gain ratio {g}",
+    "de": "Gain Ratio {g}",
+    "es": "gain ratio {g}",
+    "fr": "gain ratio {g}",
+    "pt": "gain ratio {g}"
   },
   "driveConfig.range": {
     "en": "Total range",
@@ -1511,6 +1543,14 @@
     "fr": "km/h",
     "pt": "km/h"
   },
+  "driveConfig.col.gain": {
+    "en": "Gain",
+    "it": "Gain",
+    "de": "Gain",
+    "es": "Gain",
+    "fr": "Gain",
+    "pt": "Gain"
+  },
   "driveConfig.col.step": {
     "en": "Step",
     "it": "Salto",
@@ -1518,6 +1558,14 @@
     "es": "Salto",
     "fr": "Saut",
     "pt": "Salto"
+  },
+  "driveConfig.matrixLegend": {
+    "en": "Each chainring: km/h at the cadence, then gain ratio",
+    "it": "Per ogni corona: km/h alla cadenza, poi gain ratio",
+    "de": "Je Kettenblatt: km/h bei der Trittfrequenz, dann Gain Ratio",
+    "es": "Por cada plato: km/h a la cadencia y luego gain ratio",
+    "fr": "Pour chaque plateau : km/h à la cadence, puis gain ratio",
+    "pt": "Por cada prato: km/h na cadência e depois gain ratio"
   },
   "driveConfig.mix.beltTwoSpeed": {
     "en": "A two-speed bottom bracket does not run with a belt",

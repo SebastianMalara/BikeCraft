@@ -598,15 +598,27 @@ pub enum Scale {
     /// km/h at the cadence.
     #[default]
     Speed,
+    /// Wheel travel over pedal travel (after Sheldon Brown).
+    GainRatio,
 }
 
-/// A ratio on `scale`, for a wheel of outer diameter `wheel_mm` at `cadence` rpm.
-pub fn scaled(ratio: f64, scale: Scale, wheel_mm: f64, cadence: f64) -> f64 {
+/// Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html): the distance
+/// the bike travels over the distance the pedal travels in one crank turn,
+/// that is the wheel radius (tyre included) over the crank length, times the
+/// combined gear ratio (chainring over cog times every internal stage).
+pub fn gain_ratio(ratio: f64, wheel_radius_mm: f64, crank_mm: f64) -> f64 {
+    wheel_radius_mm / crank_mm * ratio
+}
+
+/// A ratio on `scale`, for a wheel of outer diameter `wheel_mm` at `cadence`
+/// rpm with cranks of `crank_mm`.
+pub fn scaled(ratio: f64, scale: Scale, wheel_mm: f64, cadence: f64, crank_mm: f64) -> f64 {
     match scale {
         Scale::Ratio => ratio,
         Scale::GearInches => ratio * wheel_mm / 25.4,
         Scale::Development => ratio * wheel_mm * std::f64::consts::PI / 1000.0,
         Scale::Speed => ratio * wheel_mm * std::f64::consts::PI * cadence * 60.0 / 1e6,
+        Scale::GainRatio => gain_ratio(ratio, wheel_mm / 2.0, crank_mm),
     }
 }
 
@@ -1190,14 +1202,50 @@ mod tests {
     #[test]
     fn scales_follow_wheel_and_cadence() {
         // 700x28C: outer diameter 678 mm.
-        close(scaled(1.0, Scale::Ratio, 678.0, 90.0), 1.0, 1e-12);
+        close(scaled(1.0, Scale::Ratio, 678.0, 90.0, 170.0), 1.0, 1e-12);
         close(
-            scaled(2.0, Scale::GearInches, 678.0, 90.0),
+            scaled(2.0, Scale::GearInches, 678.0, 90.0, 170.0),
             2.0 * 678.0 / 25.4,
             1e-9,
         );
-        close(scaled(1.0, Scale::Development, 678.0, 90.0), 2.12999, 1e-4);
-        close(scaled(50.0 / 11.0, Scale::Speed, 678.0, 90.0), 52.28, 0.01);
+        close(
+            scaled(1.0, Scale::Development, 678.0, 90.0, 170.0),
+            2.12999,
+            1e-4,
+        );
+        close(
+            scaled(50.0 / 11.0, Scale::Speed, 678.0, 90.0, 170.0),
+            52.28,
+            0.01,
+        );
+    }
+
+    #[test]
+    fn gain_ratio_follows_sheldon_brown() {
+        // 700x25: 622 mm bead seat + 2 x 25 mm tyre = 672 mm, radius 336 mm.
+        // 170 mm cranks and 50x25 give about 3.95.
+        close(gain_ratio(50.0 / 25.0, 336.0, 170.0), 3.953, 1e-3);
+        close(
+            scaled(50.0 / 25.0, Scale::GainRatio, 672.0, 90.0, 170.0),
+            3.953,
+            1e-3,
+        );
+        // A longer crank lowers the gain ratio for the same gears.
+        let by_crank: Vec<f64> = [165.0, 170.0, 172.5, 175.0]
+            .iter()
+            .map(|&crank| scaled(2.0, Scale::GainRatio, 672.0, 90.0, crank))
+            .collect();
+        assert!(by_crank.windows(2).all(|w| w[1] < w[0]), "{by_crank:?}");
+        // Combined stages: a two-speed BB drive (x2.5) in front of a hub gear
+        // (x1.292) multiply in, like the chainring over the cog.
+        let t = gear_table(&[34], &[17], &[1.0, 2.5], &[1.0, 1.292]);
+        let top = t.highest;
+        close(top, 34.0 / 17.0 * 2.5 * 1.292, 1e-12);
+        close(
+            scaled(top, Scale::GainRatio, 672.0, 90.0, 170.0),
+            336.0 / 170.0 * 34.0 / 17.0 * 2.5 * 1.292,
+            1e-9,
+        );
     }
 
     #[test]
