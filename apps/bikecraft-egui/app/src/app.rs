@@ -2156,7 +2156,12 @@ impl BikeCraftApp {
                 self.prompt = None;
                 self.close_after_save = None;
             } else if self.settings_open {
-                self.settings_open = false;
+                // Esc first clears a Settings search, then closes the window.
+                if self.settings_query.is_empty() {
+                    self.settings_open = false;
+                } else {
+                    self.settings_query.clear();
+                }
             } else if self.about_open {
                 self.about_open = false;
             } else if self.link_dialog.is_some() {

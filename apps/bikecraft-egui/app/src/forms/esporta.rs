@@ -364,6 +364,8 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
                 && a.wall_end == line.wall_end
                 && a.wall_middle == line.wall_middle
                 && a.stock_code == line.stock_code
+                && a.stock_length == line.stock_length
+                && a.needs == line.needs
                 && a.material == line.material
                 && (a.developed - line.developed).abs() < 0.5
         };
@@ -417,10 +419,11 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
 /// The tube procurement file of the open project.
 fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let lang = app.lang();
-    let typed = typed_number(app, TUBE_ALLOWANCE, &super::format(app.settings.units, Unit::Mm, DEFAULT_ALLOWANCE_MM));
-    let allowance = super::parse(app.settings.units, Unit::Mm, &typed)
-        .filter(|v| (0.0..=200.0).contains(v))
-        .ok_or_else(|| lang.t("tubeBom.allowanceRange").to_owned())?;
+    let default = super::format(app.settings.units, Unit::Mm, DEFAULT_ALLOWANCE_MM);
+    let typed = typed_number(app, TUBE_ALLOWANCE, &default);
+    // The untouched field keeps the exact default: in inches its rounded text reads back as 9.906 mm.
+    let parsed = if typed == default { Some(DEFAULT_ALLOWANCE_MM) } else { super::parse(app.settings.units, Unit::Mm, &typed) };
+    let allowance = parsed.filter(|v| (0.0..=200.0).contains(v)).ok_or_else(|| lang.t("tubeBom.allowanceRange").to_owned())?;
     let doc = app.doc();
     let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
     let workshop = app

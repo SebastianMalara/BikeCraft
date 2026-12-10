@@ -430,7 +430,11 @@ pub fn window(
             );
             ui.painter().galley(pos2(list.left() + 14.0, y + 4.0), note, t.text_dim);
         } else {
+            // Pages that would fall below the list are left out (a broad query matches most pages).
             for f in &found {
+                if y + item_h > list.bottom() {
+                    break;
+                }
                 page_item(ui, &mut y, f.page, &f.rows);
             }
         }
@@ -597,14 +601,6 @@ pub fn window(
             *s = Settings { recent: keep.0, layout: keep.1, lang: keep.2, ..Settings::default() };
         }
     });
-    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        // Esc first clears a search, then closes.
-        if query.is_empty() {
-            out.push(Out::Close);
-        } else {
-            query.clear();
-        }
-    }
     out
 }
 

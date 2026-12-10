@@ -49,6 +49,7 @@ const LENGTH_FIELDS: &[&str] = &[
     "seat_bend_height",
     "seat_bend_offset",
     "seat_joint_inset",
+    "seat_stay_drop",
     "top_joint_inset",
     "down_joint_inset",
     "fork_length",
@@ -1141,6 +1142,25 @@ mod tests {
             out["warnings"][0],
             "Identical duplicate labels retained: ['Angolo tubo sterzo']"
         );
+    }
+
+    #[test]
+    fn length_fields_match_the_python_host() {
+        let python = read("src/bikecraft/presets.py");
+        let line = python
+            .lines()
+            .find_map(|l| l.strip_prefix("LENGTH_FIELDS=set('"))
+            .unwrap();
+        let mut expected: Vec<&str> = line
+            .split('\'')
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .collect();
+        let mut ours = LENGTH_FIELDS.to_vec();
+        expected.sort_unstable();
+        ours.sort_unstable();
+        assert_eq!(ours, expected);
     }
 
     #[test]
