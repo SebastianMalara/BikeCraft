@@ -748,7 +748,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         })
                 })
                 .transpose()?;
-            let output = cad::export_step(object_member(p, "document")?, space, body_name, resources)?;
+            let output =
+                cad::export_step(object_member(p, "document")?, space, body_name, resources)?;
             serde_json::to_value(output).map_err(|e| CoreError::geometry(e.to_string()))
         }
         "frame.solve" | "frame.interfaces" => {
