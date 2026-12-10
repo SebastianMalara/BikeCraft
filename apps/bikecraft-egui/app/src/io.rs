@@ -261,6 +261,8 @@ pub mod web {
 
         pub(crate) fn record(&mut self, entry: Recent, bytes: Vec<u8>) -> bool {
             let Ok(json) = String::from_utf8(bytes) else { return false };
+            // Another tab may have cleared or changed the list since this one loaded it.
+            self.0 = Self::load().0;
             self.0.retain(|snapshot| snapshot.entry.path != entry.path);
             self.0.insert(0, Snapshot { entry, json });
             self.0.truncate(RECENT_LIMIT);

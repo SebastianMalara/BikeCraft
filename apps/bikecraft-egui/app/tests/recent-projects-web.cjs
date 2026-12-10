@@ -57,6 +57,10 @@ async function reopenAfterReload(page, name) {
         assert.equal(road.geometry.name, 'Road');
         await shot(page, 'recent-projects-saved');
         assert.deepEqual(await reopenAfterReload(page, 'saved-road'), road);
+        // Another tab clears recent projects (Settings → Privacy) while this tab
+        // still holds the old list in memory: its next save must not bring it back.
+        const KEY = 'bikecraft.recent-projects.v1';
+        await page.evaluate(key => localStorage.removeItem(key), KEY);
 
         const imported = structuredClone(road);
         imported.geometry.name = 'Reopened from the browser';
@@ -71,6 +75,8 @@ async function reopenAfterReload(page, name) {
         });
         await page.waitForTimeout(400);
         await shot(page, 'recent-projects-picked');
+        const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).map(s => s.entry.path), KEY);
+        assert.equal(stored.length, 1, `cleared snapshots came back: ${stored}`);
         await click(page, 314, 18); // Start while a project is open.
         await shot(page, 'recent-projects-picked-listed');
         const reopened = await reopenAfterReload(page, 'picked-project');
