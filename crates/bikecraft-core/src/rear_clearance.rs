@@ -529,6 +529,132 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
     json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Rotation checks cover the modeled crank arms and declared bolt heads. Tooth shape and other motion are not evaluated.","rows":rows})
 }
 
+/// Points on the kickstand plate's six faces at most 2 mm apart, and half the
+/// largest grid diagonal: every face point lies that close to a sample.
+fn plate_samples(plate: &Value) -> Option<(Vec<[f64; 3]>, f64)> {
+    let corners = crate::kickstand_plate::corners(plate)?;
+    let origin = corners[0];
+    // Edges from corner 0 along the plate's x, y and normal.
+    let edges = [1, 2, 4].map(|i| [0, 1, 2].map(|k| corners[i][k] - origin[k]));
+    let length = |e: [f64; 3]| e[0].hypot(e[1]).hypot(e[2]);
+    let steps = edges.map(|e| (length(e) / 2.).ceil().max(1.) as usize);
+    let mut points = Vec::new();
+    let mut reach: f64 = 0.;
+    for fixed in 0..3 {
+        let (a, b) = ((fixed + 1) % 3, (fixed + 2) % 3);
+        reach = reach.max(
+            (length(edges[a]) / steps[a] as f64).hypot(length(edges[b]) / steps[b] as f64) / 2.,
+        );
+        for side in [0., 1.] {
+            for i in 0..=steps[a] {
+                for j in 0..=steps[b] {
+                    let (u, v) = (i as f64 / steps[a] as f64, j as f64 / steps[b] as f64);
+                    points.push([0, 1, 2].map(|k| {
+                        origin[k] + side * edges[fixed][k] + u * edges[a][k] + v * edges[b][k]
+                    }));
+                }
+            }
+        }
+    }
+    Some((points, reach))
+}
+
+/// One kickstand plate row: the sampled plate surface against one solid.
+/// A sample inside the solid proves overlap; the lower bound subtracts the
+/// sample reach (1-Lipschitz distance).
+fn plate_row(plate: &Value, id: &str, kind: &str, target: Option<&Value>, basis: &str) -> Value {
+    let unevaluated = || json!({"part_id":"kickstand_plate","target_id":id,"target_kind":kind,"basis":basis,"status":"unevaluated","lower_mm":null,"upper_mm":null,"witness_mm":null});
+    let (Some(target), Some((points, reach))) = (target, plate_samples(plate)) else {
+        return unevaluated();
+    };
+    let (witness, upper) = points
+        .iter()
+        .map(|p| (p, distance(*p, target)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap();
+    let lower = upper - reach;
+    let status = if lower > 1e-9 {
+        "clear"
+    } else if upper < -1e-9 {
+        "overlap"
+    } else {
+        "inconclusive"
+    };
+    json!({"part_id":"kickstand_plate","target_id":id,"target_kind":kind,"basis":basis,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_mm":witness})
+}
+
+/// Clearance of the kickstand plate (#246) to the rear tyre, the chainrings
+/// and the rear disc rotor, from fitted component data. A missing wheel,
+/// chainring or rotor leaves its row unevaluated.
+pub fn kickstand(
+    plate: &Value,
+    wheel: Option<&Value>,
+    drive: Option<&Value>,
+    brakes: Option<&Value>,
+) -> Value {
+    let tire = wheel
+        .map(|w| json!({"kind":"tire","center_mm":w["center_mm"],"profile":w["profiles"]["tire"]}));
+    let mut rows = vec![plate_row(
+        plate,
+        "rear_tire",
+        "tire",
+        tire.as_ref(),
+        "Tire revolved study profile at the mounted wheel.",
+    )];
+    let rings: Vec<&Value> = drive
+        .into_iter()
+        .flat_map(|d| {
+            let primitives = d["primitives"].as_array().into_iter().flatten();
+            primitives.chain(
+                d["sprocket_outer_envelopes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten(),
+            )
+        })
+        .filter(|p| {
+            p["kind"] == "annulus"
+                && p["id"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("chainring_"))
+        })
+        .collect();
+    let ring_basis = "Fitted chainring annulus: pitch-circle proxy or declared outer envelope.";
+    if rings.is_empty() {
+        rows.push(plate_row(
+            plate,
+            "chainrings",
+            "chainring",
+            None,
+            ring_basis,
+        ));
+    }
+    for ring in rings {
+        rows.push(plate_row(
+            plate,
+            ring["id"].as_str().unwrap(),
+            "chainring",
+            Some(ring),
+            ring_basis,
+        ));
+    }
+    let rotor = brakes
+        .and_then(|b| b["primitives"].as_array())
+        .into_iter()
+        .flatten()
+        .find(|p| p["id"] == "rear_rotor" && p["kind"] == "annulus");
+    rows.push(plate_row(
+        plate,
+        "rear_rotor",
+        "disc_rotor",
+        rotor,
+        "Fitted rear disc rotor annulus.",
+    ));
+    json!({"method":"Plate surface sampled at most 2 mm apart; lower bound less half the largest sample spacing.",
+        "limitations":"Study solids only: the plate box without its holes against the fitted tyre, chainring and rotor envelopes. Unevaluated rows lack that component's geometry.",
+        "rows":rows})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -457,6 +457,11 @@ pub struct RearTriangle {
     /// Declared intent: the seat stays may differ per side (#137).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub seat_stays_per_side: bool,
+    /// A kickstand plate between the chain stays (#246), as JSON
+    /// ([`crate::kickstand_plate::Spec`]); kept as JSON to keep the web
+    /// build's startup module small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kickstand_plate: Option<Value>,
 }
 
 /// The left stay of a family mirrors the drive stay when every declaration
@@ -560,6 +565,9 @@ impl RearTriangle {
 impl RearTriangle {
     pub fn validate(&self) -> CoreResult<()> {
         self.dropouts.validate()?;
+        if let Some(plate) = &self.kickstand_plate {
+            crate::kickstand_plate::Spec::read(plate)?;
+        }
         for (role, bridge) in &self.bridges {
             if !["chain_bridge", "seat_bridge"].contains(&role.as_str()) {
                 return invalid("Unknown bridge position");
@@ -704,6 +712,7 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
         bridges: BTreeMap::new(),
         chain_stays_per_side: false,
         seat_stays_per_side: false,
+        kickstand_plate: None,
     })
 }
 
@@ -1572,6 +1581,21 @@ pub fn resolve(
         result["warnings"].as_array_mut().unwrap().push(json!(
             "Declared flange walls are separate CAD solids. Clearance checks exclude the flanges."
         ));
+    }
+    if let Some(plate) = &spec.kickstand_plate {
+        let plate = crate::kickstand_plate::Spec::read(plate)?;
+        let resolved = crate::kickstand_plate::resolve(&plate, &result["stays"], bb).map_err(
+            |mut error| {
+                error.message = format!("kickstand_plate: {}", error.message);
+                error
+            },
+        )?;
+        if resolved["asymmetric"] == true {
+            result["warnings"].as_array_mut().unwrap().push(json!(
+                "The chain stays are not mirrored at the kickstand plate station: the plate spans unequal attachment points."
+            ));
+        }
+        result["kickstand_plate"] = resolved;
     }
     Ok(result)
 }

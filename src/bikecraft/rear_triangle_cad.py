@@ -267,7 +267,44 @@ def compile_rear(rear):
             commands.extend(flange_commands(role, flange))
     for side in ('left', 'drive'):
         commands.extend(dropout_commands(side, rear['dropouts']))
+    if plate := rear.get('kickstand_plate'):
+        commands.extend(kickstand_plate_commands(plate))
     return commands
+
+
+def kickstand_plate_commands(plate):
+    """The kickstand plate (#246): its outline and hole pair sketched half a
+    thickness below the mid-plane, extruded along the plate normal."""
+    name = 'rear_kickstand_plate'
+    sketch = name + '_profile'
+    half_l, half_w = plate['length_mm']/2, plate['width_mm']/2
+    plane = {'origin': sub(plate['center_mm'], scale(plate['normal'], plate['thickness_mm']/2)),
+             'x_dir': plate['x_axis'], 'y_dir': plate['y_axis']}
+    outlines = ['outer_0', 'outer_1', 'outer_2', 'outer_3']
+    holes = [_command('sketch.circle.center', center=[h['x_mm'], h['y_mm']], radius=h['diameter_mm']/2)
+             for h in plate['holes']]
+    # The holes sit on the centreline with a web to every edge: a point 1 mm in
+    # from a corner is always material.
+    return [_command('sketch.create', plane=plane, name=sketch), *holes,
+            _command('sketch.line', points=[[-half_l, -half_w], [half_l, -half_w], [half_l, half_w], [-half_l, half_w]],
+                     closed=True, ids=outlines, infer=False),
+            _command('sketch.constraint.fix', entities=[f'c{i + 1}' for i in range(len(holes))] + outlines, fixed=True),
+            _command('sketch.finish'),
+            _command('solid.extrude', sketch=sketch, profiles=[{'point': [half_l - 1, half_w - 1]}],
+                     distance=plate['thickness_mm'], direction='positive', operation='new',
+                     body_name=name, name=name + '_extrude')]
+
+
+def kickstand_plate_expected(plate):
+    """Volume of the plate less its holes, and the bounding box of its corners."""
+    holes = sum(math.pi*(h['diameter_mm']/2)**2 for h in plate['holes'])
+    volume = (plate['length_mm']*plate['width_mm'] - holes)*plate['thickness_mm']
+    half = [plate['length_mm']/2, plate['width_mm']/2, plate['thickness_mm']/2]
+    axes = [plate['x_axis'], plate['y_axis'], plate['normal']]
+    reach = [sum(abs(axis[k])*h for axis, h in zip(axes, half)) for k in range(3)]
+    center = plate['center_mm']
+    return {'volume_mm3': volume, 'bbox': {'min': [c - r for c, r in zip(center, reach)],
+                                           'max': [c + r for c, r in zip(center, reach)]}}
 
 
 def bridge_drill_radial(bend, u, t):
@@ -568,6 +605,8 @@ def expected_bodies(rear):
         result['rear_dropout_'+side] = {'volume_mm3': volume, 'bbox': {
             'min': [origin[0]-half[0], min(ref, ref+sign*thickness), origin[2]-half[2]],
             'max': [origin[0]+half[0], max(ref, ref+sign*thickness), origin[2]+half[2]]}}
+    if plate := rear.get('kickstand_plate'):
+        result['rear_kickstand_plate'] = kickstand_plate_expected(plate)
     return result
 
 
