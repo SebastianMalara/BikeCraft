@@ -806,6 +806,14 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                     }
                     // The view's note tells whether the worker took it.
                     None => {
+                        if let Some(previous) = sel.get("stock_try") {
+                            if serde_json::from_str(previous)
+                                .ok()
+                                .is_some_and(|value| matches!(stock_plan(app, &report, &value), Some(Ok(_))))
+                            {
+                                store(app, "stock", previous.clone());
+                            }
+                        }
                         store(app, "stock_try", stock.to_string());
                         forget(app, &["status"]);
                         app.reset_draft();
