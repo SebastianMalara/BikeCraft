@@ -584,12 +584,12 @@ impl DriveConfig {
         self.rear_record().is_some_and(|r| dc::stepless_ends(r).is_some())
     }
 
-    /// The combined gears.
     /// A ratio on `scale` with the draft's wheel, cadence and crank length.
     pub fn value(&self, ratio: f64, scale: Scale) -> f64 {
         dc::scaled(ratio, scale, self.wheel_mm, self.state.cadence, self.state.crank_length)
     }
 
+    /// The combined gears.
     pub fn table(&self) -> dc::GearTable {
         let plan = &self.state.plan;
         let front = self.front_record().map_or_else(|| vec![1.0], dc::internal_ratios);
