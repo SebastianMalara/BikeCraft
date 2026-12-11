@@ -29,6 +29,13 @@ async function message(page) {
         assert.match(failed, /BikeCraft could not start/);
         if (shots) await broken.screenshot({ path: path.join(shots, 'startup-failed.png') });
 
+        // The catalogue download breaks (its own file, or its staged c/<hash>.json).
+        const noCatalog = await context.newPage();
+        await noCatalog.route(/\/catalog\.json|\/c\/[0-9a-f]+\.json/, route => route.abort());
+        await noCatalog.goto(base.href);
+        assert.match(await message(noCatalog), /component catalogue did not load/);
+        if (shots) await noCatalog.screenshot({ path: path.join(shots, 'catalogue-failed.png') });
+
         // A panic after the first frame.
         const crash = await context.newPage();
         const url = new URL(base.href);
@@ -38,7 +45,7 @@ async function message(page) {
         assert.match(stopped, /BikeCraft stopped on an error .*crash test.*Reload the page/s);
         assert.equal(await crash.getAttribute('#loading', 'role'), 'alert');
         if (shots) await crash.screenshot({ path: path.join(shots, 'panic-message.png') });
-        console.log('A failed start and a panic both show the page message.');
+        console.log('A failed start, a missing catalogue and a panic all show the page message.');
     } finally {
         await browser.close();
     }
