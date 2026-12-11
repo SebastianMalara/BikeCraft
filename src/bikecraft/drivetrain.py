@@ -101,12 +101,15 @@ class DrivetrainCatalogSelection(StrictModel):
     frame_fit: FrameFit | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def catalog_component(kind, component_id):
+def catalog_component(kind, component_id, *, allow_retired_cassette=False):
     from .catalog import load_catalog
     catalog = load_catalog()
     record = next((r for r in catalog['components']
                    if r['kind'] == kind and r['id'] == component_id), None)
     if record is None:
+        if allow_retired_cassette and kind == 'cassette' and component_id == 'sram-xg-1099-11-32':
+            # Keep the saved binding and use the project's teeth for calculations.
+            return {'id': component_id}
         raise ValueError(f'Unknown {kind} catalog reference: {component_id}')
     if fields := record.get('unofficial_values'):
         sources = {source['id']: source for source in catalog['sources'] if source.get('official') is False}
@@ -119,7 +122,9 @@ def catalog_component(kind, component_id):
 def internal_gearing(selection):
     if selection is None:
         return None, None, [1.0], 0
-    cassette_record = catalog_component('cassette', selection.cassette_id) if selection.cassette_id is not None else None
+    cassette_record = None
+    if selection.cassette_id is not None:
+        cassette_record = catalog_component('cassette', selection.cassette_id, allow_retired_cassette=True)
     if selection.internal_drive is None:
         return None, cassette_record, [1.0], 0
     drive = selection.internal_drive

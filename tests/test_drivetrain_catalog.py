@@ -98,6 +98,25 @@ def test_smallest_cog_is_a_minimum_in_python_and_rust(smallest, status):
     assert rust == (None if status == 'compatible' else python)
 
 
+def test_saved_retired_cassette_keeps_the_project_gearing():
+    cassette_id = 'sram-xg-1099-11-32'
+    assert search(cassette_id, 'cassette') == []
+    original = json.loads(Path('tests/fixtures/core_contract/v1/assembly_flat.json').read_text())
+    document = native_runtime.run('assembly.drivetrain', {'document': original})['document']
+    teeth = [11, 12, 14, 16, 18, 20, 22, 25, 28, 32]
+    document['drivetrain']['cassette'] = [
+        {'teeth': tooth, 'chainline_mm': 45 - index * 3.95, 'thickness_mm': 2}
+        for index, tooth in enumerate(teeth)
+    ]
+    document['drivetrain']['catalog'] = {'cassette_id': cassette_id}
+    reopened = load_project(json.loads(json.dumps(document)))
+    assert reopened.drivetrain.catalog.cassette_id == cassette_id
+    for drive in (native_runtime.run('assembly.solve', {'document': document})['drivetrain'],
+                  resolve_assembly(reopened)['drivetrain']):
+        assert drive['catalog']['cassette'] == {'id': cassette_id}
+        assert [row['teeth'] for row in drive['parameters']['cassette']] == teeth
+
+
 def single_drive(component_id, old=135, gear=None, fit=None):
     document = json.loads(Path('examples/gravel-drivetrain.json').read_text())
     document['frame']['geometry']['rear_old'] = old

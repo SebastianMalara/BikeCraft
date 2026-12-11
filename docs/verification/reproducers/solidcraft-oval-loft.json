@@ -1,0 +1,20 @@
+{"commands": [
+  {"command": "sketch.create", "params": {"name": "s0", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [18.0, 0], "minor_radius": 13.0}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [17.056, 0], "minor_radius": 12.056000000000001}},
+  {"command": "sketch.finish", "params": {}},
+  {"command": "sketch.create", "params": {"name": "s1", "plane": {"origin": [0, 0, 180], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [18.0, 0], "minor_radius": 13.0}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [17.2, 0], "minor_radius": 12.2}},
+  {"command": "sketch.finish", "params": {}},
+  {"command": "sketch.create", "params": {"name": "s2", "plane": {"origin": [0, 0, 268.49909398806506], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [18.0, 0], "minor_radius": 13.0}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [17.2, 0], "minor_radius": 12.2}},
+  {"command": "sketch.finish", "params": {}},
+  {"command": "sketch.create", "params": {"name": "s3", "plane": {"origin": [0, 0, 536.9981879761301], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [18.0, 0], "minor_radius": 13.0}},
+  {"command": "sketch.ellipse", "params": {"center": [0, 0], "major": [17.2, 0], "minor_radius": 12.2}},
+  {"command": "sketch.finish", "params": {}},
+  {"command": "solid.loft", "params": {"sections": [{"sketch": "s0", "profiles": [0]}, {"sketch": "s1", "profiles": [0]}], "operation": "new", "name": "loft0", "body_name": "tube"}},
+  {"command": "solid.loft", "params": {"sections": [{"sketch": "s1", "profiles": [0]}, {"sketch": "s2", "profiles": [0]}, {"sketch": "s3", "profiles": [0]}], "operation": "join", "name": "loft1", "targets": ["tube"]}}
+]}

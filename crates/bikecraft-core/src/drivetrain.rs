@@ -1067,11 +1067,21 @@ pub(crate) fn resolve(
     let internal_record = internal
         .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
         .transpose()?;
-    let cassette_record = s
+    let cassette_id = s
         .catalog
         .as_ref()
-        .and_then(|catalog| catalog.cassette_id.as_deref())
-        .map(|cid| resources.drivetrain_component(cid, "cassette"))
+        .and_then(|catalog| catalog.cassette_id.as_deref());
+    // Manufacturer sources disagree on this cassette's progression. Existing
+    // projects retain the binding and use their saved teeth for calculations.
+    let retired_cassette = cassette_id
+        .filter(|id| *id == "sram-xg-1099-11-32")
+        .map(|id| json!({"id": id}));
+    let cassette_record = cassette_id
+        .map(|id| {
+            resources
+                .drivetrain_component(id, "cassette")
+                .or_else(|error| retired_cassette.as_ref().ok_or(error))
+        })
         .transpose()?;
     let ratios = match internal_record {
         None => vec![1.],
