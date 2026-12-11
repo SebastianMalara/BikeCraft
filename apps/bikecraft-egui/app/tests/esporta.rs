@@ -823,3 +823,36 @@ fn starter_frame_tube_purchase_list() {
     app.panel_mut().unwrap().draft[i] = "-3".into();
     assert!(esporta::encode(app, "download_tubes").is_err(), "a negative allowance is refused");
 }
+
+/// #234: in native builds the tube purchase list ends with one line per
+/// filler alloy of the modelled fillets: the joints, the alloy and its
+/// nominal mass. Without joining there is none, and the workshop report has
+/// fillers only on request (their volume costs about a second).
+#[test]
+fn tube_purchase_list_names_the_filler_alloys() {
+    let mut h = harness((1650., 962.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
+    let mut document: serde_json::Value = serde_json::from_slice(&example("albarda-m.json")).unwrap();
+    let csv = |app: &BikeCraftApp, document: &serde_json::Value| {
+        let workshop = app.engine.query("frame.workshop", json!({"document": document, "setup": setup, "fillers": true})).unwrap();
+        (esporta::tube_purchase_csv(&workshop, &json!({}), document, 10., Lang::En), workshop)
+    };
+    let (plain, _) = csv(app, &document);
+    assert!(!plain.contains("\"filler:"), "{plain}");
+    document["joining"] = json!({"default": {"method": "tig"}, "joints": {"top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8}}});
+    let (text, workshop) = csv(app, &document);
+    let unasked = app.engine.query("frame.workshop", json!({"document": &document, "setup": setup})).unwrap();
+    assert!(unasked.get("fillers").is_none());
+    let col = |name: &str| esporta::TUBE_COLUMNS.iter().position(|c| *c == name).unwrap();
+    let line = text.lines().find(|l| l.starts_with("\"filler:top_head\"")).unwrap_or_else(|| panic!("{text}"));
+    let cells: Vec<&str> = line.split("\",\"").map(|c| c.trim_matches('"')).collect();
+    assert_eq!(cells[col("material")], "brass");
+    assert_eq!(cells[col("quantity")], "1");
+    assert!(cells[col("label")].contains("RBCuZn-C"), "{line}");
+    let head = workshop["fillers"]["joints"].as_array().unwrap().iter().find(|j| j["joint"] == "top_head").unwrap();
+    let mass = head["filler"]["mass_g"].as_f64().unwrap();
+    assert!(cells[col("basis")].starts_with(&format!("filler {mass:.1} g")), "{line}");
+    // The tube lines come first, unchanged.
+    assert_eq!(text.lines().take_while(|l| !l.starts_with("\"filler:")).count(), plain.lines().count());
+}

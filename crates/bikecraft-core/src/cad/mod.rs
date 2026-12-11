@@ -8,6 +8,8 @@
 //! Rust viewers can call [preview_mesh] for typed vertex and index buffers.
 
 mod features;
+#[cfg(not(target_family = "wasm"))]
+mod fillets;
 pub(crate) mod rear;
 mod studies;
 
@@ -703,6 +705,11 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     } else {
         None
     };
+    // #234: fillet bodies in native builds (Q170: not in the web preview).
+    #[cfg(not(target_family = "wasm"))]
+    let fillets = fillets::add(&mut bodies, &geometry, resolved, resources)?;
+    #[cfg(target_family = "wasm")]
+    let fillets: Option<Value> = None;
     let mut profile = "frame";
     if assembly {
         profile = "frame_and_wheels";
@@ -742,6 +749,9 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     let mut plan = new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)?;
     if let Some(features) = features {
         plan.study.insert("features".into(), features);
+    }
+    if let Some(fillets) = fillets {
+        plan.study.insert("joint_fillets".into(), fillets);
     }
     if legacy_yoke {
         plan.limitations.push(

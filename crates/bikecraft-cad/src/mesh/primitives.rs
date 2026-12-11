@@ -109,7 +109,24 @@ pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
         ),
         // Wall holes are outlined over the preview; STEP cuts them.
         Shape::Drilled { base, .. } => build(mesh, base),
+        #[cfg(not(target_family = "wasm"))]
+        Shape::JointFillet { sections, .. } => ring(mesh, sections),
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+/// Quads between consecutive closed sections, the last joined to the first,
+/// turned so the ring encloses a positive volume.
+fn ring(mesh: &mut Builder, sections: &[Vec<Vector>]) -> MeshResult {
+    let size = sections.first().map_or(0, Vec::len);
+    if sections.len() < 3 || size < 3 || sections.iter().any(|s| s.len() != size) {
+        return Err("A joint fillet needs three or more sections of three or more equal points");
+    }
+    let inside_out = crate::ring_volume(sections) > 0.;
+    for (section, next) in sections.iter().zip(sections.iter().cycle().skip(1)) {
+        quad_sides(mesh, section, next, inside_out);
+    }
+    Ok(())
 }
 
 fn prism(

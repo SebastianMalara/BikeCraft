@@ -967,7 +967,8 @@ def _main():
     elif args.command=='workshop':
         result=native_runtime.run('frame.workshop',{'document':json.loads(args.spec.read_text()),'setup':{
             'origin':args.origin,'tilt_deg':args.tilt_deg,
-            'head_lower_extension_mm':args.head_lower_extension_mm,'head_upper_extension_mm':args.head_upper_extension_mm}})
+            'head_lower_extension_mm':args.head_lower_extension_mm,'head_upper_extension_mm':args.head_upper_extension_mm},
+            'fillers':True})
         if args.format != 'json':
             sys.stdout.buffer.write(result[args.format.replace('-','_')].encode('utf-8'))
             return

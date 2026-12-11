@@ -109,7 +109,15 @@ The densities are typical values of each alloy class from supplier data sheets; 
 
 Volume tolerance: within 3 % of the rolling-ball fillet of the nominal radius on round tubes. The [tests](../../crates/bikecraft-core/src/fillet.rs) check a tube on a plane against the exact Pappus ring (within 0.2 %) and seven tube-on-tube joints from 45° to 120°, with radii of 2–8 mm, against an independent Monte Carlo of the rolling ball ([script](../../scripts/fillet_rolling_ball_reference.py)); all agree within 1.5 %. The fillet is a nominal body: a real bead or fillet differs from it more than this, so the volume and mass are estimates for planning, not a weighed value.
 
-The body enters the STEP model, the drawing, the mass and the BOM with the shared CAD body adapter (#231), in a later step.
+#### Where the fillet appears (native builds)
+
+The web build leaves the fillet geometry out of its startup module (decision Q170): the web shows no fillets, filler or fillet bodies. Native builds (app, CLI, MCP) add:
+
+- **CAD body.** `project.cad_plan`, `project.cad_mesh` and the native `project.cad_step` add a `joint_fillet` body `fillet_<joint>` per modelled fillet ([CAD body](step-ocp.md#joint-fillets-in-the-native-plan-234)). The plan's `study.joint_fillets` lists each fillet's joint, radius, `status` and `body`.
+- **Drawing.** The side view outlines each brazed fillet in the drawing plane, above and below its joint, with its radius (part **Joint fillets**). TIG beads, a few tenths of a millimetre on a 1:10 sheet, are left out.
+- **Filler mass.** `frame.workshop` with `"fillers": true` adds `fillers`: each fillet row (above, without its geometry) and the total `mass_g`. The CLI `workshop` command and the MCP `frame_workshop` tool ask for it; the app asks only for the tube purchase list, which ends with one line per filler alloy (its joints, the alloy and its mass). The volume integral takes about a second per frame, so the app's checks, joint sheet and 3D view, which rebuild on every edit, do not compute it, and the mass panel does not include the filler.
+
+`fillet::outlines` gives the same rows and sections as `beads` without the volume and filler, in a few milliseconds: the drawing and the CAD plan use it. The sections (about every 3° round the joint) run from the corner along the source tube to the ball's contact, round the ball to its contact on the mating tube, and back to the corner on that tube's surface. A fillet whose ball does not reach round the whole joint has no closed ring and stays `unsupported` in the plan.
 
 ## Materials and incompatible pairs
 

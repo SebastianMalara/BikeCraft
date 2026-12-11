@@ -79,6 +79,8 @@ bikecraft sheet progetto.json --paper a3 --scale 10 --format jpg --dpi 300 > tav
 
 MCP `drawing_image` restituisce il file in Base64 con tipo, dimensioni e revisione. Per il disegno intero passa `view`, `format` e `width_px` (1600 predefiniti). Per una tavola passa `settings` come per `drawing_sheet`, anche vuoto, e `dpi` (150 predefiniti). L’operazione nativa è `studio.raster`. L’inquadratura del canvas è disponibile in Studio.
 
+**Joint fillets (#234).** In native builds the side view of a project that sets joining outlines each brazed fillet in the drawing plane, above and below its joint, with its radius beside it. The part **Joint fillets** in Visible parts shows or hides them. The web drawing has none (Q170). [Fillet and filler](joining.md#fillet-and-filler-234)
+
 ## Perimetro
 
 Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py) · [Test immagini](../../tests/test_drawing_image.py) · [Test export in blocco](../../tests/test_drawing_batch.py)

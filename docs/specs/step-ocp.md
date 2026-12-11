@@ -102,6 +102,20 @@ The Python OCP backend (`bikecraft.step_ocp`) does not build `prism` or
 [OCP reopen test](../../tests/test_cad_features.py) (needs a native core built
 with `--features step`)
 
+## Joint fillets in the native plan (#234)
+
+A project that sets joining adds one `joint_fillet` body `fillet_<joint>` per
+modelled fillet or bead ([Fillet and filler](joining.md#fillet-and-filler-234)).
+The body is a closed ring through its sections, placed in the plan's space
+with the same rigid fit as the frame. STEP builds it as one B-spline face,
+periodic round the joint and round each section, turned so its normal points
+out; the preview meshes the faceted ring. Validation compares the reopened
+solid with the faceted ring's volume within 5 %: the smooth ring runs inside
+the chords of each section's arc (about 4 % at an 8 mm fillet), so the check
+catches a turned or broken solid, not the fillet model. Native builds only
+(Q170); the Python OCP backend does not build these bodies.
+[Rust tests](../../crates/bikecraft-host/tests/cad_plan.rs)
+
 ## API Python
 
 ```python

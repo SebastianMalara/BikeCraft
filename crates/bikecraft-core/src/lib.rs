@@ -443,7 +443,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.catalog_apply" => &["document", "slot", "snapshot", "gear_rows"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        "frame.workshop" => &["document", "setup"],
+        "frame.workshop" => &["document", "setup", "fillers"],
         "frame.miter_cnc" => &[
             "document",
             "joint",
@@ -844,6 +844,20 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     None => None,
                 };
                 let mut report = workshop::analyze(&spec, resources, setup, inspection.as_ref())?;
+                // #234: the filler of each fillet or bead, on request (about a
+                // second per frame, so not on every edit). Native only (Q170).
+                let fillers = match p.get("fillers") {
+                    None => false,
+                    Some(value) => value.as_bool().ok_or_else(|| {
+                        CoreError::new("validation_error", "/payload/fillers", "Expected a boolean")
+                    })?,
+                };
+                #[cfg(not(target_family = "wasm"))]
+                if fillers && spec.joining.is_some() {
+                    report["fillers"] = fillet::fillers(&spec, resources);
+                }
+                #[cfg(target_family = "wasm")]
+                let _ = fillers;
                 // The shell's standard and the feature holes to drill (#228).
                 report["bb_shell"] = bb_shell::report(&spec);
                 let solved = if document.get("assembly_version").is_some() {

@@ -72,6 +72,8 @@ pub const PART_GROUPS: &[(&str, &[Part])] = &[
                 None,
             ),
             ("extra-tubes", "[data-extra-tube]", None),
+            // #234: fillet outlines and radii (native builds).
+            ("joint-fillets", r#"[data-view-part="joint_fillets"]"#, None),
         ],
     ),
     (
@@ -496,7 +498,7 @@ mod tests {
         assert!(!read.active("top").is_hidden("fork"));
         assert!(Profile::read(&json!({"hidden":["nope"],"wheels":{}}), false).is_err());
         assert!(Profile::read(&json!({"hidden":["rider","rider"],"wheels":{}}), false).is_err());
-        assert_eq!(part_ids().count(), 43);
+        assert_eq!(part_ids().count(), 44);
     }
 
     #[test]

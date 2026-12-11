@@ -68,6 +68,10 @@ The cut list CSV appends `finished_mm`, `cut_mm`, the start and end `method`, `k
 
 The report's `joints` is the joint sheet: method and parameters (gap, fillet radius, socket depth or overlap, filler alloy), hard material diagnostics, the joint's tube angle and wall, and advisory fabrication notes per joint. Fields, notes and thresholds are in [Joint sheet](joining.md#joint-sheet-236). In the egui app the **Joint sheet** view of the workshop window shows it and exports it as a PDF.
 
+## Fillers (#234)
+
+With `"fillers": true` in the payload (native builds), a project that sets joining gets `fillers`: each TIG bead's and brazed fillet's nominal volume and filler mass, and the total `mass_g`. The CLI and the MCP tool always ask for it. Details and limits in [Fillet and filler](joining.md#fillet-and-filler-234).
+
 ## Finished-frame inspection
 
 The report also carries the finished-frame readings of the project (#242): `inspection.design` with the current design values, `inspection.records` with each record's design, measured value, signed deviation, tolerance and result, and `inspection_csv`. In the egui app the **Inspection** view of the workshop window lists them and downloads the CSV. The readings, their datum and how records stay bound to the measured revision are in [Finished-frame inspection](frame-inspection.md).

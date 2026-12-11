@@ -10,6 +10,10 @@ use cadrum::{DVec3, Solid, Tessellation};
 use std::f64::consts::{PI, TAU};
 
 const EXACT_VOLUME_TOLERANCE: f64 = 1e-7;
+/// A joint fillet's smooth ring against its faceted sections (#234): the
+/// B-spline runs inside the chords of each section's ball arc (about 4% at
+/// an 8 mm fillet), so the check catches a turned or broken solid.
+const JOINT_FILLET_VOLUME_TOLERANCE: f64 = 0.05;
 const APPROX_VOLUME_TOLERANCE: f64 = 1e-3;
 const DECLARED_VOLUME_TOLERANCE: f64 = 1e-6;
 const EXACT_BOUNDS_TOLERANCE: f64 = 1e-5;
@@ -207,6 +211,21 @@ impl Reference {
                 // The extrusion direction need not be normal to the outline plane.
                 let area = crate::signed_area(outline_mm).abs() * x.cross(y).dot(z).abs();
                 Self::exact(area, Some(bounds))
+            }
+            Shape::JointFillet { sections } => {
+                let volume = crate::ring_volume(sections).abs();
+                if !positive(volume) {
+                    return Err("invalid joint fillet sections".into());
+                }
+                // The smooth ring through the sections against the faceted
+                // ring; its kernel box is the ring's own.
+                Self {
+                    volume,
+                    volume_tolerance: JOINT_FILLET_VOLUME_TOLERANCE,
+                    method: Measurement::KernelIntegral,
+                    bounds: None,
+                    bounds_tolerance: 0.06,
+                }
             }
             Shape::Drilled { base, holes } => {
                 let stock = Self::from_shape(base)?;

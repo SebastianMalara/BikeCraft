@@ -12,6 +12,8 @@ mod drawing_labels;
 pub mod drawing_parts;
 mod editable_parts;
 pub mod export_variant;
+#[cfg(not(target_family = "wasm"))]
+mod joint_fillets;
 pub mod json;
 pub mod morph;
 pub mod rider_animation;
@@ -1945,6 +1947,8 @@ fn render(
             );
         }
         m.push_str("</g>");
+        #[cfg(not(target_family = "wasm"))]
+        joint_fillets::draw(&mut m, &g["joint_fillets"], style);
         tube_extents.extend(appearance::artwork(&mut m, marks));
         let drop_label = if style.scale.is_none() {
             let drop = format!("{:.1}", rear[2]);
@@ -2764,7 +2768,13 @@ fn preview_inner(
         &doc["cables"],
         resources,
     );
-    let geometry = pose.geometry(geometry);
+    #[cfg_attr(target_family = "wasm", allow(unused_mut))]
+    let mut geometry = pose.geometry(geometry);
+    // #234: each fillet's outline and radius in the side view (native builds, Q170).
+    #[cfg(not(target_family = "wasm"))]
+    if view == "side" && spec.joining.is_some() {
+        geometry["joint_fillets"] = joint_fillets::outlines(&spec, resources, pose);
+    }
     let draw = |style: Style| {
         let mut layer = if view == "side" {
             annotations::build(
@@ -3167,6 +3177,18 @@ mod tests {
         );
         // The other views keep the whole sheet for the drawing.
         assert!(!sheet(&document, "top").contains("joint-table"));
+        // #234 (native builds): the side view outlines each modelled fillet
+        // above and below its joint, with its radius; a lugged joint has none.
+        #[cfg(not(target_family = "wasm"))]
+        {
+            assert!(!plain.contains("joint_fillets"));
+            let part = &svg[svg.find(r#"data-view-part="joint_fillets""#).unwrap()..];
+            let head = &part[part.find(r#"data-joint-fillet="top_head""#).unwrap()..];
+            let head = &head[..head.find("</g>").unwrap()];
+            assert_eq!(head.matches("<polygon ").count(), 2, "{head}");
+            assert!(head.contains(">R 8"), "{head}");
+            assert!(!part.contains(r#"data-joint-fillet="down_head""#));
+        }
     }
 
     #[test]
