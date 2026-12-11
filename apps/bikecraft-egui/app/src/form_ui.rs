@@ -182,7 +182,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     f.spacing_mut().item_spacing.x = 6.0;
-    if matches!(cmd_id, "add_dim" | "add_note") {
+    // Nothing to edit (a result table, a list of checks): one Close button.
+    if matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only) {
         if widgets::button(&mut f, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
             app.close_panel();
         }

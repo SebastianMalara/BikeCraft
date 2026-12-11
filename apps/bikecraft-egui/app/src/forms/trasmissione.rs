@@ -1121,32 +1121,77 @@ fn fit_value(v: &Value) -> String {
     }
 }
 
-fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec<String>> {
+/// The panel that sets what a check needs: the derailleurs for their mount, the
+/// chainline panel, the chain panel for sizing, the configurator for the parts.
+fn check_place(slot: &str, key: &str) -> &'static str {
+    match key {
+        "mount" | "clamp_diameter" => "derailleurs",
+        "chainline" => "chainline",
+        _ if slot == "gates" || slot == "sizing" => "chain",
+        _ => configurator::CMD,
+    }
+}
+
+fn missing(v: &Value) -> bool {
+    v.is_null() || v.as_array().is_some_and(Vec::is_empty) || v.as_object().is_some_and(|o| o.values().all(Value::is_null))
+}
+
+/// Every check that is not a pass: failing ones first, then warnings, then the
+/// unverified ones, each with what is missing or wrong and the panel to fix it in.
+/// A mount check's value by its name ("UDH with hanger"), not its catalogue id.
+fn mount_value(c: &Ctx, v: &Value) -> String {
+    match v {
+        Value::String(m) => c.t(&format!("driveParts.mount.{m}")),
+        Value::Array(all) => all.iter().map(|m| mount_value(c, m)).collect::<Vec<_>>().join(" / "),
+        _ => fit_value(v),
+    }
+}
+
+/// "Project: 11 · Catalogue: 12", the two sides of a check in one line.
+fn compat_values(c: &Ctx, project: &str, catalog: &str) -> String {
+    format!("{}: {project} · {}: {catalog}", c.t("driveCompat.project"), c.t("driveCompat.catalog"))
+}
+
+/// Each check that is not met or still unknown, failures first: the check, its
+/// status, and in one wrapping column the part, both values and what to do, so
+/// the table still reads in a narrow panel.
+fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
     // drivetrain-wizard.js: reportRows and checkValues.
     let sizing = &drivetrain["metrics"]["sizing"];
-    let reports = drivetrain["catalog"].as_object().into_iter().flat_map(Map::values).chain(std::iter::once(&sizing["gates"]));
+    let reports =
+        drivetrain["catalog"].as_object().into_iter().flatten().map(|(k, v)| (k.as_str(), v)).chain([("gates", &sizing["gates"])]);
     let mut result = Vec::new();
-    for report in reports {
+    for (slot, report) in reports {
+        let part = record(report["id"].as_str().unwrap_or(""));
+        let part = if part.is_null() { value(&report["id"]) } else { bikecraft_core::drive_config::product_name(part) };
         for (key, check) in report["checks"].as_object().into_iter().flatten() {
             let verdict = match check["status"].as_str() {
-                Some("compatible" | "verified") => "pass",
+                Some("compatible" | "verified") => continue,
                 Some("warning") => "warning",
                 Some("incompatible") => "error",
                 _ => "unknown",
             };
-            if issues_only && !matches!(verdict, "warning" | "error") {
-                continue;
-            }
             let copy = check_label(key);
             let label = if copy.is_empty() { key.replace('_', " ") } else { c.t(copy) };
-            result.push(vec![
-                label,
-                c.t(&format!("driveWizard.verdict.{verdict}")),
-                value(&report["id"]),
-                fit_value(&check["required"]),
-                fit_value(&check["component"]),
-                if check["reason"] == "within_derailleur_margin" { c.t("driveWizard.margin") } else { value(&check["reason"]) },
-            ]);
+            let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
+            let what = match verdict {
+                "unknown" => match (missing(&check["required"]), missing(&check["component"])) {
+                    (true, true) => c.lang.f("driveCompat.missingBoth", &[("place", place), ("part", &part)]),
+                    (true, false) => c.lang.f("driveCompat.missingProject", &[("place", place)]),
+                    (false, true) => c.lang.f("driveCompat.missingCatalog", &[("part", &part)]),
+                    (false, false) => c.lang.f("driveCompat.unverified", &[("place", place)]),
+                },
+                "warning" if check["reason"] == "within_derailleur_margin" => c.t("driveWizard.margin"),
+                _ => c.lang.f("driveCompat.differs", &[("place", place)]),
+            };
+            let rank = match verdict {
+                "error" => 0,
+                "warning" => 1,
+                _ => 2,
+            };
+            let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
+            let values = compat_values(c, &shown(&check["required"]), &shown(&check["component"]));
+            result.push((rank, vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), format!("{part}\n{values}\n{what}")]));
         }
     }
     if let Some(status @ ("not_coplanar" | "overlapping_sprockets" | "below_minimum")) = sizing["status"].as_str() {
@@ -1166,36 +1211,32 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec
             _ => "sizing.below",
         };
         let pair = c.lang.f("sizing.pair", &[("front", &value(&sizing["front_teeth"])), ("rear", &value(&sizing["rear_teeth"]))]);
-        result.push(vec![
-            c.t(label),
-            c.t("driveWizard.verdict.error"),
-            "—".into(),
-            required,
-            actual,
-            c.lang.f(message, &[("pair", &pair)]),
-        ]);
+        let what = c.lang.f(message, &[("pair", &pair)]);
+        let values = compat_values(c, &required, &actual);
+        result.push((0, vec![c.t(label), c.t("driveWizard.verdict.error"), format!("{values}\n{what}")]));
     }
-    result
-}
-
-fn checks_table(c: &Ctx, f: &mut Form, result: Vec<Vec<String>>) {
-    if result.is_empty() {
-        f.notes.push(c.t("driveWizard.fitUnknown"));
-    } else {
-        f.push(rows(c, &["p3.check", "p3.fit_status", "p3.part", "p3.required", "p3.component", "p3.reason"], result));
-    }
+    result.sort_by_key(|(rank, _)| *rank);
+    result.into_iter().map(|(_, row)| row).collect()
 }
 
 fn compatibility(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { read_only: true, ..Form::default() };
     if installed(c, &mut f) {
         let drivetrain = &c.scene()["drivetrain"];
-        let problems = compatibility_rows(c, drivetrain, true);
-        let all = compatibility_rows(c, drivetrain, false);
-        if problems.is_empty() && !all.is_empty() && all.iter().all(|row| row[1] == c.lang.t("driveWizard.verdict.pass")) {
+        let checked = drivetrain["catalog"].as_object().is_some_and(|o| o.values().any(|r| r["checks"].is_object()))
+            || drivetrain["metrics"]["sizing"]["gates"]["checks"].is_object();
+        let open = compatibility_rows(c, drivetrain);
+        if !checked && open.is_empty() {
+            f.notes.push(c.lang.f("driveCompat.nothing", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+        } else if open.is_empty() {
             f.notes.push(c.t("driveWizard.compatible"));
         } else {
-            checks_table(c, &mut f, problems);
+            f.notes.push(c.lang.f("driveCompat.open", &[("count", &open.len().to_string())]));
+            f.push(rows(
+                c,
+                &["p3.check", "p3.fit_status", "driveCompat.what"],
+                open,
+            ));
         }
     }
     f

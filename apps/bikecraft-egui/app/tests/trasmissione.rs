@@ -994,3 +994,34 @@ fn derailleurs_panel_shows_and_picks_the_catalogue_model() {
     let catalog = &app.doc().document["drivetrain"]["catalog"];
     assert!(catalog["rear_derailleur_id"].is_null() && catalog["rear_derailleur_mount"].is_null(), "{catalog}");
 }
+
+#[test]
+fn compatibility_lists_each_open_requirement_and_where_to_fill_it() {
+    let mut h = harness();
+    let app = app(&mut h);
+    pick_rear_model(app, RX822);
+    app.open_command("drive_compat");
+    let lang = app.lang();
+    let table = observed_table(app);
+    let mount = table.iter().find(|r| r[0] == lang.t("driveWizard.mount")).unwrap_or_else(|| panic!("{table:?}"));
+    assert_eq!(mount[1], lang.t("driveWizard.verdict.unknown"));
+    assert!(mount[2].contains("RD-RX822-SGS"), "the part by name: {mount:?}");
+    assert!(mount[2].contains(lang.t("cmd.derailleurs")), "where to fill it: {mount:?}");
+    assert!(mount[2].contains(lang.t("driveParts.mount.udh_with_hanger")), "the mount by name: {mount:?}");
+    // The 12-speed derailleur on 10 cogs is listed with both counts, failures first.
+    let speeds = table.iter().position(|r| r[0] == lang.t("driveWizard.rearSpeeds")).expect("speed row");
+    assert_eq!(table[speeds][1], lang.t("driveWizard.verdict.error"));
+    let both = format!("{}: 10 · {}: 12", lang.t("driveCompat.project"), lang.t("driveCompat.catalog"));
+    assert!(table[speeds][2].contains(&both), "{:?}", table[speeds]);
+    assert!(speeds < table.iter().position(|r| r[0] == lang.t("driveWizard.mount")).unwrap());
+    let form = app.form().unwrap();
+    assert!(form.read_only);
+    assert!(!form.notes.contains(&lang.t("driveWizard.fitUnknown").to_string()));
+    // Filling the mount in takes its row away.
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    set(app, "mount", "udh_with_hanger");
+    assert!(app.apply_panel());
+    app.open_command("drive_compat");
+    assert!(observed_table(app).iter().all(|r| r[0] != app.lang().t("driveWizard.mount")));
+}

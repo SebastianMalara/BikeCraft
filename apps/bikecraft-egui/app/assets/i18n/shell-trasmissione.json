@@ -1871,6 +1871,86 @@
     "fr": "Maximum",
     "pt": "Máximo"
   },
+  "driveCompat.open": {
+    "en": "{count} requirements are not met or still need checking:",
+    "it": "{count} requisiti non sono rispettati o vanno ancora verificati:",
+    "de": "{count} Anforderungen sind nicht erfüllt oder noch zu prüfen:",
+    "es": "{count} requisitos no se cumplen o aún deben comprobarse:",
+    "fr": "{count} exigences ne sont pas remplies ou restent à vérifier :",
+    "pt": "{count} requisitos não são cumpridos ou ainda precisam de verificação:"
+  },
+  "driveCompat.nothing": {
+    "en": "No catalogue parts are chosen, so there is nothing to check yet. Choose them in {place}.",
+    "it": "Nessun componente del catalogo è scelto, quindi non c'è ancora nulla da verificare. Sceglili in {place}.",
+    "de": "Es sind keine Katalogteile gewählt, daher gibt es noch nichts zu prüfen. Wähle sie unter {place}.",
+    "es": "No hay piezas del catálogo elegidas, así que aún no hay nada que comprobar. Elígelas en {place}.",
+    "fr": "Aucune pièce du catalogue n’est choisie : il n’y a encore rien à vérifier. Choisissez-les dans {place}.",
+    "pt": "Não há peças do catálogo escolhidas, por isso ainda não há nada a verificar. Escolha-as em {place}."
+  },
+  "driveCompat.project": {
+    "en": "Project",
+    "it": "Progetto",
+    "de": "Projekt",
+    "es": "Proyecto",
+    "fr": "Projet",
+    "pt": "Projeto"
+  },
+  "driveCompat.catalog": {
+    "en": "Catalogue",
+    "it": "Catalogo",
+    "de": "Katalog",
+    "es": "Catálogo",
+    "fr": "Catalogue",
+    "pt": "Catálogo"
+  },
+  "driveCompat.what": {
+    "en": "Details",
+    "it": "Dettagli",
+    "de": "Details",
+    "es": "Detalles",
+    "fr": "Détails",
+    "pt": "Detalhes"
+  },
+  "driveCompat.missingProject": {
+    "en": "Not set in the project: fill it in under {place}.",
+    "it": "Non indicato nel progetto: compilalo in {place}.",
+    "de": "Im Projekt nicht angegeben: unter {place} eintragen.",
+    "es": "No indicado en el proyecto: complétalo en {place}.",
+    "fr": "Non indiqué dans le projet : renseignez-le dans {place}.",
+    "pt": "Não indicado no projeto: preencha-o em {place}."
+  },
+  "driveCompat.missingCatalog": {
+    "en": "The catalogue data of {part} do not give it: check the maker's documents.",
+    "it": "I dati di catalogo di {part} non lo riportano: controlla i documenti del produttore.",
+    "de": "Die Katalogdaten von {part} nennen es nicht: Herstellerunterlagen prüfen.",
+    "es": "Los datos de catálogo de {part} no lo indican: consulta los documentos del fabricante.",
+    "fr": "Les données du catalogue de {part} ne l’indiquent pas : consultez les documents du fabricant.",
+    "pt": "Os dados de catálogo de {part} não o indicam: consulte os documentos do fabricante."
+  },
+  "driveCompat.missingBoth": {
+    "en": "Neither the project nor the catalogue data of {part} give it: set it under {place} and check the maker's documents.",
+    "it": "Né il progetto né i dati di catalogo di {part} lo riportano: indicalo in {place} e controlla i documenti del produttore.",
+    "de": "Weder das Projekt noch die Katalogdaten von {part} nennen es: unter {place} angeben und Herstellerunterlagen prüfen.",
+    "es": "Ni el proyecto ni los datos de catálogo de {part} lo indican: indícalo en {place} y consulta los documentos del fabricante.",
+    "fr": "Ni le projet ni les données du catalogue de {part} ne l’indiquent : renseignez-le dans {place} et consultez les documents du fabricant.",
+    "pt": "Nem o projeto nem os dados de catálogo de {part} o indicam: indique-o em {place} e consulte os documentos do fabricante."
+  },
+  "driveCompat.unverified": {
+    "en": "Not verified yet: review it under {place}.",
+    "it": "Non ancora verificato: rivedilo in {place}.",
+    "de": "Noch nicht geprüft: unter {place} überprüfen.",
+    "es": "Aún sin verificar: revísalo en {place}.",
+    "fr": "Pas encore vérifié : revoyez-le dans {place}.",
+    "pt": "Ainda não verificado: reveja-o em {place}."
+  },
+  "driveCompat.differs": {
+    "en": "Does not match: change it under {place}.",
+    "it": "Non corrisponde: modificalo in {place}.",
+    "de": "Passt nicht: unter {place} ändern.",
+    "es": "No coincide: cámbialo en {place}.",
+    "fr": "Ne correspond pas : modifiez-le dans {place}.",
+    "pt": "Não corresponde: altere-o em {place}."
+  },
   "driveParts.model": {
     "en": "Model",
     "it": "Modello",
