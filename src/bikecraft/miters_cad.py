@@ -94,9 +94,14 @@ def apply_to_plan(plan, document, joints, command):
             raise ValueError(f'{joint}: possibile sovrapposizione con un altro taglio sul tubo.')
         name = 'miter_' + joint.replace(':', '_').replace('-', '_')
         profile = report.get('cut_profile') or {}
-        if profile.get('kind', 'miter') != 'miter' or profile.get('gap_mm', 0) > 0:
-            # #233: the joint method's cutters (gap-offset host, square socket cut).
+        if profile.get('kind', 'miter') != 'miter':
+            # #233: the socket's cutters (square cut, then the seat tube of a partial cut).
             envelopes = [(name + ('_seat' if i else ''), c) for i, c in enumerate(profile['cutters'])]
+        elif profile.get('gap_mm', 0) > 0:
+            # #233: the gap-offset hosts, only those that leave a face to verify.
+            index = {'target': 0, 'additional_target': 1}
+            envelopes = [(name + ('_seat' if index[key] else ''), profile['cutters'][index[key]])
+                         for key in overlap.get('active_targets', ['target'])]
         else:
             envelopes = [(name + ('_seat' if key == 'additional_target' else ''), report[key])
                          for key in overlap.get('active_targets', ['target'])]
