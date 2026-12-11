@@ -697,6 +697,9 @@ def main():
     add('step-through-restore', 'project.geometry', {'document':documents['step_through'],
         'changes':{'topology':None}})
     add('workshop-road', 'frame.workshop', {'document':road})
+    add('workshop-road-stock', 'frame.workshop', {'document':road, 'stock': {
+        'kerf_mm': 3, 'pieces': [{'spec': 'ZONA12750', 'length_mm': 750, 'location': 'rack A'},
+                                 {'spec': 'ZONL12670', 'length_mm': 670, 'quantity': 2}]}})
     add('workshop-bent', 'frame.workshop', {'document':documents['bent_seat'],
         'setup':{'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}})
     add('workshop-assembly', 'frame.workshop', {'document':assembly})
