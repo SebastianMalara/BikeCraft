@@ -635,6 +635,11 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
         let tube = lang.t(&format!("shop.memberLabels.{host}"));
         out.push((format!("drill:{host}"), lang.f("miter.drill.joint", &[("tube", tube)])));
     }
+    // #244: each gusset's flat 1:1 pattern.
+    for item in array(&scene["gussets"]["items"]) {
+        let id = item["id"].as_str().unwrap_or_default();
+        out.push((format!("gusset:{id}"), lang.f("miter.gusset.joint", &[("id", id)])));
+    }
     out
 }
 
@@ -830,6 +835,18 @@ fn miter(ctx: &Ctx) -> Form {
         let text = lang.f("miter.drill.summary", &[("wrap", &number(lang, &result["wrap_mm"])), ("holes", &holes)]);
         form.push(line("result", ctx.t("miter.drill.title"), text));
         push_preview(&mut form, ctx.t("miter.drill.title"), miter_preview_svg(app));
+        push_export(ctx, &mut form);
+        return form;
+    }
+    if joint.starts_with("gusset:") {
+        let g = &result["gusset"];
+        let size = [&g["length_mm"], &g["height_mm"], &g["thickness_mm"]].map(|v| number(lang, v));
+        let text = lang.f(
+            "miter.gusset.summary",
+            &[("length", &size[0]), ("height", &size[1]), ("thickness", &size[2]), ("area", &number(lang, &g["flat_area_mm2"]))],
+        );
+        form.push(line("result", ctx.t("miter.gusset.title"), text));
+        push_preview(&mut form, ctx.t("miter.gusset.title"), miter_preview_svg(app));
         push_export(ctx, &mut form);
         return form;
     }

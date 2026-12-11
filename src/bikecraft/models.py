@@ -106,6 +106,8 @@ class FrameSpec(StrictModel):
     seat_sleeve_lower: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     # #243: validated by the core (seat_slot.rs).
     seat_slot: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # #244: validated by the core (gusset.rs).
+    gussets: list[dict[str, Any]] = Field(default_factory=list, exclude_if=lambda v: not v)
     rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     topology: FrameTopology | None = Field(default=None, exclude_if=lambda v: v is None)
     tandem_variant: Literal["diamond","step-through","mixte","branched"] | None = Field(default=None, exclude_if=lambda v: v is None)

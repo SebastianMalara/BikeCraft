@@ -81,6 +81,10 @@ bikecraft sheet progetto.json --paper a3 --scale 10 --format jpg --dpi 300 > tav
 
 MCP `drawing_image` restituisce il file in Base64 con tipo, dimensioni e revisione. Per il disegno intero passa `view`, `format` e `width_px` (1600 predefiniti). Per una tavola passa `settings` come per `drawing_sheet`, anche vuoto, e `dpi` (150 predefiniti). L’operazione nativa è `studio.raster`. L’inquadratura del canvas è disponibile in Studio.
 
+## Gussets (#244)
+
+The side and top views draw each gusset under `data-gusset="<id>"`: a plate with its own outline in the side view (a concave edge stays concave), a wrap and the top view as the outline of its solid.
+
 ## Perimetro
 
 Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py) · [Test immagini](../../tests/test_drawing_image.py) · [Test export in blocco](../../tests/test_drawing_batch.py)

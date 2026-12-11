@@ -699,6 +699,7 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
             .iter()
             .any(|k| present(&normalized[k])))
         || present(&resolved["seat_slot"])
+        || present(&resolved["gussets"])
     {
         Some(features::add(&mut bodies, &solved, resolved)?)
     } else {

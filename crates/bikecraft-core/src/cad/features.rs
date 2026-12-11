@@ -166,6 +166,7 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> Core
         solved["accessories"]["primitives"].as_array(),
         solved["cables"]["primitives"].as_array(),
         frame["seat_slot"]["primitives"].as_array(),
+        frame["gussets"]["primitives"].as_array(),
     ];
     for p in primitives.into_iter().flatten().flatten() {
         let id = text(p, "id")?;

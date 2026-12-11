@@ -107,6 +107,9 @@ pub struct FrameSpec {
     /// #243: the slot, relief hole and clamp at the seat tube's top end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seat_slot: Option<crate::seat_slot::SeatSlot>,
+    /// #244: plate or wrap gussets at the head-tube and BB joints.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gussets: Vec<crate::gusset::Gusset>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rear_triangle: Option<crate::rear_triangle::RearTriangle>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -180,6 +183,7 @@ impl Default for FrameSpec {
             seat_sleeve: None,
             seat_sleeve_lower: None,
             seat_slot: None,
+            gussets: Vec::new(),
             rear_triangle: None,
             topology: None,
             longtail: None,
@@ -248,6 +252,7 @@ impl FrameSpec {
         if let Some(slot) = &self.seat_slot {
             slot.validate()?;
         }
+        crate::gusset::validate(&self.gussets)?;
         if let Some(topology) = &self.topology {
             topology.validate()?;
             if topology.omit_seat_tube

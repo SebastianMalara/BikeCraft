@@ -60,6 +60,7 @@ pub fn drill_rows(solved: &Value) -> Vec<Value> {
 pub use miters::extra_host_envelope;
 #[cfg(test)]
 mod feature_tests;
+pub mod gusset;
 pub mod models;
 mod placement;
 mod power_unit;
@@ -960,6 +961,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 language: miter_exports::Language::parse(p.get("template_language"))?,
                 holes: Vec::new(),
             };
+            // #244: a gusset's flat 1:1 pattern.
+            if let Some(id) = joint.strip_prefix("gusset:") {
+                let frame = geometry::solve(&spec, resources)?;
+                return gusset::flat_study(id, &frame["gussets"], &output);
+            }
             // #230: the holes to drill go on the member's templates, and on a
             // drill-only wrap for a host without one.
             let drill = joint.strip_prefix("drill:");

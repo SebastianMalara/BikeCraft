@@ -223,6 +223,7 @@ pub fn new_in(
             "seat_sleeve",
             "seat_sleeve_lower",
             "seat_slot",
+            "gussets",
             "topology",
             "longtail",
             "front_cargo",

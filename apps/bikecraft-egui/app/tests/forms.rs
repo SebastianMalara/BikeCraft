@@ -587,3 +587,31 @@ fn seat_slot_is_edited_with_the_sleeves_and_warns_at_the_joint() {
     apply_one(a);
     assert!(geo(a)["seat_slot"].is_null());
 }
+
+/// #244: a gusset per joint is edited next to the sleeves, drawn from the
+/// resolved scene and offered as a flat 1:1 pattern in the workshop.
+#[test]
+fn gussets_are_edited_with_the_sleeves_and_offered_flat() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("sleeves");
+    set(a, "gusset.top_head.on", "true");
+    set(a, "gusset.top_head.length_mm", "70");
+    set(a, "gusset.down_bb.on", "true");
+    set(a, "gusset.down_bb.form", "wrap");
+    apply_one(a);
+    let gussets = geo(a)["gussets"].as_array().unwrap().clone();
+    let joints: Vec<(&str, &str, f64)> =
+        gussets.iter().map(|g| (g["id"].as_str().unwrap(), g["form"].as_str().unwrap(), g["length_mm"].as_f64().unwrap())).collect();
+    assert_eq!(joints, [("top_head", "plate", 70.0), ("down_bb", "wrap", 60.0)]);
+    assert_eq!(a.doc().drawing.scene["gussets"]["items"].as_array().unwrap().len(), 2);
+    let offered = forms::officina::miter_joints(a);
+    for id in ["gusset:top_head", "gusset:down_bb"] {
+        assert!(offered.iter().any(|(j, _)| j == id), "{offered:?}");
+    }
+    a.open_command("sleeves");
+    set(a, "gusset.top_head.on", "false");
+    set(a, "gusset.down_bb.on", "false");
+    apply_one(a);
+    assert!(geo(a)["gussets"].as_array().is_none_or(|g| g.is_empty()), "{}", geo(a)["gussets"]);
+}

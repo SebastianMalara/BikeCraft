@@ -589,3 +589,90 @@ fn seat_slot_is_cut_in_step() {
         "{removed} {expected}"
     );
 }
+
+fn gusseted_frame(resources: &Resources) -> Value {
+    let mut document = feature_frame(resources);
+    document["frame"]["geometry"]["gussets"] = json!([
+        {"id":"head","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1.5},
+        {"id":"bb","joint":"down_bb","form":"wrap","length_mm":50,"height_mm":30,"thickness_mm":1}
+    ]);
+    document
+}
+
+/// Each gusset is a named prism body whose plate starts at the resolved
+/// corner, half its thickness below the centre plane, and the side drawing
+/// shows it under its id.
+#[test]
+fn gussets_are_bodies_and_drawn() {
+    let resources = resources();
+    let document = gusseted_frame(&resources);
+    let solved = bikecraft_core::execute(
+        &json!({"contract_version":1,"operation":"assembly.solve","payload":{"document":document}}),
+        &resources,
+    );
+    assert_eq!(solved["ok"], true, "{}", solved["errors"]);
+    let item = &solved["result"]["geometry"]["gussets"]["items"][0];
+    let plan = cad::plan(&document, cad::Space::Frame, &resources).unwrap();
+    let body = plan
+        .bodies
+        .iter()
+        .find(|b| b.name == "feature_gusset_head")
+        .unwrap();
+    let cad::Shape::Prism {
+        origin_mm, z_axis, ..
+    } = &body.shape
+    else {
+        panic!("the gusset is not a prism")
+    };
+    for i in 0..3 {
+        let corner = item["corner_mm"][i].as_f64().unwrap();
+        assert!((origin_mm[i] + z_axis[i] * 0.75 - corner).abs() < 1e-9);
+    }
+    assert!(plan.bodies.iter().any(|b| b.name == "feature_gusset_bb"));
+    let svg = bikecraft_presentation::preview(&document, "side", &resources).unwrap()["svg"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for id in ["head", "bb"] {
+        assert!(svg.contains(&format!("data-gusset=\"{id}\"")), "{id}");
+    }
+}
+
+/// The STEP solids have the plate's flat area times its thickness, and the
+/// wrap's length × developed width × thickness.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn gussets_are_solids_in_step() {
+    let resources = resources();
+    let plan = cad::plan(&gusseted_frame(&resources), cad::Space::Ground, &resources).unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    let volume = |name: &str| {
+        export
+            .report
+            .bodies
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap()
+            .reopened_volume_mm3
+    };
+    let plan_body = plan
+        .bodies
+        .iter()
+        .find(|b| b.name == "feature_gusset_head")
+        .unwrap();
+    let cad::Shape::Prism { outline_mm, .. } = &plan_body.shape else {
+        panic!()
+    };
+    let n = outline_mm.len();
+    let area = (0..n)
+        .map(|i| {
+            let (a, b) = (outline_mm[i], outline_mm[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.;
+    assert!((volume("feature_gusset_head") / (area * 1.5) - 1.).abs() < 1e-3);
+    assert!((volume("feature_gusset_bb") / (50. * 30. * 1.) - 1.).abs() < 1e-2);
+}

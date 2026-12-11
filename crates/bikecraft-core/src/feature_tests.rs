@@ -1263,3 +1263,96 @@ fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
     )
     .is_err());
 }
+
+/// The distance from `p` to the line through `a` and `b`.
+fn from_axis(p: Vector, a: Vector, b: Vector) -> f64 {
+    let u = crate::geometry::unit(crate::geometry::sub(b, a)).unwrap();
+    crate::geometry::norm(crate::interfaces::cross(crate::geometry::sub(p, a), u))
+}
+
+/// A plate gusset starts where the member's and host's outer surfaces meet
+/// (its corner is one radius off each axis, measured here from the solved
+/// tubes); its flat pattern is the outline at 1:1 with the length and
+/// height edges from the corner, and a wrap's is its developed rectangle.
+#[test]
+fn gussets_sit_in_the_joint_corner_and_export_flat_at_full_size() {
+    let r = resources();
+    let doc = geometry_edit(
+        &road(&r),
+        json!({"gussets":[
+            {"id":"head","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1.5},
+            {"id":"lower","joint":"down_head","length_mm":70,"height_mm":45,"thickness_mm":1.5,"outline":"concave"},
+            {"id":"bb","joint":"down_bb","form":"wrap","length_mm":50,"height_mm":30,"thickness_mm":1}]}),
+        &r,
+    )
+    .unwrap();
+    let g = frame_solve(&doc, &r);
+    let items = g["gussets"]["items"].as_array().unwrap();
+    let ids: Vec<&str> = g["gussets"]["primitives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["gusset_head", "gusset_lower", "gusset_bb"]);
+    let point = |key: &str| vector(&g["points"][key]).unwrap();
+    let top = &g["tubes"]["top_tube"];
+    let corner = vector(&items[0]["corner_mm"]).unwrap();
+    let rm = top["stock"]["od"].as_f64().unwrap() / 2.;
+    let rh = doc["geometry"]["head_od"].as_f64().unwrap() / 2.;
+    let head = from_axis(corner, point("head_bottom"), point("head_top"));
+    let member = from_axis(
+        corner,
+        vector(&top["start"]).unwrap(),
+        vector(&top["end"]).unwrap(),
+    );
+    assert!((member - rm).abs() < 1e-6, "{member} {rm}");
+    assert!((head - rh).abs() < 1e-6, "{head} {rh}");
+    // The plate's triangle: 1/2 L H sin(angle between the tubes).
+    let flat = |i: usize| -> Vec<[f64; 2]> {
+        serde_json::from_value(items[i]["flat_mm"].clone()).unwrap()
+    };
+    let tri = flat(0);
+    let sine = tri[2][1] / 40.;
+    let area = items[0]["flat_area_mm2"].as_f64().unwrap();
+    assert!((area - 0.5 * 60. * 40. * sine).abs() < 1e-6);
+    assert!(items[1]["flat_area_mm2"].as_f64() < Some(0.5 * 70. * 45.));
+    assert_eq!(items[2]["flat_area_mm2"], 1500.);
+    // The DXF outline at 1:1, closed, with no clock lines.
+    let export = miter(&doc, "gusset:head", json!({"template_format":"dxf"}), &r);
+    assert_eq!(export["status"], "flat_pattern");
+    let dxf = decoded(&export["template_export"]);
+    assert!(dxf_layer(&dxf, "CLOCK").is_empty());
+    let outer = &dxf_layer(&dxf, "OUTER")[0];
+    assert_eq!(outer.len(), 4);
+    assert_eq!(outer[0], outer[3]);
+    let side = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let mut sides: Vec<f64> = (0..3).map(|i| side(outer[i], outer[i + 1])).collect();
+    sides.sort_by(f64::total_cmp);
+    assert!(sides.iter().any(|s| (s - 60.).abs() < 1e-3), "{sides:?}");
+    assert!(sides.iter().any(|s| (s - 40.).abs() < 1e-3), "{sides:?}");
+    let pdf = miter(
+        &doc,
+        "gusset:head",
+        json!({"template_format":"pdf","paper":"a4"}),
+        &r,
+    );
+    let text = decoded(&pdf["template_export"]);
+    assert!(
+        text.contains("Print check: 100 mm") && text.contains("Extent"),
+        "pdf"
+    );
+    let wrap = miter(&doc, "gusset:bb", json!({}), &r);
+    assert!(wrap["template_svg"]
+        .as_str()
+        .unwrap()
+        .contains("Gusset · bb"));
+    for bad in [
+        json!([{"id":"a","joint":"seat_stay","length_mm":60,"height_mm":40,"thickness_mm":1}]),
+        json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1},
+               {"id":"a","joint":"down_bb","length_mm":60,"height_mm":40,"thickness_mm":1}]),
+        json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":9}]),
+    ] {
+        assert!(geometry_edit(&road(&r), json!({ "gussets": bad }), &r).is_err());
+    }
+}

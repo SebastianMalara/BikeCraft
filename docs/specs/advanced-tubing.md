@@ -290,6 +290,12 @@ In MCP passa a `project_geometry` il progetto con `changes.seat_sleeve` per il s
 
 The same ids are in the workshop's drilling list, the seat-tube [drill wrap](miter-templates.md#feature-holes-and-drill-wraps-230) (datum at the open top end), the drawing's hole table and side view, the 3D view's outlines and the [CAD plan](step-ocp.md). Tubi › Sleeves edits the slot and shows its warnings. [Tests](../../crates/bikecraft-core/src/feature_tests.rs) · [CAD and drawing](../../crates/bikecraft-host/tests/cad_plan.rs)
 
+## Gussets (#244)
+
+`geometry.gussets` is a list of gussets, each with a unique `id`, a `joint` (`top_head`: under the top tube against the head tube; `down_head`: over the down tube against the head tube; `down_bb`: over the down tube against the seat tube at the BB), a `form`, `length_mm` and `height_mm` (10–250), `thickness_mm` (0.5–6) and an `outline`. A `plate` (the default) lies in the frame's centre plane, half its thickness on each side, from the corner where the member's and host's outer surfaces meet: `length_mm` along the member, `height_mm` along the host, closed by a straight edge (`triangle`) or a quadratic edge pulled toward the corner (`concave`). A `wrap` is a sheet on the member's outer wall from the same corner station, `length_mm` along it and `height_mm` around it, developed at mid-thickness and centred on the generator facing the corner.
+
+`frame.solve` reports `gussets.items` (`corner_mm`, the member and host, `flat_mm`, the flat outline, and `flat_area_mm2`) and one `extruded_outline` primitive per gusset, `gusset_<id>`. The bodies are drawn in the side and top views under `data-gusset`, become [CAD and STEP solids](step-ocp.md), and each exports a [flat 1:1 pattern](miter-templates.md#gusset-flat-patterns-244). Tubi › Sleeves edits one gusset per joint. Gussets are not fused to the tubes: the plan keeps them as separate bodies, and a gusset does not change the miters, the mass or the stiffness study. [Tests](../../crates/bikecraft-core/src/feature_tests.rs) · [CAD and drawing](../../crates/bikecraft-host/tests/cad_plan.rs)
+
 ## Testimoni indipendenti e prove ancora aperte
 
 | Caso | Risultato indipendente |

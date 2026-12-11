@@ -134,5 +134,109 @@
   "es": "La ranura llega a {reach} y corta también el manguito superior.",
   "fr": "La fente descend à {reach} et coupe aussi le manchon supérieur.",
   "pt": "A ranhura chega a {reach} e corta também a manga superior."
+ },
+ "gusset.title": {
+  "it": "Fazzoletti di rinforzo",
+  "en": "Gussets",
+  "de": "Knotenbleche",
+  "es": "Cartelas de refuerzo",
+  "fr": "Goussets",
+  "pt": "Reforços"
+ },
+ "gusset.add.top_head": {
+  "it": "Fazzoletto orizzontale–sterzo",
+  "en": "Top tube to head tube gusset",
+  "de": "Knotenblech Oberrohr–Steuerrohr",
+  "es": "Cartela tubo superior–dirección",
+  "fr": "Gousset tube horizontal–douille",
+  "pt": "Reforço tubo superior–caixa de direção"
+ },
+ "gusset.add.down_head": {
+  "it": "Fazzoletto obliquo–sterzo",
+  "en": "Down tube to head tube gusset",
+  "de": "Knotenblech Unterrohr–Steuerrohr",
+  "es": "Cartela tubo diagonal–dirección",
+  "fr": "Gousset tube diagonal–douille",
+  "pt": "Reforço tubo diagonal–caixa de direção"
+ },
+ "gusset.add.down_bb": {
+  "it": "Fazzoletto obliquo–movimento centrale",
+  "en": "Down tube to BB gusset",
+  "de": "Knotenblech Unterrohr–Tretlager",
+  "es": "Cartela tubo diagonal–pedalier",
+  "fr": "Gousset tube diagonal–boîtier",
+  "pt": "Reforço tubo diagonal–movimento pedaleiro"
+ },
+ "gusset.form": {
+  "it": "Forma",
+  "en": "Form",
+  "de": "Form",
+  "es": "Forma",
+  "fr": "Forme",
+  "pt": "Forma"
+ },
+ "gusset.form.plate": {
+  "it": "Piastra piana",
+  "en": "Flat plate",
+  "de": "Flaches Blech",
+  "es": "Placa plana",
+  "fr": "Plaque plane",
+  "pt": "Placa plana"
+ },
+ "gusset.form.wrap": {
+  "it": "Lamiera avvolta",
+  "en": "Wrap",
+  "de": "Umlaufend",
+  "es": "Envolvente",
+  "fr": "Enveloppant",
+  "pt": "Envolvente"
+ },
+ "gusset.outline": {
+  "it": "Profilo",
+  "en": "Outline",
+  "de": "Kontur",
+  "es": "Contorno",
+  "fr": "Contour",
+  "pt": "Contorno"
+ },
+ "gusset.outline.triangle": {
+  "it": "Triangolare",
+  "en": "Triangle",
+  "de": "Dreieckig",
+  "es": "Triangular",
+  "fr": "Triangulaire",
+  "pt": "Triangular"
+ },
+ "gusset.outline.concave": {
+  "it": "Concavo",
+  "en": "Concave",
+  "de": "Konkav",
+  "es": "Cóncavo",
+  "fr": "Concave",
+  "pt": "Côncavo"
+ },
+ "gusset.length": {
+  "it": "Lunghezza sul tubo",
+  "en": "Length along the tube",
+  "de": "Länge entlang des Rohrs",
+  "es": "Longitud a lo largo del tubo",
+  "fr": "Longueur le long du tube",
+  "pt": "Comprimento ao longo do tubo"
+ },
+ "gusset.height": {
+  "it": "Altezza sul tubo ospite",
+  "en": "Height along the host",
+  "de": "Höhe entlang des Trägerrohrs",
+  "es": "Altura a lo largo del tubo receptor",
+  "fr": "Hauteur le long du tube porteur",
+  "pt": "Altura ao longo do tubo recetor"
+ },
+ "gusset.thickness": {
+  "it": "Spessore",
+  "en": "Thickness",
+  "de": "Dicke",
+  "es": "Espesor",
+  "fr": "Épaisseur",
+  "pt": "Espessura"
  }
 }

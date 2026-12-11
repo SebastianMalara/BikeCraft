@@ -154,6 +154,10 @@ The samples' `axial_mm`, the depth ranges and `solid_overlap` are those of the m
 
 [Tests](../../crates/bikecraft-core/src/feature_tests.rs): centres on round templates and on an oval 40 × 28 drill wrap measured independently to within 0.1 mm, the seam-spanning bottle boss, the tilted slot's outline against its developed opening on the DXF `HOLES` layer, PDF tiling and print check, an unchanged fish-mouth with and without holes, and the BB shell drill wrap. The drawing's hole table is described in [drawing-sheet.md](drawing-sheet.md).
 
+## Gusset flat patterns (#244)
+
+`frame.miter` with `joint: "gusset:<id>"` returns the [gusset's](advanced-tubing.md#gussets-244) flat pattern (`status: "flat_pattern"`): a plate's outline, or a wrap's developed rectangle, at 1:1 with no clock lines. The PDF header names the extent, the DXF outline is on the `OUTER` layer with the datum `flat pattern`, and the 100 mm print check and PDF tiling work as for the cut templates. Officina lists the patterns next to the drill wraps. [Test](../../crates/bikecraft-core/src/feature_tests.rs): the DXF outline is closed and its length and height edges measure the declared sizes within 0.001 mm.
+
 ## Limiti e verifica
 
 L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare le giunzioni ai forcellini, sorgenti con conicità a tratti, ovali variabili o curve, altre quote e una distinta di taglio completa. Le [quote d’officina e la distinta attuale](workshop-report.md) coprono il perimetro geometrico disponibile. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.

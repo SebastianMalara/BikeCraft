@@ -312,6 +312,8 @@ pub(crate) struct Template<'a> {
     holes: Vec<WrapHole>,
     /// A drill-only wrap: a datum line in place of the cut.
     drill: bool,
+    /// #244: a flat 1:1 pattern without clock lines.
+    flat: bool,
 }
 
 /// A socket mark: the developed line and its depth past the square cut.
@@ -346,6 +348,7 @@ impl<'a> Template<'a> {
             mark_depth,
             holes: Vec::new(),
             drill: false,
+            flat: false,
         }
     }
 
@@ -361,6 +364,29 @@ impl<'a> Template<'a> {
         );
         template.language = language;
         template.drill = true;
+        template
+    }
+
+    /// A flat 1:1 pattern (#244): the closed outline, moved to start at the
+    /// origin, as the outer line.
+    pub(crate) fn flat(label: &'a str, language: Language, outline: &[Point]) -> Self {
+        let low = [0, 1].map(|i| outline.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min));
+        let mut outer: Vec<Point> = outline
+            .iter()
+            .map(|p| [p[0] - low[0], p[1] - low[1]])
+            .collect();
+        outer.extend(outer.first().copied());
+        let width = outer.iter().map(|p| p[0]).fold(0., f64::max);
+        let mut template = Self::new(
+            label,
+            false,
+            [0., 0., 0., 0., width],
+            [outer, Vec::new()],
+            None,
+        );
+        template.clock = [[[0.; 2]; 2]; 5];
+        template.language = language;
+        template.flat = true;
         template
     }
 
@@ -411,7 +437,16 @@ impl<'a> Template<'a> {
     }
 
     fn legend(&self) -> &'static str {
-        if self.drill {
+        if self.flat {
+            self.language.choose(
+                "Sagoma piana 1:1 · stampa al 100%",
+                "Flat pattern 1:1 · print at 100%",
+                "Flachzuschnitt 1:1 · bei 100 % drucken",
+                "Patrón plano 1:1 · imprimir al 100 %",
+                "Gabarit à plat 1:1 · imprimer à 100 %",
+                "Molde plano 1:1 · imprimir a 100 %",
+            )
+        } else if self.drill {
             self.language.choose(
                 "Riferimento all’estremità · fori con croce al centro · stampa al 100%",
                 "Datum line at the tube end · holes with centre crosses · print at 100%",
@@ -509,6 +544,7 @@ impl<'a> Template<'a> {
             mark_depth,
             holes: Vec::new(),
             drill: false,
+            flat: false,
         }
     }
 
@@ -543,7 +579,21 @@ impl<'a> Template<'a> {
     ) -> Value {
         match format {
             Export::Pdf(paper, ink) => {
-                let section = if let Some([a, b]) = self.cone_diameters {
+                let section = if self.flat {
+                    format!(
+                        "{} {} x {} mm",
+                        self.language.choose(
+                            "Ingombro",
+                            "Extent",
+                            "Abmessungen",
+                            "Dimensiones",
+                            "Encombrement",
+                            "Dimensões"
+                        ),
+                        self.language.number(self.width, 1),
+                        self.language.number(self.depth, 1)
+                    )
+                } else if let Some([a, b]) = self.cone_diameters {
                     format!(
                         "{} {} / {} mm",
                         self.language
@@ -638,13 +688,17 @@ impl<'a> Template<'a> {
         if self.touches_edge {
             let _ = write!(svg, r##"<text x="10" y="20" fill="#963a00">{edge}</text>"##);
         }
-        let _ = write!(
-            svg,
-            r#"<text x="{:.6}" y="27">{top}</text><text x="{:.6}" y="27" text-anchor="middle">{bottom_label}</text><text x="{:.6}" y="27" text-anchor="end">{top}</text></g><g fill="none" stroke-width="0.25">"#,
-            10. + self.clock[0][0][0],
-            10. + self.clock[2][0][0],
-            10. + self.clock[4][0][0]
-        );
+        if self.flat {
+            svg.push_str(r#"</g><g fill="none" stroke-width="0.25">"#);
+        } else {
+            let _ = write!(
+                svg,
+                r#"<text x="{:.6}" y="27">{top}</text><text x="{:.6}" y="27" text-anchor="middle">{bottom_label}</text><text x="{:.6}" y="27" text-anchor="end">{top}</text></g><g fill="none" stroke-width="0.25">"#,
+                10. + self.clock[0][0][0],
+                10. + self.clock[2][0][0],
+                10. + self.clock[4][0][0]
+            );
+        }
         for (path, dash) in [
             (&self.outer, ""),
             (&self.inner, r#" stroke-dasharray="1.5 1""#),
@@ -760,7 +814,9 @@ impl<'a> Template<'a> {
             .filter(|c| c.is_ascii_graphic())
             .take(40)
             .collect();
-        let datum = if self.cone_diameters.is_some() {
+        let datum = if self.flat {
+            "flat pattern"
+        } else if self.cone_diameters.is_some() {
             "conical sector"
         } else {
             "upper seam at X=0"
@@ -808,8 +864,8 @@ impl<'a> Template<'a> {
                 -(y - hole.radius - 2.)
             );
         }
-        for line in self.clock {
-            dxf_path(&mut out, "CLOCK", &line);
+        for line in self.clock.iter().filter(|_| !self.flat) {
+            dxf_path(&mut out, "CLOCK", line);
         }
         let scale_y = self.depth + 14.;
         dxf_path(&mut out, "SCALE", &[[0., scale_y], [100., scale_y]]);
@@ -946,7 +1002,7 @@ impl<'a> Template<'a> {
             MARGIN,
             height - 30.,
             9.,
-            if self.drill {
+            if self.drill || self.flat {
                 self.legend()
             } else {
                 self.language.choose(
@@ -1070,7 +1126,7 @@ impl<'a> Template<'a> {
             ),
         ] {
             let x = self.clock[index][0][0];
-            if row == 0 && x >= x0 && x <= x0 + view_w {
+            if row == 0 && !self.flat && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
                 self.pdf_text(&mut content, place, top + 2., 7., label);
             }

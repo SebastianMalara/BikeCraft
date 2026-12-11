@@ -758,6 +758,9 @@ fn solve_with_seat_policy(
             .map(|s| [s.setback_mm, s.setback_mm + s.length_mm]);
         result["seat_slot"] = slot.resolve([from, st], path, od, &members, sleeve)?;
     }
+    if !spec.gussets.is_empty() {
+        result["gussets"] = crate::gusset::resolve(&spec.gussets, &result, spec)?;
+    }
     crate::longtail::validate_project_clearance(spec, &result)?;
     result["ground_points"] = Value::Object(
         result["points"]
