@@ -124,9 +124,7 @@ fn selected<'a>(app: &'a BikeCraftApp, sel: &BTreeMap<String, String>) -> Option
 fn presets(app: &BikeCraftApp) -> &'static [Value] {
     static PRESETS: OnceLock<Vec<Value>> = OnceLock::new();
     PRESETS.get_or_init(|| {
-        let response =
-            bikecraft_core::execute(&json!({"contract_version":1,"operation":"component.library","payload":{}}), app.engine.resources());
-        response["result"]["presets"]
+        super::componenti::registry(app)["presets"]
             .as_array()
             .into_iter()
             .flatten()
@@ -136,7 +134,7 @@ fn presets(app: &BikeCraftApp) -> &'static [Value] {
     })
 }
 
-fn tube_label(c: &Ctx, tube: &str) -> String {
+pub(super) fn tube_label(c: &Ctx, tube: &str) -> String {
     c.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") })
 }
 
@@ -518,15 +516,11 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 /// percent) comes from the solved station. Miter edges keep their defaults,
 /// since the edge is only known once that reference is solved.
 fn keep_station(app: &BikeCraftApp, item: &Item, before: &str, placement: &mut Value) {
-    let Some(s) = item.report["placement"]["station_mm"].as_f64() else { return };
-    let Ok(solved) = app.engine.query("assembly.solve", json!({"document": app.doc().document})) else { return };
-    let g = &solved["geometry"];
+    let here = &item.report["placement"];
+    // Both resolvers report the host length for every tube (the solved
+    // geometry's `tubes` only holds the top and down tubes).
+    let (Some(s), Some(length)) = (here["station_mm"].as_f64(), item.report["tube_length_mm"].as_f64()) else { return };
     let xyz = |v: &Value| -> Option<[f64; 3]> { Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?]) };
-    let tube = &g["tubes"][item.tube()];
-    let (Some(a), Some(b)) = (xyz(&tube["start"]), xyz(&tube["end"])) else { return };
-    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    let chord = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-    let length = g["tubing"][item.tube()]["path"]["length_mm"].as_f64().unwrap_or(chord);
     // The run covers [low, high]: end references count back from the end.
     let v = item.value;
     let span = if item.mount { (v["count"].as_f64().unwrap_or(1.0) - 1.0) * v["spacing_mm"].as_f64().unwrap_or(0.0) } else { 0.0 };
@@ -541,8 +535,11 @@ fn keep_station(app: &BikeCraftApp, item: &Item, before: &str, placement: &mut V
             placement["offset_mm"] = json!(0.0);
         }
         Some("joint") => {
-            let Some(j) = placement["joint"].as_str().and_then(|n| xyz(&g["points"][n])) else { return };
-            let along = ((j[0] - a[0]) * d[0] + (j[1] - a[1]) * d[1] + (j[2] - a[2]) * d[2]) / chord;
+            // The joint's station: its projection on the tangent at the feature.
+            let Ok(solved) = app.engine.query("assembly.solve", json!({"document": app.doc().document})) else { return };
+            let joint = placement["joint"].as_str().and_then(|n| xyz(&solved["geometry"]["points"][n]));
+            let (Some(j), Some(p), Some(t)) = (joint, xyz(&here["surface_mm"]), xyz(&here["tangent"])) else { return };
+            let along = s + (j[0] - p[0]) * t[0] + (j[1] - p[1]) * t[1] + (j[2] - p[2]) * t[2];
             placement["offset_mm"] = json!(round(low - along.clamp(0.0, length)));
         }
         _ => {}

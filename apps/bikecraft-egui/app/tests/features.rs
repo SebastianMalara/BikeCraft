@@ -65,6 +65,25 @@ fn point(v: &Value) -> [f64; 3] {
     [0, 1, 2].map(|i| v[i].as_f64().unwrap())
 }
 
+// The solved geometry's `tubes` only holds the top and down tubes: a new axial
+// reference on the seat tube kept the old offset and moved the bosses.
+#[test]
+fn a_new_axial_reference_keeps_seat_tube_bosses_in_place() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "bottle-bosses-m5-64-seat");
+    let station = |a: &BikeCraftApp| solved(a, "mounts", "attacco-1")["placement"]["station_mm"].as_f64().unwrap();
+    let start = station(a);
+    a.form_instant("axial", "end");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!((station(a) - (start + 64.0)).abs() < 0.02, "end: {} from {start}", station(a));
+    a.form_instant("axial", "joint");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!((station(a) - start).abs() < 0.5, "joint: {} from {start}", station(a));
+    a.form_instant("axial", "percent");
+    assert!((station(a) - start).abs() < 0.5, "percent: {} from {start}", station(a));
+}
+
 #[test]
 fn presets_add_edit_duplicate_and_delete_with_one_undo_step_each() {
     let mut h = harness();

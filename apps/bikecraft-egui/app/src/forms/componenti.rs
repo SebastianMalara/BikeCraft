@@ -944,7 +944,7 @@ fn bottles(c: &Ctx) -> Form {
     options.extend(mounts(doc).into_iter().filter_map(|row| {
         let id = row["id"].as_str()?;
         let tube = row["tube"].as_str()?;
-        Some((id.into(), format!("{id} · {}", c.t(&format!("attachment.tube.{tube}")))))
+        Some((id.into(), format!("{id} · {}", super::features::tube_label(c, tube))))
     }));
     let pick = selector(c, "mount", "componenti.mount", options, "");
     let subject = pick.value.clone();
@@ -1502,7 +1502,7 @@ fn slot_label(c: &Ctx, slot: &str) -> String {
     }
 }
 
-fn registry(app: &BikeCraftApp) -> &'static Value {
+pub(super) fn registry(app: &BikeCraftApp) -> &'static Value {
     static REGISTRY: OnceLock<Value> = OnceLock::new();
     REGISTRY.get_or_init(|| app.engine.query("component.library", json!({})).unwrap_or_default())
 }

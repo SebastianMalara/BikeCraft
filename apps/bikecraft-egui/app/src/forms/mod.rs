@@ -604,6 +604,9 @@ mod tests {
             ("ciclista", include_str!("ciclista.rs")),
             ("trasmissione", include_str!("trasmissione.rs")),
             ("studi", include_str!("studi.rs")),
+            ("features", include_str!("features.rs")),
+            ("giunzioni", include_str!("giunzioni.rs")),
+            ("ispezione", include_str!("ispezione.rs")),
         ];
         for (name, source) in forms {
             assert!(!source.contains("bikecraft_core::execute("), "{name} calls the core directly");
