@@ -41,6 +41,9 @@ fn bounds(key: &str) -> Option<(f64, f64)> {
         "width_mm" => (2.0, 15.0),
         "opening_mm" | "stand_off_mm" => (0.0, 20.0),
         "channels" => (1.0, 4.0),
+        "tilt_along_deg" | "tilt_side_deg" => (-60.0, 60.0),
+        "slot_angle_deg" => (-90.0, 90.0),
+        "end_radius_mm" => (0.0, 7.5),
         _ => return None,
     })
 }
@@ -295,11 +298,24 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
                 options(c, "features.type.", FITTINGS),
                 v["fitting"].as_str().unwrap_or("cable"),
             ));
+            // The drilling tool (#227): axis, tilts and the slot's turn and end radius.
+            let tool = &v["tool"];
+            let axis = tool["axis"].as_str().unwrap_or("normal");
+            f.push(c.choice("tool_axis", "features.toolAxis", options(c, "features.toolAxis.", &["normal", "radial"]), axis));
+            for (key, label) in
+                [("tilt_along_deg", "features.tiltAlong"), ("tilt_side_deg", "features.tiltSide"), ("slot_angle_deg", "features.slotAngle")]
+            {
+                f.push(number(c, key, label, Unit::Deg, Some(tool[key].as_f64().unwrap_or(0.0))));
+            }
         }
         f.push(number(c, "length_mm", "cables.guide.length", Unit::Mm, num("length_mm")));
         f.push(number(c, "width_mm", if kind == "clip" { "cables.clip.bore" } else { "cables.guide.width" }, Unit::Mm, num("width_mm")));
         if kind == "clip" {
             f.push(number(c, "opening_mm", "cables.clip.opening", Unit::Mm, Some(num("opening_mm").unwrap_or(2.0))));
+        }
+        if kind == "port" {
+            let radius = v["tool"]["end_radius_mm"].as_f64().unwrap_or(num("width_mm").unwrap_or(5.0) / 2.0);
+            f.push(number(c, "end_radius_mm", "features.endRadius", Unit::Mm, Some(radius)));
         }
         if kind != "port" {
             f.push(number(c, "channels", "cables.guide.channels", Unit::Plain, num("channels")));
@@ -315,6 +331,25 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
         f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{a:.1}°")));
         if let Some(status) = r["reference"]["miter_status"].as_str() {
             f.info("r.miter", &c.t("features.miter"), status.replace('_', " "));
+        }
+        let tool = &item.report["tool"];
+        if let Some(angle) = tool["tool_angle_deg"].as_f64() {
+            f.info("r.tool", &c.t("features.toolAngle"), format!("{angle:.1}°"));
+            let opening = &tool["opening"];
+            f.info("r.opening", &c.t("features.opening"), format!("{} × {}", mm(c, &opening["along_mm"]), mm(c, &opening["around_mm"])));
+            let limits: Vec<String> = tool["cut_limits"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|l| c.t(&format!("features.limit.{l}")))
+                .collect();
+            let cut = if limits.is_empty() {
+                c.t("features.cut.planned")
+            } else {
+                format!("{} · {}", c.t("features.cut.marker"), limits.join(" · "))
+            };
+            f.info("r.cut", &c.t("features.cut"), cut);
         }
     }
     if let Some(preset) = v["preset"].as_str() {
@@ -423,8 +458,15 @@ fn settle(record: &mut Value, placement: &mut Value, mount: bool, joint: &str) {
         r.insert("stand_off_mm".into(), json!(0));
         let length = r.get("length_mm").and_then(Value::as_f64).unwrap_or(width);
         r.insert("length_mm".into(), json!(length.max(width)));
+        // A full round end follows the width; a smaller radius stays within it.
+        if let Some(tool) = r.get_mut("tool").and_then(Value::as_object_mut) {
+            if tool.get("end_radius_mm").and_then(Value::as_f64).is_some_and(|e| e >= width / 2.0) {
+                tool.remove("end_radius_mm");
+            }
+        }
     } else {
         r.remove("fitting");
+        r.remove("tool");
     }
 }
 
@@ -453,6 +495,8 @@ fn apply(d: &Draft) -> Outcome {
                 placement[key] = value.clone();
             }
             "count" => record[key] = json!(value.as_str().and_then(|s| s.parse::<u8>().ok()).unwrap_or(1)),
+            "tool_axis" => record["tool"]["axis"] = value.clone(),
+            "tilt_along_deg" | "tilt_side_deg" | "slot_angle_deg" | "end_radius_mm" => record["tool"][key] = value.clone(),
             "channels" => record[key] = json!(value.as_f64().unwrap_or(1.0).round() as u64),
             _ => record[key] = value.clone(),
         }

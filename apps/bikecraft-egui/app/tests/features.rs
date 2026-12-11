@@ -288,3 +288,36 @@ fn markers_open_the_editor_and_the_tree_groups_features_by_tube() {
     assert_eq!(rows, [("features", "m:attacco-1"), ("features", "g:guida-1"), ("features", "g:guida-2")]);
     assert!(forms::has_form("features"));
 }
+
+/// Angled ports (#227): the editor writes the drilling tool, the resolved part
+/// shows the tool angle, the wall opening and why it is still a marker, and
+/// changing the kind away from a port drops the tool.
+#[test]
+fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "port-entry-down-tube");
+    let id = "guida-1";
+    assert!(guide(a, id).get("tool").is_none());
+    set(a, "tilt_along_deg", "30");
+    set(a, "end_radius_mm", "2");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    // The core stores the whole tool: the axis and untouched angles included.
+    let saved = json!({"axis":"normal","tilt_along_deg":30.0,"tilt_side_deg":0.0,"slot_angle_deg":0.0,"end_radius_mm":2.0});
+    assert_eq!(guide(a, id)["tool"], saved);
+    let tool = &solved(a, "guides", id)["tool"];
+    assert!((tool["tool_angle_deg"].as_f64().unwrap() - 30.0).abs() < 1e-6, "{tool}");
+    assert_eq!(tool["cut_limits"], json!(["tool_angle", "slot_shape"]));
+    let form = a.form().unwrap();
+    let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
+    assert_eq!(info("r.tool"), "30.0°");
+    assert!(info("r.cut").starts_with("Marker · tilted tool"), "{}", info("r.cut"));
+    // Out of range: refused before solving.
+    set(a, "tilt_side_deg", "75");
+    assert!(!a.apply_panel());
+    assert_eq!(guide(a, id)["tool"], saved);
+    // A guide has no drilling tool.
+    a.form_instant("kind", "guide");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!(guide(a, id).get("tool").is_none());
+}

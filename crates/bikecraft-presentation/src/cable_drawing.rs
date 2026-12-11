@@ -119,6 +119,35 @@ fn clock(layout: &Value, hole: &Value) -> f64 {
     })
 }
 
+/// Slot length × width, plus the end radius when it is not a full round
+/// end and the slot angle when the slot is turned (#227).
+fn size(hole: &Value) -> String {
+    let (length, width, tool) = (n(&hole["length_mm"]), n(&hole["width_mm"]), &hole["tool"]);
+    let mut text = format!("{length} × {width}");
+    if let Some(r) = tool["end_radius_mm"]
+        .as_f64()
+        .filter(|r| (r - width / 2.).abs() > 1e-9)
+    {
+        write!(text, " R{r}").unwrap();
+    }
+    if let Some(a) = tool["slot_angle_deg"].as_f64().filter(|a| *a != 0.) {
+        write!(text, " ∠{a}°").unwrap();
+    }
+    text
+}
+
+/// The operation, and for a marker the limits that keep it from a CAD cut.
+fn status(hole: &Value) -> Cell {
+    let mut cell = label(hole["port_status"].as_str().unwrap());
+    for limit in hole["tool"]["cut_limits"].as_array().into_iter().flatten() {
+        let words = label(&format!("limit_{}", limit.as_str().unwrap_or("")));
+        for (text, word) in cell.iter_mut().zip(words) {
+            write!(text, " · {word}").unwrap();
+        }
+    }
+    cell
+}
+
 pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &mut [f64; 4]) {
     let holes = layout["drillings"].as_array().unwrap();
     let routes = layout["routes"].as_array().unwrap();
@@ -153,12 +182,13 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     }
     if !holes.is_empty() {
         let mut rows = vec![[
-            "port", "line", "purpose", "mode", "tube", "station", "clock", "size", "status",
+            "port", "line", "purpose", "mode", "tube", "station", "clock", "tool", "size", "status",
         ]
         .map(label)
         .to_vec()];
         for h in holes {
             let refs = h["routes"].as_array().unwrap();
+            let tool = &h["tool"];
             let empty = [Value::Null];
             for r in if refs.is_empty() {
                 &empty[..]
@@ -173,8 +203,11 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                     label(h["tube"].as_str().unwrap()),
                     raw(&format!("{:.1}", n(&h["station_mm"]))),
                     raw(&format!("{:.1}", clock(layout, h))),
-                    raw(&format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"]))),
-                    label(h["port_status"].as_str().unwrap()),
+                    raw(&tool["tool_angle_deg"]
+                        .as_f64()
+                        .map_or("—".into(), |a| format!("{a:.1}°"))),
+                    raw(&size(h)),
+                    status(h),
                 ]);
             }
         }
@@ -212,4 +245,27 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     }
     bounds[3] = y - bounds[1];
     svg.push_str("</g>");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The schedule's tool and size cells (#227): the tool angle, a slot's end
+    /// radius and turn, and the limits that keep a port a marker.
+    #[test]
+    fn size_and_status_name_the_slot_and_its_cut_limits() {
+        let hole = json!({"length_mm":10,"width_mm":4,"port_status":"marker_only",
+            "tool":{"tool_angle_deg":30,"end_radius_mm":1,"slot_angle_deg":15,"cut_limits":["tool_angle","slot_shape"]}});
+        assert_eq!(size(&hole), "10 × 4 R1 ∠15°");
+        assert_eq!(
+            status(&hole)[1],
+            "Marker · tilted tool · turned or radiused slot"
+        );
+        let plain = json!({"length_mm":8,"width_mm":4,"port_status":"straight_round_host",
+            "tool":{"tool_angle_deg":0,"end_radius_mm":2,"slot_angle_deg":0,"cut_limits":[]}});
+        assert_eq!(size(&plain), "8 × 4");
+        assert_eq!(status(&plain)[0], "Taglio CAD previsto");
+    }
 }

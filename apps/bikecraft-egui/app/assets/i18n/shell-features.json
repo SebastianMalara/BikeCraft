@@ -582,5 +582,125 @@
     "es": "Orificio de drenaje Ø 4",
     "fr": "Trou de drainage Ø 4",
     "pt": "Furo de drenagem Ø 4"
+  },
+  "features.toolAxis": {
+    "it": "Asse dell’utensile",
+    "en": "Tool axis",
+    "de": "Werkzeugachse",
+    "es": "Eje de la herramienta",
+    "fr": "Axe de l’outil",
+    "pt": "Eixo da ferramenta"
+  },
+  "features.toolAxis.normal": {
+    "it": "Normale alla superficie",
+    "en": "Surface normal",
+    "de": "Flächennormale",
+    "es": "Normal a la superficie",
+    "fr": "Normale à la surface",
+    "pt": "Normal à superfície"
+  },
+  "features.toolAxis.radial": {
+    "it": "Radiale",
+    "en": "Radial",
+    "de": "Radial",
+    "es": "Radial",
+    "fr": "Radial",
+    "pt": "Radial"
+  },
+  "features.tiltAlong": {
+    "it": "Inclinazione verso la fine del tubo",
+    "en": "Tilt toward the tube end",
+    "de": "Neigung zum Rohrende",
+    "es": "Inclinación hacia el final del tubo",
+    "fr": "Inclinaison vers la fin du tube",
+    "pt": "Inclinação para o fim do tubo"
+  },
+  "features.tiltSide": {
+    "it": "Inclinazione laterale",
+    "en": "Sideways tilt",
+    "de": "Seitliche Neigung",
+    "es": "Inclinación lateral",
+    "fr": "Inclinaison latérale",
+    "pt": "Inclinação lateral"
+  },
+  "features.slotAngle": {
+    "it": "Rotazione dell’asola",
+    "en": "Slot rotation",
+    "de": "Drehung des Langlochs",
+    "es": "Giro de la ranura",
+    "fr": "Rotation de la lumière",
+    "pt": "Rotação do rasgo"
+  },
+  "features.endRadius": {
+    "it": "Raggio alle estremità",
+    "en": "End radius",
+    "de": "Endradius",
+    "es": "Radio de los extremos",
+    "fr": "Rayon des extrémités",
+    "pt": "Raio das extremidades"
+  },
+  "features.toolAngle": {
+    "it": "Angolo dell’utensile dalla normale",
+    "en": "Tool angle from the normal",
+    "de": "Werkzeugwinkel zur Normalen",
+    "es": "Ángulo de la herramienta desde la normal",
+    "fr": "Angle de l’outil depuis la normale",
+    "pt": "Ângulo da ferramenta desde a normal"
+  },
+  "features.opening": {
+    "it": "Apertura sulla parete (lungo × attorno)",
+    "en": "Wall opening (along × around)",
+    "de": "Wandöffnung (längs × umlaufend)",
+    "es": "Abertura en la pared (a lo largo × alrededor)",
+    "fr": "Ouverture dans la paroi (long × autour)",
+    "pt": "Abertura na parede (ao longo × em volta)"
+  },
+  "features.cut": {
+    "it": "Lavorazione",
+    "en": "Operation",
+    "de": "Bearbeitung",
+    "es": "Mecanizado",
+    "fr": "Usinage",
+    "pt": "Maquinagem"
+  },
+  "features.cut.planned": {
+    "it": "Taglio CAD previsto",
+    "en": "Planned CAD cut",
+    "de": "CAD-Schnitt vorgesehen",
+    "es": "Corte CAD previsto",
+    "fr": "Découpe CAO prévue",
+    "pt": "Corte CAD previsto"
+  },
+  "features.cut.marker": {
+    "it": "Marcatore",
+    "en": "Marker",
+    "de": "Markierung",
+    "es": "Marcador",
+    "fr": "Repère",
+    "pt": "Marcador"
+  },
+  "features.limit.host": {
+    "it": "tubo non supportato",
+    "en": "unsupported tube",
+    "de": "Rohr nicht unterstützt",
+    "es": "tubo no admitido",
+    "fr": "tube non pris en charge",
+    "pt": "tubo não suportado"
+  },
+  "features.limit.tool_angle": {
+    "it": "utensile inclinato",
+    "en": "tilted tool",
+    "de": "geneigtes Werkzeug",
+    "es": "herramienta inclinada",
+    "fr": "outil incliné",
+    "pt": "ferramenta inclinada"
+  },
+  "features.limit.slot_shape": {
+    "it": "asola ruotata o con raggio",
+    "en": "turned or radiused slot",
+    "de": "gedrehtes Langloch oder Eckradius",
+    "es": "ranura girada o con radio",
+    "fr": "lumière tournée ou à rayon",
+    "pt": "rasgo rodado ou com raio"
   }
 }

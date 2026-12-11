@@ -210,3 +210,225 @@ fn catalogue_presets_solve_on_a_real_frame() {
         assert!(g["placement"]["surface_mm"].is_array(), "{}", p["id"]);
     }
 }
+
+// ----- angled ports and slots (#227) ---------------------------------------------------
+
+fn dot(a: Vector, b: Vector) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+fn sub(a: Vector, b: Vector) -> Vector {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+/// Distance from a point to the line through `origin` along the unit `axis`.
+fn off_line(p: Vector, origin: Vector, axis: Vector) -> f64 {
+    let d = sub(p, origin);
+    let along = dot(d, axis);
+    (dot(d, d) - along * along).max(0.).sqrt()
+}
+
+fn port(id: &str, tool: Value, size: (f64, f64)) -> Value {
+    json!({"id":id,"kind":"port","tube":"down_tube","length_mm":size.0,"width_mm":size.1,
+        "channels":1,"stand_off_mm":0,"placement":{"offset_mm":250,"angle_deg":0},"tool":tool})
+}
+
+fn solve_ports(doc: &Value, guides: Value, routes: Value, r: &crate::Resources) -> Value {
+    let doc = assembly::set_cables(doc, &json!({"guides":guides,"routes":routes}), r).unwrap();
+    assembly::solve(&doc, r).unwrap()
+}
+
+/// A 6 mm round drill tilted 30° along a round down tube: every opening point
+/// lies on both cylinders, and on the top generator, where the tube surface
+/// is a straight line, the opening reaches exactly r / cos 30° each way, the
+/// section of the tool cylinder by that plane.
+#[test]
+fn tilted_round_port_matches_the_cylinder_intersection() {
+    let r = resources();
+    let doc = road(&r);
+    let solved = solve_ports(
+        &doc,
+        json!([port("p", json!({"tilt_along_deg":30}), (6., 6.))]),
+        json!([]),
+        &r,
+    );
+    let tube = &solved["geometry"]["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let t = crate::interfaces::unit(sub(end, start)).unwrap();
+    let radius = tube["stock"]["od"].as_f64().unwrap() / 2.;
+    let g = &solved["cables"]["guides"][0];
+    let tool = &g["tool"];
+    let axis = v(&tool["tool_axis"]);
+    let surface = v(&g["surface_mm"]);
+    // 30° from the surface normal, leaning toward the tube end.
+    assert!((tool["tool_angle_deg"].as_f64().unwrap() - 30.).abs() < 1e-9);
+    assert!((dot(axis, t) - 0.5).abs() < 1e-12);
+    for point in tool["opening"]["points_mm"].as_array().unwrap() {
+        let p = v(point);
+        assert!((off_line(p, start, t) - radius).abs() < 1e-9, "tube");
+        assert!((off_line(p, surface, axis) - 3.).abs() < 1e-9, "drill");
+    }
+    let developed = tool["opening"]["developed_mm"].as_array().unwrap();
+    let major = 3. / 30_f64.to_radians().cos();
+    for (i, along) in [(0, major), (24, -major)] {
+        assert!(
+            (developed[i][0].as_f64().unwrap() - along).abs() < 1e-9,
+            "{}",
+            developed[i]
+        );
+        assert!(developed[i][1].as_f64().unwrap().abs() < 1e-9);
+    }
+    assert!((tool["opening"]["along_mm"].as_f64().unwrap() - 2. * major).abs() < 1e-9);
+    // A tilted tool is not the existing radial CAD cut; the report says why.
+    assert_eq!(g["port_status"], "marker_only");
+    assert_eq!(tool["cut_limits"], json!(["tool_angle"]));
+    let hole = &solved["cables"]["drillings"][0];
+    assert_eq!(hole["tool"]["tool_angle_deg"], tool["tool_angle_deg"]);
+}
+
+/// The same drill on a straight oval down tube (40 × 28): opening points on
+/// the elliptic cylinder and the drill, and the same r / cos 30° on the flat
+/// generator at the top vertex.
+#[test]
+fn tilted_port_on_an_oval_tube_matches_the_elliptic_cylinder() {
+    let r = resources();
+    let mut doc = road(&r);
+    let station =
+        json!({"kind":"oval","width_mm":40,"height_mm":28,"wall_mm":1.2,"corner_radius_mm":0});
+    let mut first = station.clone();
+    first["s_mm"] = json!(0);
+    let mut last = station;
+    last["s_mm"] = json!(1000);
+    doc["geometry"]["tube_overrides"] = json!({"down_tube":{"stock_length_mm":1000,
+        "source":"Oval test stock","stations":[first,last]}});
+    let solved = solve_ports(
+        &doc,
+        json!([
+            port("p", json!({"tilt_along_deg":30}), (6., 6.)),
+            port(
+                "q",
+                json!({"tilt_side_deg":-25,"slot_angle_deg":20,"end_radius_mm":1}),
+                (10., 4.)
+            )
+        ]),
+        json!([]),
+        &r,
+    );
+    let tube = &solved["geometry"]["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let t = crate::interfaces::unit(sub(end, start)).unwrap();
+    let up = crate::placement::top(t).unwrap();
+    let lateral = crate::interfaces::cross(up, t);
+    for g in solved["cables"]["guides"].as_array().unwrap() {
+        let tool = &g["tool"];
+        let (axis, surface) = (v(&tool["tool_axis"]), v(&g["surface_mm"]));
+        assert_eq!(tool["section_kind"], "oval");
+        for point in tool["opening"]["points_mm"].as_array().unwrap() {
+            let d = sub(v(point), start);
+            let (x, y) = (dot(d, lateral) / 20., dot(d, up) / 14.);
+            assert!((x * x + y * y - 1.).abs() < 1e-9, "{x} {y}");
+            if g["id"] == "p" {
+                assert!((off_line(v(point), surface, axis) - 3.).abs() < 1e-9);
+            }
+        }
+    }
+    let developed = &solved["cables"]["guides"][0]["tool"]["opening"]["developed_mm"];
+    let major = 3. / 30_f64.to_radians().cos();
+    assert!((developed[0][0].as_f64().unwrap() - major).abs() < 1e-9);
+    assert_eq!(
+        solved["cables"]["guides"][1]["tool"]["cut_limits"],
+        json!(["host", "tool_angle", "slot_shape"])
+    );
+}
+
+/// An untilted tool keeps the radial CAD cut on the down tube; a port on the
+/// seat tube names its host; a tool on a guide or out of range is refused.
+#[test]
+fn port_tools_validate_and_name_their_cut_limits() {
+    let r = resources();
+    let doc = road(&r);
+    let mut seat = port("s", json!({}), (8., 4.));
+    seat["tube"] = json!("seat_tube");
+    let solved = solve_ports(
+        &doc,
+        json!([port("p", json!({}), (8., 4.)), seat]),
+        json!([]),
+        &r,
+    );
+    let guides = solved["cables"]["guides"].as_array().unwrap();
+    assert_eq!(guides[0]["port_status"], "straight_round_host");
+    assert_eq!(guides[1]["tool"]["cut_limits"], json!(["host"]));
+    // A radial stadium along the tube: 8 mm along, 4 mm around (chord ≈ arc).
+    let opening = &guides[0]["tool"]["opening"];
+    assert!((opening["along_mm"].as_f64().unwrap() - 8.).abs() < 1e-9);
+    let set = |guide: Value| assembly::set_cables(&doc, &json!({"guides":[guide]}), &r);
+    for tool in [
+        json!({"tilt_along_deg":61}),
+        json!({"axis":"skew"}),
+        json!({"end_radius_mm":2.5}),
+        json!({"slot_angle_deg":-91}),
+    ] {
+        assert!(set(port("p", tool.clone(), (8., 4.))).is_err(), "{tool}");
+    }
+    let mut guide = port("g", json!({}), (8., 4.));
+    guide["kind"] = json!("guide");
+    assert!(set(guide).is_err());
+}
+
+/// A route through a tilted port passes it along the tool axis: the bend
+/// before the port ends exactly at the port heading inward, the bend after
+/// starts there. A legacy port without a tool keeps its old corner rule.
+#[test]
+fn routes_enter_a_tilted_port_along_its_tool_axis() {
+    let r = resources();
+    let doc = road(&r);
+    let route = |radius: f64| {
+        json!([{"id":"wire","purpose":"rear_brake","routing":"mixed","diameter_mm":4,"bend_radius_mm":radius,
+            "internal_spans":[{"entry":"in","exit":"out"}],
+            "waypoints":[[400,0,700],{"guide":"in"},{"guide":"out"},[-200,0,150]]}])
+    };
+    let mut exit = port("out", json!({"tilt_along_deg":-40}), (6., 6.));
+    exit["placement"] = json!({"offset_mm":120,"angle_deg":180});
+    let mut entry = port("in", json!({"tilt_along_deg":40}), (6., 6.));
+    entry["placement"] = json!({"offset_mm":450,"angle_deg":0});
+    let guides = json!([entry, exit]);
+    let solved = solve_ports(&doc, guides.clone(), route(20.), &r);
+    let path = &solved["cables"]["routes"][0];
+    assert_eq!(path["status"], "feasible", "{path}");
+    assert_eq!(path["port_entries"][0]["direction"], "in");
+    assert_eq!(path["port_entries"][1]["direction"], "out");
+    let ports = solved["cables"]["guides"].as_array().unwrap();
+    let (p, axis) = (
+        v(&ports[0]["surface_mm"]),
+        v(&ports[0]["tool"]["tool_axis"]),
+    );
+    let arcs: Vec<&Value> = path["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["kind"] == "arc")
+        .collect();
+    let into = arcs
+        .iter()
+        .find(|a| distance(v(&a["end_mm"]), p) < 1e-6)
+        .expect("bend ending at the port");
+    let heading = crate::interfaces::unit(crate::interfaces::cross(
+        v(&into["normal"]),
+        sub(v(&into["end_mm"]), v(&into["center_mm"])),
+    ))
+    .unwrap();
+    assert!(
+        distance(heading, [-axis[0], -axis[1], -axis[2]]) < 1e-6,
+        "{heading:?}"
+    );
+    assert!(arcs.iter().any(|a| distance(v(&a["start_mm"]), p) < 1e-6));
+    // A housing too stiff to make the turn into the port cannot be routed.
+    let stiff = solve_ports(&doc, guides, route(200.), &r);
+    assert_ne!(stiff["cables"]["routes"][0]["status"], "feasible");
+    // Without a tool the port keeps the old rule: a corner there is sharp.
+    let legacy = json!([
+        {"id":"in","kind":"port","tube":"down_tube","length_mm":6,"width_mm":6,"channels":1,"stand_off_mm":0,"placement":{"offset_mm":450,"angle_deg":0}},
+        {"id":"out","kind":"port","tube":"down_tube","length_mm":6,"width_mm":6,"channels":1,"stand_off_mm":0,"placement":{"offset_mm":120,"angle_deg":180}}
+    ]);
+    let old = solve_ports(&doc, legacy, route(20.), &r);
+    assert_eq!(old["cables"]["routes"][0]["status"], "sharp_waypoint");
+    assert!(old["cables"]["routes"][0].get("port_entries").is_none());
+}

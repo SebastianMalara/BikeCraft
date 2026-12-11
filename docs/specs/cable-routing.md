@@ -160,3 +160,31 @@ La prova CAD opzionale ricrea la posa a 17,25° con una rotazione quaternionica
 dei waypoint. Verifica che i limiti misurati di tutti i 15 corpi delle cinque
 guaine, dopo riapertura SolidCraft e STEP, rientrino nel parallelepipedo continuo.
 [Prova CAD fuori griglia](../../tests/test_cables.py)
+
+## Angled ports and slots (#227)
+
+A port may carry a drilling `tool`. Without one it is drilled along its saved facing, as before.
+
+```json
+"tool": {"axis": "normal", "tilt_along_deg": 30, "tilt_side_deg": 0, "slot_angle_deg": 0, "end_radius_mm": 2}
+```
+
+| Field | Meaning | Default | Limits |
+| --- | --- | --- | --- |
+| `axis` | Starting direction: the true surface `normal` or the `radial` direction from the section centre | `normal` | |
+| `tilt_along_deg` | Leans the tool's outward axis toward the member end (negative: toward the start). The tool drills inward, toward the start for a positive tilt | 0 | ±60° |
+| `tilt_side_deg` | Then leans it in the positive angular sense of [feature-placement.md](feature-placement.md) | 0 | ±60° |
+| `slot_angle_deg` | Turns the slot's long side from the member direction about the tool axis, in the positive angular sense | 0 | ±90° |
+| `end_radius_mm` | Corner radius of the slot ends. Half the width is a full round end | `width_mm / 2` | 0 to `width_mm / 2` |
+
+The slot is the port's `length_mm` × `width_mm`, measured in the plane normal to the tool axis. Only ports take a tool. The Python reference engine refuses documents that use one, so these need the native core.
+
+The solved guide and its drilling report `tool`:
+
+- `tool_axis`: the outward tool axis. `tool_angle_deg`: its angle from the surface normal. `slot_axis`: the slot's long side.
+- `opening`: where the tool, swept along its axis, meets the outer wall. `points_mm` holds 48 wall points. `developed_mm` holds the same points as [along, around] millimetres from the feature: along the member from its station, and around the outline from its perimeter position in the positive sense. `along_mm` and `around_mm` give the opening's extent. Each point is solved on the section at its own station. That is exact on straight round and oval tubes. On curved or tapered hosts it follows the local section, and on aero sections the sampled outline.
+- `cut_limits`: why the port is still a marker and not the existing CAD cut. `host` means the tube is not a standard round down or top tube. `tool_angle` means the tool is not radial. `slot_shape` means the slot is turned or its ends are not full round. With no limits, `port_status` stays `straight_round_host`, the radial stadium cut. Real cuts for tilted and shaped ports on round, oval and BB hosts come with the CAD feature adapter (#231). Other section shapes are tracked in #248.
+
+Routes through a port with a tool pass it along the tool axis. The housing comes from outside, bends onto the axis, passes the port, and bends again inside. On each side a corner on the axis line carries a tangent arc of the route's bend radius that ends exactly at the port. If no corner fits, the port is reported as a sharp waypoint. If neighbouring bends need more length than the segments have, the route is `insufficient_length`. Each route reports `port_entries` with the waypoint number, the direction (`in` or `out`) and the bend before and after, in degrees. A port without a tool keeps the old rule: the route must pass straight through it.
+
+The port schedule adds a **Tool** column with the tool angle. **Size** adds the end radius when it is not a full round end (`R1`) and the slot turn (`∠15°`). **Operation** lists the cut limits after **Marker**. In **Frame features**, a port shows the tool axis, both tilts, the slot rotation and the end radius. The resolved part shows the tool angle, the wall opening and the operation with its limits. [Tests](../../crates/bikecraft-core/src/feature_tests.rs) · [CLI and MCP tests](../../tests/test_frame_features.py) · [Handoff fixture](../../tests/fixtures/feature_placement/handoff.json) (`tilted_slot_port`)

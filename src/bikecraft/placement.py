@@ -37,6 +37,8 @@ class FeaturePlacement(StrictModel):
 
 
 def reject_in_reference_engine(features):
+    if any(getattr(f, 'tool', None) is not None for f in features):
+        raise ValueError('A port tool (#227) needs the native core.')
     if any(getattr(f, 'placement', None) is not None for f in features):
         raise ValueError('The Python reference engine resolves only legacy reference/clock positions; '
                          'the shared placement needs the native core.')

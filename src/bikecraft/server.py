@@ -470,7 +470,10 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     and 90 is upper side. Instead of reference/distance_mm/clock_deg a guide
     may carry the shared placement object (see assembly_accessories). A port
     may set fitting (cable/grommet/electronic/vent/drain); routes cannot pass
-    through vent or drain ports. preset records a library preset id. A route has an id, ordered waypoints, optional
+    through vent or drain ports. A port may set tool {axis: normal|radial,
+    tilt_along_deg, tilt_side_deg (±60, toward the tube end and the positive
+    angular side), slot_angle_deg (±90), end_radius_mm}; the solved port reports
+    the tool axis, the wall opening and its cut limits. preset records a library preset id. A route has an id, ordered waypoints, optional
     purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
     opening_mm smaller than its usable diameter width_mm. Route routing is
     unspecified (default), external, internal or mixed. Mixed routes require

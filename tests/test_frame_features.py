@@ -65,3 +65,22 @@ def test_native_core_solves_presets_and_refuses_routes_through_vents():
              'waypoints': [[300, 0, 600], {'guide': 'guida-3', 'channel': 1}, [-100, 0, 250]]}
     with pytest.raises(Exception, match='vent or drain'):
         run('assembly.cables', {'document': document, 'changes': {'routes': [route]}})
+
+
+def test_port_tools_validate_in_python_and_solve_in_the_native_core():
+    port = {'id': 'p', 'kind': 'port', 'length_mm': 8, 'width_mm': 4, 'stand_off_mm': 0, 'placement': PLACED}
+    assert CableGuide.model_validate({**port, 'tool': {'tilt_along_deg': 30}}).tool.tilt_along_deg == 30
+    for bad in ({'tilt_along_deg': 61}, {'axis': 'skew'}, {'end_radius_mm': 2.5}, {'slot_angle_deg': 95}):
+        with pytest.raises(ValidationError):
+            CableGuide.model_validate({**port, 'tool': bad})
+    with pytest.raises(ValidationError):
+        CableGuide.model_validate({'id': 'g', 'kind': 'guide', 'tool': {}})
+    document = run('project.new', {'preset': 'road'})['document']
+    tilted = {**port, 'tool': {'tilt_along_deg': 30, 'slot_angle_deg': 15, 'end_radius_mm': 1}}
+    document = run('assembly.cables', {'document': document, 'changes': {'guides': [tilted]}})['document']
+    assert document['cables']['guides'][0]['tool']['tilt_along_deg'] == 30
+    hole = run('assembly.solve', {'document': document})['cables']['drillings'][0]
+    assert hole['tool']['tool_angle_deg'] == pytest.approx(30)
+    assert hole['tool']['cut_limits'] == ['tool_angle', 'slot_shape']
+    assert hole['port_status'] == 'marker_only'
+    assert len(hole['tool']['opening']['developed_mm']) == 48

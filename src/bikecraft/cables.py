@@ -16,6 +16,15 @@ Coordinate = Annotated[float, Field(strict=True, ge=-2000, le=2000)]
 EPSILON = 1e-7
 
 
+class PortTool(StrictModel):
+    """How a port is drilled (#227); resolved by the native core."""
+    axis: Literal['normal', 'radial'] = 'normal'
+    tilt_along_deg: float = Field(default=0, ge=-60, le=60, strict=True)
+    tilt_side_deg: float = Field(default=0, ge=-60, le=60, strict=True)
+    slot_angle_deg: float = Field(default=0, ge=-90, le=90, strict=True)
+    end_radius_mm: float | None = Field(default=None, ge=0, strict=True, exclude_if=lambda v: v is None)
+
+
 class CableGuide(StrictModel):
     id: Identifier
     tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube',
@@ -33,6 +42,7 @@ class CableGuide(StrictModel):
     fitting: Literal['cable', 'grommet', 'electronic', 'vent', 'drain'] | None = Field(
         default=None, exclude_if=lambda v: v is None)
     preset: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,64}$', exclude_if=lambda v: v is None)
+    tool: PortTool | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode='after')
     def validate_port(self):
@@ -43,6 +53,9 @@ class CableGuide(StrictModel):
             raise ValueError('A cable port needs one channel and a length at least its width.')
         if self.kind != 'port' and self.fitting not in (None, 'cable'):
             raise ValueError('Only ports take a grommet, electronic, vent or drain fitting.')
+        if self.tool is not None and (self.kind != 'port' or (self.tool.end_radius_mm or 0) > self.width_mm / 2):
+            raise ValueError('Only ports take a tool: normal or radial axis, tilts within ±60°, '
+                             'slot angle within ±90° and an end radius up to half the width.')
         return self
 
 

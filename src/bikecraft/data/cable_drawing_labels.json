@@ -286,5 +286,37 @@
     "Longitud (mm)",
     "Longueur (mm)",
     "Comprimento (mm)"
+  ],
+  "tool": [
+    "Utensile",
+    "Tool",
+    "Werkzeug",
+    "Herramienta",
+    "Outil",
+    "Ferramenta"
+  ],
+  "limit_host": [
+    "tubo non supportato",
+    "unsupported tube",
+    "Rohr nicht unterstützt",
+    "tubo no admitido",
+    "tube non pris en charge",
+    "tubo não suportado"
+  ],
+  "limit_tool_angle": [
+    "utensile inclinato",
+    "tilted tool",
+    "geneigtes Werkzeug",
+    "herramienta inclinada",
+    "outil incliné",
+    "ferramenta inclinada"
+  ],
+  "limit_slot_shape": [
+    "asola ruotata o con raggio",
+    "turned or radiused slot",
+    "gedrehtes Langloch oder Eckradius",
+    "ranura girada o con radio",
+    "lumière tournée ou à rayon",
+    "rasgo rodado ou com raio"
   ]
 }
