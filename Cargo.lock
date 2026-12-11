@@ -103,7 +103,6 @@ dependencies = [
  "bikecraft-presentation",
  "roxmltree 0.21.2",
  "serde_json",
- "sha2 0.10.9",
 ]
 
 [[package]]
