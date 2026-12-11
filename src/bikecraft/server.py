@@ -1567,15 +1567,15 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 @mcp.tool()
 def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', tilt_deg: float = 0,
                    head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
-                   output: Literal['report', 'fixture_csv', 'cutlist_csv'] = 'report') -> dict:
+                   output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv'] = 'report') -> dict:
     """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward."""
     result = native_runtime.run('frame.workshop', {'document':document,'setup':{
         'origin':origin,'tilt_deg':tilt_deg,
         'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm}})
     if output != 'report':
         return {'format':'csv','filename':output.replace('_csv','')+'.csv','csv':result[output]}
-    result.pop('fixture_csv')
-    result.pop('cutlist_csv')
+    for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv'):
+        result.pop(key)
     return result
 
 

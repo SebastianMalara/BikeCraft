@@ -257,6 +257,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("uci", "shield-check", Progetto, "verifiche", "regole", "U3"),
     rib!("project_checks", "check", Progetto, "verifiche", "regole", "U3"),
     rib!("connections", "list-tree", Progetto, "verifiche", "regole", "U3"),
+    rib!("inspection", "ruler", Progetto, "verifiche", "collaudo", ""),
     rib!("long_john", "bc-long-john", Progetto, "studi", "cargo", "U3"),
     rib!("longtail", "bc-wheelbase", Progetto, "studi", "cargo", "U3"),
     rib!("tandem", "bc-tandem", Progetto, "studi", "altri", "U3"),

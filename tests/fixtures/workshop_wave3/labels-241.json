@@ -1,0 +1,131 @@
+{
+  "generated_at": "a564fab8",
+  "issue": 241,
+  "status": "Fixture only. #241 waits for the canonical seam of #225/#230 and the cut lengths of #235/#245.",
+  "document": "tests/fixtures/core_contract/v1/road.json",
+  "baseline": {
+    "seam_note": "Current wrap templates put 0° on the upper seam (seam_direction) at X=0; labels must point their 0° arrow at the same generator for the same end.",
+    "ends": {
+      "top_head": {
+        "role": "top_tube",
+        "origin_mm": [
+          392.309293,
+          0.0,
+          531.092381
+        ],
+        "inward_axis": [
+          -0.985501,
+          0.0,
+          -0.16967
+        ],
+        "seam_direction": [
+          -0.16967,
+          0.0,
+          0.985501
+        ],
+        "quarter_turn_direction": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "wrap_mm": 109.955743,
+        "status": "lateral_contact"
+      },
+      "top_seat": {
+        "role": "top_tube",
+        "origin_mm": [
+          -130.647059,
+          0.0,
+          441.057078
+        ],
+        "inward_axis": [
+          0.985501,
+          0.0,
+          0.16967
+        ],
+        "seam_direction": [
+          -0.16967,
+          0.0,
+          0.985501
+        ],
+        "quarter_turn_direction": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "wrap_mm": 109.955743,
+        "status": "incomplete"
+      },
+      "down_head": {
+        "role": "down_tube",
+        "origin_mm": [
+          415.699029,
+          0.0,
+          454.588001
+        ],
+        "inward_axis": [
+          -0.674836,
+          0.0,
+          -0.737968
+        ],
+        "seam_direction": [
+          -0.737968,
+          0.0,
+          0.674836
+        ],
+        "quarter_turn_direction": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "wrap_mm": 119.380521,
+        "status": "target_end_contact"
+      },
+      "down_bb_seat": {
+        "role": "down_tube",
+        "origin_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "inward_axis": [
+          0.674836,
+          0.0,
+          0.737968
+        ],
+        "seam_direction": [
+          -0.737968,
+          0.0,
+          0.674836
+        ],
+        "quarter_turn_direction": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "wrap_mm": 119.380521,
+        "status": "lateral_contact"
+      }
+    },
+    "cut_lengths_mm": {
+      "top_tube": 530.650262,
+      "down_tube": 615.999946
+    }
+  },
+  "expected": {
+    "opposite_ends": "top_head and top_seat are the two ends of top_tube: each label shows its own end and the same seam generator.",
+    "paper_mm": {
+      "A4": [
+        210.0,
+        297.0
+      ],
+      "US Letter": [
+        215.9,
+        279.4
+      ]
+    },
+    "margin_mm": 10.0,
+    "calibration_mark_mm": 100.0,
+    "pdf_scale": "1:1; a printed 100 mm calibration mark measures 100 mm."
+  }
+}

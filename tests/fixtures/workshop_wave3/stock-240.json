@@ -1,0 +1,403 @@
+{
+  "generated_at": "a564fab8",
+  "issue": 240,
+  "status": "Fixture only. #240 reads the final cut rows after #235/#245; the matcher is reused by #247.",
+  "conventions": {
+    "positions": "Cut intervals are [from, to] in mm from the stock piece start.",
+    "kerf": "Each cut consumes one kerf after its interval. offcut_mm = stock length − end of the last interval − kerf (the whole piece when unused); material before the first interval is a declared trim.",
+    "butted": "A butted piece serves one member at its declared trims and orientation; its offcut is not repacked.",
+    "allocation": "A non-consuming estimate (user decision of 2026-12-10): stock is not reserved."
+  },
+  "catalog_butts_mm": {
+    "ZONA12750": [
+      60.0,
+      40.0,
+      410.0,
+      40.0,
+      200.0
+    ],
+    "ZONL12670": [
+      60.0,
+      40.0,
+      410.0,
+      40.0,
+      120.0
+    ]
+  },
+  "cases": [
+    {
+      "id": "kerf_and_offcut",
+      "why": "Plain gauge: parts pack first-fit decreasing; each part consumes its cut length plus one kerf.",
+      "kerf_mm": 2.5,
+      "stock": [
+        {
+          "id": "P1",
+          "spec": "CUSTOM-25.4x0.9",
+          "length_mm": 1000.0
+        }
+      ],
+      "parts": [
+        {
+          "member": "chain_bridge",
+          "spec": "CUSTOM-25.4x0.9",
+          "cut_mm": 120.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        },
+        {
+          "member": "seat_bridge",
+          "spec": "CUSTOM-25.4x0.9",
+          "cut_mm": 95.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        },
+        {
+          "member": "extra_tube_1",
+          "spec": "CUSTOM-25.4x0.9",
+          "cut_mm": 300.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        }
+      ],
+      "expected": {
+        "pieces": [
+          {
+            "id": "P1",
+            "cuts": [
+              [
+                "extra_tube_1",
+                0.0,
+                300.0
+              ],
+              [
+                "chain_bridge",
+                302.5,
+                422.5
+              ],
+              [
+                "seat_bridge",
+                425.0,
+                520.0
+              ]
+            ],
+            "offcut_mm": 477.5
+          }
+        ],
+        "buy": []
+      }
+    },
+    {
+      "id": "butt_layout_blocks_length_packing",
+      "why": "ZONA12750 butts are 60/40/410/40/200 mm. The down tube keeps its declared trims; the 100 mm start-butt part fits the 120 mm offcut by length, but the offcut is the 200 mm end butt, so it takes the start of a second piece.",
+      "kerf_mm": 2.5,
+      "stock": [
+        {
+          "id": "P1",
+          "spec": "ZONA12750",
+          "length_mm": 750.0
+        },
+        {
+          "id": "P2",
+          "spec": "ZONA12750",
+          "length_mm": 750.0
+        }
+      ],
+      "parts": [
+        {
+          "member": "down_tube",
+          "spec": "ZONA12750",
+          "cut_mm": 620.0,
+          "trim_start_mm": 10.0,
+          "trim_end_mm": 120.0,
+          "reversed": false
+        },
+        {
+          "member": "extra_tube_1",
+          "spec": "ZONA12750",
+          "cut_mm": 100.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 650.0,
+          "reversed": false
+        }
+      ],
+      "expected": {
+        "pieces": [
+          {
+            "id": "P1",
+            "cuts": [
+              [
+                "down_tube",
+                10.0,
+                630.0
+              ]
+            ],
+            "offcut_mm": 117.5
+          },
+          {
+            "id": "P2",
+            "cuts": [
+              [
+                "extra_tube_1",
+                0.0,
+                100.0
+              ]
+            ],
+            "offcut_mm": 647.5
+          }
+        ],
+        "buy": []
+      }
+    },
+    {
+      "id": "reversed_orientation",
+      "why": "A reversed member runs from the stock end: with trims 15 (member start) and 30 (member end) on 670 mm stock it occupies 30–655 mm from the stock start.",
+      "kerf_mm": 2.5,
+      "stock": [
+        {
+          "id": "P1",
+          "spec": "ZONL12670",
+          "length_mm": 670.0
+        }
+      ],
+      "parts": [
+        {
+          "member": "top_tube",
+          "spec": "ZONL12670",
+          "cut_mm": 625.0,
+          "trim_start_mm": 15.0,
+          "trim_end_mm": 30.0,
+          "reversed": true
+        }
+      ],
+      "expected": {
+        "pieces": [
+          {
+            "id": "P1",
+            "cuts": [
+              [
+                "top_tube",
+                30.0,
+                655.0
+              ]
+            ],
+            "reversed": [
+              "top_tube"
+            ],
+            "offcut_mm": 12.5
+          }
+        ],
+        "buy": []
+      }
+    },
+    {
+      "id": "insufficient_length_buys",
+      "why": "Trim plus cut (780 mm) exceeds every 750 mm piece: the member is bought, not squeezed.",
+      "kerf_mm": 2.5,
+      "stock": [
+        {
+          "id": "P1",
+          "spec": "ZONA12750",
+          "length_mm": 750.0
+        }
+      ],
+      "parts": [
+        {
+          "member": "down_tube",
+          "spec": "ZONA12750",
+          "cut_mm": 770.0,
+          "trim_start_mm": 10.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        }
+      ],
+      "expected": {
+        "pieces": [
+          {
+            "id": "P1",
+            "cuts": [],
+            "offcut_mm": 750.0
+          }
+        ],
+        "buy": [
+          {
+            "member": "down_tube",
+            "spec": "ZONA12750"
+          }
+        ]
+      }
+    },
+    {
+      "id": "one_piece_never_twice",
+      "why": "Two 480 mm stays and one 500 mm piece: one stay gets the piece, the other is bought.",
+      "kerf_mm": 2.5,
+      "stock": [
+        {
+          "id": "P1",
+          "spec": "CUSTOM-25.4x0.9",
+          "length_mm": 500.0
+        }
+      ],
+      "parts": [
+        {
+          "member": "seatstay_left",
+          "spec": "CUSTOM-25.4x0.9",
+          "cut_mm": 480.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        },
+        {
+          "member": "seatstay_drive",
+          "spec": "CUSTOM-25.4x0.9",
+          "cut_mm": 480.0,
+          "trim_start_mm": 0.0,
+          "trim_end_mm": 0.0,
+          "reversed": false
+        }
+      ],
+      "expected": {
+        "pieces": [
+          {
+            "id": "P1",
+            "cuts": [
+              [
+                "seatstay_left",
+                0.0,
+                480.0
+              ]
+            ],
+            "offcut_mm": 17.5
+          }
+        ],
+        "buy": [
+          {
+            "member": "seatstay_drive",
+            "spec": "CUSTOM-25.4x0.9"
+          }
+        ]
+      }
+    }
+  ],
+  "baseline": {
+    "document": "tests/fixtures/core_contract/v1/road.json",
+    "cutlist": {
+      "top_tube": {
+        "center_to_center_mm": 530.650262,
+        "developed_length_mm": 530.650262,
+        "stock": {
+          "code": "ZONL12670",
+          "length_mm": 670.0,
+          "trim_start_mm": 15.0,
+          "trim_end_mm": 124.349738,
+          "reversed": false
+        },
+        "cuts": [
+          "top_seat",
+          "top_head"
+        ]
+      },
+      "down_tube": {
+        "center_to_center_mm": 615.999946,
+        "developed_length_mm": 615.999946,
+        "stock": {
+          "code": "ZONA12750",
+          "length_mm": 750.0,
+          "trim_start_mm": 10.0,
+          "trim_end_mm": 124.000054,
+          "reversed": false
+        },
+        "cuts": [
+          "down_bb_seat",
+          "down_head"
+        ]
+      },
+      "seat_tube": {
+        "center_to_center_mm": 500.0,
+        "developed_length_mm": 500.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "head_tube": {
+        "center_to_center_mm": 140.0,
+        "developed_length_mm": 140.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "bb_shell": {
+        "center_to_center_mm": 68.0,
+        "developed_length_mm": 68.0,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "chainstay_left": {
+        "center_to_center_mm": 397.782094,
+        "developed_length_mm": 397.841897,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "chainstay_drive": {
+        "center_to_center_mm": 397.782094,
+        "developed_length_mm": 397.841897,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "seatstay_left": {
+        "center_to_center_mm": 464.337431,
+        "developed_length_mm": 464.337431,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      },
+      "seatstay_drive": {
+        "center_to_center_mm": 464.337431,
+        "developed_length_mm": 464.337431,
+        "stock": {
+          "code": null,
+          "length_mm": null,
+          "trim_start_mm": null,
+          "trim_end_mm": null,
+          "reversed": null
+        },
+        "cuts": []
+      }
+    }
+  }
+}

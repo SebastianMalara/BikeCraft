@@ -292,7 +292,12 @@ fn workshop(ctx: &Ctx) -> Form {
     let mut form = Form { window: true, ..Default::default() };
     let view = ctx.sel("view", "fixture");
     let setup = setup_of(ctx.sel);
-    form.push(selector("view", &ctx.t("shop.view"), choices(lang, &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist")]), &view));
+    form.push(selector(
+        "view",
+        &ctx.t("shop.view"),
+        choices(lang, &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("inspection", "group.collaudo")]),
+        &view,
+    ));
     let report = cached(ctx.app, "workshop", "frame.workshop", &json!({"setup": setup}));
     if view == "fixture" {
         form.heading(&ctx.t("shop.setup"));
@@ -341,6 +346,8 @@ fn workshop(ctx: &Ctx) -> Form {
             );
         }
         form.push(button("download", ctx.t("shop.downloadFixture")));
+    } else if view == "inspection" {
+        inspection_view(ctx, &mut form, &report);
     } else {
         form.push(line("cutlist.title", ctx.t("shop.cutlist"), ctx.t("shop.cutHelp")));
         let members = array(&report["cutlist"]["members"]);
@@ -371,6 +378,37 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(button("download", ctx.t("shop.downloadCutlist")));
     }
     form
+}
+
+/// #242: the finished-frame readings of every record, as the workshop CSV lists them.
+fn inspection_view(ctx: &Ctx, form: &mut Form, report: &Value) {
+    let lang = ctx.lang;
+    let mut rows = Vec::new();
+    for record in array(&report["inspection"]["records"]) {
+        let name = format!("{} · {}", record["id"].as_str().unwrap_or_default(), record["measured_on"].as_str().unwrap_or("—"));
+        for r in array(&record["readings"]) {
+            let unit = if r["unit"] == "deg" { "°" } else { " mm" };
+            let value = |key: &str| format!("{}{unit}", number(lang, &r[key]));
+            let sign = if r["deviation"].as_f64().is_some_and(|d| d > 0.) { "+" } else { "" };
+            rows.push(vec![
+                name.clone(),
+                ctx.t(&format!("inspection.reading.{}", r["id"].as_str().unwrap_or_default())),
+                value("design"),
+                value("measured"),
+                format!("{sign}{}", value("deviation")),
+                format!("±{}", value("tolerance")),
+                ctx.t(if r["within"] == true { "p4.pass" } else { "p4.fail" }),
+            ]);
+        }
+    }
+    let columns = ["inspection.record", "p4.measure", "inspection.design", "inspection.measured", "inspection.deviation"]
+        .into_iter()
+        .chain(["inspection.tolerance", "p4.status"])
+        .map(|key| ctx.t(key))
+        .collect();
+    form.push(Field::new("inspection.rows", ctx.t("group.collaudo"), Kind::Table { columns, rows }, ""));
+    form.notes.push(ctx.t("inspection.datum"));
+    form.push(button("download", ctx.t("inspection.download")));
 }
 
 /// `workshop.js: showMember`.
@@ -490,10 +528,10 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Ve
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
     // `workshop.js`: the button exports the view on screen.
-    let (csv, id) = if sel.get("view").map(String::as_str) == Some("cutlist") {
-        (&report["cutlist_csv"], "file.cutlist")
-    } else {
-        (&report["fixture_csv"], "file.fixture")
+    let (csv, id) = match sel.get("view").map(String::as_str) {
+        Some("cutlist") => (&report["cutlist_csv"], "file.cutlist"),
+        Some("inspection") => (&report["inspection_csv"], "file.inspection"),
+        _ => (&report["fixture_csv"], "file.fixture"),
     };
     Ok(Some((file_name(lang, id, &[], "csv"), csv.as_str().unwrap_or_default().as_bytes().to_vec())))
 }

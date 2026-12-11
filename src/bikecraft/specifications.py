@@ -4,6 +4,7 @@ from pydantic import Field, field_validator, model_validator
 from .models import FrameSpec, StrictModel
 from .annotations import AnnotationList
 from .appearance import Appearance
+from .inspection import Inspection
 
 
 class Units(StrictModel):
@@ -78,6 +79,7 @@ class SpecDocument(StrictModel):
     appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
     dimension_layout: dict[DimensionId, DimensionStep] = Field(default_factory=dict, exclude_if=lambda layout: not layout)
     drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
+    inspection: Inspection = Field(default_factory=Inspection, exclude_if=Inspection.empty)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
     origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv', 'bikecad_bcad'] = 'native_v1'
@@ -165,6 +167,7 @@ def compare_documents(before: dict, after: dict):
     constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
     return {**({'drawing_annotations_changed':True} if a.drawing_annotations != b.drawing_annotations else {}),
             **({'appearance_changed':True} if a.appearance != b.appearance else {}),
+            **({'inspection_changed':True} if a.inspection != b.inspection else {}),
             'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
             'constraints_changes':constraints_changes,
             'requires_geometry_rebuild':bool(geometry_changes),

@@ -27,6 +27,7 @@ pub mod ciclista;
 pub mod componenti;
 pub mod features;
 pub mod giunzioni;
+pub mod ispezione;
 pub mod studi;
 pub mod telaio;
 pub mod trasmissione;

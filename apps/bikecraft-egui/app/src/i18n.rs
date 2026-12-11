@@ -81,6 +81,8 @@ shell_files!(
     "shell-joints.json",
     // Frame features: bosses, mounts, ports and cable fittings on the shared placement (#226).
     "shell-features.json",
+    // Finished-frame inspection (#242).
+    "shell-ispezione.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

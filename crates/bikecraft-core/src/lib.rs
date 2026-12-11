@@ -33,6 +33,7 @@ pub mod frontend;
 mod general_graph;
 pub mod geometry;
 pub mod ground;
+pub mod inspection;
 pub mod interfaces;
 pub mod joining;
 pub mod kinematics;
@@ -826,7 +827,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         )
                     })?,
                 };
-                return workshop::analyze(&spec, resources, setup);
+                let frame = document
+                    .get("frame")
+                    .filter(|_| document.get("assembly_version").is_some());
+                let inspection = match frame.unwrap_or(document).get("inspection") {
+                    Some(value) => Some(inspection::read(value)?),
+                    None => None,
+                };
+                return workshop::analyze(&spec, resources, setup, inspection.as_ref());
             }
             let joint = member(p, "joint")?
                 .as_str()
