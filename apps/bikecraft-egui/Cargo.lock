@@ -501,7 +501,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bikecraft-cad"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "bytemuck",
  "cadrum",
@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-core"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "base64",
  "bikecraft-cad",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-host"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "bikecraft-core",
  "bikecraft-presentation",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-presentation"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "bikecraft-core",
  "i_overlay",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-sheet-pdf"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "bikecraft-stock",
  "gif",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-stock"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "serde",
  "serde_json",
