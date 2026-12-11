@@ -21,7 +21,7 @@ from urllib.request import urlopen
 from uuid import uuid4
 from zipfile import ZipFile
 
-from build_static_bundle import rust_remap_flags
+from build_static_bundle import rust_remap_env
 
 from release_online import ROOT, check_clean_tree
 
@@ -75,7 +75,7 @@ def browser(source, evidence, url, env):
 
 def native_archive(source, work, artifacts, evidence, env):
     wheels = work / 'wheels'
-    build_env = {**env, 'RUSTFLAGS': ' '.join(filter(None, (env.get('RUSTFLAGS'), rust_remap_flags(source))))}
+    build_env = rust_remap_env(source, env)
     command(sys.executable, source / 'scripts/build_selfhost_wheel.py', '--out-dir', wheels,
             '--target-dir', env.get('BIKECRAFT_RELEASE_TARGET_DIR', work / 'target'), env=build_env)
     wheel, = wheels.glob('*.whl')
