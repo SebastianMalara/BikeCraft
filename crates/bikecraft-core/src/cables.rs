@@ -18,6 +18,10 @@ const EPSILON: f64 = 1e-7;
 pub(crate) struct CableLayout {
     guides: Vec<Guide>,
     routes: Vec<Route>,
+    /// The user's marks (#229): a tube sealed (true) or open (false) for
+    /// venting, overriding the inference; absent tubes are inferred.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    sealed_tubes: BTreeMap<String, bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -258,6 +262,40 @@ fn first_channel() -> u8 {
     1
 }
 
+fn vent_or_drain(g: &Guide) -> bool {
+    matches!(g.fitting.as_deref(), Some("vent" | "drain"))
+}
+
+/// Where a guide record would sit, checked like a saved one but without its
+/// solids or port opening: station, surface point and, on the shell, the
+/// tube footprints. The venting proposals (#229) need no more.
+pub(crate) fn place_one(record: &Value, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
+    let guide: Guide = serde_json::from_value(record.clone())
+        .map_err(|err| CoreError::validation(err.to_string()))?;
+    let layout = CableLayout {
+        guides: vec![guide],
+        ..CableLayout::default()
+    };
+    layout.validate()?;
+    let g = &layout.guides[0];
+    let host = Host::for_member(&g.tube, geometry, spec, &Value::Null)?;
+    let (placement, basis) = g.placement();
+    let (station, _, _) = placement.station(&host, &g.tube, basis, geometry, spec)?;
+    let half = g.length_mm / 2.;
+    if station < half || station > host.length() - half {
+        return Err(CoreError::geometry(
+            "The hole exceeds the usable tube length.",
+        ));
+    }
+    let at = placement.surface(&host, station, basis)?;
+    let mut out = json!({"tube":g.tube,"station_mm":station,"surface_mm":at.point});
+    if g.tube == "bb_shell" {
+        out["shell_footprints"] =
+            crate::bb_shell::footprints(at.point, half.max(g.width_mm / 2.), geometry, spec);
+    }
+    Ok(out)
+}
+
 fn valid_id(id: &str) -> bool {
     let mut chars = id.bytes();
     id.len() <= 32
@@ -300,6 +338,15 @@ impl CableLayout {
                 "Cable guides require unique IDs and at most 32 entries.",
             ));
         }
+        if self
+            .sealed_tubes
+            .keys()
+            .any(|tube| !crate::venting::markable(tube))
+        {
+            return Err(CoreError::validation(
+                "Only the frame tubes and stays can be marked sealed or open.",
+            ));
+        }
         ids.clear();
         if self.routes.len() > 12 || self.routes.iter().any(|r| !ids.insert(&r.id)) {
             return Err(CoreError::validation(
@@ -326,7 +373,8 @@ impl CableLayout {
                 || !within(&[
                     (g.distance_mm.unwrap_or(0.), 0., 2000.),
                     (g.clock_deg.unwrap_or(0.), -180., 180.),
-                    (g.length_mm, 3., 60.),
+                    // A vent or drain is a small round hole, 2 mm and up (#229).
+                    (g.length_mm, if vent_or_drain(g) { 2. } else { 3. }, 60.),
                     (g.width_mm, 2., 15.),
                     (g.stand_off_mm, 0., 20.),
                 ])

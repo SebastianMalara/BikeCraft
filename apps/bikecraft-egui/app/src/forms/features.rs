@@ -13,7 +13,10 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-pub const PANELS: &[Panel] = &[Panel { cmd: "features", frame_lock: false, build, apply, instant, action }];
+pub const PANELS: &[Panel] = &[
+    Panel { cmd: "features", frame_lock: false, build, apply, instant, action },
+    Panel { cmd: "vents", frame_lock: false, build: vents, apply: no_apply, instant: vents_instant, action: vents_action },
+];
 
 /// Host tubes in list order; mounts may also sit on the fork blades.
 const TUBES: &[&str] = &[
@@ -48,7 +51,7 @@ fn bounds(key: &str) -> Option<(f64, f64)> {
         "spacing_mm" => (20.0, 160.0),
         "boss_diameter_mm" => (7.0, 20.0),
         "boss_height_mm" => (1.0, 30.0),
-        "length_mm" => (3.0, 60.0),
+        "length_mm" => (2.0, 60.0),
         "width_mm" => (2.0, 15.0),
         "opening_mm" | "stand_off_mm" => (0.0, 20.0),
         "channels" => (1.0, 4.0),
@@ -479,6 +482,11 @@ fn settle(record: &mut Value, placement: &mut Value, mount: bool, joint: &str) {
         r.remove("fitting");
         r.remove("tool");
     }
+    // Only a vent or drain may be shorter than 3 mm (#229).
+    let small = matches!(r.get("fitting").and_then(Value::as_str), Some("vent" | "drain"));
+    if !small && r.get("length_mm").and_then(Value::as_f64).is_some_and(|l| l < 3.0) {
+        r.insert("length_mm".into(), json!(3.0));
+    }
 }
 
 fn apply(d: &Draft) -> Outcome {
@@ -647,6 +655,128 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let out = save(app, mount, &id, Some(record))?;
     select(app, format!("{}:{id}", if mount { "m" } else { "g" }));
     Ok(out)
+}
+
+// ----- Vents and drains (#229) -----
+
+fn no_apply(_: &Draft) -> Outcome {
+    Ok(None)
+}
+
+/// Vents and drains (#229): each tube's sealing and what vents it, one
+/// proposed vent per sealed tube without one, the low points that take a
+/// drain, and the heat advisories. Adding vents or drains is one edit.
+fn vents(c: &Ctx) -> Form {
+    let mut f = Form { window: true, ..Default::default() };
+    if c.app.doc().document["special_frame"].is_object() {
+        f.notes.push(c.t("componenti.special"));
+        return f;
+    }
+    let report = &c.scene()["venting"];
+    let Some(tubes) = report["tubes"].as_array() else {
+        f.notes.push(c.t("features.vents.unavailable"));
+        return f;
+    };
+    let ids = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+    let rows = tubes
+        .iter()
+        .map(|r| {
+            let tube = r["tube"].as_str().unwrap_or("");
+            let sealing = match (r["sealed"].as_bool(), r["source"].as_str()) {
+                (None, _) => c.t("features.vents.uncertain"),
+                (Some(s), Some(source)) => format!(
+                    "{} ({})",
+                    c.t(if s { "features.vents.sealed" } else { "features.vents.open" }),
+                    c.t(&format!("features.vents.source.{source}"))
+                ),
+                _ => String::new(),
+            };
+            let by = ids(&r["vented_by"]);
+            vec![tube_label(c, tube), sealing, if by.is_empty() { "—".into() } else { by }]
+        })
+        .collect();
+    let columns = ["features.tube", "features.vents.sealing", "features.vents.ventedBy"].iter().map(|k| c.t(k)).collect();
+    f.push(Field::new("tubes", c.t("cmd.vents"), Kind::Table { columns, rows }, ""));
+    // Marks: the user decides for the stays; any tube can be overridden.
+    f.heading(&c.t("features.vents.marks"));
+    let layout = &c.app.doc().document["cables"]["sealed_tubes"];
+    for r in tubes {
+        let tube = r["tube"].as_str().unwrap_or("");
+        let mark = layout[tube].as_bool().map_or("auto", |s| if s { "sealed" } else { "open" });
+        let options = ["auto", "sealed", "open"].iter().map(|o| ((*o).to_string(), c.t(&format!("features.vents.mark.{o}")))).collect();
+        f.push(Field::new(format!("seal:{tube}"), tube_label(c, tube), Kind::Choice(options), mark).behaviour(Behaviour::Instant));
+    }
+    let proposed = report["proposed_vents"].as_array().map_or(0, Vec::len);
+    f.heading(&c.t("features.vents.proposed"));
+    for r in tubes.iter().filter(|r| r["proposal"].is_object()) {
+        let tube = r["tube"].as_str().unwrap_or("");
+        let p = &r["proposal"];
+        let hidden = c.t(&format!("features.vents.hidden.{}", p["hidden"].as_str().unwrap_or("")));
+        let host = tube_label(c, p["guide"]["tube"].as_str().unwrap_or(tube));
+        f.info(&format!("vent:{tube}"), &tube_label(c, tube), format!("{hidden} · {host} · {}", summary(c, &p["guide"]["placement"])));
+    }
+    if proposed > 0 {
+        f.push(Field::new("add_vents", format!("{} ({proposed})", c.t("features.vents.add")), Kind::Button, ""));
+    }
+    for key in ["unvented", "uncertain"] {
+        let list: Vec<String> = report[key].as_array().into_iter().flatten().filter_map(Value::as_str).map(|t| tube_label(c, t)).collect();
+        if !list.is_empty() {
+            let label = if key == "uncertain" { "features.vents.uncertain_list" } else { "features.vents.unvented" };
+            f.info(key, &c.t(label), list.join(", "));
+        }
+    }
+    f.heading(&c.t("features.vents.lowPoints"));
+    for r in report["low_points"].as_array().into_iter().flatten() {
+        let tube = r["tube"].as_str().unwrap_or("");
+        let drains = ids(&r["drains"]);
+        let state = if drains.is_empty() { c.t("features.vents.noDrain") } else { drains };
+        f.info(&format!("low:{tube}"), &tube_label(c, tube), format!("{} · {state}", c.mm(r["station_mm"].as_f64())));
+    }
+    let drains = report["proposed_drains"].as_array().map_or(0, Vec::len);
+    if drains > 0 {
+        f.push(Field::new("add_drains", format!("{} ({drains})", c.t("features.vents.addDrains")), Kind::Button, ""));
+    }
+    for w in report["warnings"].as_array().into_iter().flatten() {
+        let tube = w["tube"].as_str().unwrap_or("");
+        let methods: Vec<String> =
+            w["methods"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|m| c.t(&format!("joints.method.{m}"))).collect();
+        f.notes.push(c.app.lang().f("features.vents.warning", &[("tube", &tube_label(c, tube)), ("methods", &methods.join(", "))]));
+    }
+    f.notes.push(c.t("features.vents.help"));
+    f
+}
+
+/// A tube's sealing mark: `auto` drops it, so inference decides again.
+fn vents_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let Some(tube) = key.strip_prefix("seal:") else { return Ok(None) };
+    let doc = &app.doc().document;
+    let mut marks = doc["cables"]["sealed_tubes"].as_object().cloned().unwrap_or_default();
+    match value {
+        "sealed" | "open" => {
+            marks.insert(tube.into(), json!(value == "sealed"));
+        }
+        _ => {
+            marks.remove(tube);
+        }
+    }
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"sealed_tubes":marks}})).map(Some)
+}
+
+/// Add every proposed vent, or every proposed drain, in one edit.
+fn vents_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let list = match key {
+        "add_vents" => "proposed_vents",
+        "add_drains" => "proposed_drains",
+        _ => return Ok(None),
+    };
+    let doc = &app.doc().document;
+    let proposed = app.doc().drawing.scene["venting"][list].as_array().cloned().unwrap_or_default();
+    if proposed.is_empty() {
+        return Ok(None);
+    }
+    let mut guides = doc["cables"]["guides"].as_array().cloned().unwrap_or_default();
+    guides.extend(proposed);
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"guides":guides}})).map(Some)
 }
 
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {

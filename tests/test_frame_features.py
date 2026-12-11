@@ -135,3 +135,27 @@ def test_shell_holes_need_a_placement_and_reach_the_drilling_list():
     assert holes[1]['shell_footprints'] == []
     assert report['drilling_csv'].splitlines()[0].startswith('project,id,feature,kind,host')
     assert len(report['drilling_csv'].splitlines()) == 3
+
+
+def test_vents_and_drains_validate_in_python_and_report_in_the_native_core():
+    from bikecraft.cables import CableLayout
+    vent = {'id': 'v', 'kind': 'port', 'length_mm': 2, 'width_mm': 2, 'stand_off_mm': 0, 'fitting': 'vent',
+            'placement': PLACED}
+    assert CableGuide.model_validate(vent).length_mm == 2
+    with pytest.raises(ValidationError, match='only a vent or drain'):
+        CableGuide.model_validate({**vent, 'fitting': 'cable'})
+    assert CableLayout.model_validate({'sealed_tubes': {'chain_left': True}}).sealed_tubes == {'chain_left': True}
+    assert 'sealed_tubes' not in CableLayout().model_dump()
+    with pytest.raises(ValidationError):
+        CableLayout.model_validate({'sealed_tubes': {'bb_shell': True}})
+    document = run('project.new', {'preset': 'road'})['document']
+    document = run('project.geometry', {'document': document,
+                                        'changes': {'joining': {'default': {'method': 'fillet_brazed'}}}})['document']
+    report = run('frame.workshop', {'document': document})['venting']
+    assert [w['tube'] for w in report['warnings']] == ['top_tube', 'down_tube']
+    document = run('assembly.cables', {'document': document, 'changes': {'guides': []}})['document']
+    venting = run('frame.workshop', {'document': document})['venting']
+    document = run('assembly.cables', {'document': document,
+                                       'changes': {'guides': venting['proposed_vents']}})['document']
+    after = run('frame.workshop', {'document': document})['venting']
+    assert after['warnings'] == [] and after['proposed_vents'] == [] and after['unvented'] == []

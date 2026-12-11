@@ -34,7 +34,7 @@ class CableGuide(StrictModel):
     clock_deg: float = Field(default=0, ge=-180, le=180, strict=True)
     placement: FeaturePlacement | None = Field(default=None, exclude_if=lambda v: v is None)
     kind: Literal['guide', 'stop', 'port', 'clip'] = 'guide'
-    length_mm: float = Field(default=12, ge=3, le=60, strict=True)
+    length_mm: float = Field(default=12, ge=2, le=60, strict=True)
     width_mm: float = Field(default=5, ge=2, le=15, strict=True)
     opening_mm: float | None = Field(default=None, gt=0, strict=True, exclude_if=lambda v: v is None)
     channels: StrictInt = Field(default=1, ge=1, le=4)
@@ -56,6 +56,8 @@ class CableGuide(StrictModel):
         if self.tool is not None and (self.kind != 'port' or (self.tool.end_radius_mm or 0) > self.width_mm / 2):
             raise ValueError('Only ports take a tool: normal or radial axis, tilts within ±60°, '
                              'slot angle within ±90° and an end radius up to half the width.')
+        if self.length_mm < 3 and self.fitting not in ('vent', 'drain'):
+            raise ValueError('Invalid cable guide parameters: only a vent or drain is shorter than 3 mm.')
         if self.tube == 'bb_shell' and self.placement is None:
             raise ValueError('A feature on the bottom bracket shell needs a placement: clock angle and offset from the centre plane.')
         return self
@@ -85,6 +87,9 @@ class CableRoute(StrictModel):
 class CableLayout(StrictModel):
     guides: list[CableGuide] = Field(default_factory=list, max_length=32)
     routes: list[CableRoute] = Field(default_factory=list, max_length=12)
+    # Venting marks (#229): a tube sealed (True) or open (False), overriding the inference.
+    sealed_tubes: dict[Literal['top_tube', 'down_tube', 'seat_tube', 'head_tube', 'chain_left', 'chain_drive',
+                               'seat_left', 'seat_drive'], bool] = Field(default_factory=dict, exclude_if=lambda v: not v)
 
     @model_validator(mode='after')
     def validate_ids(self):

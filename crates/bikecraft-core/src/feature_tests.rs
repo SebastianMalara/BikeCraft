@@ -668,3 +668,191 @@ fn workshop_lists_the_holes_to_drill() {
         lines[2]
     );
 }
+
+// ----- vents and drains (#229) ---------------------------------------------------------
+
+fn venting(doc: &Value, r: &Resources) -> Value {
+    workshop(doc, r)["venting"].clone()
+}
+
+fn row<'a>(report: &'a Value, tube: &str) -> &'a Value {
+    report["tubes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tube"] == tube)
+        .unwrap()
+}
+
+fn with_cables(doc: &Value, changes: Value, r: &Resources) -> Value {
+    assembly::set_cables(doc, &changes, r).unwrap()
+}
+
+/// Sealing is inferred only where clear; stays wait for the user's mark. One
+/// vent is proposed per sealed tube with none, the down tube's hidden inside
+/// the shell under its footprint; applying them leaves nothing to propose.
+#[test]
+fn vents_are_proposed_once_per_sealed_tube_and_never_twice() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road_with_stays(&r), &[], &r).unwrap();
+    let report = venting(&doc, &r);
+    for (tube, sealed, source) in [
+        ("top_tube", json!(true), "inferred"),
+        ("down_tube", json!(true), "inferred"),
+        ("seat_tube", json!(false), "inferred"),
+        ("head_tube", json!(false), "inferred"),
+        ("chain_left", Value::Null, "uncertain"),
+        ("seat_drive", Value::Null, "uncertain"),
+    ] {
+        let t = row(&report, tube);
+        assert_eq!(
+            (&t["sealed"], t["source"].as_str()),
+            (&sealed, Some(source)),
+            "{tube}"
+        );
+    }
+    assert_eq!(report["unvented"], json!(["top_tube", "down_tube"]));
+    assert_eq!(report["uncertain"].as_array().unwrap().len(), 4);
+    let vents = report["proposed_vents"].as_array().unwrap();
+    assert_eq!(vents.len(), 2);
+    let down = &row(&report, "down_tube")["proposal"];
+    assert_eq!(
+        (down["guide"]["tube"].as_str(), down["hidden"].as_str()),
+        (Some("bb_shell"), Some("inside_down_tube_footprint"))
+    );
+    assert_eq!(
+        (
+            down["guide"]["width_mm"].as_f64(),
+            down["guide"]["fitting"].as_str()
+        ),
+        (Some(2.), Some("vent"))
+    );
+    // A vent hidden in the shell vents the down tube: its hole lies inside
+    // the down tube's footprint.
+    let applied = with_cables(&doc, json!({"guides":vents}), &r);
+    let after = venting(&applied, &r);
+    assert_eq!(after["proposed_vents"], json!([]));
+    assert_eq!(after["unvented"], json!([]));
+    assert_eq!(
+        row(&after, "down_tube")["vented_by"],
+        json!(["vent-down-tube"])
+    );
+    assert_eq!(
+        row(&after, "top_tube")["vented_by"],
+        json!(["vent-top-tube"])
+    );
+
+    // Marks: a stay marked sealed gets a vent; a tube marked open needs none.
+    let marked = with_cables(
+        &doc,
+        json!({"sealed_tubes":{"chain_left":true,"top_tube":false}}),
+        &r,
+    );
+    let report = venting(&marked, &r);
+    assert_eq!(row(&report, "chain_left")["source"], "user");
+    assert_eq!(report["unvented"], json!(["down_tube", "chain_left"]));
+    let chain = &row(&report, "chain_left")["proposal"]["guide"];
+    assert_eq!(chain["tube"], "chain_left");
+    assert!(assembly::set_cables(&doc, &json!({"sealed_tubes":{"bb_shell":true}}), &r).is_err());
+    // A boss's hole vents its tube.
+    let boss = json!({"id":"bosses","tube":"top_tube","count":1,"equipment":"bosses","placement":{"offset_mm":200,"angle_deg":0}});
+    let bossed = assembly::set_accessories(&doc, &[boss], &r).unwrap();
+    assert_eq!(
+        row(&venting(&bossed, &r), "top_tube")["vented_by"],
+        json!(["bosses"])
+    );
+}
+
+/// Low points take a drain: under the shell, at the foot of the seat tube,
+/// and at each chainstay's lower end, here the BB end, checked against the
+/// stay's own end heights.
+#[test]
+fn drains_sit_at_the_low_points() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road_with_stays(&r), &[], &r).unwrap();
+    let report = venting(&doc, &r);
+    let lows = report["low_points"].as_array().unwrap();
+    let tubes: Vec<_> = lows.iter().map(|l| l["tube"].as_str().unwrap()).collect();
+    assert_eq!(
+        tubes,
+        ["bb_shell", "seat_tube", "chain_left", "chain_drive"]
+    );
+    let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
+    assert!(distance(v(&lows[0]["surface_mm"]), [0., 0., -od / 2.]) < 1e-9);
+    let solved = assembly::solve(&doc, &r).unwrap();
+    for low in &lows[2..] {
+        let stay = &solved["geometry"]["rear_triangle"]["stays"][low["tube"].as_str().unwrap()];
+        let segments = stay["segments"].as_array().unwrap();
+        let first = v(&segments[0]["start_mm"]);
+        let last = v(&segments[segments.len() - 1]["end_mm"]);
+        assert!(first[2] < last[2], "the BB end is the lower end here");
+        let at = v(&low["surface_mm"]);
+        assert!(distance(at, first) < distance(at, last), "{at:?}");
+        assert!(at[2] < first[2], "underneath: {at:?}");
+    }
+    assert_eq!(report["proposed_drains"].as_array().unwrap().len(), 4);
+    let drained = with_cables(&doc, json!({"guides":report["proposed_drains"]}), &r);
+    let after = venting(&drained, &r);
+    assert_eq!(after["proposed_drains"], json!([]));
+    assert_eq!(after["low_points"][0]["drains"], json!(["drain-bb-shell"]));
+}
+
+/// The heat advisory: a sealed tube with no vent warns only when one of its
+/// joints is welded or brazed; bonded or unset joints add no heat.
+#[test]
+fn sealed_tubes_without_a_vent_warn_only_under_heat() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[], &r).unwrap();
+    assert_eq!(venting(&doc, &r)["warnings"], json!([]));
+    let method =
+        |m: &str| geometry_edit(&doc, json!({"joining":{"default":{"method":m}}}), &r).unwrap();
+    assert_eq!(venting(&method("bonded"), &r)["warnings"], json!([]));
+    for m in ["tig", "fillet_brazed", "lugged_brazed"] {
+        let warnings = venting(&method(m), &r)["warnings"].clone();
+        let tubes: Vec<_> = warnings
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| w["tube"].as_str().unwrap())
+            .collect();
+        assert_eq!(tubes, ["top_tube", "down_tube"], "{m}");
+        assert_eq!(warnings[0]["methods"], json!([m]));
+    }
+    // A single brazed joint heats only its own tubes.
+    let one = geometry_edit(
+        &doc,
+        json!({"joining":{"joints":{"down_head":{"method":"fillet_brazed"}}}}),
+        &r,
+    )
+    .unwrap();
+    let warnings = venting(&one, &r)["warnings"].clone();
+    assert_eq!(warnings.as_array().unwrap().len(), 1);
+    assert_eq!(warnings[0]["tube"], "down_tube");
+    // The frame-only workshop report carries the same advisory.
+    let frame = geometry_edit(
+        &road(&r),
+        json!({"joining":{"default":{"method":"tig"}}}),
+        &r,
+    )
+    .unwrap();
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.workshop","payload":{"document":frame}}),
+        &r,
+    );
+    assert_eq!(
+        response["result"]["venting"]["warnings"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2,
+        "{}",
+        response["errors"]
+    );
+    // Vents and drains may be 2 mm; other ports stay 3 mm and up.
+    let small = |fitting: &str| {
+        json!({"id":"small","kind":"port","tube":"down_tube","length_mm":2,"width_mm":2,"channels":1,
+            "stand_off_mm":0,"fitting":fitting,"placement":{"offset_mm":200,"angle_deg":180}})
+    };
+    assert!(assembly::set_cables(&doc, &json!({"guides":[small("vent")]}), &r).is_ok());
+    assert!(assembly::set_cables(&doc, &json!({"guides":[small("cable")]}), &r).is_err());
+}

@@ -318,7 +318,7 @@
       "boundary": "core-target",
       "required_payload_fields": ["document"],
       "optional_payload_fields": ["setup"],
-      "result": "fixture datum coordinates, frame and fixture angles, cut-list stock, sampled length ranges and metric CSV, plus the design readings and recorded finished-frame deviations with their CSV, the BB shell standard and the feature drilling list with its CSV",
+      "result": "fixture datum coordinates, frame and fixture angles, cut-list stock, sampled length ranges and metric CSV, plus the design readings and recorded finished-frame deviations with their CSV, the BB shell standard, the feature drilling list with its CSV, and the venting report with its heat advisories",
       "fixtures": ["road.json", "bent_seat.json", "assembly_flat.json", "dropout_miters.json"],
       "proof_suite": "tests/test_workshop.py",
       "independent_proof": "Compute a tilted fixture and axial support offsets from reach, stack and head angle; distinguish nominal OLD planes from the slider carrier and test the sampled down tube from both ends.",

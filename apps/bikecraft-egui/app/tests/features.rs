@@ -371,3 +371,62 @@ fn a_bb_standard_sets_the_shell_and_features_sit_on_it() {
     // The scene is in the ground pose: a slight pitch moves the point by microns.
     assert!(at[0].abs() < 0.01 && at[1].abs() < 1e-6 && (at[2] + od / 2.0).abs() < 0.01, "{at:?}");
 }
+
+/// Vents and drains (#229): the panel previews one vent per sealed tube
+/// without one, adds them in one undo step, proposes nothing twice, takes the
+/// user's marks and adds the low-point drains.
+#[test]
+fn vents_are_previewed_added_in_one_step_and_never_twice() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("vents");
+    let venting = |a: &BikeCraftApp| a.doc().drawing.scene["venting"].clone();
+    let guides = |a: &BikeCraftApp| a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len);
+    assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
+    let form = a.form().unwrap();
+    let field = |form: &forms::Form, key: &str| form.fields.iter().find(|f| f.key == key).map(|f| (f.label.clone(), f.value.clone()));
+    assert!(field(&form, "add_vents").unwrap().0.ends_with("(2)"));
+    assert!(field(&form, "vent:down_tube").unwrap().1.starts_with("Hidden in the shell"), "{:?}", field(&form, "vent:down_tube"));
+    let before = a.doc().history.current();
+    a.form_action("add_vents");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!((a.doc().history.current(), guides(a)), (before + 1, 2));
+    assert_eq!(venting(a)["proposed_vents"], json!([]));
+    assert!(field(&a.form().unwrap(), "add_vents").is_none());
+    a.go_to(before);
+    assert_eq!(guides(a), 0);
+
+    // Marks: the top tube marked open needs no vent; automatic again infers it.
+    a.form_instant("seal:top_tube", "open");
+    assert_eq!(a.doc().document["cables"]["sealed_tubes"], json!({"top_tube": false}));
+    assert_eq!(venting(a)["unvented"], json!(["down_tube"]));
+    a.form_instant("seal:top_tube", "auto");
+    assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
+
+    // Drains at the low points, also in one step.
+    let drains = venting(a)["proposed_drains"].as_array().unwrap().len();
+    assert!(drains >= 2, "{drains}");
+    let before = a.doc().history.current();
+    a.form_action("add_drains");
+    assert_eq!(a.doc().history.current(), before + 1);
+    assert_eq!(venting(a)["proposed_drains"], json!([]));
+    assert_eq!(venting(a)["low_points"][0]["drains"], json!(["drain-bb-shell"]));
+}
+
+#[test]
+fn a_frame_without_features_shows_and_adds_its_vents() {
+    let mut h = harness();
+    let frame = serde_json::from_str(include_str!("../../../../examples/albarda-m.json")).unwrap();
+    assert!(app(&mut h).load(frame, None, "opened", true));
+    let a = app(&mut h);
+    assert!(a.doc().document.get("assembly_version").is_none());
+    a.open_command("vents");
+    let proposed = a.doc().drawing.scene["venting"]["proposed_vents"].as_array().map_or(0, Vec::len);
+    assert!(proposed >= 1, "{:?}", a.doc().drawing.scene["venting"]);
+    let before = a.doc().history.current();
+    a.form_action("add_vents");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!(a.doc().history.current(), before + 1);
+    assert_eq!(a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len), proposed);
+    assert_eq!(a.doc().drawing.scene["venting"]["proposed_vents"], json!([]));
+}

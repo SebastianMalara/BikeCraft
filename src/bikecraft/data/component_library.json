@@ -5687,7 +5687,7 @@
     {
       "library_version": 1,
       "id": "vent-2",
-      "revision": 1,
+      "revision": 2,
       "name": "Foro di sfiato Ø 2",
       "family": "feature_port",
       "generator_version": "features-0.1.0",
@@ -5695,8 +5695,8 @@
       "parameters": {
         "kind": "port",
         "tube": "down_tube",
-        "length_mm": 3.0,
-        "width_mm": 3.0,
+        "length_mm": 2.0,
+        "width_mm": 2.0,
         "channels": 1,
         "stand_off_mm": 0.0,
         "fitting": "vent",

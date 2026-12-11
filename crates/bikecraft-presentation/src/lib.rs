@@ -2688,6 +2688,14 @@ fn preview_inner(
     } else {
         None
     };
+    // A frame without features still shows its sealed tubes and proposed vents (#229).
+    let venting = bikecraft_core::venting_report(
+        &spec,
+        &geometry,
+        resolved.as_ref().unwrap_or(&Value::Null),
+        &doc["cables"],
+        resources,
+    );
     let geometry = pose.geometry(geometry);
     let draw = |style: Style| {
         let mut layer = if view == "side" {
@@ -2768,7 +2776,7 @@ fn preview_inner(
             Value::Null
         },
     );
-    let mut result = json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics});
+    let mut result = json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"venting":venting,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics});
     for key in ["seat_sleeve", "seat_sleeve_lower"] {
         if let Some(sleeve) = geometry.get(key) {
             result[key] = sleeve.clone();

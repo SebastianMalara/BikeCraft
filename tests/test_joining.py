@@ -101,8 +101,10 @@ def test_legacy_project_is_unset_and_unchanged():
 
 
 def strip_joining(value):
+    # The joining method, and the venting heat advisory read from it (#229).
     if isinstance(value, dict):
-        return {k: strip_joining(v) for k, v in value.items() if k != 'joining'}
+        heat = {'heat_methods', 'warnings'} if 'unvented' in value else {'heat_methods'}
+        return {k: strip_joining(v) for k, v in value.items() if k != 'joining' and k not in heat}
     if isinstance(value, list):
         return [strip_joining(v) for v in value]
     return value

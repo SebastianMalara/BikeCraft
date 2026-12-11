@@ -75,8 +75,10 @@ pub mod templates;
 mod topology;
 pub mod tubing;
 mod uci;
+mod venting;
 mod workshop;
 pub use rider::study as rider_study;
+pub use venting::report as venting_report;
 pub use workshop::write_csv_row;
 
 use serde::Serialize;
@@ -841,10 +843,28 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 let mut report = workshop::analyze(&spec, resources, setup, inspection.as_ref())?;
                 // The shell's standard and the feature holes to drill (#228).
                 report["bb_shell"] = bb_shell::report(&spec);
-                let rows = if document.get("assembly_version").is_some() {
-                    bb_shell::drill_rows(&assembly::solve(document, resources)?)
+                let solved = if document.get("assembly_version").is_some() {
+                    Some(assembly::solve(document, resources)?)
                 } else {
-                    Vec::new()
+                    None
+                };
+                let rows = solved
+                    .as_ref()
+                    .map(bb_shell::drill_rows)
+                    .unwrap_or_default();
+                // Sealed tubes, their vents and the heat advisory (#229).
+                report["venting"] = match &solved {
+                    Some(solved) => venting::report(
+                        &spec,
+                        &solved["geometry"],
+                        solved,
+                        &document["cables"],
+                        resources,
+                    ),
+                    None => {
+                        let frame = geometry::solve(&spec, resources)?;
+                        venting::report(&spec, &frame, &Value::Null, &Value::Null, resources)
+                    }
                 };
                 report["drilling_csv"] = json!(bb_shell::drill_csv(&spec.name, &rows));
                 report["drilling"] = json!({ "holes": rows });
