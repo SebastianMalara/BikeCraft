@@ -335,13 +335,21 @@ included: `miters` is registered in `officina.rs`).
   `raster::encode`, `dxf_source` + `dxf::encode`; multi-project PDF and zip from
   P1's list (`batch::encode`). The exported SVG uses C4's export variant when it
   lands (no handles, hidden parts removed); before that, the sheet SVG as is.
+  *As shipped (`a564fab8`):* the raster menu offers PNG, JPG and BMP; on Online the
+  PDF, raster, DXF and zip encoders run in the U5 lazy export worker
+  (`docs/u5-export-worker.md`), SVG and CSV on the main thread.
 - **Construction CSV:** `construction::catalog` (the field picker) and
   `construction::from_payload`.
 - **Components only (#175):** pick components, then `component_export::filter_svg`
   and `filter_inventory` for the drawing and the list, as `component-export.js`.
 - **BOM:** the two CSVs Studio writes (`bikecraft-distinta.csv`,
   `bikecraft-components.csv`) from `assembly.mass_properties`, porting
-  `studio.js: massCsv` into `esporta.rs`.
+  `studio.js: massCsv` into `esporta.rs`. *As shipped:* the two actions sit in
+  different panels. Disegno › Export › **Components only** has Download SVG and
+  Download component BOM (CSV) (`bikecraft-components.csv`, the picked parts);
+  Disegno › Export › **Bill of materials** has the whole-bike mass BOM (Download
+  CSV, `bikecraft-distinta.csv`) and, since #208, the tube purchasing list
+  (Download tube list (CSV), `bikecraft-tubes.csv`).
 - **Icons (U3 leftover):** BikeCraft icons for the Disegno and 3D commands that
   still use stand-ins (`table`, `file-down`, `scissors`, `wrench`,
   `layout-template`, `box`, `sun`, `image`, `git-compare-arrows`, `file-up`,
@@ -436,7 +444,11 @@ meshes; C1 for body names and colours.
   (`startBuild`, `runBuildCommand`), without a server.
 - **Export:** STEP (native), single bodies (native), preview mesh (OBJ, all
   platforms), reports (validation from C3, mass report from
-  `assembly.mass_properties`, BOM from P4's writer).
+  `assembly.mass_properties`, BOM from P4's writer). *As shipped:* single bodies
+  export a per-body OBJ on every platform (Online included) and a per-body STEP
+  natively; Reports offers the mass report (`mass-report.json`) and `BOM.csv`
+  everywhere and the verification report natively. Meshes are OBJ only (no STL).
+  The full inventory per platform is in the egui README, **Exports**.
 - **Open in SolidCraft / FreeCAD** (native, optional, Q77): write the STEP and
   open it with the installed program; hidden when absent. The `.FCStd` route
   (`freecadcmd` with the worker script) waits for its own package.

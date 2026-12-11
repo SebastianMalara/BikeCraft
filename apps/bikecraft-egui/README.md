@@ -9,8 +9,27 @@ U0 was the skeleton (shell, panel rules, one real view); U1 adds document tabs,
 the command table, six languages, canvas navigation, the packaged macOS app and
 the measured web build. U2a moves files, imports and undo onto `bikecraft-host`;
 U2b adds the project tree, Studio's standard dimension readings on the drawing
-and direct editing; U2c the Telaio and Tubi panels. The other commands still open
-a stub panel that names the phase bringing their interface.
+and direct editing; U2c the Telaio and Tubi panels; U3 the other Progetto tabs; U4
+the Disegno and 3D workspaces. Every ribbon command now opens its own panel,
+window or view; none opens a phase stub any more (the stub path in `form_ui.rs`
+stays for commands added later).
+
+The Progetto commands at `a564fab8`, by tab:
+
+| Tab | Commands |
+| --- | --- |
+| Frame | Primary dimensions, Rear end, References, Topologies, Special frames, Add tube, Lock frame, Solve modes, Import geometry, Dimension sources |
+| Tubes | Tube catalog, Profile and bends, Sections, Sleeves, Seatstays, Chainstays, Rear triangle, Tube material, Miters, Cable routing |
+| Components | Fork, Headset, Stem, Handlebar, Saddle, Seatpost, Wheels, Brakes, Bottles, Fenders, Pump, Rack, Bags and loads, From catalog, Parts library |
+| Drivetrain | Configure (the drivetrain configurator window), Chainrings and cogs, Cranks, Chain or belt, Chainline, Derailleurs, Pedals, Lab, Gear table, Compatibility |
+| Rider | Profile, Posture and pedalling, Shoes and cleats, Assisted fit, Show rider |
+| Checks | Mass and loads, Support tolerances, Steering, Lean clearance, Fork travel, UCI, Project checks, Connections report |
+| Studies | Long John, Longtail, Tandem, Power unit and gearbox, Beam, Suspension kinematics (its own window, see K1) |
+
+Each is a `forms::Panel` row in `forms::REGISTRY` (`app/src/forms/mod.rs`), except
+Primary dimensions (its own form in `form_ui.rs`), the drivetrain configurator and
+Suspension kinematics (windows). Disegno and 3D register their output panels in
+`forms::OUTPUT`.
 
 ## Layout
 
@@ -57,10 +76,9 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   (248–360), 8 pt from the edges; at least 55 % of the work-area width stays uncovered
   (narrow to minimum widths, then tree to a 48 pt rail, then the parameter panel
   docks as a sheet); collapse (⌘B tree, ⌘E parameters, Esc closes); resize by the
-  inner edge (a grip shows where); move by the header: the panel follows the
-  pointer, snaps flush to its edge within 24 pt, takes the other side when dropped
-  past the middle and only uses the room the 55 % rule leaves, so it is clamped back
-  on screen after a window resize. Windows (studies, wizard, Settings) move by their
+  inner edge (a grip shows where); move by the header (see **Docking** below), so
+  a panel only uses the room the 55 % rule leaves and is clamped back on screen
+  after a window resize. Windows (studies, wizard, Settings) move by their
   header and resize by their side edges (560–960 pt, at most 85 %), always on
   screen. Width, side, collapsed state and moved positions are remembered per
   workspace and size class (compact < 1280 pt, regular, wide ≥ 1800 pt) in the
@@ -296,13 +314,15 @@ registry (the plan's "Sharing the registry with K1"). The packages:
   project, a geometry or a photo, calibrated from two clicked points (A, B) and a
   template (P2b), JPG and PNG.
 - **P3 workshop**: miter templates and the frame bag, each with its preview.
-- **P4 exports**: PDF, SVG, PNG and DXF sheets, CSV, BOM, component and report
-  files, each drawing export with a preview of the file it makes; the new icons.
+- **P4 exports**: PDF, SVG, PNG/JPG/BMP and DXF sheets, CSV, BOM, component and
+  report files, each drawing export with a preview of the file it makes; the new
+  icons. What each platform offers today: **Exports** below.
 - **P5 3D view**: the wgpu model view (orbit, section, Fit view and zoom on the
   camera, an eye per body in the tree).
 - **P6 Generate, Export 3D, Open in**: the Rust CAD plan (C1–C4) builds the bodies;
-  OBJ/STL everywhere, STEP natively through OCCT; Open in SolidCraft or FreeCAD
-  only shows when the program is installed and reads "native app only" on the web.
+  OBJ meshes everywhere (no STL), STEP natively through OCCT; Open in SolidCraft or
+  FreeCAD only shows when the program is installed and reads "native app only" on
+  the web.
 - **Appearance**: the 2D canvas paints frame, fork and decals with the project's
   colours in both themes.
 
@@ -315,7 +335,44 @@ uncovered); the four timed walk-throughs at 1440 × 900 and 1024 × 768, 100 and
 landscape page, reopened); 36/36 output commands in the browser with no console
 errors; Compare calibrated from real browser clicks; Open in hidden with the CAD
 paths empty. **Not met:** the wasm is 4.67 MB brotli, 484 545 bytes over the U4
-budget of 4.19 MB (see Measurements); the split is U5's work.
+budget of 4.19 MB (see Measurements); the split is U5's work (since done: the
+encoders run in a lazy worker, see **Exports**).
+
+## Exports (Online and native)
+
+Checked against `forms/esporta.rs`, `forms/genera.rs` and the U5 worker at
+`a564fab8`. Online is the WebAssembly build; native is the packaged app.
+
+| Where | Control | File | Online | Native |
+| --- | --- | --- | --- | --- |
+| Disegno › Export › SVG | Download SVG | sheet or view SVG | yes | yes |
+| Disegno › Export › DXF | Download DXF | `bikecraft-<view>.dxf` (editable linework, mm) | yes, worker | yes |
+| Disegno › Export › PNG/JPG | Image format PNG, JPG or BMP | raster of the sheet or view | yes, worker | yes |
+| Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes |
+| Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes |
+| Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes |
+| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes |
+| Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes |
+| 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes |
+| 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ and STEP |
+| 3D › Export › Reports | Mass report; Bill of materials CSV; Verification report | `mass-report.json`; `BOM.csv`; `validation.json` | mass report and BOM | all three |
+| 3D › Export › STEP | Download STEP | `frame.step` | no ("native app only") | yes, after Generate |
+| 3D › Generate | Generate STEP; Open in SolidCraft / FreeCAD | STEP build, then the external program | no ("native app only") | yes (Open in only when installed) |
+| Tubes › Rear triangle | Export plates DXF (1:1, mm) | `<project>-dropout-plates.dxf` | yes | yes |
+
+The two CSV families live in different panels on purpose: Components only
+exports the BOM of the picked parts, Bill of materials the whole bike's mass BOM
+and the tube purchasing list; 3D › Reports offers the whole-bike BOM again as
+`BOM.csv` next to the mass report.
+
+**Worker status (U5, shipped in the build, `docs/u5-export-worker.md`):** on
+Online the PDF (single, multi-page and zip), bag template PDF, PNG/JPG/BMP,
+sheet DXF, zip and GIF encoders run in a lazy module worker (`export-worker.js`
+with the `export/` module and the DejaVu faces). It starts on the first such
+export, shows a progress card with Cancel and is not requested at startup.
+SVG, CSV, JSON, OBJ, the plate DXF and the core's miter PDF are written on the
+main thread; native calls every encoder directly. The Self-hosted package does
+not ship the egui web build yet.
 
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 
@@ -391,7 +448,7 @@ U3 with on-demand web languages (it/en embedded): 15.22 MB raw, 4.99 MB gzip, 3.
 U4 with P1 (sheet and views) and P4 (exports, icons, preview) merged: 18.56 MB raw,
 6.43 MB gzip, 4.50 MB brotli (P4 alone measured 4.49 MB). **Over budget:** the U4
 budget is U3 + 0.6 MB brotli (4.19 MB), so this is 0.31 MB over; splitting the
-wasm is U5's work.
+wasm is U5's work (done since, see U5 below).
 With P3, P5 (3D view), C3 (STEP off in the app) and the sleeved-chainstay CAD
 plan: 18.78 MB raw, 6.53 MB gzip, 4.57 MB brotli (0.38 MB over the U4 budget).
 With P6 (Generate, Export 3D, Open in; STEP stays native-only): 18.86 MB raw,
@@ -520,8 +577,15 @@ U0:
 - **Kit scope**: SolidCraft's widgets are large and tied to its patched egui 0.37
   and widget registry. U0 copies the tokens, the style mapping and the ribbon
   overflow rule, and rewrites the rest in a reduced form with the same metrics.
-- **`.bcad` import**: decoding lives in the Python host adapter; the Rust port is U2.
-- **Docking**: panels always snap to the nearer edge (no free-floating position);
-  the tree takes the edge opposite the parameter panel.
+- **`.bcad` import**: decoding and the import run in Rust (`crates/bikecraft-host`,
+  `bcad.rs`); the review window picks the preset that fills the missing dimensions.
+- **Docking** (`workspace.rs: header_drag`): a panel moved by its header follows
+  the pointer and, when released, docks to the side edge nearer its centre, so
+  dropping it past the middle of the work area switches sides; the tree always
+  takes the edge opposite the parameter panel. Released within 24 pt
+  (`panels::SNAP`) of that edge it snaps flush (the usual 8 pt gap); farther in it
+  keeps its inset from the edge, limited to the room the 55 % rule leaves. A
+  floating parameter panel also keeps its distance from the top. There is no
+  free placement elsewhere on the canvas.
 - **Fallback font**: the Plex subset lacks ⌘, ⇧ and small triangles; the app passes
   the DejaVu Sans face it already bundles for the drawing as a fallback.

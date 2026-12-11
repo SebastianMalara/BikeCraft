@@ -36,6 +36,83 @@ class DropoutHood(StrictModel):
                 'diameter_mm':self.diameter_mm}
 
 
+MIN_PLATE_WEB_MM=2.0
+
+
+class HangerArea(StrictModel):
+    """Plate kept for a derailleur hanger on the drive plate (#239), axle-relative."""
+    x_mm: float=Field(ge=-200,le=200)
+    z_mm: float=Field(ge=-200,le=200)
+    length_mm: float=Field(ge=2,le=100)
+    height_mm: float=Field(ge=2,le=100)
+    hole_diameter_mm: float=Field(default=0,ge=0,le=200)
+
+    @field_validator('*',mode='before')
+    @classmethod
+    def strict_numbers(cls,value):
+        if isinstance(value,bool) or not isinstance(value,(int,float)):
+            raise ValueError('Invalid hanger area dimensions')
+        return value
+
+    @model_validator(mode='after')
+    def valid(self):
+        if self.hole_diameter_mm>=min(self.length_mm,self.height_mm):
+            raise ValueError('Invalid hanger area dimensions')
+        return self
+
+
+class FittingHole(StrictModel):
+    x_mm: float=Field(ge=-200,le=200)
+    z_mm: float=Field(ge=-200,le=200)
+    diameter_mm: float=Field(ge=1,le=30)
+
+    @field_validator('*',mode='before')
+    @classmethod
+    def strict_numbers(cls,value):
+        if isinstance(value,bool) or not isinstance(value,(int,float)):
+            raise ValueError('Invalid eyelet hole dimensions')
+        return value
+
+
+class PlateFittings(StrictModel):
+    """Optional hanger area and eyelet holes; the mirror of ``dropout_plate.rs``."""
+    hanger: HangerArea|None=Field(default=None,exclude_if=lambda value: value is None)
+    eyelets: list[FittingHole]=Field(default_factory=list,max_length=4,exclude_if=lambda value: not value)
+
+    def empty(self):
+        return self.hanger is None and not self.eyelets
+
+    def holes(self,side):
+        holes=[{'role':'eyelet','x_mm':e.x_mm,'z_mm':e.z_mm,'diameter_mm':e.diameter_mm} for e in self.eyelets]
+        if side=='drive' and self.hanger is not None and self.hanger.hole_diameter_mm>0:
+            h=self.hanger
+            holes.append({'role':'hanger','x_mm':h.x_mm,'z_mm':h.z_mm,'diameter_mm':h.hole_diameter_mm})
+        return holes
+
+    def check(self,length,height,axle):
+        h=self.hanger
+        if h is not None and (abs(h.x_mm)+h.length_mm/2>length/2+1e-9 or abs(h.z_mm)+h.height_mm/2>height/2+1e-9):
+            raise ValueError('Hanger area must lie on the dropout plate')
+        for side in ('left','drive'):
+            holes=self.holes(side)
+            for i,a in enumerate(holes):
+                r=a['diameter_mm']/2+MIN_PLATE_WEB_MM
+                if abs(a['x_mm'])+r>length/2+1e-9 or abs(a['z_mm'])+r>height/2+1e-9:
+                    raise ValueError('Fitting hole must lie inside the dropout plate')
+                if math.hypot(a['x_mm'],a['z_mm'])<r+axle/2-1e-9:
+                    raise ValueError('Fitting hole must clear the axle hole')
+                if any(math.hypot(a['x_mm']-b['x_mm'],a['z_mm']-b['z_mm'])<r+b['diameter_mm']/2-1e-9 for b in holes[i+1:]):
+                    raise ValueError('Fitting holes must not overlap')
+
+
+def plate_holes(dropouts,side):
+    """The holes of one resolved plate, axle first, in axle-relative plate coordinates."""
+    holes=[{'role':'axle','x_mm':0.0,'z_mm':0.0,'diameter_mm':dropouts['axle_diameter_mm']}]
+    if dropouts.get('fittings'):
+        holes.extend(PlateFittings.model_validate(dropouts['fittings']).holes(side))
+    return holes
+
+
 class DropoutFlange(StrictModel):
     cylinder: DropoutHood
     center_angle_deg: float=Field(ge=-180,le=180,strict=True)
@@ -62,10 +139,11 @@ class Dropouts(StrictModel):
     slider_max_mm: float=Field(default=0,ge=-100,le=100)
     slider_position_mm: float=Field(default=0,ge=-100,le=100)
     hoods: dict[Literal["left","drive"],DropoutHood]=Field(default_factory=dict,exclude_if=lambda value: not value)
+    fittings: PlateFittings|None=Field(default=None,exclude_if=lambda value: value is None)
     @field_validator('*',mode='before')
     @classmethod
     def strict_numbers(cls,value,info):
-        if info.field_name not in ('mode','hoods') and value is not None and (isinstance(value,bool) or not isinstance(value,(int,float))): raise ValueError('Dropout dimensions must be numeric')
+        if info.field_name not in ('mode','hoods','fittings') and value is not None and (isinstance(value,bool) or not isinstance(value,(int,float))): raise ValueError('Dropout dimensions must be numeric')
         return value
     @model_validator(mode='after')
     def valid(self):
@@ -74,6 +152,9 @@ class Dropouts(StrictModel):
         if self.hub_seat_diameter_mm is not None and self.hub_seat_diameter_mm<=self.axle_diameter_mm+1e-8: raise ValueError('Hub seat diameter must exceed axle diameter')
         diameter=max(self.axle_diameter_mm,self.hub_seat_diameter_mm or 0)
         if diameter>=self.plate_height_mm or 2*max(abs(self.slider_min_mm),abs(self.slider_max_mm))+diameter>=self.plate_length_mm: raise ValueError('Axle slot must remain inside the plate')
+        if self.fittings is not None:
+            if self.mode!='fixed' or self.hub_seat_diameter_mm is not None: raise ValueError('Plate fittings require a fixed dropout plate without a hub recess')
+            self.fittings.check(self.plate_length_mm,self.plate_height_mm,self.axle_diameter_mm)
         return self
 
 class Bend(StrictModel):
@@ -563,6 +644,8 @@ def resolve_dropouts(d,rear_axle,rear_old):
             reference,sign=(d.left_reference_y_mm,1) if side=='left' else (d.drive_reference_y_mm,-1)
             envelopes[side]=hood.envelope(carrier,reference,sign)
         dropouts['hood_envelopes']=envelopes
+    if d.fittings is not None and not d.fittings.empty():
+        dropouts['fittings']=d.fittings.model_dump(mode='json')
     return dropouts
 
 

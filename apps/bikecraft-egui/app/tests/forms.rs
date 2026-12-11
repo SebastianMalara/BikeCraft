@@ -256,6 +256,66 @@ fn topology_extra_tubes_and_rear_triangle() {
 }
 
 #[test]
+fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
+    use bikecraft_core::dropout_plate;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("rear_triangle");
+    if geo(a)["rear_triangle"]["dropouts"].is_null() {
+        a.form_action("seed");
+    }
+    // The legacy plate: one axle hole, no fittings.
+    let legacy = geo(a)["rear_triangle"]["dropouts"].clone();
+    assert!(legacy.get("fittings").is_none());
+    let scene = |a: &BikeCraftApp| a.doc().drawing.scene["rear_triangle"]["dropouts"].clone();
+    let [l, d] = dropout_plate::profiles(&scene(a)).unwrap();
+    assert_eq!((l.holes.len(), d.holes.len()), (1, 1));
+    assert_eq!(l.length_mm, legacy["plate_length_mm"].as_f64().unwrap());
+    // The hanger area: one undo step, the plate grows to cover it.
+    let before = steps(a);
+    a.form_instant("fitting:hanger", "true");
+    assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
+    let hanger = geo(a)["rear_triangle"]["dropouts"]["fittings"]["hanger"].clone();
+    assert_eq!(hanger["hole_diameter_mm"], 10.0);
+    assert!(a.form().unwrap().field("hanger.z_mm").is_some());
+    let height = geo(a)["rear_triangle"]["dropouts"]["plate_height_mm"].as_f64().unwrap();
+    assert!(height >= 2. * (24. + 9.) - 1e-9, "{height}");
+    // Moving it lower grows the plate again in the same step.
+    set(a, "hanger.z_mm", "-30");
+    apply_one(a);
+    let height = geo(a)["rear_triangle"]["dropouts"]["plate_height_mm"].as_f64().unwrap();
+    assert!(height >= 2. * (30. + 9.) - 1e-9, "{height}");
+    a.form_instant("fitting:eyelet", "true");
+    assert_eq!(geo(a)["rear_triangle"]["dropouts"]["fittings"]["eyelets"][0]["diameter_mm"], 5.0);
+    // Fit: an oversized plate shrinks to the derived outline, exactly.
+    set(a, "plate_length_mm", "120");
+    apply_one(a);
+    assert_eq!(geo(a)["rear_triangle"]["dropouts"]["plate_length_mm"], 120.0);
+    let spec: bikecraft_core::rear_triangle::RearTriangle = serde_json::from_value(geo(a)["rear_triangle"].clone()).unwrap();
+    let (length, height) = dropout_plate::fit(&spec);
+    let before = steps(a);
+    a.form_action("fit_plate");
+    assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
+    let d = geo(a)["rear_triangle"]["dropouts"].clone();
+    assert_eq!((d["plate_length_mm"].as_f64(), d["plate_height_mm"].as_f64()), (Some(length), Some(height)));
+    // Export: no error and no new step; the DXF has both plates' holes.
+    let before = steps(a);
+    a.form_action("export_dxf");
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(steps(a), before);
+    let dxf = dropout_plate::dxf(&scene(a)).unwrap();
+    assert_eq!(dxf.matches("\nCIRCLE\n").count(), 2 + 3, "left: axle, eyelet; drive: axle, eyelet, hanger");
+    assert!(dxf.contains(dropout_plate::GENERIC_NOTE));
+    assert_eq!(a.form().unwrap().notes.last().map(String::as_str), Some(a.lang().t("rear.plate.generic")));
+    // (The sample's sleeved chain stays have no CAD plan; the core test
+    // `dxf_matches_the_3d_plate_bodies_within_0_05_mm` covers the 3D plates.)
+    // Turning both off restores the legacy one-hole plate.
+    a.form_instant("fitting:hanger", "false");
+    a.form_instant("fitting:eyelet", "false");
+    assert!(geo(a)["rear_triangle"]["dropouts"].get("fittings").is_none());
+}
+
+#[test]
 fn modes_locks_and_sources() {
     let mut h = with_sample();
     let a = app(&mut h);

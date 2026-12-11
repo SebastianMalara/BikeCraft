@@ -1109,7 +1109,7 @@ pub(crate) fn resolve(
                 };
                 let ratio = f64::from(ring.teeth) / f64::from(cog.teeth) * internal_ratio;
                 let rollout = 2. * std::f64::consts::PI * radius * ratio;
-                let mut combination = json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":radius/s.crank_length_mm*ratio,"speed_kph":rollout*s.cadence_rpm*60./1e6});
+                let mut combination = json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":crate::drive_config::gain_ratio(ratio,radius,s.crank_length_mm),"speed_kph":rollout*s.cadence_rpm*60./1e6});
                 if internal.is_some() {
                     combination["internal_gear_index"] = json!(g);
                     combination["internal_ratio"] = json!(internal_ratio);

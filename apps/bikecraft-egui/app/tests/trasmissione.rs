@@ -712,6 +712,71 @@ fn configurator_derailleur_flow_applies_once() {
 }
 
 #[test]
+fn configurator_gain_ratio_follows_the_draft_crank_in_both_tables() {
+    use bikecraft_core::drive_config::Scale;
+    let mut h = harness();
+    let crank_before = app(&mut h).doc().document["drivetrain"]["crank_length_mm"].clone();
+    let c = configurator(app(&mut h));
+    // 700x25: 672 mm outer diameter, radius 336 mm; 170 mm cranks, 50x25.
+    c.wheel_mm = 672.0;
+    c.state.crank_length = 170.0;
+    c.set_front(Front::Rings);
+    c.set_rear(Rear::Cassette);
+    c.set_ring_count(1);
+    assert!(c.set_teeth(true, "50"));
+    assert!(c.set_teeth(false, "11 13 15 17 19 21 23 25"));
+    c.scale = Scale::GainRatio;
+    let table = c.table();
+    let g = table.rows[0].gears.iter().find(|g| g.cog == 25).copied().expect("50x25");
+    let gain = c.value(g.ratio, Scale::GainRatio);
+    assert!((gain - 3.953).abs() < 1e-3, "{gain}");
+    for _ in 0..3 {
+        h.step();
+    }
+    // Plain cassette matrix: a Gain column per ring with the value.
+    let lang = app(&mut h).lang();
+    let head = lang.t("driveConfig.col.gain").to_string();
+    assert_eq!(h.query_all_by_label(&head).count(), 1, "one Gain column for one ring");
+    assert!(h.query_by_label("3.95").is_some(), "50x25 gain ratio shown");
+    assert!(h.query_by_label(lang.t("driveConfig.scale.gain")).is_some(), "scale choice");
+    // The hover help explains the crank effect and credits Sheldon Brown.
+    use bikecraft_egui::i18n::Lang;
+    assert!(Lang::En.t("driveConfig.gainHelp").ends_with("Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html)"));
+    assert!(Lang::En.t("driveConfig.gainHelp").contains("A longer crank lowers the gain ratio"));
+    for l in Lang::ALL {
+        assert!(l.t("driveConfig.gainHelp").contains("Sheldon Brown (sheldonbrown.com/gain.html)"), "{l:?}");
+    }
+    // A longer crank before Apply lowers it, and the table follows the draft.
+    let c = configurator(app(&mut h));
+    let mut last = f64::INFINITY;
+    for crank in [165.0, 170.0, 175.0] {
+        c.state.crank_length = crank;
+        let v = c.value(g.ratio, Scale::GainRatio);
+        assert!(v < last, "{crank} mm: {v} not below {last}");
+        last = v;
+    }
+    for _ in 0..3 {
+        h.step();
+    }
+    let at_175 = format!("{:.2}", 336.0 / 175.0 * 2.0);
+    assert!(h.query_by_label(&at_175).is_some(), "table shows the 175 mm draft: {at_175}");
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["crank_length_mm"], crank_before, "draft only until Apply");
+    // Multi-stage table: two-speed bottom bracket in front, one row per gear.
+    let c = configurator(app(&mut h));
+    c.state.crank_length = 170.0;
+    c.set_front(Front::TwoSpeed);
+    assert_eq!(c.state.plan.front, Front::TwoSpeed);
+    let table = c.table();
+    let top = table.rows.iter().flat_map(|r| r.gears.iter()).map(|g| g.ratio).fold(0.0, f64::max);
+    for _ in 0..3 {
+        h.step();
+    }
+    let shown = format!("{:.2}", 336.0 / 170.0 * top);
+    assert_eq!(h.query_all_by_label(&head).count(), 1, "one Gain column in the gear list");
+    assert!(h.query_by_label(&shown).is_some(), "combined two-stage gain {shown}");
+}
+
+#[test]
 fn configurator_mixes_a_hub_with_two_chainrings_on_a_chain_only() {
     let mut h = harness();
     let app = app(&mut h);

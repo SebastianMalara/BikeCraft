@@ -9,7 +9,7 @@ use crate::{
     stay_section::{frame, path_frame, SectionStation, StaySection},
     steering::rotation,
 };
-use bikecraft_cad::{section_loft, Bounds, Section};
+use bikecraft_cad::{section_loft, Bounds, PlateHole, Section};
 use serde_json::json;
 use std::f64::consts::PI;
 
@@ -44,31 +44,55 @@ pub(super) fn fixed_plates(dropouts: &Value) -> bool {
         && dropouts["hub_seat_diameter_mm"].is_null()
 }
 
-pub(super) fn plates(dropouts: &Value, beam: bool) -> CoreResult<[Body; 2]> {
+/// The two plates from the shared 2D profile ([`crate::dropout_plate`]): the
+/// legacy one-hole plate, or a plate with its fitting holes. A hole at plate
+/// offset (x, z) sits at local (x, z × sign), since the local y axis is the
+/// plate z axis times `sign`.
+pub(crate) fn plates(dropouts: &Value, beam: bool) -> CoreResult<[Body; 2]> {
     let carrier = vector(&dropouts["carrier_origin_mm"])?;
     let axis = |key| dropouts.get(key).filter(|_| !beam).map(vector).transpose();
     let x_axis = axis("plate_x_axis")?.unwrap_or([1., 0., 0.]);
     let z_axis = axis("plate_z_axis")?.unwrap_or([0., 0., 1.]);
-    let length = number(dropouts, "plate_length_mm")?;
-    let height = number(dropouts, "plate_height_mm")?;
     let thickness = number(dropouts, "plate_thickness_mm")?;
-    let hole_diameter = number(dropouts, "axle_diameter_mm")?;
-    let plate = |side, sign| {
+    let [left, drive] = crate::dropout_plate::profiles(dropouts)?;
+    let plate = |profile: crate::dropout_plate::Profile, sign: f64| {
+        let side = profile.side;
         let y = number(dropouts, &format!("{side}_reference_y_mm"))?;
-        Ok(Body::new(
-            format!("rear_dropout_{side}"),
+        let origin = [carrier[0], y, carrier[2]];
+        let y_axis = scale(z_axis, sign);
+        let shape = if let [axle] = profile.holes.as_slice() {
             Shape::DropoutPlate {
-                origin: [carrier[0], y, carrier[2]],
+                origin,
                 x_axis,
-                y_axis: scale(z_axis, sign),
-                length,
-                height,
+                y_axis,
+                length: profile.length_mm,
+                height: profile.height_mm,
                 thickness,
-                hole_diameter,
-            },
-        ))
+                hole_diameter: axle.diameter_mm,
+            }
+        } else {
+            Shape::MountingPlate {
+                origin_mm: origin,
+                x_axis,
+                y_axis,
+                normal_axis: cross(x_axis, y_axis),
+                length_mm: profile.length_mm,
+                height_mm: profile.height_mm,
+                thickness_mm: thickness,
+                holes: profile
+                    .holes
+                    .iter()
+                    .map(|h| PlateHole {
+                        x_mm: h.x_mm,
+                        y_mm: h.z_mm * sign,
+                        diameter_mm: h.diameter_mm,
+                    })
+                    .collect(),
+            }
+        };
+        Ok(Body::new(format!("rear_dropout_{side}"), shape))
     };
-    Ok([plate("left", -1.)?, plate("drive", 1.)?])
+    Ok([plate(left, -1.)?, plate(drive, 1.)?])
 }
 
 fn section(width_mm: f64, height_mm: f64, wall_mm: f64) -> Section {

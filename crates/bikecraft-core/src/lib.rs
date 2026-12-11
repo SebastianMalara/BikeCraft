@@ -24,6 +24,7 @@ pub mod documents;
 pub mod drive_config;
 mod drivetrain;
 mod drivetrain_lab;
+pub mod dropout_plate;
 mod fenders;
 mod fit;
 mod fork_travel;

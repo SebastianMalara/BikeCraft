@@ -22,7 +22,7 @@ pub const PANELS: &[Panel] = &[
         frame_lock: true,
         build: rear_triangle,
         apply: apply_rear_triangle,
-        instant: no_instant,
+        instant: rear_triangle_instant,
         action: rear_triangle_action,
     },
     Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: no_action },
@@ -284,12 +284,59 @@ fn rear_triangle(c: &Ctx) -> Form {
     f.push(c.num("plate_height_mm", "rear.field.plateHeight", Unit::Mm, n("plate_height_mm")));
     f.push(c.num("plate_thickness_mm", "rear.field.plateThickness", Unit::Mm, n("plate_thickness_mm")));
     f.push(c.num("axle_diameter_mm", "rear.field.axleHole", Unit::Mm, n("axle_diameter_mm")));
+    // The plate profile (#239): fittings on a fixed plate, the fitted outline
+    // and the 1:1 DXF of both plates.
+    let profile = mode == "fixed" && d["hub_seat_diameter_mm"].is_null();
+    if profile {
+        let hanger = &d["fittings"]["hanger"];
+        f.push(c.check("fitting:hanger", "rear.plate.hanger", hanger.is_object()).behaviour(Behaviour::Instant));
+        if hanger.is_object() {
+            for (key, label) in [
+                ("x_mm", "rear.plate.hangerX"),
+                ("z_mm", "rear.plate.hangerZ"),
+                ("length_mm", "rear.plate.hangerLength"),
+                ("height_mm", "rear.plate.hangerHeight"),
+                ("hole_diameter_mm", "rear.plate.hangerHole"),
+            ] {
+                f.push(c.num(&format!("hanger.{key}"), label, Unit::Mm, hanger[key].as_f64()));
+            }
+        }
+        let eyelet = &d["fittings"]["eyelets"][0];
+        f.push(c.check("fitting:eyelet", "rear.plate.eyelet", eyelet.is_object()).behaviour(Behaviour::Instant));
+        if eyelet.is_object() {
+            for (key, label) in
+                [("x_mm", "rear.plate.eyeletX"), ("z_mm", "rear.plate.eyeletZ"), ("diameter_mm", "rear.plate.eyeletDiameter")]
+            {
+                f.push(c.num(&format!("eyelet.{key}"), label, Unit::Mm, eyelet[key].as_f64()));
+            }
+        }
+        f.push(Field::new("fit_plate", c.t("rear.plate.fit"), Kind::Button, ""));
+    }
     if c.locked() {
         for field in &mut f.fields {
             field.enabled = field.key == "slider_position_mm";
         }
     }
+    if profile {
+        f.push(Field::new("export_dxf", c.t("rear.plate.dxf"), Kind::Button, ""));
+        f.notes.push(c.t("rear.plate.generic"));
+    }
     f
+}
+
+/// Size the plate to the axle-centred outline [`dropout_plate::fit`] derives
+/// from the axle, stay ends and fittings: exactly (`shrink`, the Fit button) or
+/// only growing it to cover them (a fitting changed).
+fn fit_plate(rear: &mut Value, shrink: bool) {
+    use bikecraft_core::{dropout_plate, rear_triangle::RearTriangle};
+    let Ok(spec) = serde_json::from_value::<RearTriangle>(rear.clone()) else { return };
+    let (length, height) = dropout_plate::fit(&spec);
+    let d = &mut rear["dropouts"];
+    for (key, fitted) in [("plate_length_mm", length), ("plate_height_mm", height)] {
+        if shrink || d[key].as_f64().is_none_or(|v| v < fitted) {
+            d[key] = Value::from(fitted);
+        }
+    }
 }
 
 fn apply_fields(d: &Draft) -> Outcome {
@@ -346,10 +393,49 @@ fn apply_stays(d: &Draft) -> Outcome {
 
 fn apply_rear_triangle(d: &Draft) -> Outcome {
     let mut r = d.geometry()["rear_triangle"].clone();
+    let mut fittings = false;
     for (f, v) in &d.edits {
-        r["dropouts"][f.key.as_str()] = v.clone();
+        match f.key.split_once('.') {
+            Some(("hanger", key)) => r["dropouts"]["fittings"]["hanger"][key] = v.clone(),
+            Some(("eyelet", key)) => r["dropouts"]["fittings"]["eyelets"][0][key] = v.clone(),
+            _ => {
+                r["dropouts"][f.key.as_str()] = v.clone();
+                continue;
+            }
+        }
+        fittings = true;
+    }
+    if fittings {
+        fit_plate(&mut r, false);
     }
     d.engine().set_fields(d.doc(), d.scene(), &[("rear_triangle", r)], false).map(Some)
+}
+
+/// Hanger area and eyelet on or off: a generic default that the plate grows to cover.
+fn rear_triangle_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let on = value == "true";
+    let d = app.doc();
+    let mut r = crate::engine::geometry(&d.document)["rear_triangle"].clone();
+    let fittings = &mut r["dropouts"]["fittings"];
+    let (slot, default) = match key {
+        "fitting:hanger" => ("hanger", r#"{"x_mm":-6.0,"z_mm":-24.0,"length_mm":16.0,"height_mm":18.0,"hole_diameter_mm":10.0}"#),
+        "fitting:eyelet" => ("eyelets", r#"[{"x_mm":-18.0,"z_mm":16.0,"diameter_mm":5.0}]"#),
+        _ => return Ok(None),
+    };
+    if on {
+        fittings[slot] = serde_json::from_str(default).unwrap_or_default();
+    } else if let Some(map) = fittings.as_object_mut() {
+        map.remove(slot);
+    }
+    if fittings.as_object().is_none_or(Map::is_empty) {
+        if let Some(dropouts) = r["dropouts"].as_object_mut() {
+            dropouts.remove("fittings");
+        }
+    }
+    if on {
+        fit_plate(&mut r, false);
+    }
+    app.engine.set_fields(&d.document, &d.drawing.scene, &[("rear_triangle", r)], false).map(Some)
 }
 
 fn stays_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
@@ -363,10 +449,23 @@ fn stays_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 }
 
 fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if key != "seed" {
-        return Ok(None);
+    let d = app.doc();
+    match key {
+        "seed" => app.engine.operation("project.rear_triangle", json!({"document": d.document})).map(Some),
+        "fit_plate" => {
+            let mut r = crate::engine::geometry(&d.document)["rear_triangle"].clone();
+            fit_plate(&mut r, true);
+            app.engine.set_fields(&d.document, &d.drawing.scene, &[("rear_triangle", r)], false).map(Some)
+        }
+        "export_dxf" => {
+            let dropouts = &d.drawing.scene["rear_triangle"]["dropouts"];
+            let text = bikecraft_core::dropout_plate::dxf(dropouts).map_err(|e| e.to_string())?;
+            let name = crate::io::file_name_for(&app.doc_name()).replace(".json", "-dropout-plates.dxf");
+            crate::io::export_file(&name, text.as_bytes())?;
+            Ok(None)
+        }
+        _ => Ok(None),
     }
-    app.engine.operation("project.rear_triangle", json!({"document": app.doc().document})).map(Some)
 }
 
 // ----- Profilo e curve: the station-by-station editor ----------------------------------------
