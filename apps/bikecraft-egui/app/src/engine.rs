@@ -32,7 +32,7 @@ const RIDER_ID: &str = "bikecraft-rider";
 /// of the startup module (about 84 KB brotli): index.html fetches `catalog.json`
 /// beside the module while the module downloads, and `main.rs` hands the text to
 /// [`set_catalog`] before the app starts.
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, not(target_family = "wasm")))]
 const CATALOG: &str = include_str!("../../../../src/bikecraft/data/catalog.json");
 #[cfg(target_family = "wasm")]
 static CATALOG_TEXT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -921,6 +921,7 @@ mod tests {
         assert!(max_x - min_x > 30.0, "width {}", max_x - min_x);
     }
 
+    #[cfg(not(target_family = "wasm"))]
     #[test]
     fn the_catalogue_is_parsed_once_and_lent_to_the_forms() {
         // Ponytail audit #259: the drivetrain and component forms parsed their own copies.

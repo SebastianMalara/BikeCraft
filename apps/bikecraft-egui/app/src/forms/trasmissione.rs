@@ -1239,11 +1239,7 @@ fn compatibility(c: &Ctx) -> Form {
             f.notes.push(c.t("driveWizard.compatible"));
         } else {
             f.notes.push(c.lang.f("driveCompat.open", &[("count", &open.len().to_string())]));
-            f.push(rows(
-                c,
-                &["p3.check", "p3.fit_status", "driveCompat.what"],
-                open,
-            ));
+            f.push(rows(c, &["p3.check", "p3.fit_status", "driveCompat.what"], open));
         }
     }
     f

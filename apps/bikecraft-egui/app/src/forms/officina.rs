@@ -301,7 +301,13 @@ fn workshop(ctx: &Ctx) -> Form {
         &ctx.t("shop.view"),
         choices(
             lang,
-            &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("joints", "joints.sheet"), ("stock", "shop.plan"), ("inspection", "group.collaudo")],
+            &[
+                ("fixture", "shop.fixture"),
+                ("cutlist", "shop.cutlist"),
+                ("joints", "joints.sheet"),
+                ("stock", "shop.plan"),
+                ("inspection", "group.collaudo"),
+            ],
         ),
         &view,
     ));

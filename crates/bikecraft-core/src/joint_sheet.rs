@@ -107,7 +107,8 @@ mod tests {
         let r = resources();
         let s = spec(json!({"joining": {"default": {"method": "tig"},
             "joints": {"top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8}}}}));
-        let report = crate::workshop::analyze(&s, &r, Default::default(), None).unwrap();
+        let report =
+            crate::workshop::analyze(&s, &r, Default::default(), None, &Value::Null).unwrap();
         let sheet = &report["joints"];
         assert!(sheet["basis"]
             .as_str()
@@ -137,7 +138,8 @@ mod tests {
         assert!(rows.iter().all(|r| r["notes"] == json!([])), "{sheet}");
         // Without joining: every joint is listed with no method, parameters or notes.
         let legacy =
-            crate::workshop::analyze(&spec(json!({})), &r, Default::default(), None).unwrap();
+            crate::workshop::analyze(&spec(json!({})), &r, Default::default(), None, &Value::Null)
+                .unwrap();
         for row in legacy["joints"]["joints"].as_array().unwrap() {
             assert!(
                 row["method"].is_null() && row["parameters"] == json!({}),

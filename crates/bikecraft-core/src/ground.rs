@@ -105,6 +105,8 @@ impl GroundPose {
                 | "y_axis"
                 | "z_axis"
                 | "normal"
+                | "radial"
+                | "corner_mm"
                 | "tangent"
                 | "inward_axis"
                 | "seam_direction"
