@@ -71,6 +71,7 @@ pub mod rear_gap;
 pub mod rear_triangle;
 mod rider;
 pub mod seat_sleeve;
+pub mod seat_slot;
 mod seating;
 mod solidcraft_plan;
 pub mod special_frames;
@@ -854,6 +855,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 report["bb_shell"] = bb_shell::report(&spec);
                 let solved = if document.get("assembly_version").is_some() {
                     Some(assembly::solve(document, resources)?)
+                } else if spec.seat_slot.is_some() {
+                    Some(json!({ "geometry": geometry::solve(&spec, resources)? }))
                 } else {
                     None
                 };
@@ -960,12 +963,18 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             // #230: the holes to drill go on the member's templates, and on a
             // drill-only wrap for a host without one.
             let drill = joint.strip_prefix("drill:");
-            if document.get("assembly_version").is_some()
+            let assembly = document.get("assembly_version").is_some();
+            if (assembly
                 && ["accessories", "cables"]
                     .iter()
-                    .any(|key| document.get(*key).is_some_and(|v| !v.is_null()))
+                    .any(|key| document.get(*key).is_some_and(|v| !v.is_null())))
+                || spec.seat_slot.is_some()
             {
-                let solved = assembly::solve(document, resources);
+                let solved = if assembly {
+                    assembly::solve(document, resources)
+                } else {
+                    geometry::solve(&spec, resources).map(|g| json!({ "geometry": g }))
+                };
                 if let Some(host) = drill {
                     let solved = solved?;
                     let rows = bb_shell::drill_rows(&solved);

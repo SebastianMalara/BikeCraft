@@ -502,3 +502,90 @@ fn drawing_sheet_lists_the_holes_to_drill() {
     }
     assert!(!table.contains(">stop<") && !table.contains(">guide<"));
 }
+
+/// The feature frame with a 30 × 2 mm seat slot, a 5 mm relief hole and
+/// the chosen clamp (#243).
+fn slotted_frame(resources: &Resources, clamp: &str) -> Value {
+    let mut document = feature_frame(resources);
+    document["frame"]["geometry"]["seat_slot"] =
+        json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":clamp});
+    document
+}
+
+/// The seat slot and relief hole are cut into the seat tube under their
+/// feature ids, the clamp is a named body, and the side drawing outlines
+/// the slot and lists both holes.
+#[test]
+fn seat_slot_is_cut_drawn_and_listed() {
+    let resources = resources();
+    let document = slotted_frame(&resources, "collar");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let seat = plan.bodies.iter().find(|b| b.name == "seat_tube").unwrap();
+    let cad::Shape::Drilled { holes, .. } = &seat.shape else {
+        panic!("seat tube is not drilled")
+    };
+    let ids: Vec<&str> = holes.iter().map(|h| h.id.as_str()).collect();
+    assert_eq!(ids, ["seat_slot_relief", "seat_slot"]);
+    assert!(plan.bodies.iter().any(|b| b.name == "feature_seat_collar"));
+    let binders = cad::plan(
+        &slotted_frame(&resources, "binder_bosses"),
+        cad::Space::Ground,
+        &resources,
+    )
+    .unwrap();
+    for name in ["feature_seat_binder_1", "feature_seat_binder_2"] {
+        assert!(binders.bodies.iter().any(|b| b.name == name), "{name}");
+    }
+    let svg = bikecraft_presentation::preview(&document, "side", &resources).unwrap()["svg"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for text in [
+        "data-seat-slot=\"seat_slot\"",
+        "data-seat-slot=\"seat_slot_relief\"",
+        "data-seat-clamp=\"seat-clamp\"",
+        "Taglio del piantone",
+        "Foro di scarico tensioni",
+    ] {
+        assert!(svg.contains(text), "{text}");
+    }
+}
+
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn seat_slot_is_cut_in_step() {
+    let resources = resources();
+    let plan = cad::plan(
+        &slotted_frame(&resources, "binder_bosses"),
+        cad::Space::Ground,
+        &resources,
+    )
+    .unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    let seat = export
+        .report
+        .bodies
+        .iter()
+        .find(|b| b.name == "seat_tube")
+        .unwrap();
+    let body = plan.bodies.iter().find(|b| b.name == "seat_tube").unwrap();
+    let cad::Shape::Drilled { base, .. } = &body.shape else {
+        panic!()
+    };
+    let stock = bikecraft_cad::step::export(
+        &cad::Plan {
+            bodies: vec![cad::Body::new("seat_tube", (**base).clone())],
+            ..plan.clone()
+        },
+        None,
+    )
+    .unwrap();
+    // About 30 × 2 mm of wall plus the relief hole beyond the slot.
+    let removed = stock.report.bodies[0].volume_mm3 - seat.reopened_volume_mm3;
+    let expected = stock.report.bodies[0].expected_volume_mm3 - seat.expected_volume_mm3;
+    assert!(
+        removed > 0. && (removed / expected - 1.).abs() < 0.4,
+        "{removed} {expected}"
+    );
+}

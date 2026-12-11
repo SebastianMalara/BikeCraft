@@ -282,6 +282,14 @@ Ogni manicotto deve rientrare nel proprio tratto diritto di un piantone tondo. S
 
 In MCP passa a `project_geometry` il progetto con `changes.seat_sleeve` per il superiore o `changes.seat_sleeve_lower` per l’inferiore. In CLI usa `bikecraft geometry progetto.json --changes '{"seat_sleeve_lower":{"length_mm":50,"wall_mm":1.2,"setback_mm":15,"radial_gap_mm":0.2}}'`. Distanza dal riferimento e gioco radiale hanno valore iniziale zero. Imposta il singolo manicotto a `null` per rimuoverlo. Le proprietà risolte sono disponibili in `frame.solve` e `assembly.solve`. [Test dei riferimenti e del foro rastremato](../../tests/test_seat_sleeve.py)
 
+## Seat slot and clamp (#243)
+
+`geometry.seat_slot` declares the slot at the seat tube's open top end: `length_mm` (10–150) down from the top, `width_mm` (0.5–8), `angle_deg` around the tube in the feature placement convention (0 is the top generator, about the front of the seat tube; 180, the default, the rear), `relief_diameter_mm` (0 for none, else from the width to 12 mm) centred at the slot's bottom, and `clamp`: `collar` (a separate collar, drawn as a 14 mm study envelope) or `binder_bosses` (two brazed ears either side of the slot, 9 mm diameter and 8 mm long, nominal). The slot needs a standard round seat tube whose straight top segment is longer than the cut.
+
+`frame.solve` reports `seat_slot` with the slot and relief rows (`seat_slot`, `seat_slot_relief`, in the drilling-row shape with their outline on the wall in `points_mm`), the clamp's primitives and `warnings`. A slot warns `slot_reaches_joint` for every member (top tube, seatstays, extra tubes that meet the seat axis) whose exposed seat-tube length above it, the same measure as the seat-clamp clearance, is shorter than the cut's reach (slot plus half the relief); the check is axial and conservative, whatever side the slot is on. With an upper sleeve that starts above the reach it warns `slot_through_sleeve`: the sleeve must be slotted too.
+
+The same ids are in the workshop's drilling list, the seat-tube [drill wrap](miter-templates.md#feature-holes-and-drill-wraps-230) (datum at the open top end), the drawing's hole table and side view, the 3D view's outlines and the [CAD plan](step-ocp.md). Tubi › Sleeves edits the slot and shows its warnings. [Tests](../../crates/bikecraft-core/src/feature_tests.rs) · [CAD and drawing](../../crates/bikecraft-host/tests/cad_plan.rs)
+
 ## Testimoni indipendenti e prove ancora aperte
 
 | Caso | Risultato indipendente |

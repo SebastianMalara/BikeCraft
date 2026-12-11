@@ -240,7 +240,7 @@ pub(crate) fn drill_study(
     let start = sub(at, scale(t, number(&first["station_mm"])));
     let (origin, inward, datum) = if host == "seat_tube" {
         (
-            vector(&geometry["tubes"]["seat_tube"]["end"])?,
+            vector(&geometry["points"]["seat_top"])?,
             scale(t, -1.),
             "end",
         )

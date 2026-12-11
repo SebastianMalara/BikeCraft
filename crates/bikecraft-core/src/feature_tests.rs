@@ -1174,3 +1174,92 @@ fn drill_wraps_place_holes_on_round_and_oval_hosts() {
         );
     }
 }
+
+// ----- seat slot, relief hole and clamp (#243) ------------------------------------------
+
+fn frame_solve(doc: &Value, r: &Resources) -> Value {
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.solve","payload":{"document":doc}}),
+        r,
+    );
+    assert_eq!(response["ok"], true, "{}", response["errors"]);
+    response["result"].clone()
+}
+
+fn slotted(doc: &Value, slot: Value, r: &Resources) -> Value {
+    geometry_edit(doc, json!({ "seat_slot": slot }), r).unwrap()
+}
+
+/// The slot and relief hole are drilling rows on the seat tube, placed on
+/// its drill wrap from the open top end (x at the rear generator, half the
+/// wrap; y the slot's centre and the relief's), and a slot that reaches
+/// the top tube's joint warns.
+#[test]
+fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
+    let r = resources();
+    let doc = slotted(
+        &road(&r),
+        json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":"binder_bosses"}),
+        &r,
+    );
+    let solved = json!({ "geometry": frame_solve(&doc, &r) });
+    let slot = &solved["geometry"]["seat_slot"];
+    let ids: Vec<&str> = slot["primitives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["seat_binder_1", "seat_binder_2"]);
+    let rows = workshop(&doc, &r)["drilling"]["holes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let kinds: Vec<(&str, &str)> = rows
+        .iter()
+        .map(|h| (h["id"].as_str().unwrap(), h["kind"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [("seat_slot_relief", "relief"), ("seat_slot", "slot")]
+    );
+    let wrap = miter(
+        &doc,
+        "drill:seat_tube",
+        json!({"template_format":"dxf"}),
+        &r,
+    );
+    assert_eq!(wrap["source"]["datum"], "end");
+    let length = wrap["wrap_mm"].as_f64().unwrap();
+    for (hole, y) in wrap["holes"].as_array().unwrap().iter().zip([30., 15.]) {
+        let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
+        assert!(
+            (hx - length / 2.).abs() < 0.1 && (hy - y).abs() < 0.1,
+            "{hole}"
+        );
+    }
+    assert!(decoded(&wrap["template_export"]).contains("seat_slot 30x2"));
+    let clearance = solved["geometry"]["seat_clamp"]["clearance_mm"]
+        .as_f64()
+        .unwrap();
+    let deep = slotted(
+        &road(&r),
+        json!({"length_mm":clearance + 5.,"width_mm":2}),
+        &r,
+    );
+    let warnings = &frame_solve(&deep, &r)["seat_slot"]["warnings"];
+    assert!(
+        warnings
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "slot_reaches_joint"),
+        "{warnings}"
+    );
+    assert!(geometry_edit(
+        &road(&r),
+        json!({"seat_slot":{"length_mm":40,"width_mm":2,"relief_diameter_mm":1}}),
+        &r
+    )
+    .is_err());
+}

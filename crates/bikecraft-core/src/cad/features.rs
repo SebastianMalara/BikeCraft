@@ -110,7 +110,7 @@ fn hole(
 /// Add the feature bodies, cut the holes into their hosts and return the
 /// plan's `features` report: bodies, holes (cut, with centre and axis) and
 /// markers (with `host` and `reason`).
-pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value) -> CoreResult<Value> {
+pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> CoreResult<Value> {
     let mounts = solved["accessories"]["mounts"]
         .as_array()
         .map(Vec::as_slice)
@@ -147,7 +147,26 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value) -> CoreResult<Value> {
             )?);
         }
     }
-    let primitives = ["accessories", "cables"].map(|key| solved[key]["primitives"].as_array());
+    // #243: the relief hole, then the slot from just above the open top end.
+    for row in frame["seat_slot"]["holes"].as_array().into_iter().flatten() {
+        let mut p = row.clone();
+        p["radial"] = row["axis"].clone();
+        let size = if row["kind"] == "slot" {
+            let t = vector(&row["tangent"])?;
+            let at = vector(&row["surface_mm"])?;
+            p["surface_mm"] = json!(crate::geometry::add(at, t));
+            [number(row, "length_mm")? + 2., number(row, "width_mm")?, 0.]
+        } else {
+            let d = number(row, "diameter_mm")?;
+            [d, d, d / 2.]
+        };
+        holes.push(hole(&row["id"], &p, &row["axis"], &row["tangent"], size)?);
+    }
+    let primitives = [
+        solved["accessories"]["primitives"].as_array(),
+        solved["cables"]["primitives"].as_array(),
+        frame["seat_slot"]["primitives"].as_array(),
+    ];
     for p in primitives.into_iter().flatten().flatten() {
         let id = text(p, "id")?;
         // A mount's own primitives other than its bosses are study envelopes.

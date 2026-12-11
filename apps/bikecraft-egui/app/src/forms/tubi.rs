@@ -204,7 +204,30 @@ fn sleeves(c: &Ctx) -> Form {
         f.push(c.num(&format!("{key}.setback_mm"), datum, Unit::Mm, n("setback_mm", 0.0)));
         f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)));
     }
+    seat_slot(c, &mut f);
     f
+}
+
+/// #243: the seat-tube slot, its relief hole and the clamp, from the top end.
+fn seat_slot(c: &Ctx, f: &mut Form) {
+    let s = &c.geometry()["seat_slot"];
+    f.heading(&c.t("slot.title"));
+    f.push(c.check("seat_slot.on", "slot.add", s.is_object()));
+    let n = |k: &str, d: f64| Some(s[k].as_f64().unwrap_or(d));
+    f.push(c.num("seat_slot.length_mm", "slot.length", Unit::Mm, n("length_mm", 40.0)).at(Anchor::Point("seat_top")));
+    f.push(c.num("seat_slot.width_mm", "slot.width", Unit::Mm, n("width_mm", 2.5)));
+    f.push(c.num("seat_slot.angle_deg", "slot.angle", Unit::Deg, n("angle_deg", 180.0)));
+    f.push(c.num("seat_slot.relief_diameter_mm", "slot.relief", Unit::Mm, n("relief_diameter_mm", 5.0)));
+    let clamp = s["clamp"].as_str().unwrap_or("collar");
+    let options = ["collar", "binder_bosses"].iter().map(|k| (k.to_string(), c.t(&format!("slot.clamp.{k}")))).collect();
+    f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp));
+    for w in c.scene()["seat_slot"]["warnings"].as_array().into_iter().flatten() {
+        let member = w["member"].as_str().unwrap_or("");
+        let name = c.t(&format!("cables.tube.{member}"));
+        let name = if name.starts_with("cables.") { member.to_string() } else { name.to_string() };
+        let key = if w["code"] == "slot_through_sleeve" { "slot.warn.sleeve" } else { "slot.warn.joint" };
+        f.notes.push(c.lang.f(key, &[("member", &name), ("reach", &c.mm(w["reach_mm"].as_f64()))]));
+    }
 }
 
 fn stays(c: &Ctx, chain: bool) -> Form {
@@ -425,6 +448,17 @@ fn apply_sleeves(d: &Draft) -> Outcome {
             Value::Null
         };
         pairs.push((key, value));
+    }
+    if d.touched("seat_slot.") {
+        let value = if d.text("seat_slot.on").as_deref() == Some("true") {
+            let n = |k: &str, unit| d.num(&format!("seat_slot.{k}"), unit).unwrap_or(0.0);
+            json!({"length_mm": n("length_mm", Unit::Mm), "width_mm": n("width_mm", Unit::Mm),
+                "angle_deg": n("angle_deg", Unit::Deg), "relief_diameter_mm": n("relief_diameter_mm", Unit::Mm),
+                "clamp": d.text("seat_slot.clamp").unwrap_or_else(|| "collar".into())})
+        } else {
+            Value::Null
+        };
+        pairs.push(("seat_slot", value));
     }
     d.engine().set_fields(d.doc(), d.scene(), &pairs, false).map(Some)
 }

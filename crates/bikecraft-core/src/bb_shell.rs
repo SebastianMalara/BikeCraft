@@ -180,6 +180,9 @@ pub(crate) fn drill_rows(solved: &Value) -> Vec<Value> {
         row["shell_footprints"] = guide["shell_footprints"].clone();
         rows.push(row);
     }
+    // #243: the seat slot and its relief hole, already in this shape.
+    let slot = solved["geometry"]["seat_slot"]["holes"].as_array();
+    rows.extend(slot.into_iter().flatten().cloned());
     rows
 }
 

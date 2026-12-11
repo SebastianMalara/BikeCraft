@@ -266,7 +266,9 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
     for h in &holes {
         let kind = match h["fitting"].as_str() {
             Some(fitting @ ("vent" | "drain")) => fitting,
-            _ if h["kind"] == "boss" => "boss",
+            _ if matches!(h["kind"].as_str(), Some("boss" | "slot" | "relief")) => {
+                h["kind"].as_str().unwrap()
+            }
             _ => "port",
         };
         rows.push(vec![

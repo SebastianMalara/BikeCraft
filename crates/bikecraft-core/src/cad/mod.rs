@@ -694,12 +694,13 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         }
     }
 
-    let features = if assembly
+    let features = if (assembly
         && ["accessories", "cables"]
             .iter()
-            .any(|k| present(&normalized[k]))
+            .any(|k| present(&normalized[k])))
+        || present(&resolved["seat_slot"])
     {
-        Some(features::add(&mut bodies, &solved)?)
+        Some(features::add(&mut bodies, &solved, resolved)?)
     } else {
         None
     };

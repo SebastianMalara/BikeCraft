@@ -390,5 +390,21 @@
     "Drenaje",
     "Drainage",
     "Dreno"
+  ],
+  "slot": [
+    "Taglio del piantone",
+    "Seat slot",
+    "Sitzrohrschlitz",
+    "Ranura del tubo del sillín",
+    "Fente du tube de selle",
+    "Ranhura do tubo do selim"
+  ],
+  "relief": [
+    "Foro di scarico tensioni",
+    "Relief hole",
+    "Entlastungsbohrung",
+    "Agujero de alivio",
+    "Trou de décharge",
+    "Furo de alívio"
   ]
 }

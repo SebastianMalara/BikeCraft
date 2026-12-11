@@ -826,6 +826,11 @@ pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3])> {
 pub fn outlines(app: &BikeCraftApp) -> Vec<Vec<[f32; 3]>> {
     let point = |v: &Value| Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?]);
     let mut out = Vec::new();
+    // #243: the seat slot and relief hole.
+    for hole in app.doc().drawing.scene["seat_slot"]["holes"].as_array().into_iter().flatten() {
+        let points = hole["points_mm"].as_array().into_iter().flatten();
+        out.push(points.filter_map(point).map(|p| p.map(|x| x as f32)).collect());
+    }
     for item in items(app) {
         let r = item.report;
         if let Some(points) = r["tool"]["opening"]["points_mm"].as_array() {

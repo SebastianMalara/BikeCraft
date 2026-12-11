@@ -652,6 +652,10 @@ fn drill_hosts(scene: &Value) -> Vec<&str> {
             hosts.push(host);
         }
     }
+    // #243: the seat slot and its relief hole.
+    if !array(&scene["seat_slot"]["holes"]).is_empty() && !hosts.contains(&"seat_tube") {
+        hosts.push("seat_tube");
+    }
     hosts
 }
 

@@ -222,6 +222,7 @@ pub fn new_in(
             "seat_stay_drop",
             "seat_sleeve",
             "seat_sleeve_lower",
+            "seat_slot",
             "topology",
             "longtail",
             "front_cargo",

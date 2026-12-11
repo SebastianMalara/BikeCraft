@@ -104,6 +104,8 @@ class FrameSpec(StrictModel):
     tube_overrides: dict[Literal['top_tube', 'down_tube', 'seat_tube'], TubeOverride] = Field(default_factory=dict, exclude_if=lambda v: not v)
     seat_sleeve: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     seat_sleeve_lower: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
+    # #243: validated by the core (seat_slot.rs).
+    seat_slot: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None)
     rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     topology: FrameTopology | None = Field(default=None, exclude_if=lambda v: v is None)
     tandem_variant: Literal["diamond","step-through","mixte","branched"] | None = Field(default=None, exclude_if=lambda v: v is None)
