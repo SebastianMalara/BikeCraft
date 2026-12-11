@@ -474,3 +474,31 @@ fn frame_feature_holes_are_cut_in_step() {
     let error = bikecraft_cad::step::export(&plan, Some("bb_shell")).unwrap_err();
     assert!(error.contains("hole drain"), "{error}");
 }
+
+/// The side drawing lists every hole to drill (#230) with its type, thread,
+/// size and tool angle, beside the port schedule.
+#[test]
+fn drawing_sheet_lists_the_holes_to_drill() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let sheet = bikecraft_presentation::preview(&document, "side", &resources).unwrap();
+    let svg = sheet["svg"].as_str().unwrap();
+    let table = &svg[svg.find("data-hole-table").expect("hole table")..];
+    let table = &table[..table.find("</g>").unwrap()];
+    for text in [
+        "bottle_boss_1",
+        "bottle_boss_2",
+        "guide-bolt_boss_1",
+        "port",
+        "vent",
+        "drain",
+        "Ø5",
+        "M5",
+        "10 × 5",
+        "30.0°",
+        "Angolo dall’alto (°)",
+    ] {
+        assert!(table.contains(text), "{text}");
+    }
+    assert!(!table.contains(">stop<") && !table.contains(">guide<"));
+}

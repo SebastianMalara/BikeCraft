@@ -143,6 +143,17 @@ The samples' `axial_mm`, the depth ranges and `solid_overlap` are those of the m
 
 [Tests](../../crates/bikecraft-core/src/miters/method_tests.rs): the gap cut against an independent offset cylinder, zero-gap byte equality for SVG, PDF, DXF and CNC, the lugged square cut and socket mark, the partial cut in the BB lug, the sleeve overlap mark and the fitted-tube CAD cutter.
 
+## Feature holes and drill wraps (#230)
+
+`frame.miter` on an assembly document with accessories or cables draws the holes the workshop drills (the rows of the workshop's `drilling.holes`: every boss and port) on the templates of their member:
+
+- A hole goes on the template of the **nearer end** of its tube, so each hole is drawn once across the two ends of the top or down tube. Its centre is a cross, its outline is the developed wall cut: a boss is a circle of the tube hole on the round wall, a port is its resolved opening (a tilted tool or turned slot gives its true developed slot). The caption names the feature, its size or diameter, thread and tool angle.
+- x is the wrap position from the template's top seam in its quarter-turn sense, the same convention as the cut; y is the axial distance from the joint origin along the inward axis. A hole across the seam is drawn on both edges. The template grows to the farthest hole, so PDF tiling, the 15 mm overlap, the registration crosses and the 100 mm print check keep working; the cut, the samples and `cut_profile` do not change.
+- The report lists the drawn holes in `holes` (`id`, `wrap_mm` as [x, y], `radius_mm`, `spans_seam`, `caption`). DXF adds a `HOLES` layer with the outlines, centre crosses and ASCII captions; the SVG puts each caption under `data-feature`.
+- A round template draws only holes on the same round wall. An oval or tapered member, the seat and head tubes and the BB shell have no template to draw on: `joint: "drill:<host>"` returns a **drill-only wrap** (`status: "drill_only"`) for `top_tube`, `down_tube`, `seat_tube`, `head_tube` or `bb_shell`. Its datum line is the host's start (the seat tube's top end, the end that stays open), x runs from the wall top at angle 0 in the positive angle sense along the actual section outline, and y is the distance from the datum. Holes where the section's outline length differs by more than 0.5 mm from the wrap (a tapered head tube) are listed in `skipped_holes`. Officina offers the drill wraps next to the miter templates.
+
+[Tests](../../crates/bikecraft-core/src/feature_tests.rs): centres on round templates and on an oval 40 × 28 drill wrap measured independently to within 0.1 mm, the seam-spanning bottle boss, the tilted slot's outline against its developed opening on the DXF `HOLES` layer, PDF tiling and print check, an unchanged fish-mouth with and without holes, and the BB shell drill wrap. The drawing's hole table is described in [drawing-sheet.md](drawing-sheet.md).
+
 ## Limiti e verifica
 
 L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare le giunzioni ai forcellini, sorgenti con conicità a tratti, ovali variabili o curve, altre quote e una distinta di taglio completa. Le [quote d’officina e la distinta attuale](workshop-report.md) coprono il perimetro geometrico disponibile. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.

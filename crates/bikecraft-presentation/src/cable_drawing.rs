@@ -247,6 +247,53 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     svg.push_str("</g>");
 }
 
+/// The holes to drill (#230): every boss and port with its type, host,
+/// station from the host's start, angle from the top, size, thread and tool
+/// angle, under the drawing and any port schedule.
+pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bounds: &mut [f64; 4]) {
+    let holes = bikecraft_core::drill_rows(resolved);
+    if holes.is_empty() {
+        return;
+    }
+    let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
+    let mut rows = vec![[
+        "hole", "type", "tube", "station", "angle", "size", "thread", "tool",
+    ]
+    .map(label)
+    .to_vec()];
+    let number =
+        |v: &Value, unit: &str| v.as_f64().map_or("—".into(), |x| format!("{x:.1}{unit}"));
+    for h in &holes {
+        let kind = match h["fitting"].as_str() {
+            Some(fitting @ ("vent" | "drain")) => fitting,
+            _ if h["kind"] == "boss" => "boss",
+            _ => "port",
+        };
+        rows.push(vec![
+            raw(h["id"].as_str().unwrap_or("")),
+            label(kind),
+            label(h["host"].as_str().unwrap_or("")),
+            raw(&number(&h["station_mm"], "")),
+            raw(&number(&h["angle_deg"], "")),
+            raw(&h["diameter_mm"].as_f64().map_or_else(
+                || format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"])),
+                |d| format!("Ø{d}"),
+            )),
+            raw(&h["thread"].as_str().unwrap_or("—").replace('_', " ")),
+            raw(&number(&h["tool_angle_deg"], "°")),
+        ]);
+    }
+    let y = bounds[1] + bounds[3] + font * 1.5;
+    write!(
+        svg,
+        r##"<g data-hole-table="true" font-family="system-ui" font-size="{font}" fill="#24342d">"##
+    )
+    .unwrap();
+    let y = table(svg, &rows, bounds[0] + 12., y, style, font, bounds);
+    bounds[3] = y - bounds[1];
+    svg.push_str("</g>");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

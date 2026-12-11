@@ -793,6 +793,7 @@ pub(crate) fn study_resolved(
     let Options {
         format: export,
         language,
+        holes: ref drill_rows,
     } = output;
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
         let (id, end) = name
@@ -894,7 +895,7 @@ pub(crate) fn study_resolved(
                 joint(),
                 Some(target),
                 measure_volume,
-                output,
+                output.clone(),
                 render_svg,
             ) {
                 return Ok(result);
@@ -908,7 +909,7 @@ pub(crate) fn study_resolved(
                 joint(),
                 arc.map(curved_bridge::BridgeTarget::Arc),
                 measure_volume,
-                output,
+                output.clone(),
                 render_svg,
             );
         }
@@ -1329,7 +1330,34 @@ pub(crate) fn study_resolved(
             mark,
         )
     });
-    let template = template.map(|value| value.localized(language, joint));
+    // #230: the member's holes on this end's half, on a round cylindrical
+    // wrap of the same length (an oval or tapered host has a drill wrap).
+    let holes = if taper == 0. && !source.section.oval {
+        let wrap = crate::hole_wrap::Wrap {
+            origin,
+            inward: axis,
+            seam: up,
+            side,
+            length: circumference,
+        };
+        let rows: Vec<&Value> = drill_rows
+            .iter()
+            .filter(|r| r["host"] == role)
+            .filter(|r| {
+                (r["perimeter_length_mm"].as_f64().unwrap_or(f64::NAN) - circumference).abs() <= 0.5
+            })
+            .filter(|r| {
+                crate::interfaces::vector(&r["surface_mm"]).is_ok_and(|at| {
+                    let y = dot(sub(at, origin), axis);
+                    y < length / 2. || (y == length / 2. && !reverse)
+                })
+            })
+            .collect();
+        crate::hole_wrap::place(&rows, &wrap)
+    } else {
+        Vec::new()
+    };
+    let template = template.map(|value| value.localized(language, joint).with_holes(holes.clone()));
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
@@ -1385,6 +1413,9 @@ pub(crate) fn study_resolved(
         "partial_without_internal_target": socket.is_some_and(|r| r.partial) && !partial,
         "cutters": cutter_rows,
     });
+    if !holes.is_empty() {
+        result["holes"] = crate::hole_wrap::report(&holes);
+    }
     if extra.is_some() {
         result["estimated_removed_mm3"] = json!(source.overlap_volume(&cutters, 180, 4));
     }

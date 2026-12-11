@@ -334,5 +334,61 @@
     "ranura girada o con radio",
     "lumière tournée ou à rayon",
     "rasgo rodado ou com raio"
+  ],
+  "hole": [
+    "Foro",
+    "Hole",
+    "Bohrung",
+    "Agujero",
+    "Trou",
+    "Furo"
+  ],
+  "type": [
+    "Tipo",
+    "Type",
+    "Art",
+    "Tipo",
+    "Type",
+    "Tipo"
+  ],
+  "angle": [
+    "Angolo dall’alto (°)",
+    "Angle from top (°)",
+    "Winkel von oben (°)",
+    "Ángulo desde arriba (°)",
+    "Angle depuis le haut (°)",
+    "Ângulo a partir do topo (°)"
+  ],
+  "thread": [
+    "Filetto",
+    "Thread",
+    "Gewinde",
+    "Rosca",
+    "Filetage",
+    "Rosca"
+  ],
+  "boss": [
+    "Boccola",
+    "Boss",
+    "Gewindebuchse",
+    "Inserto roscado",
+    "Insert fileté",
+    "Insert roscado"
+  ],
+  "vent": [
+    "Sfiato",
+    "Vent",
+    "Entlüftung",
+    "Respiradero",
+    "Évent",
+    "Respiro"
+  ],
+  "drain": [
+    "Scarico",
+    "Drain",
+    "Ablauf",
+    "Drenaje",
+    "Drainage",
+    "Dreno"
   ]
 }

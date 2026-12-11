@@ -871,6 +871,34 @@ pub fn paint(app: &BikeCraftApp, painter: &egui::Painter, markers: &[(String, [f
         let r = if chosen.as_ref() == Some(key) { MARKER_RADIUS * 1.6 } else { MARKER_RADIUS };
         painter.circle(at, r, t.accent.gamma_multiply(0.85), Stroke::new(1.0, t.on_accent));
     }
+    if let Some(item) = chosen.and_then(|key| items(app).into_iter().find(|i| i.key == key)) {
+        position_dimension(app, painter, &item, &project);
+    }
+}
+
+/// #230: the selected feature's station along its host, dimensioned from the
+/// host's start as in the hole table.
+fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, project: &impl Fn([f32; 3]) -> Pos2) {
+    let r = item.report;
+    let p = if r["bosses"][0].is_object() { &r["bosses"][0]["placement"] } else { &r["placement"] };
+    let v = |v: &Value| Some([v[0].as_f64()? as f32, v[1].as_f64()? as f32, v[2].as_f64()? as f32]);
+    let (Some(at), Some(t), Some(station)) = (v(&p["surface_mm"]), v(&p["tangent"]), p["station_mm"].as_f64()) else { return };
+    let start = std::array::from_fn(|i| at[i] - t[i] * station as f32);
+    let (a, b) = (project(start), project(at));
+    if (b - a).length() < 4.0 {
+        return;
+    }
+    let dir = (b - a).normalized();
+    let offset = egui::vec2(-dir.y, dir.x) * 18.0;
+    let stroke = Stroke::new(1.0, app.tokens.accent);
+    painter.line_segment([a, a + offset * 1.25], stroke);
+    painter.line_segment([b, b + offset * 1.25], stroke);
+    painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
+    painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
+    let units = app.settings.units;
+    let text = format!("{} · {} {}", item.id(), units.format(station), units.suffix());
+    let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
+    painter.text(a + offset * 1.6 + (b - a) / 2.0, egui::Align2::CENTER_CENTER, text, font, app.tokens.text);
 }
 
 /// The feature whose marker is under `at`, if any.

@@ -25,6 +25,7 @@ fn run(spec: &FrameSpec, joint: &str, format: Option<Export>) -> Value {
     let output = Options {
         format,
         language: Language::En,
+        holes: Vec::new(),
     };
     study(spec, &resources(), joint, None, false, output).unwrap()
 }

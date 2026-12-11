@@ -2185,6 +2185,10 @@ fn render(
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
         cable_drawing::schedule(&mut m, layout, style, &mut bounds);
     }
+    if !style.overlay && view != "seat_plan" && (accessories.is_some() || cables.is_some()) {
+        let resolved = serde_json::json!({"accessories": accessories, "cables": cables});
+        cable_drawing::hole_table(&mut m, &resolved, style, &mut bounds);
+    }
     m.push_str(&layer.svg);
     let labels = if side {
         [

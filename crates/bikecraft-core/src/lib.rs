@@ -36,6 +36,7 @@ pub mod frontend;
 mod general_graph;
 pub mod geometry;
 pub mod ground;
+mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;
 pub mod joining;
@@ -50,6 +51,12 @@ mod miter_exports;
 mod miters;
 pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;
+
+/// The holes the workshop drills (#228/#230) from resolved `accessories` and
+/// `cables`, for the drawing's hole table.
+pub fn drill_rows(solved: &Value) -> Vec<Value> {
+    bb_shell::drill_rows(solved)
+}
 pub use miters::extra_host_envelope;
 #[cfg(test)]
 mod feature_tests;
@@ -941,14 +948,34 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .as_bool()
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
-            let output = miter_exports::Options {
+            let mut output = miter_exports::Options {
                 format: miter_exports::Export::parse(
                     p.get("template_format"),
                     p.get("paper"),
                     p.get("template_palette"),
                 )?,
                 language: miter_exports::Language::parse(p.get("template_language"))?,
+                holes: Vec::new(),
             };
+            // #230: the holes to drill go on the member's templates, and on a
+            // drill-only wrap for a host without one.
+            let drill = joint.strip_prefix("drill:");
+            if document.get("assembly_version").is_some()
+                && ["accessories", "cables"]
+                    .iter()
+                    .any(|key| document.get(*key).is_some_and(|v| !v.is_null()))
+            {
+                let solved = assembly::solve(document, resources);
+                if let Some(host) = drill {
+                    let solved = solved?;
+                    let rows = bb_shell::drill_rows(&solved);
+                    return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+                }
+                output.holes = solved.map(|s| bb_shell::drill_rows(&s)).unwrap_or_default();
+            }
+            if drill.is_some() {
+                return Err(CoreError::validation("This host has no holes to drill"));
+            }
             let solved = geometry::solve(&spec, resources)?;
             let mut report = miters::study_resolved(
                 &spec,

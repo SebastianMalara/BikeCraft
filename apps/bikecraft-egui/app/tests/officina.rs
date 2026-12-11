@@ -622,3 +622,29 @@ fn cut_list_shows_finished_and_cut_lengths_and_butt_warnings() {
     let warnings = texts(&a).into_iter().filter(|t| t.starts_with("⚠") && t.contains("mm short")).count();
     assert_eq!(warnings, diagnostics.len());
 }
+
+/// #230: a host with holes and no miter template (the BB shell here) has a
+/// drill-only wrap next to the miter templates; the down tube's template
+/// lists the holes drawn on it. Both are the core's output for the same
+/// request, and neither edits the project.
+#[test]
+fn drill_wraps_sit_next_to_the_miter_templates() {
+    let mut a = app(Lang::En);
+    let document: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/cad_features/feature-frame.json")).unwrap();
+    open(&mut a, document);
+    let before = snapshot(&a);
+    let joints = officina::miter_joints(&a);
+    let drill: Vec<_> = joints.iter().filter(|(id, _)| id.starts_with("drill:")).collect();
+    assert_eq!(drill.len(), 1, "{joints:?}");
+    assert_eq!(drill[0], &("drill:bb_shell".to_string(), "Drill wrap · Bottom bracket shell".to_string()));
+    compute_miter(&mut a, "miter_templates", "drill:bb_shell");
+    let request = json!({"document": a.doc().document, "joint": "drill:bb_shell", "template_language": "en"});
+    let result = studio(&a.engine, "frame.miter", request);
+    assert_eq!(preview_field(&a).as_deref(), result["template_svg"].as_str());
+    assert!(texts(&a).iter().any(|t| t.contains("2 holes")), "{:?}", texts(&a));
+    let (name, bytes) = file(&mut a, "download");
+    assert!(name.ends_with(".svg") && String::from_utf8(bytes).unwrap().contains("data-feature=\"drain\""), "{name}");
+    compute_miter(&mut a, "miter_templates", "down_bb");
+    assert!(texts(&a).iter().any(|t| t == "bottle_boss_1, bottle_boss_2, port"), "{:?}", texts(&a));
+    assert_eq!(snapshot(&a), before);
+}

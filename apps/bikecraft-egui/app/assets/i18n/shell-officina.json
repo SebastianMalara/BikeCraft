@@ -62,5 +62,37 @@
     "es": "Las referencias indicadas sitúan los elementos. Solo las uniones declaradas entre elementos enlazan los grupos. El número de avisos procede del informe independiente de comprobaciones del proyecto.",
     "fr": "Les repères indiqués situent les éléments. Seules les liaisons déclarées entre éléments relient les groupes. Le nombre d’avertissements provient du rapport distinct Contrôles du projet.",
     "pt": "As referências indicadas posicionam os elementos. Só as ligações declaradas entre elementos unem os grupos. A contagem de avisos vem do relatório separado de verificações do projeto."
+  },
+  "miter.drill.joint": {
+    "it": "Dima di foratura · {tube}",
+    "en": "Drill wrap · {tube}",
+    "de": "Bohrschablone · {tube}",
+    "es": "Plantilla de taladrado · {tube}",
+    "fr": "Gabarit de perçage · {tube}",
+    "pt": "Molde de furação · {tube}"
+  },
+  "miter.drill.title": {
+    "it": "Dima di foratura",
+    "en": "Drill wrap",
+    "de": "Bohrschablone",
+    "es": "Plantilla de taladrado",
+    "fr": "Gabarit de perçage",
+    "pt": "Molde de furação"
+  },
+  "miter.drill.summary": {
+    "it": "Sviluppo {wrap} mm · {holes} fori · riferimento all’estremità del tubo",
+    "en": "Wrap {wrap} mm · {holes} holes · datum at the tube end",
+    "de": "Abwicklung {wrap} mm · {holes} Bohrungen · Bezug am Rohrende",
+    "es": "Desarrollo {wrap} mm · {holes} agujeros · referencia en el extremo del tubo",
+    "fr": "Développé {wrap} mm · {holes} trous · référence en bout de tube",
+    "pt": "Desenvolvimento {wrap} mm · {holes} furos · referência na ponta do tubo"
+  },
+  "miter.holes.title": {
+    "it": "Fori sulla dima",
+    "en": "Holes on the template",
+    "de": "Bohrungen auf der Schablone",
+    "es": "Agujeros en la plantilla",
+    "fr": "Trous sur le gabarit",
+    "pt": "Furos no molde"
   }
 }
