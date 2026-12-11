@@ -357,11 +357,19 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
         .flatten()
         .map(|row| {
             let id = row["target_id"].as_str().unwrap_or("");
-            let target = match id.strip_prefix("chainring_") {
-                Some(n) => c.lang.f("rear.kickstand.target.chainring", &[("n", n)]),
+            // Chainring rows are chainring_<i> (pitch circle) or chainring_<i>_outer
+            // (declared outside diameter), shown counted from 1.
+            let ring = id.strip_prefix("chainring_").map(|rest| {
+                let (i, outer) = rest.strip_suffix("_outer").map_or((rest, false), |i| (i, true));
+                (i.parse::<usize>().map_or_else(|_| i.to_string(), |i| (i + 1).to_string()), outer)
+            });
+            let target = match ring {
+                Some((n, false)) => c.lang.f("rear.kickstand.target.chainring", &[("n", &n)]),
+                Some((n, true)) => c.lang.f("rear.target.chainringOuter", &[("index", &n)]),
                 None => c.t(&format!("rear.kickstand.target.{id}")),
             };
-            let mm = row["lower_mm"].as_f64().map_or_else(String::new, |v| format(c.units, Unit::Mm, (v * 10.0).floor() / 10.0));
+            // The status text says "mm", so the value stays in millimetres.
+            let mm = row["lower_mm"].as_f64().map_or_else(String::new, |v| format!("{:.1}", (v * 10.0).floor() / 10.0));
             let status = row["status"].as_str().unwrap_or("unevaluated");
             vec![target, c.lang.f(&format!("rear.kickstand.status.{status}"), &[("mm", &mm)])]
         })

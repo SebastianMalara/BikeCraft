@@ -613,7 +613,7 @@ pub fn kickstand(
             )
         })
         .filter(|p| {
-            p["kind"] == "annulus"
+            (p["kind"] == "annulus" || p["kind"] == "axial_cylinder")
                 && p["id"]
                     .as_str()
                     .is_some_and(|s| s.starts_with("chainring_"))

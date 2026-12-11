@@ -433,6 +433,19 @@ mod tests {
         assert_eq!(check(near, 500., 500.), ["overlap", "clear", "clear"]);
         assert_eq!(check(far, 0., 500.), ["clear", "overlap", "clear"]);
         assert_eq!(check(far, 500., 0.), ["clear", "clear", "overlap"]);
+        // A declared outside diameter is checked too, not only the pitch circle.
+        let mut envelope = ring(0.);
+        envelope["id"] = json!("chainring_0_outer");
+        envelope["kind"] = json!("axial_cylinder");
+        envelope["radius_mm"] = json!(30.);
+        let drive = json!({"primitives":[ring(500.)],"sprocket_outer_envelopes":[envelope]});
+        let report = crate::rear_clearance::kickstand(&plate, None, Some(&drive), None);
+        let rows = statuses(&json!({ "clearance": report }));
+        assert!(
+            rows.iter()
+                .any(|(id, s)| id == "chainring_0_outer" && s == "overlap"),
+            "{rows:?}"
+        );
     }
 
     #[test]
