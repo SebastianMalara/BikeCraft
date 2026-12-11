@@ -310,5 +310,37 @@
     "es": "corte a {cut} mm, marca a {mark} mm del centro de la unión",
     "fr": "coupe à {cut} mm, repère à {mark} mm du centre de la jonction",
     "pt": "corte a {cut} mm, marca a {mark} mm do centro da junção"
+  },
+  "shop.finishedLength": {
+    "it": "Finito",
+    "en": "Finished",
+    "de": "Fertig",
+    "es": "Acabado",
+    "fr": "Fini",
+    "pt": "Acabado"
+  },
+  "shop.cutLength": {
+    "it": "Taglio",
+    "en": "Cut",
+    "de": "Zuschnitt",
+    "es": "Corte",
+    "fr": "Coupe",
+    "pt": "Corte"
+  },
+  "shop.lengthsHelp": {
+    "it": "Finito: tubo in vista fra le giunzioni (punta a punta della sgolatura, bocca della congiunzione o fine del manicotto). Taglio: lunghezza da tagliare, cioè il finito più la profondità d'innesto o la sovrapposizione di ogni estremità.",
+    "en": "Finished: the visible tube between the joints (long point to long point of a miter, lug mouth or sleeve end). Cut: the length to cut, the finished length plus each end's socket depth or overlap.",
+    "de": "Fertig: sichtbares Rohr zwischen den Verbindungen (Spitze zu Spitze der Ausklinkung, Muffenmund oder Hülsenende). Zuschnitt: zu schneidende Länge, also fertig plus Einstecktiefe oder Überlappung jedes Endes.",
+    "es": "Acabado: tubo visible entre las uniones (punta a punta del entallado, boca del racor o fin del manguito). Corte: longitud a cortar, es decir, el acabado más la profundidad de encaje o el solape de cada extremo.",
+    "fr": "Fini : tube visible entre les assemblages (pointe à pointe du grugeage, bouche du raccord ou fin du manchon). Coupe : longueur à couper, soit le fini plus la profondeur d’emboîtement ou le recouvrement de chaque extrémité.",
+    "pt": "Acabado: tubo visível entre as uniões (ponta a ponta do recorte, boca da união ou fim da manga). Corte: comprimento a cortar, ou seja, o acabado mais a profundidade de encaixe ou a sobreposição de cada extremidade."
+  },
+  "shop.buttShort": {
+    "it": "{member}, giunzione {joint}: la parte sottile del tubo arriva nella giunzione; il rinforzo è corto di {short} mm.",
+    "en": "{member}, {joint} joint: the thin middle of the tube reaches the joint; the butt is {short} mm short.",
+    "de": "{member}, Verbindung {joint}: der dünne Mittelteil des Rohrs reicht in die Verbindung; die Konifizierung ist {short} mm zu kurz.",
+    "es": "{member}, unión {joint}: la parte delgada del tubo llega a la unión; el refuerzo es {short} mm corto.",
+    "fr": "{member}, assemblage {joint} : la partie mince du tube atteint l’assemblage ; le renfort est trop court de {short} mm.",
+    "pt": "{member}, união {joint}: a parte fina do tubo chega à união; o reforço é {short} mm curto."
   }
 }

@@ -356,12 +356,34 @@ fn workshop(ctx: &Ctx) -> Form {
             .map(|m| {
                 let id = m["id"].as_str().unwrap_or_default();
                 let mut row = vec![member_label(lang, id)];
-                row.extend([&m["center_to_center_mm"], &m["developed_length_mm"], &m["stock"]["length_mm"]].map(|v| number(lang, v)));
+                let lengths = &m["lengths"];
+                row.extend(
+                    [
+                        &m["center_to_center_mm"],
+                        &m["developed_length_mm"],
+                        &lengths["finished_mm"],
+                        &lengths["cut_mm"],
+                        &m["stock"]["length_mm"],
+                    ]
+                    .map(|v| number(lang, v)),
+                );
                 row
             })
             .collect();
-        let columns = vec![ctx.t("shop.tube"), ctx.t("shop.cc"), ctx.t("shop.developed"), ctx.t("shop.stock")];
-        form.push(Field::new("cutlist.members", ctx.t("shop.tubeTable"), Kind::Table { columns, rows }, ""));
+        let columns =
+            ["shop.tube", "shop.cc", "shop.developed", "shop.finishedLength", "shop.cutLength", "shop.stock"].map(|k| ctx.t(k)).to_vec();
+        form.push(
+            Field::new("cutlist.members", ctx.t("shop.tubeTable"), Kind::Table { columns, rows }, "").hint(ctx.t("shop.lengthsHelp")),
+        );
+        // #235: where a butted tube's thin middle reaches a joint.
+        for d in array(&report["cutlist"]["diagnostics"]) {
+            let member = member_label(lang, d["member"].as_str().unwrap_or_default());
+            let joint = lang.t(&format!("shop.jointLabels.{}", d["joint"].as_str().unwrap_or_default())).to_string();
+            form.notes.push(format!(
+                "⚠ {}",
+                lang.f("shop.buttShort", &[("member", &member), ("joint", &joint), ("short", &number(lang, &d["shortfall_mm"]))])
+            ));
+        }
         // `render`: keep the inspected tube, else the down tube, else the first.
         let ids: Vec<&str> = members.iter().filter_map(|m| m["id"].as_str()).collect();
         let chosen = ctx.sel.get("member").map(String::as_str).filter(|id| ids.contains(id));
@@ -449,6 +471,24 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
         if truthy(&cut["inner_depth_mm"]) {
             out.push((t("shop.label9"), range(lang, &cut["inner_depth_mm"])));
         }
+        // #235: the joint method's cut and the socket depth or overlap it adds.
+        if let Some(method) = cut["method"].as_str() {
+            let mut text = format!(
+                "{} · {}",
+                t(&format!("joints.method.{method}")),
+                t(&format!("miter.cut.{}", cut["kind"].as_str().unwrap_or("miter")))
+            );
+            if let Some(kind) = cut["depth_kind"].as_str() {
+                let key = if kind == "overlap" { "joints.short.overlap_mm" } else { "joints.short.socket_depth_mm" };
+                text = format!("{text} · {} {}", t(key), length(lang, &cut["depth_mm"]));
+            }
+            out.push((t("miter.cut.title"), text));
+        }
+    }
+    let lengths = &row["lengths"];
+    if truthy(lengths) {
+        out.push((t("shop.finishedLength"), length(lang, &lengths["finished_mm"])));
+        out.push((t("shop.cutLength"), length(lang, &lengths["cut_mm"])));
     }
     let finished = &row["finished"];
     if truthy(finished) {

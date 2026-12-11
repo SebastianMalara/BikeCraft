@@ -590,3 +590,35 @@ fn lugged_miter_window_shows_the_square_cut_and_socket_mark() {
     assert!(line.contains("mark at"), "{line}");
     assert!(preview_field(&a).unwrap().contains("Socket depth mark · 25.0 mm"));
 }
+
+/// #235: the cut list shows finished and cut lengths, the method per end and
+/// the butting warnings, from the same report as the CSV.
+#[test]
+fn cut_list_shows_finished_and_cut_lengths_and_butt_warnings() {
+    let mut a = app(Lang::En);
+    let mut doc = example("albarda-m");
+    doc["joining"] = json!({"default": {"method": "bonded", "socket_depth_mm": 80}});
+    open(&mut a, doc);
+    let document = a.doc().document.clone();
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let report = studio(&a.engine, "frame.workshop", json!({"document": document, "setup": setup}));
+    let members = report["cutlist"]["members"].as_array().unwrap();
+    let rows = table(&a, "cutlist.members");
+    let down = members.iter().position(|m| m["id"] == "down_tube").unwrap();
+    let lengths = &members[down]["lengths"];
+    assert!(lengths.is_object(), "{}", members[down]);
+    let cut = lengths["cut_mm"].as_f64().unwrap();
+    assert!((cut - lengths["finished_mm"].as_f64().unwrap() - 160.).abs() < 1e-9);
+    assert_eq!(rows[down][3], officina::number(Lang::En, &lengths["finished_mm"]));
+    assert_eq!(rows[down][4], officina::number(Lang::En, &lengths["cut_mm"]));
+    let form = a.form().unwrap();
+    let detail: Vec<String> = form.fields.iter().filter(|f| f.key.starts_with("member.")).map(|f| f.value.clone()).collect();
+    assert!(detail.iter().any(|v| v.starts_with("Bonded lugs · square cut in the socket · socket 80")), "{detail:?}");
+    // An 80 mm socket reaches past the butts: each diagnostic is a note.
+    let diagnostics = report["cutlist"]["diagnostics"].as_array().unwrap();
+    assert!(!diagnostics.is_empty());
+    let warnings = texts(&a).into_iter().filter(|t| t.starts_with("⚠") && t.contains("mm short")).count();
+    assert_eq!(warnings, diagnostics.len());
+}

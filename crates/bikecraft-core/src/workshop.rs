@@ -203,6 +203,22 @@ struct Cut {
     outer_depth_mm: Option<[f64; 2]>,
     inner_depth_mm: Option<[f64; 2]>,
     max_entry_mm: Option<f64>,
+    /// #235: the joint method's cut (#233): method, `miter`/`square`/`partial`,
+    /// gap and the socket depth or sleeve overlap that the cut length adds.
+    #[serde(default)]
+    method: Option<String>,
+    #[serde(default = "miter")]
+    kind: String,
+    #[serde(default)]
+    gap_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    depth_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    depth_kind: Option<String>,
+}
+
+fn miter() -> String {
+    "miter".into()
 }
 
 impl Cut {
@@ -223,6 +239,8 @@ impl Cut {
             serde_json::from_value(report[key].clone())
                 .map_err(|_| CoreError::geometry("Invalid miter depth range"))
         };
+        let profile = &report["cut_profile"];
+        let text = |key: &str| profile[key].as_str().map(str::to_owned);
         Ok(Self {
             joint: joint.into(),
             status: report["status"].as_str().unwrap_or("incomplete").into(),
@@ -232,7 +250,19 @@ impl Cut {
             outer_depth_mm: decode("outer_depth_range_mm")?,
             inner_depth_mm: decode("inner_depth_range_mm")?,
             max_entry_mm,
+            method: text("method"),
+            kind: text("kind").unwrap_or_else(miter),
+            gap_mm: profile["gap_mm"].as_f64().unwrap_or(0.),
+            depth_mm: profile["depth_mm"].as_f64(),
+            depth_kind: text("depth_kind"),
         })
+    }
+
+    /// How far the joint reaches along the tube from the joint centre: the
+    /// lug mouth or sleeve end of a socket, else the deepest point of the cut.
+    fn extent(&self) -> Option<f64> {
+        let deepest = self.outer_depth_mm?[1].max(self.inner_depth_mm?[1]);
+        Some(deepest + self.depth_mm.unwrap_or(0.))
     }
 
     fn unsupported(joint: &'static str) -> Self {
@@ -243,8 +273,59 @@ impl Cut {
             outer_depth_mm: None,
             inner_depth_mm: None,
             max_entry_mm: None,
+            method: None,
+            kind: miter(),
+            gap_mm: 0.,
+            depth_mm: None,
+            depth_kind: None,
         }
     }
+}
+
+/// #235: the length contract for allowances, stock and labels (G4).
+#[derive(Serialize)]
+struct Lengths {
+    center_to_center_mm: f64,
+    /// Visible tube between the joint faces: long point to long point of a
+    /// miter, the lug mouth or sleeve end of a socket.
+    finished_mm: f64,
+    /// Stock to cut: the finished length plus each end's socket depth or overlap.
+    cut_mm: f64,
+    /// Per end, in the member's start/end order: socket depth or overlap (0 for a miter).
+    end_depths_mm: [f64; 2],
+}
+
+fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
+    let depth = |i: usize| cuts.get(i).and_then(|c| c.depth_mm).unwrap_or(0.);
+    let end_depths_mm = [depth(0), depth(1)];
+    Lengths {
+        center_to_center_mm: chord,
+        finished_mm: finished.axial_envelope_mm - end_depths_mm[0] - end_depths_mm[1],
+        cut_mm: finished.axial_envelope_mm,
+        end_depths_mm,
+    }
+}
+
+/// #235: where the thin middle of a butted wall reaches a joint. The wall
+/// stations run from the joint centre (`wall_stations_from_joint_mm`); the thin
+/// middle starts where the wall first reaches its minimum. The joint needs the
+/// butt up to its extent (deepest cut point, or the lug mouth / sleeve end).
+fn butt_short(member: &str, cut: &Cut, report: &Value) -> Option<Value> {
+    let profile: Vec<[f64; 2]> =
+        serde_json::from_value(report["source"]["wall_stations_from_joint_mm"].clone()).ok()?;
+    let thin = profile.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+    let thick = profile.iter().map(|p| p[1]).fold(0., f64::max);
+    if thick - thin < 0.01 {
+        return None;
+    }
+    let start = profile.iter().find(|p| p[1] <= thin + 1e-9)?[0];
+    let extent = cut.extent()?;
+    (extent > start + EPS).then(|| {
+        let short = extent - start;
+        json!({"code":"butt_short", "member":member, "joint":cut.joint,
+            "thin_wall_from_joint_mm":start, "joint_extent_mm":extent, "shortfall_mm":short,
+            "message":format!("{member}: the thin middle reaches the {} joint; the butt is {short:.1} mm short", cut.joint)})
+    })
 }
 
 #[derive(Serialize, Deserialize)]
@@ -336,6 +417,10 @@ struct Member {
     stock: Stock,
     cuts: Vec<Cut>,
     finished: Option<Finished>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lengths: Option<Lengths>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    diagnostics: Vec<Value>,
 }
 
 impl Member {
@@ -348,6 +433,27 @@ impl Member {
             stock: Stock::default(),
             cuts: Vec::new(),
             finished: None,
+            lengths: None,
+            diagnostics: Vec::new(),
+        }
+    }
+
+    /// Lengths and butting diagnostics from the member's cuts and their studies.
+    fn conclude(&mut self, reports: &[Value]) {
+        self.lengths = self
+            .finished
+            .as_ref()
+            .map(|f| lengths(self.center_to_center_mm, &self.cuts, f));
+        for report in reports {
+            let joint = report["joint"].as_str().unwrap_or_default();
+            let joint = if joint == "down_bb" {
+                "down_bb_seat"
+            } else {
+                joint
+            };
+            if let Some(cut) = self.cuts.iter().find(|c| c.joint == joint) {
+                self.diagnostics.extend(butt_short(&self.id, cut, report));
+            }
         }
     }
 }
@@ -461,6 +567,7 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         if let [start, end] = reports.as_slice() {
             row.finished = finished(length, &row.cuts, start, end);
         }
+        row.conclude(&reports);
         members.push(row);
     }
     Ok(members)
@@ -644,6 +751,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                 serde_json::from_value(tube["fabrication"]["finished"].clone())
                     .expect("resolved finished length"),
             );
+            row.conclude(&[]);
         }
         rows.push(row);
     }
@@ -757,6 +865,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                     row.finished = finished(length, &row.cuts, start, end);
                 }
             }
+            row.conclude(&reports);
             row
         } else if chain {
             let skip = usize::from(side == "Drive" && spec.chainstay_layout == "legacy_yoke");
@@ -807,6 +916,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         if let [start, end] = reports.as_slice() {
             row.finished = finished(length, &row.cuts, start, end);
         }
+        row.conclude(&reports);
         rows.push(row);
     }
     Ok(rows)
@@ -893,7 +1003,9 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         "trim_start_mm,trim_end_mm,reversed,",
         "cut_start_status,cut_start_outer_min_mm,cut_start_outer_max_mm,cut_start_inner_min_mm,cut_start_inner_max_mm,",
         "cut_end_status,cut_end_outer_min_mm,cut_end_outer_max_mm,cut_end_inner_min_mm,cut_end_inner_max_mm,",
-        "span_min_mm,span_max_mm,axial_envelope_mm,outer_top_span_mm,outer_bottom_span_mm\r\n"
+        "span_min_mm,span_max_mm,axial_envelope_mm,outer_top_span_mm,outer_bottom_span_mm,",
+        "finished_mm,cut_mm,cut_start_method,cut_start_kind,cut_start_depth_mm,",
+        "cut_end_method,cut_end_kind,cut_end_depth_mm,butt_short_mm\r\n"
     ).to_owned();
     for m in members {
         let cut = |id: &str| {
@@ -954,13 +1066,36 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             maybe(m.finished.as_ref().map(|f| f.outer_top_span_mm)),
             maybe(m.finished.as_ref().map(|f| f.outer_bottom_span_mm)),
         ];
+        let method = |id: &str| {
+            let model = m.cuts.iter().find(|c| c.joint == id);
+            [
+                model.and_then(|c| c.method.clone()).unwrap_or_default(),
+                model.map(|c| c.kind.clone()).unwrap_or_default(),
+                maybe(model.and_then(|c| c.depth_mm)),
+            ]
+        };
+        let lengths = m.lengths.as_ref();
+        let short = m
+            .diagnostics
+            .iter()
+            .filter_map(|d| d["shortfall_mm"].as_f64())
+            .reduce(f64::max);
+        let joining = [
+            maybe(lengths.map(|l| l.finished_mm)),
+            maybe(lengths.map(|l| l.cut_mm)),
+        ]
+        .into_iter()
+        .chain(method(start))
+        .chain(method(end))
+        .chain([maybe(short)]);
         write_csv_row(
             &mut out,
             fields
                 .into_iter()
                 .chain(cut(start))
                 .chain(cut(end))
-                .chain(finished),
+                .chain(finished)
+                .chain(joining),
         );
     }
     out
@@ -980,6 +1115,7 @@ pub(crate) fn analyze(
     let (inspection, inspection_csv) = crate::inspection::report(&spec.name, &design, inspection);
     let (points, settings) = fixture(spec, &frame, setup)?;
     let members = members(spec, &frame)?;
+    let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
     let cutlist_csv = cutlist_csv(&spec.name, &members);
     Ok(json!({
@@ -987,11 +1123,203 @@ pub(crate) fn analyze(
         "units":{"length":"mm","angle":"deg"}, "setup":setup,
         "coordinate_system":"X forward, Y rider-left, Z up before fixture tilt; positive tilt raises the forward direction",
         "fixture":{"points":points,"settings":settings},
-        "cutlist":{"members":members},
+        "cutlist":{"members":members, "diagnostics":diagnostics},
         "fixture_csv":fixture_csv, "cutlist_csv":cutlist_csv,
         "inspection":inspection, "inspection_csv":inspection_csv,
         "limitations":["Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
             "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
-            "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included."]
+            "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included.",
+            "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock."]
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    //! #235: cut lengths follow each end's joint method (#233 cut profiles).
+    use super::*;
+
+    fn resources() -> Resources {
+        let catalog =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+
+    /// The tapered top tube fixture: both top tube cuts pair up.
+    fn road(edit: impl FnOnce(&mut Value)) -> FrameSpec {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/round_taper_miter.json"
+        ))
+        .unwrap();
+        let mut doc = crate::documents::load_document(&raw).unwrap();
+        edit(&mut doc["geometry"]);
+        crate::models::frame_spec(&doc["geometry"]).unwrap()
+    }
+
+    fn report(spec: &FrameSpec) -> Value {
+        analyze(spec, &resources(), Setup::default(), None).unwrap()
+    }
+
+    fn member<'a>(report: &'a Value, id: &str) -> &'a Value {
+        report["cutlist"]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == id)
+            .unwrap()
+    }
+
+    fn number(v: &Value) -> f64 {
+        v.as_f64().unwrap_or_else(|| panic!("not a number: {v}"))
+    }
+
+    /// The square cut stations from the #233 cut profiles of the two ends.
+    fn stations(spec: &FrameSpec, joints: [&str; 2]) -> [f64; 2] {
+        let frame = geometry::solve(spec, &resources()).unwrap();
+        joints.map(|joint| {
+            let study =
+                miters::study_resolved(spec, &frame, joint, None, false, Default::default(), false)
+                    .unwrap();
+            number(&study["cut_profile"]["end_station_mm"])
+        })
+    }
+
+    #[test]
+    fn a_lugged_top_tube_is_cut_longer_by_both_socket_depths() {
+        let legacy = report(&road(|_| {}));
+        let spec = road(|g| {
+            g["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 22}})
+        });
+        let lugged = report(&spec);
+        let top = member(&lugged, "top_tube");
+        let lengths = &top["lengths"];
+        assert_eq!(lengths["end_depths_mm"], json!([22., 22.]));
+        let [cut, finished] = [number(&lengths["cut_mm"]), number(&lengths["finished_mm"])];
+        assert!((cut - finished - 44.).abs() < 1e-9);
+        // The cut length is the span between the two square cuts of the profiles.
+        let [a, b] = stations(&spec, ["top_seat", "top_head"]);
+        let developed = number(&top["developed_length_mm"]);
+        assert!(
+            (cut - (developed - a - b)).abs() < 1e-9,
+            "{cut} vs {}",
+            developed - a - b
+        );
+        assert!(top["cuts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["kind"] == "square"));
+        // A square cut clears the host at the long point: the tube is shorter
+        // than the mitered one, which reaches into the host at its short side.
+        let mitered = number(&member(&legacy, "top_tube")["lengths"]["cut_mm"]);
+        assert!(cut < mitered);
+        let csv = &lugged["cutlist_csv"].as_str().unwrap();
+        assert!(
+            csv.contains(r#","lugged_brazed","square","22.000000","#),
+            "{csv}"
+        );
+    }
+
+    #[test]
+    fn a_sleeved_seat_tube_joint_adds_its_overlap() {
+        let spec = road(|g| {
+            g["joining"] = json!({"joints": {"top_seat": {"method": "sleeved", "overlap_mm": 40}}})
+        });
+        let top = member(&report(&spec), "top_tube").clone();
+        let lengths = &top["lengths"];
+        assert_eq!(lengths["end_depths_mm"], json!([40., 0.]));
+        let [cut, finished] = [number(&lengths["cut_mm"]), number(&lengths["finished_mm"])];
+        assert!((cut - finished - 40.).abs() < 1e-9);
+        assert_eq!(top["cuts"][0]["depth_kind"], "overlap");
+        assert_eq!(top["cuts"][1]["kind"], "miter");
+    }
+
+    #[test]
+    fn a_mixed_frame_keeps_zero_gap_tig_and_shortens_gapped_ends() {
+        let legacy = report(&road(|_| {}));
+        let tig = report(&road(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}})
+        }));
+        let mixed = report(&road(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}, "joints": {
+                "top_head": {"method": "lugged_brazed"},
+                "down_head": {"method": "fillet_brazed", "gap_mm": 0.3},
+            }})
+        }));
+        for id in ["top_tube", "down_tube"] {
+            // TIG with a zero gap: the same lengths as no method.
+            assert_eq!(
+                member(&tig, id)["lengths"],
+                member(&legacy, id)["lengths"],
+                "{id}"
+            );
+            assert_eq!(
+                member(&tig, id)["finished"],
+                member(&legacy, id)["finished"],
+                "{id}"
+            );
+        }
+        let down = member(&mixed, "down_tube");
+        assert_eq!(down["cuts"][1]["method"], "fillet_brazed");
+        assert_eq!(down["cuts"][1]["gap_mm"], 0.3);
+        let shorter = number(&member(&legacy, "down_tube")["lengths"]["cut_mm"])
+            - number(&down["lengths"]["cut_mm"]);
+        assert!(shorter > 0.3 - 1e-9, "{shorter}");
+        assert_eq!(down["lengths"]["cut_mm"], down["lengths"]["finished_mm"]);
+        let top = member(&mixed, "top_tube");
+        assert_eq!(top["cuts"][0]["kind"], "miter");
+        assert_eq!(top["cuts"][1]["kind"], "square");
+        assert_eq!(top["lengths"]["end_depths_mm"], json!([0., 20.]));
+    }
+
+    #[test]
+    fn a_butt_short_of_the_lug_mouth_names_tube_end_and_shortfall() {
+        // Butted custom top tube: 0.9 mm butts, 0.6 mm thin middle.
+        let stations: Vec<Value> = [[0., 0.9], [45., 0.9], [60., 0.6], [470., 0.6], [485., 0.9], [620., 0.9]]
+            .iter()
+            .map(|[s, w]| json!({"s_mm": s, "kind": "round", "width_mm": 28.6, "height_mm": 28.6, "wall_mm": w}))
+            .collect();
+        let butted = |g: &mut Value| {
+            g["tube_overrides"] = json!({"top_tube": {"source": "butted witness", "stock_length_mm": 620,
+                "stations": stations.clone()}});
+        };
+        let tig = report(&road(|g| {
+            butted(g);
+            g["joining"] = json!({"default": {"method": "tig"}});
+        }));
+        assert!(
+            member(&tig, "top_tube").get("diagnostics").is_none(),
+            "{}",
+            member(&tig, "top_tube")
+        );
+        let lugged = report(&road(|g| {
+            butted(g);
+            g["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 60}});
+        }));
+        let top = member(&lugged, "top_tube");
+        let diagnostics = top["diagnostics"].as_array().unwrap();
+        assert_eq!(diagnostics.len(), 2, "both ends: {top}");
+        for d in diagnostics {
+            assert_eq!(d["member"], "top_tube");
+            let cut = top["cuts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["joint"] == d["joint"])
+                .unwrap();
+            let extent =
+                number(&cut["outer_depth_mm"][1]).max(number(&cut["inner_depth_mm"][1])) + 60.;
+            assert!((number(&d["joint_extent_mm"]) - extent).abs() < 1e-9);
+            let short = number(&d["shortfall_mm"]);
+            assert!((short - (extent - number(&d["thin_wall_from_joint_mm"]))).abs() < 1e-9);
+            let text = d["message"].as_str().unwrap();
+            assert!(
+                text.contains("top_tube") && text.contains(d["joint"].as_str().unwrap()),
+                "{text}"
+            );
+            assert!(text.contains(&format!("{short:.1} mm short")), "{text}");
+        }
+        // The report lists every member's diagnostics (the catalogue down tube's too).
+        let all = lugged["cutlist"]["diagnostics"].as_array().unwrap();
+        assert!(diagnostics.iter().all(|d| all.contains(d)));
+    }
 }
