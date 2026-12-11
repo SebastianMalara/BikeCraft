@@ -672,10 +672,14 @@ fn solve_with_seat_policy(
     // Estimate exposed shaft above the outer envelope where each member meets
     // the seat axis. Include both sides: declared stays may be asymmetric.
     let mut clearance = f64::INFINITY;
-    let mut measure = |start: P, tangent: P, diameter: f64| -> CoreResult<()> {
+    // Each member's own clearance, for the seat slot (#243).
+    let mut members: Vec<(String, f64)> = Vec::new();
+    let mut measure = |name: &str, start: P, tangent: P, diameter: f64| -> CoreResult<()> {
         let sine = norm(cross(fit_axis, unit(tangent)?));
         let envelope = diameter / (2. * sine.max(1e-9));
-        clearance = clearance.min(dot(sub(st, start), fit_axis) - envelope);
+        let exposed = dot(sub(st, start), fit_axis) - envelope;
+        clearance = clearance.min(exposed);
+        members.push((name.to_owned(), exposed));
         Ok(())
     };
     if spec.has_top_tube() {
@@ -686,7 +690,12 @@ fn solve_with_seat_policy(
         } else {
             sub(top, top_seat)
         };
-        measure(top_seat, tangent, tube["stock"]["od"].as_f64().unwrap())?;
+        measure(
+            "top_tube",
+            top_seat,
+            tangent,
+            tube["stock"]["od"].as_f64().unwrap(),
+        )?;
     }
     for (role, side) in [("seat_left", "Left"), ("seat_drive", "Drive")] {
         let stay = &result["rear_triangle"]["stays"][role];
@@ -694,6 +703,7 @@ fn solve_with_seat_policy(
             let start = crate::interfaces::vector(&stay["start_mm"])?;
             let section = &stay["sections"][0];
             measure(
+                role,
                 start,
                 crate::interfaces::vector(&section["tangent"])?,
                 stay["diameter_mm"].as_f64().unwrap(),
@@ -702,6 +712,7 @@ fn solve_with_seat_policy(
             let stay = &result["study_proxies"]["seatstays"][side];
             let start = crate::interfaces::vector(&stay["start"])?;
             measure(
+                role,
                 start,
                 sub(crate::interfaces::vector(&stay["end"])?, start),
                 16.,
@@ -717,6 +728,7 @@ fn solve_with_seat_policy(
             let member = &result["extra_tubes"][i];
             let start = crate::interfaces::vector(&member[a])?;
             measure(
+                member["id"].as_str().unwrap_or("extra_tube"),
                 start,
                 sub(crate::interfaces::vector(&member[b])?, start),
                 member["diameter_mm"].as_f64().unwrap(),
@@ -725,6 +737,30 @@ fn solve_with_seat_policy(
     }
     result["seat_clamp"] = json!({"clearance_mm":clearance,"minimum_mm":15.,
         "insufficient":clearance < 15.});
+    if let Some(slot) = &spec.seat_slot {
+        if result["tubing"]["seat_tube"].is_object() {
+            return Err(CoreError::geometry(
+                "The seat slot needs a standard round seat tube",
+            ));
+        }
+        // The straight top segment starts at the bend's exit, or at the BB.
+        let samples: Vec<P> =
+            serde_json::from_value(result["seat_curve"]["samples"].clone()).unwrap_or_default();
+        let from = samples.len().checked_sub(2).map_or(bb, |i| samples[i]);
+        let path: f64 = samples.windows(2).map(|w| norm(sub(w[1], w[0]))).sum();
+        let path = if path > 0. { path } else { norm(sub(st, bb)) };
+        let od = result["tubes"]["seat_tube"]["stock"]["od"]
+            .as_f64()
+            .unwrap_or(spec.seat_od);
+        let sleeve = spec
+            .seat_sleeve
+            .as_ref()
+            .map(|s| [s.setback_mm, s.setback_mm + s.length_mm]);
+        result["seat_slot"] = slot.resolve([from, st], path, od, &members, sleeve)?;
+    }
+    if !spec.gussets.is_empty() {
+        result["gussets"] = crate::gusset::resolve(&spec.gussets, &result, spec)?;
+    }
     crate::longtail::validate_project_clearance(spec, &result)?;
     result["ground_points"] = Value::Object(
         result["points"]

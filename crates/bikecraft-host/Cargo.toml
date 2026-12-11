@@ -16,3 +16,6 @@ bikecraft-core = { path = "../bikecraft-core" }
 bikecraft-presentation = { path = "../bikecraft-presentation" }
 serde_json.workspace = true
 roxmltree = "0.21"
+
+[dev-dependencies]
+bikecraft-cad = { path = "../bikecraft-cad" }

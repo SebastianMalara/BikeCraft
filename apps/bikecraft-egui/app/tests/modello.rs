@@ -360,6 +360,32 @@ fn attached_geometry_keeps_the_preview_and_names_what_it_leaves_out() {
     assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())]);
 }
 
+/// #231: frame features are bodies of the preview, not a left-out section;
+/// the cable route the model only marks is listed with its reason, and each
+/// cut hole has an outline on its tube.
+#[test]
+fn frame_features_are_bodies_and_marked_items_are_listed() {
+    let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+    h.step();
+    let document: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/cad_features/feature-frame.json")).unwrap();
+    let a = app(&mut h);
+    assert!(a.load(document, None, "example", true));
+    a.screen = Screen::Work;
+    a.workspace = 2;
+    a.close_panel();
+    settle(&mut h);
+    let a = app(&mut h);
+    let m = model(a);
+    assert!(m.omitted.is_empty(), "{:?}", m.omitted);
+    for id in ["feature_bottle_boss_1", "feature_guide-bolt_boss_1", "feature_stop_1_stop", "envelope_bottle_cage_1"] {
+        assert!(m.bodies.iter().any(|b| b.id == id), "{id}");
+    }
+    let rows = body_rows(a);
+    assert_eq!(rows.last().unwrap(), &("rear-brake".to_string(), "housing not modelled".to_string()));
+    // Two bosses and the shell bolt as circles, three ports as openings.
+    assert_eq!(bikecraft_egui::forms::features::outlines(a).len(), 6);
+}
+
 // ----- navigation --------------------------------------------------------------------------------
 
 /// Acceptance: orbit, pan and zoom never move the 2D views; switching 2D/3D keeps

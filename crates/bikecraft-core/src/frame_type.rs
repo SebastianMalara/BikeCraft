@@ -125,6 +125,8 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
         keys.extend([
             "seat_sleeve",
             "seat_sleeve_lower",
+            "seat_slot",
+            "gussets",
             "tube_overrides",
             "chainstay_layout",
         ]);

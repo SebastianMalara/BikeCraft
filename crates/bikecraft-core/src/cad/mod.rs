@@ -7,6 +7,7 @@
 //! `project.cad_mesh` accepts the same payload and returns a [PreviewMesh].
 //! Rust viewers can call [preview_mesh] for typed vertex and index buffers.
 
+mod features;
 pub(crate) mod rear;
 mod studies;
 
@@ -32,15 +33,15 @@ const FRAME_SCOPE: &str =
 
 /// Assembly sections CAD planning does not model. [plan] refuses a document
 /// that populates one; [preview_mesh] leaves them out and names them.
-pub const ATTACHED_SECTIONS: [&str; 9] = [
+/// Accessory mounts and cable fittings are frame features (#231): the plan
+/// models them and lists what it can only mark.
+pub const ATTACHED_SECTIONS: [&str; 7] = [
     "seating",
     "drivetrain",
     "brakes",
-    "accessories",
     "fenders",
     "pump",
     "rack",
-    "cables",
     "cargo",
 ];
 
@@ -170,6 +171,9 @@ pub fn preview_mesh(
     let plan = plan(scoped.as_ref().unwrap_or(document), space, resources)?;
     let mut mesh = bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)?;
     mesh.omitted = omitted;
+    if let Some(markers) = plan.study.get("features").map(|f| &f["markers"]) {
+        mesh.markers = read(markers, "feature markers")?;
+    }
     Ok(mesh)
 }
 
@@ -567,7 +571,7 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
             .iter()
             .any(|key| present(&normalized[key]))
     {
-        return Err(rejected("CAD planning supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy."));
+        return Err(rejected("CAD planning supports frame, wheel, front-end and frame feature geometry. Remove other attached geometry in a study copy."));
     }
     let geometry = if assembly {
         crate::assembly::effective_geometry(&normalized)?
@@ -690,6 +694,17 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         }
     }
 
+    let features = if (assembly
+        && ["accessories", "cables"]
+            .iter()
+            .any(|k| present(&normalized[k])))
+        || present(&resolved["seat_slot"])
+        || present(&resolved["gussets"])
+    {
+        Some(features::add(&mut bodies, &solved, resolved)?)
+    } else {
+        None
+    };
     let mut profile = "frame";
     if assembly {
         profile = "frame_and_wheels";
@@ -727,6 +742,9 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         }
     }
     let mut plan = new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)?;
+    if let Some(features) = features {
+        plan.study.insert("features".into(), features);
+    }
     if legacy_yoke {
         plan.limitations.push(
             "Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted."

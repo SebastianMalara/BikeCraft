@@ -1347,6 +1347,36 @@ fn cable_projection(
     Ok(extent)
 }
 
+/// #243: the seat slot and relief hole outlined on the seat tube, with the
+/// collar or binder ears.
+fn seat_slot_projection(m: &mut String, slot: &Value, side: bool) -> CoreResult<Vec<(f64, f64)>> {
+    if !slot.is_object() {
+        return Ok(vec![]);
+    }
+    let mut extent = mechanical_projection(m, Some(slot), side, "seat-clamp")?;
+    for hole in slot["holes"].as_array().into_iter().flatten() {
+        let points: Vec<_> = hole["points_mm"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|v| project(p(v), side))
+            .collect();
+        let coords: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{y:.3}"))
+            .collect();
+        write!(
+            m,
+            r##"<polygon data-seat-slot="{}" points="{}" fill="#fff" stroke="#79517b" stroke-width="1"/>"##,
+            esc(hole["id"].as_str().unwrap_or("")),
+            coords.join(" ")
+        )
+        .unwrap();
+        extent.extend(points);
+    }
+    Ok(extent)
+}
+
 fn mechanical_projection(
     m: &mut String,
     component: Option<&Value>,
@@ -1368,6 +1398,10 @@ fn mechanical_projection(
             id
         } else if family == "cable-guide" {
             c["guide_id"].as_str().unwrap()
+        } else if family == "seat-clamp" {
+            "seat-clamp"
+        } else if family == "gusset" {
+            c["gusset_id"].as_str().unwrap()
         } else if matches!(family, "pump" | "rack") {
             "frame"
         } else if matches!(family, "brake" | "fender") {
@@ -1558,11 +1592,19 @@ fn mechanical_projection(
                     .as_array()
                     .ok_or_else(|| CoreError::validation("Invalid extruded outline"))?;
                 let height = n(&c["height_mm"]);
+                // #244: a plate gusset lies in the centre plane; its own
+                // outline keeps a concave edge that a hull would fill.
+                let layers: &[f64] = if side && family == "gusset" && c["form"] == "plate" {
+                    &[0.]
+                } else {
+                    &[0., 1.]
+                };
                 let points: Vec<_> = outline
                     .iter()
                     .flat_map(|point| {
                         let (u, v) = (n(&point[0]), n(&point[1]));
-                        [0., height].map(|z| {
+                        layers.iter().map(move |f| {
+                            let z = f * height;
                             project(
                                 [0, 1, 2].map(|i| {
                                     origin[i] + u * axes[0][i] + v * axes[1][i] + z * axes[2][i]
@@ -1573,13 +1615,20 @@ fn mechanical_projection(
                     })
                     .collect();
                 extent.extend(points.iter().copied());
-                let coords = convex_hull(points)
+                let outline = if layers.len() == 1 {
+                    points
+                } else {
+                    convex_hull(points)
+                };
+                let coords = outline
                     .iter()
                     .map(|(x, y)| format!("{x:.3},{y:.3}"))
                     .collect::<Vec<_>>()
                     .join(" ");
                 let (fill, opacity, stroke) = if family == "cargo" {
                     ("#b28055", ".44", "#865938")
+                } else if family == "gusset" {
+                    ("#8a8f99", ".85", "#4d525c")
                 } else {
                     ("#657e71", ".72", "#304e40")
                 };
@@ -2027,6 +2076,13 @@ fn render(
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
             .chain(cable_projection(&mut m, cables, true)?)
+            .chain(seat_slot_projection(&mut m, &g["seat_slot"], true)?)
+            .chain(mechanical_projection(
+                &mut m,
+                g.get("gussets").filter(|v| v.is_object()),
+                true,
+                "gusset",
+            )?)
             .chain(mechanical_projection(&mut m, cargo, true, "cargo")?)
         {
             x0 = x0.min(x - 25.);
@@ -2168,6 +2224,13 @@ fn render(
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
             .chain(cable_projection(&mut m, cables, false)?)
+            .chain(seat_slot_projection(&mut m, &g["seat_slot"], false)?)
+            .chain(mechanical_projection(
+                &mut m,
+                g.get("gussets").filter(|v| v.is_object()),
+                false,
+                "gusset",
+            )?)
             .chain(mechanical_projection(&mut m, cargo, false, "cargo")?)
         {
             x0 = x0.min(x - 25.);
@@ -2184,6 +2247,14 @@ fn render(
     let mut bounds = layer.extend_viewbox(bounds);
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
         cable_drawing::schedule(&mut m, layout, style, &mut bounds);
+    }
+    if !style.overlay
+        && view != "seat_plan"
+        && (accessories.is_some() || cables.is_some() || g["seat_slot"].is_object())
+    {
+        let resolved = serde_json::json!({"accessories": accessories, "cables": cables,
+            "geometry": {"seat_slot": g["seat_slot"]}});
+        cable_drawing::hole_table(&mut m, &resolved, style, &mut bounds);
     }
     m.push_str(&layer.svg);
     let labels = if side {
@@ -2844,7 +2915,7 @@ fn preview_inner(
             Value::Null
         },
     );
-    let mut result = json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"venting":venting,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics});
+    let mut result = json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"venting":venting,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"seat_slot":geometry.get("seat_slot"),"gussets":geometry.get("gussets"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics});
     for key in ["seat_sleeve", "seat_sleeve_lower"] {
         if let Some(sleeve) = geometry.get(key) {
             result[key] = sleeve.clone();

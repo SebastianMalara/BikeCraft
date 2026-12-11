@@ -11,7 +11,7 @@
 //! footprint (the shell is open at both ends).
 use crate::{
     accessories::Host,
-    interfaces::{cross, unit, Vector},
+    interfaces::{cross, distance, unit, vector, Vector},
     joining::{self, Method},
     models::FrameSpec,
     Resources,
@@ -153,14 +153,22 @@ fn vent(tube: &str, id: &str, geometry: &Value, spec: &FrameSpec) -> Option<(Val
     first_resolved(candidates, geometry, spec, inside).map(|(guide, _, hidden)| (guide, hidden))
 }
 
-/// A drain at the tube's low point.
-fn drain(tube: &str, id: &str, geometry: &Value, spec: &FrameSpec) -> Option<(Value, Value)> {
+/// A drain at the tube's low point, the first candidate `clear` of the
+/// holes already there (a shell boss sits under the BB too): the shell's
+/// moves along its axis, the seat tube's up the tube.
+fn drain(
+    tube: &str,
+    id: &str,
+    geometry: &Value,
+    spec: &FrameSpec,
+    clear: impl Fn(&Value) -> bool,
+) -> Option<(Value, Value)> {
     let at = |reference: &str, offset: f64| json!({"reference":reference,"offset_mm":offset,"around":"angle","angle_deg":180});
     let candidates = match tube {
-        "bb_shell" => vec![
-            json!({"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":180}),
-        ],
-        "seat_tube" => vec![at("start", spec.bb_od / 2. + 8.)],
+        "bb_shell" => [0., 12., -12., 20., -20.]
+            .map(|offset| json!({"reference":"joint","joint":"bb","offset_mm":offset,"around":"angle","angle_deg":180}))
+            .to_vec(),
+        "seat_tube" => [8., 20., 32.].map(|o| at("start", spec.bb_od / 2. + o)).to_vec(),
         _ => {
             let host = Host::for_member(tube, geometry, spec, &Value::Null).ok()?;
             let low_start =
@@ -177,7 +185,7 @@ fn drain(tube: &str, id: &str, geometry: &Value, spec: &FrameSpec) -> Option<(Va
         .into_iter()
         .map(|p| (port(id, tube, 4., "drain", p), ""))
         .collect();
-    first_resolved(candidates, geometry, spec, |_| true).map(|(guide, solved, _)| (guide, solved))
+    first_resolved(candidates, geometry, spec, clear).map(|(guide, solved, _)| (guide, solved))
 }
 
 fn heated(method: Option<Method>) -> bool {
@@ -293,6 +301,11 @@ pub fn report(
         pick(&|r| r["sealed"].is_null() && r["vented_by"].as_array().is_some_and(Vec::is_empty));
     let mut drains = Vec::new();
     let mut low_points = Vec::new();
+    // The holes already planned, drains aside.
+    let holes: Vec<Value> = crate::bb_shell::drill_rows(solved)
+        .into_iter()
+        .filter(|h| h["fitting"] != "drain")
+        .collect();
     for tube in ["bb_shell", "seat_tube", "chain_left", "chain_drive"] {
         if tube != "bb_shell" && !present(tube, spec, geometry) {
             continue;
@@ -303,11 +316,32 @@ pub fn report(
             .map(|g| g["id"].clone())
             .collect();
         let id = fresh(&format!("drain-{}", tube.replace('_', "-")), &taken);
-        let Some((guide, at)) = drain(tube, &id, geometry, spec) else {
-            continue;
+        // Clear of every other hole on the tube by a 3 mm web.
+        let clear = |at: &Value| {
+            let Ok(p) = vector(&at["surface_mm"]) else {
+                return false;
+            };
+            holes.iter().filter(|h| h["host"] == tube).all(|h| {
+                let size = h["diameter_mm"]
+                    .as_f64()
+                    .or_else(|| Some(h["length_mm"].as_f64()?.max(h["width_mm"].as_f64()?)))
+                    .unwrap_or(6.);
+                vector(&h["surface_mm"]).is_ok_and(|q| distance(p, q) >= size / 2. + 2. + 3.)
+            })
         };
+        // Every candidate on a hole: the low point stays listed, unproposed.
+        let (found, blocked) = match drain(tube, &id, geometry, spec, clear) {
+            Some(found) => (found, false),
+            None => match drain(tube, &id, geometry, spec, |_| true) {
+                Some(found) => (found, true),
+                None => continue,
+            },
+        };
+        let (guide, at) = found;
         let mut row = json!({"tube":tube,"station_mm":at["station_mm"],"surface_mm":at["surface_mm"],"drains":existing});
-        if existing.is_empty() {
+        if blocked {
+            row["blocked_by_hole"] = json!(true);
+        } else if existing.is_empty() {
             taken.push(id);
             row["proposal"] = guide.clone();
             drains.push(guide);

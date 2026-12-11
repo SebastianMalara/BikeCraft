@@ -46,5 +46,197 @@
     "es": "Bloquea el cuadro para impedir cambios en la geometría. Selecciona las cotas que deben permanecer fijas mientras se calculan las demás.",
     "fr": "Verrouille le cadre pour empêcher les modifications de géométrie. Sélectionne les cotes à maintenir fixes pendant le calcul des autres.",
     "pt": "Bloqueia o quadro para impedir alterações à geometria. Seleciona as cotas que devem permanecer fixas durante o cálculo das restantes."
-  }
+  },
+ "slot.title": {
+  "it": "Taglio e serraggio del piantone",
+  "en": "Seat slot and clamp",
+  "de": "Sitzrohrschlitz und Klemmung",
+  "es": "Ranura y cierre del tubo del sillín",
+  "fr": "Fente et serrage du tube de selle",
+  "pt": "Ranhura e aperto do tubo do selim"
+ },
+ "slot.add": {
+  "it": "Taglio del piantone",
+  "en": "Seat-tube slot",
+  "de": "Sitzrohrschlitz",
+  "es": "Ranura del tubo del sillín",
+  "fr": "Fente du tube de selle",
+  "pt": "Ranhura do tubo do selim"
+ },
+ "slot.length": {
+  "it": "Lunghezza dall’estremità (mm)",
+  "en": "Length from the top end (mm)",
+  "de": "Länge ab oberem Ende (mm)",
+  "es": "Longitud desde el extremo superior (mm)",
+  "fr": "Longueur depuis le haut (mm)",
+  "pt": "Comprimento desde a ponta superior (mm)"
+ },
+ "slot.width": {
+  "it": "Larghezza (mm)",
+  "en": "Width (mm)",
+  "de": "Breite (mm)",
+  "es": "Anchura (mm)",
+  "fr": "Largeur (mm)",
+  "pt": "Largura (mm)"
+ },
+ "slot.angle": {
+  "it": "Angolo dall’alto (°)",
+  "en": "Angle from top (°)",
+  "de": "Winkel von oben (°)",
+  "es": "Ángulo desde arriba (°)",
+  "fr": "Angle depuis le haut (°)",
+  "pt": "Ângulo a partir do topo (°)"
+ },
+ "slot.relief": {
+  "it": "Foro di scarico, diametro (mm; 0 = nessuno)",
+  "en": "Relief hole diameter (mm; 0 = none)",
+  "de": "Entlastungsbohrung, Durchmesser (mm; 0 = keine)",
+  "es": "Agujero de alivio, diámetro (mm; 0 = ninguno)",
+  "fr": "Trou de décharge, diamètre (mm ; 0 = aucun)",
+  "pt": "Furo de alívio, diâmetro (mm; 0 = nenhum)"
+ },
+ "slot.clamp": {
+  "it": "Serraggio",
+  "en": "Clamp",
+  "de": "Klemmung",
+  "es": "Cierre",
+  "fr": "Serrage",
+  "pt": "Aperto"
+ },
+ "slot.clamp.collar": {
+  "it": "Collarino separato",
+  "en": "Separate collar",
+  "de": "Separate Klemmschelle",
+  "es": "Abrazadera separada",
+  "fr": "Collier séparé",
+  "pt": "Abraçadeira separada"
+ },
+ "slot.clamp.binder_bosses": {
+  "it": "Orecchie saldobrasate",
+  "en": "Brazed binder bosses",
+  "de": "Gelötete Klemmaugen",
+  "es": "Orejetas soldadas",
+  "fr": "Oreilles brasées",
+  "pt": "Orelhas soldadas"
+ },
+ "slot.warn.joint": {
+  "it": "Il taglio arriva a {reach} e raggiunge il giunto con {member}.",
+  "en": "The slot reaches {reach} and meets the {member} joint.",
+  "de": "Der Schlitz reicht {reach} weit und erreicht die Verbindung mit {member}.",
+  "es": "La ranura llega a {reach} y alcanza la unión con {member}.",
+  "fr": "La fente descend à {reach} et atteint la jonction avec {member}.",
+  "pt": "A ranhura chega a {reach} e atinge a junta com {member}."
+ },
+ "slot.warn.sleeve": {
+  "it": "Il taglio arriva a {reach} e attraversa anche il manicotto superiore.",
+  "en": "The slot reaches {reach} and also cuts the upper sleeve.",
+  "de": "Der Schlitz reicht {reach} weit und schneidet auch die obere Muffe.",
+  "es": "La ranura llega a {reach} y corta también el manguito superior.",
+  "fr": "La fente descend à {reach} et coupe aussi le manchon supérieur.",
+  "pt": "A ranhura chega a {reach} e corta também a manga superior."
+ },
+ "gusset.title": {
+  "it": "Fazzoletti di rinforzo",
+  "en": "Gussets",
+  "de": "Knotenbleche",
+  "es": "Cartelas de refuerzo",
+  "fr": "Goussets",
+  "pt": "Reforços"
+ },
+ "gusset.add.top_head": {
+  "it": "Fazzoletto orizzontale–sterzo",
+  "en": "Top tube to head tube gusset",
+  "de": "Knotenblech Oberrohr–Steuerrohr",
+  "es": "Cartela tubo superior–dirección",
+  "fr": "Gousset tube horizontal–douille",
+  "pt": "Reforço tubo superior–caixa de direção"
+ },
+ "gusset.add.down_head": {
+  "it": "Fazzoletto obliquo–sterzo",
+  "en": "Down tube to head tube gusset",
+  "de": "Knotenblech Unterrohr–Steuerrohr",
+  "es": "Cartela tubo diagonal–dirección",
+  "fr": "Gousset tube diagonal–douille",
+  "pt": "Reforço tubo diagonal–caixa de direção"
+ },
+ "gusset.add.down_bb": {
+  "it": "Fazzoletto obliquo–movimento centrale",
+  "en": "Down tube to BB gusset",
+  "de": "Knotenblech Unterrohr–Tretlager",
+  "es": "Cartela tubo diagonal–pedalier",
+  "fr": "Gousset tube diagonal–boîtier",
+  "pt": "Reforço tubo diagonal–movimento pedaleiro"
+ },
+ "gusset.form": {
+  "it": "Forma",
+  "en": "Form",
+  "de": "Form",
+  "es": "Forma",
+  "fr": "Forme",
+  "pt": "Forma"
+ },
+ "gusset.form.plate": {
+  "it": "Piastra piana",
+  "en": "Flat plate",
+  "de": "Flaches Blech",
+  "es": "Placa plana",
+  "fr": "Plaque plane",
+  "pt": "Placa plana"
+ },
+ "gusset.form.wrap": {
+  "it": "Lamiera avvolta",
+  "en": "Wrap",
+  "de": "Umlaufend",
+  "es": "Envolvente",
+  "fr": "Enveloppant",
+  "pt": "Envolvente"
+ },
+ "gusset.outline": {
+  "it": "Profilo",
+  "en": "Outline",
+  "de": "Kontur",
+  "es": "Contorno",
+  "fr": "Contour",
+  "pt": "Contorno"
+ },
+ "gusset.outline.triangle": {
+  "it": "Triangolare",
+  "en": "Triangle",
+  "de": "Dreieckig",
+  "es": "Triangular",
+  "fr": "Triangulaire",
+  "pt": "Triangular"
+ },
+ "gusset.outline.concave": {
+  "it": "Concavo",
+  "en": "Concave",
+  "de": "Konkav",
+  "es": "Cóncavo",
+  "fr": "Concave",
+  "pt": "Côncavo"
+ },
+ "gusset.length": {
+  "it": "Lunghezza sul tubo",
+  "en": "Length along the tube",
+  "de": "Länge entlang des Rohrs",
+  "es": "Longitud a lo largo del tubo",
+  "fr": "Longueur le long du tube",
+  "pt": "Comprimento ao longo do tubo"
+ },
+ "gusset.height": {
+  "it": "Altezza sul tubo ospite",
+  "en": "Height along the host",
+  "de": "Höhe entlang des Trägerrohrs",
+  "es": "Altura a lo largo del tubo receptor",
+  "fr": "Hauteur le long du tube porteur",
+  "pt": "Altura ao longo do tubo recetor"
+ },
+ "gusset.thickness": {
+  "it": "Spessore",
+  "en": "Thickness",
+  "de": "Dicke",
+  "es": "Espesor",
+  "fr": "Épaisseur",
+  "pt": "Espessura"
+ }
 }

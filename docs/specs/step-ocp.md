@@ -61,6 +61,51 @@ progetto di `bikecraft studio` è invece `tubular` ed è esportabile) riceve
 "set geometry.chainstay_layout to "tubular""; un profilo personalizzato non
 esportabile nomina `geometry.tube_overrides.<tubo>`.
 
+## Frame features in the native plan (#231)
+
+An assembly with accessory mounts or cable fittings now resolves to a CAD
+plan (`project.cad_plan`, `project.cad_mesh`, native `project.cad_step`).
+The other attached sections (seating, drivetrain, brakes, fenders, pump,
+rack, cargo) are still refused by the plan and left out of the preview. The
+adapter is [`cad/features.rs`](../../crates/bikecraft-core/src/cad/features.rs);
+it reads the same resolved rows as the drawing and the workshop.
+
+- **Bodies.** Each boss, guide sleeve and base, stop and clip is a separate
+  body named `feature_<id>` (`feature_bottle_boss_1`, `feature_guide_base`).
+  The rail, cages and bottle of a mount are `envelope_<id>` and appear only
+  when the mount's `equipment` asks for them. Clips are `prism` bodies, a
+  closed outline extruded along an axis.
+- **Holes.** The tube hole under each boss and each port, vent or drain is cut
+  through one wall of its host: the host body becomes `drilled`, its stock
+  (`base`) plus `holes`. A hole is a rounded slot (`length_mm`, `width_mm`,
+  `end_radius_mm`) normal to the tool axis at the resolved surface point,
+  turned by `long_axis`, swept from outside to about the host centreline, so
+  the far wall stays whole. Hosts are the top, down, seat and head tubes and
+  the BB shell, on round and oval sections (straight, bent, lofted oval or
+  custom round/oval sweeps).
+- **Checks.** While cutting, each hole must remove 0.6–1.6 × its estimate
+  (profile area × local wall ÷ |tool · normal|); a hole that misses the wall
+  or reaches the far one is refused by name. The body's expected volume is
+  the stock's exact volume less the estimates.
+- **Markers.** A feature on a host the cuts do not cover is listed in the
+  plan's `features.markers` and the preview's `markers` with `id`, `host` and
+  `reason`: `host` (fork blades, stays and other members without a solid
+  wall in the plan) or `section` (rectangular, aero and blended sections,
+  #248). Cable routes are listed with `route`: their housings are not modelled.
+  The 3D view lists them in its body tree and outlines each cut hole on its tube.
+- **Report.** `features` holds `bodies`, `holes` (id, host, centre, tool axis,
+  slot axis and size) and `markers`.
+
+The Python OCP backend (`bikecraft.step_ocp`) does not build `prism` or
+`drilled` bodies and refuses them as unknown kinds; use the native export.
+[Rust tests](../../crates/bikecraft-host/tests/cad_plan.rs) ·
+[OCP reopen test](../../tests/test_cad_features.py) (needs a native core built
+with `--features step`)
+
+
+The seat slot and its relief hole (#243) are cut the same way into the seat tube, relief first, the slot from 1 mm above the open top end so it opens through it; the collar or binder ears are `feature_seat_collar` or `feature_seat_binder_1`/`_2`. A frame-only document with a seat slot gets the same cuts.
+
+Gussets (#244) are `feature_gusset_<id>` prisms: a plate is its outline extruded through its thickness about the centre plane, a wrap is an annular sector extruded along the member. [Tests](../../crates/bikecraft-host/tests/cad_plan.rs): the plate's origin sits half its thickness below the resolved corner, and the reopened STEP volumes are the plate's outline area times its thickness (0.1 %) and the wrap's length × developed width × thickness (1 %).
 ## API Python
 
 ```python

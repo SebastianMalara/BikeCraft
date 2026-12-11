@@ -631,8 +631,40 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
             }
         }
     }
+    for host in drill_hosts(scene) {
+        let tube = lang.t(&format!("shop.memberLabels.{host}"));
+        out.push((format!("drill:{host}"), lang.f("miter.drill.joint", &[("tube", tube)])));
+    }
+    // #244: each gusset's flat 1:1 pattern.
+    for item in array(&scene["gussets"]["items"]) {
+        let id = item["id"].as_str().unwrap_or_default();
+        out.push((format!("gusset:{id}"), lang.f("miter.gusset.joint", &[("id", id)])));
+    }
     out
 }
+
+/// #230: the hosts with holes and no miter template to draw them on (the
+/// seat and head tubes, the BB shell, an oval top or down tube) get a
+/// drill-only wrap.
+fn drill_hosts(scene: &Value) -> Vec<&str> {
+    let bosses = array(&scene["accessories"]["mounts"]).iter().flat_map(|m| array(&m["bosses"]));
+    let ports = array(&scene["cables"]["guides"]).iter().filter(|g| g["kind"] == "port");
+    let mut hosts = Vec::new();
+    for p in bosses.map(|b| &b["placement"]).chain(ports.map(|g| &g["placement"])) {
+        let Some(host) = p["host"].as_str().filter(|h| DRILL_HOSTS.contains(h)) else { continue };
+        let templated = matches!(host, "top_tube" | "down_tube") && p["section_kind"] == "round";
+        if !templated && !hosts.contains(&host) {
+            hosts.push(host);
+        }
+    }
+    // #243: the seat slot and its relief hole.
+    if !array(&scene["seat_slot"]["holes"]).is_empty() && !hosts.contains(&"seat_tube") {
+        hosts.push("seat_tube");
+    }
+    hosts
+}
+
+const DRILL_HOSTS: &[&str] = &["top_tube", "down_tube", "seat_tube", "head_tube", "bb_shell"];
 
 fn dropout_role(id: &str) -> &str {
     id.strip_suffix("_dropout").unwrap_or(id)
@@ -798,6 +830,26 @@ fn miter(ctx: &Ctx) -> Form {
         "miter.status.calculated"
     };
     form.push(compute.hint(ctx.t(status)));
+    if joint.starts_with("drill:") {
+        let holes = array(&result["holes"]).len().to_string();
+        let text = lang.f("miter.drill.summary", &[("wrap", &number(lang, &result["wrap_mm"])), ("holes", &holes)]);
+        form.push(line("result", ctx.t("miter.drill.title"), text));
+        push_preview(&mut form, ctx.t("miter.drill.title"), miter_preview_svg(app));
+        push_export(ctx, &mut form);
+        return form;
+    }
+    if joint.starts_with("gusset:") {
+        let g = &result["gusset"];
+        let size = [&g["length_mm"], &g["height_mm"], &g["thickness_mm"]].map(|v| number(lang, v));
+        let text = lang.f(
+            "miter.gusset.summary",
+            &[("length", &size[0]), ("height", &size[1]), ("thickness", &size[2]), ("area", &number(lang, &g["flat_area_mm2"]))],
+        );
+        form.push(line("result", ctx.t("miter.gusset.title"), text));
+        push_preview(&mut form, ctx.t("miter.gusset.title"), miter_preview_svg(app));
+        push_export(ctx, &mut form);
+        return form;
+    }
     let depth = array(&result["outer_depth_range_mm"]);
     let low = number(lang, depth.first().unwrap_or(&Value::Null));
     let high = number(lang, depth.get(1).unwrap_or(&Value::Null));
@@ -867,6 +919,10 @@ fn miter(ctx: &Ctx) -> Form {
         }
         form.push(line("cut", ctx.t("miter.cut.title"), parts.join(" · ")));
     }
+    let holes: Vec<&str> = array(&result["holes"]).iter().filter_map(|h| h["id"].as_str()).collect();
+    if !holes.is_empty() {
+        form.push(line("holes", ctx.t("miter.holes.title"), holes.join(", ")));
+    }
     push_preview(&mut form, ctx.t("miter.preview.title"), miter_preview_svg(app));
     let setup = &result["head_setup"];
     if truthy(setup) {
@@ -889,6 +945,13 @@ fn miter(ctx: &Ctx) -> Form {
         };
         form.push(line("head_setup", ctx.t("miter.head.precut"), format!("{edges}\n{reference}")));
     }
+    push_export(ctx, &mut form);
+    form
+}
+
+/// The format, paper and download controls under a calculated template.
+fn push_export(ctx: &Ctx, form: &mut Form) {
+    let lang = ctx.lang;
     let fmt = ctx.sel("format", "svg");
     form.push(selector("format", &ctx.t("miter.export.format"), choices(lang, FORMATS), &fmt));
     let paper = ctx.sel("paper", "a4");
@@ -901,7 +964,6 @@ fn miter(ctx: &Ctx) -> Form {
     if let Some(status) = ctx.sel.get("export_status").and_then(|s| s.strip_prefix(&export_tag(ctx.sel))) {
         form.notes.push(status.to_string());
     }
-    form
 }
 
 /// What an export status message belongs to: the calculation, format and paper.

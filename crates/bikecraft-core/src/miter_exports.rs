@@ -5,7 +5,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde_json::{json, Value};
 
-use crate::{CoreError, CoreResult};
+use crate::{hole_wrap::WrapHole, CoreError, CoreResult};
 
 #[derive(Clone, Copy, Default)]
 pub(crate) enum Language {
@@ -32,7 +32,7 @@ impl Language {
             )),
         }
     }
-    fn choose<'a>(
+    pub(crate) fn choose<'a>(
         self,
         it: &'a str,
         en: &'a str,
@@ -217,10 +217,13 @@ pub(crate) enum Export {
     Dxf,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Options {
     pub(crate) format: Option<Export>,
     pub(crate) language: Language,
+    /// #230: the project's drill rows (`bb_shell::drill_rows`); the holes on
+    /// the template's member and nearer half are drawn on it.
+    pub(crate) holes: Vec<Value>,
 }
 
 /// RGB bytes for contour and text, guide lines, and registration marks.
@@ -305,6 +308,12 @@ pub(crate) struct Template<'a> {
     /// #233: the lug socket or sleeve overlap line and its depth past the cut.
     mark: Vec<Point>,
     mark_depth: f64,
+    /// #230: feature holes in the wrap's coordinates.
+    holes: Vec<WrapHole>,
+    /// A drill-only wrap: a datum line in place of the cut.
+    drill: bool,
+    /// #244: a flat 1:1 pattern without clock lines.
+    flat: bool,
 }
 
 /// A socket mark: the developed line and its depth past the square cut.
@@ -337,6 +346,124 @@ impl<'a> Template<'a> {
             inner,
             mark,
             mark_depth,
+            holes: Vec::new(),
+            drill: false,
+            flat: false,
+        }
+    }
+
+    /// A 1:1 drill-only wrap: the datum line at y = 0 and the quarter lines.
+    pub(crate) fn drill(label: &'a str, language: Language, wrap: f64) -> Self {
+        let clock = std::array::from_fn(|i| wrap * i as f64 / 4.);
+        let mut template = Self::new(
+            label,
+            false,
+            clock,
+            [vec![[0., 0.], [wrap, 0.]], Vec::new()],
+            None,
+        );
+        template.language = language;
+        template.drill = true;
+        template
+    }
+
+    /// A flat 1:1 pattern (#244): the closed outline, moved to start at the
+    /// origin, as the outer line.
+    pub(crate) fn flat(label: &'a str, language: Language, outline: &[Point]) -> Self {
+        let low = [0, 1].map(|i| outline.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min));
+        let mut outer: Vec<Point> = outline
+            .iter()
+            .map(|p| [p[0] - low[0], p[1] - low[1]])
+            .collect();
+        outer.extend(outer.first().copied());
+        let width = outer.iter().map(|p| p[0]).fold(0., f64::max);
+        let mut template = Self::new(
+            label,
+            false,
+            [0., 0., 0., 0., width],
+            [outer, Vec::new()],
+            None,
+        );
+        template.clock = [[[0.; 2]; 2]; 5];
+        template.language = language;
+        template.flat = true;
+        template
+    }
+
+    /// Draw `holes` on a cylindrical wrap, extending it to the farthest one.
+    pub(crate) fn with_holes(mut self, holes: Vec<WrapHole>) -> Self {
+        if self.cone_diameters.is_some() {
+            return self;
+        }
+        let far = holes
+            .iter()
+            .flat_map(|h| h.outlines.iter().flatten())
+            .map(|p| p[1] + 6.)
+            .fold(self.depth, f64::max);
+        self.depth = far;
+        for line in &mut self.clock {
+            line[1][1] = far + 5.;
+        }
+        self.holes = holes;
+        self
+    }
+
+    /// The hole outlines clipped to the wrap, and each centre cross.
+    fn hole_paths(&self) -> Vec<Vec<Point>> {
+        let mut paths = Vec::new();
+        for hole in &self.holes {
+            for outline in &hole.outlines {
+                // Split where the outline leaves the wrap's width.
+                let mut run: Vec<Point> = Vec::new();
+                for &p in outline {
+                    if (-1e-9..=self.width + 1e-9).contains(&p[0]) {
+                        run.push(p);
+                    } else if run.len() > 1 {
+                        paths.push(std::mem::take(&mut run));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() > 1 {
+                    paths.push(run);
+                }
+            }
+            let [x, y] = hole.center;
+            let arm = hole.radius + 2.;
+            paths.push(vec![[x - arm, y], [x + arm, y]]);
+            paths.push(vec![[x, y - arm], [x, y + arm]]);
+        }
+        paths
+    }
+
+    fn legend(&self) -> &'static str {
+        if self.flat {
+            self.language.choose(
+                "Sagoma piana 1:1 · stampa al 100%",
+                "Flat pattern 1:1 · print at 100%",
+                "Flachzuschnitt 1:1 · bei 100 % drucken",
+                "Patrón plano 1:1 · imprimir al 100 %",
+                "Gabarit à plat 1:1 · imprimer à 100 %",
+                "Molde plano 1:1 · imprimir a 100 %",
+            )
+        } else if self.drill {
+            self.language.choose(
+                "Riferimento all’estremità · fori con croce al centro · stampa al 100%",
+                "Datum line at the tube end · holes with centre crosses · print at 100%",
+                "Bezugslinie am Rohrende · Bohrungen mit Mittelkreuz · bei 100 % drucken",
+                "Referencia en el extremo · agujeros con cruz central · imprimir al 100 %",
+                "Référence en bout de tube · trous avec croix de centre · imprimer à 100 %",
+                "Referência na ponta · furos com cruz central · imprimir a 100 %",
+            )
+        } else {
+            self.language.choose(
+                "Esterno continuo · interno tratteggiato · stampa al 100%",
+                "Solid outer · dashed inner · print at 100%",
+                "Außen durchgezogen · innen gestrichelt · bei 100 % drucken",
+                "Exterior continuo · interior discontinuo · imprimir al 100 %",
+                "Ext. plein · int. pointillé · imprimer à 100 %",
+                "Ext. contínuo · int. tracejado · imprimir a 100 %",
+            )
         }
     }
 
@@ -415,6 +542,9 @@ impl<'a> Template<'a> {
             inner,
             mark,
             mark_depth,
+            holes: Vec::new(),
+            drill: false,
+            flat: false,
         }
     }
 
@@ -449,7 +579,21 @@ impl<'a> Template<'a> {
     ) -> Value {
         match format {
             Export::Pdf(paper, ink) => {
-                let section = if let Some([a, b]) = self.cone_diameters {
+                let section = if self.flat {
+                    format!(
+                        "{} {} x {} mm",
+                        self.language.choose(
+                            "Ingombro",
+                            "Extent",
+                            "Abmessungen",
+                            "Dimensiones",
+                            "Encombrement",
+                            "Dimensões"
+                        ),
+                        self.language.number(self.width, 1),
+                        self.language.number(self.depth, 1)
+                    )
+                } else if let Some([a, b]) = self.cone_diameters {
                     format!(
                         "{} {} / {} mm",
                         self.language
@@ -517,14 +661,7 @@ impl<'a> Template<'a> {
             "Gabarit de grugeage",
             "Molde de recorte",
         );
-        let legend = language.choose(
-            "Esterno continuo · interno tratteggiato · stampa al 100%",
-            "Solid outer · dashed inner · print at 100%",
-            "Außen durchgezogen · innen gestrichelt · bei 100 % drucken",
-            "Exterior continuo · interior discontinuo · imprimir al 100 %",
-            "Ext. plein · int. pointillé · imprimer à 100 %",
-            "Ext. contínuo · int. tracejado · imprimir a 100 %",
-        );
+        let legend = self.legend();
         let edge = language.choose(
             "Il profilo raggiunge un bordo del tubo bersaglio.",
             "The profile reaches an edge of the target tube.",
@@ -551,13 +688,17 @@ impl<'a> Template<'a> {
         if self.touches_edge {
             let _ = write!(svg, r##"<text x="10" y="20" fill="#963a00">{edge}</text>"##);
         }
-        let _ = write!(
-            svg,
-            r#"<text x="{:.6}" y="27">{top}</text><text x="{:.6}" y="27" text-anchor="middle">{bottom_label}</text><text x="{:.6}" y="27" text-anchor="end">{top}</text></g><g fill="none" stroke-width="0.25">"#,
-            10. + self.clock[0][0][0],
-            10. + self.clock[2][0][0],
-            10. + self.clock[4][0][0]
-        );
+        if self.flat {
+            svg.push_str(r#"</g><g fill="none" stroke-width="0.25">"#);
+        } else {
+            let _ = write!(
+                svg,
+                r#"<text x="{:.6}" y="27">{top}</text><text x="{:.6}" y="27" text-anchor="middle">{bottom_label}</text><text x="{:.6}" y="27" text-anchor="end">{top}</text></g><g fill="none" stroke-width="0.25">"#,
+                10. + self.clock[0][0][0],
+                10. + self.clock[2][0][0],
+                10. + self.clock[4][0][0]
+            );
+        }
         for (path, dash) in [
             (&self.outer, ""),
             (&self.inner, r#" stroke-dasharray="1.5 1""#),
@@ -583,6 +724,28 @@ impl<'a> Template<'a> {
                 12. + x,
                 29. + y
             );
+        }
+        if !self.holes.is_empty() {
+            svg.push_str(r##"<g id="holes" stroke="#1d4f91">"##);
+            for path in self.hole_paths() {
+                svg.push_str(r#"<polyline points=""#);
+                for [x, y] in path {
+                    let _ = write!(svg, "{:.6},{:.6} ", 10. + x, 30. + y);
+                }
+                svg.push_str(r#""/>"#);
+            }
+            for hole in &self.holes {
+                let [x, y] = hole.center;
+                let _ = write!(
+                    svg,
+                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="2.6">{}</text>"##,
+                    hole.id,
+                    12. + x + hole.radius,
+                    28. + y - hole.radius,
+                    hole.caption[0]
+                );
+            }
+            svg.push_str("</g>");
         }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
@@ -651,7 +814,9 @@ impl<'a> Template<'a> {
             .filter(|c| c.is_ascii_graphic())
             .take(40)
             .collect();
-        let datum = if self.cone_diameters.is_some() {
+        let datum = if self.flat {
+            "flat pattern"
+        } else if self.cone_diameters.is_some() {
             "conical sector"
         } else {
             "upper seam at X=0"
@@ -659,7 +824,8 @@ impl<'a> Template<'a> {
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
-        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket));
+        let holes = !self.holes.is_empty();
+        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket) + usize::from(holes));
         let layers = [
             ("0", 7),
             ("OUTER", 7),
@@ -667,8 +833,13 @@ impl<'a> Template<'a> {
             ("CLOCK", 8),
             ("SCALE", 3),
             ("SOCKET", 1),
+            ("HOLES", 5),
         ];
-        for (layer, color) in &layers[..5 + usize::from(socket)] {
+        let used = layers[..5]
+            .iter()
+            .chain(socket.then_some(&layers[5]))
+            .chain(holes.then_some(&layers[6]));
+        for (layer, color) in used {
             let _ = write!(out, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
         }
         out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
@@ -677,8 +848,24 @@ impl<'a> Template<'a> {
         if socket {
             dxf_path(&mut out, "SOCKET", &self.mark);
         }
-        for line in self.clock {
-            dxf_path(&mut out, "CLOCK", &line);
+        for path in self.hole_paths() {
+            dxf_path(&mut out, "HOLES", &path);
+        }
+        for hole in &self.holes {
+            let [x, y] = hole.center;
+            let text: String = hole.caption[1]
+                .chars()
+                .filter(|c| c.is_ascii_graphic() || *c == ' ')
+                .collect();
+            let _ = write!(
+                out,
+                "0\nTEXT\n100\nAcDbEntity\n8\nHOLES\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n2.5\n1\n{text}\n100\nAcDbText\n",
+                x + hole.radius + 2.,
+                -(y - hole.radius - 2.)
+            );
+        }
+        for line in self.clock.iter().filter(|_| !self.flat) {
+            dxf_path(&mut out, "CLOCK", line);
         }
         let scale_y = self.depth + 14.;
         dxf_path(&mut out, "SCALE", &[[0., scale_y], [100., scale_y]]);
@@ -815,14 +1002,18 @@ impl<'a> Template<'a> {
             MARGIN,
             height - 30.,
             9.,
-            self.language.choose(
-                "Esterno continuo / interno tratteggiato. Stampa al 100%.",
-                "Solid outer / dashed inner. Print at 100%.",
-                "Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.",
-                "Exterior continuo / interior discontinuo. Imprima al 100 %.",
-                "Extérieur en trait plein / intérieur en pointillés. Imprimez à 100 %.",
-                "Exterior contínuo / interior tracejado. Imprima a 100 %.",
-            ),
+            if self.drill || self.flat {
+                self.legend()
+            } else {
+                self.language.choose(
+                    "Esterno continuo / interno tratteggiato. Stampa al 100%.",
+                    "Solid outer / dashed inner. Print at 100%.",
+                    "Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.",
+                    "Exterior continuo / interior discontinuo. Imprima al 100 %.",
+                    "Extérieur en trait plein / intérieur en pointillés. Imprimez à 100 %.",
+                    "Exterior contínuo / interior tracejado. Imprima a 100 %.",
+                )
+            },
         );
         if self.touches_edge {
             self.pdf_text(
@@ -895,7 +1086,22 @@ impl<'a> Template<'a> {
             content.set_dash_pattern([pt(4.), pt(1.), pt(1.), pt(1.)], 0.);
             pdf_path(&mut content, self.mark.iter().copied().map(project));
         }
+        if !self.holes.is_empty() {
+            content.set_line_width(pt(0.22)).set_dash_pattern([], 0.);
+            for path in self.hole_paths() {
+                pdf_path(&mut content, path.into_iter().map(project));
+            }
+        }
         content.restore_state();
+        for hole in &self.holes {
+            let [x, y] = project([
+                hole.center[0] + hole.radius + 2.,
+                hole.center[1] - hole.radius - 1.,
+            ]);
+            if x >= MARGIN && x < MARGIN + view_w - 20. && y > top - view_h && y < top {
+                self.pdf_text(&mut content, x, y, 6., &hole.caption[1]);
+            }
+        }
         if let Some(&[_, y]) = self.mark.first() {
             let at = project([x0, y])[1];
             if at > top - view_h && at < top {
@@ -920,7 +1126,7 @@ impl<'a> Template<'a> {
             ),
         ] {
             let x = self.clock[index][0][0];
-            if row == 0 && x >= x0 && x <= x0 + view_w {
+            if row == 0 && !self.flat && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
                 self.pdf_text(&mut content, place, top + 2., 7., label);
             }

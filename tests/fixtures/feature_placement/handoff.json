@@ -303,7 +303,7 @@
       "station_mm": 554.5553477216145,
       "width_mm": 6.0,
       "length_mm": 10.0,
-      "port_status": "straight_round_host",
+      "port_status": "cad_cut",
       "clock_deg": null,
       "angle_deg": 90.0,
       "fitting": "cable",
@@ -921,7 +921,7 @@
       "station_mm": 535.1373753124755,
       "width_mm": 5.0,
       "length_mm": 10.0,
-      "port_status": "marker_only",
+      "port_status": "cad_cut",
       "clock_deg": null,
       "angle_deg": -90.0,
       "fitting": "cable",
@@ -945,10 +945,7 @@
         ],
         "end_radius_mm": 2.0,
         "section_kind": "round",
-        "cut_limits": [
-          "tool_angle",
-          "slot_shape"
-        ],
+        "cut_limits": [],
         "opening": {
           "points_mm": [
             [

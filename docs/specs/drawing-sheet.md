@@ -30,6 +30,10 @@ bikecraft draw progetto.json --view side --format dxf > telaio.dxf
 
 `drawing_dxf` accetta documento e vista e restituisce il testo DXF, il nome, l’unità, la scala e la revisione. [Prove di scala, geometria e canali](../../tests/test_drawing_dxf.py) · [Specifiche dei gruppi DXF](https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-748FC305-F3F2-4F74-825A-61F04D757A50.htm)
 
+## Hole table (#230)
+
+The side and chainstay-plane drawings of a project with frame features list every hole to drill under the drawing and the port schedule: feature, type (boss, port, vent, drain), host, station from the host's start, angle from the top, size (Ø or length × width), thread and tool angle, in the drawing's language. The rows are the workshop's `drilling.holes`; the same holes are drawn on the [miter templates and drill wraps](miter-templates.md#feature-holes-and-drill-wraps-230). When a feature is selected in the Features panel, the drawing dimensions its station along the host from the host's start.
+
 ## PNG, JPG e BMP
 
 In **Esporta disegno** puoi scaricare l’SVG o aprire **Immagine PNG, JPG o BMP**. **Disegno intero** usa la proporzione del disegno. **Come in Studio** mantiene l’inquadratura dell’area di disegno, inclusi i margini, e propone la larghezza corrente. Puoi modificarla per ingrandire o ridurre l’immagine. L’export include griglia e quote visibili e rimuove le maniglie di modifica. Gli effetti di selezione dell’editor possono differire.
@@ -76,6 +80,10 @@ bikecraft sheet progetto.json --paper a3 --scale 10 --format jpg --dpi 300 > tav
 ```
 
 MCP `drawing_image` restituisce il file in Base64 con tipo, dimensioni e revisione. Per il disegno intero passa `view`, `format` e `width_px` (1600 predefiniti). Per una tavola passa `settings` come per `drawing_sheet`, anche vuoto, e `dpi` (150 predefiniti). L’operazione nativa è `studio.raster`. L’inquadratura del canvas è disponibile in Studio.
+
+## Gussets (#244)
+
+The side and top views draw each gusset under `data-gusset="<id>"`: a plate with its own outline in the side view (a concave edge stays concave), a wrap and the top view as the outline of its solid.
 
 ## Perimetro
 

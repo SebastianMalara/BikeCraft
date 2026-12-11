@@ -365,3 +365,314 @@ fn native_step_operation_supports_full_and_single_body_exports() {
     .unwrap_err();
     assert_eq!(error.key, "validation_error");
 }
+
+/// The road frame with frame features (#231): a two-boss cage mount on the
+/// down tube, an M5 guide bolt under the BB shell, a 30° port and a vent on
+/// the down tube, a drain in the shell, a guide and a stop on the top tube,
+/// and one cable route. The Python CAD gate reopens its STEP.
+fn feature_frame(_: &Resources) -> Value {
+    serde_json::from_str(include_str!(
+        "../../../tests/fixtures/cad_features/feature-frame.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn frame_features_are_bodies_and_wall_holes_in_the_plan_and_preview() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let names: Vec<&str> = plan.bodies.iter().map(|b| b.name.as_str()).collect();
+    for name in [
+        "feature_bottle_boss_1",
+        "feature_bottle_boss_2",
+        "envelope_bottle_rail",
+        "envelope_bottle_cage_1",
+        "feature_guide-bolt_boss_1",
+        "feature_guide_1_sleeve",
+        "feature_guide_base",
+        "feature_stop_1_stop",
+    ] {
+        assert!(names.contains(&name), "{name}: {names:?}");
+    }
+    let holes = |name: &str| match &plan.bodies.iter().find(|b| b.name == name).unwrap().shape {
+        cad::Shape::Drilled { holes, .. } => holes.iter().map(|h| h.id.as_str()).collect(),
+        _ => Vec::new(),
+    };
+    assert_eq!(
+        holes("down_tube"),
+        ["bottle_boss_1", "bottle_boss_2", "port"]
+    );
+    assert_eq!(holes("top_tube"), ["vent"]);
+    assert_eq!(holes("bb_shell"), ["guide-bolt_boss_1", "drain"]);
+    let features = &plan.study["features"];
+    assert_eq!(features["holes"].as_array().unwrap().len(), 6);
+    assert_eq!(
+        features["markers"],
+        json!([{"id":"rear-brake","reason":"route"}])
+    );
+
+    // The preview shows the same bodies, names the route it only marks and
+    // no longer drops the features.
+    let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+    let ids: Vec<&str> = mesh.bodies.iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(ids, names);
+    assert!(mesh
+        .omitted
+        .iter()
+        .all(|s| s != "accessories" && s != "cables"));
+    assert_eq!(mesh.markers.len(), 1);
+    assert_eq!(mesh.markers[0].reason, "route");
+}
+
+/// STEP keeps one solid per plan body. Each hole is checked while cutting
+/// against the wall it crosses: moved off its tube, the cut is refused.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn frame_feature_holes_are_cut_in_step() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let mut plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    for name in ["down_tube", "top_tube", "bb_shell"] {
+        let row = export
+            .report
+            .bodies
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap();
+        let body = plan.bodies.iter().find(|b| b.name == name).unwrap();
+        let cad::Shape::Drilled { base, .. } = &body.shape else {
+            panic!("{name}")
+        };
+        let stock = bikecraft_cad::step::export(
+            &cad::Plan {
+                bodies: vec![cad::Body::new(name, (**base).clone())],
+                ..plan.clone()
+            },
+            None,
+        )
+        .unwrap();
+        // Exact kernel volumes: the holes removed wall, about what they cross.
+        let removed = stock.report.bodies[0].volume_mm3 - row.reopened_volume_mm3;
+        let expected = stock.report.bodies[0].expected_volume_mm3 - row.expected_volume_mm3;
+        assert!(
+            (removed / expected - 1.).abs() < 0.4,
+            "{name}: {removed} {expected}"
+        );
+    }
+    let shell = plan
+        .bodies
+        .iter_mut()
+        .find(|b| b.name == "bb_shell")
+        .unwrap();
+    let cad::Shape::Drilled { holes, .. } = &mut shell.shape else {
+        panic!()
+    };
+    holes[1].center_mm[0] += 60.;
+    let error = bikecraft_cad::step::export(&plan, Some("bb_shell")).unwrap_err();
+    assert!(error.contains("hole drain"), "{error}");
+}
+
+/// The side drawing lists every hole to drill (#230) with its type, thread,
+/// size and tool angle, beside the port schedule.
+#[test]
+fn drawing_sheet_lists_the_holes_to_drill() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let sheet = bikecraft_presentation::preview(&document, "side", &resources).unwrap();
+    let svg = sheet["svg"].as_str().unwrap();
+    let table = &svg[svg.find("data-hole-table").expect("hole table")..];
+    let table = &table[..table.find("</g>").unwrap()];
+    for text in [
+        "bottle_boss_1",
+        "bottle_boss_2",
+        "guide-bolt_boss_1",
+        "port",
+        "vent",
+        "drain",
+        "Ø5",
+        "M5",
+        "10 × 5",
+        "30.0°",
+        "Angolo dall’alto (°)",
+    ] {
+        assert!(table.contains(text), "{text}");
+    }
+    assert!(!table.contains(">stop<") && !table.contains(">guide<"));
+}
+
+/// The feature frame with a 30 × 2 mm seat slot, a 5 mm relief hole and
+/// the chosen clamp (#243).
+fn slotted_frame(resources: &Resources, clamp: &str) -> Value {
+    let mut document = feature_frame(resources);
+    document["frame"]["geometry"]["seat_slot"] =
+        json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":clamp});
+    document
+}
+
+/// The seat slot and relief hole are cut into the seat tube under their
+/// feature ids, the clamp is a named body, and the side drawing outlines
+/// the slot and lists both holes.
+#[test]
+fn seat_slot_is_cut_drawn_and_listed() {
+    let resources = resources();
+    let document = slotted_frame(&resources, "collar");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let seat = plan.bodies.iter().find(|b| b.name == "seat_tube").unwrap();
+    let cad::Shape::Drilled { holes, .. } = &seat.shape else {
+        panic!("seat tube is not drilled")
+    };
+    let ids: Vec<&str> = holes.iter().map(|h| h.id.as_str()).collect();
+    assert_eq!(ids, ["seat_slot_relief", "seat_slot"]);
+    assert!(plan.bodies.iter().any(|b| b.name == "feature_seat_collar"));
+    let binders = cad::plan(
+        &slotted_frame(&resources, "binder_bosses"),
+        cad::Space::Ground,
+        &resources,
+    )
+    .unwrap();
+    for name in ["feature_seat_binder_1", "feature_seat_binder_2"] {
+        assert!(binders.bodies.iter().any(|b| b.name == name), "{name}");
+    }
+    let svg = bikecraft_presentation::preview(&document, "side", &resources).unwrap()["svg"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for text in [
+        "data-seat-slot=\"seat_slot\"",
+        "data-seat-slot=\"seat_slot_relief\"",
+        "data-seat-clamp=\"seat-clamp\"",
+        "Taglio del piantone",
+        "Foro di scarico tensioni",
+    ] {
+        assert!(svg.contains(text), "{text}");
+    }
+}
+
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn seat_slot_is_cut_in_step() {
+    let resources = resources();
+    let plan = cad::plan(
+        &slotted_frame(&resources, "binder_bosses"),
+        cad::Space::Ground,
+        &resources,
+    )
+    .unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    let seat = export
+        .report
+        .bodies
+        .iter()
+        .find(|b| b.name == "seat_tube")
+        .unwrap();
+    let body = plan.bodies.iter().find(|b| b.name == "seat_tube").unwrap();
+    let cad::Shape::Drilled { base, .. } = &body.shape else {
+        panic!()
+    };
+    let stock = bikecraft_cad::step::export(
+        &cad::Plan {
+            bodies: vec![cad::Body::new("seat_tube", (**base).clone())],
+            ..plan.clone()
+        },
+        None,
+    )
+    .unwrap();
+    // About 30 × 2 mm of wall plus the relief hole beyond the slot.
+    let removed = stock.report.bodies[0].volume_mm3 - seat.reopened_volume_mm3;
+    let expected = stock.report.bodies[0].expected_volume_mm3 - seat.expected_volume_mm3;
+    assert!(
+        removed > 0. && (removed / expected - 1.).abs() < 0.4,
+        "{removed} {expected}"
+    );
+}
+
+fn gusseted_frame(resources: &Resources) -> Value {
+    let mut document = feature_frame(resources);
+    document["frame"]["geometry"]["gussets"] = json!([
+        {"id":"head","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1.5},
+        {"id":"bb","joint":"down_bb","form":"wrap","length_mm":50,"height_mm":30,"thickness_mm":1}
+    ]);
+    document
+}
+
+/// Each gusset is a named prism body whose plate starts at the resolved
+/// corner, half its thickness below the centre plane, and the side drawing
+/// shows it under its id.
+#[test]
+fn gussets_are_bodies_and_drawn() {
+    let resources = resources();
+    let document = gusseted_frame(&resources);
+    let solved = bikecraft_core::execute(
+        &json!({"contract_version":1,"operation":"assembly.solve","payload":{"document":document}}),
+        &resources,
+    );
+    assert_eq!(solved["ok"], true, "{}", solved["errors"]);
+    let item = &solved["result"]["geometry"]["gussets"]["items"][0];
+    let plan = cad::plan(&document, cad::Space::Frame, &resources).unwrap();
+    let body = plan
+        .bodies
+        .iter()
+        .find(|b| b.name == "feature_gusset_head")
+        .unwrap();
+    let cad::Shape::Prism {
+        origin_mm, z_axis, ..
+    } = &body.shape
+    else {
+        panic!("the gusset is not a prism")
+    };
+    for i in 0..3 {
+        let corner = item["corner_mm"][i].as_f64().unwrap();
+        assert!((origin_mm[i] + z_axis[i] * 0.75 - corner).abs() < 1e-9);
+    }
+    assert!(plan.bodies.iter().any(|b| b.name == "feature_gusset_bb"));
+    let svg = bikecraft_presentation::preview(&document, "side", &resources).unwrap()["svg"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for id in ["head", "bb"] {
+        assert!(svg.contains(&format!("data-gusset=\"{id}\"")), "{id}");
+    }
+}
+
+/// The STEP solids have the plate's flat area times its thickness, and the
+/// wrap's length × developed width × thickness.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn gussets_are_solids_in_step() {
+    let resources = resources();
+    let plan = cad::plan(&gusseted_frame(&resources), cad::Space::Ground, &resources).unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    let volume = |name: &str| {
+        export
+            .report
+            .bodies
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap()
+            .reopened_volume_mm3
+    };
+    let plan_body = plan
+        .bodies
+        .iter()
+        .find(|b| b.name == "feature_gusset_head")
+        .unwrap();
+    let cad::Shape::Prism { outline_mm, .. } = &plan_body.shape else {
+        panic!()
+    };
+    let n = outline_mm.len();
+    let area = (0..n)
+        .map(|i| {
+            let (a, b) = (outline_mm[i], outline_mm[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.;
+    assert!((volume("feature_gusset_head") / (area * 1.5) - 1.).abs() < 1e-3);
+    assert!((volume("feature_gusset_bb") / (50. * 30. * 1.) - 1.).abs() < 1e-2);
+}

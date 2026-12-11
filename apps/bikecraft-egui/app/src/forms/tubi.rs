@@ -204,7 +204,86 @@ fn sleeves(c: &Ctx) -> Form {
         f.push(c.num(&format!("{key}.setback_mm"), datum, Unit::Mm, n("setback_mm", 0.0)));
         f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)));
     }
+    seat_slot(c, &mut f);
+    gussets(c, &mut f);
     f
+}
+
+/// #244: the joints a gusset can reinforce; the form edits the first one at
+/// each joint.
+const GUSSET_JOINTS: [&str; 3] = ["top_head", "down_head", "down_bb"];
+
+fn gusset_at<'a>(geometry: &'a Value, joint: &str) -> &'a Value {
+    geometry["gussets"].as_array().into_iter().flatten().find(|g| g["joint"] == joint).unwrap_or(&Value::Null)
+}
+
+/// #244: a plate or wrap gusset at the head-tube and BB joints.
+fn gussets(c: &Ctx, f: &mut Form) {
+    f.heading(&c.t("gusset.title"));
+    for joint in GUSSET_JOINTS {
+        let g = gusset_at(c.geometry(), joint);
+        let key = |k: &str| format!("gusset.{joint}.{k}");
+        f.push(c.check(&key("on"), &format!("gusset.add.{joint}"), g.is_object()));
+        let options = |name: &str, values: [&str; 2]| -> Vec<(String, String)> {
+            values.iter().map(|v| (v.to_string(), c.t(&format!("gusset.{name}.{v}")))).collect()
+        };
+        f.push(c.choice(&key("form"), "gusset.form", options("form", ["plate", "wrap"]), g["form"].as_str().unwrap_or("plate")));
+        f.push(c.choice(
+            &key("outline"),
+            "gusset.outline",
+            options("outline", ["triangle", "concave"]),
+            g["outline"].as_str().unwrap_or("triangle"),
+        ));
+        let n = |k: &str, d: f64| Some(g[k].as_f64().unwrap_or(d));
+        f.push(c.num(&key("length_mm"), "gusset.length", Unit::Mm, n("length_mm", 60.0)));
+        f.push(c.num(&key("height_mm"), "gusset.height", Unit::Mm, n("height_mm", 40.0)));
+        f.push(c.num(&key("thickness_mm"), "gusset.thickness", Unit::Mm, n("thickness_mm", 1.2)));
+    }
+}
+
+/// The gussets list with the form's joints rebuilt and any others kept.
+fn gussets_value(d: &Draft) -> Value {
+    let current = d.geometry()["gussets"].as_array().cloned().unwrap_or_default();
+    let mut out: Vec<Value> = current.iter().filter(|g| !GUSSET_JOINTS.iter().any(|j| g["joint"] == *j)).cloned().collect();
+    for joint in GUSSET_JOINTS {
+        let key = |k: &str| format!("gusset.{joint}.{k}");
+        let old = gusset_at(d.geometry(), joint);
+        if d.text(&key("on")).as_deref() != Some("true") {
+            continue;
+        }
+        let n = |k: &str| d.num(&key(k), Unit::Mm).unwrap_or(0.0);
+        out.push(json!({
+            "id": old["id"].as_str().unwrap_or(joint), "joint": joint,
+            "form": d.text(&key("form")).unwrap_or_else(|| "plate".into()),
+            "length_mm": n("length_mm"), "height_mm": n("height_mm"), "thickness_mm": n("thickness_mm"),
+            "outline": d.text(&key("outline")).unwrap_or_else(|| "triangle".into()),
+        }));
+        // Further gussets at the same joint stay as they are.
+        out.extend(current.iter().filter(|g| g["joint"] == joint && g["id"] != old["id"]).cloned());
+    }
+    Value::Array(out)
+}
+
+/// #243: the seat-tube slot, its relief hole and the clamp, from the top end.
+fn seat_slot(c: &Ctx, f: &mut Form) {
+    let s = &c.geometry()["seat_slot"];
+    f.heading(&c.t("slot.title"));
+    f.push(c.check("seat_slot.on", "slot.add", s.is_object()));
+    let n = |k: &str, d: f64| Some(s[k].as_f64().unwrap_or(d));
+    f.push(c.num("seat_slot.length_mm", "slot.length", Unit::Mm, n("length_mm", 40.0)).at(Anchor::Point("seat_top")));
+    f.push(c.num("seat_slot.width_mm", "slot.width", Unit::Mm, n("width_mm", 2.5)));
+    f.push(c.num("seat_slot.angle_deg", "slot.angle", Unit::Deg, n("angle_deg", 180.0)));
+    f.push(c.num("seat_slot.relief_diameter_mm", "slot.relief", Unit::Mm, n("relief_diameter_mm", 5.0)));
+    let clamp = s["clamp"].as_str().unwrap_or("collar");
+    let options = ["collar", "binder_bosses"].iter().map(|k| (k.to_string(), c.t(&format!("slot.clamp.{k}")))).collect();
+    f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp));
+    for w in c.scene()["seat_slot"]["warnings"].as_array().into_iter().flatten() {
+        let member = w["member"].as_str().unwrap_or("");
+        let name = c.t(&format!("cables.tube.{member}"));
+        let name = if name.starts_with("cables.") { member.to_string() } else { name.to_string() };
+        let key = if w["code"] == "slot_through_sleeve" { "slot.warn.sleeve" } else { "slot.warn.joint" };
+        f.notes.push(c.lang.f(key, &[("member", &name), ("reach", &c.mm(w["reach_mm"].as_f64()))]));
+    }
 }
 
 fn stays(c: &Ctx, chain: bool) -> Form {
@@ -425,6 +504,20 @@ fn apply_sleeves(d: &Draft) -> Outcome {
             Value::Null
         };
         pairs.push((key, value));
+    }
+    if d.touched("seat_slot.") {
+        let value = if d.text("seat_slot.on").as_deref() == Some("true") {
+            let n = |k: &str, unit| d.num(&format!("seat_slot.{k}"), unit).unwrap_or(0.0);
+            json!({"length_mm": n("length_mm", Unit::Mm), "width_mm": n("width_mm", Unit::Mm),
+                "angle_deg": n("angle_deg", Unit::Deg), "relief_diameter_mm": n("relief_diameter_mm", Unit::Mm),
+                "clamp": d.text("seat_slot.clamp").unwrap_or_else(|| "collar".into())})
+        } else {
+            Value::Null
+        };
+        pairs.push(("seat_slot", value));
+    }
+    if d.touched("gusset.") {
+        pairs.push(("gussets", gussets_value(d)));
     }
     d.engine().set_fields(d.doc(), d.scene(), &pairs, false).map(Some)
 }

@@ -279,9 +279,9 @@ fn tilted_round_port_matches_the_cylinder_intersection() {
         assert!(developed[i][1].as_f64().unwrap().abs() < 1e-9);
     }
     assert!((tool["opening"]["along_mm"].as_f64().unwrap() - 2. * major).abs() < 1e-9);
-    // A tilted tool is not the existing radial CAD cut; the report says why.
-    assert_eq!(g["port_status"], "marker_only");
-    assert_eq!(tool["cut_limits"], json!(["tool_angle"]));
+    // The CAD adapter (#231) cuts a tilted tool on a round tube too.
+    assert_eq!(g["port_status"], "cad_cut");
+    assert_eq!(tool["cut_limits"], json!([]));
     let hole = &solved["cables"]["drillings"][0];
     assert_eq!(hole["tool"]["tool_angle_deg"], tool["tool_angle_deg"]);
 }
@@ -337,12 +337,12 @@ fn tilted_port_on_an_oval_tube_matches_the_elliptic_cylinder() {
     assert!((developed[0][0].as_f64().unwrap() - major).abs() < 1e-9);
     assert_eq!(
         solved["cables"]["guides"][1]["tool"]["cut_limits"],
-        json!(["host", "tool_angle", "slot_shape"])
+        json!([])
     );
 }
 
-/// An untilted tool keeps the radial CAD cut on the down tube; a port on the
-/// seat tube names its host; a tool on a guide or out of range is refused.
+/// Ports on the down and seat tubes are CAD cuts (#231); a tool on a guide
+/// or out of range is refused.
 #[test]
 fn port_tools_validate_and_name_their_cut_limits() {
     let r = resources();
@@ -356,8 +356,8 @@ fn port_tools_validate_and_name_their_cut_limits() {
         &r,
     );
     let guides = solved["cables"]["guides"].as_array().unwrap();
-    assert_eq!(guides[0]["port_status"], "straight_round_host");
-    assert_eq!(guides[1]["tool"]["cut_limits"], json!(["host"]));
+    assert_eq!(guides[0]["port_status"], "cad_cut");
+    assert_eq!(guides[1]["tool"]["cut_limits"], json!([]));
     // A radial stadium along the tube: 8 mm along, 4 mm around (chord ≈ arc).
     let opening = &guides[0]["tool"]["opening"];
     assert!((opening["along_mm"].as_f64().unwrap() - 8.).abs() < 1e-9);
@@ -866,4 +866,513 @@ fn sealed_tubes_without_a_vent_warn_only_under_heat() {
     };
     assert!(assembly::set_cables(&doc, &json!({"guides":[small("vent")]}), &r).is_ok());
     assert!(assembly::set_cables(&doc, &json!({"guides":[small("cable")]}), &r).is_err());
+}
+
+// ----- holes on wrap templates and drill-only wraps (#230) ------------------------------
+
+fn feature_frame() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../tests/fixtures/cad_features/feature-frame.json"
+    ))
+    .unwrap()
+}
+
+fn miter(doc: &Value, joint: &str, extra: Value, r: &Resources) -> Value {
+    let mut payload = json!({"document":doc, "joint":joint, "template_language":"en"});
+    for (key, value) in extra.as_object().into_iter().flatten() {
+        payload[key] = value.clone();
+    }
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.miter","payload":payload}),
+        r,
+    );
+    assert_eq!(response["ok"], true, "{joint}: {}", response["errors"]);
+    response["result"].clone()
+}
+
+fn decoded(export: &Value) -> String {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(export["content_base64"].as_str().unwrap())
+        .unwrap();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// The closed polylines on one DXF layer.
+fn dxf_layer(dxf: &str, layer: &str) -> Vec<Vec<[f64; 2]>> {
+    let lines: Vec<&str> = dxf.lines().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 3 < lines.len() {
+        if lines[i] == "LWPOLYLINE" && lines[i + 4] == layer {
+            let count: usize = lines[i + 8].parse().unwrap();
+            let mut j = i + 11;
+            let mut points = Vec::new();
+            for _ in 0..count {
+                points.push([
+                    lines[j + 1].parse().unwrap(),
+                    -lines[j + 3].parse::<f64>().unwrap(),
+                ]);
+                j += 4;
+            }
+            out.push(points);
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Every hole of the down and top tubes is drawn once, on the template of
+/// its nearer end, at the wrap position measured independently from the
+/// template's datum, seam and quarter-turn (within 0.1 mm); the bottle boss
+/// on the seam is drawn on both edges, and the tilted slot's outline spans
+/// its developed opening. The cut itself does not change.
+#[test]
+fn miter_templates_draw_their_holes_in_wrap_coordinates() {
+    let r = resources();
+    let doc = feature_frame();
+    let rows = workshop(&doc, &r)["drilling"]["holes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let mut seen = Vec::new();
+    for joint in ["down_head", "down_bb", "top_head", "top_seat"] {
+        let report = miter(&doc, joint, json!({}), &r);
+        let source = &report["source"];
+        let (origin, axis) = (v(&source["origin_mm"]), v(&source["inward_axis"]));
+        let (up, side) = (
+            v(&source["seam_direction"]),
+            v(&source["quarter_turn_direction"]),
+        );
+        let wrap = report["wrap_mm"].as_f64().unwrap();
+        let radius = wrap / std::f64::consts::TAU;
+        for hole in report["holes"].as_array().into_iter().flatten() {
+            let id = hole["id"].as_str().unwrap();
+            seen.push(id.to_owned());
+            let row = rows.iter().find(|row| row["id"] == id).unwrap();
+            let d = sub(v(&row["surface_mm"]), origin);
+            let y = dot(d, axis);
+            let x = (radius * dot(d, side).atan2(dot(d, up))).rem_euclid(wrap);
+            let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
+            let dx = (hx - x + wrap / 2.).rem_euclid(wrap) - wrap / 2.;
+            assert!(
+                dx.abs() < 0.1 && (hy - y).abs() < 0.1,
+                "{joint} {id}: {hx} {hy} vs {x} {y}"
+            );
+            assert!(
+                y >= 0. && y <= norm_len(&report) / 2. + 1e-9,
+                "{joint} {id}"
+            );
+            assert_eq!(hole["spans_seam"], id.starts_with("bottle"), "{id}");
+            if let Some(svg) = report["template_svg"].as_str() {
+                assert!(
+                    svg.contains(&format!("data-feature=\"{id}\"")),
+                    "{joint} {id}"
+                );
+            }
+        }
+    }
+    seen.sort();
+    assert_eq!(seen, ["bottle_boss_1", "bottle_boss_2", "port", "vent"]);
+
+    // The tilted slot on the DXF's HOLES layer: its outline spans the
+    // developed opening along and around the tube.
+    let joint = ["down_head", "down_bb"]
+        .into_iter()
+        .find(|j| {
+            miter(&doc, j, json!({}), &r)["holes"]
+                .as_array()
+                .is_some_and(|h| h.iter().any(|h| h["id"] == "port"))
+        })
+        .unwrap();
+    let report = miter(&doc, joint, json!({"template_format":"dxf"}), &r);
+    let dxf = decoded(&report["template_export"]);
+    assert!(dxf.contains("2\nHOLES\n70\n0\n62\n5\n"));
+    assert!(dxf.contains("AcDbSymbolTable\n70\n6\n"));
+    let port = rows.iter().find(|row| row["id"] == "port").unwrap();
+    let developed = port["developed_mm"].as_array().unwrap();
+    let span = |i: usize| {
+        let values = developed.iter().map(|p| p[i].as_f64().unwrap());
+        values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
+    };
+    let hole = report["holes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["id"] == "port")
+        .unwrap();
+    let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
+    let outline = dxf_layer(&dxf, "HOLES")
+        .into_iter()
+        .find(|p| p.len() > 40 && p.iter().all(|q| (q[0] - hx).hypot(q[1] - hy) < 12.))
+        .expect("port outline");
+    let extent = |i: usize| {
+        let values = outline.iter().map(|p| p[i]);
+        values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
+    };
+    assert!(
+        (extent(0) - span(1)).abs() < 0.1,
+        "{} {}",
+        extent(0),
+        span(1)
+    );
+    assert!(
+        (extent(1) - span(0)).abs() < 0.1,
+        "{} {}",
+        extent(1),
+        span(0)
+    );
+    assert!(span(0) > 10. / 30_f64.to_radians().cos() - 1.);
+
+    // The fish-mouth is the same with and without the holes.
+    let mut plain = doc.clone();
+    plain["accessories"] = json!([]);
+    plain["cables"] = json!({"guides":[],"routes":[]});
+    for joint in ["down_bb", "top_head"] {
+        let (a, b) = (
+            miter(&doc, joint, json!({}), &r),
+            miter(&plain, joint, json!({}), &r),
+        );
+        assert_eq!(a["samples"], b["samples"], "{joint}");
+        assert_eq!(a["cut_profile"], b["cut_profile"], "{joint}");
+        assert!(b["holes"].is_null());
+    }
+}
+
+fn norm_len(report: &Value) -> f64 {
+    report["source"]["center_to_center_mm"].as_f64().unwrap()
+}
+
+/// PDF output keeps the 100 mm print check and tiles the taller wrap; the
+/// registration marks still repeat on every sheet.
+#[test]
+fn hole_templates_keep_the_pdf_calibration_and_tiling() {
+    let r = resources();
+    let doc = feature_frame();
+    let plain_doc = {
+        let mut d = doc.clone();
+        d["accessories"] = json!([]);
+        d["cables"] = json!({"guides":[],"routes":[]});
+        d
+    };
+    let args = json!({"template_format":"pdf","paper":"a4"});
+    let plain = miter(&plain_doc, "down_bb", args.clone(), &r)["template_export"].clone();
+    let holes = miter(&doc, "down_bb", args, &r)["template_export"].clone();
+    assert!(
+        holes["tile_rows"].as_u64() > plain["tile_rows"].as_u64(),
+        "{} {}",
+        holes["tile_rows"],
+        plain["tile_rows"]
+    );
+    assert_eq!(holes["overlap_mm"], 15.);
+    let text = decoded(&holes);
+    assert!(text.contains("Print check: 100 mm"));
+    assert!(text.contains("bottle_boss_1 D"), "caption");
+    assert_eq!(
+        text.matches("Print check: 100 mm").count() as u64,
+        holes["pages"].as_u64().unwrap()
+    );
+}
+
+/// A drill-only wrap for a host without a miter template: the BB shell and
+/// an oval down tube, whose centres are measured independently along the
+/// section outline from the top (within 0.1 mm).
+#[test]
+fn drill_wraps_place_holes_on_round_and_oval_hosts() {
+    let r = resources();
+    let doc = feature_frame();
+    let rows = workshop(&doc, &r)["drilling"]["holes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let shell = miter(&doc, "drill:bb_shell", json!({"template_format":"dxf"}), &r);
+    assert_eq!(shell["status"], "drill_only");
+    let ids: Vec<&str> = shell["holes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| h["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["guide-bolt_boss_1", "drain"]);
+    for hole in shell["holes"].as_array().unwrap() {
+        let row = rows.iter().find(|row| row["id"] == hole["id"]).unwrap();
+        let wrap = shell["wrap_mm"].as_f64().unwrap();
+        let x = row["perimeter_mm"].as_f64().unwrap().rem_euclid(wrap);
+        assert!((hole["wrap_mm"][0].as_f64().unwrap() - x).abs() < 1e-6);
+    }
+    assert!(decoded(&shell["template_export"]).contains("8\nHOLES\n"));
+    let error = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.miter","payload":{"document":doc,"joint":"drill:seat_tube"}}),
+        &r,
+    );
+    assert_eq!(error["ok"], false);
+
+    // An oval 40 × 28 down tube: no holes on its round miter study, all on
+    // the drill wrap, x the outline length from the top.
+    let mut oval = doc.clone();
+    let station =
+        json!({"kind":"oval","width_mm":40,"height_mm":28,"wall_mm":1.2,"corner_radius_mm":0});
+    let (mut first, mut last) = (station.clone(), station);
+    first["s_mm"] = json!(0);
+    last["s_mm"] = json!(1000);
+    oval["frame"]["geometry"]["tube_overrides"] = json!({"down_tube":{"stock_length_mm":1000,
+        "source":"Oval test stock","stations":[first,last]}});
+    let geometry = &assembly::solve(&oval, &r).unwrap()["geometry"];
+    let tube = &geometry["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let t = crate::interfaces::unit(sub(end, start)).unwrap();
+    let up = crate::placement::top(t).unwrap();
+    let side = crate::interfaces::cross(t, up);
+    let wrap = miter(&oval, "drill:down_tube", json!({}), &r);
+    let rows = workshop(&oval, &r)["drilling"]["holes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let length = wrap["wrap_mm"].as_f64().unwrap();
+    let ellipse = |phi: f64| {
+        // Arc length from the top (0, 14) toward +side, by Simpson's rule.
+        let n = 2000;
+        let h = phi / f64::from(n);
+        let f = |a: f64| (20. * a.cos()).hypot(14. * a.sin());
+        (0..=n)
+            .map(|i| {
+                let w = if i == 0 || i == n {
+                    1.
+                } else if i % 2 == 1 {
+                    4.
+                } else {
+                    2.
+                };
+                w * f(h * f64::from(i))
+            })
+            .sum::<f64>()
+            * h
+            / 3.
+    };
+    assert!(
+        (ellipse(std::f64::consts::TAU) - length).abs() < 0.1,
+        "{length}"
+    );
+    let holes = wrap["holes"].as_array().unwrap();
+    assert_eq!(holes.len(), 3);
+    for hole in holes {
+        let row = rows.iter().find(|row| row["id"] == hole["id"]).unwrap();
+        let d = sub(v(&row["surface_mm"]), start);
+        let phi = (dot(d, side) / 20.)
+            .atan2(dot(d, up) / 14.)
+            .rem_euclid(std::f64::consts::TAU);
+        let x = ellipse(phi);
+        let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
+        let dx = (hx - x + length / 2.).rem_euclid(length) - length / 2.;
+        assert!(dx.abs() < 0.1, "{}: {hx} vs {x}", hole["id"]);
+        assert!((hy - dot(d, t)).abs() < 0.1, "{}", hole["id"]);
+    }
+    for joint in ["down_head", "down_bb"] {
+        assert!(
+            miter(&oval, joint, json!({}), &r)["holes"].is_null(),
+            "{joint}"
+        );
+    }
+}
+
+// ----- seat slot, relief hole and clamp (#243) ------------------------------------------
+
+fn frame_solve(doc: &Value, r: &Resources) -> Value {
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.solve","payload":{"document":doc}}),
+        r,
+    );
+    assert_eq!(response["ok"], true, "{}", response["errors"]);
+    response["result"].clone()
+}
+
+fn slotted(doc: &Value, slot: Value, r: &Resources) -> Value {
+    geometry_edit(doc, json!({ "seat_slot": slot }), r).unwrap()
+}
+
+/// The slot and relief hole are drilling rows on the seat tube, placed on
+/// its drill wrap from the open top end (x at the rear generator, half the
+/// wrap; y the slot's centre and the relief's), and a slot that reaches
+/// the top tube's joint warns.
+#[test]
+fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
+    let r = resources();
+    let doc = slotted(
+        &road(&r),
+        json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":"binder_bosses"}),
+        &r,
+    );
+    let solved = json!({ "geometry": frame_solve(&doc, &r) });
+    let slot = &solved["geometry"]["seat_slot"];
+    let ids: Vec<&str> = slot["primitives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["seat_binder_1", "seat_binder_2"]);
+    let rows = workshop(&doc, &r)["drilling"]["holes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let kinds: Vec<(&str, &str)> = rows
+        .iter()
+        .map(|h| (h["id"].as_str().unwrap(), h["kind"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [("seat_slot_relief", "relief"), ("seat_slot", "slot")]
+    );
+    let wrap = miter(
+        &doc,
+        "drill:seat_tube",
+        json!({"template_format":"dxf"}),
+        &r,
+    );
+    assert_eq!(wrap["source"]["datum"], "end");
+    let length = wrap["wrap_mm"].as_f64().unwrap();
+    for (hole, y) in wrap["holes"].as_array().unwrap().iter().zip([30., 15.]) {
+        let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
+        assert!(
+            (hx - length / 2.).abs() < 0.1 && (hy - y).abs() < 0.1,
+            "{hole}"
+        );
+    }
+    assert!(decoded(&wrap["template_export"]).contains("seat_slot 30x2"));
+    let clearance = solved["geometry"]["seat_clamp"]["clearance_mm"]
+        .as_f64()
+        .unwrap();
+    let deep = slotted(
+        &road(&r),
+        json!({"length_mm":clearance + 5.,"width_mm":2}),
+        &r,
+    );
+    let warnings = &frame_solve(&deep, &r)["seat_slot"]["warnings"];
+    assert!(
+        warnings
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "slot_reaches_joint"),
+        "{warnings}"
+    );
+    assert!(geometry_edit(
+        &road(&r),
+        json!({"seat_slot":{"length_mm":40,"width_mm":2,"relief_diameter_mm":1}}),
+        &r
+    )
+    .is_err());
+}
+
+/// The distance from `p` to the line through `a` and `b`.
+fn from_axis(p: Vector, a: Vector, b: Vector) -> f64 {
+    let u = crate::geometry::unit(crate::geometry::sub(b, a)).unwrap();
+    crate::geometry::norm(crate::interfaces::cross(crate::geometry::sub(p, a), u))
+}
+
+/// A plate gusset starts where the member's and host's outer surfaces meet
+/// (its corner is one radius off each axis, measured here from the solved
+/// tubes); its flat pattern is the outline at 1:1 with the length and
+/// height edges from the corner, and a wrap's is its developed rectangle.
+#[test]
+fn gussets_sit_in_the_joint_corner_and_export_flat_at_full_size() {
+    let r = resources();
+    let doc = geometry_edit(
+        &road(&r),
+        json!({"gussets":[
+            {"id":"head","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1.5},
+            {"id":"lower","joint":"down_head","length_mm":70,"height_mm":45,"thickness_mm":1.5,"outline":"concave"},
+            {"id":"bb","joint":"down_bb","form":"wrap","length_mm":50,"height_mm":30,"thickness_mm":1}]}),
+        &r,
+    )
+    .unwrap();
+    let g = frame_solve(&doc, &r);
+    let items = g["gussets"]["items"].as_array().unwrap();
+    let ids: Vec<&str> = g["gussets"]["primitives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["gusset_head", "gusset_lower", "gusset_bb"]);
+    let point = |key: &str| vector(&g["points"][key]).unwrap();
+    let top = &g["tubes"]["top_tube"];
+    let corner = vector(&items[0]["corner_mm"]).unwrap();
+    let rm = top["stock"]["od"].as_f64().unwrap() / 2.;
+    let rh = doc["geometry"]["head_od"].as_f64().unwrap() / 2.;
+    let head = from_axis(corner, point("head_bottom"), point("head_top"));
+    let member = from_axis(
+        corner,
+        vector(&top["start"]).unwrap(),
+        vector(&top["end"]).unwrap(),
+    );
+    assert!((member - rm).abs() < 1e-6, "{member} {rm}");
+    assert!((head - rh).abs() < 1e-6, "{head} {rh}");
+    // The plate's triangle: 1/2 L H sin(angle between the tubes).
+    let flat = |i: usize| -> Vec<[f64; 2]> {
+        serde_json::from_value(items[i]["flat_mm"].clone()).unwrap()
+    };
+    let tri = flat(0);
+    let sine = tri[2][1] / 40.;
+    let area = items[0]["flat_area_mm2"].as_f64().unwrap();
+    assert!((area - 0.5 * 60. * 40. * sine).abs() < 1e-6);
+    assert!(items[1]["flat_area_mm2"].as_f64() < Some(0.5 * 70. * 45.));
+    assert_eq!(items[2]["flat_area_mm2"], 1500.);
+    // The DXF outline at 1:1, closed, with no clock lines.
+    let export = miter(&doc, "gusset:head", json!({"template_format":"dxf"}), &r);
+    assert_eq!(export["status"], "flat_pattern");
+    let dxf = decoded(&export["template_export"]);
+    assert!(dxf_layer(&dxf, "CLOCK").is_empty());
+    let outer = &dxf_layer(&dxf, "OUTER")[0];
+    assert_eq!(outer.len(), 4);
+    assert_eq!(outer[0], outer[3]);
+    let side = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let mut sides: Vec<f64> = (0..3).map(|i| side(outer[i], outer[i + 1])).collect();
+    sides.sort_by(f64::total_cmp);
+    assert!(sides.iter().any(|s| (s - 60.).abs() < 1e-3), "{sides:?}");
+    assert!(sides.iter().any(|s| (s - 40.).abs() < 1e-3), "{sides:?}");
+    let pdf = miter(
+        &doc,
+        "gusset:head",
+        json!({"template_format":"pdf","paper":"a4"}),
+        &r,
+    );
+    let text = decoded(&pdf["template_export"]);
+    assert!(
+        text.contains("Print check: 100 mm") && text.contains("Extent"),
+        "pdf"
+    );
+    let wrap = miter(&doc, "gusset:bb", json!({}), &r);
+    assert!(wrap["template_svg"]
+        .as_str()
+        .unwrap()
+        .contains("Gusset · bb"));
+    for bad in [
+        json!([{"id":"a","joint":"seat_stay","length_mm":60,"height_mm":40,"thickness_mm":1}]),
+        json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1},
+               {"id":"a","joint":"down_bb","length_mm":60,"height_mm":40,"thickness_mm":1}]),
+        json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":9}]),
+    ] {
+        assert!(geometry_edit(&road(&r), json!({ "gussets": bad }), &r).is_err());
+    }
+}
+
+/// A cable-guide bolt under the shell takes the low point: the shell drain
+/// moves along the shell axis clear of it (3 mm of wall between the holes).
+#[test]
+fn the_shell_drain_steers_clear_of_a_boss_under_the_bb() {
+    let r = resources();
+    let guide_bolt = presets("feature_boss")
+        .into_iter()
+        .find(|p| p["id"] == "bb-cable-guide-m5")
+        .unwrap();
+    let doc = assembly::set_accessories(&road(&r), &[feature(&guide_bolt, "bolt")], &r).unwrap();
+    let report = venting(&doc, &r);
+    let shell = &report["low_points"][0];
+    assert_eq!(shell["tube"], "bb_shell");
+    let bolt = workshop(&doc, &r)["drilling"]["holes"][0].clone();
+    let gap = distance(v(&shell["surface_mm"]), v(&bolt["surface_mm"]));
+    assert!(gap >= 5. / 2. + 2. + 3. - 1e-9, "{gap}");
+    assert!(shell["proposal"].is_object() && shell["blocked_by_hole"].is_null());
+    assert_ne!(shell["proposal"]["placement"]["offset_mm"], 0.);
 }

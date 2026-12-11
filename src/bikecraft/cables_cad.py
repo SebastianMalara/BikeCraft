@@ -119,12 +119,24 @@ def _removed_volume(tube, port):
     return _simpson(slice_area, -math.pi / 2, math.pi / 2, 128)
 
 
+def _radial_round(port):
+    """This reference cuts a radial stadium on a round top or down tube. The
+    core's `cad_cut` (#231) covers more hosts, tool angles and slot shapes;
+    those stay to the native plan."""
+    if port['port_status'] == 'straight_round_host':
+        return True
+    tool = port.get('tool') or {}
+    return (port['port_status'] == 'cad_cut' and port['tube'] in ('top_tube', 'down_tube')
+            and tool.get('section_kind') == 'round' and tool.get('tool_angle_deg', 0) < 1e-3
+            and not tool.get('slot_angle_deg') and tool.get('end_radius_mm', 0) >= port['width_mm'] / 2 - 1e-9)
+
+
 def compile_cuts(cables, geometry, command):
     cuts = {}
     commands = []
     footprints = {}
     for port in cables['guides']:
-        if port['port_status'] != 'straight_round_host':
+        if not _radial_round(port):
             continue
         host = port['tube']
         tube = geometry['tubes'][host]

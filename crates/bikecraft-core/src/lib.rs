@@ -36,6 +36,7 @@ pub mod frontend;
 mod general_graph;
 pub mod geometry;
 pub mod ground;
+mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;
 pub mod joining;
@@ -50,9 +51,16 @@ mod miter_exports;
 mod miters;
 pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;
+
+/// The holes the workshop drills (#228/#230) from resolved `accessories` and
+/// `cables`, for the drawing's hole table.
+pub fn drill_rows(solved: &Value) -> Vec<Value> {
+    bb_shell::drill_rows(solved)
+}
 pub use miters::extra_host_envelope;
 #[cfg(test)]
 mod feature_tests;
+pub mod gusset;
 pub mod models;
 mod placement;
 mod power_unit;
@@ -64,6 +72,7 @@ pub mod rear_gap;
 pub mod rear_triangle;
 mod rider;
 pub mod seat_sleeve;
+pub mod seat_slot;
 mod seating;
 mod solidcraft_plan;
 pub mod special_frames;
@@ -847,6 +856,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 report["bb_shell"] = bb_shell::report(&spec);
                 let solved = if document.get("assembly_version").is_some() {
                     Some(assembly::solve(document, resources)?)
+                } else if spec.seat_slot.is_some() {
+                    Some(json!({ "geometry": geometry::solve(&spec, resources)? }))
                 } else {
                     None
                 };
@@ -941,14 +952,45 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .as_bool()
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
-            let output = miter_exports::Options {
+            let mut output = miter_exports::Options {
                 format: miter_exports::Export::parse(
                     p.get("template_format"),
                     p.get("paper"),
                     p.get("template_palette"),
                 )?,
                 language: miter_exports::Language::parse(p.get("template_language"))?,
+                holes: Vec::new(),
             };
+            // #244: a gusset's flat 1:1 pattern.
+            if let Some(id) = joint.strip_prefix("gusset:") {
+                let frame = geometry::solve(&spec, resources)?;
+                return gusset::flat_study(id, &frame["gussets"], &output);
+            }
+            // #230: the holes to drill go on the member's templates, and on a
+            // drill-only wrap for a host without one.
+            let drill = joint.strip_prefix("drill:");
+            let assembly = document.get("assembly_version").is_some();
+            if (assembly
+                && ["accessories", "cables"]
+                    .iter()
+                    .any(|key| document.get(*key).is_some_and(|v| !v.is_null())))
+                || spec.seat_slot.is_some()
+            {
+                let solved = if assembly {
+                    assembly::solve(document, resources)
+                } else {
+                    geometry::solve(&spec, resources).map(|g| json!({ "geometry": g }))
+                };
+                if let Some(host) = drill {
+                    let solved = solved?;
+                    let rows = bb_shell::drill_rows(&solved);
+                    return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+                }
+                output.holes = solved.map(|s| bb_shell::drill_rows(&s)).unwrap_or_default();
+            }
+            if drill.is_some() {
+                return Err(CoreError::validation("This host has no holes to drill"));
+            }
             let solved = geometry::solve(&spec, resources)?;
             let mut report = miters::study_resolved(
                 &spec,

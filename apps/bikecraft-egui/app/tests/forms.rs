@@ -558,3 +558,60 @@ fn primary_applies_six_compatible_ground_targets_in_one_step() {
         assert!((ground(a, key) - value.parse::<f64>().unwrap()).abs() < 1e-7, "{key}: {}", ground(a, key));
     }
 }
+
+/// #243: the seat slot is edited next to the seat sleeves; a slot that
+/// reaches the top-tube or seatstay joints warns, and the slot and relief
+/// hole are outlined on the model and offered as a seat-tube drill wrap.
+#[test]
+fn seat_slot_is_edited_with_the_sleeves_and_warns_at_the_joint() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("sleeves");
+    set(a, "seat_slot.on", "true");
+    set(a, "seat_slot.length_mm", "30");
+    set(a, "seat_slot.clamp", "binder_bosses");
+    apply_one(a);
+    let slot = &geo(a)["seat_slot"];
+    assert_eq!((slot["length_mm"].as_f64(), slot["clamp"].as_str()), (Some(30.0), Some("binder_bosses")));
+    assert_eq!(slot["angle_deg"], 180.0);
+    assert_eq!(forms::features::outlines(a).len(), 2);
+    let joints = forms::officina::miter_joints(a);
+    assert!(joints.iter().any(|(id, _)| id == "drill:seat_tube"), "{joints:?}");
+    // The sample's seat tube shows little above the top tube and stays:
+    // a 30 mm slot with its 5 mm relief reaches all three joints.
+    let notes = a.form().unwrap().notes;
+    let warnings = a.doc().drawing.scene["seat_slot"]["warnings"].as_array().unwrap().len();
+    assert_eq!((notes.len(), warnings), (3, 3), "{notes:?}");
+    assert!(notes[0].contains("32.5") && notes[0].contains("Orizzontale"), "{notes:?}");
+    set(a, "seat_slot.on", "false");
+    apply_one(a);
+    assert!(geo(a)["seat_slot"].is_null());
+}
+
+/// #244: a gusset per joint is edited next to the sleeves, drawn from the
+/// resolved scene and offered as a flat 1:1 pattern in the workshop.
+#[test]
+fn gussets_are_edited_with_the_sleeves_and_offered_flat() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("sleeves");
+    set(a, "gusset.top_head.on", "true");
+    set(a, "gusset.top_head.length_mm", "70");
+    set(a, "gusset.down_bb.on", "true");
+    set(a, "gusset.down_bb.form", "wrap");
+    apply_one(a);
+    let gussets = geo(a)["gussets"].as_array().unwrap().clone();
+    let joints: Vec<(&str, &str, f64)> =
+        gussets.iter().map(|g| (g["id"].as_str().unwrap(), g["form"].as_str().unwrap(), g["length_mm"].as_f64().unwrap())).collect();
+    assert_eq!(joints, [("top_head", "plate", 70.0), ("down_bb", "wrap", 60.0)]);
+    assert_eq!(a.doc().drawing.scene["gussets"]["items"].as_array().unwrap().len(), 2);
+    let offered = forms::officina::miter_joints(a);
+    for id in ["gusset:top_head", "gusset:down_bb"] {
+        assert!(offered.iter().any(|(j, _)| j == id), "{offered:?}");
+    }
+    a.open_command("sleeves");
+    set(a, "gusset.top_head.on", "false");
+    set(a, "gusset.down_bb.on", "false");
+    apply_one(a);
+    assert!(geo(a)["gussets"].as_array().is_none_or(|g| g.is_empty()), "{}", geo(a)["gussets"]);
+}
