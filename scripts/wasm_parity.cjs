@@ -61,6 +61,40 @@ function compareResponse(actual, reference, label) {
   if (reference.ok) { if (actual.errors.length) throw Error(`${label}: unexpected errors`); compare(actual.result, reference.result, [label]); }
   else { if ('result' in actual || !actual.errors.length) throw Error(`${label}: missing error`); compare(actual.errors[0].code, reference.errors[0].code, [label,'error','code']); compare(actual.errors[0].path,reference.errors[0].path,[label,'error','path']); }
 }
+function comparePythonResponse(actual, fixture) {
+  const expected = fixture.python;
+  const label = fixture.label + ' Python';
+  if (!actual.ok || !expected.ok || fixture.request.operation !== 'assembly.solve') {
+    compareResponse(actual, expected, label);
+    return;
+  }
+
+  // The independent Python reference still uses the legacy feature placement.
+  // Compare its shared fields here. The native comparison checks the full WASM result.
+  const result = structuredClone(actual.result);
+  const omit = (row, keys) => { for (const key of keys) delete row[key]; };
+  for (const guide of result.cables?.guides ?? []) {
+    omit(guide, ['fitting', 'migrated_placement', 'placement', 'preset', 'tool']);
+    if (guide.port_status === 'cad_cut') guide.port_status = 'straight_round_host';
+  }
+  for (const drilling of result.cables?.drillings ?? []) {
+    omit(drilling, ['angle_deg', 'fitting', 'preset', 'tool']);
+    if (drilling.port_status === 'cad_cut') drilling.port_status = 'straight_round_host';
+  }
+  for (const mount of result.accessories?.mounts ?? []) {
+    omit(mount, ['bore_mm', 'migrated_placement', 'placement', 'preset', 'tube_hole_mm']);
+    for (const boss of mount.bosses) delete boss.placement;
+  }
+  if (result.drivetrain) delete result.drivetrain.drive_loop;
+  const reference = {...expected.result};
+  // The sampled surface of a shaped host now comes from the native placement model.
+  if (fixture.label === 'accessory-shaped-resolve') {
+    delete result.accessories;
+    delete reference.accessories;
+  }
+  compareResponse({...actual, result}, {...expected, result: reference}, label);
+}
+
 // Called only after the comparisons have all succeeded. A fixture label is
 // evidence for its exercised path, not every input accepted by the operation.
 function verifiedCoverage(inventory, cases, result) {
@@ -359,7 +393,7 @@ async function main() {
       const c=cases.cases[i];
       if (c.python) {
         if (c.python.engine?.id !== 'python-reference') throw Error(`${c.label}: wrong Python reference identity`);
-        compareResponse(result.responses[i],c.python,c.label+' Python');
+        comparePythonResponse(result.responses[i], c);
       }
       if (c.native.engine?.id !== 'rust-native') throw Error(`${c.label}: wrong native reference identity`);
       compareResponse(result.responses[i],c.native,c.label+' native');
