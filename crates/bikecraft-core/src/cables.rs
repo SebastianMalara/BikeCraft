@@ -1224,7 +1224,8 @@ fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
     // port with a tool adds a bend corner on each side, so the housing passes
     // it along the tool axis. Corners that share a segment are solved again
     // against each other until they settle.
-    let mut nodes: Vec<(Vector, usize, bool, Option<(Vector, Vector)>)> = Vec::new();
+    type Node = (Vector, usize, bool, Option<(Vector, Vector)>);
+    let mut nodes: Vec<Node> = Vec::new();
     let mut entries = Vec::new();
     for (i, &p) in raw.iter().enumerate() {
         let Some(a) = axes[i] else {
