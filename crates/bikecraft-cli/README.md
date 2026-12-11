@@ -9,7 +9,9 @@ target/release/bikecraft solve tests/fixtures/core_contract/v1/road.json
 target/release/bikecraft mcp
 ```
 
-Use `bikecraft mcp` as the MCP subprocess command. `bikecraft tools`
+Use `target/release/bikecraft mcp` as the MCP subprocess command. Self-hosted
+packages keep the Python `bikecraft` and `bikecraft-mcp` launchers and bundle
+only `bikecraft-core-cli` as their native executable. `bikecraft tools`
 prints the same metadata as MCP discovery. `bikecraft call TOOL [JSON_FILE]`
 runs any listed tool with identical argument and result JSON. It reads from
 stdin when the filename is omitted or is `-`. Named CLI commands follow their
@@ -43,7 +45,7 @@ SVG, DXF, PDF and raster encoders.
 
 ## Phase 1 and Phase 3 dependencies
 
-The local Python FastMCP server lists 169 tools. This slice registers 83.
+The local Python FastMCP server lists 170 tools. This slice registers 83.
 `project_connectivity` supports frame and assembly inputs with an explicit
 study kind, and saved general graphs. Its portable study-document variants
 need the Phase 1 study loaders.

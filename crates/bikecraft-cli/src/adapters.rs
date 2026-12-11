@@ -58,21 +58,37 @@ pub fn call(
         Adapter::Workshop => {
             let output = take(&mut args, "output");
             let document = take(&mut args, "document");
-            let mut result = engine.run(operation, json!({"document":document,"setup":args}))?;
-            match output.as_str() {
-                Some("fixture_csv") => {
-                    Ok(json!({"format":"csv","filename":"fixture.csv","csv":result["fixture_csv"]}))
-                }
-                Some("cutlist_csv") => {
-                    Ok(json!({"format":"csv","filename":"cutlist.csv","csv":result["cutlist_csv"]}))
-                }
-                _ => {
-                    let report = result.as_object_mut().expect("workshop report");
-                    report.remove("fixture_csv");
-                    report.remove("cutlist_csv");
-                    Ok(result)
-                }
+            let head = take(&mut args, "head_allowance_mm");
+            let bb = take(&mut args, "bb_allowance_mm");
+            let stock = take(&mut args, "stock");
+            args.insert("head_top_allowance_mm".into(), head[0].clone());
+            args.insert("head_bottom_allowance_mm".into(), head[1].clone());
+            args.insert("bb_left_allowance_mm".into(), bb[0].clone());
+            args.insert("bb_drive_allowance_mm".into(), bb[1].clone());
+            let mut payload = json!({"document": document, "setup": args, "fillers": true});
+            if stock.as_object().is_some_and(|fields| !fields.is_empty()) {
+                payload["stock"] = stock;
             }
+            let mut result = engine.run(operation, payload)?;
+            if let Some((kind, name)) = output
+                .as_str()
+                .and_then(|kind| kind.strip_suffix("_csv").map(|name| (kind, name)))
+            {
+                return Ok(
+                    json!({"format": "csv", "filename": format!("{name}.csv"), "csv": result[kind]}),
+                );
+            }
+            let report = result.as_object_mut().expect("workshop report");
+            for key in [
+                "fixture_csv",
+                "cutlist_csv",
+                "inspection_csv",
+                "drilling_csv",
+                "stock_csv",
+            ] {
+                report.remove(key);
+            }
+            Ok(result)
         }
         Adapter::Miter => miter(engine, operation, args),
         Adapter::Sheet => {
