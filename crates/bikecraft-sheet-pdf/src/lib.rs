@@ -5,6 +5,7 @@ pub use bag_tiles::{bag_a4_grid, encode_bag_a4};
 pub mod batch;
 pub mod dxf;
 pub mod job;
+pub mod table;
 
 pub mod raster;
 use krilla::{geom::Size, page::PageSettings, Document};

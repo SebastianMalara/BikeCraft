@@ -724,6 +724,10 @@ fn project(ctx: &Ctx) -> Form {
             vec![crate::bottom::finding_text(ctx.lang, ctx.units, finding), ctx.t(status)]
         })
         .collect();
+    // #236: the joint sheet's material diagnostics and fabrication notes.
+    for (hard, text) in super::officina::joint_checks(ctx.app) {
+        rows.push(vec![text, ctx.t(if hard { "p4.fail" } else { "p4.advisory" })]);
+    }
     if rows.is_empty() {
         rows.push(vec![ctx.t("p4.noFindings"), "—".into()]);
     }

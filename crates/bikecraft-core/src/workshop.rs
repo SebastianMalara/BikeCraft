@@ -218,6 +218,12 @@ struct Cut {
     /// The lug mouth or sleeve end of a square socket cut, from the joint centre.
     #[serde(skip)]
     socket_mark_mm: Option<f64>,
+    /// #236: the acute angle between the tube and the mating axis, and the
+    /// tube wall at the joint, for the joint sheet's torch and wall notes.
+    #[serde(skip)]
+    angle_deg: Option<f64>,
+    #[serde(skip)]
+    wall_mm: Option<f64>,
 }
 
 fn miter() -> String {
@@ -244,6 +250,16 @@ impl Cut {
         };
         let profile = &report["cut_profile"];
         let text = |key: &str| profile[key].as_str().map(str::to_owned);
+        let target = &report["target"];
+        let angle_deg = vector(&report["source"]["inward_axis"])
+            .and_then(|a| {
+                let t = unit(sub(
+                    vector(&target["end_mm"])?,
+                    vector(&target["start_mm"])?,
+                ))?;
+                Ok(dot(a, t).abs().min(1.).acos().to_degrees())
+            })
+            .ok();
         Ok(Self {
             joint: joint.into(),
             status: report["status"].as_str().unwrap_or("incomplete").into(),
@@ -259,6 +275,8 @@ impl Cut {
             depth_mm: profile["depth_mm"].as_f64(),
             depth_kind: text("depth_kind"),
             socket_mark_mm: profile["socket_mark_mm"].as_f64(),
+            angle_deg,
+            wall_mm: report["source"]["wall_stations_from_joint_mm"][0][1].as_f64(),
         })
     }
 
@@ -288,6 +306,8 @@ impl Cut {
             depth_mm: None,
             depth_kind: None,
             socket_mark_mm: None,
+            angle_deg: None,
+            wall_mm: None,
         }
     }
 }
@@ -1140,7 +1160,12 @@ pub(crate) fn analyze(
     let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
     let cutlist_csv = cutlist_csv(&spec.name, &members);
+    let readings: Vec<_> = (members.iter().flat_map(|m| &m.cuts))
+        .map(|c| (c.joint.as_str(), c.angle_deg, c.wall_mm))
+        .collect();
+    let joints = crate::joint_sheet::report(spec, resources, &readings);
     Ok(json!({
+        "joints":joints,
         "schema_version":1, "project":spec.name, "source_id":spec.source_id,
         "units":{"length":"mm","angle":"deg"}, "setup":setup,
         "coordinate_system":"X forward, Y rider-left, Z up before fixture tilt; positive tilt raises the forward direction",

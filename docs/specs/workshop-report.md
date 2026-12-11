@@ -64,6 +64,10 @@ With no method, or TIG and fillet brazing at a zero gap, `cut_mm` and `finished_
 
 The cut list CSV appends `finished_mm`, `cut_mm`, the start and end `method`, `kind` and `depth_mm`, and `butt_short_mm` (the largest shortfall of the member). In the egui app the cut list shows **Finished** and **Cut** columns, the method's cut for each end in the tube detail and each butt warning as a note. [Tests](../../crates/bikecraft-core/src/workshop.rs) cover a lugged top tube, a sleeved top tube end at the seat tube, a mixed frame and the butt warning.
 
+## Joint sheet (#236)
+
+The report's `joints` is the joint sheet: method and parameters (gap, fillet radius, socket depth or overlap, filler alloy), hard material diagnostics, the joint's tube angle and wall, and advisory fabrication notes per joint. Fields, notes and thresholds are in [Joint sheet](joining.md#joint-sheet-236). In the egui app the **Joint sheet** view of the workshop window shows it and exports it as a PDF.
+
 ## Finished-frame inspection
 
 The report also carries the finished-frame readings of the project (#242): `inspection.design` with the current design values, `inspection.records` with each record's design, measured value, signed deviation, tolerance and result, and `inspection_csv`. In the egui app the **Inspection** view of the workshop window lists them and downloads the CSV. The readings, their datum and how records stay bound to the measured revision are in [Finished-frame inspection](frame-inspection.md).

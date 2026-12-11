@@ -1579,7 +1579,8 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
                    head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
                    output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'] = 'report') -> dict:
     """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward.
-    The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included)."""
+    The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included).
+    joints is the joint sheet: method, parameters, filler alloy, material diagnostics and fabrication notes per joint."""
     result = native_runtime.run('frame.workshop', {'document':document,'setup':{
         'origin':origin,'tilt_deg':tilt_deg,
         'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm}})

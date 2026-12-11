@@ -39,6 +39,7 @@ pub mod ground;
 pub mod inspection;
 pub mod interfaces;
 pub mod joining;
+mod joint_sheet;
 pub mod kickstand_plate;
 pub mod kinematics;
 mod lean;

@@ -128,7 +128,27 @@ Head tube, BB shell, dropouts, bridges and declared seat tubes without a materia
 | `dissimilar_metals` | TIG between two different metals, which cannot be fusion-welded together |
 | `filler_mismatch` | A TIG filler whose base metal differs from the tube material |
 
-An edit that introduces one of these is rejected with the diagnostic's message. That covers a joining edit and any geometry edit, such as giving a brazed top tube a titanium catalogue tube. A project that already has the combination, for example an imported one, still opens. The joining report and the Joints panel then list each diagnostic. Heat-treatment, back-purge, torch-access and thin-wall guidance stays advisory and comes with #236.
+An edit that introduces one of these is rejected with the diagnostic's message. That covers a joining edit and any geometry edit, such as giving a brazed top tube a titanium catalogue tube. A project that already has the combination, for example an imported one, still opens. The joining report and the Joints panel then list each diagnostic. Heat-treatment, back-purge, torch-access and thin-wall guidance stays advisory: see [Joint sheet](#joint-sheet-236).
+
+## Joint sheet (#236)
+
+`frame.workshop` reports `joints`: the joint sheet the workshop window shows (**Tubes → Workshop → Cut list**, view **Joint sheet**) and exports as an A4 PDF through the export worker. It is fabrication guidance: the report's `basis` and the first line of the sheet say that no value is a structural assessment, and every note the app shows ends with "fabrication note".
+
+`joints.joints` has one row per joint of `resolve`, in the same order: the joining report's row (`id`, `members`, `materials`, `source`, `method`, `parameters` and `diagnostics`, the hard material diagnostics above), then:
+
+- `angle_deg`: the acute angle between the tube's axis and the axis it meets, from the miter study (the smallest when several cuts share the joint), and `wall_mm`, the tube wall at the joint (the first wall station from the joint centre);
+- `notes`: advisory fabrication notes, each with `code` and `value`.
+
+| Note | When | Basis |
+| --- | --- | --- |
+| `heat_treatment` | TIG on an aluminium tube | 6000- and 7000-series frame tubes lose their temper beside the weld; the tube maker specifies the post-weld solution treatment and ageing |
+| `back_purge` | TIG on a titanium tube | Titanium welds need an argon purge inside the tube and a shield until they cool |
+| `torch_access` | TIG or fillet brazing with less than 30° between the tube axes (`value` is the angle); dropout joints are skipped, as a stay enters its dropout along the dropout's axis | BikeCraft guidance bound, not a standard |
+| `thin_wall` | TIG or fillet brazing with a wall at the joint under 0.6 mm (steel and unknown materials), 0.7 mm (titanium) or 1.0 mm (aluminium), the strictest material at the joint applying (`value` is the wall) | BikeCraft guidance bounds, not a standard |
+
+Lugged, bonded and sleeved joints get neither the torch nor the wall note: the lug or sleeve spreads the joint and its heat. The sheet adds a jig note for each method in use (tack in the jig and weld in alternating passes for TIG, pin the lugs and braze out of the jig, hold a bonded joint in the jig until it cures, and so on).
+
+**Project checks** list the same diagnostics (as failures) and notes (as advisories) when the project sets joining. The **technical sheet** of the side view lists every joint of such a project beside the drawing: the stable joint id, the method, the gap (or bondline), the fillet radius and the socket depth (or overlap) in the sheet's units, as `resolve` gives them. Projects without joining print the sheet as before. [Tests](../../crates/bikecraft-core/src/joint_sheet.rs) trigger each note and check a case that does not.
 
 ## Operation, CLI and MCP
 
@@ -162,4 +182,4 @@ Later issues read `bikecraft_core::joining::resolve(spec, resources)`. It return
 - #229 reads the method for its heat-related vent advisory. Unset or bonded joints add no heat.
 - #233 treats a joint with no method, or `gap_mm` 0, as today's zero-gap miter. It reads `joining::cut_rule(spec, joint)`, which resolves the method, gap, socket depth or overlap and socket cut without the materials, and publishes the resolved cut as the miter study's `cut_profile` ([Joint method cuts](miter-templates.md#joint-method-cuts-233)).
 - #234 reads `fillet_radius_mm` and `filler_alloy` through `fillet::beads` ([Fillet and filler](#fillet-and-filler-234)).
-- #236 uses the whole row.
+- #236 uses the whole row ([Joint sheet](#joint-sheet-236)).

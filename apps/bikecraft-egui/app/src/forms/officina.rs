@@ -18,7 +18,7 @@ use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
 use crate::i18n::Lang;
-use crate::sheet_pdf::job::Job;
+use crate::sheet_pdf::{job::Job, table::Table};
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "cut_list", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
@@ -245,11 +245,12 @@ pub fn export_bytes(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String,
 }
 
 /// The file for the button `key`: bytes, or the encoder job (U5: the frame-bag
-/// PDFs encode in the web build's export worker).
-fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
+/// and joint sheet PDFs encode in the web build's export worker).
+pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
     let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
+        "cut_list" if key == "pdf" => joint_pdf(app).map(Some),
         "cut_list" => workshop_file(app, key).map(ready),
         "miter_templates" | "miters" => miter_file(app, key).map(ready),
         "cnc" => cnc_file(app, key).map(ready),
@@ -295,7 +296,10 @@ fn workshop(ctx: &Ctx) -> Form {
     form.push(selector(
         "view",
         &ctx.t("shop.view"),
-        choices(lang, &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("inspection", "group.collaudo")]),
+        choices(
+            lang,
+            &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("joints", "joints.sheet"), ("inspection", "group.collaudo")],
+        ),
         &view,
     ));
     let report = cached(ctx.app, "workshop", "frame.workshop", &json!({"setup": setup}));
@@ -348,6 +352,11 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(button("download", ctx.t("shop.downloadFixture")));
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
+    } else if view == "joints" {
+        let (columns, rows, notes) = joint_sheet(lang, &report);
+        form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
+        form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
+        form.push(button("pdf", ctx.t("joints.pdf")));
     } else {
         form.push(line("cutlist.title", ctx.t("shop.cutlist"), ctx.t("shop.cutHelp")));
         let members = array(&report["cutlist"]["members"]);
@@ -438,6 +447,75 @@ fn inspection_view(ctx: &Ctx, form: &mut Form, report: &Value) {
     form.push(Field::new("inspection.rows", ctx.t("group.collaudo"), Kind::Table { columns, rows }, ""));
     form.notes.push(ctx.t("inspection.datum"));
     form.push(button("download", ctx.t("inspection.download")));
+}
+
+type Notes = Vec<(bool, String)>;
+
+/// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
+/// show it: columns, one row per joint, then notes (`true` for a material
+/// diagnostic, `false` for a fabrication note, jig note or the guidance line).
+fn joint_sheet(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+    let t = |k: &str| lang.t(k).to_string();
+    let joints = array(&report["joints"]["joints"]);
+    let rows = joints
+        .iter()
+        .map(|j| {
+            let p = &j["parameters"];
+            let mut row = vec![
+                joint_name(lang, j["id"].as_str().unwrap_or_default()),
+                j["method"].as_str().map_or_else(|| t("joints.unset"), |m| t(&format!("joints.method.{m}"))),
+            ];
+            // Gap (or bondline), fillet radius, socket depth (or overlap).
+            for keys in [["gap_mm", "adhesive_gap_mm"], ["fillet_radius_mm"; 2], ["socket_depth_mm", "overlap_mm"]] {
+                row.push(length(lang, keys.iter().map(|k| &p[*k]["value"]).find(|v| !v.is_null()).unwrap_or(&Value::Null)));
+            }
+            row.push(p["filler_alloy"]["value"].as_str().unwrap_or("—").into());
+            row
+        })
+        .collect();
+    let columns = ["joints.joint", "joints.method", "joints.gap_mm", "joints.fillet_radius_mm", "joints.depth", "joints.filler_alloy"]
+        .map(t)
+        .to_vec();
+    let mut notes = vec![(false, t("joints.sheetBasis"))];
+    // One jig note per method in use, in the methods' order.
+    for m in bikecraft_core::joining::METHODS.map(|m| m.id()).into_iter().filter(|m| joints.iter().any(|j| j["method"] == *m)) {
+        notes.push((false, format!("{}: {}", t(&format!("joints.method.{m}")), t(&format!("joints.jig.{m}")))));
+    }
+    notes.extend(joint_findings(lang, report));
+    (columns, rows, notes)
+}
+
+fn joint_name(lang: Lang, id: &str) -> String {
+    match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
+        Some((tube, end)) => format!("{tube} · {}", lang.t(&format!("cables.guide.{end}"))),
+        None => lang.t(&format!("miter.joint.{id}")).to_string(),
+    }
+}
+
+/// The joint sheet's material diagnostics (`true`) and fabrication notes, also
+/// listed by Project checks.
+fn joint_findings(lang: Lang, report: &Value) -> Notes {
+    let mut out = Vec::new();
+    for j in array(&report["joints"]["joints"]) {
+        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
+        let joint = joint_name(lang, j["id"].as_str().unwrap_or_default());
+        for n in array(&j["notes"]) {
+            let key = format!("joints.note.{}", n["code"].as_str().unwrap_or_default());
+            out.push((false, lang.f(&key, &[("joint", &joint), ("value", &number(lang, &n["value"]))])));
+        }
+    }
+    out
+}
+
+/// Project checks: the joint findings at the default fixture setup, when the
+/// project sets joining methods.
+pub fn joint_checks(app: &BikeCraftApp) -> Notes {
+    let doc = &app.doc().document;
+    let geometry = if doc["frame"].is_object() { &doc["frame"]["geometry"] } else { &doc["geometry"] };
+    match geometry.get("joining").map(|_| cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()}))) {
+        Some(Ok(report)) => joint_findings(app.lang(), &report),
+        _ => Vec::new(),
+    }
 }
 
 /// `workshop.js: showMember`.
@@ -565,6 +643,17 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
     }
     Ok(None)
+}
+
+/// #236: the joint sheet PDF, encoded like the other sheets (the export worker on the web).
+fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
+    let lang = app.lang();
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
+    let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
+    let (columns, rows, notes) = joint_sheet(lang, &report);
+    let table = Table { title, columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 
 fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {

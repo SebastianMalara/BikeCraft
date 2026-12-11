@@ -9,11 +9,12 @@ use bikecraft_egui::{
     app::BikeCraftApp,
     commands::{self, Env},
     engine::Engine,
+    export_job::Export,
     forms::{self, officina, Kind},
     i18n::Lang,
     io::{Msg, Purpose},
     settings::{Settings, ThemeMode},
-    sheet_pdf,
+    sheet_pdf::{self, job::Job},
 };
 use egui::Vec2;
 use egui_kittest::Harness;
@@ -621,4 +622,74 @@ fn cut_list_shows_finished_and_cut_lengths_and_butt_warnings() {
     assert!(!diagnostics.is_empty());
     let warnings = texts(&a).into_iter().filter(|t| t.starts_with("⚠") && t.contains("mm short")).count();
     assert_eq!(warnings, diagnostics.len());
+}
+
+/// #236: the joint sheet view lists each joint as the workshop report resolves
+/// it (method, gap, fillet radius, socket, filler alloy), then the
+/// guidance line, a jig note per method and the joint notes; its PDF is encoded
+/// from the same rows, and nothing edits the project.
+#[test]
+fn joint_sheet_lists_the_workshop_report_and_exports_a_pdf() {
+    let mut a = app(Lang::En);
+    let mut doc = example("albarda-m");
+    doc["joining"] = json!({"default": {"method": "tig"},
+        "joints": {"top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8}, "down_head": {"method": "lugged_brazed"}}});
+    open(&mut a, doc);
+    let document = a.doc().document.clone();
+    a.open_command("cut_list");
+    a.form_select("view", "joints".into());
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let report = studio(&a.engine, "frame.workshop", json!({"document": document, "setup": setup}));
+    let joints = report["joints"]["joints"].as_array().unwrap();
+    let rows = table(&a, "joints.rows");
+    assert_eq!(rows.len(), joints.len());
+    let row = |id: &str| &rows[joints.iter().position(|j| j["id"] == id).unwrap()];
+    assert_eq!(row("top_head")[1..], ["Fillet brazing", "0 mm", "8 mm", "—", "brass"]);
+    assert_eq!(row("down_head")[1..], ["Lugged brazing", "0.05 mm", "—", "20 mm", "silver_56"]);
+    assert_eq!(row("top_seat")[1..], ["TIG welding", "0 mm", "2 mm", "—", "er70s_2"]);
+    let notes = texts(&a);
+    assert!(notes.iter().any(|t| t.contains("no value here is a structural assessment")), "{notes:?}");
+    for jig in ["TIG welding: tack in the jig", "Fillet brazing: tack in the jig", "Lugged brazing: align and pin"] {
+        assert!(notes.iter().any(|t| t.starts_with(jig)), "{jig}: {notes:?}");
+    }
+    // The PDF job carries every cell and note of the panel.
+    let before = snapshot(&a);
+    let Some(Export::Encode { name, job: Job::Table { table: sheet } }) = officina::export(&mut a, "pdf").unwrap() else {
+        panic!("table job")
+    };
+    assert_eq!(name, "joint-sheet.pdf");
+    assert_eq!(sheet.title, "Albarda 3 M - reference · Joint sheet");
+    assert_eq!(sheet.rows, rows);
+    assert_eq!(sheet.notes.len(), a.form().unwrap().notes.len());
+    for (warn, note) in &sheet.notes {
+        assert!(notes.contains(&if *warn { format!("⚠ {note}") } else { note.clone() }), "{note}");
+    }
+    let sheets = sheet_pdf::table::pages(&sheet);
+    assert_eq!(sheets.len(), 1);
+    assert!(sheets[0].svg.contains(">Albarda 3 M - reference · Joint sheet<"));
+    let (_, pdf) = Export::encode(name, Job::Table { table: sheet }).into_bytes().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert_eq!(snapshot(&a), before);
+}
+
+/// #236: Project checks list the joint sheet's fabrication notes when the
+/// project sets joining methods (aluminium TIG needs a heat treatment), and
+/// nothing for the same frame without joining.
+#[test]
+fn project_checks_list_the_joint_notes() {
+    let mut doc = example("albarda-m");
+    doc["top_tube"]["code"] = json!("MTO360E301");
+    for (joining, expected) in [(Value::Null, 0), (json!({"default": {"method": "tig"}}), 2)] {
+        let mut a = app(Lang::En);
+        let mut doc = doc.clone();
+        if !joining.is_null() {
+            doc["joining"] = joining;
+        }
+        open(&mut a, doc);
+        a.open_command("project_checks");
+        let rows = table(&a, "findings");
+        let notes: Vec<&Vec<String>> = rows.iter().filter(|r| r[0].contains("aluminium loses its temper")).collect();
+        assert_eq!(notes.len(), expected, "{rows:?}");
+        assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
+    }
 }

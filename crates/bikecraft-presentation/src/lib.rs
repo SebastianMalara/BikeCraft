@@ -2823,7 +2823,13 @@ fn preview_inner(
         Ok((result, layer.data))
     };
     if let Some(settings) = sheet {
-        return sheet::compose(&doc, &spec.name, view, settings, draw);
+        // #236: the side view of a project that sets joining lists its joints.
+        let joints = if view == "side" && spec.joining.is_some() {
+            bikecraft_core::joining::resolve(&spec, resources)
+        } else {
+            Vec::new()
+        };
+        return sheet::compose(&doc, &spec.name, view, settings, &joints, draw);
     }
     let (Drawing { svg, .. }, drawing) = draw(style)?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -3116,6 +3122,51 @@ mod tests {
         let payload = json!({"document": document, "view": "side", "revision": given});
         let dxf = technical_dxf_source(&payload, &resources, true).unwrap();
         assert_eq!(dxf["revision"], given.as_str());
+    }
+
+    #[test]
+    fn the_side_sheet_lists_the_joints_of_a_project_that_sets_joining() {
+        // #236: one row per resolved joint, with its method, gap, radius and socket.
+        let resources = resources();
+        let mut document = bikecraft_core::projects::new("road", None, &resources).unwrap();
+        let sheet = |document: &Value, view: &str| {
+            let payload =
+                json!({"document": document, "view": view, "settings": {"language": "en"}});
+            sheet::from_payload(&payload, &resources).unwrap()["svg"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let plain = sheet(&document, "side");
+        assert!(!plain.contains("joint-table"));
+        let geometry = if document["frame"].is_object() {
+            &mut document["frame"]["geometry"]
+        } else {
+            &mut document["geometry"]
+        };
+        geometry["joining"] = json!({"default": {"method": "tig", "gap_mm": 0.1},
+            "joints": {"top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8},
+                       "down_head": {"method": "lugged_brazed", "socket_depth_mm": 22}}});
+        let svg = sheet(&document, "side");
+        let table = &svg[svg.find("<g id=\"joint-table\"").unwrap()..];
+        let table = &table[..table.find("</g>").unwrap()];
+        let texts: Vec<&str> = table
+            .split("<text ")
+            .skip(1)
+            .map(|t| &t[t.find('>').unwrap() + 1..t.find("</text>").unwrap()])
+            .collect();
+        assert_eq!(
+            texts.chunks(5).collect::<Vec<_>>(),
+            [
+                ["Joints", "Method", "Gap", "r", "Socket"],
+                ["top_head", "Fillet brazing", "0.00", "8.00", "—"],
+                ["top_seat", "TIG", "0.10", "2.00", "—"],
+                ["down_head", "Lugged brazing", "0.05", "—", "22.00"],
+                ["down_bb_seat", "TIG", "0.10", "2.00", "—"],
+            ]
+        );
+        // The other views keep the whole sheet for the drawing.
+        assert!(!sheet(&document, "top").contains("joint-table"));
     }
 
     #[test]

@@ -4,17 +4,19 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{animation, batch, dxf, raster, Sheet};
+use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Job {
     /// One page per sheet ([`crate::encode`]).
     Pdf { sheets: Vec<Sheet> },
+    /// A text table with notes on A4 pages ([`table::pages`]).
+    Table { table: table::Table },
     /// The frame-bag template at full size ([`crate::encode_bag_template`]).
     BagTemplate { sheet: Sheet },
     /// The frame-bag template tiled on A4 pages ([`crate::encode_bag_a4`]).
@@ -66,6 +68,7 @@ impl Job {
     pub fn run(self) -> Result<Vec<u8>, String> {
         match self {
             Self::Pdf { sheets } => crate::encode(&sheets),
+            Self::Table { table } => crate::encode(&table::pages(&table)),
             Self::BagTemplate { sheet } => crate::encode_bag_template(sheet),
             Self::BagA4 { sheet } => crate::encode_bag_a4(&sheet).map(|(bytes, _)| bytes),
             Self::Raster {

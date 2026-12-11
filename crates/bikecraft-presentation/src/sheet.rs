@@ -1,4 +1,5 @@
 //! Physical SVG sheets for the native host and the offline browser.
+use bikecraft_core::joining::{Effective, Method};
 use bikecraft_core::{CoreError, CoreResult, Resources};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -7,6 +8,8 @@ use std::fmt::Write;
 const MARGIN: f64 = 10.;
 const FOOTER: f64 = 34.;
 const V1_TEMPLATE_FIELDS: usize = 9;
+/// #236: the width of the joint table beside the drawing.
+const JOINT_TABLE: f64 = 82.;
 const SCALES: [u16; 13] = [1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 200];
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -371,6 +374,7 @@ pub(crate) fn compose(
     name: &str,
     view: &str,
     settings: &Settings,
+    joints: &[Effective],
     render: impl Fn(Style) -> CoreResult<(Drawing, Value)>,
 ) -> CoreResult<Value> {
     let language = settings.language;
@@ -416,6 +420,8 @@ pub(crate) fn compose(
     };
     let bottom = height - MARGIN - FOOTER;
     let [available_w, available_h] = [width - 2. * MARGIN, bottom - MARGIN];
+    let table_w = if joints.is_empty() { 0. } else { JOINT_TABLE };
+    let fit_w = available_w - table_w;
     let scales = settings
         .scale
         .as_ref()
@@ -443,7 +449,7 @@ pub(crate) fn compose(
             drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
         }
         let [w, h] = drawing.size.map(|size| size / f64::from(scale));
-        if w <= available_w && h <= available_h {
+        if w <= fit_w && h <= available_h {
             selected = Some((drawing, style, annotations, w, h));
             break;
         }
@@ -452,7 +458,7 @@ pub(crate) fn compose(
     let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| {
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
-        let available = format!("{available_w:.1} × {available_h:.1} mm");
+        let available = format!("{fit_w:.1} × {available_h:.1} mm");
         let (required, available) = if matches!(settings.feedback_language, Language::De | Language::Es | Language::Fr | Language::Pt) {
             (required.replace('.', ","), available.replace('.', ","))
         } else {
@@ -552,7 +558,7 @@ pub(crate) fn compose(
     );
     let family = settings.font.family();
     let subtitle = settings.subtitle.trim();
-    let x = (width - drawn_w) / 2.;
+    let x = (width - table_w - drawn_w) / 2.;
     let y = MARGIN + (available_h - drawn_h) / 2.;
     let inner = drawing.svg.strip_prefix("<svg ").expect("generated SVG");
     let inner = match settings.font {
@@ -589,6 +595,15 @@ pub(crate) fn compose(
         super::esc(&metadata.to_string()),
         height - 2. * MARGIN,
     );
+    if !joints.is_empty() {
+        joint_table(
+            &mut svg,
+            joints,
+            width - MARGIN - table_w + 3.,
+            family,
+            style,
+        );
+    }
     let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
     let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
     write!(svg, r##"<g font-family="{family}" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
@@ -596,6 +611,130 @@ pub(crate) fn compose(
     let ry = bottom + 23.;
     write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">{ruler_label}</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
     Ok(json!({"svg":svg,"sheet":metadata}))
+}
+
+/// #236: each joint's effective method, gap, fillet radius and socket depth or
+/// overlap (drawing units, no unit suffix), as the joint sheet lists them.
+fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, style: Style) {
+    let language = style.language;
+    let header = [
+        language.choose(
+            "Giunzioni",
+            "Joints",
+            "Verbindungen",
+            "Uniones",
+            "Assemblages",
+            "Uniões",
+        ),
+        language.choose(
+            "Metodo",
+            "Method",
+            "Verfahren",
+            "Método",
+            "Méthode",
+            "Método",
+        ),
+        language.choose("Luce", "Gap", "Spalt", "Holgura", "Jeu", "Folga"),
+        "r",
+        language.choose(
+            "Bicchiere",
+            "Socket",
+            "Muffe",
+            "Casquillo",
+            "Emboîtement",
+            "Encaixe",
+        ),
+    ];
+    write!(
+        svg,
+        r##"<g id="joint-table" font-family="{family}" font-size="1.8" fill="#1c302a">"##
+    )
+    .unwrap();
+    let columns = [0., 22., 52., 60., 67.];
+    let cells = |row: &Effective| {
+        let value = |keys: &[&str]| {
+            keys.iter()
+                .find_map(|k| row.number(k))
+                .map_or("—".to_owned(), |v| {
+                    style
+                        .length(v, 2)
+                        .split(' ')
+                        .next()
+                        .unwrap_or_default()
+                        .to_owned()
+                })
+        };
+        [
+            row.id.clone(),
+            method_label(language, row.method).to_owned(),
+            value(&["gap_mm", "adhesive_gap_mm"]),
+            value(&["fillet_radius_mm"]),
+            value(&["socket_depth_mm", "overlap_mm"]),
+        ]
+    };
+    for (i, row) in std::iter::once(header.map(str::to_owned))
+        .chain(joints.iter().map(cells))
+        .enumerate()
+    {
+        let y = MARGIN + 6. + 3. * i as f64;
+        let weight = if i == 0 { r#" font-weight="600""# } else { "" };
+        for (cell, dx) in row.iter().zip(columns) {
+            write!(
+                svg,
+                r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#,
+                left + dx,
+                super::esc(cell)
+            )
+            .unwrap();
+        }
+    }
+    svg.push_str("</g>");
+}
+
+fn method_label(language: Language, method: Option<Method>) -> &'static str {
+    match method {
+        None => language.choose(
+            "Non impostato",
+            "Not set",
+            "Nicht festgelegt",
+            "No definido",
+            "Non défini",
+            "Não definido",
+        ),
+        Some(Method::Tig) => "TIG",
+        Some(Method::FilletBrazed) => language.choose(
+            "Brasatura a cordone",
+            "Fillet brazing",
+            "Kehlnahtlöten",
+            "Filete con soldadura fuerte",
+            "Brasage à congé",
+            "Brasagem em filete",
+        ),
+        Some(Method::LuggedBrazed) => language.choose(
+            "Brasatura con congiunzioni",
+            "Lugged brazing",
+            "Muffenlöten",
+            "Soldadura fuerte con racores",
+            "Brasage à raccords",
+            "Brasagem com luvas",
+        ),
+        Some(Method::Bonded) => language.choose(
+            "Congiunzioni incollate",
+            "Bonded lugs",
+            "Geklebte Muffen",
+            "Racores pegados",
+            "Raccords collés",
+            "Luvas coladas",
+        ),
+        Some(Method::Sleeved) => language.choose(
+            "Manicotto o sovrapposizione",
+            "Sleeve or overlap",
+            "Hülse oder Überlappung",
+            "Manguito o solape",
+            "Manchon ou recouvrement",
+            "Manga ou sobreposição",
+        ),
+    }
 }
 
 #[cfg(test)]

@@ -6,6 +6,8 @@ In Studio, **Tavola in scala** impagina la vista corrente su A4, A3 o Letter, in
 
 **Scarica tavola SVG** salva il foglio vettoriale con dimensioni fisiche. Stampa a dimensioni effettive e misura il riferimento da 50 mm. L’SVG della vista corrente resta disponibile da **Esporta disegno** → **Scarica SVG**. Le annotazioni laterali risolte compaiono anche sulla tavola. Studio segnala quante annotazioni laterali non hanno una misura nella revisione esportata.
 
+**Joint table (#236).** On the side view of a project that sets joining methods, a table beside the drawing lists each joint: its stable id, method, gap (or bondline), fillet radius and socket depth (or overlap), in the sheet's units without a suffix, from the same resolution as the joint sheet ([Joint sheet](joining.md#joint-sheet-236)). The scale is chosen for the narrower drawing area. Other views, and projects without joining, are unchanged.
+
 ## PDF vettoriale
 
 **Scarica PDF** salva la tavola corrente. Apri **Raccolta di tavole** per aggiungere la tavola preparata o selezionare progetti JSON locali. I JSON usano la vista scelta nel gruppo e le impostazioni correnti del foglio. La raccolta conserva formato, scala e revisione di ciascuna pagina. Puoi cambiare le impostazioni prima di aggiungere altre pagine, riordinarle e rimuoverle. Un file non valido lascia intatta la raccolta.
