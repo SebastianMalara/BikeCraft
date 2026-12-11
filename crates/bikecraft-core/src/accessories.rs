@@ -131,6 +131,8 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
                 (m.thread.as_deref(), m.bore_diameter_mm),
                 (None | Some("M4" | "M5" | "M5_rivnut"), None) | (Some("plain"), Some(3.0..=12.))
             )
+            || m.bore_diameter_mm
+                .is_some_and(|bore| bore >= m.boss_diameter_mm)
             || m.preset.as_ref().is_some_and(|p| !valid_preset(p))
             || !matches!(m.reference.as_deref(), None | Some("start" | "end"))
             || !matches!(m.equipment.as_str(), "bosses" | "cage" | "bottle")

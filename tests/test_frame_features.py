@@ -18,7 +18,8 @@ def test_mount_threads_and_plain_bores_validate():
     assert AccessoryMount.model_validate({'id': 'm', 'thread': 'M5_rivnut', 'placement': PLACED}).thread == 'M5_rivnut'
     assert AccessoryMount.model_validate({'id': 'm', 'thread': 'plain', 'bore_diameter_mm': 6.5}).bore_diameter_mm == 6.5
     for bad in ({'thread': 'plain'}, {'thread': 'M5', 'bore_diameter_mm': 5.0}, {'thread': 'M6'},
-                {'thread': 'plain', 'bore_diameter_mm': 2.0}):
+                {'thread': 'plain', 'bore_diameter_mm': 2.0},
+                {'thread': 'plain', 'bore_diameter_mm': 10.0, 'boss_diameter_mm': 10.0}):
         with pytest.raises(ValidationError):
             AccessoryMount.model_validate({'id': 'm', **bad})
     # Unset threads stay out of saved documents.

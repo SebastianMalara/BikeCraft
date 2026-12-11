@@ -80,7 +80,32 @@ fn threads_set_the_bore_and_the_tube_hole() {
     assert!(mount(json!("plain"), Value::Null).is_err());
     assert!(mount(json!("M5"), json!(5)).is_err());
     assert!(mount(json!("plain"), json!(2)).is_err());
+    // The bore stays inside its 10 mm boss: no ring with a negative wall.
+    assert!(mount(json!("plain"), json!(10)).is_err());
     assert!(mount(json!("M6"), Value::Null).is_err());
+}
+
+/// The port schedule has one angle column in the legacy clock (0 on the
+/// drive side): a placed port at a legacy port's spot reads the same clock.
+#[test]
+fn placed_and_legacy_ports_print_the_same_clock() {
+    let r = resources();
+    let doc = road(&r);
+    let solve = |guides: Value| {
+        let doc = assembly::set_cables(&doc, &json!({"guides":guides,"routes":[]}), &r).unwrap();
+        assembly::solve(&doc, &r).unwrap()
+    };
+    let legacy = json!({"id":"old","kind":"port","tube":"down_tube","length_mm":8,"width_mm":4,
+        "channels":1,"stand_off_mm":0,"reference":"start","distance_mm":200,"clock_deg":30});
+    let migrated = solve(json!([legacy]))["cables"]["guides"][0]["migrated_placement"].clone();
+    assert!(migrated.is_object(), "{migrated}");
+    let placed = json!({"id":"new","kind":"port","tube":"down_tube","length_mm":8,"width_mm":4,
+        "channels":1,"stand_off_mm":0,"placement":migrated});
+    let solved = solve(json!([legacy, placed]));
+    let holes = &solved["cables"]["drillings"];
+    assert_eq!(holes[0]["clock_deg"], 30.0);
+    let clock = holes[1]["clock_deg"].as_f64().unwrap();
+    assert!((clock - 30.0).abs() < 1e-6, "{holes}");
 }
 
 #[test]

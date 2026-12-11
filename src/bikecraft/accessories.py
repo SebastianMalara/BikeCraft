@@ -32,7 +32,8 @@ class AccessoryMount(StrictModel):
 
     @model_validator(mode='after')
     def check_bore(self):
-        if (self.thread == 'plain') != (self.bore_diameter_mm is not None):
+        if ((self.thread == 'plain') != (self.bore_diameter_mm is not None)
+                or (self.bore_diameter_mm or 0) >= self.boss_diameter_mm):
             raise ValueError('Invalid accessory mount parameters')
         return self
 
