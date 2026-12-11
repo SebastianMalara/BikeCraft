@@ -950,3 +950,47 @@ fn configurator_belt_and_hub_flow_sizes_the_belt_and_draws_a_loop() {
     assert!(max <= ring_radius * 1.05 + 1.0, "loop ends at the front sprocket, not past the BB: {max}");
     assert!(min < -300.0, "loop reaches the rear sprocket: {min}");
 }
+
+// ----- drivetrain panels feedback (2026-12-11) ---------------------------------
+
+const RX822: &str = "shimano-rd-rx822-sgs";
+
+/// Bind a rear derailleur model through the Derailleurs panel: one undo step.
+fn pick_rear_model(app: &mut BikeCraftApp, model: &str) {
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    let steps = app.doc().history.steps().len();
+    set(app, "model", model);
+    assert!(app.apply_panel());
+    assert_no_error(app);
+    assert_eq!(app.doc().history.steps().len(), steps + 1);
+}
+
+#[test]
+fn derailleurs_panel_shows_and_picks_the_catalogue_model() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    let form = app.form().unwrap();
+    let Kind::Choice(models) = &form.field("model").expect("a model choice").kind else { panic!("model is a choice") };
+    // Every catalogue model is offered, the 12-speed GRX too on this 10-speed cassette.
+    assert!(models.iter().any(|(id, name)| id == RX822 && name.contains("RD-RX822-SGS")), "{models:?}");
+    pick_rear_model(app, RX822);
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_id"], RX822);
+    let form = app.form().unwrap();
+    assert_eq!(form.field("model").unwrap().value, RX822);
+    assert!(form.notes.iter().any(|n| n.contains("RD-RX822-SGS") && n.contains("12")), "{:?}", form.notes);
+    // Its published mount is offered; choosing it fills the mount check.
+    let Kind::Choice(mounts) = &form.field("mount").expect("a mount choice").kind else { panic!() };
+    assert!(mounts.iter().any(|(id, _)| id == "udh_with_hanger"), "{mounts:?}");
+    set(app, "mount", "udh_with_hanger");
+    assert!(app.apply_panel());
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_mount"], "udh_with_hanger");
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_id"], RX822);
+    // "Not chosen" removes the binding and its mount.
+    set(app, "model", "");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let catalog = &app.doc().document["drivetrain"]["catalog"];
+    assert!(catalog["rear_derailleur_id"].is_null() && catalog["rear_derailleur_mount"].is_null(), "{catalog}");
+}

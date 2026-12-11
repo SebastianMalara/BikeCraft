@@ -17,6 +17,9 @@ use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, M
 /// window (for example, recalculating a study).
 pub(crate) const WINDOW_APPLY: &str = "window.apply";
 
+/// A choice with more options than this gets a filter box (catalogue models).
+const LONG_CHOICE: usize = 24;
+
 /// Panel body heights used to size the parameter panel before drawing it.
 const SCHEMATIC_HEIGHT: f32 = 120.0;
 const ROW_STEP: f32 = 34.0;
@@ -514,6 +517,7 @@ enum FormEvent {
 /// (when the form has one), its rows, notes and error.
 fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32) {
     let t = app.tokens;
+    let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
         app.reset_draft();
@@ -590,7 +594,23 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     let shown = widgets::elide(ui, &full, egui::TextStyle::Button.resolve(ui.style()), room);
                     let combo = egui::ComboBox::from_id_salt(id).selected_text(shown.clone()).width(ui.available_width() - 2.0);
                     let out = combo.show_ui(ui, |ui| {
-                        for (v, l) in options {
+                        // A long list (catalogue models) gets a filter box on top.
+                        let mut filter = String::new();
+                        if options.len() > LONG_CHOICE {
+                            let key = id.with("filter");
+                            filter = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
+                            let edit = ui.add(
+                                egui::TextEdit::singleline(&mut filter)
+                                    .hint_text(lang.t("driveConfig.filter"))
+                                    .desired_width(f32::INFINITY),
+                            );
+                            if !edit.has_focus() && filter.is_empty() {
+                                edit.request_focus();
+                            }
+                            ui.data_mut(|d| d.insert_temp(key, filter.clone()));
+                        }
+                        let filter = filter.to_lowercase();
+                        for (v, l) in options.iter().filter(|(v, l)| v.is_empty() || l.to_lowercase().contains(&filter)) {
                             ui.selectable_value(&mut chosen, v.clone(), l);
                         }
                     });

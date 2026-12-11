@@ -1870,5 +1870,133 @@
     "es": "Máximo",
     "fr": "Maximum",
     "pt": "Máximo"
+  },
+  "driveParts.model": {
+    "en": "Model",
+    "it": "Modello",
+    "de": "Modell",
+    "es": "Modelo",
+    "fr": "Modèle",
+    "pt": "Modelo"
+  },
+  "driveParts.noModel": {
+    "en": "Not chosen",
+    "it": "Non scelto",
+    "de": "Nicht gewählt",
+    "es": "Sin elegir",
+    "fr": "Non choisi",
+    "pt": "Não escolhido"
+  },
+  "driveParts.modelHelp": {
+    "en": "No catalogue model is chosen: pick it here or in {place}, and Compatibility checks it against the cassette and rings.",
+    "it": "Nessun modello di catalogo scelto: sceglilo qui o in {place}, e Compatibilità lo confronta con pacco pignoni e corone.",
+    "de": "Kein Katalogmodell gewählt: hier oder unter {place} wählen; die Kompatibilität prüft es dann gegen Kassette und Kettenblätter.",
+    "es": "No hay modelo de catálogo elegido: elígelo aquí o en {place}, y Compatibilidad lo compara con el cassette y los platos.",
+    "fr": "Aucun modèle du catalogue n’est choisi : choisissez-le ici ou dans {place}, et Compatibilité le confronte à la cassette et aux plateaux.",
+    "pt": "Nenhum modelo do catálogo escolhido: escolha-o aqui ou em {place}, e Compatibilidade compara-o com a cassete e as cremalheiras."
+  },
+  "driveParts.modelData": {
+    "en": "{name}: {data}",
+    "it": "{name}: {data}",
+    "de": "{name}: {data}",
+    "es": "{name}: {data}",
+    "fr": "{name} : {data}",
+    "pt": "{name}: {data}"
+  },
+  "driveParts.mountUnknown": {
+    "en": "Not stated",
+    "it": "Non indicato",
+    "de": "Nicht angegeben",
+    "es": "No indicado",
+    "fr": "Non indiqué",
+    "pt": "Não indicado"
+  },
+  "driveParts.fitNote": {
+    "en": "Some requirements of this model are not met or not verified yet: see {place}.",
+    "it": "Alcuni requisiti di questo modello non sono rispettati o non ancora verificati: vedi {place}.",
+    "de": "Einige Anforderungen dieses Modells sind nicht erfüllt oder noch nicht geprüft: siehe {place}.",
+    "es": "Algunos requisitos de este modelo no se cumplen o aún no se han verificado: consulta {place}.",
+    "fr": "Certaines exigences de ce modèle ne sont pas remplies ou pas encore vérifiées : voir {place}.",
+    "pt": "Alguns requisitos deste modelo não são cumpridos ou ainda não foram verificados: veja {place}."
+  },
+  "driveParts.mount.hanger": {
+    "en": "Derailleur hanger",
+    "it": "Forcellino del cambio",
+    "de": "Schaltauge",
+    "es": "Patilla de cambio",
+    "fr": "Patte de dérailleur",
+    "pt": "Gancheira"
+  },
+  "driveParts.mount.udh_with_hanger": {
+    "en": "UDH hanger",
+    "it": "Forcellino UDH",
+    "de": "UDH-Schaltauge",
+    "es": "Patilla UDH",
+    "fr": "Patte UDH",
+    "pt": "Gancheira UDH"
+  },
+  "driveParts.mount.full_mount_udh": {
+    "en": "Full Mount on UDH",
+    "it": "Full Mount su UDH",
+    "de": "Full Mount an UDH",
+    "es": "Full Mount en UDH",
+    "fr": "Full Mount sur UDH",
+    "pt": "Full Mount em UDH"
+  },
+  "driveParts.mount.shimano_mtb_direct_mount": {
+    "en": "Shimano MTB direct mount",
+    "it": "Attacco diretto Shimano MTB",
+    "de": "Shimano MTB Direct Mount",
+    "es": "Montaje directo Shimano MTB",
+    "fr": "Montage direct Shimano VTT",
+    "pt": "Montagem direta Shimano MTB"
+  },
+  "driveParts.mount.shimano_road_direct_mount": {
+    "en": "Shimano road direct mount",
+    "it": "Attacco diretto Shimano strada",
+    "de": "Shimano Rennrad Direct Mount",
+    "es": "Montaje directo Shimano carretera",
+    "fr": "Montage direct Shimano route",
+    "pt": "Montagem direta Shimano estrada"
+  },
+  "driveParts.mount.campagnolo_direct_mount": {
+    "en": "Campagnolo direct mount",
+    "it": "Attacco diretto Campagnolo",
+    "de": "Campagnolo Direct Mount",
+    "es": "Montaje directo Campagnolo",
+    "fr": "Montage direct Campagnolo",
+    "pt": "Montagem direta Campagnolo"
+  },
+  "driveParts.mount.braze_on": {
+    "en": "Braze-on",
+    "it": "Braze-on (saldato)",
+    "de": "Anlötsockel",
+    "es": "Braze-on (soldado)",
+    "fr": "Braze-on (à souder)",
+    "pt": "Braze-on (soldado)"
+  },
+  "driveParts.mount.clamp_band": {
+    "en": "Clamp band",
+    "it": "Fascetta",
+    "de": "Schelle",
+    "es": "Abrazadera",
+    "fr": "Collier",
+    "pt": "Abraçadeira"
+  },
+  "driveParts.mount.direct_mount": {
+    "en": "Direct mount",
+    "it": "Attacco diretto",
+    "de": "Direct Mount",
+    "es": "Montaje directo",
+    "fr": "Montage direct",
+    "pt": "Montagem direta"
+  },
+  "driveParts.mount.e_type": {
+    "en": "E-type",
+    "it": "E-type",
+    "de": "E-Type",
+    "es": "E-type",
+    "fr": "E-type",
+    "pt": "E-type"
   }
 }

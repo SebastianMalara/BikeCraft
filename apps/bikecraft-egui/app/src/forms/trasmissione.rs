@@ -85,8 +85,12 @@ fn drive<'a>(c: &'a Ctx<'_>) -> &'a Value {
 // studio.js: drivetrainChanges → previewPayload. A drivetrain-only edit
 // leaves the frame solver's mode and values out of the request.
 fn geometry_changes(d: &Draft, changes: Value) -> Outcome {
+    geometry_changes_on(d, d.doc(), changes)
+}
+
+fn geometry_changes_on(d: &Draft, doc: &Value, changes: Value) -> Outcome {
     let mut payload = json!({
-        "document":d.doc(), "changes":{}, "wheel_changes":{},
+        "document":doc, "changes":{}, "wheel_changes":{},
         "drivetrain_changes":changes,
     });
     if d.doc()["front_end"].is_object() {
@@ -836,6 +840,7 @@ fn derailleurs(c: &Ctx) -> Form {
         )
         .behaviour(Behaviour::Selector),
     );
+    part_fields(c, &mut f, &side);
     if front {
         f.push(c.choice(
             "family",
@@ -918,10 +923,16 @@ fn apply_derailleurs(d: &Draft) -> Outcome {
     // front-derailleur.js / rear-derailleur.js: changes.
     let side = d.sel("side", "front_derailleur");
     let front = side == "front_derailleur";
-    let saved = &d.scene()["drivetrain"]["parameters"][&side];
+    let part = d.edits.iter().any(|(f, _)| PART_FIELDS.contains(&f.key.as_str()));
+    let doc = if part { bind_part(d, &side)? } else { d.doc().clone() };
+    if d.edits.iter().all(|(f, _)| PART_FIELDS.contains(&f.key.as_str())) {
+        return Ok((doc != *d.doc()).then_some(doc));
+    }
+    let scene = &d.scene()["drivetrain"]["parameters"][&side];
+    let saved = if part && doc["drivetrain"][&side].is_object() { &doc["drivetrain"][&side] } else { scene };
     let family = d.text("family").unwrap_or_default();
     if family == "none" {
-        return if saved.is_null() { Ok(None) } else { geometry_changes(d, json!({side: null})) };
+        return if saved.is_null() { Ok(part.then_some(doc)) } else { geometry_changes_on(d, &doc, json!({side: null})) };
     }
     let cage = d.text("show_cage").as_deref() == Some("true");
     let mut pose = json!({});
@@ -933,7 +944,98 @@ fn apply_derailleurs(d: &Draft) -> Outcome {
         let number = if read && d.get(key).is_some() { d.num(key, unit) } else { saved[key].as_f64().or(Some(default)) };
         pose[key] = if unit == Unit::Plain { integer(number) } else { json!(number) };
     }
-    geometry_changes(d, json!({side:pose}))
+    geometry_changes_on(d, &doc, json!({side:pose}))
+}
+
+/// The catalogue fields of the Derailleurs panel: the model, its mount on this
+/// frame and (front, clamp band) the clamp diameter.
+const PART_FIELDS: &[&str] = &["model", "mount", "clamp_diameter_mm"];
+
+/// The catalogue model bound to `side` (`front_derailleur` or `rear_derailleur`).
+fn bound_model<'a>(doc: &'a Value, side: &str) -> &'a str {
+    doc["drivetrain"]["catalog"][format!("{side}_id")].as_str().or(doc["component_presets"][side]["id"].as_str()).unwrap_or("")
+}
+
+fn mount_ids(r: &Value) -> Vec<&str> {
+    array(&r["drivetrain"]["mounts"]).iter().filter_map(Value::as_str).collect()
+}
+
+/// The model in use and the choice of every catalogue model of this kind, so a
+/// part can be picked even when the configurator's speed filter leaves it out
+/// (a 12-speed derailleur on an 11-speed cassette); Compatibility then says
+/// what does not match.
+fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
+    let doc = &c.app.doc().document;
+    let chosen = bound_model(doc, side);
+    let mut models: Vec<(String, String)> =
+        records().iter().filter(|r| r["kind"] == side).map(|r| (value(&r["id"]), bikecraft_core::drive_config::product_name(r))).collect();
+    models.sort_by(|a, b| a.1.cmp(&b.1));
+    models.insert(0, (String::new(), c.t("driveParts.noModel")));
+    f.push(c.choice("model", "driveParts.model", models, chosen));
+    let r = record(chosen);
+    if r.is_null() {
+        f.notes.push(c.lang.f("driveParts.modelHelp", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+        return;
+    }
+    f.notes.push(c.lang.f(
+        "driveParts.modelData",
+        &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &configurator::key_data(c.lang, r))],
+    ));
+    let catalog = &doc["drivetrain"]["catalog"];
+    let mounts = mount_ids(r);
+    if !mounts.is_empty() {
+        let mut choices: Vec<(String, String)> = mounts.iter().map(|m| (m.to_string(), c.t(&format!("driveParts.mount.{m}")))).collect();
+        choices.insert(0, (String::new(), c.t("driveParts.mountUnknown")));
+        let mount = catalog[format!("{side}_mount")].as_str().unwrap_or("");
+        f.push(c.choice("mount", "driveWizard.mount", choices, mount));
+        if side == "front_derailleur" && mount == "clamp_band" {
+            f.push(c.num("clamp_diameter_mm", "driveWizard.clampDiameter", Unit::Mm, catalog["front_clamp_diameter_mm"].as_f64()));
+        }
+    }
+    let status = c.scene()["drivetrain"]["catalog"][side]["status"].as_str().unwrap_or("unknown");
+    if status != "compatible" {
+        f.notes.push(c.lang.f("driveParts.fitNote", &[("place", c.lang.t("cmd.drive_compat"))]));
+    }
+}
+
+/// Bind the chosen model (or none) with its mount, as the configurator does: the
+/// catalogue binding, then the mount and clamp diameter in the drivetrain's catalogue.
+fn bind_part(d: &Draft, side: &str) -> Result<Value, String> {
+    let model = d.text("model").unwrap_or_default();
+    let mut doc = d.doc().clone();
+    if model.is_empty() {
+        // `get_mut`: indexing would add a null `component_presets` the core rejects.
+        if let Some(presets) = doc.get_mut("component_presets").and_then(Value::as_object_mut) {
+            presets.remove(side);
+        }
+    } else if model != bound_model(&doc, side) {
+        doc = d.engine().operation("component.catalog_apply", json!({"document":doc,"slot":side,"snapshot":{"id":model}}))?;
+    }
+    let mut catalog = doc["drivetrain"]["catalog"].as_object().cloned().unwrap_or_default();
+    let mount_key = format!("{side}_mount");
+    if side == "front_derailleur" {
+        catalog.remove("front_clamp_diameter_mm");
+    }
+    catalog.remove(&mount_key);
+    if model.is_empty() {
+        catalog.remove(&format!("{side}_id"));
+    } else {
+        // A mount the new model does not list is dropped.
+        let mount = d.text("mount").unwrap_or_default();
+        if mount_ids(record(&model)).contains(&mount.as_str()) {
+            if mount == "clamp_band" {
+                if let Some(diameter) = d.num("clamp_diameter_mm", Unit::Mm) {
+                    catalog.insert("front_clamp_diameter_mm".into(), json!(diameter));
+                }
+            }
+            catalog.insert(mount_key, json!(mount));
+        }
+    }
+    let catalog = if catalog.is_empty() { Value::Null } else { Value::Object(catalog) };
+    if catalog == doc["drivetrain"]["catalog"] && doc != *d.doc() {
+        return Ok(doc);
+    }
+    drive_edit(d.app, &doc, json!({"catalog":catalog}))
 }
 
 fn decimal(v: &Value, digits: usize) -> String {

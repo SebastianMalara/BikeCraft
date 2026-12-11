@@ -923,7 +923,7 @@ fn source_line(lang: Lang, f: &Finding) -> Option<String> {
 
 // ----- key data shown under a pick -----------------------------------------------
 
-fn key_data(lang: Lang, r: &Value) -> String {
+pub(super) fn key_data(lang: Lang, r: &Value) -> String {
     let d = &r["drivetrain"];
     let mut parts = Vec::new();
     let n = |key: &str, v: String| lang.f(key, &[("n", v.as_str())]);
