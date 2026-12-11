@@ -110,6 +110,9 @@ pub struct FrameSpec {
     pub front_cargo: Option<FrontCargo>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tandem_variant: Option<String>,
+    /// How the joints are made (#232); absent means "method not set".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joining: Option<crate::joining::Joining>,
     pub source_id: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -173,6 +176,7 @@ impl Default for FrameSpec {
             longtail: None,
             front_cargo: None,
             tandem_variant: None,
+            joining: None,
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -221,6 +225,9 @@ impl FrameSpec {
                     "Unknown or conflicting front cargo declaration",
                 ));
             }
+        }
+        if let Some(joining) = &self.joining {
+            joining.validate()?;
         }
         for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
             .into_iter()

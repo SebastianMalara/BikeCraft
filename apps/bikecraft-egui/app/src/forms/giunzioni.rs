@@ -1,0 +1,239 @@
+//! Tubi › Officina › Giunzioni (#232): the frame's joining method, a frame
+//! default plus one override per joint, read and written through the core's
+//! `project.joining`, which resolves inheritance and rejects invalid edits.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use serde_json::{json, Map, Value};
+
+use super::{no_action, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
+use crate::app::BikeCraftApp;
+use bikecraft_core::joining::{Method, FILLERS, LUG_MATERIALS, METHODS, NUMBERS};
+
+pub const PANEL: Panel = Panel { cmd: "joints", frame_lock: false, build, apply, instant, action: no_action };
+
+/// Gaps are shown with hundredths; the other lengths as any millimetre field.
+const FINE: [&str; 2] = ["gap_mm", "adhesive_gap_mm"];
+
+/// The `project.joining` report (or the core's error), shared by the form's builds.
+type Report = Rc<Result<Value, String>>;
+
+thread_local! {
+    static REPORT: RefCell<Option<(String, Report)>> = const { RefCell::new(None) };
+}
+
+/// The `project.joining` report of the active document, once per revision.
+fn report(app: &BikeCraftApp) -> Report {
+    let revision = app.doc().history.revision().to_owned();
+    REPORT.with_borrow_mut(|cache| {
+        if let Some((_, out)) = cache.as_ref().filter(|(rev, _)| *rev == revision) {
+            return out.clone();
+        }
+        let out = Rc::new(app.engine.query("project.joining", json!({"document": app.doc().document})).map(|r| r["joining"].clone()));
+        *cache = Some((revision, out.clone()));
+        out
+    })
+}
+
+fn joint_label(c: &Ctx, id: &str) -> String {
+    match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
+        Some((tube, end)) => format!("{tube} · {}", c.t(&format!("cables.guide.{end}"))),
+        None => c.t(&format!("miter.joint.{id}")),
+    }
+}
+
+fn method_label(c: &Ctx, method: &Value) -> String {
+    method.as_str().map_or_else(|| c.t("joints.unset"), |m| c.t(&format!("joints.method.{m}")))
+}
+
+/// The parameter fields of one setting (`prefix` "d." or "j."), showing the
+/// effective values and where each comes from. Limits come from the core's tables.
+fn parameters(c: &Ctx, f: &mut Form, prefix: &str, method: &str, values: &Map<String, Value>) {
+    let Some(m) = METHODS.into_iter().find(|m| m.id() == method) else { return };
+    let units = c.units;
+    for &(_, key, _, lo, hi) in NUMBERS.iter().filter(|n| n.0 == m) {
+        let v = values.get(key).and_then(|v| v["value"].as_f64());
+        let mut field = c.num(&format!("{prefix}{key}"), &format!("joints.{key}"), Unit::Mm, v);
+        if FINE.contains(&key) {
+            let decimals = if units == crate::settings::Units::Millimetres { 2 } else { 4 };
+            field.value = v.map_or_else(String::new, |v| format!("{:.*}", decimals, units.show(v)));
+        }
+        let from = values.get(key).and_then(|v| v["source"].as_str()).unwrap_or("method");
+        let bound = |x: f64| super::format(units, Unit::Plain, units.show(x));
+        field = field.hint(format!("{}–{} {} · {}", bound(lo), bound(hi), units.suffix(), c.t(&format!("joints.source.{from}"))));
+        f.push(field);
+    }
+    let value = |key: &str| values.get(key).and_then(|v| v["value"].as_str()).unwrap_or_default().to_string();
+    if FILLERS.iter().any(|a| a.2.contains(&m)) {
+        let options = FILLERS.iter().filter(|a| a.2.contains(&m)).map(|a| (a.0.to_string(), a.1.to_string())).collect();
+        f.push(c.choice(&format!("{prefix}filler_alloy"), "joints.filler_alloy", options, &value("filler_alloy")));
+    }
+    if m == Method::Bonded {
+        let options = LUG_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
+        f.push(c.choice(&format!("{prefix}lug_material"), "joints.lug_material", options, &value("lug_material")));
+    }
+}
+
+/// The frame default's effective values: stored ones, else the method's defaults.
+fn default_values(stored: &Value, method: &str) -> Map<String, Value> {
+    let mut out = Map::new();
+    for &(m, key, default, ..) in NUMBERS {
+        if m.id() == method {
+            let (value, from) = stored.get(key).map_or((json!(default), "method"), |v| (v.clone(), "frame"));
+            out.insert(key.into(), json!({"value": value, "source": from}));
+        }
+    }
+    for key in ["filler_alloy", "lug_material"] {
+        if let Some(v) = stored.get(key) {
+            out.insert(key.into(), json!({"value": v, "source": "frame"}));
+        }
+    }
+    out
+}
+
+fn build(c: &Ctx) -> Form {
+    let mut f = Form::default();
+    let report = report(c.app);
+    let r = match report.as_ref() {
+        Ok(r) => r,
+        Err(e) => {
+            f.notes.push(e.clone());
+            return f;
+        }
+    };
+    let methods = |unset: String| -> Vec<(String, String)> {
+        std::iter::once((String::new(), unset))
+            .chain(METHODS.iter().map(|m| (m.id().to_string(), c.t(&format!("joints.method.{}", m.id())))))
+            .collect()
+    };
+    // Frame default.
+    f.heading(&c.t("joints.default"));
+    let stored = &r["default"];
+    let default_method = stored["method"].as_str().unwrap_or_default();
+    f.push(c.choice("frame_method", "joints.method", methods(c.t("joints.unset")), default_method).behaviour(Behaviour::Instant));
+    if !default_method.is_empty() {
+        let mut values = default_values(stored, default_method);
+        if let Some(row) = r["joints"].as_array().and_then(|j| j.iter().find(|j| j["source"] == "frame")) {
+            // The resolved filler of an inheriting joint follows its tube material.
+            for key in ["filler_alloy", "lug_material"] {
+                values.entry(key).or_insert_with(|| row["parameters"][key].clone());
+            }
+        }
+        parameters(c, &mut f, "d.", default_method, &values);
+    }
+    // One joint.
+    let rows: &[Value] = r["joints"].as_array().map_or(&[], Vec::as_slice);
+    if let Some(first) = rows.first() {
+        let chosen = c.sel("joint", "");
+        let row = rows.iter().find(|j| j["id"] == chosen.as_str()).unwrap_or(first);
+        let id = row["id"].as_str().unwrap_or_default();
+        f.heading(&c.t("joints.joint"));
+        let options = rows
+            .iter()
+            .map(|j| (j["id"].as_str().unwrap_or_default().to_string(), joint_label(c, j["id"].as_str().unwrap_or_default())))
+            .collect();
+        f.push(c.choice("joint", "joints.joint", options, id).behaviour(Behaviour::Selector));
+        let own = r["overrides"][id]["method"].as_str().unwrap_or_default();
+        let inherit = format!("{} ({})", c.t("joints.default"), method_label(c, &stored["method"]));
+        f.push(c.choice("joint_method", "joints.method", methods(inherit), own).behaviour(Behaviour::Instant));
+        if let (Some(method), Some(values)) = (row["method"].as_str(), row["parameters"].as_object()) {
+            parameters(c, &mut f, "j.", method, values);
+        }
+    }
+    // Every joint.
+    let summary = |row: &Value| -> String {
+        row["parameters"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| match v["value"].as_f64() {
+                Some(n) => format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.units, Unit::Plain, c.units.show(n))),
+                None => v["value"].as_str().unwrap_or_default().replace('_', "-"),
+            })
+            .collect::<Vec<_>>()
+            .join(" · ")
+    };
+    let table = rows
+        .iter()
+        .map(|row| {
+            vec![
+                joint_label(c, row["id"].as_str().unwrap_or_default()),
+                // The method with where it comes from, so the table keeps three columns.
+                match row["source"].as_str() {
+                    Some(from @ ("frame" | "joint")) => {
+                        format!("{} ({})", method_label(c, &row["method"]), c.t(&format!("joints.source.{from}")))
+                    }
+                    _ => method_label(c, &row["method"]),
+                },
+                summary(row),
+            ]
+        })
+        .collect();
+    let columns = ["joints.joint", "joints.method", "joints.parameters"].iter().map(|k| c.t(k)).collect();
+    f.push(Field::new("table", c.t("joints.all"), Kind::Table { columns, rows: table }, ""));
+    for d in r["diagnostics"].as_array().into_iter().flatten() {
+        f.notes.push(format!("⚠ {}", d["message"].as_str().unwrap_or_default()));
+    }
+    let inactive: Vec<&str> = r["inactive_overrides"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if !inactive.is_empty() {
+        f.notes.push(c.lang.f("joints.inactive", &[("ids", &inactive.join(", "))]));
+    }
+    f.notes.push(c.t("joints.help"));
+    f
+}
+
+/// Send `changes` to `project.joining`; the core validates them.
+fn send(app: &BikeCraftApp, changes: Value) -> Outcome {
+    app.engine.operation("project.joining", json!({"document": app.doc().document, "changes": changes})).map(Some)
+}
+
+fn selected(app: &BikeCraftApp, r: &Value) -> Option<String> {
+    let chosen = app.panel().and_then(|p| p.sel.get("joint").cloned());
+    let rows = r["joints"].as_array()?;
+    chosen.filter(|id| rows.iter().any(|j| j["id"] == id.as_str())).or_else(|| rows.first()?["id"].as_str().map(str::to_string))
+}
+
+/// A method choice acts at once. A new frame method keeps no parameters of the
+/// old one; "frame default" removes the joint's override.
+fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let method = if value.is_empty() { Value::Null } else { json!({"method": value}) };
+    match key {
+        "frame_method" => send(app, json!({"default": method})),
+        "joint_method" => {
+            let report = report(app);
+            let Ok(r) = report.as_ref() else { return Ok(None) };
+            let Some(id) = selected(app, r) else { return Ok(None) };
+            send(app, json!({"joints": {id: method}}))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Typed parameters: the frame default's go to the default, a joint's become
+/// (or extend) its override.
+fn apply(d: &Draft) -> Outcome {
+    let report = report(d.app);
+    let r = report.as_ref().as_ref().map_err(Clone::clone)?;
+    let mut default = r["default"].clone();
+    let id = selected(d.app, r);
+    let mut own = id.as_ref().map(|id| r["overrides"][id].clone()).filter(Value::is_object).unwrap_or_else(|| json!({}));
+    let (mut d_changed, mut j_changed) = (false, false);
+    for (field, value) in &d.edits {
+        if let Some(key) = field.key.strip_prefix("d.") {
+            default[key] = value.clone();
+            d_changed = true;
+        } else if let Some(key) = field.key.strip_prefix("j.") {
+            own[key] = value.clone();
+            j_changed = true;
+        }
+    }
+    let mut changes = json!({});
+    if d_changed {
+        changes["default"] = default;
+    }
+    if let (true, Some(id)) = (j_changed, id) {
+        changes["joints"] = json!({ id: own });
+    }
+    send(d.app, changes)
+}

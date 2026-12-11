@@ -216,6 +216,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("rear_triangle", "bc-dropout", Progetto, "tubi", "carro", "U2"),
     rib!("material", "bc-down-tube", Progetto, "tubi", "materiale", "U3"),
     rib!("miters", "bc-miter", Progetto, "tubi", "officina", "U4"),
+    rib!("joints", "wrench", Progetto, "tubi", "officina", "U4"),
     rib!("routing", "bc-cable-route", Progetto, "tubi", "officina", "U3"),
     rib!("fork", "bc-fork", Progetto, "componenti", "avantreno", "U3"),
     rib!("headset", "bc-headset", Progetto, "componenti", "avantreno", "U3"),

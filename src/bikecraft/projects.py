@@ -103,7 +103,7 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo', 'tandem_variant'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo', 'tandem_variant', 'joining'}}
     if not geometry.seat_stay_drop:
         evidence.pop('seat_stay_drop', None)
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')

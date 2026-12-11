@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -97,6 +97,8 @@ class FrameSpec(StrictModel):
     tandem_variant: Literal["diamond","step-through","mixte","branched"] | None = Field(default=None, exclude_if=lambda v: v is None)
     front_cargo: FrontCargo | None = Field(default=None, exclude_if=lambda v: v is None)
     longtail: LongtailConfiguration | None = Field(default=None, exclude_if=lambda v: v is None)
+    joining: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None,
+                                           description="Joining methods per joint; validated by the native core (docs/specs/joining.md)")
     source_id: str = "nordest-albarda3"
 
     def require_cad(self):

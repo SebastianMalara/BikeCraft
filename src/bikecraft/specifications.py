@@ -118,6 +118,7 @@ class SpecDocument(StrictModel):
                 or (name == 'topology' and self.geometry.topology is None)
                 or (name == 'longtail' and self.geometry.longtail is None)
                 or (name == 'tandem_variant' and self.geometry.tandem_variant is None)
+                or (name == 'joining' and self.geometry.joining is None)
                 or (name == 'front_cargo' and self.geometry.front_cargo is None)
             )
             if optional_absent and name not in evidence:

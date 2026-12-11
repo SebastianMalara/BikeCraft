@@ -34,6 +34,7 @@ mod general_graph;
 pub mod geometry;
 pub mod ground;
 pub mod interfaces;
+pub mod joining;
 pub mod kinematics;
 mod lean;
 mod longtail;
@@ -213,6 +214,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.geometry",
     "project.annotations",
     "project.appearance",
+    "project.joining",
     "project.evidence",
     "project.template.extract",
     "project.template.apply",
@@ -348,6 +350,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "drivetrain.lab.export" => &["document", "study", "format"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
+        "project.joining" => &["document", "changes"],
         "project.cad_plan" | "project.cad_mesh" => &["document", "space"],
         #[cfg(all(feature = "step", not(target_family = "wasm")))]
         "project.cad_step" => &["document", "space", "body_name"],
@@ -619,6 +622,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             object_member(p, "document")?,
             object_member(p, "appearance")?,
         ),
+        "project.joining" => {
+            joining::apply(object_member(p, "document")?, p.get("changes"), resources)
+        }
         "project.annotations" => {
             annotations::apply(object_member(p, "document")?, member(p, "annotations")?)
         }

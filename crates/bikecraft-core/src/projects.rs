@@ -226,6 +226,7 @@ pub fn new_in(
             "longtail",
             "front_cargo",
             "tandem_variant",
+            "joining",
         ]
         .contains(&f)
     }) {

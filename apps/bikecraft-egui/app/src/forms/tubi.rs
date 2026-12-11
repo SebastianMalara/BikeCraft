@@ -27,6 +27,7 @@ pub const PANELS: &[Panel] = &[
     },
     Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: no_action },
     Panel { cmd: "routing", frame_lock: false, build: routing, apply: apply_routing, instant: no_instant, action: routing_action },
+    super::giunzioni::PANEL,
 ];
 
 /// Rows this tab adds to the project tree (none yet: the frame's tubes are built in).
