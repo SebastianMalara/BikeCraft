@@ -16,8 +16,19 @@ use std::sync::OnceLock;
 pub const PANELS: &[Panel] = &[Panel { cmd: "features", frame_lock: false, build, apply, instant, action }];
 
 /// Host tubes in list order; mounts may also sit on the fork blades.
-const TUBES: &[&str] =
-    &["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive", "fork_left", "fork_right"];
+const TUBES: &[&str] = &[
+    "down_tube",
+    "top_tube",
+    "seat_tube",
+    "head_tube",
+    "bb_shell",
+    "chain_left",
+    "chain_drive",
+    "seat_left",
+    "seat_drive",
+    "fork_left",
+    "fork_right",
+];
 const REFERENCES: &[&str] = &["start", "end", "joint", "percent", "miter_start", "miter_end"];
 const AROUND: &[&str] = &["angle", "perimeter", "face"];
 const FACES: &[&str] = &["top", "bottom", "left", "right"];
@@ -155,7 +166,7 @@ fn tube_options(c: &Ctx, mount: bool, current: &str) -> Vec<(String, String)> {
                 || match **t {
                     "top_tube" => topo["omit_top_tube"] != true,
                     "down_tube" => topo["omit_down_tube"] != true,
-                    "seat_tube" | "head_tube" => true,
+                    "seat_tube" | "head_tube" | "bb_shell" => true,
                     t if t.starts_with("fork_") => mount && c.app.doc().document["front_end"].is_object(),
                     _ => geo["rear_triangle"].is_object(),
                 }
@@ -500,6 +511,10 @@ fn apply(d: &Draft) -> Outcome {
             "channels" => record[key] = json!(value.as_f64().unwrap_or(1.0).round() as u64),
             _ => record[key] = value.clone(),
         }
+    }
+    if record["tube"] == "bb_shell" && item.tube() != "bb_shell" {
+        // Onto the shell (#228): under it, on the centre plane.
+        placement = json!({"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":180});
     }
     settle(&mut record, &mut placement, item.mount, first_joint(item.tube()));
     place(&mut record, placement);

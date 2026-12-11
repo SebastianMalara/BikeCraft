@@ -15,6 +15,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "bb_width",
     "bb_od",
     "bb_bore",
+    "bb_standard",
     "chainstay_layout",
     "head_od",
     "head_upper_od",
@@ -318,6 +319,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "front_cargo",
             "tandem_variant",
             "joining",
+            "bb_standard",
         ]
         .contains(field)
             && geometry.get(*field).is_none()

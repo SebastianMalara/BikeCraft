@@ -151,7 +151,7 @@ fn fittings_are_ports_and_routes_never_pass_vents_or_drains() {
 
 /// Every boss and port preset is a valid library entry and solves on a frame
 /// with the stays it needs; the two-boss bottle preset sits 64 mm apart, and
-/// the bottom bracket guide boss is a placeholder shell next to the BB.
+/// the bottom bracket guide boss bolts under the shell (#228).
 #[test]
 fn catalogue_presets_solve_on_a_real_frame() {
     let r = resources();
@@ -195,8 +195,10 @@ fn catalogue_presets_solve_on_a_real_frame() {
         }
         if p["id"] == "bb-cable-guide-m5" {
             let point = v(&m["placement"]["surface_mm"]);
-            assert!(point[0].hypot(point[2]) < 80., "{point:?}");
-            assert_eq!(m["placement"]["reference"]["kind"], "miter_start");
+            // Under the shell, on the centre plane of the 68 mm shell (#228).
+            let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
+            assert!(distance(point, [0., 0., -od / 2.]) < 1e-9, "{point:?}");
+            assert_eq!(m["placement"]["host"], "bb_shell");
         }
     }
     for (g, p) in solved["cables"]["guides"]
@@ -431,4 +433,238 @@ fn routes_enter_a_tilted_port_along_its_tool_axis() {
     let old = solve_ports(&doc, legacy, route(20.), &r);
     assert_eq!(old["cables"]["routes"][0]["status"], "sharp_waypoint");
     assert!(old["cables"]["routes"][0].get("port_entries").is_none());
+}
+
+// ----- bottom bracket shell standards and holes (#228) ----------------------------------
+
+/// The workshop report of a document (the shell standard, holes, vents).
+fn workshop(doc: &Value, r: &Resources) -> Value {
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.workshop","payload":{"document":doc}}),
+        r,
+    );
+    assert_eq!(response["ok"], true, "{}", response["errors"]);
+    response["result"].clone()
+}
+
+fn geometry_edit(doc: &Value, changes: Value, r: &Resources) -> crate::CoreResult<Value> {
+    assembly::apply_geometry(doc, &json!({ "changes": changes }), r)
+}
+
+/// The sourced table fixes width and bore; changing them takes the explicit
+/// custom choice; the generic shell keeps its geometry and its warning.
+#[test]
+fn bb_standards_fix_width_and_bore_until_custom() {
+    let r = resources();
+    let table = crate::bb_shell::standards()["standards"]
+        .as_array()
+        .unwrap();
+    let ids: Vec<_> = table.iter().map(|s| s["id"].as_str().unwrap()).collect();
+    for id in [
+        "bsa-68",
+        "bsa-73",
+        "italian-70",
+        "t47-68",
+        "t47-86",
+        "bb30-68",
+        "pf30-68",
+        "bb86",
+        "bb92",
+        "eccentric-54-68",
+    ] {
+        assert!(ids.contains(&id), "{id}");
+    }
+    for s in table {
+        assert!(!s["sources"].as_array().unwrap().is_empty(), "{}", s["id"]);
+        assert!(s["bore_mm"].as_f64().unwrap() < s["od_mm"].as_f64().unwrap());
+        assert_eq!(
+            s["thread"].is_object(),
+            s["kind"] == "threaded",
+            "{}",
+            s["id"]
+        );
+    }
+    // Generic parity: no standard is written, and the warning stays.
+    let doc = assembly::set_accessories(&road(&r), &[], &r).unwrap();
+    assert!(doc["frame"]["geometry"].get("bb_standard").is_none());
+    let generic = workshop(&doc, &r)["bb_shell"].clone();
+    assert_eq!(generic["standard"], Value::Null);
+    assert!(generic["warning"]
+        .as_str()
+        .unwrap()
+        .contains("not verified"));
+
+    let t47 = json!({"bb_standard":"t47-68","bb_width":68,"bb_bore":45.92,"bb_od":50.8});
+    let doc = geometry_edit(&doc, t47, &r).unwrap();
+    let shell = workshop(&doc, &r)["bb_shell"].clone();
+    assert_eq!(shell["label"], "T47 68");
+    assert_eq!(shell["thread"]["designation"], "M47 × 1.0");
+    assert!(shell.get("warning").is_none());
+    // A standard's width or bore changes only through custom.
+    let error = geometry_edit(&doc, json!({"bb_width":73}), &r).unwrap_err();
+    assert!(error.to_string().contains("choose custom"), "{error}");
+    let error = geometry_edit(&doc, json!({"bb_bore":45}), &r).unwrap_err();
+    assert!(error.to_string().contains("choose custom"), "{error}");
+    let custom = geometry_edit(&doc, json!({"bb_standard":"custom","bb_width":73}), &r).unwrap();
+    let shell = workshop(&custom, &r)["bb_shell"].clone();
+    assert_eq!(
+        (shell["kind"].as_str(), shell["width_mm"].as_f64()),
+        (Some("custom"), Some(73.))
+    );
+    assert!(geometry_edit(&doc, json!({"bb_standard":"bsa-99"}), &r).is_err());
+
+    // Applying the generic shell preset drops the recorded standard.
+    let generic = component_library::library()["presets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "generic-bb-shell")
+        .unwrap()
+        .clone();
+    let applied = component_library::apply(&doc, "bb_shell", &generic, &r).unwrap();
+    let applied = applied.get("document").unwrap_or(&applied);
+    assert!(
+        applied["frame"]["geometry"]["bb_standard"].is_null(),
+        "{}",
+        applied["frame"]["geometry"]
+    );
+}
+
+/// Holes on the shell: clock 0° on top, +90° forward, offset from the centre
+/// plane; the legacy clock bases are refused around the shell's axis.
+#[test]
+fn shell_holes_sit_by_clock_and_offset_from_the_centre_plane() {
+    let r = resources();
+    let doc = road(&r);
+    let od = doc["geometry"]["bb_od"].as_f64().unwrap();
+    let mount = |angle: f64, offset: f64| {
+        json!({"id":"guide-bolt","tube":"bb_shell","count":1,"equipment":"bosses","thread":"M5",
+            "boss_diameter_mm":8,"boss_height_mm":1,
+            "placement":{"reference":"joint","joint":"bb","offset_mm":offset,"around":"angle","angle_deg":angle}})
+    };
+    for (angle, offset, expected) in [
+        (180., 0., [0., 0., -od / 2.]),
+        (90., 10., [od / 2., 10., 0.]),
+        (0., -20., [0., -20., od / 2.]),
+    ] {
+        let d = assembly::set_accessories(&doc, &[mount(angle, offset)], &r).unwrap();
+        let solved = assembly::solve(&d, &r).unwrap();
+        let boss = &solved["accessories"]["mounts"][0]["bosses"][0];
+        let at = v(&boss["placement"]["surface_mm"]);
+        assert!(distance(at, expected) < 1e-9, "{angle}: {at:?}");
+        assert_eq!(boss["placement"]["host"], "bb_shell");
+    }
+    let mut legacy = mount(180., 0.);
+    legacy.as_object_mut().unwrap().remove("placement");
+    let error = assembly::set_accessories(&doc, &[legacy], &r).unwrap_err();
+    assert!(error.to_string().contains("needs a placement"), "{error}");
+    let port = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain"});
+    let error = assembly::set_cables(&doc, &json!({"guides":[port],"routes":[]}), &r).unwrap_err();
+    assert!(error.to_string().contains("needs a placement"), "{error}");
+}
+
+/// A shell hole inside the down tube's footprint is reported, one under the
+/// shell is not; the footprint is the real tube cylinder, checked here
+/// against the distance from the hole to the down tube's own axis.
+#[test]
+fn shell_holes_inside_a_tube_footprint_are_reported() {
+    let r = resources();
+    let doc = road_with_stays(&r);
+    let od = doc["geometry"]["bb_od"].as_f64().unwrap();
+    let geometry = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.solve","payload":{"document":doc}}),
+        &r,
+    )["result"]
+        .clone();
+    let tube = &geometry["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let axis = {
+        let d = sub(end, start);
+        let n = dot(d, d).sqrt();
+        [d[0] / n, d[1] / n, d[2] / n]
+    };
+    let radius = tube["stock"]["od"].as_f64().unwrap() / 2.;
+    let clock = axis[0].atan2(axis[2]).to_degrees();
+    let hole = 2.5;
+    let mut inside = 0;
+    for step in -12..12 {
+        let angle = clock + f64::from(step) * 7.5;
+        let angle = (angle + 180.).rem_euclid(360.) - 180.;
+        let port = json!({"id":"internal","kind":"port","tube":"bb_shell","length_mm":5,"width_mm":5,"channels":1,
+            "stand_off_mm":0,"placement":{"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":angle}});
+        let solved = solve_ports(&doc, json!([port]), json!([]), &r);
+        let guide = &solved["cables"]["guides"][0];
+        let point = v(&guide["surface_mm"]);
+        assert!((point[0].hypot(point[2]) - od / 2.).abs() < 1e-9);
+        let gap = off_line(point, start, axis);
+        let expected = dot(sub(point, start), axis) > 0. && gap < radius + hole;
+        let rows = guide["shell_footprints"].as_array().unwrap();
+        let down = rows.iter().find(|f| f["tube"] == "down_tube");
+        assert_eq!(down.is_some(), expected, "{angle}: {rows:?}");
+        if let Some(found) = down {
+            inside += 1;
+            let clearance = found["clearance_mm"].as_f64().unwrap();
+            assert!((clearance - (gap - radius - hole)).abs() < 1e-9, "{angle}");
+        }
+        if (angle - (clock - 180.)).abs() < 1e-9 || (angle - (clock + 180.)).abs() < 1e-9 {
+            assert!(rows.is_empty(), "{rows:?}");
+        }
+    }
+    assert!(inside >= 3, "{inside}");
+    // Under the shell: no tube there.
+    let port = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain","placement":{"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":180}});
+    let solved = solve_ports(&doc, json!([port]), json!([]), &r);
+    assert_eq!(solved["cables"]["guides"][0]["shell_footprints"], json!([]));
+    assert_eq!(solved["cables"]["drillings"][0]["tube"], "bb_shell");
+}
+
+/// The workshop lists every hole to drill: shell bosses and ports in the
+/// shared convention, with size or thread and footprints, as rows and CSV.
+#[test]
+fn workshop_lists_the_holes_to_drill() {
+    let r = resources();
+    let doc = road(&r);
+    let plain = workshop(&doc, &r);
+    assert_eq!(plain["drilling"]["holes"], json!([]));
+    assert_eq!(plain["drilling_csv"].as_str().unwrap().lines().count(), 1);
+    assert!(plain["bb_shell"]["warning"].is_string());
+
+    let guide_bolt = presets("feature_boss")
+        .into_iter()
+        .find(|p| p["id"] == "bb-cable-guide-m5")
+        .unwrap();
+    let doc = assembly::set_accessories(&doc, &[feature(&guide_bolt, "bolt")], &r).unwrap();
+    let drain = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain","placement":{"reference":"joint","joint":"bb","offset_mm":12,"around":"angle","angle_deg":180}});
+    let doc = assembly::set_cables(&doc, &json!({"guides":[drain],"routes":[]}), &r).unwrap();
+    let report = workshop(&doc, &r);
+    let holes = report["drilling"]["holes"].as_array().unwrap();
+    assert_eq!(holes.len(), 2, "{holes:?}");
+    let bolt = &holes[0];
+    assert_eq!(
+        (bolt["kind"].as_str(), bolt["host"].as_str()),
+        (Some("boss"), Some("bb_shell"))
+    );
+    assert_eq!(
+        (bolt["thread"].as_str(), bolt["diameter_mm"].as_f64()),
+        (Some("M5"), Some(5.))
+    );
+    assert!((bolt["angle_deg"].as_f64().unwrap().abs() - 180.).abs() < 1e-9);
+    let drain = &holes[1];
+    assert_eq!(
+        (drain["kind"].as_str(), drain["fitting"].as_str()),
+        (Some("port"), Some("drain"))
+    );
+    assert!((drain["station_mm"].as_f64().unwrap() - (34. + 12.)).abs() < 1e-9);
+    let csv = report["drilling_csv"].as_str().unwrap();
+    let lines: Vec<_> = csv.lines().collect();
+    assert!(lines[0].starts_with("project,id,feature,kind,host,station_mm,angle_deg"));
+    assert_eq!(lines.len(), 3);
+    assert!(
+        lines[2].contains("\"drain\"") && lines[2].contains("\"4.00 x 4.00\""),
+        "{}",
+        lines[2]
+    );
 }

@@ -143,7 +143,7 @@ def _main():
     p.add_argument('--tilt-deg',type=float,default=0)
     p.add_argument('--head-lower-extension-mm',type=float,default=0)
     p.add_argument('--head-upper-extension-mm',type=float,default=0)
-    p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv','inspection-csv'],default='json')
+    p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv','inspection-csv','drilling-csv'],default='json')
     p=sub.add_parser('annotations', help='Replace drawing annotations from a JSON array')
     p.add_argument('spec',type=Path); p.add_argument('annotations',type=Path)
     p=sub.add_parser('sheet',help='Render a physical sheet with scale and title block')

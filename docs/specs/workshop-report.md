@@ -8,6 +8,10 @@ In Studio aprire **Tubi e costruzione → Officina → Quote e distinta**. La vi
 
 Da CLI, `bikecraft workshop progetto.json` restituisce il rapporto JSON. Per salvare la tabella di attrezzaggio o la distinta, usare `--format fixture-csv` o `--format cutlist-csv`. In MCP, `frame_workshop` accetta il documento, le stesse impostazioni e `output=report|fixture_csv|cutlist_csv`. Il rapporto MCP contiene i dati strutturati e ogni CSV è disponibile su richiesta.
 
+## Drilling list (#228)
+
+For an assembly document the report adds `drilling.holes`: one row per hole the workshop drills, each boss of a mount and each port (cable entries and exits, grommets, vents, drains), shell holes included. A row gives the feature and hole ids, `kind` (`boss` or `port`), the `host`, `station_mm`, `angle_deg` and `perimeter_mm` in the shared placement convention ([feature-placement.md](feature-placement.md)), the surface point and drilling axis, `diameter_mm` and `thread` for a boss, `length_mm` × `width_mm`, fitting, tool angle and `port_status` for a port, and `shell_footprints` for a hole on the shell. `drilling_csv` is the same list with the project in the first column; `bb_shell` names the shell standard or carries the generic warning. CLI: `bikecraft workshop project.json --format drilling-csv`; MCP: `frame_workshop(..., output="drilling_csv")`. A frame without features has an empty list.
+
 ## Riferimenti di attrezzaggio
 
 - Il sistema del telaio ha origine al centro del movimento, X verso l’avantreno, Y a sinistra e Z verso l’alto. Per la dima si può scegliere il centro dell’asse posteriore come origine. L’inclinazione positiva ruota le coordinate nel piano XZ e alza la direzione verso l’avantreno. È indipendente dall’assetto delle ruote a terra.

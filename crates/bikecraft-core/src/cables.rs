@@ -318,6 +318,7 @@ impl CableLayout {
                         | "chain_drive"
                         | "seat_left"
                         | "seat_drive"
+                        | "bb_shell"
                 )
                 || !matches!(g.reference.as_deref(), None | Some("start" | "end"))
                 || !matches!(g.kind.as_str(), "guide" | "stop" | "port" | "clip")
@@ -346,6 +347,8 @@ impl CableLayout {
             }
             if let Some(placement) = &g.placement {
                 placement.validate()?;
+            } else if g.tube == "bb_shell" {
+                return Err(CoreError::validation(crate::accessories::SHELL_PLACEMENT));
             }
             if let Some(t) = &g.tool {
                 if g.kind != "port"
@@ -878,7 +881,7 @@ fn number(v: &Value) -> CoreResult<f64> {
 
 fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
     let host = Host::for_member(&g.tube, geometry, spec, &Value::Null).map_err(|error| {
-        if g.tube.ends_with("_tube") {
+        if g.tube.ends_with("_tube") || g.tube == "bb_shell" {
             error
         } else {
             CoreError::geometry(format!(
@@ -985,6 +988,10 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
     )
     .map(|mut out: Value| {
         out["placement"] = resolved.report(&g.tube, &g.id, outward, &reference);
+        if g.tube == "bb_shell" {
+            let radius = g.length_mm.max(g.width_mm) / 2.;
+            out["shell_footprints"] = crate::bb_shell::footprints(surface, radius, geometry, spec);
+        }
         if let Some((axis, tool)) = port {
             out["tool"] = tool;
             if g.tool.is_some() {

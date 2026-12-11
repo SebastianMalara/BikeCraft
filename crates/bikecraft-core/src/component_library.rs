@@ -1109,6 +1109,10 @@ pub fn apply(
             json!({"travel_mm":travel, "compression_mm":compression}),
         );
     }
+    if family == "bb_shell" && !doc["frame"]["geometry"]["bb_standard"].is_null() {
+        // The generic shell is no recorded standard (#228).
+        geometry.insert("bb_standard".into(), Value::Null);
+    }
     let mut edits = json!({"changes":geometry});
     if family == "seat_sleeve" {
         let mut sleeve = doc["frame"]["geometry"][slot].clone();

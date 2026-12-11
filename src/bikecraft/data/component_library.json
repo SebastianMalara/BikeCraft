@@ -5120,13 +5120,13 @@
     {
       "library_version": 1,
       "id": "bb-cable-guide-m5",
-      "revision": 1,
+      "revision": 2,
       "name": "Boss guida cavi sotto il movimento",
       "family": "feature_boss",
       "generator_version": "features-0.1.0",
       "geometry_level": "envelope",
       "parameters": {
-        "tube": "down_tube",
+        "tube": "bb_shell",
         "equipment": "bosses",
         "count": 1,
         "spacing_mm": 64.0,
@@ -5134,8 +5134,8 @@
         "boss_diameter_mm": 10.0,
         "boss_height_mm": 3.0,
         "placement": {
-          "reference": "miter_start",
-          "offset_mm": 8.0,
+          "reference": "start",
+          "offset_mm": 34.0,
           "around": "angle",
           "angle_deg": 180.0
         }
@@ -5144,7 +5144,7 @@
         "/parameters/tube": {
           "basis": "assumed",
           "reference": null,
-          "note": "Placeholder host: the guide bolts into the BB shell once shell holes are supported."
+          "note": "The guide bolts into the underside of the bottom bracket shell."
         },
         "/parameters/equipment": {
           "basis": "assumed",
@@ -5179,12 +5179,12 @@
         "/parameters/placement/reference": {
           "basis": "assumed",
           "reference": null,
-          "note": "Typical position; adjust to the frame."
+          "note": "Centre plane of a 68 mm shell; use half the shell width for another."
         },
         "/parameters/placement/offset_mm": {
           "basis": "assumed",
           "reference": null,
-          "note": "Typical position; adjust to the frame."
+          "note": "Centre plane of a 68 mm shell; use half the shell width for another."
         },
         "/parameters/placement/around": {
           "basis": "assumed",

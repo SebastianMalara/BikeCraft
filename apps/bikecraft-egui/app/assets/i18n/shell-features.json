@@ -702,5 +702,77 @@
     "es": "ranura girada o con radio",
     "fr": "lumière tournée ou à rayon",
     "pt": "rasgo rodado ou com raio"
+  },
+  "cables.tube.bb_shell": {
+    "it": "Scatola movimento",
+    "en": "Bottom bracket shell",
+    "de": "Tretlagergehäuse",
+    "es": "Caja de pedalier",
+    "fr": "Boîtier de pédalier",
+    "pt": "Caixa do movimento central"
+  },
+  "features.bb.standard": {
+    "it": "Standard della scatola",
+    "en": "Shell standard",
+    "de": "Gehäusestandard",
+    "es": "Estándar de la caja",
+    "fr": "Standard du boîtier",
+    "pt": "Padrão da caixa"
+  },
+  "features.bb.generic": {
+    "it": "Generica (non verificata)",
+    "en": "Generic (not verified)",
+    "de": "Generisch (nicht geprüft)",
+    "es": "Genérica (sin verificar)",
+    "fr": "Générique (non vérifié)",
+    "pt": "Genérica (não verificada)"
+  },
+  "features.bb.custom": {
+    "it": "Personalizzata",
+    "en": "Custom",
+    "de": "Benutzerdefiniert",
+    "es": "Personalizada",
+    "fr": "Personnalisé",
+    "pt": "Personalizada"
+  },
+  "features.bb.eccentric": {
+    "it": "Eccentrico",
+    "en": "Eccentric",
+    "de": "Exzenter",
+    "es": "Excéntrico",
+    "fr": "Excentrique",
+    "pt": "Excêntrico"
+  },
+  "features.bb.thread": {
+    "it": "Filettatura",
+    "en": "Thread",
+    "de": "Gewinde",
+    "es": "Rosca",
+    "fr": "Filetage",
+    "pt": "Rosca"
+  },
+  "features.bb.kind.press_fit": {
+    "it": "Press-fit, senza filetto",
+    "en": "Press-fit, no thread",
+    "de": "Press-Fit, ohne Gewinde",
+    "es": "Press-fit, sin rosca",
+    "fr": "Press-fit, sans filetage",
+    "pt": "Press-fit, sem rosca"
+  },
+  "features.bb.kind.eccentric": {
+    "it": "Sede per eccentrico, senza filetto",
+    "en": "Eccentric insert seat, no thread",
+    "de": "Sitz für Exzentereinsatz, ohne Gewinde",
+    "es": "Alojamiento para excéntrico, sin rosca",
+    "fr": "Logement d'excentrique, sans filetage",
+    "pt": "Alojamento para excêntrico, sem rosca"
+  },
+  "features.bb.genericNote": {
+    "it": "Scatola generica: filettatura, interfaccia e compatibilità non sono verificate finché non scegli uno standard.",
+    "en": "Generic shell: thread, interface and compatibility are not verified until you choose a standard.",
+    "de": "Generisches Gehäuse: Gewinde, Schnittstelle und Kompatibilität sind erst geprüft, wenn du einen Standard wählst.",
+    "es": "Caja genérica: rosca, interfaz y compatibilidad no se verifican hasta que elijas un estándar.",
+    "fr": "Boîtier générique : filetage, interface et compatibilité ne sont pas vérifiés tant que vous ne choisissez pas un standard.",
+    "pt": "Caixa genérica: rosca, interface e compatibilidade não são verificadas até escolher um padrão."
   }
 }

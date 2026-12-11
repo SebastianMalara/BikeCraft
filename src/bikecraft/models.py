@@ -1,3 +1,6 @@
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -51,6 +54,13 @@ class FrontCargo(StrictModel):
     variant: Literal['diamond', 'step-through', 'mixte', 'branched']
 
 
+@lru_cache(maxsize=1)
+def bb_standards():
+    """The sourced bottom bracket shell standards (#228), by id."""
+    table = json.loads((Path(__file__).parent / 'data' / 'bb_standards.json').read_text(encoding='utf-8'))
+    return {entry['id']: entry for entry in table['standards']}
+
+
 class FrameSpec(StrictModel):
     name: str = "Albarda 3 M - reference"
     reach: float = Field(default=382, gt=100, lt=2400)
@@ -65,6 +75,8 @@ class FrameSpec(StrictModel):
     bb_width: float = Field(default=68, gt=30, lt=150)
     bb_od: float = Field(default=40, gt=20, lt=80)
     bb_bore: float | None = Field(default=None, gt=0, description="Unthreaded CAD bore in mm; default is OD minus 4 mm")
+    bb_standard: str | None = Field(default=None, exclude_if=lambda v: v is None,
+                                    description="Bottom bracket shell standard id from data/bb_standards.json, or custom; absent for the generic shell (#228)")
     chainstay_layout: Literal["legacy_yoke", "tubular"] = "legacy_yoke"
     head_od: float = Field(default=52, gt=30, lt=90)
     head_upper_od: float | None = Field(default=None, gt=30, lt=90, exclude_if=lambda value: value is None,
@@ -125,6 +137,12 @@ class FrameSpec(StrictModel):
             raise ValueError("Invalid frame family or reach")
         if self.bb_bore is not None and self.bb_bore >= self.bb_od:
             raise ValueError("BB bore must be below shell OD")
+        if self.bb_standard not in (None, 'custom'):
+            standard = bb_standards().get(self.bb_standard)
+            if standard is None:
+                raise ValueError(f"Unknown bottom bracket standard {self.bb_standard}.")
+            if abs(self.bb_width - standard['width_mm']) > 1e-6 or self.bb_bore is None or abs(self.bb_bore - standard['bore_mm']) > 1e-6:
+                raise ValueError(f"A {standard['label']} shell is {standard['width_mm']:g} mm wide with a {standard['bore_mm']:g} mm bore; choose custom to change them.")
         if self.head_id >= min(self.head_diameters):
             raise ValueError("Head tube ID must be below both outside diameters")
         if self.seat_wall*2 >= self.seat_od: raise ValueError("Invalid seat wall")

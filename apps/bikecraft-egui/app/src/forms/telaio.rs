@@ -15,7 +15,7 @@ use crate::forms::{format, unit_text};
 use crate::i18n::Lang;
 
 pub const PANELS: &[Panel] = &[
-    Panel { cmd: "rear", frame_lock: true, build: rear, apply: apply_fields, instant: no_instant, action: no_action },
+    Panel { cmd: "rear", frame_lock: true, build: rear, apply: apply_fields, instant: rear_instant, action: no_action },
     Panel { cmd: "references", frame_lock: false, build: references, apply: apply_none, instant: no_instant, action: no_action },
     Panel { cmd: "topology", frame_lock: true, build: topology, apply: apply_topology, instant: no_instant, action: no_action },
     Panel { cmd: "add_tube", frame_lock: true, build: add_tube, apply: apply_add_tube, instant: no_instant, action: add_tube_action },
@@ -65,11 +65,7 @@ fn rear(c: &Ctx) -> Form {
     if c.geometry()["rear_tire_width"].is_number() {
         f.push(c.geo("rear_tire_width", Unit::Mm));
     }
-    f.push(c.geo("bb_width", Unit::Mm).at(Anchor::Point("bb")));
-    f.push(c.geo("bb_od", Unit::Mm));
-    if c.geometry()["bb_bore"].is_number() {
-        f.push(c.geo("bb_bore", Unit::Mm));
-    }
+    bb_shell(c, &mut f);
     let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular").to_string();
     f.push(c.choice(
         "chainstay_layout",
@@ -79,6 +75,62 @@ fn rear(c: &Ctx) -> Form {
     ));
     f.notes.push(c.t("geometry.rearModeHelp"));
     f
+}
+
+/// The BB shell (#228): a sourced standard fixes the width and bore, which
+/// then show as values; generic and custom shells keep them editable.
+fn bb_shell(c: &Ctx, f: &mut Form) {
+    let geo = c.geometry();
+    let id = geo["bb_standard"].as_str().unwrap_or("generic");
+    let table = bikecraft_core::bb_standards()["standards"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let mut options = vec![("generic".to_string(), c.t("features.bb.generic"))];
+    for s in table {
+        let label = if s["kind"] == "eccentric" {
+            format!("{} Ø{} × {}", c.t("features.bb.eccentric"), s["bore_mm"], s["width_mm"])
+        } else {
+            s["label"].as_str().unwrap_or_default().to_string()
+        };
+        options.push((s["id"].as_str().unwrap_or_default().to_string(), label));
+    }
+    options.push(("custom".into(), c.t("features.bb.custom")));
+    f.push(c.choice("bb_standard", "features.bb.standard", options, id).behaviour(Behaviour::Instant));
+    let standard = table.iter().find(|s| s["id"] == id);
+    if let Some(s) = standard {
+        for key in ["bb_width", "bb_bore"] {
+            let field = c.geo(key, Unit::Mm);
+            f.info(key, &field.label, c.mm(geo[key].as_f64()));
+        }
+        let thread = s["thread"]["designation"]
+            .as_str()
+            .map_or_else(|| c.t(&format!("features.bb.kind.{}", s["kind"].as_str().unwrap_or(""))), str::to_string);
+        f.info("bb_thread", &c.t("features.bb.thread"), thread);
+    } else {
+        f.push(c.geo("bb_width", Unit::Mm).at(Anchor::Point("bb")));
+    }
+    f.push(c.geo("bb_od", Unit::Mm));
+    if standard.is_none() && geo["bb_bore"].is_number() {
+        f.push(c.geo("bb_bore", Unit::Mm));
+    }
+    if id == "generic" {
+        f.notes.push(c.t("features.bb.genericNote"));
+    }
+}
+
+/// Choosing a BB standard writes it with its width and bore, and a shell
+/// outside diameter at least the standard's, in one edit.
+fn rear_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    if key != "bb_standard" {
+        return Ok(None);
+    }
+    let d = app.doc();
+    let geo = engine::geometry(&d.document);
+    let table = bikecraft_core::bb_standards()["standards"].as_array().cloned().unwrap_or_default();
+    let mut changes: Vec<(&str, Value)> = vec![("bb_standard", if value == "generic" { Value::Null } else { json!(value) })];
+    if let Some(s) = table.iter().find(|s| s["id"] == value) {
+        let od = geo["bb_od"].as_f64().unwrap_or(0.0).max(s["od_mm"].as_f64().unwrap_or(0.0));
+        changes.extend([("bb_width", s["width_mm"].clone()), ("bb_bore", s["bore_mm"].clone()), ("bb_od", json!(od))]);
+    }
+    app.engine.set_fields(&d.document, &d.drawing.scene, &changes, false).map(Some)
 }
 
 fn reference_choice(c: &Ctx) -> Field {

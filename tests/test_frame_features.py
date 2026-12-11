@@ -84,3 +84,54 @@ def test_port_tools_validate_in_python_and_solve_in_the_native_core():
     assert hole['tool']['cut_limits'] == ['tool_angle', 'slot_shape']
     assert hole['port_status'] == 'marker_only'
     assert len(hole['tool']['opening']['developed_mm']) == 48
+
+
+SHELL = {'reference': 'joint', 'joint': 'bb', 'offset_mm': 0, 'angle_deg': 180}
+
+
+def test_bb_standards_validate_in_python_and_in_the_native_core():
+    from bikecraft.models import FrameSpec, bb_standards
+    assert {'bsa-68', 'bsa-73', 'italian-70', 't47-68', 't47-86', 'bb30-68', 'pf30-68', 'bb86', 'bb92',
+            'eccentric-54-68'} <= set(bb_standards())
+    spec = FrameSpec.model_validate({'bb_standard': 'bsa-73', 'bb_width': 73, 'bb_bore': 33.65})
+    assert spec.model_dump()['bb_standard'] == 'bsa-73'
+    assert 'bb_standard' not in FrameSpec().model_dump()
+    for bad in ({'bb_standard': 'bsa-73', 'bb_width': 68, 'bb_bore': 33.65}, {'bb_standard': 'bsa-73', 'bb_width': 73},
+                {'bb_standard': 'nope'}):
+        with pytest.raises(ValidationError, match='custom|Unknown'):
+            FrameSpec.model_validate(bad)
+    assert FrameSpec.model_validate({'bb_standard': 'custom', 'bb_width': 71}).bb_width == 71
+    document = run('project.new', {'preset': 'road'})['document']
+    t47 = {'bb_standard': 't47-86', 'bb_width': 86.5, 'bb_bore': 45.92, 'bb_od': 50.8}
+    document = run('project.geometry', {'document': document, 'changes': t47})['document']
+    assert document['geometry']['bb_standard'] == 't47-86'
+    with pytest.raises(Exception, match='choose custom'):
+        run('project.geometry', {'document': document, 'changes': {'bb_width': 68}})
+    # The workshop report names the shell; the document reopens with its standard.
+    report = run('frame.workshop', {'document': document})
+    assert report['bb_shell']['thread']['designation'] == 'M47 × 1.0'
+    normalized = run('document.normalize', {'document': document})
+    assert normalized.get('document', normalized)['geometry']['bb_standard'] == 't47-86'
+
+
+def test_shell_holes_need_a_placement_and_reach_the_drilling_list():
+    with pytest.raises(ValidationError, match='needs a placement'):
+        AccessoryMount.model_validate({'id': 'bolt', 'tube': 'bb_shell'})
+    with pytest.raises(ValidationError, match='needs a placement'):
+        CableGuide.model_validate({'id': 'drain', 'tube': 'bb_shell', 'kind': 'port', 'length_mm': 4, 'width_mm': 4,
+                                   'stand_off_mm': 0, 'fitting': 'drain'})
+    bolt = AccessoryMount.model_validate({'id': 'bolt', 'tube': 'bb_shell', 'count': 1, 'boss_height_mm': 1, 'placement': SHELL})
+    drain = CableGuide.model_validate({'id': 'drain', 'tube': 'bb_shell', 'kind': 'port', 'length_mm': 4, 'width_mm': 4,
+                                       'stand_off_mm': 0, 'fitting': 'drain',
+                                       'placement': {**SHELL, 'offset_mm': 12}})
+    document = run('project.new', {'preset': 'road'})['document']
+    document = run('assembly.accessories', {'document': document, 'mounts': [bolt.model_dump(mode='json')]})['document']
+    document = run('assembly.cables', {'document': document,
+                                       'changes': {'guides': [drain.model_dump(mode='json')]}})['document']
+    report = run('frame.workshop', {'document': document})
+    holes = report['drilling']['holes']
+    assert [(h['kind'], h['host']) for h in holes] == [('boss', 'bb_shell'), ('port', 'bb_shell')]
+    assert holes[1]['station_mm'] == pytest.approx(34 + 12)
+    assert holes[1]['shell_footprints'] == []
+    assert report['drilling_csv'].splitlines()[0].startswith('project,id,feature,kind,host')
+    assert len(report['drilling_csv'].splitlines()) == 3

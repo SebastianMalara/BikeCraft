@@ -13,7 +13,7 @@ from .geometry import add, cross, norm, scale, sub, unit
 class AccessoryMount(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,31}$')
     tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube', 'fork_left', 'fork_right',
-                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive'] = 'down_tube'
+                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive', 'bb_shell'] = 'down_tube'
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=90, ge=-180, le=180, strict=True)
@@ -35,6 +35,8 @@ class AccessoryMount(StrictModel):
         if ((self.thread == 'plain') != (self.bore_diameter_mm is not None)
                 or (self.bore_diameter_mm or 0) >= self.boss_diameter_mm):
             raise ValueError('Invalid accessory mount parameters')
+        if self.tube == 'bb_shell' and self.placement is None:
+            raise ValueError('A feature on the bottom bracket shell needs a placement: clock angle and offset from the centre plane.')
         return self
 
 

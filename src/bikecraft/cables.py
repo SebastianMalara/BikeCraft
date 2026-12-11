@@ -28,7 +28,7 @@ class PortTool(StrictModel):
 class CableGuide(StrictModel):
     id: Identifier
     tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube',
-                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive'] = 'down_tube'
+                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive', 'bb_shell'] = 'down_tube'
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=0, ge=-180, le=180, strict=True)
@@ -56,6 +56,8 @@ class CableGuide(StrictModel):
         if self.tool is not None and (self.kind != 'port' or (self.tool.end_radius_mm or 0) > self.width_mm / 2):
             raise ValueError('Only ports take a tool: normal or radial axis, tilts within ±60°, '
                              'slot angle within ±90° and an end radius up to half the width.')
+        if self.tube == 'bb_shell' and self.placement is None:
+            raise ValueError('A feature on the bottom bracket shell needs a placement: clock angle and offset from the centre plane.')
         return self
 
 

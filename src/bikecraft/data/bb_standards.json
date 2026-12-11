@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "standards": [
+    {
+      "id": "bsa-68",
+      "label": "BSA 68",
+      "kind": "threaded",
+      "width_mm": 68,
+      "bore_mm": 33.65,
+      "od_mm": 40,
+      "thread": {
+        "designation": "1.370 in × 24 TPI",
+        "hands": "Drive side left-hand, non-drive side right-hand",
+        "major_mm": 34.798,
+        "pitch_mm": 1.0583
+      },
+      "sources": [
+        "https://www.sheldonbrown.com/cribsheet-bottombrackets.html",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-tapping-threading-chasing-and-facing"
+      ],
+      "note": "Bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "bsa-73",
+      "label": "BSA 73",
+      "kind": "threaded",
+      "width_mm": 73,
+      "bore_mm": 33.65,
+      "od_mm": 40,
+      "thread": {
+        "designation": "1.370 in × 24 TPI",
+        "hands": "Drive side left-hand, non-drive side right-hand",
+        "major_mm": 34.798,
+        "pitch_mm": 1.0583
+      },
+      "sources": [
+        "https://www.sheldonbrown.com/cribsheet-bottombrackets.html",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-tapping-threading-chasing-and-facing"
+      ],
+      "note": "Bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "italian-70",
+      "label": "Italian 70",
+      "kind": "threaded",
+      "width_mm": 70,
+      "bore_mm": 34.85,
+      "od_mm": 40,
+      "thread": {
+        "designation": "36 mm × 24 TPI",
+        "hands": "Both sides right-hand",
+        "major_mm": 36.0,
+        "pitch_mm": 1.0583
+      },
+      "sources": [
+        "https://www.sheldonbrown.com/numbers.html",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "Bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "t47-68",
+      "label": "T47 68",
+      "kind": "threaded",
+      "width_mm": 68,
+      "bore_mm": 45.92,
+      "od_mm": 50.8,
+      "thread": {
+        "designation": "M47 × 1.0",
+        "hands": "One right-hand and one left-hand side",
+        "major_mm": 47.0,
+        "pitch_mm": 1.0
+      },
+      "sources": [
+        "https://www.hambini.com/?p=10226",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "Bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. Outside diameter of the Paragon BB2040 T47 shell in the BikeCraft catalogue.",
+      "od_basis": "declared"
+    },
+    {
+      "id": "t47-86",
+      "label": "T47 86.5",
+      "kind": "threaded",
+      "width_mm": 86.5,
+      "bore_mm": 45.92,
+      "od_mm": 50.8,
+      "thread": {
+        "designation": "M47 × 1.0",
+        "hands": "One right-hand and one left-hand side",
+        "major_mm": 47.0,
+        "pitch_mm": 1.0
+      },
+      "sources": [
+        "https://www.hambini.com/?p=10226",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "Bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. The 86.5 mm road variant (T47i). Outside diameter of the Paragon BB2040 T47 shell in the BikeCraft catalogue.",
+      "od_basis": "declared"
+    },
+    {
+      "id": "bb30-68",
+      "label": "BB30 68",
+      "kind": "press_fit",
+      "width_mm": 68,
+      "bore_mm": 42,
+      "od_mm": 46,
+      "thread": null,
+      "sources": [
+        "https://www.sheldonbrown.com/cribsheet-unthreaded-bottombrackets.html",
+        "https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards"
+      ],
+      "note": "Bearings press straight into the 42 mm bore and sit on circlips. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "pf30-68",
+      "label": "PF30 68",
+      "kind": "press_fit",
+      "width_mm": 68,
+      "bore_mm": 46,
+      "od_mm": 50,
+      "thread": null,
+      "sources": [
+        "https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "Cups press into the 46 mm bore. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "bb86",
+      "label": "BB86",
+      "kind": "press_fit",
+      "width_mm": 86.5,
+      "bore_mm": 41,
+      "od_mm": 45,
+      "thread": null,
+      "sources": [
+        "https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "PF41 cups in an 86.5 mm road shell. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "bb92",
+      "label": "BB92",
+      "kind": "press_fit",
+      "width_mm": 89.5,
+      "bore_mm": 41,
+      "od_mm": 45,
+      "thread": null,
+      "sources": [
+        "https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards",
+        "https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology"
+      ],
+      "note": "PF41 cups in an 89.5 mm shell, named BB92 after the width with both cups. Shell outside diameter is a typical value (assumed); use the shell maker's figure.",
+      "od_basis": "assumed"
+    },
+    {
+      "id": "eccentric-54-68",
+      "label": "Eccentric shell 54 × 68",
+      "kind": "eccentric",
+      "width_mm": 68,
+      "bore_mm": 54,
+      "od_mm": 59,
+      "thread": null,
+      "sources": [
+        "https://rodbikes.com/bushnell-ebb/eccentric-build-specs.html",
+        "https://bicyclewarehouse.com/products/eccentric-bottom-bracket-shell-54mm-diameter-66mm-width-silver"
+      ],
+      "note": "Shell interface for an eccentric insert (Bushnell type, 53.8–54 mm bore). The insert, its bearings and its offset are not modelled; choose the insert maker's dimensions.",
+      "od_basis": "declared"
+    }
+  ]
+}

@@ -473,7 +473,8 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     through vent or drain ports. A port may set tool {axis: normal|radial,
     tilt_along_deg, tilt_side_deg (±60, toward the tube end and the positive
     angular side), slot_angle_deg (±90), end_radius_mm}; the solved port reports
-    the tool axis, the wall opening and its cut limits. preset records a library preset id. A route has an id, ordered waypoints, optional
+    the tool axis, the wall opening and its cut limits. A guide or port on bb_shell
+    (drain, internal routing) needs a placement and reports shell_footprints. preset records a library preset id. A route has an id, ordered waypoints, optional
     purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
     opening_mm smaller than its usable diameter width_mm. Route routing is
     unspecified (default), external, internal or mixed. Mixed routes require
@@ -498,7 +499,11 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     empty list to remove all mounts. A fork mount requires a mounted fork.
     thread is M5 (default), M4, M5_rivnut or plain; a plain hole needs
     bore_diameter_mm (3-12). Mounts may also sit on chain_left, chain_drive,
-    seat_left and seat_drive (eyelets). preset records a library preset id.
+    seat_left and seat_drive (eyelets), or on bb_shell (a threaded shell hole,
+    such as a cable guide bolt; it needs a placement: angle 0 on top, +90
+    forward, offset from the centre plane with reference joint bb). The solved
+    boss on the shell lists shell_footprints, the mating tubes whose end covers
+    the hole. preset records a library preset id.
     Instead of reference/distance_mm/clock_deg a mount may carry placement:
     {reference: start|end|percent|joint|miter_start|miter_end, offset_mm,
     joint (a frame point such as bb or down_head_joint), percent,
@@ -1570,14 +1575,15 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 @mcp.tool()
 def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', tilt_deg: float = 0,
                    head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
-                   output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv'] = 'report') -> dict:
-    """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward."""
+                   output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'] = 'report') -> dict:
+    """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward.
+    The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included)."""
     result = native_runtime.run('frame.workshop', {'document':document,'setup':{
         'origin':origin,'tilt_deg':tilt_deg,
         'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm}})
     if output != 'report':
         return {'format':'csv','filename':output.replace('_csv','')+'.csv','csv':result[output]}
-    for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv'):
+    for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'):
         result.pop(key)
     return result
 

@@ -321,3 +321,53 @@ fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
     assert!(error(a).is_none(), "{:?}", error(a));
     assert!(guide(a, id).get("tool").is_none());
 }
+
+fn frame_geometry(a: &BikeCraftApp) -> &Value {
+    &a.doc().document["frame"]["geometry"]
+}
+
+/// BB shell standards (#228): the rear panel writes a standard with its width,
+/// bore and outside diameter in one edit and shows them as values; custom
+/// makes them editable again; the generic shell keeps its note. A feature
+/// moved onto the shell lands under it, on the centre plane.
+#[test]
+fn a_bb_standard_sets_the_shell_and_features_sit_on_it() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("rear");
+    let generic = a.form().unwrap();
+    assert!(generic.fields.iter().any(|f| f.key == "bb_width"));
+    assert!(generic.notes.iter().any(|n| n.contains("not verified")), "{:?}", generic.notes);
+    let before = a.doc().history.current();
+    a.form_instant("bb_standard", "t47-68");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    let g = frame_geometry(a);
+    assert_eq!(g["bb_standard"], "t47-68");
+    assert_eq!((g["bb_width"].as_f64(), g["bb_bore"].as_f64(), g["bb_od"].as_f64()), (Some(68.0), Some(45.92), Some(50.8)));
+    assert_eq!(a.doc().history.current(), before + 1);
+    let form = a.form().unwrap();
+    let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
+    assert_eq!(info("bb_thread"), "M47 × 1.0");
+    assert!(form.notes.iter().all(|n| !n.contains("not verified")));
+    // Width and bore are values now: the panel has no editable width.
+    set(a, "bb_od", "52");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!(frame_geometry(a)["bb_od"].as_f64(), Some(52.0));
+    a.form_instant("bb_standard", "custom");
+    set(a, "bb_width", "70");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!((frame_geometry(a)["bb_standard"].as_str(), frame_geometry(a)["bb_width"].as_f64()), (Some("custom"), Some(70.0)));
+    a.form_instant("bb_standard", "generic");
+    assert!(frame_geometry(a)["bb_standard"].is_null());
+
+    // A drain moved onto the shell: centre plane, underneath.
+    add(a, "drain-4");
+    set(a, "tube", "bb_shell");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let placement = &guide(a, "guida-1")["placement"];
+    assert_eq!((placement["reference"].as_str(), placement["joint"].as_str()), (Some("joint"), Some("bb")));
+    let at = point(&solved(a, "guides", "guida-1")["placement"]["surface_mm"]);
+    let od = frame_geometry(a)["bb_od"].as_f64().unwrap();
+    // The scene is in the ground pose: a slight pitch moves the point by microns.
+    assert!(at[0].abs() < 0.01 && at[1].abs() < 1e-6 && (at[2] + od / 2.0).abs() < 0.01, "{at:?}");
+}

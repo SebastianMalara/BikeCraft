@@ -69,3 +69,25 @@ Il criterio «Norme/licenze e campo di applicazione verificati» di #22 resta qu
 ## Frame feature presets (#226)
 
 The boss and port presets of the component library (`feature_boss`, `feature_port`) are marked assumed. M4 and M5 threads, the 64 mm bottle-cage pattern, eyelet positions and port sizes are common practice, not values taken from a standard, and BikeCraft does not claim conformity for them. Check them against the parts and the frame maker's own rules.
+
+
+## Bottom bracket shell standards (#228)
+
+The frame geometry records the chosen shell in `bb_standard`: an id from [`bb_standards.json`](../../src/bikecraft/data/bb_standards.json), `custom`, or nothing for the generic shell. A standard fixes `bb_width` and `bb_bore`; changing either needs the explicit `custom` choice, which keeps the dimensions and drops the standard's thread data. The outside diameter stays editable: choosing a standard raises `bb_od` to at least the table value and never lowers it. Applying the generic `bb_shell` library preset clears a recorded standard. A document without `bb_standard` opens and solves as before, with the generic warning: thread, interface and compatibility are not verified until a standard is chosen.
+
+| id | Label | Kind | Width mm | Bore mm | OD mm | Thread | Sources |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bsa-68` | BSA 68 | threaded | 68 | 33.65 | 40 (assumed) | 1.370 in × 24 TPI (drive side left-hand, non-drive side right-hand) | [1](https://www.sheldonbrown.com/cribsheet-bottombrackets.html), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-tapping-threading-chasing-and-facing) |
+| `bsa-73` | BSA 73 | threaded | 73 | 33.65 | 40 (assumed) | 1.370 in × 24 TPI (drive side left-hand, non-drive side right-hand) | [1](https://www.sheldonbrown.com/cribsheet-bottombrackets.html), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-tapping-threading-chasing-and-facing) |
+| `italian-70` | Italian 70 | threaded | 70 | 34.85 | 40 (assumed) | 36 mm × 24 TPI (both sides right-hand) | [1](https://www.sheldonbrown.com/numbers.html), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `t47-68` | T47 68 | threaded | 68 | 45.92 | 50.8 (declared) | M47 × 1.0 (one right-hand and one left-hand side) | [1](https://www.hambini.com/?p=10226), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `t47-86` | T47 86.5 | threaded | 86.5 | 45.92 | 50.8 (declared) | M47 × 1.0 (one right-hand and one left-hand side) | [1](https://www.hambini.com/?p=10226), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `bb30-68` | BB30 68 | press-fit | 68 | 42 | 46 (assumed) | — | [1](https://www.sheldonbrown.com/cribsheet-unthreaded-bottombrackets.html), [2](https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards) |
+| `pf30-68` | PF30 68 | press-fit | 68 | 46 | 50 (assumed) | — | [1](https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `bb86` | BB86 | press-fit | 86.5 | 41 | 45 (assumed) | — | [1](https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `bb92` | BB92 | press-fit | 89.5 | 41 | 45 (assumed) | — | [1](https://www.bikeradar.com/advice/buyers-guides/the-complete-guide-to-bottom-bracket-standards), [2](https://www.parktool.com/en-us/blog/repair-help/bottom-bracket-standards-and-terminology) |
+| `eccentric-54-68` | Eccentric shell 54 × 68 | eccentric | 68 | 54 | 59 (declared) | — | [1](https://rodbikes.com/bushnell-ebb/eccentric-build-specs.html), [2](https://bicyclewarehouse.com/products/eccentric-bottom-bracket-shell-54mm-diameter-66mm-width-silver) |
+
+For threaded shells the bore is the internal thread's basic minor diameter, major diameter minus 1.0825 × pitch. Press-fit bores are the nominal bearing or cup seats. Outside diameters marked assumed are typical values, not part of the standard; use the shell maker's figure. The eccentric entry is a shell interface for a Bushnell-type insert (53.8–54 mm bore): the insert, its bearings and its adjustable offset are not modelled. BikeCraft records the standard and its sources; it does not claim conformity for a shell.
+
+`assembly.solve` and `frame.workshop` report `bb_shell`: the standard, width, bore and outside diameter, the label, kind, thread and sources of a standard, or the generic or custom warning. In the app, **Frame › Rear** has the standard choice; with a standard chosen, width and bore show as values and the thread is listed. [Tests](../../crates/bikecraft-core/src/feature_tests.rs)
