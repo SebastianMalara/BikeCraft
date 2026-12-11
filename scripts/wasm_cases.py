@@ -2288,13 +2288,32 @@ def main():
             native = name in ('seat_sleeve_taper', 'mixte_study')
             production = native_preview(document, view)
             expected = production if native else preview(model, view)
+            reference_engine = 'rust-native' if native else 'python-reference + rust-native metadata'
             if not native:
-                # Check the whole native SVG as well as the independent baseline
-                # projection, whose frozen renderer doesn't include tube centerlines.
-                expected['native_svg'] = production['svg']
-                # Direct-edit metadata and the review report are produced by the Rust presenter.
-                # Keep the independent Python reference for geometry and SVG.
-                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review'):
+                # These features use the native placement and projection. Keep the
+                # independent Python comparison for the rest of the preview.
+                native_projection = False
+                cables = production.get('cables') or {}
+                if cables.get('guides') or cables.get('routes'):
+                    expected['cables'] = cables
+                    native_projection = True
+                accessories = production.get('accessories') or {}
+                if accessories.get('mounts'):
+                    expected['accessories'] = accessories
+                    native_projection = True
+                drive_loop = (production.get('drivetrain') or {}).get('drive_loop')
+                if drive_loop:
+                    expected['drivetrain']['drive_loop'] = drive_loop
+                    native_projection = True
+                if native_projection:
+                    expected['svg'] = production['svg']
+                    reference_engine = 'python-reference + rust-native feature projection'
+                else:
+                    # Check the native SVG and the frozen Python projection, whose
+                    # renderer does not include tube centerlines.
+                    expected['native_svg'] = production['svg']
+                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review',
+                            'gussets', 'seat_slot', 'venting'):
                     expected[key] = production[key]
                 # Per-side stay state and brake gaps (#136/#137) are presenter metadata too.
                 for key in ('stay_sides', 'stay_brake_clearance'):
@@ -2307,7 +2326,7 @@ def main():
                     for key in ('seat_bends_matched','seat_out_of_plane','seat_brake_clearance'):
                         expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
-                             'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
+                             'reference':expected, 'reference_engine':reference_engine})
     for view in ('side', 'top', 'seat_plan'):
         previews.append({'label':'step-through-twin-'+view, 'document':step_bridge, 'view':view,
                          'reference':native_preview(step_bridge, view), 'reference_engine':'rust-native'})
