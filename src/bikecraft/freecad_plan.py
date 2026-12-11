@@ -4,6 +4,7 @@ import math
 from .diagnostics import PublicInputError
 from . import native_runtime
 from .geometry import cross, norm, sub, unit
+from .rear_triangle import plate_holes
 from .steering import rotation
 from .tubing_cad import section_envelope
 
@@ -445,11 +446,25 @@ def _explicit_rear_bodies(rear):
         bodies.append(_rear_bridge('rear_' + role, bridge))
     carrier = dropouts['carrier_origin_mm']
     for side, sign in (('left', 1), ('drive', -1)):
+        origin = [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]]
+        x_axis = dropouts.get('plate_x_axis', [1,0,0])
+        y_axis = [-sign*v for v in dropouts.get('plate_z_axis', [0,0,1])]
+        holes = plate_holes(dropouts, side)
+        if len(holes) > 1:
+            # The shared plate profile (#239): local y is the plate z axis times -sign.
+            bodies.append({
+                'name': 'rear_dropout_' + side, 'kind': 'mounting_plate',
+                'origin_mm': origin, 'x_axis': x_axis, 'y_axis': y_axis,
+                'normal_axis': cross(x_axis, y_axis),
+                'length_mm': dropouts['plate_length_mm'], 'height_mm': dropouts['plate_height_mm'],
+                'thickness_mm': dropouts['plate_thickness_mm'],
+                'holes': [{'x_mm': h['x_mm'], 'y_mm': -sign*h['z_mm'], 'diameter_mm': h['diameter_mm']}
+                          for h in holes],
+            })
+            continue
         bodies.append({
             'name': 'rear_dropout_' + side, 'kind': 'dropout_plate',
-            'origin': [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]],
-            'x_axis': dropouts.get('plate_x_axis', [1,0,0]),
-            'y_axis': [-sign*v for v in dropouts.get('plate_z_axis', [0,0,1])],
+            'origin': origin, 'x_axis': x_axis, 'y_axis': y_axis,
             'length': dropouts['plate_length_mm'], 'height': dropouts['plate_height_mm'],
             'thickness': dropouts['plate_thickness_mm'],
             'hole_diameter': dropouts['axle_diameter_mm'],

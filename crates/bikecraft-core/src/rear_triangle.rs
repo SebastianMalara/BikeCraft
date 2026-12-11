@@ -120,6 +120,12 @@ pub struct Dropouts {
     pub slider_position_mm: f64,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub hoods: BTreeMap<String, DropoutHood>,
+    /// Hanger area and eyelet holes of the plate profile (#239), as JSON
+    /// ([`crate::dropout_plate::PlateFittings`]); absent on the legacy generic
+    /// plates. Kept as JSON and read by [`Dropouts::plate_fittings`], which keeps
+    /// the web build's startup module small.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fittings: Option<Value>,
 }
 impl Default for Dropouts {
     fn default() -> Self {
@@ -136,6 +142,7 @@ impl Default for Dropouts {
             slider_max_mm: 0.,
             slider_position_mm: 0.,
             hoods: BTreeMap::new(),
+            fittings: None,
         }
     }
 }
@@ -197,7 +204,28 @@ impl Dropouts {
         {
             return invalid("Invalid dropout hood cylinder");
         }
+        if let Some(fittings) = self.plate_fittings()? {
+            if self.mode != "fixed" || self.hub_seat_diameter_mm.is_some() {
+                return invalid(
+                    "Plate fittings require a fixed dropout plate without a hub recess",
+                );
+            }
+            fittings.validate(
+                self.plate_length_mm,
+                self.plate_height_mm,
+                self.axle_diameter_mm,
+            )?;
+        }
         Ok(())
+    }
+
+    /// The plate fittings read from [`Dropouts::fittings`].
+    pub fn plate_fittings(&self) -> CoreResult<Option<crate::dropout_plate::PlateFittings>> {
+        let parsed = self
+            .fittings
+            .clone()
+            .map(crate::dropout_plate::PlateFittings::try_from);
+        parsed.transpose().map_err(CoreError::validation)
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1410,6 +1438,9 @@ pub(crate) fn resolve_dropouts(d: &Dropouts, rear: P, old: f64) -> CoreResult<Va
             })
             .collect();
         dropouts["hood_envelopes"] = json!(hoods);
+    }
+    if let Some(fittings) = d.plate_fittings()?.filter(|f| !f.is_empty()) {
+        dropouts["fittings"] = Value::from(fittings);
     }
     Ok(dropouts)
 }

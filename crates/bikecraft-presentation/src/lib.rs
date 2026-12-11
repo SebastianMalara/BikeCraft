@@ -967,7 +967,24 @@ fn rear_projection(
             let bottom = y + height / 2.;
             let slot_left = carrier_x - n(&d["slider_max_mm"]);
             let slot_right = carrier_x - n(&d["slider_min_mm"]);
-            write!(markup,"<path d=\"M {xmin:.3} {top:.3} H {xmax:.3} V {bottom:.3} H {xmin:.3} Z M {slot_left:.3} {:.3} H {slot_right:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_right:.3} {:.3} H {slot_left:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_left:.3} {:.3} Z\" {surface} fill-rule=\"evenodd\"/>",
+            // Fitting holes of the shared plate profile (#239), at plate offsets.
+            let side_name = if role == "dropout_left" {
+                "left"
+            } else {
+                "drive"
+            };
+            let mut fittings = String::new();
+            for hole in bikecraft_core::dropout_plate::profiles(d)
+                .map(|[l, r]| if side_name == "left" { l } else { r })
+                .map(|p| p.holes)
+                .unwrap_or_default()
+                .iter()
+                .skip(1)
+            {
+                let (cx, cy, r) = (carrier_x + hole.x_mm, y - hole.z_mm, hole.diameter_mm / 2.);
+                write!(fittings, " M {:.3} {cy:.3} A {r:.3} {r:.3} 0 1 0 {:.3} {cy:.3} A {r:.3} {r:.3} 0 1 0 {:.3} {cy:.3} Z", cx + r, cx - r, cx + r).unwrap();
+            }
+            write!(markup,"<path d=\"M {xmin:.3} {top:.3} H {xmax:.3} V {bottom:.3} H {xmin:.3} Z M {slot_left:.3} {:.3} H {slot_right:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_right:.3} {:.3} H {slot_left:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_left:.3} {:.3} Z{fittings}\" {surface} fill-rule=\"evenodd\"/>",
                 y-radius,y+radius,y-radius).unwrap();
             extents.extend([(xmin, top), (xmax, bottom)]);
         } else {

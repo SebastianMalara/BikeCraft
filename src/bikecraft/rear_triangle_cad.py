@@ -3,6 +3,7 @@ import math
 
 from .geometry import add, sub, scale, unit, cross, norm
 from .steering import dot
+from .rear_triangle import plate_holes
 
 
 def _command(command_id, **params):
@@ -177,6 +178,14 @@ def dropout_commands(side, data):
     # A point in material selects the annular region regardless of profile order.
     slot_extent = max(abs(data['slider_min_mm']), abs(data['slider_max_mm'])) + data['axle_diameter_mm']/2
     material_point = [(length/2 + slot_extent)/2, 0]
+    fittings = plate_holes(data, side)[1:]
+    if fittings:
+        # Fitting holes (#239) keep a web from every edge, so a point 1 mm in
+        # from a corner is always material. Sketch y is the plate z times -sign.
+        opening = opening + [_command('sketch.circle.center', center=[h['x_mm'], -sign*h['z_mm']],
+                                      radius=h['diameter_mm']/2) for h in fittings]
+        entities = entities + [f'c{i + 2}' for i in range(len(fittings))]
+        material_point = [length/2 - 1, height/2 - 1]
     commands = [_command('sketch.create', plane=plane, name=sketch), *opening,
                 _command('sketch.line', points=[[-length/2, -height/2], [length/2, -height/2],
                          [length/2, height/2], [-length/2, height/2]], closed=True, ids=outlines, infer=False),
@@ -550,6 +559,7 @@ def expected_bodies(rear):
     for side, sign in [('left', 1), ('drive', -1)]:
         ref, thickness = d[side+'_reference_y_mm'], d['plate_thickness_mm']
         volume = (d['plate_length_mm']*d['plate_height_mm']-area(d['axle_diameter_mm']))*thickness
+        volume -= sum(math.pi*(h['diameter_mm']/2)**2 for h in plate_holes(d, side)[1:])*thickness
         depth = d['hub_seat_recess_depth_mm'][side]
         if depth and d['hub_seat_diameter_mm'] is not None:
             volume -= depth*(area(d['hub_seat_diameter_mm'])-area(d['axle_diameter_mm']))

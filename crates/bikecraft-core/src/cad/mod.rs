@@ -7,7 +7,7 @@
 //! `project.cad_mesh` accepts the same payload and returns a [PreviewMesh].
 //! Rust viewers can call [preview_mesh] for typed vertex and index buffers.
 
-mod rear;
+pub(crate) mod rear;
 mod studies;
 
 use crate::{

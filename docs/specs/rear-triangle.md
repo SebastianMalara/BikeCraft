@@ -97,6 +97,21 @@ gomma–yoke e corona–yoke nella posa montata e pedivelle–foderi
 bassi sul giro nominale completo.
 [Condizioni, distanze e limiti](../harnesses/project-tasks.md#verifica-congiunta-di-gomma-corona-e-pedivelle)
 
+## Dropout plate profile and DXF
+
+The two generic dropout plates share one 2D profile (`crates/bikecraft-core/src/dropout_plate.rs`). Its outline is the axle-centred `plate_length_mm` × `plate_height_mm` rectangle that the 3D plates, drawings, clearance checks and the Python adapters already read. Holes use axle-relative plate coordinates: `x` along the plate x axis (forward on an unrotated plate), `z` up.
+
+Optional `dropouts.fittings` adds, on a fixed plate without a hub recess:
+
+- `hanger`: a rectangular area of the drive plate kept for a derailleur hanger (`x_mm`, `z_mm`, `length_mm`, `height_mm`), with an optional bolt hole at its centre (`hole_diameter_mm`, 0 = none);
+- `eyelets`: up to four holes on both plates (`x_mm`, `z_mm`, `diameter_mm`).
+
+The hanger area must lie on the plate. Every fitting hole keeps a 2 mm web from the plate edges, the axle hole and the other holes. Without `fittings` the plates are the legacy generic plates, unchanged in the resolved geometry and the CAD bodies.
+
+In the egui rear editor (**Tubes → Rear triangle**), **Hanger area** and **Eyelet hole** add a generic default and grow the plate to cover it; editing their numbers grows it again when needed. **Fit outline to axle, stays and fittings** sets the plate to the smallest axle-centred size that covers the axle hole (and slider travel), every stay end with its radius, the hanger area and the eyelets, keeping 6 mm of material. **Export plates DXF (1:1, mm)** downloads both plates in one file: millimetre units, seen from the drive side with forward to the right, the left plate at the origin and the drive plate to its right. The outlines are closed polylines on `OUTLINE`, the holes circles on `HOLES`, and the side names, plate thickness and the generic note on `TEXT`.
+
+The 3D plate is a `dropout_plate` body (axle hole only) or a `mounting_plate` body with the same holes, built from the same profile by the Rust CAD plan, the FreeCAD plan and the SolidCraft commands. The plate is generic study geometry: it does not certify any axle, hanger or dropout standard, and the DXF says so. [Profile and DXF tests](../../crates/bikecraft-core/src/dropout_plate.rs) · [Python and CAD adapters](../../tests/test_dropout_plate_profile.py)
+
 ## Catalogue bent stays
 
 A declared stay may carry `catalog_tube`, a snapshot of one
