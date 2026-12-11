@@ -234,3 +234,16 @@ def test_finished_jobs_past_the_retention_period_are_deleted(tmp_path, monkeypat
     assert not (tmp_path / old['job_id']).exists()
     assert all((tmp_path / job['job_id']).is_dir() for job in (recent, running, undated))
     assert jobs.removed == {old['job_id']}
+
+
+@pytest.mark.parametrize('setting', ['', '0', '-1', 'nan', 'soon'])
+def test_a_bad_retention_setting_keeps_fresh_results(tmp_path, monkeypatch, setting):
+    monkeypatch.setenv('BIKECRAFT_JOB_RETENTION_DAYS', setting)
+    jobs = BuildJobs(tmp_path)
+    monkeypatch.setattr(jobs, '_launch', lambda folder, job: (jobs._save(folder, job), job)[1])
+    document = json.loads(Path('examples/albarda-custom-m.json').read_text())
+    done = jobs.start(document, 'done')
+    path = tmp_path / done['job_id'] / 'job.json'
+    path.write_text(json.dumps({**json.loads(path.read_text()), 'status': 'complete', 'updated_at': time.time() - 60}))
+    jobs.start(document, 'next')
+    assert (tmp_path / done['job_id']).is_dir()

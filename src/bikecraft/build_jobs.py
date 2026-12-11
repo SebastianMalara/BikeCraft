@@ -109,7 +109,12 @@ class BuildJobs:
 
     def _prune(self):
         """Delete finished jobs untouched for the retention period (under the lock)."""
-        days = float(os.environ.get('BIKECRAFT_JOB_RETENTION_DAYS', RETENTION_DAYS))
+        try:
+            days = float(os.environ.get('BIKECRAFT_JOB_RETENTION_DAYS') or RETENTION_DAYS)
+        except ValueError:
+            days = RETENTION_DAYS
+        if not (math.isfinite(days) and days > 0):  # '0' or 'nan' would delete fresh results
+            days = RETENTION_DAYS
         cutoff = time.time() - days * 86400
         for folder in self.root.iterdir():
             if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir(): continue
