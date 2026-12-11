@@ -150,6 +150,25 @@ def test_workshop_rejects_invalid_setup_and_cli_exports_csv():
     assert row['basis'] == 'setup_offset' and row['head_lower_extension_mm'] == '12.000000'
 
 
+def test_facing_allowance_lengthens_head_and_shell_cuts_only():
+    """#245, `tests/fixtures/workshop_wave3/allowance-245.json`."""
+    case = json.loads(Path('tests/fixtures/workshop_wave3/allowance-245.json').read_text())
+    doc = fixture('road')
+    plain = parts(report(doc))
+    raw = subprocess.check_output([sys.executable,'-m','bikecraft.cli','workshop',str(FIXTURES/'road.json'),
+                                   '--head-allowance-mm','1','2.5','--bb-allowance-mm','0.5','1.5'],text=True)
+    faced = parts(json.loads(raw))
+    for member, expected in case['expected'].items():
+        if member in ('head_tube', 'bb_shell'):
+            assert faced[member]['lengths']['finished_mm'] == expected['finished_mm']
+            assert faced[member]['lengths']['cut_mm'] == pytest.approx(expected['cut_mm'])
+            assert plain[member]['lengths']['cut_mm'] == expected['finished_mm']
+    assert {k:v for k,v in faced.items() if k not in ('head_tube','bb_shell')} == \
+        {k:v for k,v in plain.items() if k not in ('head_tube','bb_shell')}
+    with pytest.raises(native_runtime.NativeCoreError):
+        report(doc, bb_drive_allowance_mm=-1)
+
+
 def test_cutlist_pairs_a_tapered_tube_by_generator_across_different_end_diameters():
     doc = fixture('round_taper_miter')
     top = parts(report(doc))['top_tube']

@@ -1577,12 +1577,16 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 @mcp.tool()
 def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', tilt_deg: float = 0,
                    head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
+                   head_allowance_mm: tuple[float, float] = (0, 0), bb_allowance_mm: tuple[float, float] = (0, 0),
                    output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'] = 'report') -> dict:
     """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward.
-    The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included)."""
+    The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included).
+    head_allowance_mm (top, bottom) and bb_allowance_mm (left, drive) add facing stock to those cut lengths; finished lengths stay."""
+    from .core_payloads import workshop_allowance
     result = native_runtime.run('frame.workshop', {'document':document,'setup':{
         'origin':origin,'tilt_deg':tilt_deg,
-        'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm}})
+        'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm,
+        **workshop_allowance(head_allowance_mm, bb_allowance_mm)}})
     if output != 'report':
         return {'format':'csv','filename':output.replace('_csv','')+'.csv','csv':result[output]}
     for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'):

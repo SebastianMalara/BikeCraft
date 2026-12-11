@@ -1,17 +1,13 @@
 {
   "generated_at": "a564fab8",
   "issue": 245,
-  "status": "Fixture only. #245 adds the allowance after #235 settles finished and cut lengths.",
+  "status": "Landed: `allowance` is the frame.workshop setup; tests in workshop.rs and tests/test_workshop.py.",
   "document": "tests/fixtures/core_contract/v1/road.json",
   "allowance": {
-    "head_tube": {
-      "top_mm": 1.0,
-      "bottom_mm": 2.5
-    },
-    "bb_shell": {
-      "left_mm": 0.5,
-      "drive_mm": 1.5
-    }
+    "head_top_allowance_mm": 1.0,
+    "head_bottom_allowance_mm": 2.5,
+    "bb_left_allowance_mm": 0.5,
+    "bb_drive_allowance_mm": 1.5
   },
   "baseline": {
     "head_length_mm": 140.0,

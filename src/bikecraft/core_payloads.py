@@ -270,6 +270,10 @@ class WorkshopSetup(ContractModel):
     tilt_deg: float = Field(default=0, ge=-45, le=45, strict=True)
     head_lower_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
     head_upper_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
+    head_top_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    head_bottom_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    bb_left_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    bb_drive_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
 
 
 class FrameWorkshop(DocumentPayload):
@@ -362,3 +366,9 @@ PAYLOAD_MODELS = {'drivetrain.lab.analyze': DrivetrainLabAnalyze, 'drivetrain.la
 def operation_schemas():
     """JSON schemas for each payload in the contract operation registry."""
     return {name: model.model_json_schema() for name, model in PAYLOAD_MODELS.items()}
+
+
+def workshop_allowance(head_mm=(0, 0), bb_mm=(0, 0)):
+    """#245: the workshop setup keys of a facing allowance per head tube end and BB shell side."""
+    return {'head_top_allowance_mm': float(head_mm[0]), 'head_bottom_allowance_mm': float(head_mm[1]),
+            'bb_left_allowance_mm': float(bb_mm[0]), 'bb_drive_allowance_mm': float(bb_mm[1])}

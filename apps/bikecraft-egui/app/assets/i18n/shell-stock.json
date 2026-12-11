@@ -1,0 +1,50 @@
+{
+  "shop.allowance": {
+    "it": "Sovrametallo di sfacciatura",
+    "en": "Facing allowance",
+    "de": "Planzugabe",
+    "es": "Sobrante de refrentado",
+    "fr": "Surépaisseur de dressage",
+    "pt": "Sobremetal de facejamento"
+  },
+  "shop.allow.head_top": {
+    "it": "Sterzo, estremo alto",
+    "en": "Head tube, top end",
+    "de": "Steuerrohr, oben",
+    "es": "Tubo de dirección, arriba",
+    "fr": "Douille, haut",
+    "pt": "Caixa de direção, topo"
+  },
+  "shop.allow.head_bottom": {
+    "it": "Sterzo, estremo basso",
+    "en": "Head tube, bottom end",
+    "de": "Steuerrohr, unten",
+    "es": "Tubo de dirección, abajo",
+    "fr": "Douille, bas",
+    "pt": "Caixa de direção, base"
+  },
+  "shop.allow.bb_left": {
+    "it": "Scatola, lato sinistro",
+    "en": "BB shell, left side",
+    "de": "Tretlagergehäuse, links",
+    "es": "Caja de pedalier, izquierda",
+    "fr": "Boîtier, côté gauche",
+    "pt": "Caixa do pedaleiro, esquerda"
+  },
+  "shop.allow.bb_drive": {
+    "it": "Scatola, lato trasmissione",
+    "en": "BB shell, drive side",
+    "de": "Tretlagergehäuse, Antriebsseite",
+    "es": "Caja de pedalier, lado transmisión",
+    "fr": "Boîtier, côté transmission",
+    "pt": "Caixa do pedaleiro, lado transmissão"
+  },
+  "shop.allowHelp": {
+    "it": "Materiale da asportare dopo la saldatura: si aggiunge al taglio; la lunghezza finita e il disegno non cambiano.",
+    "en": "Stock faced or reamed off after welding: added to the cut length; the finished length and the drawing stay.",
+    "de": "Nach dem Schweißen plangefräste Zugabe: zur Schnittlänge addiert; Fertiglänge und Zeichnung bleiben.",
+    "es": "Material refrentado tras soldar: se suma al corte; la longitud final y el dibujo no cambian.",
+    "fr": "Matière dressée après soudage : ajoutée à la coupe ; la longueur finie et le dessin restent.",
+    "pt": "Material facejado após a soldadura: soma-se ao corte; o comprimento final e o desenho mantêm-se."
+  }
+}

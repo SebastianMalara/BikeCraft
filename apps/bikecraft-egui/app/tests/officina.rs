@@ -622,3 +622,46 @@ fn cut_list_shows_finished_and_cut_lengths_and_butt_warnings() {
     let warnings = texts(&a).into_iter().filter(|t| t.starts_with("⚠") && t.contains("mm short")).count();
     assert_eq!(warnings, diagnostics.len());
 }
+
+/// #245: the cut list's facing allowance lengthens only the head tube and BB
+/// shell cuts; their finished lengths, the fixture setup and the project stay.
+#[test]
+fn facing_allowance_lengthens_head_and_shell_cuts() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    let plain = table(&a, "cutlist.members");
+    set(&mut a, "head_top", "1");
+    set(&mut a, "head_bottom", "2.5");
+    set(&mut a, "bb_left", "0.5");
+    set(&mut a, "bb_drive", "1.5");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a), None);
+    let rows = table(&a, "cutlist.members");
+    let row = |rows: &[Vec<String>], label: &str| rows.iter().find(|r| r[0] == label).cloned().unwrap();
+    let head = a.lang().t("shop.memberLabels.head_tube").to_string();
+    let shell = a.lang().t("shop.memberLabels.bb_shell").to_string();
+    let n = |s: &str| s.parse::<f64>().unwrap();
+    for (label, extra) in [(&head, 3.5), (&shell, 2.0)] {
+        let [before, after] = [row(&plain, label), row(&rows, label)];
+        assert_eq!(after[3], before[3], "{label}: finished length stays");
+        assert_eq!(n(&before[4]), n(&before[3]), "{label}: no allowance, cut = finished");
+        assert!((n(&after[4]) - n(&after[3]) - extra).abs() < 1e-9, "{label}: {after:?}");
+    }
+    // Every other tube keeps its row; the CSV carries the same cut lengths.
+    let others = |rows: &[Vec<String>]| rows.iter().filter(|r| r[0] != head && r[0] != shell).cloned().collect::<Vec<_>>();
+    assert_eq!(others(&rows), others(&plain));
+    let csv = String::from_utf8(file(&mut a, "download").1).unwrap();
+    let head_row = csv.lines().find(|l| l.contains("\"head_tube\"")).unwrap();
+    assert!(head_row.contains(&format!("\"{:.6}\"", n(&row(&rows, &head)[4]))), "{head_row}");
+    // The fixture view keeps its setup; a negative allowance is refused.
+    a.form_select("view", "fixture".into());
+    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0.0");
+    a.form_select("view", "cutlist".into());
+    set(&mut a, "bb_left", "-1");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidFixture")));
+    assert_eq!(snapshot(&a), before, "the allowance is a workshop setting, not a project edit");
+}

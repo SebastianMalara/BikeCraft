@@ -64,6 +64,10 @@ With no method, or TIG and fillet brazing at a zero gap, `cut_mm` and `finished_
 
 The cut list CSV appends `finished_mm`, `cut_mm`, the start and end `method`, `kind` and `depth_mm`, and `butt_short_mm` (the largest shortfall of the member). In the egui app the cut list shows **Finished** and **Cut** columns, the method's cut for each end in the tube detail and each butt warning as a note. [Tests](../../crates/bikecraft-core/src/workshop.rs) cover a lugged top tube, a sleeved top tube end at the seat tube, a mixed frame and the butt warning.
 
+## Facing and reaming allowance (#245)
+
+Head tubes and BB shells are cut long and faced or reamed after welding. The workshop setup takes that stock per end: `head_top_allowance_mm`, `head_bottom_allowance_mm`, `bb_left_allowance_mm` and `bb_drive_allowance_mm` (0 to 50 mm, default 0). The `head_tube` and `bb_shell` rows then carry `lengths` with `finished_mm` equal to the declared head tube length or shell width, `cut_mm` equal to that plus both allowances, and `allowance_mm` as `[top, bottom]` or `[left, drive]`. The cut list CSV fills their `finished_mm` and `cut_mm` columns. The drawing, the sheet and every other row keep the finished dimensions, and the tube purchase CSV of #208 keeps its own, separate procurement allowance on the developed length. In the egui app the **Cut list** view of the workshop window has the four fields and **Apply**; the tube detail shows the allowance. CLI: `--head-allowance-mm TOP BOTTOM --bb-allowance-mm LEFT DRIVE`; MCP: `head_allowance_mm` and `bb_allowance_mm`. The allowance is a workshop setting, like the fixture setup: it does not change the project.
+
 ## Finished-frame inspection
 
 The report also carries the finished-frame readings of the project (#242): `inspection.design` with the current design values, `inspection.records` with each record's design, measured value, signed deviation, tolerance and result, and `inspection_csv`. In the egui app the **Inspection** view of the workshop window lists them and downloads the CSV. The readings, their datum and how records stay bound to the measured revision are in [Finished-frame inspection](frame-inspection.md).

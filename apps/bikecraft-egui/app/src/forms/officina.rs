@@ -283,7 +283,10 @@ fn setup_of(sel: &BTreeMap<String, String>) -> Value {
 
 /// `workshop.js: calculate`'s error mapping.
 fn workshop_error(lang: Lang, e: &str) -> String {
-    let key = if e == "Invalid fixture tilt, extension or support spacing" { "shop.invalidFixture" } else { "shop.failure" };
+    let key = match e {
+        "Invalid fixture tilt, extension or support spacing" | "Invalid facing or reaming allowance" => "shop.invalidFixture",
+        _ => "shop.failure",
+    };
     lang.t(key).into()
 }
 
@@ -349,6 +352,18 @@ fn workshop(ctx: &Ctx) -> Form {
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
     } else {
+        // #245: facing and reaming stock, added to the head tube and BB shell cuts.
+        form.heading(&ctx.t("shop.allowance"));
+        for (key, field, unit, _) in &SETUP_FIELDS[3..] {
+            let v = setup[*field].as_f64().unwrap_or(0.0);
+            form.push(Field::new(
+                *key,
+                ctx.t(&format!("shop.allow.{key}")),
+                Kind::Number { unit: *unit, min: Some(0.0), max: Some(50.0) },
+                format(ctx.units, *unit, v),
+            ));
+        }
+        form.push(button(WINDOW_APPLY, ctx.t("shop.apply")).hint(ctx.t("shop.allowHelp")));
         form.push(line("cutlist.title", ctx.t("shop.cutlist"), ctx.t("shop.cutHelp")));
         let members = array(&report["cutlist"]["members"]);
         let rows = members
@@ -497,6 +512,9 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
         out.push((t("shop.finishedLength"), length(lang, &lengths["finished_mm"])));
         out.push((t("shop.cutLength"), length(lang, &lengths["cut_mm"])));
     }
+    if let [a, b] = array(&lengths["allowance_mm"]) {
+        out.push((t("shop.allowance"), format!("{} + {} mm", number(lang, a), number(lang, b))));
+    }
     let finished = &row["finished"];
     if truthy(finished) {
         out.push((t("shop.label10"), range(lang, &finished["pointwise_span_mm"])));
@@ -522,27 +540,36 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
     out
 }
 
-/// The setup typed in the window, range-checked as Studio's inputs (tilt ±45°,
-/// extensions ±100 mm).
+/// The setup typed in the window over the last one applied, range-checked as
+/// Studio's inputs (tilt ±45°, extensions ±100 mm; #245 allowances 0–50 mm). A
+/// view shows only some of these fields; the others keep their applied values.
 fn typed_setup(app: &BikeCraftApp) -> Result<Value, String> {
     let lang = app.lang();
     let units = app.settings.units;
     let invalid = || lang.t("shop.invalidFixture").to_string();
-    let number = |key: &str, unit: Unit, limit: f64| {
-        let v = typed(app, key).and_then(|t| parse(units, unit, &t)).ok_or_else(invalid)?;
-        if v.abs() > limit {
-            return Err(invalid());
+    let mut setup = setup_of(&app.panel().map(|p| p.sel.clone()).unwrap_or_default());
+    for (key, field, unit, [min, max]) in SETUP_FIELDS {
+        if let Some(text) = typed(app, key) {
+            let v = parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(invalid)?;
+            setup[*field] = json!(v);
         }
-        Ok(v)
-    };
-    let origin = typed(app, "origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)).unwrap_or_else(|| "bb".into());
-    Ok(json!({
-        "origin": origin,
-        "tilt_deg": number("tilt", Unit::Deg, 45.0)?,
-        "head_lower_extension_mm": number("lower", Unit::Mm, 100.0)?,
-        "head_upper_extension_mm": number("upper", Unit::Mm, 100.0)?,
-    }))
+    }
+    if let Some(origin) = typed(app, "origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)) {
+        setup["origin"] = json!(origin);
+    }
+    Ok(setup)
 }
+
+/// (field key, setup key, unit, range) of the typed setup.
+const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
+    ("tilt", "tilt_deg", Unit::Deg, [-45.0, 45.0]),
+    ("lower", "head_lower_extension_mm", Unit::Mm, [-100.0, 100.0]),
+    ("upper", "head_upper_extension_mm", Unit::Mm, [-100.0, 100.0]),
+    ("head_top", "head_top_allowance_mm", Unit::Mm, [0.0, 50.0]),
+    ("head_bottom", "head_bottom_allowance_mm", Unit::Mm, [0.0, 50.0]),
+    ("bb_left", "bb_left_allowance_mm", Unit::Mm, [0.0, 50.0]),
+    ("bb_drive", "bb_drive_allowance_mm", Unit::Mm, [0.0, 50.0]),
+];
 
 fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     clear_error(app);
