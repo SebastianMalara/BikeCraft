@@ -27,14 +27,6 @@ fn is_assembly(document: &Value) -> bool {
     document.get("assembly_version").is_some()
 }
 
-fn frame(document: &Value) -> &Value {
-    if is_assembly(document) {
-        &document["frame"]
-    } else {
-        document
-    }
-}
-
 /// The revision a record measures: the project without its readings, so adding a
 /// record does not make the design look changed.
 pub fn design_revision(document: &Value) -> String {
@@ -47,7 +39,7 @@ pub fn design_revision(document: &Value) -> String {
 }
 
 fn records(document: &Value) -> Vec<Value> {
-    frame(document)["inspection"]["records"].as_array().cloned().unwrap_or_default()
+    crate::engine::frame(document)["inspection"]["records"].as_array().cloned().unwrap_or_default()
 }
 
 /// The id a new record gets: the first free `m<n>`.
@@ -179,15 +171,20 @@ pub fn save(d: &Draft) -> Outcome {
     let design = design_now(&context(d.app));
     let mut readings = Vec::new();
     for (id, unit, default) in READINGS {
-        let Some(measured) = d.num(&format!("m:{id}"), unit) else {
-            if d.text(&format!("m:{id}")).is_some_and(|t| !t.is_empty()) {
+        let (m, t) = (format!("m:{id}"), format!("t:{id}"));
+        // An untouched field keeps the stored value: its text is rounded for display.
+        let old = existing.and_then(|i| reading(Some(&records[i]), id));
+        let kept = |key: &str, field: &str| old.filter(|_| d.get(field).is_none()).and_then(|r| r[key].as_f64());
+        let Some(measured) = kept("measured", &m).or_else(|| d.num(&m, unit)) else {
+            if d.text(&m).is_some_and(|t| !t.is_empty()) {
                 return Err(lang.t("inspection.invalid").into());
             }
             continue;
         };
-        let tolerance = match d.text(&format!("t:{id}")).filter(|t| !t.is_empty()) {
-            None => default,
-            Some(_) => d.num(&format!("t:{id}"), unit).filter(|t| (0. ..=100.).contains(t)).ok_or_else(|| lang.t("inspection.invalid"))?,
+        let tolerance = match (kept("tolerance", &t), d.text(&t).filter(|t| !t.is_empty())) {
+            (Some(kept), _) => kept,
+            (None, None) => default,
+            (None, Some(_)) => d.num(&t, unit).filter(|t| (0. ..=100.).contains(t)).ok_or_else(|| lang.t("inspection.invalid"))?,
         };
         let stored = existing.and_then(|i| reading(Some(&records[i]), id)).and_then(|r| r["design"].as_f64());
         let now = design.as_array().into_iter().flatten().find(|r| r["id"] == id).and_then(|r| r["value"].as_f64());

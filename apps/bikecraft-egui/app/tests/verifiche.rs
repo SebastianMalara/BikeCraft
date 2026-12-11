@@ -466,3 +466,20 @@ fn inspection_rejects_a_record_without_readings() {
     assert!(!app.apply_panel());
     assert_eq!(app.doc().history.steps().len(), 1);
 }
+
+/// Editing only the note keeps the stored readings: the fields show them rounded.
+#[test]
+fn inspection_keeps_untouched_readings_exact() {
+    let mut app = app();
+    app.open_command("inspection");
+    set(&mut app, "m:reach", "380.155");
+    set(&mut app, "t:reach", "0.125");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let reading = |app: &BikeCraftApp| app.doc().document["frame"]["inspection"]["records"][0]["readings"][0].clone();
+    assert_eq!((reading(&app)["measured"].as_f64(), reading(&app)["tolerance"].as_f64()), (Some(380.155), Some(0.125)));
+    app.open_command("inspection");
+    set(&mut app, "note", "Typo fixed");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().document["frame"]["inspection"]["records"][0]["note"], "Typo fixed");
+    assert_eq!((reading(&app)["measured"].as_f64(), reading(&app)["tolerance"].as_f64()), (Some(380.155), Some(0.125)));
+}
