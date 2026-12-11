@@ -204,6 +204,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("special", "bc-step-through", Progetto, "telaio", "forma", "U3"),
     rib!("add_tube", "bc-add-member", Progetto, "telaio", "forma", "U2"),
     rib!("features", "bc-down-tube", Progetto, "telaio", "forma", "U3"),
+    rib!("vents", "circle-dot", Progetto, "telaio", "forma", "U3"),
     rib!("lock", "bc-frame-lock", Progetto, "telaio", "vincoli", "U2"),
     rib!("solve_modes", "sliders-horizontal", Progetto, "telaio", "vincoli", "U2"),
     rib!("import_geometry", "file-input", Progetto, "telaio", "dati", "U2"),

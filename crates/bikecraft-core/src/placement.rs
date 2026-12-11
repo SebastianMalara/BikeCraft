@@ -697,6 +697,117 @@ impl Section {
     }
 }
 
+impl Outline {
+    /// The outermost crossing of the line p + s·d with the outline: the s of
+    /// the wall a tool along +d enters from outside.
+    fn far(&self, p: P2, d: P2) -> Option<f64> {
+        let quadratic = |a: f64, b: f64, c: f64| {
+            let disc = b * b - 4. * a * c;
+            (a > 1e-14 && disc >= 0.).then(|| {
+                let root = disc.sqrt();
+                [(-b - root) / (2. * a), (-b + root) / (2. * a)]
+            })
+        };
+        let mut best: Option<f64> = None;
+        let mut take = |s: f64| best = Some(best.map_or(s, |b: f64| b.max(s)));
+        match *self {
+            Self::Ellipse(a, b) => {
+                let (x, y) = (p[0] / a, p[1] / b);
+                let (u, v) = (d[0] / a, d[1] / b);
+                if let Some(roots) =
+                    quadratic(u * u + v * v, 2. * (x * u + y * v), x * x + y * y - 1.)
+                {
+                    take(roots[1]);
+                }
+            }
+            Self::Path(ref pieces) => {
+                for &piece in pieces {
+                    match piece {
+                        Seg::Line(a, b) => {
+                            let e = [b[0] - a[0], b[1] - a[1]];
+                            let den = cross2(d, e);
+                            let w = [a[0] - p[0], a[1] - p[1]];
+                            let tau = cross2(w, d) / den;
+                            if den.abs() > 1e-14 && (-1e-12..=1. + 1e-12).contains(&tau) {
+                                take(cross2(w, e) / den);
+                            }
+                        }
+                        Seg::Arc(c, r, a0, sweep) => {
+                            let w = [p[0] - c[0], p[1] - c[1]];
+                            let roots = quadratic(
+                                d[0] * d[0] + d[1] * d[1],
+                                2. * (w[0] * d[0] + w[1] * d[1]),
+                                w[0] * w[0] + w[1] * w[1] - r * r,
+                            );
+                            for s in roots.into_iter().flatten() {
+                                let theta = (w[1] + s * d[1]).atan2(w[0] + s * d[0]);
+                                let along = (theta - a0).rem_euclid(TAU);
+                                if along <= sweep + 1e-12 || TAU - along < 1e-12 {
+                                    take(s);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
+/// The opening a straight tool cuts in the outer wall (#227). The tool's
+/// profile is a slot `half` (half length along `long`, half width along
+/// `across`) with `end_radius` corners, in the plane through the feature
+/// point normal to `axis`; each profile point, swept along the axis, meets
+/// the outer surface of the host's section at that point's own station
+/// (three refinements, exact on straight round and oval hosts). Returns the
+/// wall points and their developed [along, around] coordinates relative to
+/// the feature: along the member from its station, around the outline from
+/// its perimeter position in the positive angular sense.
+pub(crate) fn opening(
+    host: &Host,
+    at: &Surface,
+    axis: Vector,
+    [long, across]: [Vector; 2],
+    half: P2,
+    end_radius: f64,
+) -> CoreResult<(Vec<Vector>, Vec<P2>)> {
+    let profile = Outline::rounded(half[0], half[1], end_radius);
+    let total = profile.length();
+    let mut points = Vec::new();
+    let mut developed = Vec::new();
+    for i in 0..48 {
+        let (_, xy, _) = profile.at(total * f64::from(i) / 48.);
+        let q = add(at.point, add(scale(long, xy[0]), scale(across, xy[1])));
+        let (mut station, mut wall) = (at.station, q);
+        let mut around = 0.;
+        for _ in 0..3 {
+            let section = Section::at(host, station.clamp(0., host.length()))?;
+            let s = section
+                .outline
+                .far(section.local(sub(q, section.origin)), section.local(axis))
+                .ok_or_else(|| CoreError::geometry("The port tool misses the tube wall."))?;
+            wall = add(q, scale(axis, s));
+            let offset = sub(wall, section.origin);
+            station += dot(offset, section.tangent);
+            let (l, _, _) = section.outline.hit(section.local(offset))?;
+            let (seam, _, _) = section.hit(section.top)?;
+            let perimeter = section.outline.length();
+            around = (l - seam - at.perimeter_mm + perimeter / 2.).rem_euclid(perimeter)
+                - perimeter / 2.;
+        }
+        points.push(wall);
+        developed.push([station - at.station, around]);
+    }
+    Ok((points, developed))
+}
+
+impl Surface {
+    pub(crate) fn section_kind(&self) -> &str {
+        &self.kind
+    }
+}
+
 /// d(ray radius)/ds at a fixed local direction: the cone of a tapered head
 /// tube or the change between stock stations tilts the surface normal.
 fn ray_slope(host: &Host, station: f64, p: P2) -> CoreResult<f64> {

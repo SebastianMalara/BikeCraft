@@ -6,6 +6,7 @@ pub mod anthropometry;
 pub mod appearance;
 pub mod assembly;
 mod bakfiets;
+mod bb_shell;
 mod beam;
 mod bikegeocalc;
 mod boss_access;
@@ -46,6 +47,7 @@ mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
 mod miters;
+pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;
 pub use miters::extra_host_envelope;
 #[cfg(test)]
@@ -74,8 +76,10 @@ pub mod templates;
 mod topology;
 pub mod tubing;
 mod uci;
+mod venting;
 mod workshop;
 pub use rider::study as rider_study;
+pub use venting::report as venting_report;
 pub use workshop::write_csv_row;
 
 use serde::Serialize;
@@ -837,7 +841,35 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     Some(value) => Some(inspection::read(value)?),
                     None => None,
                 };
-                return workshop::analyze(&spec, resources, setup, inspection.as_ref());
+                let mut report = workshop::analyze(&spec, resources, setup, inspection.as_ref())?;
+                // The shell's standard and the feature holes to drill (#228).
+                report["bb_shell"] = bb_shell::report(&spec);
+                let solved = if document.get("assembly_version").is_some() {
+                    Some(assembly::solve(document, resources)?)
+                } else {
+                    None
+                };
+                let rows = solved
+                    .as_ref()
+                    .map(bb_shell::drill_rows)
+                    .unwrap_or_default();
+                // Sealed tubes, their vents and the heat advisory (#229).
+                report["venting"] = match &solved {
+                    Some(solved) => venting::report(
+                        &spec,
+                        &solved["geometry"],
+                        solved,
+                        &document["cables"],
+                        resources,
+                    ),
+                    None => {
+                        let frame = geometry::solve(&spec, resources)?;
+                        venting::report(&spec, &frame, &Value::Null, &Value::Null, resources)
+                    }
+                };
+                report["drilling_csv"] = json!(bb_shell::drill_csv(&spec.name, &rows));
+                report["drilling"] = json!({ "holes": rows });
+                return Ok(report);
             }
             let joint = member(p, "joint")?
                 .as_str()

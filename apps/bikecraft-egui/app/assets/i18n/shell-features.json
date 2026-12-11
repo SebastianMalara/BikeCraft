@@ -582,5 +582,389 @@
     "es": "Orificio de drenaje Ø 4",
     "fr": "Trou de drainage Ø 4",
     "pt": "Furo de drenagem Ø 4"
+  },
+  "features.toolAxis": {
+    "it": "Asse dell’utensile",
+    "en": "Tool axis",
+    "de": "Werkzeugachse",
+    "es": "Eje de la herramienta",
+    "fr": "Axe de l’outil",
+    "pt": "Eixo da ferramenta"
+  },
+  "features.toolAxis.normal": {
+    "it": "Normale alla superficie",
+    "en": "Surface normal",
+    "de": "Flächennormale",
+    "es": "Normal a la superficie",
+    "fr": "Normale à la surface",
+    "pt": "Normal à superfície"
+  },
+  "features.toolAxis.radial": {
+    "it": "Radiale",
+    "en": "Radial",
+    "de": "Radial",
+    "es": "Radial",
+    "fr": "Radial",
+    "pt": "Radial"
+  },
+  "features.tiltAlong": {
+    "it": "Inclinazione verso la fine del tubo",
+    "en": "Tilt toward the tube end",
+    "de": "Neigung zum Rohrende",
+    "es": "Inclinación hacia el final del tubo",
+    "fr": "Inclinaison vers la fin du tube",
+    "pt": "Inclinação para o fim do tubo"
+  },
+  "features.tiltSide": {
+    "it": "Inclinazione laterale",
+    "en": "Sideways tilt",
+    "de": "Seitliche Neigung",
+    "es": "Inclinación lateral",
+    "fr": "Inclinaison latérale",
+    "pt": "Inclinação lateral"
+  },
+  "features.slotAngle": {
+    "it": "Rotazione dell’asola",
+    "en": "Slot rotation",
+    "de": "Drehung des Langlochs",
+    "es": "Giro de la ranura",
+    "fr": "Rotation de la lumière",
+    "pt": "Rotação do rasgo"
+  },
+  "features.endRadius": {
+    "it": "Raggio alle estremità",
+    "en": "End radius",
+    "de": "Endradius",
+    "es": "Radio de los extremos",
+    "fr": "Rayon des extrémités",
+    "pt": "Raio das extremidades"
+  },
+  "features.toolAngle": {
+    "it": "Angolo dell’utensile dalla normale",
+    "en": "Tool angle from the normal",
+    "de": "Werkzeugwinkel zur Normalen",
+    "es": "Ángulo de la herramienta desde la normal",
+    "fr": "Angle de l’outil depuis la normale",
+    "pt": "Ângulo da ferramenta desde a normal"
+  },
+  "features.opening": {
+    "it": "Apertura sulla parete (lungo × attorno)",
+    "en": "Wall opening (along × around)",
+    "de": "Wandöffnung (längs × umlaufend)",
+    "es": "Abertura en la pared (a lo largo × alrededor)",
+    "fr": "Ouverture dans la paroi (long × autour)",
+    "pt": "Abertura na parede (ao longo × em volta)"
+  },
+  "features.cut": {
+    "it": "Lavorazione",
+    "en": "Operation",
+    "de": "Bearbeitung",
+    "es": "Mecanizado",
+    "fr": "Usinage",
+    "pt": "Maquinagem"
+  },
+  "features.cut.planned": {
+    "it": "Taglio CAD previsto",
+    "en": "Planned CAD cut",
+    "de": "CAD-Schnitt vorgesehen",
+    "es": "Corte CAD previsto",
+    "fr": "Découpe CAO prévue",
+    "pt": "Corte CAD previsto"
+  },
+  "features.cut.marker": {
+    "it": "Marcatore",
+    "en": "Marker",
+    "de": "Markierung",
+    "es": "Marcador",
+    "fr": "Repère",
+    "pt": "Marcador"
+  },
+  "features.limit.host": {
+    "it": "tubo non supportato",
+    "en": "unsupported tube",
+    "de": "Rohr nicht unterstützt",
+    "es": "tubo no admitido",
+    "fr": "tube non pris en charge",
+    "pt": "tubo não suportado"
+  },
+  "features.limit.tool_angle": {
+    "it": "utensile inclinato",
+    "en": "tilted tool",
+    "de": "geneigtes Werkzeug",
+    "es": "herramienta inclinada",
+    "fr": "outil incliné",
+    "pt": "ferramenta inclinada"
+  },
+  "features.limit.slot_shape": {
+    "it": "asola ruotata o con raggio",
+    "en": "turned or radiused slot",
+    "de": "gedrehtes Langloch oder Eckradius",
+    "es": "ranura girada o con radio",
+    "fr": "lumière tournée ou à rayon",
+    "pt": "rasgo rodado ou com raio"
+  },
+  "cables.tube.bb_shell": {
+    "it": "Scatola movimento",
+    "en": "Bottom bracket shell",
+    "de": "Tretlagergehäuse",
+    "es": "Caja de pedalier",
+    "fr": "Boîtier de pédalier",
+    "pt": "Caixa do movimento central"
+  },
+  "features.bb.standard": {
+    "it": "Standard della scatola",
+    "en": "Shell standard",
+    "de": "Gehäusestandard",
+    "es": "Estándar de la caja",
+    "fr": "Standard du boîtier",
+    "pt": "Padrão da caixa"
+  },
+  "features.bb.generic": {
+    "it": "Generica (non verificata)",
+    "en": "Generic (not verified)",
+    "de": "Generisch (nicht geprüft)",
+    "es": "Genérica (sin verificar)",
+    "fr": "Générique (non vérifié)",
+    "pt": "Genérica (não verificada)"
+  },
+  "features.bb.custom": {
+    "it": "Personalizzata",
+    "en": "Custom",
+    "de": "Benutzerdefiniert",
+    "es": "Personalizada",
+    "fr": "Personnalisé",
+    "pt": "Personalizada"
+  },
+  "features.bb.eccentric": {
+    "it": "Eccentrico",
+    "en": "Eccentric",
+    "de": "Exzenter",
+    "es": "Excéntrico",
+    "fr": "Excentrique",
+    "pt": "Excêntrico"
+  },
+  "features.bb.thread": {
+    "it": "Filettatura",
+    "en": "Thread",
+    "de": "Gewinde",
+    "es": "Rosca",
+    "fr": "Filetage",
+    "pt": "Rosca"
+  },
+  "features.bb.kind.press_fit": {
+    "it": "Press-fit, senza filetto",
+    "en": "Press-fit, no thread",
+    "de": "Press-Fit, ohne Gewinde",
+    "es": "Press-fit, sin rosca",
+    "fr": "Press-fit, sans filetage",
+    "pt": "Press-fit, sem rosca"
+  },
+  "features.bb.kind.eccentric": {
+    "it": "Sede per eccentrico, senza filetto",
+    "en": "Eccentric insert seat, no thread",
+    "de": "Sitz für Exzentereinsatz, ohne Gewinde",
+    "es": "Alojamiento para excéntrico, sin rosca",
+    "fr": "Logement d'excentrique, sans filetage",
+    "pt": "Alojamento para excêntrico, sem rosca"
+  },
+  "features.bb.genericNote": {
+    "it": "Scatola generica: filettatura, interfaccia e compatibilità non sono verificate finché non scegli uno standard.",
+    "en": "Generic shell: thread, interface and compatibility are not verified until you choose a standard.",
+    "de": "Generisches Gehäuse: Gewinde, Schnittstelle und Kompatibilität sind erst geprüft, wenn du einen Standard wählst.",
+    "es": "Caja genérica: rosca, interfaz y compatibilidad no se verifican hasta que elijas un estándar.",
+    "fr": "Boîtier générique : filetage, interface et compatibilité ne sont pas vérifiés tant que vous ne choisissez pas un standard.",
+    "pt": "Caixa genérica: rosca, interface e compatibilidade não são verificadas até escolher um padrão."
+  },
+  "cmd.vents": {
+    "it": "Sfiati e scarichi",
+    "en": "Vents and drains",
+    "de": "Entlüftungen und Abläufe",
+    "es": "Respiraderos y drenajes",
+    "fr": "Évents et drains",
+    "pt": "Respiros e drenos"
+  },
+  "features.vents.unavailable": {
+    "it": "Aggiungi un elemento o una guida per vedere sfiati e scarichi.",
+    "en": "Add a feature or a cable fitting to see vents and drains.",
+    "de": "Füge ein Element oder eine Kabelführung hinzu, um Entlüftungen und Abläufe zu sehen.",
+    "es": "Añade un elemento o una guía para ver respiraderos y drenajes.",
+    "fr": "Ajoutez un élément ou un guide pour voir les évents et drains.",
+    "pt": "Adicione um elemento ou uma guia para ver respiros e drenos."
+  },
+  "features.vents.sealing": {
+    "it": "Chiusura",
+    "en": "Sealing",
+    "de": "Abschluss",
+    "es": "Cierre",
+    "fr": "Fermeture",
+    "pt": "Fecho"
+  },
+  "features.vents.ventedBy": {
+    "it": "Sfiatato da",
+    "en": "Vented by",
+    "de": "Entlüftet durch",
+    "es": "Ventilado por",
+    "fr": "Ventilé par",
+    "pt": "Ventilado por"
+  },
+  "features.vents.uncertain": {
+    "it": "Incerto: indicalo",
+    "en": "Uncertain: mark it",
+    "de": "Unsicher: bitte markieren",
+    "es": "Incierto: márcalo",
+    "fr": "Incertain : à indiquer",
+    "pt": "Incerto: marque-o"
+  },
+  "features.vents.sealed": {
+    "it": "Chiuso",
+    "en": "Sealed",
+    "de": "Geschlossen",
+    "es": "Cerrado",
+    "fr": "Fermé",
+    "pt": "Fechado"
+  },
+  "features.vents.open": {
+    "it": "Aperto",
+    "en": "Open",
+    "de": "Offen",
+    "es": "Abierto",
+    "fr": "Ouvert",
+    "pt": "Aberto"
+  },
+  "features.vents.source.inferred": {
+    "it": "dedotto",
+    "en": "inferred",
+    "de": "abgeleitet",
+    "es": "deducido",
+    "fr": "déduit",
+    "pt": "deduzido"
+  },
+  "features.vents.source.user": {
+    "it": "indicato",
+    "en": "marked",
+    "de": "markiert",
+    "es": "marcado",
+    "fr": "indiqué",
+    "pt": "marcado"
+  },
+  "features.vents.marks": {
+    "it": "Tubi chiusi o aperti",
+    "en": "Sealed or open tubes",
+    "de": "Geschlossene oder offene Rohre",
+    "es": "Tubos cerrados o abiertos",
+    "fr": "Tubes fermés ou ouverts",
+    "pt": "Tubos fechados ou abertos"
+  },
+  "features.vents.mark.auto": {
+    "it": "Automatico",
+    "en": "Automatic",
+    "de": "Automatisch",
+    "es": "Automático",
+    "fr": "Automatique",
+    "pt": "Automático"
+  },
+  "features.vents.mark.sealed": {
+    "it": "Chiuso",
+    "en": "Sealed",
+    "de": "Geschlossen",
+    "es": "Cerrado",
+    "fr": "Fermé",
+    "pt": "Fechado"
+  },
+  "features.vents.mark.open": {
+    "it": "Aperto",
+    "en": "Open",
+    "de": "Offen",
+    "es": "Abierto",
+    "fr": "Ouvert",
+    "pt": "Aberto"
+  },
+  "features.vents.proposed": {
+    "it": "Sfiati proposti",
+    "en": "Proposed vents",
+    "de": "Vorgeschlagene Entlüftungen",
+    "es": "Respiraderos propuestos",
+    "fr": "Évents proposés",
+    "pt": "Respiros propostos"
+  },
+  "features.vents.hidden.inside_down_tube_footprint": {
+    "it": "Nascosto nella scatola, sotto l'obliquo",
+    "en": "Hidden in the shell, under the down tube",
+    "de": "Im Gehäuse verborgen, unter dem Unterrohr",
+    "es": "Oculto en la caja, bajo el tubo diagonal",
+    "fr": "Caché dans le boîtier, sous le tube diagonal",
+    "pt": "Oculto na caixa, sob o tubo diagonal"
+  },
+  "features.vents.hidden.underside_near_joint": {
+    "it": "Sotto il tubo, vicino al giunto",
+    "en": "Underside, next to the joint",
+    "de": "Unterseite, nahe der Verbindung",
+    "es": "Por debajo, junto a la unión",
+    "fr": "Dessous, près de la jonction",
+    "pt": "Por baixo, junto à junta"
+  },
+  "features.vents.add": {
+    "it": "Aggiungi gli sfiati proposti",
+    "en": "Add the proposed vents",
+    "de": "Vorgeschlagene Entlüftungen hinzufügen",
+    "es": "Añadir los respiraderos propuestos",
+    "fr": "Ajouter les évents proposés",
+    "pt": "Adicionar os respiros propostos"
+  },
+  "features.vents.unvented": {
+    "it": "Chiusi senza sfiato",
+    "en": "Sealed without a vent",
+    "de": "Geschlossen ohne Entlüftung",
+    "es": "Cerrados sin respiradero",
+    "fr": "Fermés sans évent",
+    "pt": "Fechados sem respiro"
+  },
+  "features.vents.uncertain_list": {
+    "it": "Da indicare",
+    "en": "To mark",
+    "de": "Zu markieren",
+    "es": "Por marcar",
+    "fr": "À indiquer",
+    "pt": "Por marcar"
+  },
+  "features.vents.lowPoints": {
+    "it": "Punti bassi per gli scarichi",
+    "en": "Low points for drains",
+    "de": "Tiefpunkte für Abläufe",
+    "es": "Puntos bajos para drenajes",
+    "fr": "Points bas pour les drains",
+    "pt": "Pontos baixos para drenos"
+  },
+  "features.vents.noDrain": {
+    "it": "nessuno scarico",
+    "en": "no drain",
+    "de": "kein Ablauf",
+    "es": "sin drenaje",
+    "fr": "pas de drain",
+    "pt": "sem dreno"
+  },
+  "features.vents.addDrains": {
+    "it": "Aggiungi gli scarichi nei punti bassi",
+    "en": "Add drains at the low points",
+    "de": "Abläufe an den Tiefpunkten hinzufügen",
+    "es": "Añadir drenajes en los puntos bajos",
+    "fr": "Ajouter des drains aux points bas",
+    "pt": "Adicionar drenos nos pontos baixos"
+  },
+  "features.vents.warning": {
+    "it": "{tube}: chiuso senza sfiato, con giunti {methods}. Pratica uno sfiato prima di scaldarlo.",
+    "en": "{tube}: sealed with no vent and joined by {methods}. Drill a vent before heating it.",
+    "de": "{tube}: geschlossen ohne Entlüftung, verbunden durch {methods}. Vor dem Erhitzen eine Entlüftung bohren.",
+    "es": "{tube}: cerrado sin respiradero y unido por {methods}. Taladra un respiradero antes de calentarlo.",
+    "fr": "{tube} : fermé sans évent, assemblé par {methods}. Percez un évent avant de le chauffer.",
+    "pt": "{tube}: fechado sem respiro e unido por {methods}. Fure um respiro antes de o aquecer."
+  },
+  "features.vents.help": {
+    "it": "Un tubo chiuso va sfiatato prima di saldarlo o brasarlo. Ogni foro nel tubo lo sfiata: porte, scarichi, il foro sotto un boss. I foderi dipendono da forcellini e tappi: indicali tu. Ogni aggiunta è un solo passo da annullare.",
+    "en": "A sealed tube needs a vent before welding or brazing. Any hole into the tube vents it: ports, drains, the hole under a boss. The stays depend on their dropouts and caps: mark them. Each addition is one undo step.",
+    "de": "Ein geschlossenes Rohr braucht vor dem Schweißen oder Löten eine Entlüftung. Jedes Loch ins Rohr entlüftet es: Öffnungen, Abläufe, das Loch unter einer Öse. Die Streben hängen von Ausfallenden und Kappen ab: markiere sie. Jedes Hinzufügen ist ein Rückgängig-Schritt.",
+    "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
+    "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
+    "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
   }
 }

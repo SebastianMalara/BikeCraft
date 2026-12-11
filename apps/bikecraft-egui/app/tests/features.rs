@@ -288,3 +288,145 @@ fn markers_open_the_editor_and_the_tree_groups_features_by_tube() {
     assert_eq!(rows, [("features", "m:attacco-1"), ("features", "g:guida-1"), ("features", "g:guida-2")]);
     assert!(forms::has_form("features"));
 }
+
+/// Angled ports (#227): the editor writes the drilling tool, the resolved part
+/// shows the tool angle, the wall opening and why it is still a marker, and
+/// changing the kind away from a port drops the tool.
+#[test]
+fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "port-entry-down-tube");
+    let id = "guida-1";
+    assert!(guide(a, id).get("tool").is_none());
+    set(a, "tilt_along_deg", "30");
+    set(a, "end_radius_mm", "2");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    // The core stores the whole tool: the axis and untouched angles included.
+    let saved = json!({"axis":"normal","tilt_along_deg":30.0,"tilt_side_deg":0.0,"slot_angle_deg":0.0,"end_radius_mm":2.0});
+    assert_eq!(guide(a, id)["tool"], saved);
+    let tool = &solved(a, "guides", id)["tool"];
+    assert!((tool["tool_angle_deg"].as_f64().unwrap() - 30.0).abs() < 1e-6, "{tool}");
+    assert_eq!(tool["cut_limits"], json!(["tool_angle", "slot_shape"]));
+    let form = a.form().unwrap();
+    let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
+    assert_eq!(info("r.tool"), "30.0°");
+    assert!(info("r.cut").starts_with("Marker · tilted tool"), "{}", info("r.cut"));
+    // Out of range: refused before solving.
+    set(a, "tilt_side_deg", "75");
+    assert!(!a.apply_panel());
+    assert_eq!(guide(a, id)["tool"], saved);
+    // A guide has no drilling tool.
+    a.form_instant("kind", "guide");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert!(guide(a, id).get("tool").is_none());
+}
+
+fn frame_geometry(a: &BikeCraftApp) -> &Value {
+    &a.doc().document["frame"]["geometry"]
+}
+
+/// BB shell standards (#228): the rear panel writes a standard with its width,
+/// bore and outside diameter in one edit and shows them as values; custom
+/// makes them editable again; the generic shell keeps its note. A feature
+/// moved onto the shell lands under it, on the centre plane.
+#[test]
+fn a_bb_standard_sets_the_shell_and_features_sit_on_it() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("rear");
+    let generic = a.form().unwrap();
+    assert!(generic.fields.iter().any(|f| f.key == "bb_width"));
+    assert!(generic.notes.iter().any(|n| n.contains("not verified")), "{:?}", generic.notes);
+    let before = a.doc().history.current();
+    a.form_instant("bb_standard", "t47-68");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    let g = frame_geometry(a);
+    assert_eq!(g["bb_standard"], "t47-68");
+    assert_eq!((g["bb_width"].as_f64(), g["bb_bore"].as_f64(), g["bb_od"].as_f64()), (Some(68.0), Some(45.92), Some(50.8)));
+    assert_eq!(a.doc().history.current(), before + 1);
+    let form = a.form().unwrap();
+    let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
+    assert_eq!(info("bb_thread"), "M47 × 1.0");
+    assert!(form.notes.iter().all(|n| !n.contains("not verified")));
+    // Width and bore are values now: the panel has no editable width.
+    set(a, "bb_od", "52");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!(frame_geometry(a)["bb_od"].as_f64(), Some(52.0));
+    a.form_instant("bb_standard", "custom");
+    set(a, "bb_width", "70");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!((frame_geometry(a)["bb_standard"].as_str(), frame_geometry(a)["bb_width"].as_f64()), (Some("custom"), Some(70.0)));
+    a.form_instant("bb_standard", "generic");
+    assert!(frame_geometry(a)["bb_standard"].is_null());
+
+    // A drain moved onto the shell: centre plane, underneath.
+    add(a, "drain-4");
+    set(a, "tube", "bb_shell");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let placement = &guide(a, "guida-1")["placement"];
+    assert_eq!((placement["reference"].as_str(), placement["joint"].as_str()), (Some("joint"), Some("bb")));
+    let at = point(&solved(a, "guides", "guida-1")["placement"]["surface_mm"]);
+    let od = frame_geometry(a)["bb_od"].as_f64().unwrap();
+    // The scene is in the ground pose: a slight pitch moves the point by microns.
+    assert!(at[0].abs() < 0.01 && at[1].abs() < 1e-6 && (at[2] + od / 2.0).abs() < 0.01, "{at:?}");
+}
+
+/// Vents and drains (#229): the panel previews one vent per sealed tube
+/// without one, adds them in one undo step, proposes nothing twice, takes the
+/// user's marks and adds the low-point drains.
+#[test]
+fn vents_are_previewed_added_in_one_step_and_never_twice() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("vents");
+    let venting = |a: &BikeCraftApp| a.doc().drawing.scene["venting"].clone();
+    let guides = |a: &BikeCraftApp| a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len);
+    assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
+    let form = a.form().unwrap();
+    let field = |form: &forms::Form, key: &str| form.fields.iter().find(|f| f.key == key).map(|f| (f.label.clone(), f.value.clone()));
+    assert!(field(&form, "add_vents").unwrap().0.ends_with("(2)"));
+    assert!(field(&form, "vent:down_tube").unwrap().1.starts_with("Hidden in the shell"), "{:?}", field(&form, "vent:down_tube"));
+    let before = a.doc().history.current();
+    a.form_action("add_vents");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!((a.doc().history.current(), guides(a)), (before + 1, 2));
+    assert_eq!(venting(a)["proposed_vents"], json!([]));
+    assert!(field(&a.form().unwrap(), "add_vents").is_none());
+    a.go_to(before);
+    assert_eq!(guides(a), 0);
+
+    // Marks: the top tube marked open needs no vent; automatic again infers it.
+    a.form_instant("seal:top_tube", "open");
+    assert_eq!(a.doc().document["cables"]["sealed_tubes"], json!({"top_tube": false}));
+    assert_eq!(venting(a)["unvented"], json!(["down_tube"]));
+    a.form_instant("seal:top_tube", "auto");
+    assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
+
+    // Drains at the low points, also in one step.
+    let drains = venting(a)["proposed_drains"].as_array().unwrap().len();
+    assert!(drains >= 2, "{drains}");
+    let before = a.doc().history.current();
+    a.form_action("add_drains");
+    assert_eq!(a.doc().history.current(), before + 1);
+    assert_eq!(venting(a)["proposed_drains"], json!([]));
+    assert_eq!(venting(a)["low_points"][0]["drains"], json!(["drain-bb-shell"]));
+}
+
+#[test]
+fn a_frame_without_features_shows_and_adds_its_vents() {
+    let mut h = harness();
+    let frame = serde_json::from_str(include_str!("../../../../examples/albarda-m.json")).unwrap();
+    assert!(app(&mut h).load(frame, None, "opened", true));
+    let a = app(&mut h);
+    assert!(a.doc().document.get("assembly_version").is_none());
+    a.open_command("vents");
+    let proposed = a.doc().drawing.scene["venting"]["proposed_vents"].as_array().map_or(0, Vec::len);
+    assert!(proposed >= 1, "{:?}", a.doc().drawing.scene["venting"]);
+    let before = a.doc().history.current();
+    a.form_action("add_vents");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!(a.doc().history.current(), before + 1);
+    assert_eq!(a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len), proposed);
+    assert_eq!(a.doc().drawing.scene["venting"]["proposed_vents"], json!([]));
+}

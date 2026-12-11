@@ -70,6 +70,10 @@ pub struct FrameSpec {
     pub bb_width: f64,
     pub bb_od: f64,
     pub bb_bore: Option<f64>,
+    /// The chosen bottom bracket shell standard (#228): an id from
+    /// `bb_standards.json`, or `custom`; absent for the generic shell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_standard: Option<String>,
     pub chainstay_layout: String,
     pub head_od: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -138,6 +142,7 @@ impl Default for FrameSpec {
             bb_width: 68.,
             bb_od: 40.,
             bb_bore: None,
+            bb_standard: None,
             chainstay_layout: "legacy_yoke".into(),
             head_od: 52.,
             head_upper_od: None,
@@ -229,6 +234,7 @@ impl FrameSpec {
         if let Some(joining) = &self.joining {
             joining.validate()?;
         }
+        crate::bb_shell::check_standard(self)?;
         for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
             .into_iter()
             .flatten()

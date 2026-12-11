@@ -25,6 +25,8 @@ def test_registry_covers_current_numeric_dimensions():
         'front_cargo','tandem_variant',
         # Joining methods per joint, not a dimension (joining.md).
         'joining',
+        # The shell standard's id; its width and bore are the dimensions.
+        'bb_standard',
     }
 
 

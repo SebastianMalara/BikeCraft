@@ -107,6 +107,11 @@ def handoff():
          'placement': {'reference': 'end', 'offset_mm': 250, 'around': 'face', 'face': 'left', 'face_offset_mm': 5}},
     ]})['document']
     advanced_solved = run('assembly.solve', {'document': advanced})
+    tilted = run('assembly.cables', {'document': road, 'changes': {'guides': [
+        {'id': 'tilted-slot', 'kind': 'port', 'tube': 'down_tube', 'length_mm': 10, 'width_mm': 5,
+         'channels': 1, 'stand_off_mm': 0, 'placement': {'reference': 'end', 'offset_mm': 80, 'angle_deg': -90},
+         'tool': {'tilt_along_deg': 30, 'tilt_side_deg': 10, 'slot_angle_deg': 15, 'end_radius_mm': 2}}]}})['document']
+    tilted_solved = run('assembly.solve', {'document': tilted})
     return {
         'convention': 'docs/specs/feature-placement.md',
         'legacy_bottle': {'saved': legacy['accessories'][0], 'resolved': mount['placement'],
@@ -122,6 +127,9 @@ def handoff():
                                 'resolved': advanced_solved['accessories']['mounts'][0]['placement']},
         'rectangular_face_boss': {'saved': advanced['accessories'][1],
                                   'resolved': advanced_solved['accessories']['mounts'][1]['placement']},
+        # #227: tool axis, slot size and profile, wall opening and developed outline for #230/#231.
+        'tilted_slot_port': {'saved': tilted['cables']['guides'][0],
+                             'drilling': tilted_solved['cables']['drillings'][0]},
     }
 
 

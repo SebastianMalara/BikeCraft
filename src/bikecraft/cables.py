@@ -16,16 +16,25 @@ Coordinate = Annotated[float, Field(strict=True, ge=-2000, le=2000)]
 EPSILON = 1e-7
 
 
+class PortTool(StrictModel):
+    """How a port is drilled (#227); resolved by the native core."""
+    axis: Literal['normal', 'radial'] = 'normal'
+    tilt_along_deg: float = Field(default=0, ge=-60, le=60, strict=True)
+    tilt_side_deg: float = Field(default=0, ge=-60, le=60, strict=True)
+    slot_angle_deg: float = Field(default=0, ge=-90, le=90, strict=True)
+    end_radius_mm: float | None = Field(default=None, ge=0, strict=True, exclude_if=lambda v: v is None)
+
+
 class CableGuide(StrictModel):
     id: Identifier
     tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube',
-                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive'] = 'down_tube'
+                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive', 'bb_shell'] = 'down_tube'
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=0, ge=-180, le=180, strict=True)
     placement: FeaturePlacement | None = Field(default=None, exclude_if=lambda v: v is None)
     kind: Literal['guide', 'stop', 'port', 'clip'] = 'guide'
-    length_mm: float = Field(default=12, ge=3, le=60, strict=True)
+    length_mm: float = Field(default=12, ge=2, le=60, strict=True)
     width_mm: float = Field(default=5, ge=2, le=15, strict=True)
     opening_mm: float | None = Field(default=None, gt=0, strict=True, exclude_if=lambda v: v is None)
     channels: StrictInt = Field(default=1, ge=1, le=4)
@@ -33,6 +42,7 @@ class CableGuide(StrictModel):
     fitting: Literal['cable', 'grommet', 'electronic', 'vent', 'drain'] | None = Field(
         default=None, exclude_if=lambda v: v is None)
     preset: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,64}$', exclude_if=lambda v: v is None)
+    tool: PortTool | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode='after')
     def validate_port(self):
@@ -43,6 +53,13 @@ class CableGuide(StrictModel):
             raise ValueError('A cable port needs one channel and a length at least its width.')
         if self.kind != 'port' and self.fitting not in (None, 'cable'):
             raise ValueError('Only ports take a grommet, electronic, vent or drain fitting.')
+        if self.tool is not None and (self.kind != 'port' or (self.tool.end_radius_mm or 0) > self.width_mm / 2):
+            raise ValueError('Only ports take a tool: normal or radial axis, tilts within ±60°, '
+                             'slot angle within ±90° and an end radius up to half the width.')
+        if self.length_mm < 3 and self.fitting not in ('vent', 'drain'):
+            raise ValueError('Invalid cable guide parameters: only a vent or drain is shorter than 3 mm.')
+        if self.tube == 'bb_shell' and self.placement is None:
+            raise ValueError('A feature on the bottom bracket shell needs a placement: clock angle and offset from the centre plane.')
         return self
 
 
@@ -70,6 +87,9 @@ class CableRoute(StrictModel):
 class CableLayout(StrictModel):
     guides: list[CableGuide] = Field(default_factory=list, max_length=32)
     routes: list[CableRoute] = Field(default_factory=list, max_length=12)
+    # Venting marks (#229): a tube sealed (True) or open (False), overriding the inference.
+    sealed_tubes: dict[Literal['top_tube', 'down_tube', 'seat_tube', 'head_tube', 'chain_left', 'chain_drive',
+                               'seat_left', 'seat_drive'], bool] = Field(default_factory=dict, exclude_if=lambda v: not v)
 
     @model_validator(mode='after')
     def validate_ids(self):

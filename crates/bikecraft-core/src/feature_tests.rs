@@ -151,7 +151,7 @@ fn fittings_are_ports_and_routes_never_pass_vents_or_drains() {
 
 /// Every boss and port preset is a valid library entry and solves on a frame
 /// with the stays it needs; the two-boss bottle preset sits 64 mm apart, and
-/// the bottom bracket guide boss is a placeholder shell next to the BB.
+/// the bottom bracket guide boss bolts under the shell (#228).
 #[test]
 fn catalogue_presets_solve_on_a_real_frame() {
     let r = resources();
@@ -195,8 +195,10 @@ fn catalogue_presets_solve_on_a_real_frame() {
         }
         if p["id"] == "bb-cable-guide-m5" {
             let point = v(&m["placement"]["surface_mm"]);
-            assert!(point[0].hypot(point[2]) < 80., "{point:?}");
-            assert_eq!(m["placement"]["reference"]["kind"], "miter_start");
+            // Under the shell, on the centre plane of the 68 mm shell (#228).
+            let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
+            assert!(distance(point, [0., 0., -od / 2.]) < 1e-9, "{point:?}");
+            assert_eq!(m["placement"]["host"], "bb_shell");
         }
     }
     for (g, p) in solved["cables"]["guides"]
@@ -209,4 +211,648 @@ fn catalogue_presets_solve_on_a_real_frame() {
         assert_eq!(g["fitting"], p["parameters"]["fitting"]);
         assert!(g["placement"]["surface_mm"].is_array(), "{}", p["id"]);
     }
+}
+
+// ----- angled ports and slots (#227) ---------------------------------------------------
+
+fn dot(a: Vector, b: Vector) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+fn sub(a: Vector, b: Vector) -> Vector {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+/// Distance from a point to the line through `origin` along the unit `axis`.
+fn off_line(p: Vector, origin: Vector, axis: Vector) -> f64 {
+    let d = sub(p, origin);
+    let along = dot(d, axis);
+    (dot(d, d) - along * along).max(0.).sqrt()
+}
+
+fn port(id: &str, tool: Value, size: (f64, f64)) -> Value {
+    json!({"id":id,"kind":"port","tube":"down_tube","length_mm":size.0,"width_mm":size.1,
+        "channels":1,"stand_off_mm":0,"placement":{"offset_mm":250,"angle_deg":0},"tool":tool})
+}
+
+fn solve_ports(doc: &Value, guides: Value, routes: Value, r: &crate::Resources) -> Value {
+    let doc = assembly::set_cables(doc, &json!({"guides":guides,"routes":routes}), r).unwrap();
+    assembly::solve(&doc, r).unwrap()
+}
+
+/// A 6 mm round drill tilted 30° along a round down tube: every opening point
+/// lies on both cylinders, and on the top generator, where the tube surface
+/// is a straight line, the opening reaches exactly r / cos 30° each way, the
+/// section of the tool cylinder by that plane.
+#[test]
+fn tilted_round_port_matches_the_cylinder_intersection() {
+    let r = resources();
+    let doc = road(&r);
+    let solved = solve_ports(
+        &doc,
+        json!([port("p", json!({"tilt_along_deg":30}), (6., 6.))]),
+        json!([]),
+        &r,
+    );
+    let tube = &solved["geometry"]["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let t = crate::interfaces::unit(sub(end, start)).unwrap();
+    let radius = tube["stock"]["od"].as_f64().unwrap() / 2.;
+    let g = &solved["cables"]["guides"][0];
+    let tool = &g["tool"];
+    let axis = v(&tool["tool_axis"]);
+    let surface = v(&g["surface_mm"]);
+    // 30° from the surface normal, leaning toward the tube end.
+    assert!((tool["tool_angle_deg"].as_f64().unwrap() - 30.).abs() < 1e-9);
+    assert!((dot(axis, t) - 0.5).abs() < 1e-12);
+    for point in tool["opening"]["points_mm"].as_array().unwrap() {
+        let p = v(point);
+        assert!((off_line(p, start, t) - radius).abs() < 1e-9, "tube");
+        assert!((off_line(p, surface, axis) - 3.).abs() < 1e-9, "drill");
+    }
+    let developed = tool["opening"]["developed_mm"].as_array().unwrap();
+    let major = 3. / 30_f64.to_radians().cos();
+    for (i, along) in [(0, major), (24, -major)] {
+        assert!(
+            (developed[i][0].as_f64().unwrap() - along).abs() < 1e-9,
+            "{}",
+            developed[i]
+        );
+        assert!(developed[i][1].as_f64().unwrap().abs() < 1e-9);
+    }
+    assert!((tool["opening"]["along_mm"].as_f64().unwrap() - 2. * major).abs() < 1e-9);
+    // A tilted tool is not the existing radial CAD cut; the report says why.
+    assert_eq!(g["port_status"], "marker_only");
+    assert_eq!(tool["cut_limits"], json!(["tool_angle"]));
+    let hole = &solved["cables"]["drillings"][0];
+    assert_eq!(hole["tool"]["tool_angle_deg"], tool["tool_angle_deg"]);
+}
+
+/// The same drill on a straight oval down tube (40 × 28): opening points on
+/// the elliptic cylinder and the drill, and the same r / cos 30° on the flat
+/// generator at the top vertex.
+#[test]
+fn tilted_port_on_an_oval_tube_matches_the_elliptic_cylinder() {
+    let r = resources();
+    let mut doc = road(&r);
+    let station =
+        json!({"kind":"oval","width_mm":40,"height_mm":28,"wall_mm":1.2,"corner_radius_mm":0});
+    let mut first = station.clone();
+    first["s_mm"] = json!(0);
+    let mut last = station;
+    last["s_mm"] = json!(1000);
+    doc["geometry"]["tube_overrides"] = json!({"down_tube":{"stock_length_mm":1000,
+        "source":"Oval test stock","stations":[first,last]}});
+    let solved = solve_ports(
+        &doc,
+        json!([
+            port("p", json!({"tilt_along_deg":30}), (6., 6.)),
+            port(
+                "q",
+                json!({"tilt_side_deg":-25,"slot_angle_deg":20,"end_radius_mm":1}),
+                (10., 4.)
+            )
+        ]),
+        json!([]),
+        &r,
+    );
+    let tube = &solved["geometry"]["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let t = crate::interfaces::unit(sub(end, start)).unwrap();
+    let up = crate::placement::top(t).unwrap();
+    let lateral = crate::interfaces::cross(up, t);
+    for g in solved["cables"]["guides"].as_array().unwrap() {
+        let tool = &g["tool"];
+        let (axis, surface) = (v(&tool["tool_axis"]), v(&g["surface_mm"]));
+        assert_eq!(tool["section_kind"], "oval");
+        for point in tool["opening"]["points_mm"].as_array().unwrap() {
+            let d = sub(v(point), start);
+            let (x, y) = (dot(d, lateral) / 20., dot(d, up) / 14.);
+            assert!((x * x + y * y - 1.).abs() < 1e-9, "{x} {y}");
+            if g["id"] == "p" {
+                assert!((off_line(v(point), surface, axis) - 3.).abs() < 1e-9);
+            }
+        }
+    }
+    let developed = &solved["cables"]["guides"][0]["tool"]["opening"]["developed_mm"];
+    let major = 3. / 30_f64.to_radians().cos();
+    assert!((developed[0][0].as_f64().unwrap() - major).abs() < 1e-9);
+    assert_eq!(
+        solved["cables"]["guides"][1]["tool"]["cut_limits"],
+        json!(["host", "tool_angle", "slot_shape"])
+    );
+}
+
+/// An untilted tool keeps the radial CAD cut on the down tube; a port on the
+/// seat tube names its host; a tool on a guide or out of range is refused.
+#[test]
+fn port_tools_validate_and_name_their_cut_limits() {
+    let r = resources();
+    let doc = road(&r);
+    let mut seat = port("s", json!({}), (8., 4.));
+    seat["tube"] = json!("seat_tube");
+    let solved = solve_ports(
+        &doc,
+        json!([port("p", json!({}), (8., 4.)), seat]),
+        json!([]),
+        &r,
+    );
+    let guides = solved["cables"]["guides"].as_array().unwrap();
+    assert_eq!(guides[0]["port_status"], "straight_round_host");
+    assert_eq!(guides[1]["tool"]["cut_limits"], json!(["host"]));
+    // A radial stadium along the tube: 8 mm along, 4 mm around (chord ≈ arc).
+    let opening = &guides[0]["tool"]["opening"];
+    assert!((opening["along_mm"].as_f64().unwrap() - 8.).abs() < 1e-9);
+    let set = |guide: Value| assembly::set_cables(&doc, &json!({"guides":[guide]}), &r);
+    for tool in [
+        json!({"tilt_along_deg":61}),
+        json!({"axis":"skew"}),
+        json!({"end_radius_mm":2.5}),
+        json!({"slot_angle_deg":-91}),
+    ] {
+        assert!(set(port("p", tool.clone(), (8., 4.))).is_err(), "{tool}");
+    }
+    let mut guide = port("g", json!({}), (8., 4.));
+    guide["kind"] = json!("guide");
+    assert!(set(guide).is_err());
+}
+
+/// A route through a tilted port passes it along the tool axis: the bend
+/// before the port ends exactly at the port heading inward, the bend after
+/// starts there. A legacy port without a tool keeps its old corner rule.
+#[test]
+fn routes_enter_a_tilted_port_along_its_tool_axis() {
+    let r = resources();
+    let doc = road(&r);
+    let route = |radius: f64| {
+        json!([{"id":"wire","purpose":"rear_brake","routing":"mixed","diameter_mm":4,"bend_radius_mm":radius,
+            "internal_spans":[{"entry":"in","exit":"out"}],
+            "waypoints":[[400,0,700],{"guide":"in"},{"guide":"out"},[-200,0,150]]}])
+    };
+    let mut exit = port("out", json!({"tilt_along_deg":-40}), (6., 6.));
+    exit["placement"] = json!({"offset_mm":120,"angle_deg":180});
+    let mut entry = port("in", json!({"tilt_along_deg":40}), (6., 6.));
+    entry["placement"] = json!({"offset_mm":450,"angle_deg":0});
+    let guides = json!([entry, exit]);
+    let solved = solve_ports(&doc, guides.clone(), route(20.), &r);
+    let path = &solved["cables"]["routes"][0];
+    assert_eq!(path["status"], "feasible", "{path}");
+    assert_eq!(path["port_entries"][0]["direction"], "in");
+    assert_eq!(path["port_entries"][1]["direction"], "out");
+    let ports = solved["cables"]["guides"].as_array().unwrap();
+    let (p, axis) = (
+        v(&ports[0]["surface_mm"]),
+        v(&ports[0]["tool"]["tool_axis"]),
+    );
+    let arcs: Vec<&Value> = path["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["kind"] == "arc")
+        .collect();
+    let into = arcs
+        .iter()
+        .find(|a| distance(v(&a["end_mm"]), p) < 1e-6)
+        .expect("bend ending at the port");
+    let heading = crate::interfaces::unit(crate::interfaces::cross(
+        v(&into["normal"]),
+        sub(v(&into["end_mm"]), v(&into["center_mm"])),
+    ))
+    .unwrap();
+    assert!(
+        distance(heading, [-axis[0], -axis[1], -axis[2]]) < 1e-6,
+        "{heading:?}"
+    );
+    assert!(arcs.iter().any(|a| distance(v(&a["start_mm"]), p) < 1e-6));
+    // A housing too stiff to make the turn into the port cannot be routed.
+    let stiff = solve_ports(&doc, guides, route(200.), &r);
+    assert_ne!(stiff["cables"]["routes"][0]["status"], "feasible");
+    // Without a tool the port keeps the old rule: a corner there is sharp.
+    let legacy = json!([
+        {"id":"in","kind":"port","tube":"down_tube","length_mm":6,"width_mm":6,"channels":1,"stand_off_mm":0,"placement":{"offset_mm":450,"angle_deg":0}},
+        {"id":"out","kind":"port","tube":"down_tube","length_mm":6,"width_mm":6,"channels":1,"stand_off_mm":0,"placement":{"offset_mm":120,"angle_deg":180}}
+    ]);
+    let old = solve_ports(&doc, legacy, route(20.), &r);
+    assert_eq!(old["cables"]["routes"][0]["status"], "sharp_waypoint");
+    assert!(old["cables"]["routes"][0].get("port_entries").is_none());
+}
+
+// ----- bottom bracket shell standards and holes (#228) ----------------------------------
+
+/// The workshop report of a document (the shell standard, holes, vents).
+fn workshop(doc: &Value, r: &Resources) -> Value {
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.workshop","payload":{"document":doc}}),
+        r,
+    );
+    assert_eq!(response["ok"], true, "{}", response["errors"]);
+    response["result"].clone()
+}
+
+fn geometry_edit(doc: &Value, changes: Value, r: &Resources) -> crate::CoreResult<Value> {
+    assembly::apply_geometry(doc, &json!({ "changes": changes }), r)
+}
+
+/// The sourced table fixes width and bore; changing them takes the explicit
+/// custom choice; the generic shell keeps its geometry and its warning.
+#[test]
+fn bb_standards_fix_width_and_bore_until_custom() {
+    let r = resources();
+    let table = crate::bb_shell::standards()["standards"]
+        .as_array()
+        .unwrap();
+    let ids: Vec<_> = table.iter().map(|s| s["id"].as_str().unwrap()).collect();
+    for id in [
+        "bsa-68",
+        "bsa-73",
+        "italian-70",
+        "t47-68",
+        "t47-86",
+        "bb30-68",
+        "pf30-68",
+        "bb86",
+        "bb92",
+        "eccentric-54-68",
+    ] {
+        assert!(ids.contains(&id), "{id}");
+    }
+    for s in table {
+        assert!(!s["sources"].as_array().unwrap().is_empty(), "{}", s["id"]);
+        assert!(s["bore_mm"].as_f64().unwrap() < s["od_mm"].as_f64().unwrap());
+        assert_eq!(
+            s["thread"].is_object(),
+            s["kind"] == "threaded",
+            "{}",
+            s["id"]
+        );
+    }
+    // Generic parity: no standard is written, and the warning stays.
+    let doc = assembly::set_accessories(&road(&r), &[], &r).unwrap();
+    assert!(doc["frame"]["geometry"].get("bb_standard").is_none());
+    let generic = workshop(&doc, &r)["bb_shell"].clone();
+    assert_eq!(generic["standard"], Value::Null);
+    assert!(generic["warning"]
+        .as_str()
+        .unwrap()
+        .contains("not verified"));
+
+    let t47 = json!({"bb_standard":"t47-68","bb_width":68,"bb_bore":45.92,"bb_od":50.8});
+    let doc = geometry_edit(&doc, t47, &r).unwrap();
+    let shell = workshop(&doc, &r)["bb_shell"].clone();
+    assert_eq!(shell["label"], "T47 68");
+    assert_eq!(shell["thread"]["designation"], "M47 × 1.0");
+    assert!(shell.get("warning").is_none());
+    // A standard's width or bore changes only through custom.
+    let error = geometry_edit(&doc, json!({"bb_width":73}), &r).unwrap_err();
+    assert!(error.to_string().contains("choose custom"), "{error}");
+    let error = geometry_edit(&doc, json!({"bb_bore":45}), &r).unwrap_err();
+    assert!(error.to_string().contains("choose custom"), "{error}");
+    let custom = geometry_edit(&doc, json!({"bb_standard":"custom","bb_width":73}), &r).unwrap();
+    let shell = workshop(&custom, &r)["bb_shell"].clone();
+    assert_eq!(
+        (shell["kind"].as_str(), shell["width_mm"].as_f64()),
+        (Some("custom"), Some(73.))
+    );
+    assert!(geometry_edit(&doc, json!({"bb_standard":"bsa-99"}), &r).is_err());
+
+    // Applying the generic shell preset drops the recorded standard.
+    let generic = component_library::library()["presets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "generic-bb-shell")
+        .unwrap()
+        .clone();
+    let applied = component_library::apply(&doc, "bb_shell", &generic, &r).unwrap();
+    let applied = applied.get("document").unwrap_or(&applied);
+    assert!(
+        applied["frame"]["geometry"]["bb_standard"].is_null(),
+        "{}",
+        applied["frame"]["geometry"]
+    );
+}
+
+/// Holes on the shell: clock 0° on top, +90° forward, offset from the centre
+/// plane; the legacy clock bases are refused around the shell's axis.
+#[test]
+fn shell_holes_sit_by_clock_and_offset_from_the_centre_plane() {
+    let r = resources();
+    let doc = road(&r);
+    let od = doc["geometry"]["bb_od"].as_f64().unwrap();
+    let mount = |angle: f64, offset: f64| {
+        json!({"id":"guide-bolt","tube":"bb_shell","count":1,"equipment":"bosses","thread":"M5",
+            "boss_diameter_mm":8,"boss_height_mm":1,
+            "placement":{"reference":"joint","joint":"bb","offset_mm":offset,"around":"angle","angle_deg":angle}})
+    };
+    for (angle, offset, expected) in [
+        (180., 0., [0., 0., -od / 2.]),
+        (90., 10., [od / 2., 10., 0.]),
+        (0., -20., [0., -20., od / 2.]),
+    ] {
+        let d = assembly::set_accessories(&doc, &[mount(angle, offset)], &r).unwrap();
+        let solved = assembly::solve(&d, &r).unwrap();
+        let boss = &solved["accessories"]["mounts"][0]["bosses"][0];
+        let at = v(&boss["placement"]["surface_mm"]);
+        assert!(distance(at, expected) < 1e-9, "{angle}: {at:?}");
+        assert_eq!(boss["placement"]["host"], "bb_shell");
+    }
+    let mut legacy = mount(180., 0.);
+    legacy.as_object_mut().unwrap().remove("placement");
+    let error = assembly::set_accessories(&doc, &[legacy], &r).unwrap_err();
+    assert!(error.to_string().contains("needs a placement"), "{error}");
+    let port = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain"});
+    let error = assembly::set_cables(&doc, &json!({"guides":[port],"routes":[]}), &r).unwrap_err();
+    assert!(error.to_string().contains("needs a placement"), "{error}");
+}
+
+/// A shell hole inside the down tube's footprint is reported, one under the
+/// shell is not; the footprint is the real tube cylinder, checked here
+/// against the distance from the hole to the down tube's own axis.
+#[test]
+fn shell_holes_inside_a_tube_footprint_are_reported() {
+    let r = resources();
+    let doc = road_with_stays(&r);
+    let od = doc["geometry"]["bb_od"].as_f64().unwrap();
+    let geometry = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.solve","payload":{"document":doc}}),
+        &r,
+    )["result"]
+        .clone();
+    let tube = &geometry["tubes"]["down_tube"];
+    let (start, end) = (v(&tube["start"]), v(&tube["end"]));
+    let axis = {
+        let d = sub(end, start);
+        let n = dot(d, d).sqrt();
+        [d[0] / n, d[1] / n, d[2] / n]
+    };
+    let radius = tube["stock"]["od"].as_f64().unwrap() / 2.;
+    let clock = axis[0].atan2(axis[2]).to_degrees();
+    let hole = 2.5;
+    let mut inside = 0;
+    for step in -12..12 {
+        let angle = clock + f64::from(step) * 7.5;
+        let angle = (angle + 180.).rem_euclid(360.) - 180.;
+        let port = json!({"id":"internal","kind":"port","tube":"bb_shell","length_mm":5,"width_mm":5,"channels":1,
+            "stand_off_mm":0,"placement":{"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":angle}});
+        let solved = solve_ports(&doc, json!([port]), json!([]), &r);
+        let guide = &solved["cables"]["guides"][0];
+        let point = v(&guide["surface_mm"]);
+        assert!((point[0].hypot(point[2]) - od / 2.).abs() < 1e-9);
+        let gap = off_line(point, start, axis);
+        let expected = dot(sub(point, start), axis) > 0. && gap < radius + hole;
+        let rows = guide["shell_footprints"].as_array().unwrap();
+        let down = rows.iter().find(|f| f["tube"] == "down_tube");
+        assert_eq!(down.is_some(), expected, "{angle}: {rows:?}");
+        if let Some(found) = down {
+            inside += 1;
+            let clearance = found["clearance_mm"].as_f64().unwrap();
+            assert!((clearance - (gap - radius - hole)).abs() < 1e-9, "{angle}");
+        }
+        if (angle - (clock - 180.)).abs() < 1e-9 || (angle - (clock + 180.)).abs() < 1e-9 {
+            assert!(rows.is_empty(), "{rows:?}");
+        }
+    }
+    assert!(inside >= 3, "{inside}");
+    // Under the shell: no tube there.
+    let port = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain","placement":{"reference":"joint","joint":"bb","offset_mm":0,"around":"angle","angle_deg":180}});
+    let solved = solve_ports(&doc, json!([port]), json!([]), &r);
+    assert_eq!(solved["cables"]["guides"][0]["shell_footprints"], json!([]));
+    assert_eq!(solved["cables"]["drillings"][0]["tube"], "bb_shell");
+}
+
+/// The workshop lists every hole to drill: shell bosses and ports in the
+/// shared convention, with size or thread and footprints, as rows and CSV.
+#[test]
+fn workshop_lists_the_holes_to_drill() {
+    let r = resources();
+    let doc = road(&r);
+    let plain = workshop(&doc, &r);
+    assert_eq!(plain["drilling"]["holes"], json!([]));
+    assert_eq!(plain["drilling_csv"].as_str().unwrap().lines().count(), 1);
+    assert!(plain["bb_shell"]["warning"].is_string());
+
+    let guide_bolt = presets("feature_boss")
+        .into_iter()
+        .find(|p| p["id"] == "bb-cable-guide-m5")
+        .unwrap();
+    let doc = assembly::set_accessories(&doc, &[feature(&guide_bolt, "bolt")], &r).unwrap();
+    let drain = json!({"id":"drain","kind":"port","tube":"bb_shell","length_mm":4,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"fitting":"drain","placement":{"reference":"joint","joint":"bb","offset_mm":12,"around":"angle","angle_deg":180}});
+    let doc = assembly::set_cables(&doc, &json!({"guides":[drain],"routes":[]}), &r).unwrap();
+    let report = workshop(&doc, &r);
+    let holes = report["drilling"]["holes"].as_array().unwrap();
+    assert_eq!(holes.len(), 2, "{holes:?}");
+    let bolt = &holes[0];
+    assert_eq!(
+        (bolt["kind"].as_str(), bolt["host"].as_str()),
+        (Some("boss"), Some("bb_shell"))
+    );
+    assert_eq!(
+        (bolt["thread"].as_str(), bolt["diameter_mm"].as_f64()),
+        (Some("M5"), Some(5.))
+    );
+    assert!((bolt["angle_deg"].as_f64().unwrap().abs() - 180.).abs() < 1e-9);
+    let drain = &holes[1];
+    assert_eq!(
+        (drain["kind"].as_str(), drain["fitting"].as_str()),
+        (Some("port"), Some("drain"))
+    );
+    assert!((drain["station_mm"].as_f64().unwrap() - (34. + 12.)).abs() < 1e-9);
+    let csv = report["drilling_csv"].as_str().unwrap();
+    let lines: Vec<_> = csv.lines().collect();
+    assert!(lines[0].starts_with("project,id,feature,kind,host,station_mm,angle_deg"));
+    assert_eq!(lines.len(), 3);
+    assert!(
+        lines[2].contains("\"drain\"") && lines[2].contains("\"4.00 x 4.00\""),
+        "{}",
+        lines[2]
+    );
+}
+
+// ----- vents and drains (#229) ---------------------------------------------------------
+
+fn venting(doc: &Value, r: &Resources) -> Value {
+    workshop(doc, r)["venting"].clone()
+}
+
+fn row<'a>(report: &'a Value, tube: &str) -> &'a Value {
+    report["tubes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tube"] == tube)
+        .unwrap()
+}
+
+fn with_cables(doc: &Value, changes: Value, r: &Resources) -> Value {
+    assembly::set_cables(doc, &changes, r).unwrap()
+}
+
+/// Sealing is inferred only where clear; stays wait for the user's mark. One
+/// vent is proposed per sealed tube with none, the down tube's hidden inside
+/// the shell under its footprint; applying them leaves nothing to propose.
+#[test]
+fn vents_are_proposed_once_per_sealed_tube_and_never_twice() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road_with_stays(&r), &[], &r).unwrap();
+    let report = venting(&doc, &r);
+    for (tube, sealed, source) in [
+        ("top_tube", json!(true), "inferred"),
+        ("down_tube", json!(true), "inferred"),
+        ("seat_tube", json!(false), "inferred"),
+        ("head_tube", json!(false), "inferred"),
+        ("chain_left", Value::Null, "uncertain"),
+        ("seat_drive", Value::Null, "uncertain"),
+    ] {
+        let t = row(&report, tube);
+        assert_eq!(
+            (&t["sealed"], t["source"].as_str()),
+            (&sealed, Some(source)),
+            "{tube}"
+        );
+    }
+    assert_eq!(report["unvented"], json!(["top_tube", "down_tube"]));
+    assert_eq!(report["uncertain"].as_array().unwrap().len(), 4);
+    let vents = report["proposed_vents"].as_array().unwrap();
+    assert_eq!(vents.len(), 2);
+    let down = &row(&report, "down_tube")["proposal"];
+    assert_eq!(
+        (down["guide"]["tube"].as_str(), down["hidden"].as_str()),
+        (Some("bb_shell"), Some("inside_down_tube_footprint"))
+    );
+    assert_eq!(
+        (
+            down["guide"]["width_mm"].as_f64(),
+            down["guide"]["fitting"].as_str()
+        ),
+        (Some(2.), Some("vent"))
+    );
+    // A vent hidden in the shell vents the down tube: its hole lies inside
+    // the down tube's footprint.
+    let applied = with_cables(&doc, json!({"guides":vents}), &r);
+    let after = venting(&applied, &r);
+    assert_eq!(after["proposed_vents"], json!([]));
+    assert_eq!(after["unvented"], json!([]));
+    assert_eq!(
+        row(&after, "down_tube")["vented_by"],
+        json!(["vent-down-tube"])
+    );
+    assert_eq!(
+        row(&after, "top_tube")["vented_by"],
+        json!(["vent-top-tube"])
+    );
+
+    // Marks: a stay marked sealed gets a vent; a tube marked open needs none.
+    let marked = with_cables(
+        &doc,
+        json!({"sealed_tubes":{"chain_left":true,"top_tube":false}}),
+        &r,
+    );
+    let report = venting(&marked, &r);
+    assert_eq!(row(&report, "chain_left")["source"], "user");
+    assert_eq!(report["unvented"], json!(["down_tube", "chain_left"]));
+    let chain = &row(&report, "chain_left")["proposal"]["guide"];
+    assert_eq!(chain["tube"], "chain_left");
+    assert!(assembly::set_cables(&doc, &json!({"sealed_tubes":{"bb_shell":true}}), &r).is_err());
+    // A boss's hole vents its tube.
+    let boss = json!({"id":"bosses","tube":"top_tube","count":1,"equipment":"bosses","placement":{"offset_mm":200,"angle_deg":0}});
+    let bossed = assembly::set_accessories(&doc, &[boss], &r).unwrap();
+    assert_eq!(
+        row(&venting(&bossed, &r), "top_tube")["vented_by"],
+        json!(["bosses"])
+    );
+}
+
+/// Low points take a drain: under the shell, at the foot of the seat tube,
+/// and at each chainstay's lower end, here the BB end, checked against the
+/// stay's own end heights.
+#[test]
+fn drains_sit_at_the_low_points() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road_with_stays(&r), &[], &r).unwrap();
+    let report = venting(&doc, &r);
+    let lows = report["low_points"].as_array().unwrap();
+    let tubes: Vec<_> = lows.iter().map(|l| l["tube"].as_str().unwrap()).collect();
+    assert_eq!(
+        tubes,
+        ["bb_shell", "seat_tube", "chain_left", "chain_drive"]
+    );
+    let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
+    assert!(distance(v(&lows[0]["surface_mm"]), [0., 0., -od / 2.]) < 1e-9);
+    let solved = assembly::solve(&doc, &r).unwrap();
+    for low in &lows[2..] {
+        let stay = &solved["geometry"]["rear_triangle"]["stays"][low["tube"].as_str().unwrap()];
+        let segments = stay["segments"].as_array().unwrap();
+        let first = v(&segments[0]["start_mm"]);
+        let last = v(&segments[segments.len() - 1]["end_mm"]);
+        assert!(first[2] < last[2], "the BB end is the lower end here");
+        let at = v(&low["surface_mm"]);
+        assert!(distance(at, first) < distance(at, last), "{at:?}");
+        assert!(at[2] < first[2], "underneath: {at:?}");
+    }
+    assert_eq!(report["proposed_drains"].as_array().unwrap().len(), 4);
+    let drained = with_cables(&doc, json!({"guides":report["proposed_drains"]}), &r);
+    let after = venting(&drained, &r);
+    assert_eq!(after["proposed_drains"], json!([]));
+    assert_eq!(after["low_points"][0]["drains"], json!(["drain-bb-shell"]));
+}
+
+/// The heat advisory: a sealed tube with no vent warns only when one of its
+/// joints is welded or brazed; bonded or unset joints add no heat.
+#[test]
+fn sealed_tubes_without_a_vent_warn_only_under_heat() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[], &r).unwrap();
+    assert_eq!(venting(&doc, &r)["warnings"], json!([]));
+    let method =
+        |m: &str| geometry_edit(&doc, json!({"joining":{"default":{"method":m}}}), &r).unwrap();
+    assert_eq!(venting(&method("bonded"), &r)["warnings"], json!([]));
+    for m in ["tig", "fillet_brazed", "lugged_brazed"] {
+        let warnings = venting(&method(m), &r)["warnings"].clone();
+        let tubes: Vec<_> = warnings
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| w["tube"].as_str().unwrap())
+            .collect();
+        assert_eq!(tubes, ["top_tube", "down_tube"], "{m}");
+        assert_eq!(warnings[0]["methods"], json!([m]));
+    }
+    // A single brazed joint heats only its own tubes.
+    let one = geometry_edit(
+        &doc,
+        json!({"joining":{"joints":{"down_head":{"method":"fillet_brazed"}}}}),
+        &r,
+    )
+    .unwrap();
+    let warnings = venting(&one, &r)["warnings"].clone();
+    assert_eq!(warnings.as_array().unwrap().len(), 1);
+    assert_eq!(warnings[0]["tube"], "down_tube");
+    // The frame-only workshop report carries the same advisory.
+    let frame = geometry_edit(
+        &road(&r),
+        json!({"joining":{"default":{"method":"tig"}}}),
+        &r,
+    )
+    .unwrap();
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"frame.workshop","payload":{"document":frame}}),
+        &r,
+    );
+    assert_eq!(
+        response["result"]["venting"]["warnings"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2,
+        "{}",
+        response["errors"]
+    );
+    // Vents and drains may be 2 mm; other ports stay 3 mm and up.
+    let small = |fitting: &str| {
+        json!({"id":"small","kind":"port","tube":"down_tube","length_mm":2,"width_mm":2,"channels":1,
+            "stand_off_mm":0,"fitting":fitting,"placement":{"offset_mm":200,"angle_deg":180}})
+    };
+    assert!(assembly::set_cables(&doc, &json!({"guides":[small("vent")]}), &r).is_ok());
+    assert!(assembly::set_cables(&doc, &json!({"guides":[small("cable")]}), &r).is_err());
 }

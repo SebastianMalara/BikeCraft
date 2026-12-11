@@ -1689,7 +1689,7 @@ fn apply_routing(d: &Draft) -> Outcome {
             "stand_off_mm": n("stand_off_mm", (0.0, 20.0))?,
         });
         // Keep what this panel does not edit: the feature placement, the port's
-        // fitting and the catalogue preset it came from.
+        // fitting and drilling tool and the catalogue preset it came from.
         if old["placement"].is_object() {
             g["placement"] = old["placement"].clone();
         } else {
@@ -1699,6 +1699,9 @@ fn apply_routing(d: &Draft) -> Outcome {
         }
         if kind == "port" && old["fitting"].is_string() {
             g["fitting"] = old["fitting"].clone();
+        }
+        if kind == "port" && old["tool"].is_object() {
+            g["tool"] = old["tool"].clone();
         }
         if old["preset"].is_string() {
             g["preset"] = old["preset"].clone();

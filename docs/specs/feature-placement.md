@@ -75,6 +75,24 @@ sections are exact rounded rectangles. Aero and blended sections use the
 sampled outline polygon, which has an error up to the section's
 `outer_outline_error_bound_mm`.
 
+## Bottom bracket shell host (#228)
+
+`bb_shell` is a host for mounts and cable fittings: a straight round member of
+the shell's width and outside diameter, from the drive side (start, −Y) to the
+left side (end, +Y) through the BB. Its tangent is +Y, so 0° is the top, +90°
+points forward (+X), 180° is underneath and −90° faces the rear wheel. The
+offset from the shell's centre plane is `reference: joint`, `joint: bb` with a
+positive `offset_mm` toward the left side; `percent: 50` gives the same plane.
+The shell has no mitered end, and the legacy clock bases have no meaning
+around its axis, so a feature on the shell needs a `placement`.
+
+A feature on the shell reports `shell_footprints`: each mating tube (down tube,
+seat tube, chainstays) whose end covers the hole, with `clearance_mm` from the
+hole edge to the footprint edge (negative inside) and `inside` when the whole
+hole is covered. The footprint is the tube's own cylinder, with its stock or
+custom section, on the side of the shell the tube leaves from. A hole under a
+tube is allowed (internal routing passes through it) but is reported.
+
 ## Resolved report
 
 Each resolved mount and guide, and each boss of a mount, reports `placement`:

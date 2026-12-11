@@ -126,6 +126,7 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
                     | "chain_drive"
                     | "seat_left"
                     | "seat_drive"
+                    | "bb_shell"
             )
             || !matches!(
                 (m.thread.as_deref(), m.bore_diameter_mm),
@@ -154,10 +155,16 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
         }
         if let Some(placement) = &m.placement {
             placement.validate()?;
+        } else if m.tube == "bb_shell" {
+            return Err(CoreError::validation(SHELL_PLACEMENT));
         }
     }
     Ok(())
 }
+
+/// The legacy clock bases do not apply around the shell's axis.
+pub(crate) const SHELL_PLACEMENT: &str =
+    "A feature on the bottom bracket shell needs a placement: clock angle and offset from the centre plane.";
 
 /// A catalogue preset ID: lowercase letters, digits and hyphens.
 pub(crate) fn valid_preset(id: &str) -> bool {
@@ -265,6 +272,9 @@ impl<'a> Host<'a> {
         spec: &'a FrameSpec,
         frontend: &Value,
     ) -> CoreResult<Self> {
+        if tube == "bb_shell" {
+            return crate::bb_shell::host(geometry, spec);
+        }
         if tube == "top_tube" && !spec.has_top_tube() {
             return Err(CoreError::geometry(
                 "The standard top tube is absent from this topology",
@@ -528,10 +538,13 @@ fn resolve_mount(
         center_error = center_error.max(distance(top, add(face, scale(rail, along))));
         axis_error = axis_error.max(angle(normal, outward).to_degrees());
         let id = format!("{}_boss_{}", m.id, i + 1);
-        bosses.push(
-            json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward,
-            "placement":surface.report(&m.tube, &id, outward, &reference)}),
-        );
+        let mut boss = json!({"station_mm":s,"base_mm":base,"face_mm":top,"axis":outward,
+            "placement":surface.report(&m.tube, &id, outward, &reference)});
+        if m.tube == "bb_shell" {
+            boss["shell_footprints"] =
+                crate::bb_shell::footprints(base, tube_hole / 2., geometry, spec);
+        }
+        bosses.push(boss);
         primitives.push(json!({"id":id,"mount_id":m.id,"kind":"annulus",
             "center_mm":add(base,scale(outward,m.boss_height_mm/2.)),"axis":outward,
             "outer_radius_mm":margin,"inner_radius_mm":bore/2.,"thickness_mm":m.boss_height_mm}));

@@ -3,7 +3,7 @@ use crate::{
     accessories::Host,
     interfaces::{add, cross, distance, scale, unit, vector, Vector},
     models::FrameSpec,
-    placement::{migrated, Basis, Placement},
+    placement::{migrated, Basis, Placement, Surface},
     CoreError, CoreResult,
 };
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,10 @@ const EPSILON: f64 = 1e-7;
 pub(crate) struct CableLayout {
     guides: Vec<Guide>,
     routes: Vec<Route>,
+    /// The user's marks (#229): a tube sealed (true) or open (false) for
+    /// venting, overriding the inference; absent tubes are inferred.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    sealed_tubes: BTreeMap<String, bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -47,6 +51,38 @@ struct Guide {
     /// The catalogue feature preset this fitting started from.
     #[serde(skip_serializing_if = "Option::is_none")]
     preset: Option<String>,
+    /// A port's drilling tool (#227): axis, tilts and slot shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool: Option<PortTool>,
+}
+
+/// How a port is drilled or milled (#227). The tool starts from the surface
+/// normal (or the radial direction), leans by `tilt_along_deg` toward the
+/// member end and by `tilt_side_deg` in the positive angular sense; the slot
+/// (`length_mm` × `width_mm` of the port) turns by `slot_angle_deg` from the
+/// member direction about the tool axis, with `end_radius_mm` corners (half
+/// the width, a full round end, by default).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+struct PortTool {
+    axis: String,
+    tilt_along_deg: f64,
+    tilt_side_deg: f64,
+    slot_angle_deg: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    end_radius_mm: Option<f64>,
+}
+
+impl Default for PortTool {
+    fn default() -> Self {
+        Self {
+            axis: "normal".into(),
+            tilt_along_deg: 0.,
+            tilt_side_deg: 0.,
+            slot_angle_deg: 0.,
+            end_radius_mm: None,
+        }
+    }
 }
 
 impl Default for Guide {
@@ -66,6 +102,7 @@ impl Default for Guide {
             stand_off_mm: 1.,
             fitting: None,
             preset: None,
+            tool: None,
         }
     }
 }
@@ -225,6 +262,40 @@ fn first_channel() -> u8 {
     1
 }
 
+fn vent_or_drain(g: &Guide) -> bool {
+    matches!(g.fitting.as_deref(), Some("vent" | "drain"))
+}
+
+/// Where a guide record would sit, checked like a saved one but without its
+/// solids or port opening: station, surface point and, on the shell, the
+/// tube footprints. The venting proposals (#229) need no more.
+pub(crate) fn place_one(record: &Value, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
+    let guide: Guide = serde_json::from_value(record.clone())
+        .map_err(|err| CoreError::validation(err.to_string()))?;
+    let layout = CableLayout {
+        guides: vec![guide],
+        ..CableLayout::default()
+    };
+    layout.validate()?;
+    let g = &layout.guides[0];
+    let host = Host::for_member(&g.tube, geometry, spec, &Value::Null)?;
+    let (placement, basis) = g.placement();
+    let (station, _, _) = placement.station(&host, &g.tube, basis, geometry, spec)?;
+    let half = g.length_mm / 2.;
+    if station < half || station > host.length() - half {
+        return Err(CoreError::geometry(
+            "The hole exceeds the usable tube length.",
+        ));
+    }
+    let at = placement.surface(&host, station, basis)?;
+    let mut out = json!({"tube":g.tube,"station_mm":station,"surface_mm":at.point});
+    if g.tube == "bb_shell" {
+        out["shell_footprints"] =
+            crate::bb_shell::footprints(at.point, half.max(g.width_mm / 2.), geometry, spec);
+    }
+    Ok(out)
+}
+
 fn valid_id(id: &str) -> bool {
     let mut chars = id.bytes();
     id.len() <= 32
@@ -267,6 +338,15 @@ impl CableLayout {
                 "Cable guides require unique IDs and at most 32 entries.",
             ));
         }
+        if self
+            .sealed_tubes
+            .keys()
+            .any(|tube| !crate::venting::markable(tube))
+        {
+            return Err(CoreError::validation(
+                "Only the frame tubes and stays can be marked sealed or open.",
+            ));
+        }
         ids.clear();
         if self.routes.len() > 12 || self.routes.iter().any(|r| !ids.insert(&r.id)) {
             return Err(CoreError::validation(
@@ -285,6 +365,7 @@ impl CableLayout {
                         | "chain_drive"
                         | "seat_left"
                         | "seat_drive"
+                        | "bb_shell"
                 )
                 || !matches!(g.reference.as_deref(), None | Some("start" | "end"))
                 || !matches!(g.kind.as_str(), "guide" | "stop" | "port" | "clip")
@@ -292,7 +373,8 @@ impl CableLayout {
                 || !within(&[
                     (g.distance_mm.unwrap_or(0.), 0., 2000.),
                     (g.clock_deg.unwrap_or(0.), -180., 180.),
-                    (g.length_mm, 3., 60.),
+                    // A vent or drain is a small round hole, 2 mm and up (#229).
+                    (g.length_mm, if vent_or_drain(g) { 2. } else { 3. }, 60.),
                     (g.width_mm, 2., 15.),
                     (g.stand_off_mm, 0., 20.),
                 ])
@@ -313,6 +395,27 @@ impl CableLayout {
             }
             if let Some(placement) = &g.placement {
                 placement.validate()?;
+            } else if g.tube == "bb_shell" {
+                return Err(CoreError::validation(crate::accessories::SHELL_PLACEMENT));
+            }
+            if let Some(t) = &g.tool {
+                if g.kind != "port"
+                    || !matches!(t.axis.as_str(), "normal" | "radial")
+                    || !within(&[
+                        (t.tilt_along_deg, -60., 60.),
+                        (t.tilt_side_deg, -60., 60.),
+                        (t.slot_angle_deg, -90., 90.),
+                        (
+                            t.end_radius_mm.unwrap_or(g.width_mm / 2.),
+                            0.,
+                            g.width_mm / 2.,
+                        ),
+                    ])
+                {
+                    return Err(CoreError::validation(
+                        "Only ports take a tool: normal or radial axis, tilts within ±60°, slot angle within ±90° and an end radius up to half the width.",
+                    ));
+                }
             }
             if !matches!(
                 (g.kind.as_str(), g.fitting.as_deref()),
@@ -416,7 +519,7 @@ impl CableLayout {
             json!({"id":port.id, "tube":port.tube, "station_mm":g["station_mm"], "width_mm":port.width_mm,
                 "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg,
                 "angle_deg":g["placement"]["angle_deg"], "fitting":port.fitting.as_deref().unwrap_or("cable"),
-                "preset":port.preset, "routes":routes})
+                "preset":port.preset, "routes":routes, "tool":g["tool"]})
         }).collect();
         Ok(
             json!({"drillings":drillings, "guides":guides, "routes":routes, "primitives":primitives}),
@@ -607,21 +710,40 @@ fn continuous_outer_envelope(
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     let (from, to) = (from_deg.to_radians(), to_deg.to_radians());
-    for (index, waypoint) in route.waypoints.iter().enumerate() {
-        let point = match waypoint {
+    let mut points = Vec::new();
+    let mut axes = Vec::new();
+    for waypoint in &route.waypoints {
+        points.push(match waypoint {
             Waypoint::Position(point) => *point,
             Waypoint::Guide(reference) => {
-                let Some(point) = guides
-                    .iter()
-                    .find(|g| g["id"] == reference.guide)
+                let guide = guides.iter().find(|g| g["id"] == reference.guide);
+                let Some(point) = guide
                     .and_then(|g| g["channels"].get(usize::from(reference.channel - 1)))
                     .map(|channel| &channel["center_mm"])
                 else {
                     return Ok(None);
                 };
+                axes.extend(
+                    guide
+                        .and_then(|g| vector(&g["housing_axis"]).ok())
+                        .map(|a| (points.len(), a)),
+                );
                 vector(point)?
             }
-        };
+        });
+    }
+    // A port's bend corners lie on its tool axis within |W − P| of the port,
+    // and rotation about the steering axis keeps every distance to `origin`.
+    let reach = points
+        .iter()
+        .map(|&p| distance(p, origin))
+        .fold(0., f64::max);
+    for (i, a) in axes {
+        let p = points[i];
+        let k = reach + distance(p, origin);
+        points.extend([add(p, scale(a, k)), sub(p, scale(a, k))]);
+    }
+    for (index, point) in points.into_iter().enumerate() {
         if indices.contains(&(index + 1)) {
             let delta = sub(point, origin);
             let axial = scale(axis, dot(axis, delta));
@@ -807,7 +929,7 @@ fn number(v: &Value) -> CoreResult<f64> {
 
 fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
     let host = Host::for_member(&g.tube, geometry, spec, &Value::Null).map_err(|error| {
-        if g.tube.ends_with("_tube") {
+        if g.tube.ends_with("_tube") || g.tube == "bb_shell" {
             error
         } else {
             CoreError::geometry(format!(
@@ -836,14 +958,17 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
         resolved.radial
     };
     let surface = resolved.point;
+    let port = (g.kind == "port")
+        .then(|| port_tool(g, &host, &resolved, outward))
+        .transpose()?;
     let across = cross(outward, sample.tangent);
     let bore = g.width_mm / 2.;
     let mut channels = Vec::new();
     let mut primitives = Vec::new();
     for i in 0..g.channels {
         let shift = (f64::from(i) - f64::from(g.channels - 1) / 2.) * (g.width_mm + 3.);
-        let (axis, center) = if g.kind == "port" {
-            (outward, surface)
+        let (axis, center) = if let Some((axis, _)) = &port {
+            (*axis, surface)
         } else {
             (
                 sample.tangent,
@@ -894,9 +1019,10 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
             "center_mm":add(surface,scale(outward,thickness/2.-0.6)),"x_axis":sample.tangent,"y_axis":across,
             "z_axis":outward,"dimensions_mm":[g.length_mm,f64::from(g.channels)*(g.width_mm+3.)-1.,thickness]}));
     }
-    let port_status = (g.kind == "port").then_some({
-        if matches!(host, Host::Standard(..)) && matches!(g.tube.as_str(), "top_tube" | "down_tube")
-        {
+    // The existing CAD cut: a radial stadium on a standard round down or top
+    // tube. Anything else is a marker, and `tool.cut_limits` says why.
+    let port_status = port.as_ref().map(|(_, tool)| {
+        if tool["cut_limits"].as_array().is_some_and(Vec::is_empty) {
             "straight_round_host"
         } else {
             "marker_only"
@@ -910,12 +1036,74 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
     )
     .map(|mut out: Value| {
         out["placement"] = resolved.report(&g.tube, &g.id, outward, &reference);
+        if g.tube == "bb_shell" {
+            let radius = g.length_mm.max(g.width_mm) / 2.;
+            out["shell_footprints"] = crate::bb_shell::footprints(surface, radius, geometry, spec);
+        }
+        if let Some((axis, tool)) = port {
+            out["tool"] = tool;
+            if g.tool.is_some() {
+                out["housing_axis"] = json!(axis);
+            }
+        }
         if basis != Basis::Top {
             out["placement"]["legacy_basis"] = json!("guide_drive_clock");
             out["migrated_placement"] = migrated(&placement.reference, placement.offset_mm, &resolved);
         }
         out
     })
+}
+
+/// A port's tool axis and its report: the tool, the slot, the opening it
+/// cuts in the outer wall (points and developed outline) and the limits that
+/// keep it from the existing CAD cut (#227).
+fn port_tool(g: &Guide, host: &Host, at: &Surface, outward: Vector) -> CoreResult<(Vector, Value)> {
+    let tool = g.tool.clone().unwrap_or_default();
+    let base = match (&g.tool, tool.axis.as_str()) {
+        (None, _) => outward,
+        (_, "radial") => at.radial,
+        _ => at.normal,
+    };
+    let along = unit(sub(at.tangent, scale(base, dot(at.tangent, base))))?;
+    let (sa, ca) = tool.tilt_along_deg.to_radians().sin_cos();
+    let (sb, cb) = tool.tilt_side_deg.to_radians().sin_cos();
+    let leaned = add(scale(base, ca), scale(along, sa));
+    let axis = unit(add(scale(leaned, cb), scale(cross(along, base), sb)))?;
+    let flat = unit(sub(along, scale(axis, dot(along, axis))))?;
+    let (sg, cg) = tool.slot_angle_deg.to_radians().sin_cos();
+    let long = add(scale(flat, cg), scale(cross(flat, axis), sg));
+    let radius = tool.end_radius_mm.unwrap_or(g.width_mm / 2.);
+    let (points, developed) = crate::placement::opening(
+        host,
+        at,
+        axis,
+        [long, cross(long, axis)],
+        [g.length_mm / 2., g.width_mm / 2.],
+        radius,
+    )?;
+    let extent = |i: usize| {
+        let values = developed.iter().map(|p| p[i]);
+        values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
+    };
+    let angle = |a: Vector, b: Vector| dot(a, b).clamp(-1., 1.).acos().to_degrees();
+    let mut limits = Vec::new();
+    if !(matches!(host, Host::Standard(..)) && matches!(g.tube.as_str(), "top_tube" | "down_tube"))
+    {
+        limits.push("host");
+    }
+    if angle(axis, at.radial) > 1e-6 {
+        limits.push("tool_angle");
+    }
+    if tool.slot_angle_deg != 0. || radius < g.width_mm / 2. {
+        limits.push("slot_shape");
+    }
+    Ok((
+        axis,
+        json!({"axis":tool.axis,"tilt_along_deg":tool.tilt_along_deg,"tilt_side_deg":tool.tilt_side_deg,
+            "tool_axis":axis,"tool_angle_deg":angle(axis, at.normal),"slot_angle_deg":tool.slot_angle_deg,
+            "slot_axis":long,"end_radius_mm":radius,"section_kind":at.section_kind(),"cut_limits":limits,
+            "opening":{"points_mm":points,"developed_mm":developed,"along_mm":extent(0),"around_mm":extent(1)}}),
+    ))
 }
 
 fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
@@ -962,9 +1150,46 @@ fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
     Ok(result)
 }
 
+/// The bend before or after a port with a tool axis (#227): the corner
+/// C = P + e·k on the axis line, where a tangent arc of `radius` from the
+/// segment to `w` ends exactly at the port P. Solves k = R·tan(θ(k)/2) for
+/// the nearest k up to |w − P|; None when the line already runs along the
+/// axis or no corner fits (the port is then a sharp waypoint).
+fn port_corner(w: Vector, p: Vector, e: Vector, radius: f64) -> Option<(Vector, f64)> {
+    let turn = |k: f64| {
+        let toward = sub(w, add(p, scale(e, k)));
+        distance(cross(e, toward), [0.; 3]).atan2(dot(e, toward))
+    };
+    let f = |k: f64| k - radius * (turn(k) / 2.).tan();
+    let reach = distance(w, p);
+    if turn(0.) < 1e-9 {
+        return None;
+    }
+    let mut lo = 0.;
+    let hi = (1..=64).map(|i| reach * f64::from(i) / 64.).find(|&k| {
+        let found = turn(k) < PI - 1e-9 && f(k) >= 0.;
+        if !found {
+            lo = k;
+        }
+        found
+    })?;
+    let mut hi = hi;
+    for _ in 0..60 {
+        let mid = (lo + hi) / 2.;
+        if f(mid) >= 0. {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    (hi > 1e-6).then(|| (add(p, scale(e, hi)), turn(hi).to_degrees()))
+}
+
 fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
-    let mut points = Vec::new();
+    let mut raw = Vec::new();
+    let mut axes = Vec::new();
     for (i, waypoint) in r.waypoints.iter().enumerate() {
+        axes.push(None);
         let point = match waypoint {
             Waypoint::Position(point) => *point,
             Waypoint::Guide(reference) => {
@@ -988,11 +1213,70 @@ fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
                         r.id
                     )));
                 }
+                axes[i] = guide.and_then(|g| vector(&g["housing_axis"]).ok());
                 vector(&channel["center_mm"])?
             }
         };
-        points.push(point);
+        raw.push(point);
     }
+    // (point, waypoint index, fixed fitting, corner of port P along e): a
+    // port with a tool adds a bend corner on each side, so the housing passes
+    // it along the tool axis. Corners that share a segment are solved again
+    // against each other until they settle.
+    let mut nodes: Vec<(Vector, usize, bool, Option<(Vector, Vector)>)> = Vec::new();
+    let mut entries = Vec::new();
+    for (i, &p) in raw.iter().enumerate() {
+        let Some(a) = axes[i] else {
+            nodes.push((p, i, matches!(r.waypoints[i], Waypoint::Guide(_)), None));
+            continue;
+        };
+        let outside = |q: Vector| dot(sub(q, p), a) > 0.;
+        let inward = if i > 0 {
+            outside(raw[i - 1])
+        } else {
+            !outside(raw[1])
+        };
+        let d = if inward { scale(a, -1.) } else { a };
+        let side = |j: Option<usize>, e: Vector| {
+            j.and_then(|j| raw.get(j))
+                .and_then(|&w| port_corner(w, p, e, r.bend_radius_mm))
+                .map(|(c, _)| (c, i, false, Some((p, e))))
+        };
+        nodes.extend(side(i.checked_sub(1), scale(d, -1.)));
+        nodes.push((p, i, true, None));
+        nodes.extend(side(Some(i + 1), d));
+        entries.push((i, inward));
+    }
+    let mut bends = vec![None; nodes.len()];
+    for _ in 0..8 {
+        for k in 0..nodes.len() {
+            let Some((p, e)) = nodes[k].3 else { continue };
+            let far = if distance(nodes[k.saturating_sub(1)].0, p) < EPSILON {
+                k + 1
+            } else {
+                k - 1
+            };
+            if let Some((c, angle)) = port_corner(nodes[far].0, p, e, r.bend_radius_mm) {
+                (nodes[k].0, bends[k]) = (c, Some(angle));
+            }
+        }
+    }
+    let entries: Vec<_> = entries
+        .into_iter()
+        .map(|(i, inward)| {
+            let bend = |before: bool| {
+                (0..nodes.len())
+                    .find(|&k| {
+                        let next = nodes.get(k + 1).is_some_and(|n| n.2 && n.1 == i);
+                        nodes[k].1 == i && nodes[k].3.is_some() && next == before
+                    })
+                    .and_then(|k| bends[k])
+            };
+            json!({"waypoint":i + 1,"direction":if inward {"in"} else {"out"},
+                "bend_before_deg":bend(true),"bend_after_deg":bend(false)})
+        })
+        .collect();
+    let points: Vec<Vector> = nodes.iter().map(|n| n.0).collect();
     let lengths: Vec<_> = points.windows(2).map(|w| distance(w[0], w[1])).collect();
     if lengths.iter().any(|&length| length < EPSILON) {
         return Err(CoreError::geometry(format!(
@@ -1012,8 +1296,8 @@ fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
         let angle = distance(normal, [0.; 3]).atan2(dot(w[0], w[1]));
         let bend = if angle < EPSILON {
             None
-        } else if matches!(&r.waypoints[i + 1], Waypoint::Guide(_)) || PI - angle < EPSILON {
-            blocked.push(i + 2);
+        } else if nodes[i + 1].2 || PI - angle < EPSILON {
+            blocked.push(nodes[i + 1].1 + 1);
             None
         } else {
             Some((unit(normal)?, angle, (angle / 2.).tan()))
@@ -1086,11 +1370,13 @@ fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
         }
     }
     let feasible = status == "feasible";
-    Ok(
-        json!({"id":r.id,"purpose":r.purpose,"diameter_mm":r.diameter_mm,"status":status,
+    let mut out = json!({"id":r.id,"purpose":r.purpose,"diameter_mm":r.diameter_mm,"status":status,
         "requested_radius_mm":radius,"available_radius_mm":capacity,"sharp_waypoints":blocked,
-        "length_mm":feasible.then_some(length),"segments":segments,"points_mm":if feasible {samples} else {points}}),
-    )
+        "length_mm":feasible.then_some(length),"segments":segments,"points_mm":if feasible {samples} else {points}});
+    if !entries.is_empty() {
+        out["port_entries"] = json!(entries);
+    }
+    Ok(out)
 }
 
 pub(crate) fn inventory_parts(doc: &Value) -> impl Iterator<Item = (String, &Value)> {
