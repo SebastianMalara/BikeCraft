@@ -6,12 +6,13 @@ import subprocess
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
 
 
-def test_startup_budget_script_fails_above_4_26_mb(tmp_path):
+def test_startup_budget_script_fails_above_4_30_mb(tmp_path):
     wasm = tmp_path / 'bikecraft_bg.wasm.br'
     check = [str(EGUI / 'tools' / 'check-startup-size.sh'), str(tmp_path)]
-    wasm.write_bytes(b'\0' * 4_260_000)
+    budget = 4_300_000
+    wasm.write_bytes(b'\0' * budget)
     assert subprocess.run(check, capture_output=True).returncode == 0
-    wasm.write_bytes(b'\0' * 4_260_001)
+    wasm.write_bytes(b'\0' * (budget + 1))
     over = subprocess.run(check, capture_output=True, text=True)
     assert over.returncode == 1 and '1 over' in over.stderr
     wasm.unlink()
