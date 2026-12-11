@@ -475,6 +475,7 @@ fn frame_feature_holes_are_cut_in_step() {
     assert!(error.contains("hole drain"), "{error}");
 }
 
+<<<<<<< HEAD
 /// The side drawing lists every hole to drill (#230) with its type, thread,
 /// size and tool angle, beside the port schedule.
 #[test]
@@ -649,10 +650,96 @@ fn gussets_are_solids_in_step() {
     assert_eq!(export.report.solid_count, plan.bodies.len());
     let volume = |name: &str| {
         export
+=======
+/// #234: the Albarda M with TIG by default, a fillet-brazed head junction
+/// (8 mm) and no bead at the down tube's head joint (radius 0).
+fn filleted_frame(joining: bool) -> Value {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut document = parse_file(&examples.join("albarda-m.json"));
+    if joining {
+        document["joining"] = json!({"default": {"method": "tig"}, "joints": {
+            "top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8},
+            "down_head": {"method": "tig", "fillet_radius_mm": 0}}});
+    }
+    document
+}
+
+fn fillet_names(plan: &cad::Plan) -> Vec<&str> {
+    plan.bodies
+        .iter()
+        .filter(|b| matches!(b.shape, cad::Shape::JointFillet { .. }))
+        .map(|b| b.name.as_str())
+        .collect()
+}
+
+/// #234: one fillet body per joint whose method has a radius, placed on its
+/// joint in ground space; a zero radius or no joining adds none. The preview
+/// meshes each fillet as a closed ring.
+#[test]
+fn joint_fillets_are_plan_bodies_on_their_joints() {
+    let resources = resources();
+    let plain = cad::plan(&filleted_frame(false), cad::Space::Ground, &resources).unwrap();
+    assert!(fillet_names(&plain).is_empty());
+    assert!(plain.study.get("joint_fillets").is_none());
+    let plan = cad::plan(&filleted_frame(true), cad::Space::Ground, &resources).unwrap();
+    let names = fillet_names(&plan);
+    assert!(names.contains(&"fillet_top_head"), "{names:?}");
+    assert!(!names.contains(&"fillet_down_head"), "{names:?}");
+    assert_eq!(plan.bodies.len(), plain.bodies.len() + names.len());
+    let rows = plan.study["joint_fillets"].as_array().unwrap();
+    let head = rows.iter().find(|r| r["joint"] == "top_head").unwrap();
+    assert_eq!(head["body"], "fillet_top_head");
+    assert_eq!(head["status"], "modeled");
+    assert!(head.get("volume_mm3").is_none() && head.get("profiles").is_none());
+    assert!(rows.iter().all(|r| r["joint"] != "down_head"));
+    // Every section's corner lies on the head tube's outside, in ground space.
+    let body = |name: &str| plan.bodies.iter().find(|b| b.name == name).unwrap();
+    let cad::Shape::Revolution {
+        start,
+        end: Some(end),
+        profile,
+        ..
+    } = &body("head_tube").shape
+    else {
+        panic!("head tube")
+    };
+    let radius = profile.iter().map(|p| p[1]).fold(0., f64::max);
+    let axis = std::array::from_fn::<f64, 3, _>(|i| end[i] - start[i]);
+    let length = axis.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let cad::Shape::JointFillet { sections } = &body("fillet_top_head").shape else {
+        panic!("fillet")
+    };
+    assert!(bikecraft_cad::ring_volume(sections).abs() > 100.);
+    for section in sections {
+        let p = std::array::from_fn::<f64, 3, _>(|i| section[0][i] - start[i]);
+        let along = (0..3).map(|i| p[i] * axis[i]).sum::<f64>() / length;
+        let off = (p.iter().map(|v| v * v).sum::<f64>() - along * along).sqrt();
+        assert!((off - radius).abs() < 0.5, "{off} vs {radius}");
+    }
+    let mesh = cad::preview_mesh(&filleted_frame(true), cad::Space::Ground, &resources).unwrap();
+    assert_eq!(mesh.bodies.len(), plan.bodies.len());
+}
+
+/// #234: STEP keeps one solid per body with the fillets, and each smooth
+/// fillet reopens within 5% of its faceted ring's volume.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn joint_fillets_round_trip_through_step() {
+    let resources = resources();
+    let plan = cad::plan(&filleted_frame(true), cad::Space::Ground, &resources).unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    for name in fillet_names(&plan) {
+        assert!(export
+            .step
+            .contains(&format!("MANIFOLD_SOLID_BREP('{name}',")));
+        let row = export
+>>>>>>> c93704bc
             .report
             .bodies
             .iter()
             .find(|b| b.name == name)
+<<<<<<< HEAD
             .unwrap()
             .reopened_volume_mm3
     };
@@ -675,4 +762,14 @@ fn gussets_are_solids_in_step() {
         / 2.;
     assert!((volume("feature_gusset_head") / (area * 1.5) - 1.).abs() < 1e-3);
     assert!((volume("feature_gusset_bb") / (50. * 30. * 1.) - 1.).abs() < 1e-2);
+=======
+            .unwrap();
+        let error = row.reopened_volume_mm3 / row.expected_volume_mm3 - 1.;
+        assert!(error.abs() <= 0.05, "{name}: {row:?}");
+        eprintln!(
+            "{name}: faceted {:.1} mm³, STEP {:.1} mm³",
+            row.expected_volume_mm3, row.reopened_volume_mm3
+        );
+    }
+>>>>>>> c93704bc
 }

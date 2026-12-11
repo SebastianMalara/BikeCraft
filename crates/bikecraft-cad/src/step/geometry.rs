@@ -629,5 +629,23 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
             *height_mm,
         ),
         Shape::Drilled { base, holes } => drilled(base, holes),
+        Shape::JointFillet { sections, .. } => joint_fillet(sections),
     }
+}
+
+/// The fillet ring: one B-spline face, periodic round the joint and round
+/// each section, closed on itself. The face's own normal must point out of
+/// the ring: a solid the kernel turns over reopens inside out from STEP.
+fn joint_fillet(sections: &[Vec<Vector>]) -> Result<Solid> {
+    let size = sections.first().map_or(0, Vec::len);
+    if sections.iter().any(|s| s.len() != size) {
+        return Err("joint fillet sections differ in size".into());
+    }
+    // `ring_volume` is positive when the face's normal points out.
+    let point = |i: usize, j: usize| DVec3::from(sections[i % sections.len()][j % size]);
+    let reverse = crate::ring_volume(sections) < 0.0;
+    Solid::bspline(sections.len(), size, true, true, |i, j| {
+        point(i, if reverse { size - 1 - j } else { j })
+    })
+    .map_err(kernel_error("build joint fillet"))
 }

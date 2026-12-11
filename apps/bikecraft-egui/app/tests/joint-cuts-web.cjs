@@ -8,20 +8,22 @@
 // Usage: serve web-dist (build-web.sh), then
 //   NODE_PATH=<node_modules with playwright> node app/tests/joint-cuts-web.cjs \
 //     http://127.0.0.1:8799/ <screenshot-dir>
-// The clicks are positions in the 1650×962 layout (JOINT_CUTS_COORDS overrides).
+// The clicks are positions in a 1650×962 canvas (JOINT_CUTS_COORDS overrides),
+// wherever the page puts the canvas (`fit` in import-settings-bom-web.cjs), so
+// the smoke also runs on the staged preview with its band above the canvas.
 // Prints one JSON report; exits 1 when a check fails.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
-const { open, shot, pause, command, saveProject } = require('./import-settings-bom-web.cjs');
+const { open, shot, pause, command, saveProject, fit, click } = require('./import-settings-bom-web.cjs');
 
 const shots = process.argv[3] || 'joint-cuts-web';
 const report = { steps: [], errors: [] };
 
 async function choose(page, x, y, optionY) {
-  await page.mouse.click(x, y);
+  await click(page, x, y);
   await pause(page, 350);
-  await page.mouse.click(x, optionY);
+  await click(page, x, optionY);
   await pause(page, 900);
 }
 
@@ -38,7 +40,7 @@ const coords = {
 // The command search, after dropping the focus a closed window leaves behind
 // (with a focused widget the search shortcut does not open the search).
 async function run(page, query) {
-  await page.mouse.click(...coords.idle);
+  await click(page, ...coords.idle);
   await pause(page, 300);
   await command(page, query);
 }
@@ -46,17 +48,17 @@ async function run(page, query) {
 async function outputs(page, prefix) {
   await run(page, 'miter templates');
   await pause(page, 1200);
-  await page.mouse.click(...coords.calculate);
+  await click(page, ...coords.calculate);
   await pause(page, 3000);
   await shot(page, `${prefix}-miter`);
-  await page.mouse.click(...coords.close);
+  await click(page, ...coords.close);
   await pause(page, 600);
   await run(page, 'cut list');
   await pause(page, 2000);
   await choose(page, ...coords.view);
   await pause(page, 2000);
   await shot(page, `${prefix}-cut-list`);
-  await page.mouse.click(...coords.close);
+  await click(page, ...coords.close);
   await pause(page, 600);
 }
 
@@ -66,11 +68,12 @@ async function outputs(page, prefix) {
   try {
     const { context, page } = await open(browser, '?lang=en&theme=light');
     page.on('pageerror', e => report.errors.push(String(e)));
+    report.canvas = await fit(page);
     await pause(page, 1500);
     await run(page, 'joints');
     await pause(page, 800);
     await shot(page, '1-joints-unset');
-    await page.mouse.click(...coords.done);
+    await click(page, ...coords.done);
     await pause(page, 600);
     await outputs(page, '2-unset');
     report.steps.push('unset: miter template and cut list');
@@ -83,7 +86,7 @@ async function outputs(page, prefix) {
     report.joining = geometry(saved).joining;
     assert.deepEqual(report.joining, { default: { method: 'lugged_brazed' } });
     report.steps.push('saved project: frame default lugged brazing');
-    await page.mouse.click(...coords.done);
+    await click(page, ...coords.done);
     await pause(page, 600);
     await outputs(page, '4-lugged');
     report.steps.push('lugged: miter template and cut list');

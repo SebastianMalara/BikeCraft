@@ -360,6 +360,17 @@ pub(crate) const LABELS: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
+        "drawingLayers.part.joint-fillets",
+        [
+            "Raccordi delle giunzioni",
+            "Joint fillets",
+            "Verbindungskehlen",
+            "Filetes de las uniones",
+            "Congés des assemblages",
+            "Filetes das uniões",
+        ],
+    ),
+    (
         "drawingLayers.part.pedals",
         ["Pedali", "Pedals", "Pedale", "Pedales", "Pédales", "Pedais"],
     ),

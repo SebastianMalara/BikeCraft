@@ -90,6 +90,12 @@ struct Generator {
 /// The nominal fillet of a complete miter `study` at radius `r` (mm), or
 /// `None` when the radius is zero or the study has no complete outer cut.
 pub fn bead(study: &Value, r: f64) -> Option<Value> {
+    modelled(study, r, true)
+}
+
+/// [`bead`], with its volume integral (most of the cost) only when `volume`
+/// is set; without it the volume is 0 and only the geometry is useful.
+fn modelled(study: &Value, r: f64, volume: bool) -> Option<Value> {
     // Oval sources (no sample step) have no radial normal: not modeled.
     if r <= 0. || study["status"] == "incomplete" || study["sample_step_deg"].is_null() {
         return None;
@@ -189,8 +195,9 @@ pub fn bead(study: &Value, r: f64) -> Option<Value> {
     const RINGS: usize = 32;
     let every = (generators.len() / 240).max(1);
     let wrap = std::f64::consts::TAU / generators.len() as f64 * every as f64;
+    let integrate = volume;
     let mut volume = 0.;
-    for g in generators.iter().step_by(every) {
+    for g in generators.iter().step_by(every).filter(|_| integrate) {
         for k in 0..RINGS {
             // Rings close together at the tube, where the fillet height falls
             // off as a square root: rho = radius + 2r u², d rho = 4r u du.
@@ -222,6 +229,7 @@ pub fn bead(study: &Value, r: f64) -> Option<Value> {
             volume += (lo - surface) * rho * (4. * r * u / RINGS as f64) * wrap;
         }
     }
+    let profiles = profiles(&generators, r, &target);
     let curve: f64 = (0..generators.len())
         .map(|i| {
             norm(sub(
@@ -242,14 +250,78 @@ pub fn bead(study: &Value, r: f64) -> Option<Value> {
         .collect();
     Some(json!({
         "joint": study["joint"], "radius_mm": r, "volume_mm3": volume, "curve_length_mm": curve,
-        "sections": shown, "volume_tolerance": VOLUME_TOLERANCE,
+        "sections": shown, "volume_tolerance": VOLUME_TOLERANCE, "profiles": profiles,
     }))
+}
+
+/// Where the source tube runs along the profile, as fractions of the way from
+/// the corner to the ball's contact; close together at the sharp corner.
+const ALONG: [f64; 5] = [0., 0.03, 0.12, 0.35, 0.7];
+/// Points on the ball between its two contacts, both included.
+const ARC: usize = 7;
+
+/// The CAD sections of the fillet (#234), about every 3° round the joint: a
+/// closed outline from the corner along the tube to the ball's contact, round
+/// the ball to its contact on the mating tube, and back to the corner on that
+/// tube's surface. `None` when the ball does not reach round the whole joint.
+fn profiles(
+    generators: &[Generator],
+    r: f64,
+    target: &dyn Fn(Point) -> Option<(Point, f64, f64, Point)>,
+) -> Option<Vec<Vec<Point>>> {
+    let every = (generators.len() / 120).max(1);
+    generators
+        .iter()
+        .step_by(every)
+        .map(|g| {
+            let c = g.centre?;
+            let (n2, ..) = target(c)?;
+            let (from, to) = (scale(g.normal, -1.), scale(n2, -1.));
+            let (source, mating) = (add(c, scale(from, r)), add(c, scale(to, r)));
+            let mut outline: Vec<Point> = ALONG
+                .iter()
+                .map(|f| add(g.corner, scale(sub(source, g.corner), *f)))
+                .collect();
+            let angle = dot(from, to).clamp(-1., 1.).acos();
+            for k in 0..ARC {
+                let t = k as f64 / (ARC - 1) as f64;
+                let (a, b) = if angle < 1e-6 {
+                    (1. - t, t)
+                } else {
+                    let sin = angle.sin();
+                    (((1. - t) * angle).sin() / sin, (t * angle).sin() / sin)
+                };
+                outline.push(add(c, scale(add(scale(from, a), scale(to, b)), r)));
+            }
+            for f in ALONG[1..].iter().rev() {
+                let q = add(g.corner, scale(sub(mating, g.corner), *f));
+                let (n, distance, ..) = target(q)?;
+                outline.push(sub(q, scale(n, distance)));
+            }
+            Some(outline)
+        })
+        .collect()
 }
 
 /// The fillet and filler of every joint whose method has a nominal radius
 /// (`fillet_radius_mm` > 0): TIG beads and brazed fillets. Joints without a
 /// complete straight miter are listed with `status` `unsupported`.
 pub fn beads(spec: &FrameSpec, resources: &Resources, rows: &[Effective]) -> Vec<Value> {
+    fillets(spec, resources, rows, true)
+}
+
+/// The modelled fillets' geometry (`profiles`) for drawing, without their
+/// volume and filler: a fraction of [`beads`]' cost.
+pub fn outlines(spec: &FrameSpec, resources: &Resources, rows: &[Effective]) -> Vec<Value> {
+    fillets(spec, resources, rows, false)
+}
+
+fn fillets(
+    spec: &FrameSpec,
+    resources: &Resources,
+    rows: &[Effective],
+    volume: bool,
+) -> Vec<Value> {
     let Ok(frame) = solve(spec, resources) else {
         return Vec::new();
     };
@@ -275,18 +347,40 @@ pub fn beads(spec: &FrameSpec, resources: &Resources, rows: &[Effective]) -> Vec
                 Default::default(),
                 false,
             );
-            let Some(mut fillet) = study.ok().and_then(|s| bead(&s, r)) else {
+            let Some(mut fillet) = study.ok().and_then(|s| modelled(&s, r, volume)) else {
                 return Some(json!({"joint":row.id, "radius_mm":r, "status":"unsupported"}));
             };
-            let (_, density, basis) = DENSITIES.iter().find(|d| d.0 == alloy)?;
-            let volume = fillet["volume_mm3"].as_f64()?;
             fillet["joint"] = json!(row.id);
             fillet["status"] = json!("modeled");
+            if !volume {
+                return Some(fillet);
+            }
+            let (_, density, basis) = DENSITIES.iter().find(|d| d.0 == alloy)?;
+            let volume = fillet["volume_mm3"].as_f64()?;
             fillet["filler"] = json!({"alloy":alloy, "density_g_cm3":density, "density_basis":basis,
                 "mass_g":volume * density / 1000.});
             Some(fillet)
         })
         .collect()
+}
+
+/// The workshop's filler rows (#234): each joint's fillet without its
+/// geometry, and the total filler mass of the modelled fillets. The filler
+/// lies outside both tubes, so it adds to their material.
+pub fn fillers(spec: &FrameSpec, resources: &Resources) -> Value {
+    let rows = crate::joining::resolve(spec, resources);
+    let mut joints = beads(spec, resources, &rows);
+    for row in &mut joints {
+        if let Some(object) = row.as_object_mut() {
+            object.remove("profiles");
+            object.remove("sections");
+        }
+    }
+    let mass: f64 = joints
+        .iter()
+        .filter_map(|j| j["filler"]["mass_g"].as_f64())
+        .sum();
+    json!({"joints": joints, "mass_g": mass, "volume_tolerance": VOLUME_TOLERANCE})
 }
 
 #[cfg(test)]
@@ -338,6 +432,29 @@ mod tests {
         );
         assert!((fillet["sections"][0]["opening_deg"].as_f64().unwrap() - 90.).abs() < 1e-3);
         assert!(bead(&crossing(rs, 1e6, 90.), 0.).is_none());
+        // The CAD sections: 120 closed quarter-round outlines from the corner.
+        let profiles = fillet["profiles"].as_array().unwrap();
+        assert_eq!(profiles.len(), 120);
+        for profile in profiles {
+            let p: Vec<Point> = profile
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| vector(q).unwrap())
+                .collect();
+            assert_eq!(p.len(), 2 * ALONG.len() - 1 + ARC);
+            let twice = (0..p.len())
+                .map(|i| crate::geometry::cross(p[i], p[(i + 1) % p.len()]))
+                .fold([0.; 3], add);
+            // The polygon adds the segments its chords cut off the quarter arc.
+            let chord = PI / 2. / (ARC - 1) as f64;
+            let polygon = area + (ARC - 1) as f64 * r * r / 2. * (chord - chord.sin());
+            let section = norm(twice) / 2.;
+            assert!(
+                (section - polygon).abs() / polygon < 0.01,
+                "{section} vs {polygon}"
+            );
+        }
     }
 
     #[test]
@@ -393,5 +510,22 @@ mod tests {
             assert_eq!(bead["filler"]["alloy"], "er70s_2");
             assert!(bead["volume_mm3"].as_f64().unwrap() < volume / 4.);
         }
+        // The drawing and CAD outlines are the same sections, without the
+        // volume and filler.
+        let drawn = outlines(&spec, &resources, &rows);
+        let outline = drawn.iter().find(|f| f["joint"] == "top_head").unwrap();
+        assert_eq!(outline["profiles"], head["profiles"]);
+        assert!(outline.get("filler").is_none());
+        // The workshop's fillers: the same joints and their total mass,
+        // without the CAD sections.
+        let fillers = fillers(&spec, &resources);
+        let total: f64 = fillets
+            .iter()
+            .filter_map(|f| f["filler"]["mass_g"].as_f64())
+            .sum();
+        assert!((fillers["mass_g"].as_f64().unwrap() - total).abs() < 1e-9);
+        let rows = fillers["joints"].as_array().unwrap();
+        assert_eq!(rows.len(), fillets.len());
+        assert!(rows.iter().all(|r| r.get("profiles").is_none()));
     }
 }

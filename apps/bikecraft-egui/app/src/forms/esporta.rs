@@ -413,7 +413,40 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
         out.push_str("\r\n");
     }
+    #[cfg(not(target_family = "wasm"))]
+    filler_lines(&mut out, workshop);
     out
+}
+
+/// #234: one line per filler alloy of the modelled fillets and beads, after
+/// the tubes: its joints, the alloy and, as the basis, its nominal mass. The
+/// filler lies outside the tubes, so no tube material is counted twice.
+/// Native builds only (Q170): the web report has no fillers.
+#[cfg(not(target_family = "wasm"))]
+fn filler_lines(out: &mut String, workshop: &Value) {
+    let mut alloys: Vec<(&str, &str, Vec<&str>, f64)> = Vec::new();
+    for joint in array(&workshop["fillers"]["joints"]) {
+        let filler = &joint["filler"];
+        let (Some(alloy), Some(mass)) = (filler["alloy"].as_str(), filler["mass_g"].as_f64()) else { continue };
+        let id = joint["joint"].as_str().unwrap_or_default();
+        match alloys.iter_mut().find(|a| a.0 == alloy) {
+            Some(line) => {
+                line.2.push(id);
+                line.3 += mass;
+            }
+            None => alloys.push((alloy, filler["density_basis"].as_str().unwrap_or(alloy), vec![id], mass)),
+        }
+    }
+    for (alloy, label, joints, mass) in alloys {
+        let mut row = vec![Value::Null; TUBE_COLUMNS.len()];
+        row[0] = json!(format!("filler:{}", joints.join("+")));
+        row[1] = json!(label);
+        row[2] = json!(joints.len());
+        row[3] = json!(alloy);
+        row[15] = json!(format!("filler {:.1} g: nominal fillet volume × alloy density", mass));
+        out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
+        out.push_str("\r\n");
+    }
 }
 
 /// The tube procurement file of the open project.
@@ -428,7 +461,7 @@ fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
     let workshop = app
         .engine
-        .query("frame.workshop", json!({"document": &doc.document, "setup": setup}))
+        .query("frame.workshop", json!({"document": &doc.document, "setup": setup, "fillers": true}))
         .map_err(|_| lang.t("shop.failure").to_owned())?;
     let csv = tube_purchase_csv(&workshop, &doc.drawing.scene["tube_details"], &doc.document, allowance, lang);
     Ok(FileExport::ready(TUBE_FILE, csv))

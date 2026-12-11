@@ -178,6 +178,38 @@ pub enum Shape {
         base: Box<Shape>,
         holes: Vec<WallHole>,
     },
+    /// A joint's nominal fillet or bead (#234): a closed ring through closed
+    /// sections of equal size, smooth (periodic B-spline) in STEP and faceted
+    /// in the preview. The STEP body matches the faceted ring's volume.
+    /// Native builds only: the web leaves fillets out (decision Q170).
+    #[cfg(not(target_family = "wasm"))]
+    JointFillet { sections: Vec<Vec<Vector>> },
+}
+
+/// The volume of the faceted ring through closed `sections` of equal size,
+/// the last joined to the first: positive when the normal along a section,
+/// then on to the next section, points out of the ring.
+#[cfg(not(target_family = "wasm"))]
+pub fn ring_volume(sections: &[Vec<Vector>]) -> f64 {
+    let size = sections.first().map_or(0, Vec::len);
+    let point = |i: usize, j: usize| sections[i % sections.len()][j % size];
+    let tetra = |a: Vector, b: Vector, c: Vector| {
+        a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0])
+    };
+    let mut sum = 0.;
+    for i in 0..sections.len() {
+        for j in 0..size {
+            let (a, b, c, d) = (
+                point(i, j),
+                point(i + 1, j),
+                point(i + 1, j + 1),
+                point(i, j + 1),
+            );
+            sum += tetra(a, b, c) + tetra(a, c, d);
+        }
+    }
+    sum / 6.
 }
 
 /// The signed area of a closed polygon, positive when counterclockwise.

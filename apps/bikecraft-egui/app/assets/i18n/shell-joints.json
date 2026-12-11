@@ -350,5 +350,117 @@
     "es": "{member}: las profundidades de encaje en ambos extremos no dejan tubo visible (longitud acabada {finished} mm).",
     "fr": "{member} : les profondeurs d’emboîtement aux deux extrémités ne laissent aucun tube visible (longueur finie {finished} mm).",
     "pt": "{member}: as profundidades de encaixe nas duas extremidades não deixam tubo visível (comprimento acabado {finished} mm)."
+  },
+  "joints.sheet": {
+    "it": "Scheda giunzioni",
+    "en": "Joint sheet",
+    "de": "Verbindungsblatt",
+    "es": "Hoja de uniones",
+    "fr": "Fiche des assemblages",
+    "pt": "Ficha das uniões"
+  },
+  "joints.pdf": {
+    "it": "Esporta la scheda giunzioni (PDF)",
+    "en": "Export the joint sheet (PDF)",
+    "de": "Verbindungsblatt exportieren (PDF)",
+    "es": "Exportar la hoja de uniones (PDF)",
+    "fr": "Exporter la fiche des assemblages (PDF)",
+    "pt": "Exportar a ficha das uniões (PDF)"
+  },
+  "file.jointSheet": {
+    "it": "scheda-giunzioni",
+    "en": "joint-sheet",
+    "de": "verbindungsblatt",
+    "es": "hoja-de-uniones",
+    "fr": "fiche-assemblages",
+    "pt": "ficha-unioes"
+  },
+  "joints.depth": {
+    "it": "Bicchiere / sovrapposizione",
+    "en": "Socket / overlap",
+    "de": "Muffe / Überlappung",
+    "es": "Casquillo / solape",
+    "fr": "Emboîtement / recouvrement",
+    "pt": "Encaixe / sobreposição"
+  },
+  "joints.sheetBasis": {
+    "it": "Note di lavorazione per preparare le giunzioni: nessun valore qui è una verifica strutturale.",
+    "en": "Fabrication notes for planning the joints: no value here is a structural assessment.",
+    "de": "Fertigungshinweise zur Planung der Verbindungen: kein Wert hier ist ein Festigkeitsnachweis.",
+    "es": "Notas de fabricación para preparar las uniones: ningún valor aquí es una verificación estructural.",
+    "fr": "Notes de fabrication pour préparer les assemblages : aucune valeur ici n’est une vérification structurelle.",
+    "pt": "Notas de fabrico para preparar as uniões: nenhum valor aqui é uma verificação estrutural."
+  },
+  "joints.jig.tig": {
+    "it": "punta in dima alla luce indicata, poi salda a passate brevi alternate.",
+    "en": "tack in the jig at the gap shown, then weld in short alternating passes.",
+    "de": "in der Lehre mit dem angegebenen Spalt heften, dann in kurzen, wechselnden Lagen schweißen.",
+    "es": "puntear en el útil con la holgura indicada y soldar en pasadas cortas alternas.",
+    "fr": "pointer dans le gabarit avec le jeu indiqué, puis souder par passes courtes alternées.",
+    "pt": "pontear no gabarito com a folga indicada e soldar em passes curtos alternados."
+  },
+  "joints.jig.fillet_brazed": {
+    "it": "punta in dima, poi forma il cordone fuori dima scaldando in modo uniforme attorno al giunto.",
+    "en": "tack in the jig, then build the fillet out of the jig with even heat around the joint.",
+    "de": "in der Lehre heften, dann die Kehle außerhalb der Lehre mit gleichmäßiger Wärme rund um die Verbindung aufbauen.",
+    "es": "puntear en el útil y formar el filete fuera del útil con calor uniforme alrededor de la unión.",
+    "fr": "pointer dans le gabarit, puis former le congé hors gabarit en chauffant uniformément autour de l’assemblage.",
+    "pt": "pontear no gabarito e formar o filete fora do gabarito com calor uniforme em torno da união."
+  },
+  "joints.jig.lugged_brazed": {
+    "it": "allinea e spina i tubi nelle congiunzioni in dima; brasa fuori dima e ricontrolla l’allineamento.",
+    "en": "align and pin the tubes in the lugs in the jig; braze out of the jig and recheck the alignment.",
+    "de": "Rohre in der Lehre in den Muffen ausrichten und verstiften; außerhalb der Lehre löten und die Ausrichtung prüfen.",
+    "es": "alinear y fijar con pasadores los tubos en las piezas de unión en el útil; soldar fuera del útil y revisar la alineación.",
+    "fr": "aligner et goupiller les tubes dans les raccords dans le gabarit ; braser hors gabarit et recontrôler l’alignement.",
+    "pt": "alinhar e cavilhar os tubos nas uniões no gabarito; brasar fora do gabarito e verificar o alinhamento."
+  },
+  "joints.jig.bonded": {
+    "it": "pulisci e prova a secco; tieni il giunto in dima finché l’adesivo indurisce con lo spessore indicato.",
+    "en": "clean and dry-fit; hold the joint in the jig until the adhesive cures at the bondline shown.",
+    "de": "reinigen und trocken anpassen; die Verbindung in der Lehre halten, bis der Klebstoff mit der angegebenen Klebfuge ausgehärtet ist.",
+    "es": "limpiar y montar en seco; mantener la unión en el útil hasta que el adhesivo cure con el espesor indicado.",
+    "fr": "nettoyer et monter à sec ; maintenir l’assemblage dans le gabarit jusqu’au durcissement de la colle à l’épaisseur indiquée.",
+    "pt": "limpar e montar a seco; manter a união no gabarito até a cola curar com a espessura indicada."
+  },
+  "joints.jig.sleeved": {
+    "it": "infila il tubo fino al segno di sovrapposizione e controlla l’allineamento in dima prima di fissarlo.",
+    "en": "slide the tube in to the overlap mark and check the alignment in the jig before fixing it.",
+    "de": "das Rohr bis zur Überlappungsmarke einschieben und vor dem Fixieren die Ausrichtung in der Lehre prüfen.",
+    "es": "introducir el tubo hasta la marca de solape y revisar la alineación en el útil antes de fijarlo.",
+    "fr": "enfiler le tube jusqu’au repère de recouvrement et contrôler l’alignement dans le gabarit avant de le fixer.",
+    "pt": "introduzir o tubo até à marca de sobreposição e verificar o alinhamento no gabarito antes de o fixar."
+  },
+  "joints.note.heat_treatment": {
+    "it": "{joint}: l’alluminio perde il trattamento accanto alla saldatura; prevedi il trattamento termico del produttore dei tubi (nota di lavorazione).",
+    "en": "{joint}: aluminium loses its temper beside the weld; plan the tube maker’s post-weld heat treatment (fabrication note).",
+    "de": "{joint}: Aluminium verliert neben der Naht seinen Wärmebehandlungszustand; die Wärmebehandlung des Rohrherstellers einplanen (Fertigungshinweis).",
+    "es": "{joint}: el aluminio pierde su tratamiento junto a la soldadura; prever el tratamiento térmico del fabricante del tubo (nota de fabricación).",
+    "fr": "{joint} : l’aluminium perd son traitement près de la soudure ; prévoir le traitement thermique du fabricant des tubes (note de fabrication).",
+    "pt": "{joint}: o alumínio perde o tratamento junto à soldadura; prever o tratamento térmico do fabricante do tubo (nota de fabrico)."
+  },
+  "joints.note.back_purge": {
+    "it": "{joint}: fai il flussaggio interno dei tubi in titanio con argon e proteggi la saldatura finché si raffredda (nota di lavorazione).",
+    "en": "{joint}: purge the inside of the titanium tubes with argon and shield the weld until it cools (fabrication note).",
+    "de": "{joint}: die Titanrohre innen mit Argon spülen und die Naht bis zum Abkühlen schützen (Fertigungshinweis).",
+    "es": "{joint}: purgar el interior de los tubos de titanio con argón y proteger la soldadura hasta que se enfríe (nota de fabricación).",
+    "fr": "{joint} : purger l’intérieur des tubes en titane à l’argon et protéger la soudure jusqu’à refroidissement (note de fabrication).",
+    "pt": "{joint}: purgar o interior dos tubos de titânio com árgon e proteger a soldadura até arrefecer (nota de fabrico)."
+  },
+  "joints.note.torch_access": {
+    "it": "{joint}: {value}° tra i tubi; verifica che la torcia raggiunga il lato stretto (nota di lavorazione).",
+    "en": "{joint}: {value}° between the tubes; check that the torch reaches the narrow side (fabrication note).",
+    "de": "{joint}: {value}° zwischen den Rohren; prüfen, ob der Brenner die enge Seite erreicht (Fertigungshinweis).",
+    "es": "{joint}: {value}° entre los tubos; comprobar que la antorcha llega al lado estrecho (nota de fabricación).",
+    "fr": "{joint} : {value}° entre les tubes ; vérifier que la torche atteint le côté étroit (note de fabrication).",
+    "pt": "{joint}: {value}° entre os tubos; verificar se a tocha alcança o lado estreito (nota de fabrico)."
+  },
+  "joints.note.thin_wall": {
+    "it": "{joint}: parete di {value} mm nel giunto, sottile per saldatura o brasatura a cordone; controlla il calore (nota di lavorazione).",
+    "en": "{joint}: {value} mm wall at the joint, thin for welding or fillet brazing; control the heat (fabrication note).",
+    "de": "{joint}: {value} mm Wand an der Verbindung, dünn zum Schweißen oder Kehllöten; die Wärme kontrollieren (Fertigungshinweis).",
+    "es": "{joint}: pared de {value} mm en la unión, delgada para soldar o soldar con filete; controlar el calor (nota de fabricación).",
+    "fr": "{joint} : paroi de {value} mm à l’assemblage, mince pour souder ou braser en congé ; maîtriser la chaleur (note de fabrication).",
+    "pt": "{joint}: parede de {value} mm na união, fina para soldar ou brasar com filete; controlar o calor (nota de fabrico)."
   }
 }

@@ -274,6 +274,7 @@ class WorkshopSetup(ContractModel):
 
 class FrameWorkshop(DocumentPayload):
     setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
+    fillers: bool = Field(default=False, strict=True)
 
 
 class FrameMiter(SpatialDocument):
