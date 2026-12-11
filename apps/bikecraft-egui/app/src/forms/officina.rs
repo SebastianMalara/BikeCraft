@@ -375,9 +375,16 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(
             Field::new("cutlist.members", ctx.t("shop.tubeTable"), Kind::Table { columns, rows }, "").hint(ctx.t("shop.lengthsHelp")),
         );
-        // #235: where a butted tube's thin middle reaches a joint.
+        // #235: where a butted tube's thin middle reaches a joint, or sockets leave no tube.
         for d in array(&report["cutlist"]["diagnostics"]) {
             let member = member_label(lang, d["member"].as_str().unwrap_or_default());
+            if d["code"] == "sockets_overlap" {
+                form.notes.push(format!(
+                    "⚠ {}",
+                    lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))])
+                ));
+                continue;
+            }
             let joint = lang.t(&format!("shop.jointLabels.{}", d["joint"].as_str().unwrap_or_default())).to_string();
             form.notes.push(format!(
                 "⚠ {}",

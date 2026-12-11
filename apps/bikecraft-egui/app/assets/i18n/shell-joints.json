@@ -342,5 +342,13 @@
     "es": "{member}, unión {joint}: la parte delgada del tubo llega a la unión; el refuerzo es {short} mm corto.",
     "fr": "{member}, assemblage {joint} : la partie mince du tube atteint l’assemblage ; le renfort est trop court de {short} mm.",
     "pt": "{member}, união {joint}: a parte fina do tubo chega à união; o reforço é {short} mm curto."
+  },
+  "shop.socketsOverlap": {
+    "it": "{member}: le profondità d'innesto alle due estremità non lasciano tubo in vista (lunghezza finita {finished} mm).",
+    "en": "{member}: the socket depths at both ends leave no visible tube ({finished} mm finished length).",
+    "de": "{member}: die Einstecktiefen an beiden Enden lassen kein sichtbares Rohr übrig ({finished} mm Fertiglänge).",
+    "es": "{member}: las profundidades de encaje en ambos extremos no dejan tubo visible (longitud acabada {finished} mm).",
+    "fr": "{member} : les profondeurs d’emboîtement aux deux extrémités ne laissent aucun tube visible (longueur finie {finished} mm).",
+    "pt": "{member}: as profundidades de encaixe nas duas extremidades não deixam tubo visível (comprimento acabado {finished} mm)."
   }
 }

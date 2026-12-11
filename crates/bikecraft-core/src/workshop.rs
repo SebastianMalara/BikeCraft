@@ -215,6 +215,9 @@ struct Cut {
     depth_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     depth_kind: Option<String>,
+    /// The lug mouth or sleeve end of a square socket cut, from the joint centre.
+    #[serde(skip)]
+    socket_mark_mm: Option<f64>,
 }
 
 fn miter() -> String {
@@ -255,12 +258,18 @@ impl Cut {
             gap_mm: profile["gap_mm"].as_f64().unwrap_or(0.),
             depth_mm: profile["depth_mm"].as_f64(),
             depth_kind: text("depth_kind"),
+            socket_mark_mm: profile["socket_mark_mm"].as_f64(),
         })
     }
 
     /// How far the joint reaches along the tube from the joint centre: the
     /// lug mouth or sleeve end of a socket, else the deepest point of the cut.
+    /// A partial cut's seat-tube miter reaches past its square station, so the
+    /// socket mark, not the deepest point, is where the lug ends.
     fn extent(&self) -> Option<f64> {
+        if self.socket_mark_mm.is_some() {
+            return self.socket_mark_mm;
+        }
         let deepest = self.outer_depth_mm?[1].max(self.inner_depth_mm?[1]);
         Some(deepest + self.depth_mm.unwrap_or(0.))
     }
@@ -278,6 +287,7 @@ impl Cut {
             gap_mm: 0.,
             depth_mm: None,
             depth_kind: None,
+            socket_mark_mm: None,
         }
     }
 }
@@ -315,7 +325,8 @@ fn butt_short(member: &str, cut: &Cut, report: &Value) -> Option<Value> {
         serde_json::from_value(report["source"]["wall_stations_from_joint_mm"].clone()).ok()?;
     let thin = profile.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
     let thick = profile.iter().map(|p| p[1]).fold(0., f64::max);
-    if thick - thin < 0.01 {
+    // A plain-gauge end (a single-butted tube's thin end) has no butt to fall short.
+    if thick - thin < 0.01 || profile.first()?[1] <= thin + 1e-9 {
         return None;
     }
     let start = profile.iter().find(|p| p[1] <= thin + 1e-9)?[0];
@@ -444,6 +455,17 @@ impl Member {
             .finished
             .as_ref()
             .map(|f| lengths(self.center_to_center_mm, &self.cuts, f));
+        // Socket depths longer than the tube leave no visible tube between the joints.
+        if let Some(l) = self
+            .lengths
+            .as_ref()
+            .filter(|l| l.finished_mm <= EPS && l.end_depths_mm.iter().any(|d| *d > 0.))
+        {
+            self.diagnostics.push(json!({"code":"sockets_overlap", "member":self.id,
+                "finished_mm":l.finished_mm, "end_depths_mm":l.end_depths_mm,
+                "message":format!("{}: the socket depths at both ends leave no visible tube ({:.1} mm finished)",
+                    self.id, l.finished_mm)}));
+        }
         for report in reports {
             let joint = report["joint"].as_str().unwrap_or_default();
             let joint = if joint == "down_bb" {
@@ -1321,5 +1343,42 @@ mod tests {
         // The report lists every member's diagnostics (the catalogue down tube's too).
         let all = lugged["cutlist"]["diagnostics"].as_array().unwrap();
         assert!(diagnostics.iter().all(|d| all.contains(d)));
+    }
+
+    #[test]
+    fn a_plain_gauge_end_has_no_butt_to_fall_short() {
+        // Single-butted custom top tube: plain 0.6 mm at the head end, 0.9 mm butt
+        // at the seat end, longer than the lugged socket reaches.
+        let stations: Vec<Value> = [[0., 0.6], [470., 0.6], [485., 0.9], [620., 0.9]]
+            .iter()
+            .map(|[s, w]| json!({"s_mm": s, "kind": "round", "width_mm": 28.6, "height_mm": 28.6, "wall_mm": w}))
+            .collect();
+        let lugged = report(&road(|g| {
+            g["tube_overrides"] = json!({"top_tube": {"source": "single-butted witness",
+                "stock_length_mm": 620, "stations": stations.clone()}});
+            g["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 60}});
+        }));
+        let top = member(&lugged, "top_tube");
+        assert!(top.get("diagnostics").is_none(), "{top}");
+    }
+
+    #[test]
+    fn sockets_deeper_than_the_tube_leave_no_finished_length() {
+        let mut bridge = Member::new("seat_bridge", "test", 60., 60.);
+        bridge.cuts = vec![Cut::unsupported("a"), Cut::unsupported("b")];
+        for cut in &mut bridge.cuts {
+            cut.depth_mm = Some(30.);
+        }
+        bridge.finished = Some(Finished {
+            pointwise_span_mm: [55., 55.],
+            axial_envelope_mm: 55.,
+            outer_top_span_mm: 55.,
+            outer_bottom_span_mm: 55.,
+            sample_step_deg: None,
+        });
+        bridge.conclude(&[]);
+        assert_eq!(bridge.lengths.as_ref().unwrap().finished_mm, -5.);
+        assert_eq!(bridge.diagnostics.len(), 1);
+        assert_eq!(bridge.diagnostics[0]["code"], "sockets_overlap");
     }
 }
