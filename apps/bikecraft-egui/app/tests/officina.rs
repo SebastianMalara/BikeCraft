@@ -9,11 +9,12 @@ use bikecraft_egui::{
     app::BikeCraftApp,
     commands::{self, Env},
     engine::Engine,
+    export_job::Export,
     forms::{self, officina, Kind},
     i18n::Lang,
     io::{Msg, Purpose},
     settings::{Settings, ThemeMode},
-    sheet_pdf,
+    sheet_pdf::{self, job::Job},
 };
 use egui::Vec2;
 use egui_kittest::Harness;
