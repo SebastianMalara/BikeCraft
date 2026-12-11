@@ -801,6 +801,18 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let wheels =
         json!({"front":assembly.wheels.front.resolve("front", front_axle),"rear":rear_wheel});
     crate::rear_clearance::fitted_clearances(&mut geometry, &wheels, &drivetrain);
+    // get_mut, not IndexMut: indexing would insert a null rear_triangle.
+    if let Some(plate) = geometry
+        .get_mut("rear_triangle")
+        .and_then(|rear| rear.get_mut("kickstand_plate"))
+    {
+        plate["clearance"] = crate::rear_clearance::kickstand(
+            plate,
+            Some(&wheels["rear"]),
+            Some(&drivetrain).filter(|d| !d.is_null()),
+            brakes.as_ref(),
+        );
+    }
     let mut result = json!({
         "brakes": brakes,
         "front_end": front_end,

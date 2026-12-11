@@ -994,6 +994,12 @@ fn rear_projection(
         }
         markup.push_str("</g>");
     }
+    extents.extend(kickstand_projection(
+        markup,
+        &rear["kickstand_plate"],
+        side,
+        style,
+    ));
     if !side {
         let old_x = axle_x.min(xmin) - 22.;
         let ds_x = xmax + 24.;
@@ -1059,6 +1065,65 @@ fn rear_projection(
         );
     }
     extents
+}
+
+/// The kickstand plate (#246): its projected outline with both bolt holes cut
+/// out, plus each hole's axis through the plate, dashed.
+fn kickstand_projection(
+    markup: &mut String,
+    plate: &Value,
+    side: bool,
+    style: Style,
+) -> Vec<(f64, f64)> {
+    let Some(corners) = bikecraft_core::kickstand_plate::corners(plate) else {
+        return Vec::new();
+    };
+    let hull = convex_hull(corners.iter().map(|c| project(*c, side)).collect());
+    let mut path = String::new();
+    append_contour(&mut path, hull.iter().copied());
+    let (x, y, normal) = (
+        p(&plate["x_axis"]),
+        p(&plate["y_axis"]),
+        p(&plate["normal"]),
+    );
+    let half = n(&plate["thickness_mm"]) / 2.;
+    let mut axes = String::new();
+    for hole in plate["holes"].as_array().into_iter().flatten() {
+        let (center, r) = (p(&hole["center_mm"]), n(&hole["diameter_mm"]) / 2.);
+        if !side {
+            // The hole seen from above: its circle on the upper face.
+            let top = sum(center, scaled(normal, half));
+            append_contour(
+                &mut path,
+                (0..24).map(|i| {
+                    let (sin, cos) = (std::f64::consts::TAU * f64::from(i) / 24.).sin_cos();
+                    project(sum(top, sum(scaled(x, r * cos), scaled(y, r * sin))), side)
+                }),
+            );
+        }
+        let (x1, y1) = project(sum(center, scaled(normal, half + 1.5)), side);
+        let (x2, y2) = project(sum(center, scaled(normal, -half - 1.5)), side);
+        write!(axes, r##"<path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1" data-kickstand-hole="true"/>"##).unwrap();
+    }
+    let surface = if style.technical {
+        TUBE_OUTLINE.to_owned()
+    } else {
+        r##"fill="#506c5e""##.to_owned()
+    };
+    let (label, copy) = drawing_copy(
+        style,
+        [
+            "Piastra cavalletto",
+            "Kickstand plate",
+            "Ständerplatte",
+            "Placa de caballete",
+            "Plaque de béquille",
+            "Placa do descanso",
+        ],
+        "text",
+    );
+    write!(markup, r#"<g data-rear-part="kickstand_plate"><title{copy}>{label}</title><path d="{path}" {surface} fill-rule="evenodd"/>{axes}</g>"#).unwrap();
+    hull
 }
 
 fn wheel(m: &mut String, w: &Value, side: bool) {
@@ -3153,6 +3218,41 @@ mod tests {
                 assert!(colored.contains("data-tube-centerline"));
                 assert!(colored.contains("data-rear-part=\"chain_left\""));
             }
+        }
+    }
+
+    #[test]
+    fn kickstand_plate_is_drawn_with_its_hole_pair_in_every_rear_view() {
+        let resources = resources();
+        let mut document: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-mounted-assembly-study.json"
+        ))
+        .unwrap();
+        let plain =
+            sheet::from_payload(&json!({"document":document,"view":"top"}), &resources).unwrap();
+        assert!(!plain["svg"].as_str().unwrap().contains("kickstand_plate"));
+        document["frame"]["geometry"]["rear_triangle"]["kickstand_plate"] =
+            serde_json::from_str(bikecraft_core::kickstand_plate::DEFAULT_JSON).unwrap();
+        for view in ["side", "top", "seat_plan"] {
+            let sheet =
+                sheet::from_payload(&json!({"document":document,"view":view}), &resources).unwrap();
+            let svg = sheet["svg"].as_str().unwrap();
+            let start = svg
+                .find(r#"<g data-rear-part="kickstand_plate">"#)
+                .unwrap_or_else(|| panic!("{view}: no kickstand plate"));
+            let markup = &svg[start..start + svg[start..].find("</g>").unwrap()];
+            assert_eq!(markup.matches("data-kickstand-hole").count(), 2, "{view}");
+            // Seen from above, both holes are cut out of the outline: three contours.
+            let contours = markup
+                .split(" d=\"")
+                .nth(1)
+                .unwrap()
+                .split('"')
+                .next()
+                .unwrap();
+            let expected = if view == "side" { 1 } else { 3 };
+            assert_eq!(contours.matches('Z').count(), expected, "{view}");
+            assert!(markup.contains("<title"), "{view}: titled");
         }
     }
 

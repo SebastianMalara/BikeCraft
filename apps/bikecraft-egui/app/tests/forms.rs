@@ -316,6 +316,55 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
 }
 
 #[test]
+fn kickstand_plate_is_added_edited_checked_and_removed_from_the_rear_editor() {
+    use bikecraft_core::kickstand_plate;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("rear_triangle");
+    if geo(a)["rear_triangle"]["dropouts"].is_null() {
+        a.form_action("seed");
+    }
+    assert!(geo(a)["rear_triangle"].get("kickstand_plate").is_none());
+    assert_eq!(a.form().unwrap().field("kickstand").map(|f| f.value.as_str()), Some("false"));
+    // On: the generic 18 mm plate behind the shell, one undo step.
+    let before = steps(a);
+    a.form_instant("kickstand", "true");
+    assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
+    let declared: Value = serde_json::from_str(kickstand_plate::DEFAULT_JSON).unwrap();
+    assert_eq!(geo(a)["rear_triangle"]["kickstand_plate"], declared);
+    let scene = |a: &BikeCraftApp| a.doc().drawing.scene["rear_triangle"]["kickstand_plate"].clone();
+    let plate = scene(a);
+    assert_eq!(plate["holes"].as_array().map(Vec::len), Some(2));
+    assert_eq!(plate["length_mm"], 36.0);
+    let form = a.form().unwrap();
+    assert_eq!(form.field("kickstand.hole_spacing_mm").map(|f| f.value.as_str()), Some("18"));
+    assert!(form.field("kickstand_clearance").is_some(), "clearance table");
+    assert!(form.notes.iter().any(|n| n == a.lang().t("rear.kickstand.generic")));
+    // Every fitted target has a row; the sample's rows are evaluated or say why not.
+    let rows = plate["clearance"]["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["target_id"] == "rear_tire"));
+    assert!(rows.iter().any(|r| r["target_id"] == "rear_rotor"));
+    // The 40 mm pair: the plate takes its derived length.
+    set(a, "kickstand.hole_spacing_mm", "40");
+    apply_one(a);
+    assert_eq!(geo(a)["rear_triangle"]["kickstand_plate"]["hole_spacing_mm"], 40.0);
+    assert!(geo(a)["rear_triangle"]["kickstand_plate"].get("length_mm").is_none());
+    let plate = scene(a);
+    assert_eq!(plate["length_mm"], 58.0);
+    let hole = |i: usize| plate["holes"][i]["x_mm"].as_f64().unwrap();
+    assert_eq!((hole(0), hole(1)), (20.0, -20.0));
+    // Moving the front edge back moves the plate centre along the stays.
+    let station = plate["station_mm"].as_f64().unwrap();
+    set(a, "kickstand.front_edge_mm", "12");
+    apply_one(a);
+    assert_eq!(scene(a)["station_mm"].as_f64().unwrap(), station + 4.0);
+    // Off: the rear triangle has no plate again.
+    a.form_instant("kickstand", "false");
+    assert!(geo(a)["rear_triangle"].get("kickstand_plate").is_none());
+    assert!(scene(a).is_null());
+}
+
+#[test]
 fn modes_locks_and_sources() {
     let mut h = with_sample();
     let a = app(&mut h);

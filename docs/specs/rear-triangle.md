@@ -112,6 +112,21 @@ In the egui rear editor (**Tubes → Rear triangle**), **Hanger area** and **Eye
 
 The 3D plate is a `dropout_plate` body (axle hole only) or a `mounting_plate` body with the same holes, built from the same profile by the Rust CAD plan, the FreeCAD plan and the SolidCraft commands. The plate is generic study geometry: it does not certify any axle, hanger or dropout standard, and the DXF says so. [Profile and DXF tests](../../crates/bikecraft-core/src/dropout_plate.rs) · [Python and CAD adapters](../../tests/test_dropout_plate_profile.py)
 
+## Kickstand plate
+
+`rear_triangle.kickstand_plate` declares a generic flat plate between the chain stays, behind the bottom bracket (`crates/bikecraft-core/src/kickstand_plate.rs`):
+
+- `front_edge_mm`: arc length along each chain stay, from its start at the bottom bracket, to the plate's front edge. Both stays use the same station.
+- `hole_spacing_mm`: the bolt-hole pair spacing (10–80 mm; the editor offers the common 18 mm and 40 mm);
+- `hole_diameter_mm` (3–12 mm) and `thickness_mm` (1–12 mm);
+- `length_mm`, optional: the plate length along the stays, at least the spacing plus a hole plus 2 mm of web at each end. Without it the plate is the spacing plus a hole plus 6 mm at each end, rounded up to whole millimetres (36 mm for 18 mm, 58 mm for 40 mm).
+
+The plate spans the two chain stay centrelines at its centre station, so its edges lie inside the stays. Its x axis points forward along the stays' mean direction, its y axis across from the drive stay to the left stay and its normal up. The mid-plane passes through both centrelines, and the two holes sit on the plate centreline at ±spacing/2. When the two stay points differ by more than 0.5 mm in x or z (stays declared per side), the resolved plate is flagged `asymmetric` and the rear triangle adds a warning. A plate that runs past the shorter stay, or that leaves less than a 2 mm web beside the holes, is refused.
+
+The resolved plate (`rear_triangle.kickstand_plate`) also carries `clearance.rows`, one row per target: the mounted rear tyre, each fitted chainring (pitch-circle annulus or declared outer envelope) and the rear disc rotor. Each row samples the plate's surface at most 2 mm apart and reports `clear` (lower bound above zero), `overlap` (a surface sample inside the solid) or `inconclusive`. A target with no fitted geometry (a frame without an assembly, no chainring, a rim brake) stays `unevaluated`. The holes are not subtracted, which keeps the check conservative.
+
+The same resolved plate feeds the `rear_kickstand_plate` mounting-plate body in the Rust CAD plan, the FreeCAD plan and the SolidCraft commands, and the side, top and seat-plan drawings, which draw the outline with both holes cut out and each hole axis dashed. In the egui rear editor (**Tubes → Rear triangle**), **Kickstand plate between the chain stays** adds the 18 mm default 8 mm along the stays; changing the spacing drops a declared length so the plate takes the derived length. The plate is generic study geometry and does not certify any kickstand standard. [Core tests](../../crates/bikecraft-core/src/kickstand_plate.rs) · [Python and CAD adapters](../../tests/test_kickstand_plate.py)
+
 ## Catalogue bent stays
 
 A declared stay may carry `catalog_tube`, a snapshot of one

@@ -312,6 +312,7 @@ fn rear_triangle(c: &Ctx) -> Form {
         }
         f.push(Field::new("fit_plate", c.t("rear.plate.fit"), Kind::Button, ""));
     }
+    kickstand_fields(c, &mut f, &r["kickstand_plate"]);
     if c.locked() {
         for field in &mut f.fields {
             field.enabled = field.key == "slider_position_mm";
@@ -321,7 +322,54 @@ fn rear_triangle(c: &Ctx) -> Form {
         f.push(Field::new("export_dxf", c.t("rear.plate.dxf"), Kind::Button, ""));
         f.notes.push(c.t("rear.plate.generic"));
     }
+    if r["kickstand_plate"].is_object() {
+        f.notes.push(c.t("rear.kickstand.generic"));
+        if c.scene()["rear_triangle"]["kickstand_plate"]["asymmetric"] == true {
+            f.notes.push(c.t("rear.kickstand.asymmetric"));
+        }
+    }
     f
+}
+
+/// The kickstand plate (#246): on or off, its hole pair, position and size,
+/// and the resolved clearance to the fitted tyre, chainrings and disc rotor.
+fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
+    f.push(c.check("kickstand", "rear.kickstand.on", plate.is_object()).behaviour(Behaviour::Instant));
+    if !plate.is_object() {
+        return;
+    }
+    let resolved = &c.scene()["rear_triangle"]["kickstand_plate"];
+    let spacing = format!("{}", plate["hole_spacing_mm"].as_f64().unwrap_or(18.0));
+    let mut spacings: Vec<(String, String)> =
+        bikecraft_core::kickstand_plate::SPACINGS_MM.iter().map(|s| (format!("{s}"), format!("{s} mm"))).collect();
+    if !spacings.iter().any(|(v, _)| *v == spacing) {
+        spacings.push((spacing.clone(), format!("{spacing} mm")));
+    }
+    f.push(c.choice("kickstand.hole_spacing_mm", "rear.kickstand.spacing", spacings, &spacing));
+    f.push(c.num("kickstand.front_edge_mm", "rear.kickstand.frontEdge", Unit::Mm, plate["front_edge_mm"].as_f64()).at(Anchor::Point("bb")));
+    f.push(c.num("kickstand.hole_diameter_mm", "rear.kickstand.hole", Unit::Mm, plate["hole_diameter_mm"].as_f64()));
+    f.push(c.num("kickstand.thickness_mm", "rear.kickstand.thickness", Unit::Mm, plate["thickness_mm"].as_f64()));
+    let length = plate["length_mm"].as_f64().or_else(|| resolved["length_mm"].as_f64());
+    f.push(c.num("kickstand.length_mm", "rear.kickstand.length", Unit::Mm, length));
+    let rows = resolved["clearance"]["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| {
+            let id = row["target_id"].as_str().unwrap_or("");
+            let target = match id.strip_prefix("chainring_") {
+                Some(n) => c.lang.f("rear.kickstand.target.chainring", &[("n", n)]),
+                None => c.t(&format!("rear.kickstand.target.{id}")),
+            };
+            let mm = row["lower_mm"].as_f64().map_or_else(String::new, |v| format(c.units, Unit::Mm, (v * 10.0).floor() / 10.0));
+            let status = row["status"].as_str().unwrap_or("unevaluated");
+            vec![target, c.lang.f(&format!("rear.kickstand.status.{status}"), &[("mm", &mm)])]
+        })
+        .collect::<Vec<_>>();
+    if !rows.is_empty() {
+        let columns = vec![c.t("rear.kickstand.target"), c.t("rear.kickstand.result")];
+        f.push(Field::new("kickstand_clearance", c.t("rear.kickstand.clearance"), Kind::Table { columns, rows }, ""));
+    }
 }
 
 /// Size the plate to the axle-centred outline [`dropout_plate::fit`] derives
@@ -398,6 +446,10 @@ fn apply_rear_triangle(d: &Draft) -> Outcome {
         match f.key.split_once('.') {
             Some(("hanger", key)) => r["dropouts"]["fittings"]["hanger"][key] = v.clone(),
             Some(("eyelet", key)) => r["dropouts"]["fittings"]["eyelets"][0][key] = v.clone(),
+            Some(("kickstand", key)) => {
+                kickstand_edit(&mut r["kickstand_plate"], key, v, d.touched("kickstand.length_mm"));
+                continue;
+            }
             _ => {
                 r["dropouts"][f.key.as_str()] = v.clone();
                 continue;
@@ -411,11 +463,46 @@ fn apply_rear_triangle(d: &Draft) -> Outcome {
     d.engine().set_fields(d.doc(), d.scene(), &[("rear_triangle", r)], false).map(Some)
 }
 
-/// Hanger area and eyelet on or off: a generic default that the plate grows to cover.
+/// One kickstand plate edit. A new spacing drops the length unless this edit
+/// also sets it, so the plate takes the derived length for its hole pair; a
+/// cleared length does the same.
+fn kickstand_edit(plate: &mut Value, key: &str, value: &Value, length_edited: bool) {
+    let value = match value.as_str() {
+        Some(text) => text.parse::<f64>().map_or(Value::Null, Value::from),
+        None => value.clone(),
+    };
+    let Some(plate) = plate.as_object_mut() else { return };
+    if key == "hole_spacing_mm" && !length_edited {
+        plate.remove("length_mm");
+    }
+    if value.is_null() {
+        plate.remove(key);
+    } else {
+        plate.insert(key.to_string(), value);
+    }
+}
+
+/// Hanger area and eyelet on or off: a generic default that the plate grows to
+/// cover. The kickstand plate on or off: the generic 18 mm default behind the shell.
 fn rear_triangle_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let on = value == "true";
     let d = app.doc();
     let mut r = crate::engine::geometry(&d.document)["rear_triangle"].clone();
+    if key == "kickstand" {
+        match r.as_object_mut() {
+            Some(rear) if on => {
+                rear.insert(
+                    "kickstand_plate".into(),
+                    serde_json::from_str(bikecraft_core::kickstand_plate::DEFAULT_JSON).unwrap_or_default(),
+                );
+            }
+            Some(rear) => {
+                rear.remove("kickstand_plate");
+            }
+            None => return Ok(None),
+        }
+        return app.engine.set_fields(&d.document, &d.drawing.scene, &[("rear_triangle", r)], false).map(Some);
+    }
     let fittings = &mut r["dropouts"]["fittings"];
     let (slot, default) = match key {
         "fitting:hanger" => ("hanger", r#"{"x_mm":-6.0,"z_mm":-24.0,"length_mm":16.0,"height_mm":18.0,"hole_diameter_mm":10.0}"#),

@@ -253,6 +253,83 @@ class Bridge(StrictModel):
         return self
 
 
+KICKSTAND_MIN_WEB_MM=2.0
+KICKSTAND_MARGIN_MM=6.0
+
+
+class KickstandPlate(StrictModel):
+    """A generic kickstand plate between the chain stays (#246); the mirror of ``kickstand_plate.rs``."""
+    front_edge_mm: float
+    hole_spacing_mm: float
+    hole_diameter_mm: float
+    thickness_mm: float
+    length_mm: float|None=Field(default=None,exclude_if=lambda value: value is None)
+
+    @field_validator('*',mode='before')
+    @classmethod
+    def strict_numbers(cls,value):
+        if value is not None and (isinstance(value,bool) or not isinstance(value,(int,float))):
+            raise ValueError('Invalid kickstand plate')
+        return value
+
+    @model_validator(mode='after')
+    def valid(self):
+        if not 0<self.front_edge_mm<=1000:
+            raise ValueError('Kickstand plate station must lie along the chain stays')
+        if not (10<=self.hole_spacing_mm<=80 and 3<=self.hole_diameter_mm<=12 and 1<=self.thickness_mm<=12):
+            raise ValueError('Invalid kickstand plate dimensions')
+        if self.length_mm is not None and not (self.length_mm>=self.min_length()-1e-9 and self.length_mm<=200):
+            raise ValueError('Kickstand plate is too short for its hole pair')
+        return self
+
+    def min_length(self):
+        return self.hole_spacing_mm+self.hole_diameter_mm+2*KICKSTAND_MIN_WEB_MM
+
+    def length(self):
+        if self.length_mm is not None:
+            return self.length_mm
+        return float(math.ceil(self.hole_spacing_mm+self.hole_diameter_mm+2*KICKSTAND_MARGIN_MM))
+
+
+def _station(stay, station):
+    """Point and unit tangent (towards the dropout) ``station`` mm along a resolved stay."""
+    length=stay['length_mm']
+    def at(s):
+        s=min(max(s,0.0),length)
+        segment=next(segment for segment in stay['segments'] if s<=segment['s1_mm'])
+        return _path_point(segment,(s-segment['s0_mm'])/(segment['s1_mm']-segment['s0_mm']))
+    step=min(.5,length/4)
+    return at(station),_unit(_sub(at(station+step),at(station-step)))
+
+
+def resolve_kickstand_plate(spec,stays,bb):
+    left,drive=stays['chain_left'],stays['chain_drive']
+    length=spec.length()
+    middle=spec.front_edge_mm+length/2
+    if spec.front_edge_mm+length>=min(left['length_mm'],drive['length_mm']):
+        raise ValueError('Kickstand plate must lie along the chain stays')
+    l,tl=_station(left,middle)
+    d,td=_station(drive,middle)
+    across=_sub(l,d)
+    width=_norm(across)
+    if across[1]<=0 or width/2<spec.hole_diameter_mm/2+KICKSTAND_MIN_WEB_MM:
+        raise ValueError('Chain stays are too close at the kickstand plate station')
+    y_axis=_mul(across,1/width)
+    mean=_add(tl,td)
+    x_axis=_unit(_sub(_mul(y_axis,_dot(mean,y_axis)),mean))
+    normal=_cross(x_axis,y_axis)
+    center=_mul(_add(l,d),.5)
+    holes=[{'x_mm':x,'y_mm':0.0,'diameter_mm':spec.hole_diameter_mm,'center_mm':_add(center,_mul(x_axis,x))}
+           for x in (spec.hole_spacing_mm/2,-spec.hole_spacing_mm/2)]
+    return {'front_edge_mm':spec.front_edge_mm,'station_mm':middle,'center_mm':center,'x_axis':x_axis,'y_axis':y_axis,
+            'normal':normal,'length_mm':length,'width_mm':width,'thickness_mm':spec.thickness_mm,
+            'hole_spacing_mm':spec.hole_spacing_mm,'hole_diameter_mm':spec.hole_diameter_mm,'holes':holes,
+            'attachments_mm':{'left':l,'drive':d},
+            'bb_to_center_xz_mm':math.hypot(center[0]-bb[0],center[2]-bb[2]),
+            'asymmetric':abs(l[0]-d[0])>.5 or abs(l[2]-d[2])>.5,
+            'note':'Generic kickstand plate: hole pair at a common spacing, not certified for any kickstand standard'}
+
+
 class RearTriangle(StrictModel):
     dropouts: Dropouts
     stays: dict[Literal['chain_left','chain_drive','seat_left','seat_drive'],Stay]
@@ -260,6 +337,7 @@ class RearTriangle(StrictModel):
     # Declared intent of #136/#137; only edits read it, the solve never does.
     chain_stays_per_side: StrictBool = Field(default=False, exclude_if=lambda value: not value)
     seat_stays_per_side: StrictBool = Field(default=False, exclude_if=lambda value: not value)
+    kickstand_plate: KickstandPlate | None = Field(default=None, exclude_if=lambda value: value is None)
     @model_validator(mode='after')
     def valid(self):
         if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')
@@ -695,4 +773,12 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old, *, seat_joint=None, seat_shift=
             except ValueError as exc:
                 raise ValueError(f'{role}: {exc}') from exc
         result['warnings'].insert(4, 'Bridge tubes are uncoped stock envelopes between stay centerlines. Their ends and joint overlap require trimming.')
+    if spec.kickstand_plate is not None:
+        try:
+            plate=resolve_kickstand_plate(spec.kickstand_plate,stays,bb)
+        except ValueError as exc:
+            raise ValueError(f'kickstand_plate: {exc}') from exc
+        if plate['asymmetric']:
+            result['warnings'].append('The chain stays are not mirrored at the kickstand plate station: the plate spans unequal attachment points.')
+        result['kickstand_plate']=plate
     return result

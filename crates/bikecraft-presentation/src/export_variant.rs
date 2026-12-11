@@ -308,7 +308,7 @@ fn label(key: &str, language: &str) -> Option<&'static str> {
 }
 
 const COMPONENTS: &str = r#"[data-wheel], [data-component], [data-seating], [data-drivetrain], [data-brake], [data-fender], [data-rack], [data-pump], [data-accessory], [data-cargo], [data-cable-guide], [data-cable-route], [data-rider], [data-view-part="fork"], [data-special-wheel], [data-special-member="fork"], [data-special-part="load-envelope"]"#;
-const PARTS: &str = r#"[data-drawing-component], [data-tube]:not([data-seat-sleeve]), [data-extra-tube], [data-proxy-stay], [data-rear-part]:not([data-rear-part^="dropout"]), [data-view-part="head_tube"], [data-view-part="bb_shell"]"#;
+const PARTS: &str = r#"[data-drawing-component], [data-tube]:not([data-seat-sleeve]), [data-extra-tube], [data-proxy-stay], [data-rear-part]:not([data-rear-part^="dropout"]):not([data-rear-part="kickstand_plate"]), [data-view-part="head_tube"], [data-view-part="bb_shell"]"#;
 
 /// `component-inspector.js: identity`.
 fn identity(element: &Element) -> Option<String> {

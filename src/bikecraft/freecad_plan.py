@@ -469,7 +469,23 @@ def _explicit_rear_bodies(rear):
             'thickness': dropouts['plate_thickness_mm'],
             'hole_diameter': dropouts['axle_diameter_mm'],
         })
+    if plate := rear.get('kickstand_plate'):
+        bodies.append(kickstand_plate_body(plate))
     return bodies
+
+
+def kickstand_plate_body(plate):
+    """The kickstand plate (#246): mid-plane on the stay centrelines, extruded along its normal."""
+    normal = plate['normal']
+    return {
+        'name': 'rear_kickstand_plate', 'kind': 'mounting_plate',
+        'origin_mm': [c - n * plate['thickness_mm'] / 2 for c, n in zip(plate['center_mm'], normal)],
+        'x_axis': plate['x_axis'], 'y_axis': plate['y_axis'], 'normal_axis': normal,
+        'length_mm': plate['length_mm'], 'height_mm': plate['width_mm'],
+        'thickness_mm': plate['thickness_mm'],
+        'holes': [{'x_mm': h['x_mm'], 'y_mm': h['y_mm'], 'diameter_mm': h['diameter_mm']}
+                  for h in plate['holes']],
+    }
 
 
 def _graph_freecad_plan(document):

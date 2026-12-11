@@ -35,7 +35,40 @@ pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
         }
     }
     bodies.extend(plates(dropouts, false)?);
+    if present(&rear["kickstand_plate"]) {
+        bodies.push(kickstand_plate(&rear["kickstand_plate"])?);
+    }
     Ok(bodies)
+}
+
+/// The kickstand plate (#246): its mid-plane through the stay centrelines, so
+/// the body starts half a thickness below it and extrudes along the normal.
+pub(crate) fn kickstand_plate(plate: &Value) -> CoreResult<Body> {
+    let normal = vector(&plate["normal"])?;
+    let thickness = number(plate, "thickness_mm")?;
+    let holes = array(plate, "holes")?
+        .iter()
+        .map(|h| {
+            Ok(PlateHole {
+                x_mm: number(h, "x_mm")?,
+                y_mm: number(h, "y_mm")?,
+                diameter_mm: number(h, "diameter_mm")?,
+            })
+        })
+        .collect::<CoreResult<_>>()?;
+    Ok(Body::new(
+        "rear_kickstand_plate",
+        Shape::MountingPlate {
+            origin_mm: sub(vector(&plate["center_mm"])?, scale(normal, thickness / 2.)),
+            x_axis: vector(&plate["x_axis"])?,
+            y_axis: vector(&plate["y_axis"])?,
+            normal_axis: normal,
+            length_mm: number(plate, "length_mm")?,
+            height_mm: number(plate, "width_mm")?,
+            thickness_mm: thickness,
+            holes,
+        },
+    ))
 }
 
 pub(super) fn fixed_plates(dropouts: &Value) -> bool {

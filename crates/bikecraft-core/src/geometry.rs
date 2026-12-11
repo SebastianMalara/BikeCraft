@@ -646,6 +646,9 @@ fn solve_with_seat_policy(
         }
         result["rear_triangle"]["clearance"] =
             crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
+        if let Some(plate) = result["rear_triangle"].get_mut("kickstand_plate") {
+            plate["clearance"] = crate::rear_clearance::kickstand(plate, None, None, None);
+        }
     } else if spec.seat_stay_drop > 0. {
         let stays = crate::rear_triangle::proxy_seat_stays(&result)?;
         let wheel = crate::assembly::Wheel::assumed(
