@@ -12,6 +12,7 @@ mod drawing_labels;
 pub mod drawing_parts;
 mod editable_parts;
 pub mod export_variant;
+pub mod json;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
@@ -2415,7 +2416,7 @@ fn dxf_source_inner(
 ) -> CoreResult<Value> {
     if payload.as_object().is_none_or(|fields| {
         fields.keys().any(|key| {
-            !(["document", "view", "language", "components"].contains(&key.as_str())
+            !(["document", "view", "language", "components", "revision"].contains(&key.as_str())
                 || (technical_centerlines.is_some() && key == "builder_readings"))
         })
     }) {
@@ -2445,9 +2446,11 @@ fn dxf_source_inner(
             components
         )?);
     }
-    Ok(
-        json!({"svg":source["svg"].take(),"view":view,"revision":sheet::document_revision(&source["document"])}),
-    )
+    let revision = match payload.get("revision") {
+        Some(value) => sheet::revision_field(value, "/payload/revision")?,
+        None => sheet::document_revision(&source["document"]),
+    };
+    Ok(json!({"svg":source["svg"].take(),"view":view,"revision":revision}))
 }
 
 pub fn preview_with_chainline(
@@ -3016,6 +3019,32 @@ mod tests {
             serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
         Resources::from_catalog(&catalog).unwrap()
     }
+    #[test]
+    fn a_given_revision_is_printed_on_the_sheet_and_the_dxf() {
+        // #256: a sheet of an annotated copy names the project's own revision.
+        let resources = resources();
+        let document = bikecraft_core::projects::new("blank", Some("Copy"), &resources).unwrap();
+        let given = "ab".repeat(32);
+        let sheet = |revision: Option<&str>| {
+            let mut payload = json!({"document": document, "view": "side"});
+            if let Some(revision) = revision {
+                payload["revision"] = json!(revision);
+            }
+            sheet::from_payload(&payload, &resources)
+        };
+        assert_eq!(
+            sheet(None).unwrap()["sheet"]["revision"],
+            crate::json::revision(&document)
+        );
+        let printed = sheet(Some(&given)).unwrap();
+        assert_eq!(printed["sheet"]["revision"], given.as_str());
+        assert!(printed["svg"].as_str().unwrap().contains(&given[..12]));
+        assert_eq!(sheet(Some("ABC")).unwrap_err().path, "/payload/revision");
+        let payload = json!({"document": document, "view": "side", "revision": given});
+        let dxf = technical_dxf_source(&payload, &resources, true).unwrap();
+        assert_eq!(dxf["revision"], given.as_str());
+    }
+
     #[test]
     fn preview_uses_geometry_and_escapes_name() {
         let resources = resources();

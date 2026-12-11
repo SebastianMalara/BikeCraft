@@ -1,32 +1,32 @@
 {
   "light": {
-    "01-sheet-side-view.pdf": "8ebcf3248069b4090d0a9b46612f5a5084bc583d6f29a393a9ef89686dbed296",
-    "02-bikecraft-sheets.pdf": "8ebcf3248069b4090d0a9b46612f5a5084bc583d6f29a393a9ef89686dbed296",
-    "03-bikecraft-sheets.zip": "26de9ae86182531a7ff9bd0a4b1830dbdb1459fbc5752473f0a37cad032bbb92",
-    "04-bikecraft-sheets.zip": "4f313ea66f428ad70a13123ec805e267d00552f3caa82881b84f6c0ef1cc4755",
-    "05-sheet-side-view.png": "78d82947726f1bc58fd32e629e8a4bf1c3f09843cd9b16f57d79b11d047347f2",
-    "06-sheet-side-view.jpg": "ec7921b99ad3567df750380cee93ac9ff0e86a4f7f8c5950824309b207d85885",
-    "07-sheet-side-view.bmp": "f216e6d4cad3e04daef85dbc47f0ae258733696a8685a90a90b5c5dc10640b9a",
-    "08-bikecraft-side.dxf": "755e2a11033ca269c47ed794c792c3c49fdacdfe663ec99c88564e0f70cbdd00",
-    "09-sheet-side-view.svg": "141da03eb7c594369ec0347d8848e03affbc80ca029b180a7d78a537383d38fe",
+    "01-sheet-side-view.pdf": "9d152b2b6bd1dd2124d917c0ab760b746f1e2149487303785170054d86b8b038",
+    "02-bikecraft-sheets.pdf": "9d152b2b6bd1dd2124d917c0ab760b746f1e2149487303785170054d86b8b038",
+    "03-bikecraft-sheets.zip": "a61c33826a69899e5d9f6e90146ede40a89766752ac18d4f2316eadff3251ec2",
+    "04-bikecraft-sheets.zip": "5ab724441179c082e477b1a85091937f0be1f80029a254f2195d7182993f3301",
+    "05-sheet-side-view.png": "3dc65a89dacab2e3f603d9a0dcb13476fdeeea4f1e1550c0505448b5f642aa36",
+    "06-sheet-side-view.jpg": "fbd19b8fe3789929bae1291f3dd29d57efbf7d35f3bab4c6028670a68053fa7f",
+    "07-sheet-side-view.bmp": "b648408dd6e8a794d47e91d97ee83ac6fb3811f79909054b5135bdfa179f5150",
+    "08-bikecraft-side.dxf": "0c9d916c989ae481ef3dec01255e9ba1d847304029e740bf169ba1b1ebcb9db6",
+    "09-sheet-side-view.svg": "ef317bda5faa8f2f6403bb74de574ef4f360442826fef519ceb55820ddc5980c",
     "10-frame-bag-template.pdf": "74bab7a2be0302e1b115ff5f4ef28eb454439d733a0b5e556caac20bd95e72aa",
     "11-frame-bag-template-a4.pdf": "afe7549c28afa5220640995af2f4302ea321bed52da77af34fdcb2397e785e55",
     "12-morph-bikecraft.gif": "5e73c792d3d2b8ae7d3bc02f93e02e6ceab739d15f18be0697da6155b8fe2009",
-    "13-sheet-side-view.pdf": "9cc9132082fc69a7b022953db4ff08a9f5a43ee585e215ae0fa4b3434b8ec322"
+    "13-sheet-side-view.pdf": "6ee840d7c9545f3dd42a869bfc373d34e292d8e5410d93c7a9edf126a6ac38af"
   },
   "dark": {
-    "01-sheet-side-view.pdf": "8ebcf3248069b4090d0a9b46612f5a5084bc583d6f29a393a9ef89686dbed296",
-    "02-bikecraft-sheets.pdf": "8ebcf3248069b4090d0a9b46612f5a5084bc583d6f29a393a9ef89686dbed296",
-    "03-bikecraft-sheets.zip": "26de9ae86182531a7ff9bd0a4b1830dbdb1459fbc5752473f0a37cad032bbb92",
-    "04-bikecraft-sheets.zip": "4f313ea66f428ad70a13123ec805e267d00552f3caa82881b84f6c0ef1cc4755",
-    "05-sheet-side-view.png": "78d82947726f1bc58fd32e629e8a4bf1c3f09843cd9b16f57d79b11d047347f2",
-    "06-sheet-side-view.jpg": "ec7921b99ad3567df750380cee93ac9ff0e86a4f7f8c5950824309b207d85885",
-    "07-sheet-side-view.bmp": "f216e6d4cad3e04daef85dbc47f0ae258733696a8685a90a90b5c5dc10640b9a",
-    "08-bikecraft-side.dxf": "755e2a11033ca269c47ed794c792c3c49fdacdfe663ec99c88564e0f70cbdd00",
-    "09-sheet-side-view.svg": "141da03eb7c594369ec0347d8848e03affbc80ca029b180a7d78a537383d38fe",
+    "01-sheet-side-view.pdf": "9d152b2b6bd1dd2124d917c0ab760b746f1e2149487303785170054d86b8b038",
+    "02-bikecraft-sheets.pdf": "9d152b2b6bd1dd2124d917c0ab760b746f1e2149487303785170054d86b8b038",
+    "03-bikecraft-sheets.zip": "a61c33826a69899e5d9f6e90146ede40a89766752ac18d4f2316eadff3251ec2",
+    "04-bikecraft-sheets.zip": "5ab724441179c082e477b1a85091937f0be1f80029a254f2195d7182993f3301",
+    "05-sheet-side-view.png": "3dc65a89dacab2e3f603d9a0dcb13476fdeeea4f1e1550c0505448b5f642aa36",
+    "06-sheet-side-view.jpg": "fbd19b8fe3789929bae1291f3dd29d57efbf7d35f3bab4c6028670a68053fa7f",
+    "07-sheet-side-view.bmp": "b648408dd6e8a794d47e91d97ee83ac6fb3811f79909054b5135bdfa179f5150",
+    "08-bikecraft-side.dxf": "0c9d916c989ae481ef3dec01255e9ba1d847304029e740bf169ba1b1ebcb9db6",
+    "09-sheet-side-view.svg": "ef317bda5faa8f2f6403bb74de574ef4f360442826fef519ceb55820ddc5980c",
     "10-frame-bag-template.pdf": "74bab7a2be0302e1b115ff5f4ef28eb454439d733a0b5e556caac20bd95e72aa",
     "11-frame-bag-template-a4.pdf": "afe7549c28afa5220640995af2f4302ea321bed52da77af34fdcb2397e785e55",
     "12-morph-bikecraft.gif": "5e73c792d3d2b8ae7d3bc02f93e02e6ceab739d15f18be0697da6155b8fe2009",
-    "13-sheet-side-view.pdf": "9cc9132082fc69a7b022953db4ff08a9f5a43ee585e215ae0fa4b3434b8ec322"
+    "13-sheet-side-view.pdf": "6ee840d7c9545f3dd42a869bfc373d34e292d8e5410d93c7a9edf126a6ac38af"
   }
 }
