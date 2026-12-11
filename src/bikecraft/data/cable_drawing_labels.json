@@ -255,6 +255,14 @@
     "Découpe CAO prévue",
     "Corte CAD previsto"
   ],
+  "cad_cut": [
+    "Taglio CAD",
+    "CAD cut",
+    "CAD-Schnitt",
+    "Corte CAD",
+    "Découpe CAO",
+    "Corte CAD"
+  ],
   "marker_only": [
     "Marcatore",
     "Marker",

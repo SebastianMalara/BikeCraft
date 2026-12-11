@@ -307,11 +307,12 @@ fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
     assert_eq!(guide(a, id)["tool"], saved);
     let tool = &solved(a, "guides", id)["tool"];
     assert!((tool["tool_angle_deg"].as_f64().unwrap() - 30.0).abs() < 1e-6, "{tool}");
-    assert_eq!(tool["cut_limits"], json!(["tool_angle", "slot_shape"]));
+    // The CAD feature adapter (#231) cuts a tilted, radiused slot too.
+    assert_eq!(tool["cut_limits"], json!([]));
     let form = a.form().unwrap();
     let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
     assert_eq!(info("r.tool"), "30.0°");
-    assert!(info("r.cut").starts_with("Marker · tilted tool"), "{}", info("r.cut"));
+    assert_eq!(info("r.cut"), "Planned CAD cut");
     // Out of range: refused before solving.
     set(a, "tilt_side_deg", "75");
     assert!(!a.apply_panel());

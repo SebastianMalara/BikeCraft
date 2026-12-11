@@ -155,9 +155,9 @@ impl Reference {
                     }
                     let holes = plate.holes.iter().try_fold(0.0, |sum, hole| {
                         let r = hole.diameter_mm / 2.0;
-                        if !positive(r)
-                            || !(hole.x_mm.abs() + r < plate.length / 2.0
-                                && hole.y_mm.abs() + r < plate.height / 2.0)
+                        if !(positive(r)
+                            && hole.x_mm.abs() + r < plate.length / 2.0
+                            && hole.y_mm.abs() + r < plate.height / 2.0)
                         {
                             return Err("hole must fit inside the plate".into());
                         }
@@ -190,6 +190,42 @@ impl Reference {
                     size.element_product() - inner.element_product(),
                     Some([*min_mm, *max_mm]),
                 )
+            }
+            Shape::Prism {
+                origin_mm,
+                x_axis,
+                y_axis,
+                z_axis,
+                outline_mm,
+                height_mm,
+            } => {
+                let [x, y, z] = [x_axis, y_axis, z_axis].map(|v| geometry::direction((*v).into()));
+                let (x, y, z) = (x?, y?, z? * *height_mm);
+                let origin = DVec3::from(*origin_mm);
+                let points = outline_mm.iter().map(|&[u, v]| origin + x * u + y * v);
+                let bounds = enclose(points.flat_map(|p| [p, p + z]));
+                // The extrusion direction need not be normal to the outline plane.
+                let area = crate::signed_area(outline_mm).abs() * x.cross(y).dot(z).abs();
+                Self::exact(area, Some(bounds))
+            }
+            Shape::Drilled { base, holes } => {
+                let stock = Self::from_shape(base)?;
+                let removed = holes.iter().try_fold(0.0, |sum, hole| {
+                    Ok::<_, String>(sum + geometry::hole_estimate(base, hole)?)
+                })?;
+                if holes.is_empty() || removed >= stock.volume {
+                    return Err("a drilled wall needs holes smaller than its stock".into());
+                }
+                // Each hole is checked against its estimate while cutting;
+                // the body keeps the stock's bounds and measurement.
+                let volume = stock.volume - removed;
+                // A hole's trimmed faces can loosen the kernel's box a little.
+                Self {
+                    volume,
+                    volume_tolerance: stock.volume_tolerance + 0.6 * removed / volume,
+                    bounds_tolerance: stock.bounds_tolerance.max(0.06),
+                    ..stock
+                }
             }
         };
         if !positive(reference.volume)

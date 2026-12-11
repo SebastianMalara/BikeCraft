@@ -658,6 +658,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     app.probe.sheet = Some(screen_box(&view, shown.0, shown.1));
 
     paint_measure(app, &painter, &view, &model);
+    crate::forms::features::paint_outlines(app, &painter, |p| view.project(p).0);
     let markers = crate::forms::features::markers(app);
     crate::forms::features::paint(app, &painter, &markers, |p| view.project(p).0);
     if let Some(r) = overlay.compass {
