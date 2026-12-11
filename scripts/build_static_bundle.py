@@ -135,8 +135,8 @@ def run_version(command: list[str]) -> str:
     return (completed.stdout or completed.stderr).splitlines()[0].strip()
 
 
-def rust_remap_flags() -> str:
-    """Keep the Homebrew Rust toolchain and cargo registry paths out of WASM."""
+def rust_remap_flags(source: Path) -> str:
+    """Keep checkout, Rust toolchain and cargo registry paths out of WASM."""
     prefixes = {str(Path.home())}
     try:
         prefixes.add(str(Path.home().resolve()))
@@ -148,6 +148,7 @@ def rust_remap_flags() -> str:
     except (OSError, subprocess.SubprocessError, IndexError):
         pass
     flags = [f"--remap-path-prefix={prefix}=/build/home" for prefix in sorted(prefixes) if prefix]
+    flags.append(f"--remap-path-prefix={source}=/build/source")
     return " ".join(flags)
 
 
@@ -584,7 +585,7 @@ def build(args: argparse.Namespace) -> Path:
         env = dict(os.environ)
         if args.wasm_bindgen:
             env["BIKECRAFT_WASM_BINDGEN"] = args.wasm_bindgen
-        remap = rust_remap_flags()
+        remap = rust_remap_flags(source)
         if remap:
             env["RUSTFLAGS"] = " ".join(filter(None, [env.get("RUSTFLAGS", ""), remap]))
         subprocess.run([sys.executable, "scripts/build_wasm.py"], cwd=source, env=env, check=True)
