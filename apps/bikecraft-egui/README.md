@@ -479,6 +479,12 @@ gzip, 4 119 009 bytes brotli (−134 831; 140 991 bytes left). The catalogue is
 84 197 bytes brotli and each fetched language file about 77 KB; an Italian start
 fetches only the catalogue. The DejaVu subset stays in the module: the first frame
 draws with it (symbols in the interface, the drawing of a project opened at start).
+Wave 3 B1 (`86335877`): 4 231 387 bytes brotli. Wave 3 B2 G3 (frame features in the
+native CAD plan and STEP, holes on the miter templates with drill wraps and the hole
+table, the seat slot, gussets): +39 207 bytes (#231 +8.1 KB, #230 +14.2 KB, #243
++3.9 KB, #244 +13.0 KB), 4 272 457 bytes measured against a 4 233 250-byte local
+build of `86335877`. **Budget raised to 4.30 MB (4 300 000 bytes)** for wave 3 B2 by
+the user's decision (2026-12-11).
 `tools/check-startup-size.sh` fails the build above the budget.
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
