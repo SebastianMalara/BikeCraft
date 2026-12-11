@@ -274,8 +274,11 @@ pub fn render_project(
     centerlines: bool,
     label: String,
 ) -> Result<Page, String> {
-    let result = bikecraft_presentation::sheet::from_payload(&payload(document, options, view, lang, centerlines), engine.resources())
-        .map_err(|error| error.message)?;
+    render(engine, &payload(document, options, view, lang, centerlines), lang, label)
+}
+
+fn render(engine: &Engine, payload: &Value, lang: Lang, label: String) -> Result<Page, String> {
+    let result = bikecraft_presentation::sheet::from_payload(payload, engine.resources()).map_err(|error| error.message)?;
     let metadata = &result["sheet"];
     let missing = || lang.t("tavola.renderError").to_owned();
     let page_mm =
@@ -307,7 +310,10 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Resu
 /// the page.
 fn render_with_look(engine: &Engine, doc: &Doc, key: &CacheKey, label: String) -> Result<Page, String> {
     let (document, owned) = key.look.document(doc);
-    let mut page = render_project(engine, &document, &key.options, key.view, key.lang, key.centerlines, label)?;
+    let mut payload = payload(&document, &key.options, key.view, key.lang, key.centerlines);
+    // The copy carries the readings; the title block names the project's revision (#256).
+    payload["revision"] = json!(doc.history.revision());
+    let mut page = render(engine, &payload, key.lang, label)?;
     key.look.finish(&mut page.svg, owned);
     Ok(page)
 }

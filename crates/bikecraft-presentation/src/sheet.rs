@@ -2,7 +2,6 @@
 use bikecraft_core::{CoreError, CoreResult, Resources};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
 const MARGIN: f64 = 10.;
@@ -129,6 +128,10 @@ pub(crate) struct Settings {
     hide_components: bool,
     #[serde(skip)]
     builder_readings: super::builder_readings::Selection,
+    /// The revision the title block prints instead of the document's own: the
+    /// project's archive revision when the document is an annotated copy.
+    #[serde(skip)]
+    revision: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -280,6 +283,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "components",
             "show_components",
             "builder_readings",
+            "revision",
         ]
         .contains(&key.as_str())
     }) {
@@ -305,6 +309,10 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     settings.builder_readings =
         super::builder_readings::Selection::read(p.get("builder_readings"))?;
     settings.components = super::component_export::Selection::read(p.get("components"))?;
+    settings.revision = p
+        .get("revision")
+        .map(|value| revision_field(value, "/payload/revision"))
+        .transpose()?;
     settings.hide_components = !p.get("show_components").map_or(Ok(true), |value| {
         value
             .as_bool()
@@ -343,19 +351,19 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     super::preview_inner(doc, view, resources, Some(&settings), Style::default())
 }
 
-fn sort_keys(value: &mut Value) {
-    if let Some(object) = value.as_object_mut() {
-        object.sort_keys();
-        object.values_mut().for_each(sort_keys);
-    } else if let Some(array) = value.as_array_mut() {
-        array.iter_mut().for_each(sort_keys);
-    }
+/// The archive's revision id (Studio's canonical JSON), so a printed sheet names
+/// the same revision as the archive and history.
+pub(crate) fn document_revision(doc: &Value) -> String {
+    crate::json::revision(doc)
 }
 
-pub(crate) fn document_revision(doc: &Value) -> String {
-    let mut canonical = doc.clone();
-    sort_keys(&mut canonical);
-    format!("{:x}", Sha256::digest(canonical.to_string().as_bytes()))
+/// A payload's `revision`: an archive revision id (64 lowercase hex digits).
+pub(crate) fn revision_field(value: &Value, path: &str) -> CoreResult<String> {
+    value
+        .as_str()
+        .filter(|id| id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+        .map(str::to_owned)
+        .ok_or_else(|| invalid(path, "Expected a revision id (64 lowercase hex digits)"))
 }
 
 pub(crate) fn compose(
@@ -461,7 +469,10 @@ pub(crate) fn compose(
         CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
     })?;
     let scale = style.scale.expect("sheet scale");
-    let revision = document_revision(doc);
+    let revision = settings
+        .revision
+        .clone()
+        .unwrap_or_else(|| document_revision(doc));
     let title: String = if settings.title.trim().is_empty() {
         name
     } else {
@@ -585,4 +596,25 @@ pub(crate) fn compose(
     let ry = bottom + 23.;
     write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">{ruler_label}</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
     Ok(json!({"svg":svg,"sheet":metadata}))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn sheet_revision_matches_the_archive_revision() {
+        // Ponytail audit #256: a form edit that writes 74.0 must not change the
+        // revision printed on the sheet (the archive writes it 74).
+        let edited = json!({"geometry": {"head_angle": 74.0, "name": "A"}, "units": "mm"});
+        let saved = json!({"units": "mm", "geometry": {"name": "A", "head_angle": 74}});
+        assert_eq!(
+            super::document_revision(&edited),
+            super::document_revision(&saved)
+        );
+        assert_eq!(
+            super::document_revision(&edited),
+            crate::json::revision(&saved)
+        );
+    }
 }

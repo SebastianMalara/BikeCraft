@@ -121,6 +121,24 @@ fn sheet_and_dxf_exports_match_the_shared_encoders() {
     }
 }
 
+/// #256: the sample's printed sheet, its DXF and its archive entry name one revision.
+#[test]
+fn the_sample_sheet_prints_the_archive_revision() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let app = app(&mut h);
+    app.store = Box::new(bikecraft_egui::store::Memory::default());
+    // The sheet renders a copy carrying the standard readings; it must still name the project.
+    assert!(app.settings.readings);
+    let (row, _) = app.archive_current().unwrap();
+    assert_eq!(row.revision, app.doc().history.revision());
+    app.open_command("export_svg");
+    let svg = String::from_utf8(esporta::encode(app, "download_svg").unwrap().bytes).unwrap();
+    assert!(svg.contains(&format!("Revision {}", &row.revision[..12])), "sheet does not print {}", row.revision);
+    app.open_command("export_dxf");
+    let dxf = String::from_utf8(esporta::encode(app, "download_dxf").unwrap().bytes).unwrap();
+    assert!(dxf.contains(&format!("revision {}", row.revision)), "DXF does not name {}", row.revision);
+}
+
 #[test]
 fn frame_only_updates_every_sheet_export_and_keeps_individual_choices() {
     use bikecraft_egui::export_job::Export;

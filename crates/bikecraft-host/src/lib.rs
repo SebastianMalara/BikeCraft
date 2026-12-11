@@ -24,7 +24,9 @@ pub mod bikegeocalc;
 pub mod changes;
 pub mod csv_import;
 pub mod history;
-pub mod json;
+/// Studio's JSON text and revision ids; shared with the presentation crate so
+/// sheets and comparisons print the archive's revision.
+pub use bikecraft_presentation::json;
 pub mod kinematics;
 pub mod project;
 

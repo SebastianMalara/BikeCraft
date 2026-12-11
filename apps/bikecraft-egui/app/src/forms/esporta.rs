@@ -693,8 +693,9 @@ fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
         doc.document.clone()
     };
     // DXF uses the sheet linework in model space at 1:1.
-    let payload =
-        json!({"document": document, "view": view, "language": app.lang().code(), "builder_readings": export_builder_readings(app)});
+    // The copy may carry the readings; the DXF names the project's revision (#256).
+    let payload = json!({"document": document, "view": view, "language": app.lang().code(),
+        "builder_readings": export_builder_readings(app), "revision": doc.history.revision()});
     let mut source = technical_dxf_source(&payload, app.engine.resources(), doc.sheet.centerlines).map_err(|error| error.message)?;
     let mut svg = source["svg"].as_str().unwrap_or_default().to_owned();
     super::quote::Look::for_doc(&app.settings, doc).apply_visibility(&mut svg);

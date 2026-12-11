@@ -183,14 +183,17 @@ fn tree_rows_edit_and_remove_annotations() {
 }
 
 /// The sheet carries the chosen readings as annotations of a document copy, as
-/// drawing-sheet.js renders it; switching readings off gives the plain sheet.
+/// drawing-sheet.js renders it, and names the project's revision (#256);
+/// switching readings off gives the plain sheet.
 #[test]
 fn standard_readings_on_the_sheet_follow_the_choice() {
     let mut h = harness();
     let a = app(&mut h);
     let options = Options::for_app(a);
+    let revision = a.doc().history.revision().to_owned();
     let studio = |document: &Value| {
-        let payload = sheet::payload(document, &options, sheet::View::Side, Lang::En, true);
+        let mut payload = sheet::payload(document, &options, sheet::View::Side, Lang::En, true);
+        payload["revision"] = revision.clone().into();
         bikecraft_presentation::sheet::from_payload(&payload, a.engine.resources()).unwrap()["svg"].as_str().unwrap().to_owned()
     };
     let plain = studio(&a.doc().document);
