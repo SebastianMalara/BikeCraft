@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -44,6 +44,22 @@ pub enum Job {
         options: Value,
         #[serde(default)]
         background: Option<[u8; 4]>,
+    },
+    /// #240: the cutting stock plan of the app's request ([`bikecraft_stock::run`]):
+    /// JSON bytes the app shows, not a file.
+    StockPlan { request: Value },
+    /// #240: the plan's table on A4 pages ([`crate::workshop::cut_plan_sheets`]).
+    CutPlan {
+        title: String,
+        kerf: String,
+        header: Vec<String>,
+        rows: Vec<Vec<String>>,
+    },
+    /// #241: tube-end labels on a label sheet ([`crate::workshop::label_sheets`]).
+    Labels {
+        paper: String,
+        seam: String,
+        labels: Vec<[String; 4]>,
     },
 }
 
@@ -92,6 +108,20 @@ impl Job {
                     .map_err(|_| "Opzioni GIF non valide.".to_string())?;
                 animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes)
             }
+            Self::StockPlan { request } => bikecraft_stock::run(&request),
+            Self::CutPlan {
+                title,
+                kerf,
+                header,
+                rows,
+            } => crate::encode(&crate::workshop::cut_plan_sheets(
+                &title, &kerf, &header, &rows,
+            )),
+            Self::Labels {
+                paper,
+                seam,
+                labels,
+            } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
         }
     }
 

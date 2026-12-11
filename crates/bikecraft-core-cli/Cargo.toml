@@ -12,7 +12,7 @@ step = ["bikecraft-core/step"]
 step-source = ["step", "bikecraft-core/step-source"]
 
 [dependencies]
-bikecraft-core = { path = "../bikecraft-core" }
+bikecraft-core = { path = "../bikecraft-core", features = ["stock-plan"] }
 bikecraft-presentation = { path = "../bikecraft-presentation" }
 serde_json.workspace = true
 sha2 = "0.10"

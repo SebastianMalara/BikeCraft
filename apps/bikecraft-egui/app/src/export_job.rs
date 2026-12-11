@@ -65,6 +65,52 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     Ok(())
 }
 
+/// The bytes of a job a panel shows rather than saves (the #240 cut plan),
+/// for the request `key`; `None` while the web worker runs it. Native runs the
+/// job at once; the web build sends it to the export worker once per key and
+/// repaints when the bytes arrive. The last few keys stay cached.
+pub fn computed(key: &str, job: impl FnOnce() -> Job) -> Option<Result<Vec<u8>, String>> {
+    type Results = Vec<(String, Option<Result<Vec<u8>, String>>)>;
+    thread_local! {
+        static RESULTS: std::cell::RefCell<Results> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    if let Some(hit) = RESULTS.with_borrow(|r| r.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())) {
+        return hit;
+    }
+    let store = |key: &str, value: Option<Result<Vec<u8>, String>>| {
+        RESULTS.with_borrow_mut(|r| {
+            r.retain(|(k, _)| k != key);
+            r.insert(0, (key.to_owned(), value));
+            r.truncate(4);
+        });
+    };
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let result = job().run();
+        store(key, Some(result.clone()));
+        Some(result)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        store(key, None);
+        let key = key.to_owned();
+        web::compute(job(), move |result| {
+            RESULTS.with_borrow_mut(|r| {
+                match result {
+                    // A cancelled export stopped the worker: ask again next time.
+                    Err(e) if e == "cancelled" => r.retain(|(k, _)| *k != key),
+                    result => {
+                        if let Some(slot) = r.iter_mut().find(|(k, _)| *k == key) {
+                            slot.1 = Some(result);
+                        }
+                    }
+                }
+            })
+        });
+        None
+    }
+}
+
 /// Whether an export job is still running (always false on native).
 pub fn busy() -> bool {
     #[cfg(target_family = "wasm")]
@@ -250,6 +296,18 @@ export function fetch_fonts() {
             }
         });
         Ok(())
+    }
+
+    /// Run `job` in the worker without the progress card; `done` gets its bytes.
+    pub fn compute(job: Job, done: impl FnOnce(Result<Vec<u8>, String>) + 'static) {
+        let promise = export_run(&job.to_json());
+        drop(job);
+        wasm_bindgen_futures::spawn_local(async move {
+            done(JsFuture::from(promise).await.map(|b| js_sys::Uint8Array::new(&b).to_vec()).map_err(message));
+            if let Some(ctx) = STATE.with_borrow(|s| s.ctx.clone()) {
+                ctx.request_repaint();
+            }
+        });
     }
 
     pub fn load_fonts(ctx: &egui::Context) {

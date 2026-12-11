@@ -246,5 +246,13 @@
     "es": "etiquetas-tubos",
     "fr": "etiquettes-tubes",
     "pt": "etiquetas-tubos"
+  },
+  "shop.planPending": {
+    "it": "Calcolo del piano di taglio…",
+    "en": "Calculating the cut plan…",
+    "de": "Schnittplan wird berechnet…",
+    "es": "Calculando el plan de corte…",
+    "fr": "Calcul du plan de coupe…",
+    "pt": "A calcular o plano de corte…"
   }
 }

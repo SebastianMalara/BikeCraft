@@ -1,19 +1,25 @@
-//! #240: the cutting stock plan. Each member's cut goes onto a stock piece in
-//! hand, else onto a new purchasable piece of its catalogue length, else it is
-//! bought to order. A non-consuming estimate: nothing is reserved. Conventions
-//! and worked cases: `tests/fixtures/workshop_wave3/stock-240.json`.
+//! #240: the cutting stock plan of a workshop cut list. Each member's cut goes
+//! onto a stock piece in hand, else onto a new purchasable piece of its
+//! catalogue length, else it is bought to order. A non-consuming estimate:
+//! nothing is reserved. Conventions and worked cases:
+//! `tests/fixtures/workshop_wave3/stock-240.json`.
+//!
+//! The core's `frame.workshop` calls [`plan`] (feature `stock-plan`, on in the
+//! core CLI). The egui app sends [`run`] to the lazy export worker, so the web
+//! startup module does not carry the planner or the typed-pieces parser.
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::{CoreError, CoreResult};
-
 const EPS: f64 = 1e-6;
+
+/// The error of a refused request (the app shows its own message).
+pub const INVALID: &str = "Invalid stock pieces or saw kerf";
 
 /// One member to cut. `lead_mm` is the stock before the cut at the member's
 /// start and end (declared trim plus the cut's shallowest point). A `fixed`
 /// part (butted, tapered or bent stock) keeps its declared trims and
 /// orientation, alone on its piece; plain-gauge parts pack end to end.
-pub(crate) struct Part {
+pub struct Part {
     pub member: String,
     pub spec: String,
     pub cut_mm: f64,
@@ -50,12 +56,53 @@ struct Row<'a> {
     offcut_mm: Option<f64>,
 }
 
-fn invalid() -> CoreError {
-    CoreError::new(
-        "validation_error",
-        "/payload/stock",
-        "Invalid stock pieces or saw kerf",
-    )
+/// The parts of the workshop report's `cutlist.members`: the members cut from
+/// declared stock, and the others (no stock length) with their cut lengths.
+pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
+    let mut parts = Vec::new();
+    let mut unplanned = Vec::new();
+    for m in members.as_array().into_iter().flatten() {
+        let id = m["id"].as_str().unwrap_or_default().to_owned();
+        let lengths = &m["lengths"];
+        let cut_mm = lengths["cut_mm"]
+            .as_f64()
+            .or_else(|| m["developed_length_mm"].as_f64())
+            .unwrap_or(0.);
+        let s = &m["stock"];
+        let (Some(code), Some(stock_mm)) = (s["code"].as_str(), s["length_mm"].as_f64()) else {
+            unplanned.push((id, cut_mm));
+            continue;
+        };
+        // The cut starts at the shallowest point of each end's miter, where
+        // the two cuts pair into lengths.
+        let shallow = |i: usize| {
+            let c = &m["cuts"][i];
+            match (
+                c["outer_depth_mm"][0].as_f64(),
+                c["inner_depth_mm"][0].as_f64(),
+            ) {
+                (Some(a), Some(b)) if lengths.is_object() => a.min(b),
+                _ => 0.,
+            }
+        };
+        let trim = |k: &str| s[k].as_f64().unwrap_or(0.);
+        parts.push(Part {
+            member: id,
+            spec: match code {
+                "CUSTOM" => format!("CUSTOM {}", s["source"].as_str().unwrap_or_default()),
+                _ => code.to_owned(),
+            },
+            cut_mm,
+            lead_mm: [
+                trim("trim_start_mm") + shallow(0),
+                trim("trim_end_mm") + shallow(1),
+            ],
+            reversed: s["reversed"] == true,
+            fixed: s["fixed_layout"] == true,
+            stock_mm: Some(stock_mm),
+        });
+    }
+    (parts, unplanned)
 }
 
 /// Put `part` on the first piece that fits: a fixed part alone at its
@@ -84,16 +131,22 @@ fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
     })
 }
 
-/// The plan and its CSV (`project` in the first column). `stock` is
-/// `frame.workshop`'s optional `{"kerf_mm", "pieces": [{"spec", "length_mm",
-/// "quantity", "id", "location"}]}`: the saw kerf and the pieces in hand.
-/// `unplanned` are the members without stock, with their cut lengths.
-pub(crate) fn plan(
+/// The plan and its CSV (`project` in the first column) for the report's
+/// `cutlist.members`. `stock` is `frame.workshop`'s optional `{"kerf_mm",
+/// "pieces": [{"spec", "length_mm", "quantity", "id", "location"}]}`.
+pub fn plan(project: &str, members: &Value, stock: &Value) -> Result<(Value, String), String> {
+    let (parts, unplanned) = parts(members);
+    plan_parts(project, &parts, &unplanned, stock)
+}
+
+/// [`plan`] of given parts; `unplanned` are the members without stock.
+pub fn plan_parts(
     project: &str,
     parts: &[Part],
     unplanned: &[(String, f64)],
     stock: &Value,
-) -> CoreResult<(Value, String)> {
+) -> Result<(Value, String), String> {
+    let invalid = || INVALID.to_owned();
     let only = |v: &Value, keys: &[&str]| {
         v.as_object()
             .is_some_and(|o| o.keys().all(|k| keys.contains(&k.as_str())))
@@ -227,7 +280,7 @@ pub(crate) fn plan(
             let from = c.from_mm.map_or(String::new(), |f| n(Some(f)) + "-");
             format!("{} {from}{}{turn}", c.member, n(Some(c.to_mm)))
         });
-        crate::workshop::write_csv_row(
+        write_csv_row(
             &mut csv,
             [
                 project.into(),
@@ -244,6 +297,75 @@ pub(crate) fn plan(
     }
     let plan = json!({"kerf_mm":kerf, "specs":specs, "pieces":pieces, "buy":buy, "unplanned":none});
     Ok((plan, csv))
+}
+
+/// The pieces of one specification as typed in the app, `length[ xQUANTITY][
+/// @ location]` separated by semicolons (`750 x2 @ rack A; 600`); lengths in
+/// the user's unit, `unit_mm` millimetres each. `None` when one is invalid.
+pub fn typed_pieces(spec: &str, text: &str, unit_mm: f64) -> Option<Vec<Value>> {
+    let mut out = Vec::new();
+    for item in text.split(';').map(str::trim).filter(|t| !t.is_empty()) {
+        let (left, at) = item.split_once('@').map_or((item, None), |(l, a)| {
+            (l, Some(a.trim()).filter(|a| !a.is_empty()))
+        });
+        let (length, count) = left.split_once(['x', '×']).unwrap_or((left, "1"));
+        let length = length.trim().replace(',', ".").parse::<f64>().ok()? * unit_mm;
+        let count: u32 = count.trim().parse().ok()?;
+        if !(1. ..=10000.).contains(&length)
+            || !(1..=100).contains(&count)
+            || at.is_some_and(|a| a.len() > 80)
+        {
+            return None;
+        }
+        let mut piece = json!({"spec": spec, "length_mm": length, "quantity": count});
+        if let Some(at) = at {
+            piece["location"] = json!(at);
+        }
+        out.push(piece);
+    }
+    Some(out)
+}
+
+/// The export worker's job: `{"project", "members", "kerf_mm", "hand":
+/// [[spec, text], ...], "unit_mm"}` (the app's request) gives the JSON bytes
+/// of `{"plan", "csv"}`.
+pub fn run(request: &Value) -> Result<Vec<u8>, String> {
+    let unit_mm = request["unit_mm"].as_f64().unwrap_or(1.);
+    let mut pieces = Vec::new();
+    for pair in request["hand"].as_array().into_iter().flatten() {
+        let (spec, text) = (
+            pair[0].as_str().unwrap_or_default(),
+            pair[1].as_str().unwrap_or_default(),
+        );
+        pieces.extend(typed_pieces(spec, text, unit_mm).ok_or_else(|| INVALID.to_owned())?);
+    }
+    let stock = json!({"kerf_mm": request["kerf_mm"], "pieces": pieces});
+    let project = request["project"].as_str().unwrap_or_default();
+    let (plan, csv) = plan(project, &request["members"], &stock)?;
+    serde_json::to_vec(&json!({"plan": plan, "csv": csv})).map_err(|e| e.to_string())
+}
+
+fn csv_cell(value: &str) -> String {
+    let leading = value.trim_start();
+    let prefix = if leading.starts_with(['=', '+', '-', '@']) && value.parse::<f64>().is_err()
+        || value.starts_with(['\r', '\n', '\t'])
+    {
+        "'"
+    } else {
+        ""
+    };
+    format!("\"{}{}\"", prefix, value.replace('"', "\"\""))
+}
+
+/// One CSV row as the workshop report writes them (every cell quoted).
+fn write_csv_row(out: &mut String, row: impl IntoIterator<Item = String>) {
+    out.push_str(
+        &row.into_iter()
+            .map(|v| csv_cell(&v))
+            .collect::<Vec<_>>()
+            .join(","),
+    );
+    out.push_str("\r\n");
 }
 
 #[cfg(test)]
@@ -280,7 +402,7 @@ mod tests {
                 })
                 .collect();
             let request = json!({"kerf_mm": case["kerf_mm"], "pieces": case["stock"]});
-            let (plan, csv) = plan("case", &parts, &[], &request).unwrap();
+            let (plan, csv) = plan_parts("case", &parts, &[], &request).unwrap();
             let expected = &case["expected"];
             let pieces = plan["pieces"].as_array().unwrap();
             assert_eq!(
@@ -349,7 +471,7 @@ mod tests {
             part("d", 1200.),
         ];
         let request = json!({"kerf_mm": 2});
-        let (out, _) = plan("p", &parts, &[("head_tube".into(), 143.5)], &request).unwrap();
+        let (out, _) = plan_parts("p", &parts, &[("head_tube".into(), 143.5)], &request).unwrap();
         let ids: Vec<&Value> = out["pieces"]
             .as_array()
             .unwrap()
@@ -372,7 +494,38 @@ mod tests {
             json!({"pieces": [{"spec": "", "length_mm": 10}]}),
             json!({"kerf": 2}),
         ] {
-            assert!(plan("p", &[], &[], &bad).is_err(), "{bad}");
+            assert!(plan_parts("p", &[], &[], &bad).is_err(), "{bad}");
         }
+    }
+
+    /// The app's typed pieces: quantity, location, decimal comma and the
+    /// user's unit; a bad item refuses the whole specification.
+    #[test]
+    fn typed_pieces_read_quantity_location_and_unit() {
+        let pieces = typed_pieces("ZONA", "750 x2 @ rack A; 760,5;", 1.).unwrap();
+        assert_eq!(
+            json!(pieces),
+            json!([{"spec": "ZONA", "length_mm": 750., "quantity": 2, "location": "rack A"},
+                   {"spec": "ZONA", "length_mm": 760.5, "quantity": 1}])
+        );
+        assert_eq!(
+            typed_pieces("Z", "30", 25.4).unwrap()[0]["length_mm"],
+            json!(762.)
+        );
+        for bad in ["750 x0", "750 x101", "0", "abc", "20000"] {
+            assert!(typed_pieces("Z", bad, 1.).is_none(), "{bad}");
+        }
+        let members = json!([{"id": "top_tube", "developed_length_mm": 500.,
+            "stock": {"code": "Z", "length_mm": 600.}, "cuts": []}]);
+        let request = json!({"project": "p", "members": members, "kerf_mm": 3,
+            "hand": [["Z", "600 @ wall"]], "unit_mm": 1.});
+        let out: Value = serde_json::from_slice(&run(&request).unwrap()).unwrap();
+        assert_eq!(out["plan"]["pieces"][0]["offcut_mm"], json!(97.));
+        assert!(out["csv"]
+            .as_str()
+            .unwrap()
+            .contains(r#""H1","Z","hand","wall""#));
+        let bad = json!({"members": members, "hand": [["Z", "600 x0"]]});
+        assert_eq!(run(&bad).unwrap_err(), INVALID);
     }
 }

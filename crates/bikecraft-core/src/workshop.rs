@@ -1186,42 +1186,14 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
     out
 }
 
-/// #240: the members cut from declared stock, and the others (no stock length).
-fn stock_parts(members: &[Member]) -> (Vec<crate::stock::Part>, Vec<(String, f64)>) {
-    let mut parts = Vec::new();
-    let mut unplanned = Vec::new();
-    for m in members {
-        let lengths = m.lengths.as_ref();
-        let cut_mm = lengths.map_or(m.developed_length_mm, |l| l.cut_mm);
-        let s = &m.stock;
-        let (Some(code), Some(stock_mm)) = (&s.code, s.length_mm) else {
-            unplanned.push((m.id.clone(), cut_mm));
-            continue;
-        };
-        // The cut starts at the shallowest point of each end's miter.
-        let shallow = |i: usize| {
-            lengths
-                .and_then(|_| m.cuts.get(i))
-                .and_then(|c| Some(c.outer_depth_mm?[0].min(c.inner_depth_mm?[0])))
-                .unwrap_or(0.)
-        };
-        parts.push(crate::stock::Part {
-            member: m.id.clone(),
-            spec: match code.as_str() {
-                "CUSTOM" => format!("CUSTOM {}", s.source.as_deref().unwrap_or_default()),
-                _ => code.clone(),
-            },
-            cut_mm,
-            lead_mm: [
-                s.trim_start_mm.unwrap_or(0.) + shallow(0),
-                s.trim_end_mm.unwrap_or(0.) + shallow(1),
-            ],
-            reversed: s.reversed == Some(true),
-            fixed: s.fixed_layout,
-            stock_mm: Some(stock_mm),
-        });
-    }
-    (parts, unplanned)
+/// #240: the cutting stock plan of the report's cut list for a `stock` request.
+#[cfg(feature = "stock-plan")]
+fn with_stock_plan(mut report: Value, project: &str, stock: &Value) -> CoreResult<Value> {
+    let (plan, csv) = bikecraft_stock::plan(project, &report["cutlist"]["members"], stock)
+        .map_err(|e| CoreError::new("validation_error", "/payload/stock", e))?;
+    report["stock_plan"] = plan;
+    report["stock_csv"] = json!(csv);
+    Ok(report)
 }
 
 /// `inspection`: the document's finished-frame readings (#242), carried in at the
@@ -1242,9 +1214,7 @@ pub(crate) fn analyze(
     let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
     let cutlist_csv = cutlist_csv(&spec.name, &members);
-    let (parts, unplanned) = stock_parts(&members);
-    let (stock_plan, stock_csv) = crate::stock::plan(&spec.name, &parts, &unplanned, stock)?;
-    Ok(json!({
+    let report = json!({
         "schema_version":1, "project":spec.name, "source_id":spec.source_id,
         "units":{"length":"mm","angle":"deg"}, "setup":setup,
         "coordinate_system":"X forward, Y rider-left, Z up before fixture tilt; positive tilt raises the forward direction",
@@ -1252,13 +1222,17 @@ pub(crate) fn analyze(
         "cutlist":{"members":members, "diagnostics":diagnostics},
         "fixture_csv":fixture_csv, "cutlist_csv":cutlist_csv,
         "inspection":inspection, "inspection_csv":inspection_csv,
-        "stock_plan":stock_plan, "stock_csv":stock_csv,
         "limitations":["Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
             "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
             "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included.",
             "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
             "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."]
-    }))
+    });
+    #[cfg(feature = "stock-plan")]
+    let report = with_stock_plan(report, &spec.name, stock)?;
+    #[cfg(not(feature = "stock-plan"))]
+    let _ = stock;
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -1529,6 +1503,7 @@ mod tests {
     /// #240 on the road frame: the butted catalogue tubes keep their trims
     /// and orientation; a piece in hand of another length is not used for a
     /// butted layout even though it is long enough; tubes without stock stay out.
+    #[cfg(feature = "stock-plan")]
     #[test]
     fn the_stock_plan_keeps_butt_layout_orientation_and_kerf() {
         let raw: Value = serde_json::from_str(include_str!(

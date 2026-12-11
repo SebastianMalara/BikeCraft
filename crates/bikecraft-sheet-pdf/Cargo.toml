@@ -27,5 +27,6 @@ gif = "=0.14.2"
 zip = { version = "=9.4.1", default-features = false }
 roxmltree = "0.21"
 ttf-parser = "0.25"
+bikecraft-stock = { path = "../bikecraft-stock" }
 serde.workspace = true
 serde_json.workspace = true

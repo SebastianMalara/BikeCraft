@@ -666,9 +666,10 @@ fn facing_allowance_lengthens_head_and_shell_cuts() {
     assert_eq!(snapshot(&a), before, "the allowance is a workshop setting, not a project edit");
 }
 
-/// #240: the cut plan view lists one row per stock piece from the core plan, uses
+/// #240: the cut plan view lists one row per stock piece from the planner, uses
 /// the pieces typed in hand (quantity and location), and its CSV equals the
-/// core's for the same request. The print is a PDF of the same rows.
+/// planner's (the core's `frame.workshop` stock plan) for the same request.
+/// The print is a PDF of the same rows.
 #[test]
 fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let mut a = app(Lang::En);
@@ -679,7 +680,10 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     a.form_select("view", "stock".into());
     let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
     let report = studio(&a.engine, "frame.workshop", json!({"document": &document, "setup": &setup}));
-    let plan = &report["stock_plan"];
+    let project = report["project"].as_str().unwrap();
+    let members = &report["cutlist"]["members"];
+    let (plan, _) = bikecraft_stock::plan(project, members, &Value::Null).unwrap();
+    let plan = &plan;
     assert_eq!(plan["specs"], json!(["ZONL12670", "ZONA12750"]), "{plan}");
     // Without stock in hand both butted tubes are bought at their catalogue length.
     let rows = table(&a, "stock.pieces");
@@ -705,12 +709,12 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let stock = json!({"kerf_mm": 3.0, "pieces": [
         {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
         {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
-    let report = studio(&a.engine, "frame.workshop", json!({"document": &document, "setup": &setup, "stock": stock}));
+    let (_, csv) = bikecraft_stock::plan(project, members, &stock).unwrap();
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "cut-plan.csv");
-    assert_eq!(bytes, report["stock_csv"].as_str().unwrap().as_bytes());
+    assert_eq!(bytes, csv.as_bytes());
     // The typed field shows the applied pieces back.
-    assert_eq!(a.form().unwrap().field(&zona).unwrap().value, "750.0 x2 @ rack A; 760.0");
+    assert_eq!(a.form().unwrap().field(&zona).unwrap().value, "750 x2 @ rack A; 760");
     let (name, pdf) = file(&mut a, "print");
     assert_eq!(name, "cut-plan.pdf");
     assert!(pdf.starts_with(b"%PDF"), "a PDF");
