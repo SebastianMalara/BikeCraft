@@ -150,7 +150,6 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> Core
     // #243: the relief hole, then the slot from just above the open top end.
     for row in frame["seat_slot"]["holes"].as_array().into_iter().flatten() {
         let mut p = row.clone();
-        p["radial"] = row["axis"].clone();
         let size = if row["kind"] == "slot" {
             let t = vector(&row["tangent"])?;
             let at = vector(&row["surface_mm"])?;

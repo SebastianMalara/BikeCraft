@@ -99,6 +99,8 @@ impl GroundPose {
                 | "toe_mm"
                 | "pedal_contact_mm"
                 | "axis"
+                | "tool_axis"
+                | "slot_axis"
                 | "axis_u"
                 | "axis_v"
                 | "x_axis"
@@ -368,6 +370,29 @@ mod lock_tests;
 mod tests {
     use super::*;
     use crate::{assembly, documents, geometry, models::frame_spec, Resources};
+
+    #[test]
+    fn ground_pose_rotates_feature_points_and_tool_directions_together() {
+        let pose = GroundPose::from_pitch(15_f64.to_radians());
+        let vector = [0., 0., 1.];
+        let corner = [30., 0., 50.];
+        let mut features = json!({
+            "gussets": {"items": [{"corner_mm": corner}]},
+            "cables": {"guides": [{
+                "placement": {"radial": vector},
+                "tool": {"tool_axis": vector, "slot_axis": [1., 0., 0.]}
+            }]}
+        });
+        pose.spatial_fields(&mut features);
+        let guide = &features["cables"]["guides"][0];
+        assert_eq!(
+            features["gussets"]["items"][0]["corner_mm"],
+            json!(pose.place(corner))
+        );
+        assert_eq!(guide["placement"]["radial"], json!(pose.place(vector)));
+        assert_eq!(guide["tool"]["tool_axis"], json!(pose.place(vector)));
+        assert_eq!(guide["tool"]["slot_axis"], json!(pose.place([1., 0., 0.])));
+    }
 
     #[test]
     fn tire_contacts_and_fabrication_lengths_survive_transactions_and_reopen() {
