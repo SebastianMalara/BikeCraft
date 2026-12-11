@@ -1027,6 +1027,29 @@ fn compatibility_lists_each_open_requirement_and_where_to_fill_it() {
 }
 
 #[test]
+fn configurator_keeps_a_12_speed_derailleur_on_11_speeds_with_a_warning() {
+    let mut h = harness();
+    let app = app(&mut h);
+    pick_rear_model(app, RX822);
+    app.close_panel();
+    let c = configurator(app);
+    assert_eq!(c.state.rear_derailleur, RX822, "the panel's pick reaches the configurator");
+    c.set_ring_count(1);
+    c.set_speeds(11);
+    let cassette = c.cassettes().into_iter().find(|s| s["id"] == "shimano-cs-m5100-11-11-51").expect("CS-M5100-11 11-51");
+    c.pick("cassette", &bikecraft_egui::forms::trasmissione::configurator::snapshot_key(&cassette));
+    assert_eq!(c.state.plan.cogs, [11, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51]);
+    assert_eq!(c.state.rear_derailleur, RX822, "a different speed count no longer drops it");
+    let warning = c.findings().into_iter().find(|f| f.key == "driveConfig.rule.rearSpeeds").expect("speed warning");
+    assert_eq!(warning.level, Level::Warn);
+    assert!(c.fits(), "{:?}", keys(c));
+    apply_once(app);
+    let drive = &app.doc().document["drivetrain"];
+    assert_eq!(drive["catalog"]["rear_derailleur_id"], RX822);
+    assert_eq!(drive["cassette"].as_array().unwrap().len(), 11);
+}
+
+#[test]
 fn read_only_drivetrain_panels_have_a_single_close_button() {
     let mut h = harness();
     for (cmd, read_only) in [("gear_table", true), ("drive_compat", true), ("derailleurs", false), ("chain", false), ("cranks", false)] {

@@ -2078,5 +2078,13 @@
     "es": "E-type",
     "fr": "E-type",
     "pt": "E-type"
+  },
+  "driveConfig.rule.rearSpeeds": {
+    "en": "The rear derailleur is listed for {speeds} speeds and the cassette has {count}. Whether it indexes depends on the shifter's cable pull and the derailleur's ratio: check it before building.",
+    "it": "Il deragliatore posteriore è indicato per {speeds} velocità e il pacco pignoni ne ha {count}. Se cambia bene dipende dal tiro cavo del comando e dal rapporto del deragliatore: verificalo prima di costruire.",
+    "de": "Das Schaltwerk ist für {speeds} Gänge angegeben, die Kassette hat {count}. Ob es sauber schaltet, hängt vom Seilzug des Schalthebels und vom Übersetzungsverhältnis des Schaltwerks ab: vor dem Bau prüfen.",
+    "es": "El cambio trasero figura para {speeds} velocidades y el cassette tiene {count}. Que indexe bien depende del tiro de cable del mando y de la relación del cambio: compruébalo antes de construir.",
+    "fr": "Le dérailleur arrière est prévu pour {speeds} vitesses et la cassette en a {count}. Son indexation dépend de la traction de câble de la commande et du rapport du dérailleur : vérifiez-la avant de construire.",
+    "pt": "O desviador traseiro está indicado para {speeds} velocidades e a cassete tem {count}. Se indexa bem depende do curso de cabo do comando e da relação do desviador: verifique antes de construir."
   }
 }

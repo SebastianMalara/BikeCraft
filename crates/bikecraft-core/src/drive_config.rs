@@ -698,11 +698,19 @@ pub fn fits_speed(r: &Value, count: u32) -> bool {
 
 /// Why a rear derailleur is left out of the list for this plan, if it is.
 pub fn rear_derailleur_reject(r: &Value, plan: &Plan) -> Option<&'static str> {
-    let d = &r["drivetrain"];
-    let count = plan.cogs.len() as u32;
-    if !fits_speed(r, count) {
+    if !fits_speed(r, plan.cogs.len() as u32) {
         return Some("speeds");
     }
+    rear_derailleur_misfit(r, plan)
+}
+
+/// Why a rear derailleur cannot take this plan's cogs and rings, leaving the
+/// speed count aside. A derailleur is indexed by the shifter's cable pull times
+/// its own ratio, not by the count printed on it, so a different count is a
+/// warning to check (a 12-speed derailleur on an 11-speed cassette), not a
+/// physical misfit like a cog beyond its largest.
+pub fn rear_derailleur_misfit(r: &Value, plan: &Plan) -> Option<&'static str> {
+    let d = &r["drivetrain"];
     let (Some(&small), Some(&big)) = (plan.cogs.iter().min(), plan.cogs.iter().max()) else {
         return None;
     };
@@ -1481,6 +1489,34 @@ mod tests {
             ),
             Some("speeds")
         );
+        assert!(rear_derailleur_misfit(
+            &component("shimano-rd-r9250"),
+            &Plan {
+                cogs: road.cogs[..11].to_vec(),
+                ..road.clone()
+            }
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_12_speed_derailleur_on_an_11_speed_cassette_differs_only_in_speeds() {
+        // A rider's GRX RD-RX822-SGS with an 11-speed 11-51 cassette, 1x.
+        let plan = Plan {
+            front: Front::Rings,
+            rear: Rear::Cassette,
+            line: Line::Chain,
+            rings: vec![40],
+            cogs: vec![11, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51],
+        };
+        let rx822 = component("shimano-rd-rx822-sgs");
+        assert_eq!(rear_derailleur_reject(&rx822, &plan), Some("speeds"));
+        assert_eq!(rear_derailleur_misfit(&rx822, &plan), None);
+        let beyond = Plan {
+            cogs: vec![11, 13, 15, 18, 21, 24, 28, 33, 39, 45, 52],
+            ..plan
+        };
+        assert_eq!(rear_derailleur_misfit(&rx822, &beyond), Some("largest_cog"));
     }
 
     #[test]

@@ -313,9 +313,17 @@ impl DriveConfig {
         out
     }
 
+    /// Rear derailleurs for the plan's speeds and cogs, plus the chosen one when
+    /// only its speed count differs (it stays, with a warning: the Derailleurs
+    /// panel can pick any model).
     pub fn rear_derailleurs(&self) -> Vec<&'static Value> {
-        let mut out: Vec<_> =
-            kind_records("rear_derailleur").filter(|r| dc::rear_derailleur_reject(r, &self.state.plan).is_none()).collect();
+        let plan = &self.state.plan;
+        let mut out: Vec<_> = kind_records("rear_derailleur")
+            .filter(|r| {
+                dc::rear_derailleur_reject(r, plan).is_none()
+                    || r["id"] == self.state.rear_derailleur.as_str() && dc::rear_derailleur_misfit(r, plan).is_none()
+            })
+            .collect();
         out.sort_by_cached_key(|r| dc::product_name(r));
         out
     }
@@ -538,10 +546,20 @@ impl DriveConfig {
                 }
             }
         }
+        let rear = record(&st.rear_derailleur);
+        if !rear.is_null() && dc::rear_derailleur_misfit(rear, plan).is_none() && !dc::fits_speed(rear, plan.cogs.len() as u32) {
+            let speeds = dc::speeds(rear).iter().map(u32::to_string).collect::<Vec<_>>().join("/");
+            out.push(Finding {
+                level: Level::Warn,
+                key: "driveConfig.rule.rearSpeeds",
+                args: vec![("speeds", speeds), ("count", plan.cogs.len().to_string())],
+                source: None,
+            });
+        }
         for (id, reject, key) in [
             (
                 &st.rear_derailleur,
-                dc::rear_derailleur_reject as fn(&Value, &Plan) -> Option<&'static str>,
+                dc::rear_derailleur_misfit as fn(&Value, &Plan) -> Option<&'static str>,
                 "driveConfig.rule.rearDerailleur",
             ),
             (&st.front_derailleur, dc::front_derailleur_reject, "driveConfig.rule.frontDerailleur"),
