@@ -68,6 +68,8 @@ fn installed(c: &Ctx, form: &mut Form) -> bool {
     if !c.scene()["drivetrain"]["parameters"].is_object() {
         form.notes.push(c.lang.f("driveWizard.missingHelp", &[("setup", c.lang.t("driveWizard.title"))]));
         form.push(button(c, "attach", "driveWizard.title"));
+        // Only the button, which opens the configurator: nothing to apply here.
+        form.read_only = true;
         return false;
     }
     true
@@ -1043,7 +1045,7 @@ fn decimal(v: &Value, digits: usize) -> String {
 }
 
 fn gear_table(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { read_only: true, ..Form::default() };
     if !installed(c, &mut f) {
         return f;
     }

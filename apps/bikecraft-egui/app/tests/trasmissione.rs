@@ -1025,3 +1025,26 @@ fn compatibility_lists_each_open_requirement_and_where_to_fill_it() {
     app.open_command("drive_compat");
     assert!(observed_table(app).iter().all(|r| r[0] != app.lang().t("driveWizard.mount")));
 }
+
+#[test]
+fn read_only_drivetrain_panels_have_a_single_close_button() {
+    let mut h = harness();
+    for (cmd, read_only) in [("gear_table", true), ("drive_compat", true), ("derailleurs", false), ("chain", false), ("cranks", false)] {
+        let a = app(&mut h);
+        a.open_command(cmd);
+        assert_eq!(a.form().unwrap().read_only, read_only, "{cmd}");
+        for _ in 0..3 {
+            h.step();
+        }
+        let a = app(&mut h);
+        let (close, apply, done) = (a.lang().t("close").to_string(), a.lang().t("apply").to_string(), a.lang().t("done").to_string());
+        let apply_count = h.query_all_by_label(&apply).count();
+        let done_count = h.query_all_by_label(&done).count();
+        if read_only {
+            assert_eq!((apply_count, done_count), (0, 0), "{cmd}");
+            assert!(h.query_all_by_label(&close).count() >= 1, "{cmd}");
+        } else {
+            assert_eq!((apply_count, done_count), (1, 1), "{cmd}");
+        }
+    }
+}
