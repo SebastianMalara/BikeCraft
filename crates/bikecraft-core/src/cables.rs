@@ -202,10 +202,10 @@ impl Guide {
     }
 }
 
-/// A placed port's angle in the schedule's legacy clock: 0 on the drive side,
-/// positive towards the top (`Basis::LegacyGuide`), so one column never mixes
-/// it with the placement's angle from the top.
-fn legacy_clock(placement: &Value) -> Option<f64> {
+/// A resolved guide's angle in the port schedule's legacy clock: 0 on the
+/// drive side, positive towards the top (`Basis::LegacyGuide`), so the column
+/// never mixes it with a placement's angle from the top.
+pub fn schedule_clock(placement: &Value) -> Option<f64> {
     use crate::geometry::{dot, sub};
     let (t, r) = (
         vector(&placement["tangent"]).ok()?,
@@ -414,7 +414,7 @@ impl CableLayout {
             let routes: Vec<_> = self.routes.iter().filter(|r| r.waypoints.iter().any(|w| matches!(w, Waypoint::Guide(p) if p.guide == port.id)))
                 .map(|r| json!({"id":r.id, "purpose":r.purpose, "routing":r.routing})).collect();
             json!({"id":port.id, "tube":port.tube, "station_mm":g["station_mm"], "width_mm":port.width_mm,
-                "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg.or_else(|| legacy_clock(&g["placement"])),
+                "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg,
                 "angle_deg":g["placement"]["angle_deg"], "fitting":port.fitting.as_deref().unwrap_or("cable"),
                 "preset":port.preset, "routes":routes})
         }).collect();

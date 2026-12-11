@@ -107,6 +107,18 @@ fn table(
     y + rows.len() as f64 * line_height
 }
 
+/// A port's schedule clock: a legacy port's own, a placed port's from its
+/// resolved guide, so the column keeps one convention (0 on the drive side).
+fn clock(layout: &Value, hole: &Value) -> f64 {
+    hole["clock_deg"].as_f64().unwrap_or_else(|| {
+        let guides = layout["guides"].as_array().into_iter().flatten();
+        let guide = guides.into_iter().find(|g| g["id"] == hole["id"]);
+        guide
+            .and_then(|g| bikecraft_core::schedule_clock(&g["placement"]))
+            .unwrap_or(f64::NAN)
+    })
+}
+
 pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &mut [f64; 4]) {
     let holes = layout["drillings"].as_array().unwrap();
     let routes = layout["routes"].as_array().unwrap();
@@ -160,7 +172,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                     label(r["routing"].as_str().unwrap_or("—")),
                     label(h["tube"].as_str().unwrap()),
                     raw(&format!("{:.1}", n(&h["station_mm"]))),
-                    raw(&format!("{:.1}", n(&h["clock_deg"]))),
+                    raw(&format!("{:.1}", clock(layout, h))),
                     raw(&format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"]))),
                     label(h["port_status"].as_str().unwrap()),
                 ]);

@@ -86,7 +86,7 @@ fn threads_set_the_bore_and_the_tube_hole() {
 }
 
 /// The port schedule has one angle column in the legacy clock (0 on the
-/// drive side): a placed port at a legacy port's spot reads the same clock.
+/// drive side): a placed port at a legacy port's spot gets the same clock.
 #[test]
 fn placed_and_legacy_ports_print_the_same_clock() {
     let r = resources();
@@ -104,8 +104,12 @@ fn placed_and_legacy_ports_print_the_same_clock() {
     let solved = solve(json!([legacy, placed]));
     let holes = &solved["cables"]["drillings"];
     assert_eq!(holes[0]["clock_deg"], 30.0);
-    let clock = holes[1]["clock_deg"].as_f64().unwrap();
-    assert!((clock - 30.0).abs() < 1e-6, "{holes}");
+    // The handoff keeps a placed port's clock_deg null; the schedule derives it.
+    assert!(holes[1]["clock_deg"].is_null(), "{holes}");
+    for guide in solved["cables"]["guides"].as_array().unwrap() {
+        let clock = crate::schedule_clock(&guide["placement"]).unwrap();
+        assert!((clock - 30.0).abs() < 1e-6, "{guide}");
+    }
 }
 
 #[test]

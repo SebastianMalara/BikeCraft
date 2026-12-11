@@ -45,6 +45,7 @@ mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
 mod miters;
+pub use cables::schedule_clock;
 pub use miters::extra_host_envelope;
 #[cfg(test)]
 mod feature_tests;
