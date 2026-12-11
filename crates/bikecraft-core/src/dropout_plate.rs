@@ -397,7 +397,7 @@ pub fn dxf(dropouts: &Value) -> CoreResult<String> {
             &mut out,
             [ox - plate.length_mm / 2., base],
             3.5,
-            &format!("{label} plate, {thickness:.1} mm thick"),
+            &format!("{label} plate, {thickness:.1} mm thick, seen from drive side, front ->"),
         );
         bottom = bottom.min(base);
     }
