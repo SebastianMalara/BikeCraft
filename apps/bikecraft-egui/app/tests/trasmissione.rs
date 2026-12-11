@@ -950,3 +950,143 @@ fn configurator_belt_and_hub_flow_sizes_the_belt_and_draws_a_loop() {
     assert!(max <= ring_radius * 1.05 + 1.0, "loop ends at the front sprocket, not past the BB: {max}");
     assert!(min < -300.0, "loop reaches the rear sprocket: {min}");
 }
+
+// ----- drivetrain panels feedback (2026-12-11) ---------------------------------
+
+const RX822: &str = "shimano-rd-rx822-sgs";
+
+/// Bind a rear derailleur model through the Derailleurs panel: one undo step.
+fn pick_rear_model(app: &mut BikeCraftApp, model: &str) {
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    let steps = app.doc().history.steps().len();
+    set(app, "model", model);
+    assert!(app.apply_panel());
+    assert_no_error(app);
+    assert_eq!(app.doc().history.steps().len(), steps + 1);
+}
+
+#[test]
+fn derailleurs_panel_shows_and_picks_the_catalogue_model() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    let form = app.form().unwrap();
+    let Kind::Choice(models) = &form.field("model").expect("a model choice").kind else { panic!("model is a choice") };
+    // Every catalogue model is offered, the 12-speed GRX too on this 10-speed cassette.
+    assert!(models.iter().any(|(id, name)| id == RX822 && name.contains("RD-RX822-SGS")), "{models:?}");
+    pick_rear_model(app, RX822);
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_id"], RX822);
+    let form = app.form().unwrap();
+    assert_eq!(form.field("model").unwrap().value, RX822);
+    assert!(form.notes.iter().any(|n| n.contains("RD-RX822-SGS") && n.contains("12")), "{:?}", form.notes);
+    // Its published mount is offered; choosing it fills the mount check.
+    let Kind::Choice(mounts) = &form.field("mount").expect("a mount choice").kind else { panic!() };
+    assert!(mounts.iter().any(|(id, _)| id == "udh_with_hanger"), "{mounts:?}");
+    set(app, "mount", "udh_with_hanger");
+    assert!(app.apply_panel());
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_mount"], "udh_with_hanger");
+    assert_eq!(app.doc().document["drivetrain"]["catalog"]["rear_derailleur_id"], RX822);
+    // "Not chosen" removes the binding and its mount.
+    set(app, "model", "");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let catalog = &app.doc().document["drivetrain"]["catalog"];
+    assert!(catalog["rear_derailleur_id"].is_null() && catalog["rear_derailleur_mount"].is_null(), "{catalog}");
+}
+
+#[test]
+fn compatibility_lists_each_open_requirement_and_where_to_fill_it() {
+    let mut h = harness();
+    let app = app(&mut h);
+    pick_rear_model(app, RX822);
+    app.open_command("drive_compat");
+    let lang = app.lang();
+    let table = observed_table(app);
+    let mount = table.iter().find(|r| r[0] == lang.t("driveWizard.mount")).unwrap_or_else(|| panic!("{table:?}"));
+    assert_eq!(mount[1], lang.t("driveWizard.verdict.unknown"));
+    assert!(mount[2].contains("RD-RX822-SGS"), "the part by name: {mount:?}");
+    assert!(mount[2].contains(lang.t("cmd.derailleurs")), "where to fill it: {mount:?}");
+    assert!(mount[2].contains(lang.t("driveParts.mount.udh_with_hanger")), "the mount by name: {mount:?}");
+    // The 12-speed derailleur on 10 cogs is listed with both counts, failures first.
+    let speeds = table.iter().position(|r| r[0] == lang.t("driveWizard.rearSpeeds")).expect("speed row");
+    assert_eq!(table[speeds][1], lang.t("driveWizard.verdict.error"));
+    let both = format!("{}: 10 · {}: 12", lang.t("driveCompat.project"), lang.t("driveCompat.catalog"));
+    assert!(table[speeds][2].contains(&both), "{:?}", table[speeds]);
+    assert!(speeds < table.iter().position(|r| r[0] == lang.t("driveWizard.mount")).unwrap());
+    let form = app.form().unwrap();
+    assert!(form.read_only);
+    assert!(!form.notes.contains(&lang.t("driveWizard.fitUnknown").to_string()));
+    // Filling the mount in takes its row away.
+    app.open_command("derailleurs");
+    app.form_select("side", "rear_derailleur".into());
+    set(app, "mount", "udh_with_hanger");
+    assert!(app.apply_panel());
+    app.open_command("drive_compat");
+    assert!(observed_table(app).iter().all(|r| r[0] != app.lang().t("driveWizard.mount")));
+}
+
+#[test]
+fn configurator_keeps_a_12_speed_derailleur_on_11_speeds_with_a_warning() {
+    let mut h = harness();
+    let app = app(&mut h);
+    pick_rear_model(app, RX822);
+    app.close_panel();
+    let c = configurator(app);
+    assert_eq!(c.state.rear_derailleur, RX822, "the panel's pick reaches the configurator");
+    c.set_ring_count(1);
+    c.set_speeds(11);
+    let cassette = c.cassettes().into_iter().find(|s| s["id"] == "shimano-cs-m5100-11-11-51").expect("CS-M5100-11 11-51");
+    c.pick("cassette", &bikecraft_egui::forms::trasmissione::configurator::snapshot_key(&cassette));
+    assert_eq!(c.state.plan.cogs, [11, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51]);
+    assert_eq!(c.state.rear_derailleur, RX822, "a different speed count no longer drops it");
+    let warning = c.findings().into_iter().find(|f| f.key == "driveConfig.rule.rearSpeeds").expect("speed warning");
+    assert_eq!(warning.level, Level::Warn);
+    assert!(c.fits(), "{:?}", keys(c));
+    apply_once(app);
+    let drive = &app.doc().document["drivetrain"];
+    assert_eq!(drive["catalog"]["rear_derailleur_id"], RX822);
+    assert_eq!(drive["cassette"].as_array().unwrap().len(), 11);
+}
+
+#[test]
+fn read_only_drivetrain_panels_have_a_single_close_button() {
+    let mut h = harness();
+    for (cmd, read_only) in [("gear_table", true), ("drive_compat", true), ("derailleurs", false), ("chain", false), ("cranks", false)] {
+        let a = app(&mut h);
+        a.open_command(cmd);
+        assert_eq!(a.form().unwrap().read_only, read_only, "{cmd}");
+        for _ in 0..3 {
+            h.step();
+        }
+        let a = app(&mut h);
+        let (close, apply, done) = (a.lang().t("close").to_string(), a.lang().t("apply").to_string(), a.lang().t("done").to_string());
+        let apply_count = h.query_all_by_label(&apply).count();
+        let done_count = h.query_all_by_label(&done).count();
+        if read_only {
+            assert_eq!((apply_count, done_count), (0, 0), "{cmd}");
+            assert!(h.query_all_by_label(&close).count() >= 1, "{cmd}");
+        } else {
+            assert_eq!((apply_count, done_count), (1, 1), "{cmd}");
+        }
+    }
+}
+
+#[test]
+fn the_lab_switch_hides_it_from_the_ribbon_and_search_but_it_still_opens() {
+    use bikecraft_egui::commands::{self, Hit};
+    use bikecraft_egui::forms::trasmissione::DRIVE_LAB;
+    let lab = commands::find("drive_lab").unwrap();
+    assert_eq!(lab.shown(), DRIVE_LAB);
+    let lang = bikecraft_egui::i18n::Lang::En;
+    let hits = commands::search(lab.label(lang), lang, 20);
+    assert_eq!(hits.iter().any(|h| matches!(h, Hit::Command(c) if c.id == "drive_lab")), DRIVE_LAB, "{hits:?}");
+    let groups = commands::groups(commands::Env::Progetto, "trasmissione");
+    let shown: Vec<&str> = groups.iter().flat_map(|(_, cmds)| cmds.iter().filter(|c| c.shown()).map(|c| c.id)).collect();
+    assert!(shown.contains(&"gear_table"), "{shown:?}");
+    assert_eq!(shown.contains(&"drive_lab"), DRIVE_LAB, "{shown:?}");
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("drive_lab");
+    assert!(a.form().unwrap().window, "the switch hides the entry, not the panel");
+}

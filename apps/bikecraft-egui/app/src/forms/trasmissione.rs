@@ -12,6 +12,11 @@ mod drive_grid;
 use drive_grid::{Edit, Grid, MAX_TEETH, MIN_TEETH};
 pub mod configurator;
 
+/// Whether the ribbon and the command search offer the drivetrain lab (#183).
+/// Off until the lab says what it does and what Apply changes; its panel and
+/// tests stay, and `open_command("drive_lab")` still opens it.
+pub const DRIVE_LAB: bool = false;
+
 #[rustfmt::skip]
 pub const PANELS: &[Panel] = &[
     Panel { cmd: configurator::CMD, frame_lock: false, build: configurator_form, apply: no_edit, instant: no_instant, action: attach },
@@ -68,6 +73,8 @@ fn installed(c: &Ctx, form: &mut Form) -> bool {
     if !c.scene()["drivetrain"]["parameters"].is_object() {
         form.notes.push(c.lang.f("driveWizard.missingHelp", &[("setup", c.lang.t("driveWizard.title"))]));
         form.push(button(c, "attach", "driveWizard.title"));
+        // Only the button, which opens the configurator: nothing to apply here.
+        form.read_only = true;
         return false;
     }
     true
@@ -85,8 +92,12 @@ fn drive<'a>(c: &'a Ctx<'_>) -> &'a Value {
 // studio.js: drivetrainChanges → previewPayload. A drivetrain-only edit
 // leaves the frame solver's mode and values out of the request.
 fn geometry_changes(d: &Draft, changes: Value) -> Outcome {
+    geometry_changes_on(d, d.doc(), changes)
+}
+
+fn geometry_changes_on(d: &Draft, doc: &Value, changes: Value) -> Outcome {
     let mut payload = json!({
-        "document":d.doc(), "changes":{}, "wheel_changes":{},
+        "document":doc, "changes":{}, "wheel_changes":{},
         "drivetrain_changes":changes,
     });
     if d.doc()["front_end"].is_object() {
@@ -836,6 +847,7 @@ fn derailleurs(c: &Ctx) -> Form {
         )
         .behaviour(Behaviour::Selector),
     );
+    part_fields(c, &mut f, &side);
     if front {
         f.push(c.choice(
             "family",
@@ -918,10 +930,16 @@ fn apply_derailleurs(d: &Draft) -> Outcome {
     // front-derailleur.js / rear-derailleur.js: changes.
     let side = d.sel("side", "front_derailleur");
     let front = side == "front_derailleur";
-    let saved = &d.scene()["drivetrain"]["parameters"][&side];
+    let part = d.edits.iter().any(|(f, _)| PART_FIELDS.contains(&f.key.as_str()));
+    let doc = if part { bind_part(d, &side)? } else { d.doc().clone() };
+    if d.edits.iter().all(|(f, _)| PART_FIELDS.contains(&f.key.as_str())) {
+        return Ok((doc != *d.doc()).then_some(doc));
+    }
+    let scene = &d.scene()["drivetrain"]["parameters"][&side];
+    let saved = if part && doc["drivetrain"][&side].is_object() { &doc["drivetrain"][&side] } else { scene };
     let family = d.text("family").unwrap_or_default();
     if family == "none" {
-        return if saved.is_null() { Ok(None) } else { geometry_changes(d, json!({side: null})) };
+        return if saved.is_null() { Ok(part.then_some(doc)) } else { geometry_changes_on(d, &doc, json!({side: null})) };
     }
     let cage = d.text("show_cage").as_deref() == Some("true");
     let mut pose = json!({});
@@ -933,7 +951,98 @@ fn apply_derailleurs(d: &Draft) -> Outcome {
         let number = if read && d.get(key).is_some() { d.num(key, unit) } else { saved[key].as_f64().or(Some(default)) };
         pose[key] = if unit == Unit::Plain { integer(number) } else { json!(number) };
     }
-    geometry_changes(d, json!({side:pose}))
+    geometry_changes_on(d, &doc, json!({side:pose}))
+}
+
+/// The catalogue fields of the Derailleurs panel: the model, its mount on this
+/// frame and (front, clamp band) the clamp diameter.
+const PART_FIELDS: &[&str] = &["model", "mount", "clamp_diameter_mm"];
+
+/// The catalogue model bound to `side` (`front_derailleur` or `rear_derailleur`).
+fn bound_model<'a>(doc: &'a Value, side: &str) -> &'a str {
+    doc["drivetrain"]["catalog"][format!("{side}_id")].as_str().or(doc["component_presets"][side]["id"].as_str()).unwrap_or("")
+}
+
+fn mount_ids(r: &Value) -> Vec<&str> {
+    array(&r["drivetrain"]["mounts"]).iter().filter_map(Value::as_str).collect()
+}
+
+/// The model in use and the choice of every catalogue model of this kind, so a
+/// part can be picked even when the configurator's speed filter leaves it out
+/// (a 12-speed derailleur on an 11-speed cassette); Compatibility then says
+/// what does not match.
+fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
+    let doc = &c.app.doc().document;
+    let chosen = bound_model(doc, side);
+    let mut models: Vec<(String, String)> =
+        records().iter().filter(|r| r["kind"] == side).map(|r| (value(&r["id"]), bikecraft_core::drive_config::product_name(r))).collect();
+    models.sort_by(|a, b| a.1.cmp(&b.1));
+    models.insert(0, (String::new(), c.t("driveParts.noModel")));
+    f.push(c.choice("model", "driveParts.model", models, chosen));
+    let r = record(chosen);
+    if r.is_null() {
+        f.notes.push(c.lang.f("driveParts.modelHelp", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+        return;
+    }
+    f.notes.push(c.lang.f(
+        "driveParts.modelData",
+        &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &configurator::key_data(c.lang, r))],
+    ));
+    let catalog = &doc["drivetrain"]["catalog"];
+    let mounts = mount_ids(r);
+    if !mounts.is_empty() {
+        let mut choices: Vec<(String, String)> = mounts.iter().map(|m| (m.to_string(), c.t(&format!("driveParts.mount.{m}")))).collect();
+        choices.insert(0, (String::new(), c.t("driveParts.mountUnknown")));
+        let mount = catalog[format!("{side}_mount")].as_str().unwrap_or("");
+        f.push(c.choice("mount", "driveWizard.mount", choices, mount));
+        if side == "front_derailleur" && mount == "clamp_band" {
+            f.push(c.num("clamp_diameter_mm", "driveWizard.clampDiameter", Unit::Mm, catalog["front_clamp_diameter_mm"].as_f64()));
+        }
+    }
+    let status = c.scene()["drivetrain"]["catalog"][side]["status"].as_str().unwrap_or("unknown");
+    if status != "compatible" {
+        f.notes.push(c.lang.f("driveParts.fitNote", &[("place", c.lang.t("cmd.drive_compat"))]));
+    }
+}
+
+/// Bind the chosen model (or none) with its mount, as the configurator does: the
+/// catalogue binding, then the mount and clamp diameter in the drivetrain's catalogue.
+fn bind_part(d: &Draft, side: &str) -> Result<Value, String> {
+    let model = d.text("model").unwrap_or_default();
+    let mut doc = d.doc().clone();
+    if model.is_empty() {
+        // `get_mut`: indexing would add a null `component_presets` the core rejects.
+        if let Some(presets) = doc.get_mut("component_presets").and_then(Value::as_object_mut) {
+            presets.remove(side);
+        }
+    } else if model != bound_model(&doc, side) {
+        doc = d.engine().operation("component.catalog_apply", json!({"document":doc,"slot":side,"snapshot":{"id":model}}))?;
+    }
+    let mut catalog = doc["drivetrain"]["catalog"].as_object().cloned().unwrap_or_default();
+    let mount_key = format!("{side}_mount");
+    if side == "front_derailleur" {
+        catalog.remove("front_clamp_diameter_mm");
+    }
+    catalog.remove(&mount_key);
+    if model.is_empty() {
+        catalog.remove(&format!("{side}_id"));
+    } else {
+        // A mount the new model does not list is dropped.
+        let mount = d.text("mount").unwrap_or_default();
+        if mount_ids(record(&model)).contains(&mount.as_str()) {
+            if mount == "clamp_band" {
+                if let Some(diameter) = d.num("clamp_diameter_mm", Unit::Mm) {
+                    catalog.insert("front_clamp_diameter_mm".into(), json!(diameter));
+                }
+            }
+            catalog.insert(mount_key, json!(mount));
+        }
+    }
+    let catalog = if catalog.is_empty() { Value::Null } else { Value::Object(catalog) };
+    if catalog == doc["drivetrain"]["catalog"] && doc != *d.doc() {
+        return Ok(doc);
+    }
+    drive_edit(d.app, &doc, json!({"catalog":catalog}))
 }
 
 fn decimal(v: &Value, digits: usize) -> String {
@@ -941,7 +1050,7 @@ fn decimal(v: &Value, digits: usize) -> String {
 }
 
 fn gear_table(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { read_only: true, ..Form::default() };
     if !installed(c, &mut f) {
         return f;
     }
@@ -1019,32 +1128,77 @@ fn fit_value(v: &Value) -> String {
     }
 }
 
-fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec<String>> {
+/// The panel that sets what a check needs: the derailleurs for their mount, the
+/// chainline panel, the chain panel for sizing, the configurator for the parts.
+fn check_place(slot: &str, key: &str) -> &'static str {
+    match key {
+        "mount" | "clamp_diameter" => "derailleurs",
+        "chainline" => "chainline",
+        _ if slot == "gates" || slot == "sizing" => "chain",
+        _ => configurator::CMD,
+    }
+}
+
+fn missing(v: &Value) -> bool {
+    v.is_null() || v.as_array().is_some_and(Vec::is_empty) || v.as_object().is_some_and(|o| o.values().all(Value::is_null))
+}
+
+/// Every check that is not a pass: failing ones first, then warnings, then the
+/// unverified ones, each with what is missing or wrong and the panel to fix it in.
+/// A mount check's value by its name ("UDH with hanger"), not its catalogue id.
+fn mount_value(c: &Ctx, v: &Value) -> String {
+    match v {
+        Value::String(m) => c.t(&format!("driveParts.mount.{m}")),
+        Value::Array(all) => all.iter().map(|m| mount_value(c, m)).collect::<Vec<_>>().join(" / "),
+        _ => fit_value(v),
+    }
+}
+
+/// "Project: 11 · Catalogue: 12", the two sides of a check in one line.
+fn compat_values(c: &Ctx, project: &str, catalog: &str) -> String {
+    format!("{}: {project} · {}: {catalog}", c.t("driveCompat.project"), c.t("driveCompat.catalog"))
+}
+
+/// Each check that is not met or still unknown, failures first: the check, its
+/// status, and in one wrapping column the part, both values and what to do, so
+/// the table still reads in a narrow panel.
+fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
     // drivetrain-wizard.js: reportRows and checkValues.
     let sizing = &drivetrain["metrics"]["sizing"];
-    let reports = drivetrain["catalog"].as_object().into_iter().flat_map(Map::values).chain(std::iter::once(&sizing["gates"]));
+    let reports =
+        drivetrain["catalog"].as_object().into_iter().flatten().map(|(k, v)| (k.as_str(), v)).chain([("gates", &sizing["gates"])]);
     let mut result = Vec::new();
-    for report in reports {
+    for (slot, report) in reports {
+        let part = record(report["id"].as_str().unwrap_or(""));
+        let part = if part.is_null() { value(&report["id"]) } else { bikecraft_core::drive_config::product_name(part) };
         for (key, check) in report["checks"].as_object().into_iter().flatten() {
             let verdict = match check["status"].as_str() {
-                Some("compatible" | "verified") => "pass",
+                Some("compatible" | "verified") => continue,
                 Some("warning") => "warning",
                 Some("incompatible") => "error",
                 _ => "unknown",
             };
-            if issues_only && !matches!(verdict, "warning" | "error") {
-                continue;
-            }
             let copy = check_label(key);
             let label = if copy.is_empty() { key.replace('_', " ") } else { c.t(copy) };
-            result.push(vec![
-                label,
-                c.t(&format!("driveWizard.verdict.{verdict}")),
-                value(&report["id"]),
-                fit_value(&check["required"]),
-                fit_value(&check["component"]),
-                if check["reason"] == "within_derailleur_margin" { c.t("driveWizard.margin") } else { value(&check["reason"]) },
-            ]);
+            let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
+            let what = match verdict {
+                "unknown" => match (missing(&check["required"]), missing(&check["component"])) {
+                    (true, true) => c.lang.f("driveCompat.missingBoth", &[("place", place), ("part", &part)]),
+                    (true, false) => c.lang.f("driveCompat.missingProject", &[("place", place)]),
+                    (false, true) => c.lang.f("driveCompat.missingCatalog", &[("part", &part)]),
+                    (false, false) => c.lang.f("driveCompat.unverified", &[("place", place)]),
+                },
+                "warning" if check["reason"] == "within_derailleur_margin" => c.t("driveWizard.margin"),
+                _ => c.lang.f("driveCompat.differs", &[("place", place)]),
+            };
+            let rank = match verdict {
+                "error" => 0,
+                "warning" => 1,
+                _ => 2,
+            };
+            let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
+            let values = compat_values(c, &shown(&check["required"]), &shown(&check["component"]));
+            result.push((rank, vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), format!("{part}\n{values}\n{what}")]));
         }
     }
     if let Some(status @ ("not_coplanar" | "overlapping_sprockets" | "below_minimum")) = sizing["status"].as_str() {
@@ -1064,36 +1218,32 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value, issues_only: bool) -> Vec<Vec
             _ => "sizing.below",
         };
         let pair = c.lang.f("sizing.pair", &[("front", &value(&sizing["front_teeth"])), ("rear", &value(&sizing["rear_teeth"]))]);
-        result.push(vec![
-            c.t(label),
-            c.t("driveWizard.verdict.error"),
-            "—".into(),
-            required,
-            actual,
-            c.lang.f(message, &[("pair", &pair)]),
-        ]);
+        let what = c.lang.f(message, &[("pair", &pair)]);
+        let values = compat_values(c, &required, &actual);
+        result.push((0, vec![c.t(label), c.t("driveWizard.verdict.error"), format!("{values}\n{what}")]));
     }
-    result
-}
-
-fn checks_table(c: &Ctx, f: &mut Form, result: Vec<Vec<String>>) {
-    if result.is_empty() {
-        f.notes.push(c.t("driveWizard.fitUnknown"));
-    } else {
-        f.push(rows(c, &["p3.check", "p3.fit_status", "p3.part", "p3.required", "p3.component", "p3.reason"], result));
-    }
+    result.sort_by_key(|(rank, _)| *rank);
+    result.into_iter().map(|(_, row)| row).collect()
 }
 
 fn compatibility(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { read_only: true, ..Form::default() };
     if installed(c, &mut f) {
         let drivetrain = &c.scene()["drivetrain"];
-        let problems = compatibility_rows(c, drivetrain, true);
-        let all = compatibility_rows(c, drivetrain, false);
-        if problems.is_empty() && !all.is_empty() && all.iter().all(|row| row[1] == c.lang.t("driveWizard.verdict.pass")) {
+        let checked = drivetrain["catalog"].as_object().is_some_and(|o| o.values().any(|r| r["checks"].is_object()))
+            || drivetrain["metrics"]["sizing"]["gates"]["checks"].is_object();
+        let open = compatibility_rows(c, drivetrain);
+        if !checked && open.is_empty() {
+            f.notes.push(c.lang.f("driveCompat.nothing", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+        } else if open.is_empty() {
             f.notes.push(c.t("driveWizard.compatible"));
         } else {
-            checks_table(c, &mut f, problems);
+            f.notes.push(c.lang.f("driveCompat.open", &[("count", &open.len().to_string())]));
+            f.push(rows(
+                c,
+                &["p3.check", "p3.fit_status", "driveCompat.what"],
+                open,
+            ));
         }
     }
     f

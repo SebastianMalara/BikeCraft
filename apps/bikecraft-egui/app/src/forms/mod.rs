@@ -185,6 +185,9 @@ pub struct Form {
     /// Open as a window (studies, wizards, labs; UI plan §3.4) instead of the
     /// parameter panel. Rendered in the panel until the window host lands (U3 P5).
     pub window: bool,
+    /// Nothing in the panel can be edited (results, checks): its footer has a
+    /// single Close button instead of Done, Apply and Cancel.
+    pub read_only: bool,
 }
 
 impl Form {

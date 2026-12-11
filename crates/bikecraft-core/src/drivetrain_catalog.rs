@@ -251,12 +251,14 @@ pub(super) fn derailleur(
                 true,
             ),
         );
+        // The listed top sprocket is the smallest the derailleur reaches, not an
+        // exact size: a larger smallest cog (11T on a 10T derailleur) fits.
         checks.insert(
             "smallest_cog".into(),
             fit_range(
                 f64::from(drive.smallest_cog),
                 &specs["smallest_cog_min_teeth"],
-                &specs["smallest_cog_max_teeth"],
+                &Value::Null,
                 true,
             ),
         );
@@ -761,6 +763,24 @@ mod tests {
         assert_eq!(problems[2]["capacity"]["component"]["max"], 32);
         assert_eq!(problems[2]["front_difference"]["status"], "incompatible");
         assert_eq!(problems[3]["rear_speeds"]["status"], "unknown");
+    }
+
+    #[test]
+    fn a_larger_smallest_cog_than_the_derailleur_minimum_fits() {
+        // RX822-SGS lists a 10T top sprocket; an 11-51 cassette starts at 11T.
+        let selection = json!({
+            "chainrings": gears(&[40], 45.),
+            "cassette": gears(&[11, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51], 42.)
+        });
+        let result = picker(
+            &json!({"slot":"rear_derailleur", "selection":selection,
+                "candidates":[{"id":"shimano-rd-rx822-sgs"}]}),
+            &resources(),
+        )
+        .unwrap();
+        let problems = &result["problems"][0];
+        assert!(problems.get("smallest_cog").is_none(), "{problems}");
+        assert!(problems.get("largest_cog").is_none(), "{problems}");
     }
 
     #[test]
