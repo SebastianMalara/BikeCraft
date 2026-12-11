@@ -195,7 +195,7 @@ fn catalogue_presets_solve_on_a_real_frame() {
         }
         if p["id"] == "bb-cable-guide-m5" {
             let point = v(&m["placement"]["surface_mm"]);
-            // Under the shell, on its centre plane (#228).
+            // Under the shell, on the centre plane of the 68 mm shell (#228).
             let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
             assert!(distance(point, [0., 0., -od / 2.]) < 1e-9, "{point:?}");
             assert_eq!(m["placement"]["host"], "bb_shell");

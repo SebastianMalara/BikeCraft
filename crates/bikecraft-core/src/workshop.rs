@@ -1347,8 +1347,8 @@ mod tests {
 
     #[test]
     fn a_plain_gauge_end_has_no_butt_to_fall_short() {
-        // Single-butted custom top tube: plain 0.6 mm at the head end, 0.9 mm butt
-        // at the seat end, longer than the lugged socket reaches.
+        // Single-butted custom top tube: plain 0.6 mm at the seat end, a 0.9 mm
+        // butt at the head end, which the 60 mm socket outreaches once trimmed.
         let stations: Vec<Value> = [[0., 0.6], [470., 0.6], [485., 0.9], [620., 0.9]]
             .iter()
             .map(|[s, w]| json!({"s_mm": s, "kind": "round", "width_mm": 28.6, "height_mm": 28.6, "wall_mm": w}))
@@ -1358,8 +1358,15 @@ mod tests {
                 "stock_length_mm": 620, "stations": stations.clone()}});
             g["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 60}});
         }));
+        // The butted end warns; the plain end has no butt to fall short.
         let top = member(&lugged, "top_tube");
-        assert!(top.get("diagnostics").is_none(), "{top}");
+        let joints: Vec<&Value> = top["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| &d["joint"])
+            .collect();
+        assert_eq!(joints, [&json!("top_head")], "{top}");
     }
 
     #[test]
