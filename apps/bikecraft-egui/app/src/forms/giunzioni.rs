@@ -55,12 +55,17 @@ fn parameters(c: &Ctx, f: &mut Form, prefix: &str, method: &str, values: &Map<St
     for &(_, key, _, lo, hi) in NUMBERS.iter().filter(|n| n.0 == m) {
         let v = values.get(key).and_then(|v| v["value"].as_f64());
         let mut field = c.num(&format!("{prefix}{key}"), &format!("joints.{key}"), Unit::Mm, v);
-        if FINE.contains(&key) {
-            let decimals = if units == crate::settings::Units::Millimetres { 2 } else { 4 };
+        // Gaps are fractions of a millimetre: the field and its limits keep more decimals,
+        // so a limit shown in inches is never one the core rejects.
+        let fine = FINE.contains(&key).then_some(if units == crate::settings::Units::Millimetres { 2 } else { 4 });
+        if let Some(decimals) = fine {
             field.value = v.map_or_else(String::new, |v| format!("{:.*}", decimals, units.show(v)));
         }
         let from = values.get(key).and_then(|v| v["source"].as_str()).unwrap_or("method");
-        let bound = |x: f64| super::format(units, Unit::Plain, units.show(x));
+        let bound = |x: f64| match fine {
+            Some(decimals) => format!("{:.*}", decimals, units.show(x)),
+            None => super::format(units, Unit::Plain, units.show(x)),
+        };
         field = field.hint(format!("{}–{} {} · {}", bound(lo), bound(hi), units.suffix(), c.t(&format!("joints.source.{from}"))));
         f.push(field);
     }

@@ -106,3 +106,15 @@ def strip_joining(value):
     if isinstance(value, list):
         return [strip_joining(v) for v in value]
     return value
+
+
+def test_joining_edits_pass_the_frame_lock_in_both_engines():
+    from bikecraft.specifications import SpecDocument
+    from bikecraft.projects import apply_geometry_transaction
+    locked = fixture('rear_miters')
+    locked['constraints']['frame_locked'] = True
+    native = native_runtime.run('project.geometry', {'document': locked, 'changes': {'joining': MIXED}})
+    native = native.get('document', native)
+    assert native['geometry']['joining'] == MIXED
+    python = apply_geometry_transaction(SpecDocument.model_validate(locked), changes={'joining': MIXED})
+    assert python.model_dump(mode='json')['geometry']['joining'] == MIXED

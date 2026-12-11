@@ -1198,6 +1198,8 @@ pub(crate) fn apply_geometry_with_components(
         "rear_bsd",
         "rear_tire_height",
         "rear_tire_width",
+        // How the joints are made; the geometry stays (#232, `project.joining`).
+        "joining",
     ];
     let mut conflicts: Vec<&str> = changed
         .iter()

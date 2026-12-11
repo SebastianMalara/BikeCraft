@@ -132,10 +132,10 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
     return document
 
 
-# Fork and wheel dimensions can change while the frame itself is locked.
+# Fork and wheel dimensions, and how the joints are made, can change while the frame itself is locked.
 _FRAME_FIELDS = set(FrameSpec.model_fields) - {
     'name', 'source_id', 'fork_length', 'fork_offset', 'lower_headset_stack',
-    'front_bsd', 'front_tire_height', 'rear_bsd', 'rear_tire_height', 'rear_tire_width',
+    'front_bsd', 'front_tire_height', 'rear_bsd', 'rear_tire_height', 'rear_tire_width', 'joining',
 }
 
 
