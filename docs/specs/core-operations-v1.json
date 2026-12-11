@@ -665,6 +665,18 @@
       "comparison": ["exact"]
     },
     {
+      "id": "project.joining",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["changes"],
+      "result": "normalized project with the frame default and per-joint joining overrides, plus the resolved joining report; geometry unchanged",
+      "fixtures": ["road.json", "rear_miters.json"],
+      "independent_proof": "Check inheritance sources, stable joint ids, documented limits, incompatible material pairs and the unchanged solve of a project without a method; tests/test_joining.py covers the CLI and MCP.",
+      "proof_suite": "crates/bikecraft-core/src/joining.rs",
+      "tests": ["projects_without_joining_are_unset_and_keep_their_geometry", "overrides_inherit_from_the_frame_default_and_method_defaults", "out_of_limit_and_inapplicable_values_are_rejected", "edits_round_trip_and_clear", "incompatible_pairs_are_rejected_on_edit_and_reported_when_present"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "project.evidence",
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],

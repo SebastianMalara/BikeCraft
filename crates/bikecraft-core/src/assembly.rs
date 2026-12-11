@@ -1129,6 +1129,12 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    let next = edit_geometry(document, payload, resources)?;
+    crate::joining::guard_documents(document, &next, resources)?;
+    Ok(next)
+}
+
+fn edit_geometry(document: &Value, payload: &Value, resources: &Resources) -> CoreResult<Value> {
     if payload.get("ground_targets").is_some() {
         return crate::ground::edit(document, payload, resources);
     }

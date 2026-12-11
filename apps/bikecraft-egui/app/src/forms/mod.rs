@@ -25,6 +25,7 @@ use crate::settings::Units;
 
 pub mod ciclista;
 pub mod componenti;
+pub mod giunzioni;
 pub mod studi;
 pub mod telaio;
 pub mod trasmissione;

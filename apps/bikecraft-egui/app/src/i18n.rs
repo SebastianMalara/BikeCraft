@@ -77,6 +77,8 @@ shell_files!(
     "shell-wizard.json",
     // Project archive, encrypted sharing and templates (Start page, File commands).
     "shell-archivio.json",
+    // Joining methods per joint (#232).
+    "shell-joints.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

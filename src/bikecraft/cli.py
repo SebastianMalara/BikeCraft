@@ -331,6 +331,9 @@ def _main():
     p=sub.add_parser('appearance', help='Apply frame colors and tube-relative artwork')
     p.add_argument('spec', type=Path)
     p.add_argument('configuration', type=Path, help='Appearance JSON')
+    p=sub.add_parser('joining', help='Read or change the joining method of the frame and each joint')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--changes', type=Path, help='JSON with "default" and/or "joints" settings; null clears one')
     p=sub.add_parser('frame-evidence', help='Update declared sources of existing frame dimensions')
     p.add_argument('spec', type=Path)
     p.add_argument('changes', type=Path, help='Evidence replacements by frame field')
@@ -1108,6 +1111,10 @@ def _main():
     elif args.command=='appearance':
         result = native_runtime.run('project.appearance', {'document':json.loads(args.spec.read_text()),
             'appearance':json.loads(args.configuration.read_text())})['document']
+    elif args.command=='joining':
+        changes = json.loads(args.changes.read_text()) if args.changes else None
+        output = native_runtime.run('project.joining', {'document':json.loads(args.spec.read_text()), 'changes':changes})
+        result = output['document'] if args.changes else output['joining']
     elif args.command=='frame-evidence':
         result = native_runtime.run('project.evidence', {'document':json.loads(args.spec.read_text()),
             'changes':json.loads(args.changes.read_text())})['document']

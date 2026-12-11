@@ -594,6 +594,15 @@ def project_template_apply(document: dict, template: dict) -> dict:
 
 
 @mcp.tool()
+def project_joining(document: dict, changes: dict | None = None) -> dict:
+    """Read the joining report (frame default, every joint's effective method and parameters,
+    catalogue of methods, limits and filler alloys), or apply `changes`: `default` replaces the
+    frame default and `joints.<id>` replaces one joint's override; `null` clears either. The
+    native core rejects out-of-limit values and new incompatible material/method pairs."""
+    return native_runtime.run("project.joining", {"document": document, "changes": changes})
+
+
+@mcp.tool()
 def project_appearance(document: dict, appearance: dict) -> dict:
     """Replace frame colors and tube-relative decals. An empty object clears the appearance."""
     return native_runtime.run("project.appearance", {"document":document, "appearance":appearance})

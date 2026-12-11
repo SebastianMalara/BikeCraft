@@ -86,7 +86,7 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
     let mut keys: Vec<_> = documents::NUMERIC
         .iter()
         .copied()
-        .chain(["top_tube", "down_tube", "source_id"])
+        .chain(["top_tube", "down_tube", "source_id", "joining"])
         .filter(|key| source["geometry"][key] != target["geometry"][key])
         .filter(|key| {
             // Cargo reach/stack, wheel and fork dimensions locate the remote steering head.

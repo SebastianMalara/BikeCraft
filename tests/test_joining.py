@@ -1,0 +1,108 @@
+"""Joining methods per joint (#232): CLI and MCP round trips, rejections and legacy parity."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from bikecraft import native_runtime, server
+
+FIXTURES = Path('tests/fixtures/core_contract/v1')
+MIXED = {'default': {'method': 'tig', 'gap_mm': 0.1},
+         'joints': {'top_head': {'method': 'fillet_brazed', 'fillet_radius_mm': 8},
+                    'seat_left_seat': {'method': 'lugged_brazed', 'socket_depth_mm': 25},
+                    'chain_drive_bb': {'gap_mm': 0.2}}}
+
+
+def fixture(name):
+    return json.loads((FIXTURES / f'{name}.json').read_text())
+
+
+def joining(document, changes=None):
+    return native_runtime.run('project.joining', {'document': document, 'changes': changes})
+
+
+def cli(*args):
+    return subprocess.run([sys.executable, '-m', 'bikecraft.cli', *map(str, args)], text=True, capture_output=True,
+                          env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+
+
+def by_id(report):
+    return {row['id']: row for row in report['joints']}
+
+
+def test_joining_cli_and_mcp_round_trip(tmp_path):
+    rear = fixture('rear_miters')
+    spec, changes = tmp_path / 'frame.json', tmp_path / 'changes.json'
+    spec.write_text(json.dumps(rear))
+    changes.write_text(json.dumps(MIXED))
+    written = cli('joining', spec, '--changes', changes)
+    assert written.returncode == 0, written.stderr
+    document = json.loads(written.stdout)
+    assert document['geometry']['joining'] == MIXED
+    spec.write_text(written.stdout)
+    read = cli('joining', spec)
+    assert read.returncode == 0, read.stderr
+    rows = by_id(json.loads(read.stdout))
+    assert list(rows)[:8] == ['top_head', 'top_seat', 'down_head', 'down_bb_seat',
+                              'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb']
+    assert rows['top_head']['method'] == 'fillet_brazed' and rows['top_head']['source'] == 'joint'
+    assert rows['seat_left_seat']['parameters']['socket_depth_mm'] == {'value': 25.0, 'source': 'joint'}
+    assert rows['seat_left_seat']['parameters']['filler_alloy'] == {'value': 'silver_56', 'source': 'method'}
+    assert rows['chain_drive_bb']['method'] == 'tig' and rows['chain_drive_bb']['source'] == 'frame'
+    assert rows['chain_drive_bb']['parameters']['gap_mm'] == {'value': 0.2, 'source': 'joint'}
+    assert rows['down_head']['parameters']['gap_mm'] == {'value': 0.1, 'source': 'frame'}
+    # The MCP tool reads the same report and clears an override.
+    mcp = server.project_joining(document)
+    assert mcp['joining']['joints'] == json.loads(read.stdout)['joints']
+    cleared = server.project_joining(document, {'joints': {'top_head': None}})
+    assert by_id(cleared['joining'])['top_head']['source'] == 'frame'
+    assert 'top_head' not in cleared['document']['geometry']['joining']['joints']
+
+
+def test_joining_rejects_invalid_and_incompatible_edits(tmp_path):
+    road = fixture('road')
+    for changes in ({'default': {'method': 'tig', 'gap_mm': 0.6}},
+                    {'default': {'method': 'bonded', 'gap_mm': 0.1}},
+                    {'joints': {'nope': {'method': 'tig'}}},
+                    {'joints': {'top_head': {'gap_mm': 0.1}}}):
+        with pytest.raises(native_runtime.NativeCoreError):
+            joining(road, changes)
+    titanium = json.loads(json.dumps(road))
+    titanium['geometry']['top_tube']['code'] = 'MTO317T101'
+    with pytest.raises(native_runtime.NativeCoreError, match='fillet_brazed cannot join titanium'):
+        joining(titanium, {'default': {'method': 'fillet_brazed'}})
+    spec = tmp_path / 'frame.json'
+    spec.write_text(json.dumps(titanium))
+    changes = tmp_path / 'changes.json'
+    changes.write_text(json.dumps({'default': {'method': 'lugged_brazed'}}))
+    failed = cli('joining', spec, '--changes', changes)
+    assert failed.returncode == 2 and 'lugged_brazed cannot join titanium' in failed.stderr
+    # A geometry edit that makes a brazed frame titanium is refused as well.
+    brazed = joining(road, {'default': {'method': 'fillet_brazed'}})['document']
+    top = dict(brazed['geometry']['top_tube'], code='MTO317T101')
+    with pytest.raises(native_runtime.NativeCoreError, match='cannot join titanium'):
+        native_runtime.run('project.geometry', {'document': brazed, 'changes': {'top_tube': top}})
+
+
+def test_legacy_project_is_unset_and_unchanged():
+    rear = fixture('rear_miters')
+    report = joining(rear)
+    assert report['document']['geometry'].get('joining') is None
+    assert {row['source'] for row in report['joining']['joints']} == {'unset'}
+    joined = joining(rear, MIXED)['document']
+    for operation, extra in (('frame.solve', {}), ('frame.miter', {'joint': 'top_head', 'template_format': 'dxf'}),
+                             ('frame.workshop', {})):
+        before = native_runtime.run(operation, {'document': report['document'], **extra})
+        after = native_runtime.run(operation, {'document': joined, **extra})
+        assert strip_joining(before) == strip_joining(after), operation
+
+
+def strip_joining(value):
+    if isinstance(value, dict):
+        return {k: strip_joining(v) for k, v in value.items() if k != 'joining'}
+    if isinstance(value, list):
+        return [strip_joining(v) for v in value]
+    return value

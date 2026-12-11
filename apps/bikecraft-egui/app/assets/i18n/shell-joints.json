@@ -1,0 +1,234 @@
+{
+  "cmd.joints": {
+    "it": "Giunzioni",
+    "en": "Joints",
+    "de": "Verbindungen",
+    "es": "Uniones",
+    "fr": "Assemblages",
+    "pt": "Uniões"
+  },
+  "joints.default": {
+    "it": "Predefinito del telaio",
+    "en": "Frame default",
+    "de": "Rahmenvorgabe",
+    "es": "Predeterminado del cuadro",
+    "fr": "Valeur du cadre",
+    "pt": "Predefinição do quadro"
+  },
+  "joints.joint": {
+    "it": "Giunto",
+    "en": "Joint",
+    "de": "Verbindung",
+    "es": "Unión",
+    "fr": "Assemblage",
+    "pt": "União"
+  },
+  "joints.method": {
+    "it": "Metodo",
+    "en": "Method",
+    "de": "Verfahren",
+    "es": "Método",
+    "fr": "Méthode",
+    "pt": "Método"
+  },
+  "joints.unset": {
+    "it": "Metodo non impostato",
+    "en": "Method not set",
+    "de": "Verfahren nicht festgelegt",
+    "es": "Método no definido",
+    "fr": "Méthode non définie",
+    "pt": "Método não definido"
+  },
+  "joints.method.tig": {
+    "it": "Saldatura TIG",
+    "en": "TIG welding",
+    "de": "WIG-Schweißen",
+    "es": "Soldadura TIG",
+    "fr": "Soudage TIG",
+    "pt": "Soldadura TIG"
+  },
+  "joints.method.fillet_brazed": {
+    "it": "Brasatura a cordone",
+    "en": "Fillet brazing",
+    "de": "Hartlöten mit Kehlnaht",
+    "es": "Soldadura fuerte en filete",
+    "fr": "Brasage à congé",
+    "pt": "Brasagem em filete"
+  },
+  "joints.method.lugged_brazed": {
+    "it": "Brasatura con congiunzioni",
+    "en": "Lugged brazing",
+    "de": "Muffenlöten",
+    "es": "Soldadura fuerte con racores",
+    "fr": "Brasage à raccords",
+    "pt": "Brasagem com luvas"
+  },
+  "joints.method.bonded": {
+    "it": "Congiunzioni incollate",
+    "en": "Bonded lugs",
+    "de": "Geklebte Muffen",
+    "es": "Racores pegados",
+    "fr": "Raccords collés",
+    "pt": "Luvas coladas"
+  },
+  "joints.method.sleeved": {
+    "it": "Manicotto o sovrapposizione",
+    "en": "Sleeve or overlap",
+    "de": "Hülse oder Überlappung",
+    "es": "Manguito o solape",
+    "fr": "Manchon ou recouvrement",
+    "pt": "Manga ou sobreposição"
+  },
+  "joints.gap_mm": {
+    "it": "Luce di accoppiamento",
+    "en": "Fit-up gap",
+    "de": "Fügespalt",
+    "es": "Holgura de ajuste",
+    "fr": "Jeu d'assemblage",
+    "pt": "Folga de ajuste"
+  },
+  "joints.fillet_radius_mm": {
+    "it": "Raggio del cordone",
+    "en": "Fillet radius",
+    "de": "Kehlnahtradius",
+    "es": "Radio del filete",
+    "fr": "Rayon du congé",
+    "pt": "Raio do filete"
+  },
+  "joints.socket_depth_mm": {
+    "it": "Profondità di innesto",
+    "en": "Socket depth",
+    "de": "Muffentiefe",
+    "es": "Profundidad del encaje",
+    "fr": "Profondeur d'emboîtement",
+    "pt": "Profundidade do encaixe"
+  },
+  "joints.adhesive_gap_mm": {
+    "it": "Spessore dell'adesivo",
+    "en": "Adhesive gap",
+    "de": "Klebespalt",
+    "es": "Holgura del adhesivo",
+    "fr": "Épaisseur de colle",
+    "pt": "Folga do adesivo"
+  },
+  "joints.overlap_mm": {
+    "it": "Sovrapposizione",
+    "en": "Overlap",
+    "de": "Überlappung",
+    "es": "Solape",
+    "fr": "Recouvrement",
+    "pt": "Sobreposição"
+  },
+  "joints.filler_alloy": {
+    "it": "Lega d'apporto",
+    "en": "Filler alloy",
+    "de": "Zusatzwerkstoff",
+    "es": "Aleación de aporte",
+    "fr": "Métal d'apport",
+    "pt": "Liga de adição"
+  },
+  "joints.lug_material": {
+    "it": "Materiale delle congiunzioni",
+    "en": "Lug material",
+    "de": "Muffenwerkstoff",
+    "es": "Material de los racores",
+    "fr": "Matériau des raccords",
+    "pt": "Material das luvas"
+  },
+  "joints.source.method": {
+    "it": "valore del metodo",
+    "en": "method default",
+    "de": "Verfahrensvorgabe",
+    "es": "valor del método",
+    "fr": "valeur de la méthode",
+    "pt": "valor do método"
+  },
+  "joints.source.frame": {
+    "it": "dal telaio",
+    "en": "frame default",
+    "de": "Rahmenvorgabe",
+    "es": "del cuadro",
+    "fr": "du cadre",
+    "pt": "do quadro"
+  },
+  "joints.source.joint": {
+    "it": "proprio del giunto",
+    "en": "joint override",
+    "de": "eigene Vorgabe",
+    "es": "propio de la unión",
+    "fr": "propre à l'assemblage",
+    "pt": "próprio da união"
+  },
+  "joints.parameters": {
+    "it": "Parametri",
+    "en": "Parameters",
+    "de": "Parameter",
+    "es": "Parámetros",
+    "fr": "Paramètres",
+    "pt": "Parâmetros"
+  },
+  "joints.all": {
+    "it": "Tutti i giunti",
+    "en": "All joints",
+    "de": "Alle Verbindungen",
+    "es": "Todas las uniones",
+    "fr": "Tous les assemblages",
+    "pt": "Todas as uniões"
+  },
+  "joints.short.gap_mm": {
+    "it": "luce",
+    "en": "gap",
+    "de": "Spalt",
+    "es": "holgura",
+    "fr": "jeu",
+    "pt": "folga"
+  },
+  "joints.short.fillet_radius_mm": {
+    "it": "R",
+    "en": "R",
+    "de": "R",
+    "es": "R",
+    "fr": "R",
+    "pt": "R"
+  },
+  "joints.short.socket_depth_mm": {
+    "it": "innesto",
+    "en": "socket",
+    "de": "Muffe",
+    "es": "encaje",
+    "fr": "emboîtement",
+    "pt": "encaixe"
+  },
+  "joints.short.adhesive_gap_mm": {
+    "it": "adesivo",
+    "en": "adhesive",
+    "de": "Kleber",
+    "es": "adhesivo",
+    "fr": "colle",
+    "pt": "adesivo"
+  },
+  "joints.short.overlap_mm": {
+    "it": "sovrapp.",
+    "en": "overlap",
+    "de": "Überl.",
+    "es": "solape",
+    "fr": "recouvr.",
+    "pt": "sobrep."
+  },
+  "joints.inactive": {
+    "it": "Impostazioni per giunti assenti in questo telaio: {ids}",
+    "en": "Settings for joints this frame does not have: {ids}",
+    "de": "Einstellungen für Verbindungen, die dieser Rahmen nicht hat: {ids}",
+    "es": "Ajustes de uniones que este cuadro no tiene: {ids}",
+    "fr": "Réglages d'assemblages absents de ce cadre : {ids}",
+    "pt": "Definições de uniões que este quadro não tem: {ids}"
+  },
+  "joints.help": {
+    "it": "Ogni giunto usa il predefinito del telaio, salvo un metodo proprio. I progetti senza metodo mostrano «metodo non impostato» e mantengono la geometria. I valori sono indicazioni di lavorazione.",
+    "en": "Each joint uses the frame default unless it has its own method. Projects without a method show “method not set” and keep their geometry. Values are fabrication guidance.",
+    "de": "Jede Verbindung nutzt die Rahmenvorgabe, außer sie hat ein eigenes Verfahren. Projekte ohne Verfahren zeigen „Verfahren nicht festgelegt“ und behalten ihre Geometrie. Die Werte sind Fertigungshinweise.",
+    "es": "Cada unión usa el valor del cuadro salvo que tenga su propio método. Los proyectos sin método muestran «método no definido» y conservan su geometría. Los valores son orientaciones de fabricación.",
+    "fr": "Chaque assemblage utilise la valeur du cadre sauf s'il a sa propre méthode. Les projets sans méthode affichent « méthode non définie » et gardent leur géométrie. Les valeurs sont des indications de fabrication.",
+    "pt": "Cada união usa a predefinição do quadro, salvo se tiver método próprio. Os projetos sem método mostram «método não definido» e mantêm a geometria. Os valores são orientações de fabrico."
+  }
+}

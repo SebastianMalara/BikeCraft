@@ -23,6 +23,8 @@ def test_registry_covers_current_numeric_dimensions():
         'rear_triangle','topology','seat_sleeve','seat_sleeve_lower','longtail',
         # Family and variant declarations (front-cargo.md and special-frames.md).
         'front_cargo','tandem_variant',
+        # Joining methods per joint, not a dimension (joining.md).
+        'joining',
     }
 
 
