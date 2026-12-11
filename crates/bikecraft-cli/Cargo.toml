@@ -1,0 +1,23 @@
+[package]
+name = "bikecraft-cli"
+description = "BikeCraft command-line tools and MCP stdio server"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bikecraft"
+path = "src/main.rs"
+
+[dependencies]
+bikecraft-core = { path = "../bikecraft-core" }
+bikecraft-core-cli = { path = "../bikecraft-core-cli" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+base64 = "0.22"
+clap = { version = "4.6", features = ["derive"] }
+icu_casemap = "2"
+jsonschema = { version = "0.49", default-features = false }
