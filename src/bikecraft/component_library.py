@@ -426,6 +426,8 @@ def apply(document,slot,preset):
         warnings.append('Added generic '+group+' assumptions.')
     changes={k:v for k,v in preset['parameters'].items() if k in FRAME_FIELDS}
     group_changes={k:v for k,v in preset['parameters'].items() if k not in FRAME_FIELDS}
+    if family=='bb_shell' and doc.frame.geometry.bb_standard is not None:
+        changes['bb_standard']=None  # The generic shell is no recorded standard (#228).
     if family=='suspension_fork':
         travel=group_changes.pop('suspension_travel_mm')
         current=doc.front_end.suspension

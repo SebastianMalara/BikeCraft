@@ -91,15 +91,17 @@ fn dot(a: Vector, b: Vector) -> f64 {
 /// A station past the joint at the tube's start, without a miter study: the
 /// farthest point of a round tube's cut on a round host crossing its axis is
 /// `R / sin θ + r / tan θ` from the axis point, θ the angle between them.
-/// The host is the shell for the chainstays and the seat tube's top for the
-/// top tube and seat stays. A 6 mm margin clears the fillet or lug edge.
+/// The host is the shell for the tubes that start at the bottom bracket (down
+/// tube, seat tube, chainstays) and the seat tube's top for the top tube and
+/// seat stays. A 6 mm margin clears the fillet or lug edge.
 fn clear_of_start(tube: &str, geometry: &Value, spec: &FrameSpec) -> Option<f64> {
     let member = Host::for_member(tube, geometry, spec, &Value::Null).ok()?;
     let start = member.sample(0.).ok()?;
     let r = start
         .surface_radius(unit(cross(start.tangent, [0., 1., 0.])).unwrap_or([0., 1., 0.]))
         .ok()?;
-    let (radius, axis) = if tube.starts_with("chain_") {
+    let (radius, axis) = if tube.starts_with("chain_") || matches!(tube, "down_tube" | "seat_tube")
+    {
         (spec.bb_od / 2., [0., 1., 0.])
     } else {
         let seat = Host::for_member("seat_tube", geometry, spec, &Value::Null).ok()?;
@@ -240,7 +242,7 @@ pub fn report(
         vented_by.extend(
             guides
                 .iter()
-                .filter(|g| into(&g["shell_footprints"]))
+                .filter(|g| g["kind"] == "port" && into(&g["shell_footprints"]))
                 .map(|g| g["id"].clone()),
         );
         vented_by.extend(

@@ -159,3 +159,15 @@ def test_vents_and_drains_validate_in_python_and_report_in_the_native_core():
                                        'changes': {'guides': venting['proposed_vents']}})['document']
     after = run('frame.workshop', {'document': document})['venting']
     assert after['warnings'] == [] and after['proposed_vents'] == [] and after['unvented'] == []
+
+
+def test_the_generic_shell_preset_clears_the_standard_in_python_too():
+    # The native core clears bb_standard when the generic shell is applied (#228);
+    # the Python reference engine must do the same instead of asking for "custom".
+    document = run('project.new', {'preset': 'road'})['document']
+    t47 = {'bb_standard': 't47-86', 'bb_width': 86.5, 'bb_bore': 45.92, 'bb_od': 50.8}
+    document = run('project.geometry', {'document': document, 'changes': t47})['document']
+    preset = next(p for p in component_library.library()['presets'] if p['id'] == 'generic-bb-shell')
+    applied = component_library.apply(document, 'bb_shell', preset)['document']
+    geometry = applied['geometry'] if 'geometry' in applied else applied['frame']['geometry']
+    assert geometry.get('bb_standard') is None

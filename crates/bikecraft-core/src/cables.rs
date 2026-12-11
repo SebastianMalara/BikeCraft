@@ -1091,7 +1091,8 @@ fn port_tool(g: &Guide, host: &Host, at: &Surface, outward: Vector) -> CoreResul
     {
         limits.push("host");
     }
-    if angle(axis, at.radial) > 1e-6 {
+    // acos near 1 rounds to about 1e-6°: only a real tilt counts.
+    if angle(axis, at.radial) > 1e-3 {
         limits.push("tool_angle");
     }
     if tool.slot_angle_deg != 0. || radius < g.width_mm / 2. {

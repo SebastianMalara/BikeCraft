@@ -476,7 +476,7 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     the tool axis, the wall opening and its cut limits. A guide or port on bb_shell
     (drain, internal routing) needs a placement and reports shell_footprints. Vents and drains may be 2 mm.
     changes may also set sealed_tubes {tube: true|false} to mark a tube sealed or open for venting;
-    assembly_solve reports venting (sealing, vents, proposed vents and low-point drains, heat warnings). preset records a library preset id. A route has an id, ordered waypoints, optional
+    frame_workshop reports venting (sealing, vents, proposed vents and low-point drains, heat warnings). preset records a library preset id. A route has an id, ordered waypoints, optional
     purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
     opening_mm smaller than its usable diameter width_mm. Route routing is
     unspecified (default), external, internal or mixed. Mixed routes require

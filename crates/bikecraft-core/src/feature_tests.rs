@@ -195,7 +195,7 @@ fn catalogue_presets_solve_on_a_real_frame() {
         }
         if p["id"] == "bb-cable-guide-m5" {
             let point = v(&m["placement"]["surface_mm"]);
-            // Under the shell, on the centre plane of the 68 mm shell (#228).
+            // Under the shell, on its centre plane (#228).
             let od = doc["frame"]["geometry"]["bb_od"].as_f64().unwrap();
             assert!(distance(point, [0., 0., -od / 2.]) < 1e-9, "{point:?}");
             assert_eq!(m["placement"]["host"], "bb_shell");
@@ -657,7 +657,10 @@ fn workshop_lists_the_holes_to_drill() {
         (drain["kind"].as_str(), drain["fitting"].as_str()),
         (Some("port"), Some("drain"))
     );
-    assert!((drain["station_mm"].as_f64().unwrap() - (34. + 12.)).abs() < 1e-9);
+    assert!(
+        (drain["station_mm"].as_f64().unwrap() - bolt["station_mm"].as_f64().unwrap() - 12.).abs()
+            < 1e-9
+    );
     let csv = report["drilling_csv"].as_str().unwrap();
     let lines: Vec<_> = csv.lines().collect();
     assert!(lines[0].starts_with("project,id,feature,kind,host,station_mm,angle_deg"));
@@ -754,6 +757,14 @@ fn vents_are_proposed_once_per_sealed_tube_and_never_twice() {
     let chain = &row(&report, "chain_left")["proposal"]["guide"];
     assert_eq!(chain["tube"], "chain_left");
     assert!(assembly::set_cables(&doc, &json!({"sealed_tubes":{"bb_shell":true}}), &r).is_err());
+    // The seat tube starts at the shell: its vent sits just past the shell's
+    // edge, not where a joint with the seat tube's own top would put it.
+    let seat = with_cables(&doc, json!({"sealed_tubes":{"seat_tube":true}}), &r);
+    let report = venting(&seat, &r);
+    let vent = &row(&report, "seat_tube")["proposal"]["guide"];
+    assert_eq!(vent["tube"], "seat_tube");
+    let offset = vent["placement"]["offset_mm"].as_f64().unwrap();
+    assert!(offset < 60., "{offset}");
     // A boss's hole vents its tube.
     let boss = json!({"id":"bosses","tube":"top_tube","count":1,"equipment":"bosses","placement":{"offset_mm":200,"angle_deg":0}});
     let bossed = assembly::set_accessories(&doc, &[boss], &r).unwrap();
