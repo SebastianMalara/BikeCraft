@@ -554,6 +554,38 @@
         "rotor_diameter_mm",
         "rotor_thickness_mm"
       ]
+    },
+    {
+      "family": "feature_boss",
+      "label": "Boss e inserti del telaio",
+      "slots": [],
+      "parameter_fields": [
+        "tube",
+        "equipment",
+        "count",
+        "spacing_mm",
+        "thread",
+        "boss_diameter_mm",
+        "boss_height_mm",
+        "placement"
+      ],
+      "generator_version": "features-0.1.0"
+    },
+    {
+      "family": "feature_port",
+      "label": "Passaggi e fori del telaio",
+      "slots": [],
+      "parameter_fields": [
+        "kind",
+        "tube",
+        "length_mm",
+        "width_mm",
+        "channels",
+        "stand_off_mm",
+        "fitting",
+        "placement"
+      ],
+      "generator_version": "features-0.1.0"
     }
   ],
   "presets": [
@@ -4596,6 +4628,1221 @@
           "basis": "declared",
           "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
           "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "bottle-bosses-m5-64",
+      "revision": 1,
+      "name": "Boss borraccia M5 · obliquo · 64 mm",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "down_tube",
+        "equipment": "bosses",
+        "count": 2,
+        "spacing_mm": 64.0,
+        "thread": "M5",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 6.0,
+        "placement": {
+          "reference": "start",
+          "offset_mm": 130.0,
+          "around": "angle",
+          "angle_deg": 0.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "64 mm centre to centre is the common bottle cage bolt pattern; check the cage."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M5 cage bolts; check the cage."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "bottle-bosses-m5-64-seat",
+      "revision": 1,
+      "name": "Boss borraccia M5 · piantone · 64 mm",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "seat_tube",
+        "equipment": "bosses",
+        "count": 2,
+        "spacing_mm": 64.0,
+        "thread": "M5",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 6.0,
+        "placement": {
+          "reference": "start",
+          "offset_mm": 160.0,
+          "around": "angle",
+          "angle_deg": 0.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "64 mm centre to centre is the common bottle cage bolt pattern; check the cage."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M5 cage bolts; check the cage."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "boss-m4-down-tube",
+      "revision": 1,
+      "name": "Boss M4 · sotto l’obliquo",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "down_tube",
+        "equipment": "bosses",
+        "count": 1,
+        "spacing_mm": 64.0,
+        "thread": "M4",
+        "boss_diameter_mm": 8.0,
+        "boss_height_mm": 4.0,
+        "placement": {
+          "reference": "start",
+          "offset_mm": 220.0,
+          "around": "angle",
+          "angle_deg": 180.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M4 accessory boss; check the fitting it carries."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "rivnut-m5-64",
+      "revision": 1,
+      "name": "Inserti filettati M5 · obliquo · 64 mm",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "down_tube",
+        "equipment": "bosses",
+        "count": 2,
+        "spacing_mm": 64.0,
+        "thread": "M5_rivnut",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 1.0,
+        "placement": {
+          "reference": "start",
+          "offset_mm": 130.0,
+          "around": "angle",
+          "angle_deg": 0.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "64 mm centre to centre is the common bottle cage bolt pattern; check the cage."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Flat-head M5 blind rivet nut in a 7 mm hole; check the insert data sheet."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Head thickness of a flat-head rivet nut."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "rack-eyelet-left",
+      "revision": 1,
+      "name": "Occhiello portapacchi · fodero alto sinistro",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "seat_left",
+        "equipment": "bosses",
+        "count": 1,
+        "spacing_mm": 64.0,
+        "thread": "M5",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 5.0,
+        "placement": {
+          "reference": "end",
+          "offset_mm": 60.0,
+          "around": "angle",
+          "angle_deg": 90.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M5 rack bolt; check the rack."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "rack-eyelet-drive",
+      "revision": 1,
+      "name": "Occhiello portapacchi · fodero alto destro",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "seat_drive",
+        "equipment": "bosses",
+        "count": 1,
+        "spacing_mm": 64.0,
+        "thread": "M5",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 5.0,
+        "placement": {
+          "reference": "end",
+          "offset_mm": 60.0,
+          "around": "angle",
+          "angle_deg": -90.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M5 rack bolt; check the rack."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "bb-cable-guide-m5",
+      "revision": 1,
+      "name": "Boss guida cavi sotto il movimento",
+      "family": "feature_boss",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "down_tube",
+        "equipment": "bosses",
+        "count": 1,
+        "spacing_mm": 64.0,
+        "thread": "M5",
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 3.0,
+        "placement": {
+          "reference": "miter_start",
+          "offset_mm": 8.0,
+          "around": "angle",
+          "angle_deg": 180.0
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Placeholder host: the guide bolts into the BB shell once shell holes are supported."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/spacing_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "M5 bolt of a bolt-on BB cable guide; check the guide."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "port-entry-down-tube",
+      "revision": 1,
+      "name": "Ingresso cavo · obliquo sinistro",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "down_tube",
+        "length_mm": 9.0,
+        "width_mm": 6.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "grommet",
+        "placement": {
+          "reference": "end",
+          "offset_mm": 70.0,
+          "around": "angle",
+          "angle_deg": -90.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Slot for a 5 mm housing grommet; check the grommet."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Slot for a 5 mm housing grommet; check the grommet."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "port-exit-down-tube",
+      "revision": 1,
+      "name": "Uscita cavo · obliquo sotto",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "down_tube",
+        "length_mm": 9.0,
+        "width_mm": 6.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "grommet",
+        "placement": {
+          "reference": "start",
+          "offset_mm": 60.0,
+          "around": "angle",
+          "angle_deg": 180.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Slot for a 5 mm housing grommet; check the grommet."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Slot for a 5 mm housing grommet; check the grommet."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "port-electronic-7",
+      "revision": 1,
+      "name": "Passaggio cavo elettronico Ø 7",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "down_tube",
+        "length_mm": 7.0,
+        "width_mm": 7.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "electronic",
+        "placement": {
+          "reference": "end",
+          "offset_mm": 90.0,
+          "around": "angle",
+          "angle_deg": -90.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Round hole for an electronic shifting wire grommet; check the grommet."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Round hole for an electronic shifting wire grommet; check the grommet."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "port-battery-seat-tube",
+      "revision": 1,
+      "name": "Passaggio batteria · piantone",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "seat_tube",
+        "length_mm": 12.0,
+        "width_mm": 8.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "electronic",
+        "placement": {
+          "reference": "start",
+          "offset_mm": 90.0,
+          "around": "angle",
+          "angle_deg": 180.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Access slot for an internal shifting battery; check the battery mount."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Access slot for an internal shifting battery; check the battery mount."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "stop-down-tube",
+      "revision": 1,
+      "name": "Fermaguaina · obliquo",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "stop",
+        "tube": "down_tube",
+        "length_mm": 12.0,
+        "width_mm": 5.0,
+        "channels": 1,
+        "stand_off_mm": 1.0,
+        "fitting": "cable",
+        "placement": {
+          "reference": "end",
+          "offset_mm": 80.0,
+          "around": "angle",
+          "angle_deg": -90.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Bore for 4–5 mm housing."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "guide-top-tube",
+      "revision": 1,
+      "name": "Guida cavo · orizzontale",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "guide",
+        "tube": "top_tube",
+        "length_mm": 12.0,
+        "width_mm": 5.0,
+        "channels": 1,
+        "stand_off_mm": 1.0,
+        "fitting": "cable",
+        "placement": {
+          "reference": "start",
+          "offset_mm": 120.0,
+          "around": "angle",
+          "angle_deg": 0.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Bore for 4–5 mm housing."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "vent-2",
+      "revision": 1,
+      "name": "Foro di sfiato Ø 2",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "down_tube",
+        "length_mm": 3.0,
+        "width_mm": 3.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "vent",
+        "placement": {
+          "reference": "end",
+          "offset_mm": 40.0,
+          "around": "angle",
+          "angle_deg": 0.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Small vent for brazing or welding gases; hide it under a boss."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Small vent for brazing or welding gases; hide it under a boss."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Under the first bottle boss."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Under the first bottle boss."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Under the first bottle boss."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Under the first bottle boss."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "drain-4",
+      "revision": 1,
+      "name": "Foro di scarico Ø 4",
+      "family": "feature_port",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "kind": "port",
+        "tube": "down_tube",
+        "length_mm": 4.0,
+        "width_mm": 4.0,
+        "channels": 1,
+        "stand_off_mm": 0.0,
+        "fitting": "drain",
+        "placement": {
+          "reference": "start",
+          "offset_mm": 40.0,
+          "around": "angle",
+          "angle_deg": 180.0
+        }
+      },
+      "evidence": {
+        "/parameters/kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Drain at a low point near the bottom bracket."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Drain at a low point near the bottom bracket."
+        },
+        "/parameters/channels": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/stand_off_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/fitting": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Typical position; adjust to the frame."
         }
       }
     }

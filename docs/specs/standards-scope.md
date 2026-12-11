@@ -65,3 +65,7 @@ BikeCraft non calcola nulla di ciò che la specifica EPAC tratta: ha solo riferi
 4. **Prove.** Con le clausole in mano, un controllo implementabile va confrontato con un caso risolto indipendentemente. Fino ad allora, nessun risultato BikeCraft è presentato come conforme o non conforme.
 
 Il criterio «Norme/licenze e campo di applicazione verificati» di #22 resta quindi **parziale**: perimetro e titoli sono documentati, le clausole no. [Controlli UCI](uci-checks.md)
+
+## Frame feature presets (#226)
+
+The boss and port presets of the component library (`feature_boss`, `feature_port`) are marked assumed. M4 and M5 threads, the 64 mm bottle-cage pattern, eyelet positions and port sizes are common practice, not values taken from a standard, and BikeCraft does not claim conformity for them. Check them against the parts and the frame maker's own rules.

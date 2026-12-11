@@ -2,27 +2,39 @@
 import math
 from typing import Literal
 
-from pydantic import Field, StrictInt
+from pydantic import Field, StrictInt, model_validator
 
 from .models import StrictModel
+from .placement import FeaturePlacement, reject_in_reference_engine
 from .tubing import _at, sample_section
 from .geometry import add, cross, norm, scale, sub, unit
 
 
 class AccessoryMount(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,31}$')
-    tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube', 'fork_left', 'fork_right'] = 'down_tube'
+    tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube', 'fork_left', 'fork_right',
+                  'chain_left', 'chain_drive', 'seat_left', 'seat_drive'] = 'down_tube'
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=90, ge=-180, le=180, strict=True)
+    placement: FeaturePlacement | None = Field(default=None, exclude_if=lambda v: v is None)
     count: StrictInt = Field(default=2, ge=1, le=3)
     spacing_mm: float = Field(default=64, ge=20, le=160, strict=True)
     boss_diameter_mm: float = Field(default=10, ge=7, le=20, strict=True)
     boss_height_mm: float = Field(default=6, ge=1, le=30, strict=True)
+    thread: Literal['M4', 'M5', 'M5_rivnut', 'plain'] | None = Field(default=None, exclude_if=lambda v: v is None)
+    bore_diameter_mm: float | None = Field(default=None, ge=3, le=12, strict=True, exclude_if=lambda v: v is None)
+    preset: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,64}$', exclude_if=lambda v: v is None)
     equipment: Literal['bosses', 'cage', 'bottle'] = 'bottle'
     bottle_diameter_mm: float = Field(default=74, ge=35, le=150, strict=True)
     bottle_height_mm: float = Field(default=190, ge=60, le=400, strict=True)
     bottle_offset_mm: float = Field(default=-20, ge=-120, le=120, strict=True)
+
+    @model_validator(mode='after')
+    def check_bore(self):
+        if (self.thread == 'plain') != (self.bore_diameter_mm is not None):
+            raise ValueError('Invalid accessory mount parameters')
+        return self
 
 
 def dot(a, b):
@@ -160,5 +172,6 @@ def validate_mounts(mounts):
 
 
 def resolve_accessories(mounts, geometry, spec, frontend):
+    reject_in_reference_engine(mounts)
     resolved = [resolve_mount(m, geometry, spec, frontend) for m in mounts]
     return {'mounts': resolved, 'primitives': [p for m in resolved for p in m['primitives']]}

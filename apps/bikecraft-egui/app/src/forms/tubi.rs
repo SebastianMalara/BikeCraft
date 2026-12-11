@@ -1326,7 +1326,8 @@ fn lines_view(c: &Ctx, f: &mut Form) {
         let solved = report["guides"].as_array().into_iter().flatten().find(|r| r["id"] == id);
         let marker = if solved.is_some_and(|s| s["port_status"] == "marker_only") { c.t("cables.guide.marker") } else { String::new() };
         let tube = c.t(&format!("cables.tube.{}", g["tube"].as_str().unwrap_or("")));
-        let distance = format!("{:.1}", g["distance_mm"].as_f64().unwrap_or(0.0));
+        let station = solved.and_then(|s| s["placement"]["station_mm"].as_f64());
+        let distance = format!("{:.1}", g["distance_mm"].as_f64().or(station).unwrap_or(0.0));
         rows.push(vec![
             item_label(c, &format!("cables.kind.{}", g["kind"].as_str().unwrap_or("guide")), id),
             c.lang.f("cables.guide.row", &[("tube", &tube), ("distance", &distance), ("marker", &marker)]),
@@ -1395,15 +1396,24 @@ fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
         tubes.push((tube.to_string(), c.t(&format!("cables.tube.{tube}"))));
     }
     f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube));
-    f.push(c.choice(
-        "g.reference",
-        "cables.guide.reference",
-        vec![("start".into(), c.t("cables.guide.start")), ("end".into(), c.t("cables.guide.end"))],
-        g["reference"].as_str().unwrap_or("start"),
-    ));
-    f.push(number_field(c, "g.distance_mm", &c.t("cables.guide.distance"), Unit::Mm, n("distance_mm")));
+    // A feature placement (#225) is edited in the Features panel; the legacy
+    // distance and clock stay for the guides that still use them.
+    let placed = g["placement"].is_object();
+    if placed {
+        f.info("g.placement", &c.t("features.placement"), super::features::summary(c, &g["placement"]));
+    } else {
+        f.push(c.choice(
+            "g.reference",
+            "cables.guide.reference",
+            vec![("start".into(), c.t("cables.guide.start")), ("end".into(), c.t("cables.guide.end"))],
+            g["reference"].as_str().unwrap_or("start"),
+        ));
+        f.push(number_field(c, "g.distance_mm", &c.t("cables.guide.distance"), Unit::Mm, n("distance_mm")));
+    }
     f.heading(&c.t("cables.guide.dimensions"));
-    f.push(number_field(c, "g.clock_deg", &c.t("cables.guide.clock"), Unit::Deg, n("clock_deg")).hint(c.t("cables.guide.orientation")));
+    if !placed {
+        f.push(number_field(c, "g.clock_deg", &c.t("cables.guide.clock"), Unit::Deg, n("clock_deg")).hint(c.t("cables.guide.orientation")));
+    }
     f.push(number_field(c, "g.length_mm", &c.t("cables.guide.length"), Unit::Mm, n("length_mm")));
     let clip = g["kind"] == "clip";
     f.push(number_field(c, "g.width_mm", &c.t(if clip { "cables.clip.bore" } else { "cables.guide.width" }), Unit::Mm, n("width_mm")));
@@ -1574,14 +1584,26 @@ fn apply_routing(d: &Draft) -> Outcome {
             "id": id,
             "kind": kind,
             "tube": d.text("g.tube").unwrap_or_default(),
-            "reference": d.text("g.reference").unwrap_or_else(|| "start".into()),
-            "distance_mm": n("distance_mm", (0.0, 2000.0))?,
-            "clock_deg": n("clock_deg", (-180.0, 180.0))?,
             "length_mm": n("length_mm", (3.0, 60.0))?,
             "width_mm": n("width_mm", (2.0, 15.0))?,
             "channels": n("channels", (1.0, 4.0))?.round() as u64,
             "stand_off_mm": n("stand_off_mm", (0.0, 20.0))?,
         });
+        // Keep what this panel does not edit: the feature placement, the port's
+        // fitting and the catalogue preset it came from.
+        if old["placement"].is_object() {
+            g["placement"] = old["placement"].clone();
+        } else {
+            g["reference"] = json!(d.text("g.reference").unwrap_or_else(|| "start".into()));
+            g["distance_mm"] = json!(n("distance_mm", (0.0, 2000.0))?);
+            g["clock_deg"] = json!(n("clock_deg", (-180.0, 180.0))?);
+        }
+        if kind == "port" && old["fitting"].is_string() {
+            g["fitting"] = old["fitting"].clone();
+        }
+        if old["preset"].is_string() {
+            g["preset"] = old["preset"].clone();
+        }
         match kind.as_str() {
             "clip" => {
                 let opening = read_number(d, "g.opening_mm", Some(old["opening_mm"].as_f64().unwrap_or(2.0)), (0.0, 15.0))?;

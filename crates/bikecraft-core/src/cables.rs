@@ -1,8 +1,9 @@
 //! Tube-relative cable fittings and explicit centerlines with circular bends.
 use crate::{
-    accessories::{Host, Piece},
+    accessories::Host,
     interfaces::{add, cross, distance, scale, unit, vector, Vector},
     models::FrameSpec,
+    placement::{migrated, Basis, Placement},
     CoreError, CoreResult,
 };
 use serde::{Deserialize, Serialize};
@@ -24,9 +25,15 @@ pub(crate) struct CableLayout {
 struct Guide {
     id: String,
     tube: String,
-    reference: String,
-    distance_mm: f64,
-    clock_deg: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    distance_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clock_deg: Option<f64>,
+    /// The shared placement (#225); replaces reference, distance and clock.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placement: Option<Placement>,
     kind: String,
     length_mm: f64,
     width_mm: f64,
@@ -34,6 +41,12 @@ struct Guide {
     opening_mm: Option<f64>,
     channels: u8,
     stand_off_mm: f64,
+    /// What a port is for: cable (default), grommet, electronic, vent or drain (#226).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fitting: Option<String>,
+    /// The catalogue feature preset this fitting started from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preset: Option<String>,
 }
 
 impl Default for Guide {
@@ -41,15 +54,18 @@ impl Default for Guide {
         Self {
             id: String::new(),
             tube: "down_tube".into(),
-            reference: "start".into(),
-            distance_mm: 130.,
-            clock_deg: 0.,
+            reference: Some("start".into()),
+            distance_mm: Some(130.),
+            clock_deg: Some(0.),
+            placement: None,
             kind: "guide".into(),
             length_mm: 12.,
             width_mm: 5.,
             opening_mm: None,
             channels: 1,
             stand_off_mm: 1.,
+            fitting: None,
+            preset: None,
         }
     }
 }
@@ -153,6 +169,39 @@ struct GuidePoint {
     channel: u8,
 }
 
+impl Guide {
+    /// The effective placement and the basis its angle is measured in.
+    fn placement(&self) -> (Placement, Basis) {
+        match &self.placement {
+            Some(placement) => (placement.clone(), Basis::Top),
+            None => (
+                Placement::legacy(
+                    self.reference.as_deref().unwrap_or("start"),
+                    self.distance_mm.unwrap_or(130.),
+                    self.clock_deg.unwrap_or(0.),
+                ),
+                Basis::LegacyGuide,
+            ),
+        }
+    }
+
+    fn settle(&mut self) -> CoreResult<()> {
+        if self.placement.is_some() {
+            let base = Self::default();
+            if (self.reference.is_some() && self.reference != base.reference)
+                || (self.distance_mm.is_some() && self.distance_mm != base.distance_mm)
+                || (self.clock_deg.is_some() && self.clock_deg != base.clock_deg)
+            {
+                return Err(CoreError::validation(
+                    "Use either placement or reference, distance_mm and clock_deg.",
+                ));
+            }
+            (self.reference, self.distance_mm, self.clock_deg) = (None, None, None);
+        }
+        Ok(())
+    }
+}
+
 fn first_channel() -> u8 {
     1
 }
@@ -180,10 +229,16 @@ impl CableLayout {
         {
             values[name] = value.clone();
         }
-        let layout: Self =
+        let mut layout: Self =
             serde_json::from_value(values).map_err(|err| CoreError::validation(err.to_string()))?;
+        layout.settle()?;
         layout.validate()?;
         Ok(Some(layout))
+    }
+
+    /// Drop legacy guide fields where a placement replaces them.
+    pub(crate) fn settle(&mut self) -> CoreResult<()> {
+        self.guides.iter_mut().try_for_each(Guide::settle)
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
@@ -212,12 +267,12 @@ impl CableLayout {
                         | "seat_left"
                         | "seat_drive"
                 )
-                || !matches!(g.reference.as_str(), "start" | "end")
+                || !matches!(g.reference.as_deref(), None | Some("start" | "end"))
                 || !matches!(g.kind.as_str(), "guide" | "stop" | "port" | "clip")
                 || !(1..=4).contains(&g.channels)
                 || !within(&[
-                    (g.distance_mm, 0., 2000.),
-                    (g.clock_deg, -180., 180.),
+                    (g.distance_mm.unwrap_or(0.), 0., 2000.),
+                    (g.clock_deg.unwrap_or(0.), -180., 180.),
                     (g.length_mm, 3., 60.),
                     (g.width_mm, 2., 15.),
                     (g.stand_off_mm, 0., 20.),
@@ -237,6 +292,22 @@ impl CableLayout {
                     "A cable port needs one channel and a length at least its width.",
                 ));
             }
+            if let Some(placement) = &g.placement {
+                placement.validate()?;
+            }
+            if !matches!(
+                (g.kind.as_str(), g.fitting.as_deref()),
+                (_, None | Some("cable"))
+                    | ("port", Some("grommet" | "electronic" | "vent" | "drain"))
+            ) || g
+                .preset
+                .as_ref()
+                .is_some_and(|p| !crate::accessories::valid_preset(p))
+            {
+                return Err(CoreError::validation(
+                    "Only ports take a grommet, electronic, vent or drain fitting.",
+                ));
+            }
         }
         let ports = self
             .guides
@@ -244,6 +315,21 @@ impl CableLayout {
             .filter(|g| g.kind == "port")
             .map(|g| g.id.as_str())
             .collect();
+        let holes: HashSet<&str> = self
+            .guides
+            .iter()
+            .filter(|g| matches!(g.fitting.as_deref(), Some("vent" | "drain")))
+            .map(|g| g.id.as_str())
+            .collect();
+        if self.routes.iter().any(|r| {
+            r.waypoints
+                .iter()
+                .any(|w| matches!(w, Waypoint::Guide(p) if holes.contains(p.guide.as_str())))
+        }) {
+            return Err(CoreError::validation(
+                "A cable route cannot pass through a vent or drain hole.",
+            ));
+        }
         for r in &self.routes {
             if !valid_id(&r.id)
                 || !matches!(
@@ -309,7 +395,9 @@ impl CableLayout {
             let routes: Vec<_> = self.routes.iter().filter(|r| r.waypoints.iter().any(|w| matches!(w, Waypoint::Guide(p) if p.guide == port.id)))
                 .map(|r| json!({"id":r.id, "purpose":r.purpose, "routing":r.routing})).collect();
             json!({"id":port.id, "tube":port.tube, "station_mm":g["station_mm"], "width_mm":port.width_mm,
-                "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg, "routes":routes})
+                "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg,
+                "angle_deg":g["placement"]["angle_deg"], "fitting":port.fitting.as_deref().unwrap_or("cable"),
+                "preset":port.preset, "routes":routes})
         }).collect();
         Ok(
             json!({"drillings":drillings, "guides":guides, "routes":routes, "primitives":primitives}),
@@ -698,45 +786,20 @@ fn number(v: &Value) -> CoreResult<f64> {
         .ok_or_else(|| CoreError::geometry("Missing resolved cable host dimension"))
 }
 
-fn guide_host<'a>(g: &Guide, geometry: &Value, spec: &'a FrameSpec) -> CoreResult<Host<'a>> {
-    if g.tube.ends_with("_tube") {
-        return Host::for_tube(&g.tube, geometry, spec, &Value::Null);
-    }
-    let stay = &geometry["rear_triangle"]["stays"][&g.tube];
-    let segments = stay["segments"].as_array().ok_or_else(|| {
-        CoreError::geometry(format!(
-            "Cable guide {} requires a modeled rear triangle.",
-            g.id
-        ))
-    })?;
-    let pieces = segments
-        .iter()
-        .map(|segment| {
-            let start = vector(&segment["start_mm"])?;
-            if segment["kind"] == "arc" {
-                Ok(Piece::Arc {
-                    entry: start,
-                    center: vector(&segment["center_mm"])?,
-                    normal: vector(&segment["normal"])?,
-                    radius: number(&segment["radius_mm"])?,
-                    angle: number(&segment["angle_rad"])?,
-                })
-            } else {
-                Ok(Piece::Line(start, vector(&segment["end_mm"])?))
-            }
-        })
-        .collect::<CoreResult<_>>()?;
-    Ok(Host::Standard(pieces, number(&stay["diameter_mm"])? / 2.))
-}
-
 fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
-    let host = guide_host(g, geometry, spec)?;
+    let host = Host::for_member(&g.tube, geometry, spec, &Value::Null).map_err(|error| {
+        if g.tube.ends_with("_tube") {
+            error
+        } else {
+            CoreError::geometry(format!(
+                "Cable guide {} requires a modeled rear triangle.",
+                g.id
+            ))
+        }
+    })?;
     let length = host.length();
-    let station = if g.reference == "start" {
-        g.distance_mm
-    } else {
-        length - g.distance_mm
-    };
+    let (placement, basis) = g.placement();
+    let (station, _, reference) = placement.station(&host, &g.tube, basis, geometry, spec)?;
     let half = g.length_mm / 2.;
     if station < half || station > length - half {
         return Err(CoreError::geometry(format!(
@@ -745,23 +808,15 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
         )));
     }
     let sample = host.sample(station)?;
-    let drive = [0., -1., 0.];
-    let drive = unit(sub(
-        drive,
-        scale(sample.tangent, dot(sample.tangent, drive)),
-    ))?;
-    let upper = cross(sample.tangent, drive);
-    let upper = if upper[2] < 0. {
-        scale(upper, -1.)
+    let resolved = placement.surface(&host, station, basis)?;
+    // Legacy guides keep their radial facing; new placements face the
+    // true surface normal.
+    let outward = if basis == Basis::Top {
+        resolved.normal
     } else {
-        upper
+        resolved.radial
     };
-    let (sin, cos) = g.clock_deg.to_radians().sin_cos();
-    let outward = add(scale(drive, cos), scale(upper, sin));
-    let surface = add(
-        sample.origin,
-        scale(outward, sample.surface_radius(outward)?),
-    );
+    let surface = resolved.point;
     let across = cross(outward, sample.tangent);
     let bore = g.width_mm / 2.;
     let mut channels = Vec::new();
@@ -831,8 +886,17 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
     Ok(
         json!({"id":g.id,"kind":g.kind,"tube":g.tube,"station_mm":station,"tube_length_mm":length,
         "axis_origin_mm":sample.origin,"surface_mm":surface,"tangent":sample.tangent,"outward":outward,
-        "length_mm":g.length_mm,"width_mm":g.width_mm,"channels":channels,"port_status":port_status,"primitives":primitives}),
+        "length_mm":g.length_mm,"width_mm":g.width_mm,"channels":channels,"port_status":port_status,
+        "fitting":g.fitting.as_deref().unwrap_or("cable"),"preset":g.preset,"primitives":primitives}),
     )
+    .map(|mut out: Value| {
+        out["placement"] = resolved.report(&g.tube, &g.id, outward, &reference);
+        if basis != Basis::Top {
+            out["placement"]["legacy_basis"] = json!("guide_drive_clock");
+            out["migrated_placement"] = migrated(&placement.reference, placement.offset_mm, &resolved);
+        }
+        out
+    })
 }
 
 fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {

@@ -19,6 +19,12 @@ In Studio each line's row in **Passaggio cavi e tubi** has a routing choice (uns
 
 Solved classified routes report `fittings`, the guide IDs they pass through once each in waypoint order; unspecified routes keep their previous shape. Drawings and sheets draw clip-on lines dotted in green (`stroke-dasharray="3 3"`) with the legend "Clip-on line", and add a table of the classified lines (line, purpose, routing, fittings, nominal length) after the port schedule. Inventory rows `cable_route:<id>` carry `routing` (`unspecified` when absent), exported as the last cable column of the BOM CSV by Self-hosted (`BOM.csv`) and by Studio's **Download CSV** in both editions. [Tests](../../tests/test_cable_routing.py) · [Smoke](../../scripts/studio_cable_clip_on_smoke.cjs)
 
+## Feature placement, port fittings and presets (#225, #226)
+
+Guides, stops, clips and ports take the shared `placement` of [feature-placement.md](feature-placement.md) instead of `reference`, `distance_mm` and `clock_deg`. Saved guides keep their points in the legacy basis (0° toward the drive side) and the solved guide reports `migrated_placement`. A port's `fitting` is `cable` (default), `grommet`, `electronic`, `vent` or `drain`; only ports take a fitting other than `cable`. A route cannot pass through a vent or drain hole ("A cable route cannot pass through a vent or drain hole."). Drillings report `fitting`, `preset` and `angle_deg`.
+
+The `feature_port` library family holds the port presets: guided entry and exit ports on the down tube, electronic ports, a battery port on the seat tube, a stop, a top-tube guide, a 2 mm vent and a 4 mm drain, all marked assumed. **Frame features** edits them with the bosses; the Cable routing panel keeps a placed guide's placement, fitting and preset when it edits the rest, and routes keep their guide IDs. [Tests](../../tests/test_frame_features.py)
+
 ## Indagine iniziale dell’issue #122 (16 novembre 2026)
 
 La funzione non è stata rimossa: è nel percorso **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, con due dettagli inizialmente chiusi. **Aggiungi guida → Tipo** offre già guida esterna, fermaguaina e asola interna; **Aggiungi percorso → Funzione** distingue freno anteriore/posteriore, cambio anteriore/posteriore, dropper e altro. È un editor geometrico manuale, non una scelta immediata di installazione per linea. Non c’è un tipo motore, una clip distinta dalla guida generica o una proprietà interno/esterno del percorso.

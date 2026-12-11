@@ -44,7 +44,10 @@ mod miter_cnc;
 mod miter_exports;
 mod miters;
 pub use miters::extra_host_envelope;
+#[cfg(test)]
+mod feature_tests;
 pub mod models;
+mod placement;
 mod power_unit;
 pub mod projects;
 mod pump;

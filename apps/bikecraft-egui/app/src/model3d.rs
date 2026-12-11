@@ -658,6 +658,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     app.probe.sheet = Some(screen_box(&view, shown.0, shown.1));
 
     paint_measure(app, &painter, &view, &model);
+    let markers = crate::forms::features::markers(app);
+    crate::forms::features::paint(app, &painter, &markers, |p| view.project(p).0);
     if let Some(r) = overlay.compass {
         compass(app, ui, r, &view);
     }
@@ -809,6 +811,8 @@ fn interact(app: &mut BikeCraftApp, ui: &Ui, work: Rect, blocked: &[Rect], model
         ui.ctx().set_cursor_icon(CursorIcon::Grab);
     }
     let measuring = app.panel().is_some_and(|p| p.cmd == "measure3d");
+    let markers = crate::forms::features::markers(app);
+    let mut feature = None;
     let st = &mut app.doc_mut().model;
     let Some(cam) = st.camera.as_mut() else { return };
     let moved = (zoom - 1.0).abs() >= 1e-4 || pan != Vec2::ZERO || turn != Vec2::ZERO;
@@ -839,6 +843,9 @@ fn interact(app: &mut BikeCraftApp, ui: &Ui, work: Rect, blocked: &[Rect], model
                     _ => Measure { a: p, b: None },
                 };
             }
+        } else if let Some(key) = crate::forms::features::hit(&markers, pointer, |p| view.project(p).0) {
+            // A frame feature marker (#226) wins over the body under it.
+            feature = Some(key);
         } else {
             let id = hit.map(|(b, _)| model.bodies[b].id.clone());
             st.select(id.clone());
@@ -847,6 +854,9 @@ fn interact(app: &mut BikeCraftApp, ui: &Ui, work: Rect, blocked: &[Rect], model
                 app.form_select("body", id.unwrap_or_default());
             }
         }
+    }
+    if let Some(key) = feature {
+        crate::forms::features::open(app, &key);
     }
 }
 

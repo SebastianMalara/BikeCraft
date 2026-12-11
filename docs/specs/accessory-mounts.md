@@ -14,6 +14,14 @@ Le facce dei boss sono centrate sulla direzione radiale della sezione. La gabbia
 
 Bosses and cages use positions along the developed tube centreline and generic shapes. Adapters and commercial components need separate models. [Tests](../../tests/test_accessories.py)
 
+## Feature placement, threads and presets (#225, #226)
+
+A mount can carry a `placement` instead of `reference`, `distance_mm` and `clock_deg`: start, end, a named joint centre, the outer miter edge at either end or a percentage of the length, then an angle from the top of the tube, a developed perimeter or a flat face with an offset. The convention, the legacy basis (0° to the left, as above) and the migration are in [feature-placement.md](feature-placement.md). Saved legacy mounts keep their points; the solved mount reports `migrated_placement`, the same point in the new convention.
+
+`thread` is `M5` (default), `M4`, `M5_rivnut` or `plain`. A plain hole takes `bore_diameter_mm` (3–12 mm) and the threads take none. The solved mount reports `thread`, `bore_mm` and `tube_hole_mm`: the nominal hole in the tube, 7 mm for an M5 rivnut, otherwise the bore. Mounts also sit on the stays (`chain_left`, `chain_drive`, `seat_left`, `seat_drive`) for eyelets. `preset` records the library preset a mount came from.
+
+The `feature_boss` library family holds the boss presets: M5 bottle bosses 64 mm apart on the down and seat tubes, an M4 boss, M5 rivnuts, rack eyelets on both seat stays and a placeholder M5 boss for a cable guide under the bottom bracket. Every value is marked assumed; check the parts used. **Frame features** (Telaio › Forma) lists the features by host tube, adds a preset, duplicates with a fresh ID, deletes, and edits the placement, thread and boss sizes with their ranges. Markers on the side sheet and in 3D open the same editor. [Tests](../../tests/test_frame_features.py)
+
 ## Accesso nominale ai boss
 
 `project.boss_access` studia il verso nominale di inserimento e una capsula utensile dichiarata, alla posa salvata. Richiede `configuration` con `tool_radius_mm` fra 1 e 30 e `approach_length_mm` fra 5 e 300. La linea centrale parte dal centro della faccia del boss e si estende verso l’esterno lungo l’asse del boss per la lunghezza dichiarata; la direzione di inserimento punta verso l’interno. La capsula include due semisfere: quella alla faccia si estende all’interno del boss nominale per il raggio dichiarato. È un inviluppo di studio, non una forma verificata di utensile.

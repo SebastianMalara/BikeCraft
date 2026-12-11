@@ -30,13 +30,17 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 41
+    assert len(families) == 43
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
         checked = execute({'contract_version': 1, 'operation': 'component.validate',
                            'payload': {'preset': preset}})
         assert checked['ok'] and checked['result']['preset'] == preset
+        if preset['family'] in ('feature_boss', 'feature_port'):
+            # Frame feature presets seed new mounts and fittings; no slot binds them.
+            assert not next(row for row in registry['families'] if row['family'] == preset['family'])['slots']
+            continue
         if preset['family'] in ('battery', 'power_housing'):
             study_family = next(row for row in registry['families'] if row['family'] == preset['family'])
             assert not study_family['slots'] and study_family['study_slot'] == ('power_unit:battery' if preset['family'] == 'battery' else 'power_unit:housing')

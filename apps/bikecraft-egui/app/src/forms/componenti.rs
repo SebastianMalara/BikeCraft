@@ -974,8 +974,16 @@ fn bottles(c: &Ctx) -> Form {
         &[("1", "attachment.one"), ("2", "attachment.two"), ("3", "attachment.three")],
         &row["count"].to_string(),
     ));
-    form.push(choice(c, "reference", "attachment.reference", REFERENCE, row["reference"].as_str().unwrap_or("start")));
-    numbers(c, &mut form, row, BOTTLE);
+    // A feature placement (#225) is edited in the Features panel; this panel
+    // keeps it and edits the rest.
+    if row["placement"].is_object() {
+        form.info("placement", &c.t("features.placement"), super::features::summary(c, &row["placement"]));
+        let rest: Vec<_> = BOTTLE.iter().copied().filter(|(k, _)| !matches!(*k, "distance_mm" | "clock_deg")).collect();
+        numbers(c, &mut form, row, &rest);
+    } else {
+        form.push(choice(c, "reference", "attachment.reference", REFERENCE, row["reference"].as_str().unwrap_or("start")));
+        numbers(c, &mut form, row, BOTTLE);
+    }
     accessory_controls(c, &mut form, "bottles", &subject, saved);
     let report = c.scene()["accessories"]["mounts"].as_array().into_iter().flatten().find(|m| m["id"] == subject);
     if let Some(r) = report {

@@ -160,7 +160,14 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                     label(r["routing"].as_str().unwrap_or("—")),
                     label(h["tube"].as_str().unwrap()),
                     raw(&format!("{:.1}", n(&h["station_mm"]))),
-                    raw(&format!("{:.1}", n(&h["clock_deg"]))),
+                    raw(&format!(
+                        "{:.1}",
+                        n(if h["clock_deg"].is_number() {
+                            &h["clock_deg"]
+                        } else {
+                            &h["angle_deg"]
+                        })
+                    )),
                     raw(&format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"]))),
                     label(h["port_status"].as_str().unwrap()),
                 ]);

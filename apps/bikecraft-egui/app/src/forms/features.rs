@@ -1,0 +1,667 @@
+//! Frame features (#226): bosses, rivnuts, bottle and accessory mounts, eyelets,
+//! cable stops, guides and clips, ports, grommets, vents and drains, grouped by
+//! host tube. Each one sits on the shared feature placement (#225,
+//! `docs/specs/feature-placement.md`). Mounts are `accessories`, the rest are
+//! `cables.guides`, so routes and the Bottles and Cable routing panels keep
+//! their references. The drawing and 3D markers ([`markers`], [`hit`],
+//! [`open`]) open this editor on the feature they show.
+
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use crate::app::BikeCraftApp;
+use egui::{Pos2, Stroke};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+pub const PANELS: &[Panel] = &[Panel { cmd: "features", frame_lock: false, build, apply, instant, action }];
+
+/// Host tubes in list order; mounts may also sit on the fork blades.
+const TUBES: &[&str] =
+    &["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive", "fork_left", "fork_right"];
+const REFERENCES: &[&str] = &["start", "end", "joint", "percent", "miter_start", "miter_end"];
+const AROUND: &[&str] = &["angle", "perimeter", "face"];
+const FACES: &[&str] = &["top", "bottom", "left", "right"];
+const THREADS: &[&str] = &["M5", "M4", "M5_rivnut", "plain"];
+const KINDS: &[&str] = &["guide", "stop", "port", "clip"];
+const FITTINGS: &[&str] = &["cable", "grommet", "electronic", "vent", "drain"];
+const EQUIPMENT: &[(&str, &str)] = &[("bosses", "attachment.bosses"), ("cage", "attachment.cage"), ("bottle", "attachment.bottle")];
+
+/// The core's closed input ranges, shown as hints and checked before solving.
+fn bounds(key: &str) -> Option<(f64, f64)> {
+    Some(match key {
+        "offset_mm" | "perimeter_mm" => (-2000.0, 2000.0),
+        "percent" => (0.0, 100.0),
+        "angle_deg" => (-180.0, 180.0),
+        "face_offset_mm" => (-200.0, 200.0),
+        "bore_diameter_mm" => (3.0, 12.0),
+        "spacing_mm" => (20.0, 160.0),
+        "boss_diameter_mm" => (7.0, 20.0),
+        "boss_height_mm" => (1.0, 30.0),
+        "length_mm" => (3.0, 60.0),
+        "width_mm" => (2.0, 15.0),
+        "opening_mm" | "stand_off_mm" => (0.0, 20.0),
+        "channels" => (1.0, 4.0),
+        _ => return None,
+    })
+}
+
+/// One feature: a mount (`m:<id>`) or a cable fitting (`g:<id>`), with its
+/// saved record and its solved report.
+struct Item<'a> {
+    key: String,
+    mount: bool,
+    value: &'a Value,
+    report: &'a Value,
+}
+
+impl Item<'_> {
+    fn id(&self) -> &str {
+        self.value["id"].as_str().unwrap_or("")
+    }
+    fn tube(&self) -> &str {
+        self.value["tube"].as_str().unwrap_or(if self.mount { "down_tube" } else { "" })
+    }
+    /// The saved placement, else the legacy position migrated to one that
+    /// resolves to the same point (saving writes it).
+    fn placement(&self) -> Value {
+        [&self.value["placement"], &self.report["migrated_placement"]]
+            .into_iter()
+            .find(|p| p.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({"reference":"start","offset_mm":0,"around":"angle","angle_deg":0}))
+    }
+    /// The type shown in the list (`features.type.*`).
+    fn kind(&self) -> &str {
+        let v = self.value;
+        if !self.mount {
+            return match (v["kind"].as_str(), v["fitting"].as_str()) {
+                (Some("port"), Some(f)) if f != "cable" => f,
+                (Some(k), _) => k,
+                _ => "guide",
+            };
+        }
+        let tube = self.tube();
+        if v["thread"] == "M5_rivnut" {
+            "rivnut"
+        } else if v["equipment"].as_str().is_some_and(|e| e != "bosses") {
+            "mount"
+        } else if tube.starts_with("seat_") || tube.starts_with("chain_") || tube.starts_with("fork_") {
+            "eyelet"
+        } else {
+            "boss"
+        }
+    }
+}
+
+fn find<'a>(rows: &'a Value, id: &str) -> &'a Value {
+    rows.as_array().into_iter().flatten().find(|r| r["id"] == id).unwrap_or(&Value::Null)
+}
+
+/// Every feature, grouped by host tube in [`TUBES`] order.
+fn items(app: &BikeCraftApp) -> Vec<Item<'_>> {
+    let (doc, scene) = (&app.doc().document, &app.doc().drawing.scene);
+    let mut out: Vec<Item> = Vec::new();
+    for (mount, rows, reports, prefix) in [
+        (true, &doc["accessories"], &scene["accessories"]["mounts"], "m"),
+        (false, &doc["cables"]["guides"], &scene["cables"]["guides"], "g"),
+    ] {
+        for value in rows.as_array().into_iter().flatten() {
+            let id = value["id"].as_str().unwrap_or("");
+            out.push(Item { key: format!("{prefix}:{id}"), mount, value, report: find(reports, id) });
+        }
+    }
+    out.sort_by_key(|i| TUBES.iter().position(|t| *t == i.tube()).unwrap_or(TUBES.len()));
+    out
+}
+
+fn selected<'a>(app: &'a BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<Item<'a>> {
+    let mut all = items(app);
+    let at = sel.get("item").and_then(|k| all.iter().position(|i| &i.key == k)).unwrap_or(0);
+    (at < all.len()).then(|| all.swap_remove(at))
+}
+
+/// The built-in presets of the two feature families.
+fn presets(app: &BikeCraftApp) -> &'static [Value] {
+    static PRESETS: OnceLock<Vec<Value>> = OnceLock::new();
+    PRESETS.get_or_init(|| {
+        let response =
+            bikecraft_core::execute(&json!({"contract_version":1,"operation":"component.library","payload":{}}), app.engine.resources());
+        response["result"]["presets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| matches!(p["family"].as_str(), Some("feature_boss" | "feature_port")))
+            .cloned()
+            .collect()
+    })
+}
+
+fn tube_label(c: &Ctx, tube: &str) -> String {
+    c.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") })
+}
+
+fn options(c: &Ctx, prefix: &str, values: &[&str]) -> Vec<(String, String)> {
+    values.iter().map(|v| ((*v).into(), c.t(&format!("{prefix}{v}")))).collect()
+}
+
+fn tube_options(c: &Ctx, mount: bool, current: &str) -> Vec<(String, String)> {
+    let geo = c.geometry();
+    let topo = &geo["topology"];
+    TUBES
+        .iter()
+        .filter(|t| {
+            **t == current
+                || match **t {
+                    "top_tube" => topo["omit_top_tube"] != true,
+                    "down_tube" => topo["omit_down_tube"] != true,
+                    "seat_tube" | "head_tube" => true,
+                    t if t.starts_with("fork_") => mount && c.app.doc().document["front_end"].is_object(),
+                    _ => geo["rear_triangle"].is_object(),
+                }
+        })
+        .map(|t| ((*t).into(), tube_label(c, t)))
+        .collect()
+}
+
+fn number(c: &Ctx, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
+    let field = c.num(key, label, unit, v);
+    match bounds(key) {
+        Some((lo, hi)) => {
+            let u = super::unit_text(c.units, unit);
+            field.hint(format!("{}{u} … {}{u}", super::format(c.units, unit, lo), super::format(c.units, unit, hi)))
+        }
+        None => field,
+    }
+}
+
+fn mm(c: &Ctx, v: &Value) -> String {
+    c.mm(v.as_f64())
+}
+
+/// A short reading of a placement, for the panels that show it without editing it.
+pub fn summary(c: &Ctx, p: &Value) -> String {
+    let reference = p["reference"].as_str().unwrap_or("start");
+    let mut at = c.t(&format!("features.ref.{reference}"));
+    match reference {
+        "joint" => at = format!("{at} {}", p["joint"].as_str().unwrap_or("")),
+        "percent" => at = format!("{at} {} %", super::format(c.units, Unit::Plain, p["percent"].as_f64().unwrap_or(0.0))),
+        _ => {}
+    }
+    let around = match p["around"].as_str().unwrap_or("angle") {
+        "perimeter" => mm(c, &p["perimeter_mm"]),
+        "face" => format!("{} {}", c.t(&format!("features.face.{}", p["face"].as_str().unwrap_or("top"))), mm(c, &p["face_offset_mm"])),
+        _ => format!("{}°", super::format(c.units, Unit::Deg, p["angle_deg"].as_f64().unwrap_or(0.0))),
+    };
+    let offset = p["offset_mm"].as_f64().unwrap_or(0.0);
+    format!("{at} {}{} · {around}", if offset < 0.0 { "" } else { "+" }, c.mm(Some(offset)))
+}
+
+fn build(c: &Ctx) -> Form {
+    let mut f = Form { window: true, ..Default::default() };
+    if c.app.doc().document["special_frame"].is_object() {
+        f.notes.push(c.t("componenti.special"));
+        return f;
+    }
+    let all = items(c.app);
+    let rows: Vec<Vec<String>> = all
+        .iter()
+        .map(|i| {
+            let p = &i.report["placement"];
+            vec![
+                tube_label(c, i.tube()),
+                i.id().into(),
+                c.t(&format!("features.type.{}", i.kind())),
+                mm(c, &p["station_mm"]),
+                p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{a:.1}°")),
+            ]
+        })
+        .collect();
+    if !rows.is_empty() {
+        let columns = ["features.tube", "features.item", "features.type", "features.station", "features.angle"];
+        f.push(Field::new("list", c.t("cmd.features"), Kind::Table { columns: columns.iter().map(|k| c.t(k)).collect(), rows }, ""));
+    }
+    let list = presets(c.app);
+    let mut choices: Vec<(String, String)> =
+        list.iter().map(|p| (p["id"].as_str().unwrap_or("").into(), preset_name(c, p["id"].as_str().unwrap_or("")))).collect();
+    choices.sort_by(|a, b| a.1.cmp(&b.1));
+    // The default is the library's first preset, the one "add" takes when nothing is picked.
+    let preset = c.sel("preset", list.first().and_then(|p| p["id"].as_str()).unwrap_or(""));
+    f.push(c.choice("preset", "features.preset", choices, &preset).behaviour(Behaviour::Selector));
+    f.push(Field::new("add", c.t("features.add"), Kind::Button, ""));
+    let Some(item) = selected(c.app, c.sel) else {
+        f.notes.push(c.t("features.empty"));
+        return f;
+    };
+    let picks = all.iter().map(|i| (i.key.clone(), format!("{} · {}", tube_label(c, i.tube()), i.id()))).collect();
+    f.push(c.choice("item", "features.item", picks, &item.key).behaviour(Behaviour::Selector));
+    f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
+    f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
+    editor(c, &mut f, &item);
+    f.notes.push(c.t("features.help"));
+    f
+}
+
+fn editor(c: &Ctx, f: &mut Form, item: &Item) {
+    let v = item.value;
+    let p = item.placement();
+    let n = |key: &str| p[key].as_f64();
+    f.heading(&c.t("features.placement"));
+    if !item.value["placement"].is_object() {
+        f.notes.push(c.t("features.legacy"));
+    }
+    f.push(c.choice("tube", "features.tube", tube_options(c, item.mount, item.tube()), item.tube()));
+    let reference = p["reference"].as_str().unwrap_or("start");
+    f.push(c.choice("axial", "features.reference", options(c, "features.ref.", REFERENCES), reference).behaviour(Behaviour::Instant));
+    match reference {
+        "joint" => {
+            let names = JOINTS.iter().map(|k| ((*k).into(), (*k).into())).collect();
+            f.push(c.choice("joint", "features.joint", names, p["joint"].as_str().unwrap_or(first_joint(item.tube()))));
+        }
+        "percent" => f.push(number(c, "percent", "features.percent", Unit::Plain, Some(n("percent").unwrap_or(50.0)))),
+        _ => {}
+    }
+    f.push(number(c, "offset_mm", "features.offset", Unit::Mm, Some(n("offset_mm").unwrap_or(0.0))));
+    let around = p["around"].as_str().unwrap_or("angle");
+    f.push(c.choice("around", "features.around", options(c, "features.around.", AROUND), around).behaviour(Behaviour::Instant));
+    match around {
+        "perimeter" => f.push(number(c, "perimeter_mm", "features.perimeter", Unit::Mm, Some(n("perimeter_mm").unwrap_or(0.0)))),
+        "face" => {
+            f.push(c.choice("face", "features.face", options(c, "features.face.", FACES), p["face"].as_str().unwrap_or("top")));
+            f.push(number(c, "face_offset_mm", "features.faceOffset", Unit::Mm, Some(n("face_offset_mm").unwrap_or(0.0))));
+        }
+        _ => f.push(number(c, "angle_deg", "features.angle", Unit::Deg, Some(n("angle_deg").unwrap_or(0.0)))),
+    }
+    let num = |key: &str| v[key].as_f64();
+    if item.mount {
+        f.heading(&c.t(&format!("features.type.{}", item.kind())));
+        let equipment = EQUIPMENT.iter().map(|(k, l)| ((*k).into(), c.t(l))).collect();
+        f.push(c.choice("equipment", "attachment.equipment", equipment, v["equipment"].as_str().unwrap_or("bottle")));
+        let counts = ["1", "2", "3"].iter().map(|k| ((*k).into(), (*k).into())).collect();
+        f.push(c.choice("count", "attachment.bossCount", counts, &v["count"].as_u64().unwrap_or(2).to_string()));
+        let thread = v["thread"].as_str().unwrap_or("M5");
+        f.push(c.choice("thread", "features.thread", options(c, "features.thread.", THREADS), thread).behaviour(Behaviour::Instant));
+        if thread == "plain" {
+            f.push(number(c, "bore_diameter_mm", "features.bore", Unit::Mm, Some(num("bore_diameter_mm").unwrap_or(5.0))));
+        }
+        f.push(number(c, "spacing_mm", "attachment.spacing", Unit::Mm, Some(num("spacing_mm").unwrap_or(64.0))));
+        f.push(number(c, "boss_diameter_mm", "attachment.bossDiameter", Unit::Mm, Some(num("boss_diameter_mm").unwrap_or(10.0))));
+        f.push(number(c, "boss_height_mm", "attachment.bossHeight", Unit::Mm, Some(num("boss_height_mm").unwrap_or(6.0))));
+    } else {
+        f.heading(&c.t(&format!("features.type.{}", item.kind())));
+        let kind = v["kind"].as_str().unwrap_or("guide");
+        f.push(c.choice("kind", "cables.guide.type", options(c, "cables.kind.", KINDS), kind).behaviour(Behaviour::Instant));
+        if kind == "port" {
+            f.push(c.choice(
+                "fitting",
+                "features.fitting",
+                options(c, "features.type.", FITTINGS),
+                v["fitting"].as_str().unwrap_or("cable"),
+            ));
+        }
+        f.push(number(c, "length_mm", "cables.guide.length", Unit::Mm, num("length_mm")));
+        f.push(number(c, "width_mm", if kind == "clip" { "cables.clip.bore" } else { "cables.guide.width" }, Unit::Mm, num("width_mm")));
+        if kind == "clip" {
+            f.push(number(c, "opening_mm", "cables.clip.opening", Unit::Mm, Some(num("opening_mm").unwrap_or(2.0))));
+        }
+        if kind != "port" {
+            f.push(number(c, "channels", "cables.guide.channels", Unit::Plain, num("channels")));
+            f.push(number(c, "stand_off_mm", "cables.guide.standoff", Unit::Mm, num("stand_off_mm")));
+        }
+    }
+    let r = &item.report["placement"];
+    if r.is_object() {
+        f.heading(&c.t("features.resolved"));
+        f.info("r.station", &c.t("features.station"), mm(c, &r["station_mm"]));
+        let xyz: Vec<String> = (0..3).map(|i| super::format(c.units, Unit::Mm, r["surface_mm"][i].as_f64().unwrap_or(f64::NAN))).collect();
+        f.info("r.surface", &c.t("features.surface"), format!("{} {}", xyz.join(" · "), c.units.suffix()));
+        f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{a:.1}°")));
+        if let Some(status) = r["reference"]["miter_status"].as_str() {
+            f.info("r.miter", &c.t("features.miter"), status.replace('_', " "));
+        }
+    }
+    if let Some(preset) = v["preset"].as_str() {
+        f.info("r.preset", &c.t("features.preset"), preset_name(c, preset));
+    }
+}
+
+/// A built-in preset's name in the interface language, by its stable id
+/// (the library keeps one Italian name); unknown ids show the library name.
+fn preset_name(c: &Ctx, id: &str) -> String {
+    let text = c.t(&format!("features.preset.{id}"));
+    if text != "?" {
+        return text;
+    }
+    presets(c.app).iter().find(|p| p["id"] == id).and_then(|p| p["name"].as_str()).unwrap_or(id).into()
+}
+
+/// Write one record back: `value` replaces the feature `id` (or is added),
+/// `None` removes it. One engine edit, one undo step.
+fn save(app: &BikeCraftApp, mount: bool, id: &str, value: Option<Value>) -> Outcome {
+    let doc = &app.doc().document;
+    let rows = if mount { &doc["accessories"] } else { &doc["cables"]["guides"] };
+    let mut list: Vec<Value> = rows.as_array().cloned().unwrap_or_default();
+    let at = list.iter().position(|r| r["id"] == id);
+    match (value, at) {
+        (Some(v), Some(i)) => list[i] = v,
+        (Some(v), None) => list.push(v),
+        (None, Some(i)) => {
+            list.remove(i);
+        }
+        (None, None) => return Ok(None),
+    }
+    let payload = if mount { json!({"document":doc,"mounts":list}) } else { json!({"document":doc,"changes":{"guides":list}}) };
+    app.engine.operation(if mount { "assembly.accessories" } else { "assembly.cables" }, payload).map(Some)
+}
+
+fn fresh(app: &BikeCraftApp, mount: bool) -> Result<String, String> {
+    let (prefix, limit, error) = if mount { ("attacco", 24, "componenti.mountLimit") } else { ("guida", 32, "cables.error.guideLimit") };
+    let all = items(app);
+    let taken = all.iter().filter(|i| i.mount == mount).count();
+    if taken >= limit {
+        return Err(app.lang().t(error).into());
+    }
+    Ok((1..).map(|i| format!("{prefix}-{i}")).find(|id| !all.iter().any(|i| i.mount == mount && i.id() == id.as_str())).unwrap_or_default())
+}
+
+/// Replace the legacy position with the placement.
+fn place(record: &mut Value, placement: Value) {
+    if let Some(o) = record.as_object_mut() {
+        for key in ["reference", "distance_mm", "clock_deg"] {
+            o.remove(key);
+        }
+        o.insert("placement".into(), placement);
+    }
+}
+
+/// The defaults a reference, an around mode, a thread or a guide kind brings
+/// with it, so the record stays valid while the editor shows the new fields.
+fn settle(record: &mut Value, placement: &mut Value, mount: bool, joint: &str) {
+    let p = placement.as_object_mut().expect("placement object");
+    let reference = p.get("reference").and_then(Value::as_str).unwrap_or("start").to_owned();
+    if reference == "joint" {
+        p.entry("joint").or_insert(json!(joint));
+    } else {
+        p.remove("joint");
+    }
+    if reference == "percent" {
+        p.entry("percent").or_insert(json!(50));
+    } else {
+        p.remove("percent");
+    }
+    let around = p.get("around").and_then(Value::as_str).unwrap_or("angle").to_owned();
+    for (key, mode, default) in [("angle_deg", "angle", json!(0)), ("perimeter_mm", "perimeter", json!(0))] {
+        if around == mode {
+            p.entry(key).or_insert(default);
+        } else {
+            p.remove(key);
+        }
+    }
+    if around == "face" {
+        p.entry("face").or_insert(json!("top"));
+        p.entry("face_offset_mm").or_insert(json!(0));
+    } else {
+        p.remove("face");
+        p.remove("face_offset_mm");
+    }
+    let r = record.as_object_mut().expect("feature object");
+    if mount {
+        if r.get("thread").and_then(Value::as_str) == Some("plain") {
+            r.entry("bore_diameter_mm").or_insert(json!(5));
+        } else {
+            r.remove("bore_diameter_mm");
+        }
+        return;
+    }
+    let kind = r.get("kind").and_then(Value::as_str).unwrap_or("guide").to_owned();
+    let width = r.get("width_mm").and_then(Value::as_f64).unwrap_or(5.0);
+    if kind == "clip" {
+        let opening = r.get("opening_mm").and_then(Value::as_f64).filter(|o| *o < width).unwrap_or(width / 2.0);
+        r.insert("opening_mm".into(), json!(opening));
+    } else {
+        r.remove("opening_mm");
+    }
+    if kind == "port" {
+        r.insert("channels".into(), json!(1));
+        r.insert("stand_off_mm".into(), json!(0));
+        let length = r.get("length_mm").and_then(Value::as_f64).unwrap_or(width);
+        r.insert("length_mm".into(), json!(length.max(width)));
+    } else {
+        r.remove("fitting");
+    }
+}
+
+fn apply(d: &Draft) -> Outcome {
+    let Some(item) = selected(d.app, d.sel) else { return Ok(None) };
+    let lang = d.app.lang();
+    let mut record = item.value.clone();
+    let mut placement = item.placement();
+    for (field, value) in &d.edits {
+        let key = field.key.as_str();
+        if value.is_null() {
+            return Err(lang.f("field_invalid", &[("field", &field.label), ("text", "")]));
+        }
+        if let (Some(v), Some((lo, hi)), Some(unit)) = (value.as_f64(), bounds(key), field.unit()) {
+            if v < lo - 1e-9 || v > hi + 1e-9 {
+                let units = d.app.settings.units;
+                let u = super::unit_text(units, unit);
+                let (a, b) = (format!("{}{u}", super::format(units, unit, lo)), format!("{}{u}", super::format(units, unit, hi)));
+                return Err(lang.f("geometry.range.closed", &[("field", &field.label), ("min", &a), ("max", &b)]));
+            }
+        }
+        match key {
+            // `reference` is the shell's frame reference toggle, so the field is `axial`.
+            "axial" => placement["reference"] = value.clone(),
+            "joint" | "percent" | "offset_mm" | "around" | "angle_deg" | "perimeter_mm" | "face" | "face_offset_mm" => {
+                placement[key] = value.clone();
+            }
+            "count" => record[key] = json!(value.as_str().and_then(|s| s.parse::<u8>().ok()).unwrap_or(1)),
+            "channels" => record[key] = json!(value.as_f64().unwrap_or(1.0).round() as u64),
+            _ => record[key] = value.clone(),
+        }
+    }
+    settle(&mut record, &mut placement, item.mount, first_joint(item.tube()));
+    place(&mut record, placement);
+    save(d.app, item.mount, item.id(), Some(record))
+}
+
+/// The core's named frame points a joint reference can use (`geometry.points`).
+const JOINTS: &[&str] = &[
+    "bb",
+    "down_head_joint",
+    "top_head_joint",
+    "seat_bend",
+    "seat_stay_joint",
+    "seat_top",
+    "head_top",
+    "head_bottom",
+    "fork_crown",
+    "rear_axle",
+    "front_axle",
+];
+
+/// A joint on the host tube to start from.
+fn first_joint(tube: &str) -> &'static str {
+    match tube {
+        "down_tube" => "down_head_joint",
+        "top_tube" => "top_head_joint",
+        "head_tube" => "head_top",
+        "seat_tube" | "seat_left" | "seat_drive" => "seat_stay_joint",
+        "fork_left" | "fork_right" => "fork_crown",
+        _ => "bb",
+    }
+}
+
+/// A mode field changed (reference, around, thread, guide kind): save it at
+/// once with the defaults it needs, so the editor shows the matching fields.
+fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let Some(item) = selected(app, &sel) else { return Ok(None) };
+    let mut record = item.value.clone();
+    let mut placement = item.placement();
+    let before = placement["reference"].as_str().unwrap_or("start").to_owned();
+    if key == "axial" {
+        placement["reference"] = json!(value);
+    } else if key == "around" {
+        placement[key] = json!(value);
+    } else {
+        record[key] = json!(value);
+    }
+    settle(&mut record, &mut placement, item.mount, first_joint(item.tube()));
+    if key == "axial" {
+        keep_station(app, &item, &before, &mut placement);
+    }
+    place(&mut record, placement);
+    save(app, item.mount, item.id(), Some(record))
+}
+
+/// A new axial reference keeps the features where they are: the offset (or
+/// percent) comes from the solved station. Miter edges keep their defaults,
+/// since the edge is only known once that reference is solved.
+fn keep_station(app: &BikeCraftApp, item: &Item, before: &str, placement: &mut Value) {
+    let Some(s) = item.report["placement"]["station_mm"].as_f64() else { return };
+    let Ok(solved) = app.engine.query("assembly.solve", json!({"document": app.doc().document})) else { return };
+    let g = &solved["geometry"];
+    let xyz = |v: &Value| -> Option<[f64; 3]> { Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?]) };
+    let tube = &g["tubes"][item.tube()];
+    let (Some(a), Some(b)) = (xyz(&tube["start"]), xyz(&tube["end"])) else { return };
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let chord = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    let length = g["tubing"][item.tube()]["path"]["length_mm"].as_f64().unwrap_or(chord);
+    // The run covers [low, high]: end references count back from the end.
+    let v = item.value;
+    let span = if item.mount { (v["count"].as_f64().unwrap_or(1.0) - 1.0) * v["spacing_mm"].as_f64().unwrap_or(0.0) } else { 0.0 };
+    let low = if matches!(before, "end" | "miter_end") { s - span } else { s };
+    let round = |x: f64| (x * 100.0).round() / 100.0;
+    match placement["reference"].as_str() {
+        Some("start") => placement["offset_mm"] = json!(round(low)),
+        Some("end") => placement["offset_mm"] = json!(round(length - low - span)),
+        Some("percent") if length > 0.0 => {
+            // The offset still adds to the percent station.
+            placement["percent"] = json!(round(100.0 * low / length));
+            placement["offset_mm"] = json!(0.0);
+        }
+        Some("joint") => {
+            let Some(j) = placement["joint"].as_str().and_then(|n| xyz(&g["points"][n])) else { return };
+            let along = ((j[0] - a[0]) * d[0] + (j[1] - a[1]) * d[1] + (j[2] - a[2]) * d[2]) / chord;
+            placement["offset_mm"] = json!(round(low - along.clamp(0.0, length)));
+        }
+        _ => {}
+    }
+}
+
+/// Select `key` in the open Features panel.
+fn select(app: &mut BikeCraftApp, key: String) {
+    if app.panel().is_some_and(|p| p.cmd == "features") {
+        app.form_select("item", key);
+    }
+}
+
+fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+    let (mount, id, record) = match key {
+        "add" => {
+            let all = presets(app);
+            let wanted = sel.get("preset").cloned();
+            let Some(preset) = all.iter().find(|p| wanted.as_deref().is_none_or(|w| p["id"] == w)) else { return Ok(None) };
+            let mount = preset["family"] == "feature_boss";
+            let mut record = preset["parameters"].clone();
+            record["preset"] = preset["id"].clone();
+            (mount, fresh(app, mount)?, record)
+        }
+        "duplicate" => {
+            let Some(item) = selected(app, &sel) else { return Ok(None) };
+            (item.mount, fresh(app, item.mount)?, item.value.clone())
+        }
+        "delete" => {
+            let Some(item) = selected(app, &sel) else { return Ok(None) };
+            let id = item.id().to_owned();
+            let used = |r: &Value| {
+                r["waypoints"].as_array().into_iter().flatten().any(|p| p["guide"] == id.as_str())
+                    || r["internal_spans"].as_array().into_iter().flatten().any(|s| s["entry"] == id.as_str() || s["exit"] == id.as_str())
+            };
+            if !item.mount && app.doc().document["cables"]["routes"].as_array().into_iter().flatten().any(used) {
+                return Err(app.lang().t("cables.error.inUse").into());
+            }
+            return save(app, item.mount, &id, None);
+        }
+        _ => return Ok(None),
+    };
+    let mut record = record;
+    record["id"] = json!(id);
+    let out = save(app, mount, &id, Some(record))?;
+    select(app, format!("{}:{id}", if mount { "m" } else { "g" }));
+    Ok(out)
+}
+
+pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
+    if app.doc().document["special_frame"].is_object() {
+        return Vec::new();
+    }
+    let lang = app.lang();
+    let rows: Vec<TreeRow> = items(app)
+        .iter()
+        .map(|i| {
+            let tube = i.tube();
+            let label = lang.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") });
+            TreeRow {
+                label: format!("{label} · {}", i.id()),
+                value: lang.t(&format!("features.type.{}", i.kind())).into(),
+                cmd: "features",
+                sel: vec![("item".into(), i.key.clone())],
+                eye: None,
+            }
+        })
+        .collect();
+    if rows.is_empty() {
+        return Vec::new();
+    }
+    vec![TreeGroup { icon: "bc-down-tube", label: lang.t("cmd.features").into(), rows }]
+}
+
+// ----- markers (drawing and 3D) ----------------------------------------------------------
+
+/// Each feature's resolved surface points (one per boss), model millimetres.
+pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3])> {
+    let point = |v: &Value| Some([v[0].as_f64()? as f32, v[1].as_f64()? as f32, v[2].as_f64()? as f32]);
+    let mut out = Vec::new();
+    for item in items(app) {
+        let bosses = item.report["bosses"].as_array().into_iter().flatten().filter_map(|b| point(&b["placement"]["surface_mm"]));
+        let mut points: Vec<_> = bosses.collect();
+        if points.is_empty() {
+            points.extend(point(&item.report["placement"]["surface_mm"]));
+        }
+        out.extend(points.into_iter().map(|p| (item.key.clone(), p)));
+    }
+    out
+}
+
+const MARKER_RADIUS: f32 = 3.5;
+const HIT_RADIUS: f32 = 8.0;
+
+/// Paint the markers through `project` (model millimetres to the screen); the
+/// selected feature of an open Features panel is drawn larger.
+pub fn paint(app: &BikeCraftApp, painter: &egui::Painter, markers: &[(String, [f32; 3])], project: impl Fn([f32; 3]) -> Pos2) {
+    let t = app.tokens;
+    let chosen = app.panel().filter(|p| p.cmd == "features").and_then(|p| p.sel.get("item").cloned());
+    for (key, p) in markers {
+        let at = project(*p);
+        let r = if chosen.as_ref() == Some(key) { MARKER_RADIUS * 1.6 } else { MARKER_RADIUS };
+        painter.circle(at, r, t.accent.gamma_multiply(0.85), Stroke::new(1.0, t.on_accent));
+    }
+}
+
+/// The feature whose marker is under `at`, if any.
+pub fn hit(markers: &[(String, [f32; 3])], at: Pos2, project: impl Fn([f32; 3]) -> Pos2) -> Option<String> {
+    markers
+        .iter()
+        .map(|(key, p)| (key, project(*p).distance(at)))
+        .filter(|(_, d)| *d <= HIT_RADIUS)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(key, _)| key.clone())
+}
+
+/// Open the Features editor on `key` (`m:<id>` or `g:<id>`).
+pub fn open(app: &mut BikeCraftApp, key: &str) {
+    app.open_command("features");
+    select(app, key.into());
+}

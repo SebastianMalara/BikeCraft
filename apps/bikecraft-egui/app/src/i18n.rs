@@ -79,6 +79,8 @@ shell_files!(
     "shell-archivio.json",
     // Joining methods per joint (#232).
     "shell-joints.json",
+    // Frame features: bosses, mounts, ports and cable fittings on the shared placement (#226).
+    "shell-features.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

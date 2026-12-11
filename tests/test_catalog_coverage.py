@@ -50,7 +50,7 @@ async def test_cli_mcp_same_current_coverage():
             assert not sources.isError
             assert decode_result(sources)['tube_counts_by_source'] == load_catalog()['tube_counts_by_source']
     families = expected['reusable_presets']['families']
-    assert len(families) == 41 and sum(row['preset_count'] for row in families) == 106
+    assert len(families) == 43 and sum(row['preset_count'] for row in families) == 121
     assert next(row for row in families if row['family'] == 'cable_guide')['slot_pattern'] == 'cable_guide:<id>'
     assert next(row for row in families if row['family'] == 'cable_port')['slot_pattern'] == 'cable_port:<id>'
     assert next(row for row in families if row['family'] == 'cable_clip')['slot_pattern'] == 'cable_clip:<id>'
