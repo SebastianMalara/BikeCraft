@@ -113,7 +113,8 @@ class SpecDocument(StrictModel):
         for name in FrameSpec.model_fields:
             optional_absent = (
                 (name == 'tube_overrides' and not self.geometry.tube_overrides)
-                or (name in {'seat_sleeve', 'seat_sleeve_lower'} and getattr(self.geometry, name) is None)
+                or (name in {'seat_sleeve', 'seat_sleeve_lower', 'seat_slot'} and getattr(self.geometry, name) is None)
+                or (name == 'gussets' and not self.geometry.gussets)
                 or (name == 'rear_triangle' and self.geometry.rear_triangle is None)
                 or (name == 'seat_stay_drop' and not self.geometry.seat_stay_drop)
                 or (name == 'head_upper_od' and self.geometry.head_upper_od is None)

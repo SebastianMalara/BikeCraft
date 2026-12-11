@@ -27,6 +27,8 @@ def test_registry_covers_current_numeric_dimensions():
         'joining',
         # The shell standard's id; its width and bore are the dimensions.
         'bb_standard',
+        # The seat slot and the gussets are features, not dimensions (#243, #244).
+        'seat_slot','gussets',
     }
 
 
