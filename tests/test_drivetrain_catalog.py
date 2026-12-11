@@ -79,6 +79,25 @@ def test_derailleur_selection_and_fit_round_trip():
     assert resolve_assembly(reopened)['drivetrain']['catalog'] == solved
 
 
+@pytest.mark.parametrize(('smallest', 'status'), [(10, 'compatible'), (11, 'compatible'), (9, 'incompatible')])
+def test_smallest_cog_is_a_minimum_in_python_and_rust(smallest, status):
+    from types import SimpleNamespace
+    from bikecraft.drivetrain_catalog import derailleur
+    record = next(r for r in load_catalog()['components'] if r['id'] == 'shimano-rd-rx822-sgs')
+    teeth = [smallest, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51]
+    rings = [SimpleNamespace(teeth=40, chainline_mm=45.)]
+    cogs = [SimpleNamespace(teeth=t, chainline_mm=42.) for t in teeth]
+    python = derailleur(record, None, None, rings, cogs)['checks']['smallest_cog']
+    assert python['status'] == status
+    assert python['component'] == {'min': 10, 'max': None}
+    rust = native_runtime.run('drivetrain.picker', {
+        'slot': 'rear_derailleur', 'candidates': [{'id': record['id']}],
+        'selection': {'chainrings': [{'teeth': 40, 'chainline_mm': 45.}],
+                      'cassette': [{'teeth': t, 'chainline_mm': 42.} for t in teeth]},
+    })['problems'][0].get('smallest_cog')
+    assert rust == (None if status == 'compatible' else python)
+
+
 def single_drive(component_id, old=135, gear=None, fit=None):
     document = json.loads(Path('examples/gravel-drivetrain.json').read_text())
     document['frame']['geometry']['rear_old'] = old

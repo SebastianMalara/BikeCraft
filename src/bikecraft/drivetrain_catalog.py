@@ -125,7 +125,8 @@ def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette, cassette_
     else:
         checks.update(
             largest_cog=fit_range(max(cogs), specs.get('largest_cog_min_teeth'), specs.get('largest_cog_max_teeth')),
-            smallest_cog=fit_range(min(cogs), specs.get('smallest_cog_min_teeth'), specs.get('smallest_cog_max_teeth')),
+            # The listed top sprocket is a minimum: a larger smallest cog (11T on a 10T derailleur) fits.
+            smallest_cog=fit_range(min(cogs), specs.get('smallest_cog_min_teeth'), None),
             capacity=fit_range(front_difference + max(cogs) - min(cogs), None, specs.get('capacity_teeth')),
             front_difference=fit_range(front_difference, None, specs.get('max_front_difference_teeth')),
         )
