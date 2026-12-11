@@ -99,6 +99,7 @@ dependencies = [
 name = "bikecraft-host"
 version = "1.6.0"
 dependencies = [
+ "bikecraft-cad",
  "bikecraft-core",
  "bikecraft-presentation",
  "roxmltree 0.21.2",

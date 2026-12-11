@@ -334,6 +334,14 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         sel: Vec::new(),
         eye: None,
     });
+    // Frame features the model only marks, with the reason (#231).
+    let marked = m.markers.iter().map(|(id, reason)| TreeRow {
+        label: id.clone(),
+        value: lang.t(&format!("m3d_marker_{reason}")).to_string(),
+        cmd: "orbit",
+        sel: Vec::new(),
+        eye: None,
+    });
     let rows = m
         .bodies
         .iter()
@@ -346,6 +354,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             eye: Some(Eye { shown: !st.hidden.contains(&b.id), set: show_body }),
         })
         .chain(omitted)
+        .chain(marked)
         .collect();
     vec![TreeGroup { icon: "box", label: lang.t("bodies").to_string(), rows }]
 }

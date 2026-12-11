@@ -1019,11 +1019,11 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
             "center_mm":add(surface,scale(outward,thickness/2.-0.6)),"x_axis":sample.tangent,"y_axis":across,
             "z_axis":outward,"dimensions_mm":[g.length_mm,f64::from(g.channels)*(g.width_mm+3.)-1.,thickness]}));
     }
-    // The existing CAD cut: a radial stadium on a standard round down or top
-    // tube. Anything else is a marker, and `tool.cut_limits` says why.
+    // The CAD cut through one wall (#231), or a marker whose
+    // `tool.cut_limits` says why.
     let port_status = port.as_ref().map(|(_, tool)| {
         if tool["cut_limits"].as_array().is_some_and(Vec::is_empty) {
-            "straight_round_host"
+            "cad_cut"
         } else {
             "marker_only"
         }
@@ -1086,17 +1086,15 @@ fn port_tool(g: &Guide, host: &Host, at: &Surface, outward: Vector) -> CoreResul
         values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
     };
     let angle = |a: Vector, b: Vector| dot(a, b).clamp(-1., 1.).acos().to_degrees();
+    // The CAD adapter (#231) cuts any tool and slot through one wall of a
+    // round or oval frame tube or the BB shell; other hosts stay markers.
     let mut limits = Vec::new();
-    if !(matches!(host, Host::Standard(..)) && matches!(g.tube.as_str(), "top_tube" | "down_tube"))
+    if !(matches!(
+        g.tube.as_str(),
+        "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell"
+    ) && matches!(at.section_kind(), "round" | "oval"))
     {
         limits.push("host");
-    }
-    // acos near 1 rounds to about 1e-6°: only a real tilt counts.
-    if angle(axis, at.radial) > 1e-3 {
-        limits.push("tool_angle");
-    }
-    if tool.slot_angle_deg != 0. || radius < g.width_mm / 2. {
-        limits.push("slot_shape");
     }
     Ok((
         axis,

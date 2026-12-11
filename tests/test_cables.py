@@ -46,7 +46,8 @@ def test_guide_stations_and_channels(core):
     port = solve(core, doc)['guides'][1]
     assert port['axis_origin_mm'] == pytest.approx(four['axis_origin_mm'])
     assert port['outward'][2] > 0
-    assert port['port_status'] == 'straight_round_host'
+    # The reference engine's SolidCraft stadium cut, or the native CAD cut (#231).
+    assert port['port_status'] in ('straight_round_host', 'cad_cut')
     assert 'cables' not in edit(core, doc, None)
 
 

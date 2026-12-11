@@ -75,6 +75,8 @@ pub struct Model {
     pub limitations: Vec<String>,
     /// Attached assembly sections the preview leaves out (`cargo`, `rack`, …).
     pub omitted: Vec<String>,
+    /// Frame features the model only marks (#231): (id, reason).
+    pub markers: Vec<(String, String)>,
 }
 
 impl std::fmt::Debug for Model {
@@ -122,6 +124,14 @@ struct PreviewMesh {
     limitations: Vec<String>,
     #[serde(default)]
     omitted: Vec<String>,
+    #[serde(default)]
+    markers: Vec<Marker>,
+}
+
+#[derive(Deserialize)]
+struct Marker {
+    id: String,
+    reason: String,
 }
 
 #[derive(Deserialize)]
@@ -162,7 +172,8 @@ impl Model {
     /// The result of `project.cad_mesh` (C2's `PreviewMesh` v1).
     pub fn from_preview(value: Value) -> Result<Self, String> {
         let mesh: PreviewMesh = serde_json::from_value(value).map_err(|e| e.to_string())?;
-        let mut model = Model { limitations: mesh.limitations, omitted: mesh.omitted, ..Model::default() };
+        let markers = mesh.markers.into_iter().map(|m| (m.id, m.reason)).collect();
+        let mut model = Model { limitations: mesh.limitations, omitted: mesh.omitted, markers, ..Model::default() };
         let mut all = [None; 6];
         let (mut first, mut last) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for b in mesh.bodies {

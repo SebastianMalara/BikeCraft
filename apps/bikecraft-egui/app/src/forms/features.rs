@@ -821,6 +821,43 @@ pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3])> {
     out
 }
 
+/// The wall outline of each hole (#231), as the CAD plan cuts it: a port's
+/// opening, or a circle of the tube hole around each boss.
+pub fn outlines(app: &BikeCraftApp) -> Vec<Vec<[f32; 3]>> {
+    let point = |v: &Value| Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?]);
+    let mut out = Vec::new();
+    for item in items(app) {
+        let r = item.report;
+        if let Some(points) = r["tool"]["opening"]["points_mm"].as_array() {
+            out.push(points.iter().filter_map(point).map(|p| p.map(|x| x as f32)).collect());
+        }
+        let radius = r["tube_hole_mm"].as_f64().unwrap_or(0.) / 2.;
+        for boss in r["bosses"].as_array().into_iter().flatten() {
+            let p = &boss["placement"];
+            let (Some(c), Some(t), Some(n)) = (point(&p["surface_mm"]), point(&p["tangent"]), point(&boss["axis"])) else { continue };
+            let s = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+            out.push(
+                (0..24)
+                    .map(|i| {
+                        let (sn, cs) = (std::f64::consts::TAU * f64::from(i) / 24.).sin_cos();
+                        std::array::from_fn(|k| (c[k] + radius * (cs * t[k] + sn * s[k])) as f32)
+                    })
+                    .collect(),
+            );
+        }
+    }
+    out
+}
+
+/// Draw the hole outlines over the model.
+pub fn paint_outlines(app: &BikeCraftApp, painter: &egui::Painter, project: impl Fn([f32; 3]) -> Pos2) {
+    let stroke = Stroke::new(1.2, app.tokens.text);
+    for ring in outlines(app) {
+        let points: Vec<Pos2> = ring.iter().map(|p| project(*p)).collect();
+        painter.add(egui::Shape::closed_line(points, stroke));
+    }
+}
+
 const MARKER_RADIUS: f32 = 3.5;
 const HIT_RADIUS: f32 = 8.0;
 

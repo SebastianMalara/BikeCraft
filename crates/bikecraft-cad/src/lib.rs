@@ -162,6 +162,87 @@ pub enum Shape {
         max_mm: Vector,
         wall_mm: f64,
     },
+    /// A simple closed outline in the local (x, y) plane at `origin_mm`,
+    /// extruded `height_mm` along `z_axis`.
+    Prism {
+        origin_mm: Vector,
+        x_axis: Vector,
+        y_axis: Vector,
+        z_axis: Vector,
+        outline_mm: Vec<Point2>,
+        height_mm: f64,
+    },
+    /// A round, oval or shell wall with holes and slots cut through one wall
+    /// (#231). The preview shows the uncut base.
+    Drilled {
+        base: Box<Shape>,
+        holes: Vec<WallHole>,
+    },
+}
+
+/// The signed area of a closed polygon, positive when counterclockwise.
+pub fn signed_area(outline: &[Point2]) -> f64 {
+    outline
+        .iter()
+        .zip(outline.iter().cycle().skip(1))
+        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+        .sum::<f64>()
+        / 2.
+}
+
+/// A hole or slot through one wall: a rounded slot `length_mm` × `width_mm`
+/// with `end_radius_mm` corners, normal to the outward tool `axis` at the
+/// outer surface point, swept inward by `depth_mm` (to about the host's
+/// centreline, so the far wall stays whole).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct WallHole {
+    pub id: String,
+    pub center_mm: Vector,
+    pub axis: Vector,
+    /// Outward surface normal; a tilted tool crosses a longer wall.
+    pub normal: Vector,
+    /// The slot's long side, normal to `axis`.
+    pub long_axis: Vector,
+    pub length_mm: f64,
+    pub width_mm: f64,
+    pub end_radius_mm: f64,
+    pub depth_mm: f64,
+}
+
+impl WallHole {
+    /// The tool profile, counterclockwise about `axis` in (long, across)
+    /// millimetres: corner arcs sampled every `step` radians.
+    pub fn outline(&self, steps: usize) -> Vec<Point2> {
+        let (a, b) = (self.length_mm / 2., self.width_mm / 2.);
+        let r = self.end_radius_mm.clamp(0., a.min(b));
+        let mut out = Vec::new();
+        for (cx, cy, start) in [
+            (a - r, b - r, 0.),
+            (r - a, b - r, 1.),
+            (r - a, r - b, 2.),
+            (a - r, r - b, 3.),
+        ] {
+            for i in 0..=steps {
+                let t = std::f64::consts::FRAC_PI_2 * (start + i as f64 / steps as f64);
+                out.push([cx + r * t.cos(), cy + r * t.sin()]);
+            }
+        }
+        out.dedup_by(|p, q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-9);
+        if out.len() > 1
+            && (out[0][0] - out[out.len() - 1][0]).hypot(out[0][1] - out[out.len() - 1][1]) < 1e-9
+        {
+            out.pop();
+        }
+        out
+    }
+
+    /// Profile area, exact for the rounded slot.
+    pub fn area(&self) -> f64 {
+        let r = self
+            .end_radius_mm
+            .clamp(0., (self.length_mm / 2.).min(self.width_mm / 2.));
+        self.length_mm * self.width_mm - (4. - std::f64::consts::PI) * r * r
+    }
 }
 
 /// Outline basis direction of an ellipse's larger semiaxis.

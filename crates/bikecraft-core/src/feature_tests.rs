@@ -279,9 +279,9 @@ fn tilted_round_port_matches_the_cylinder_intersection() {
         assert!(developed[i][1].as_f64().unwrap().abs() < 1e-9);
     }
     assert!((tool["opening"]["along_mm"].as_f64().unwrap() - 2. * major).abs() < 1e-9);
-    // A tilted tool is not the existing radial CAD cut; the report says why.
-    assert_eq!(g["port_status"], "marker_only");
-    assert_eq!(tool["cut_limits"], json!(["tool_angle"]));
+    // The CAD adapter (#231) cuts a tilted tool on a round tube too.
+    assert_eq!(g["port_status"], "cad_cut");
+    assert_eq!(tool["cut_limits"], json!([]));
     let hole = &solved["cables"]["drillings"][0];
     assert_eq!(hole["tool"]["tool_angle_deg"], tool["tool_angle_deg"]);
 }
@@ -337,12 +337,12 @@ fn tilted_port_on_an_oval_tube_matches_the_elliptic_cylinder() {
     assert!((developed[0][0].as_f64().unwrap() - major).abs() < 1e-9);
     assert_eq!(
         solved["cables"]["guides"][1]["tool"]["cut_limits"],
-        json!(["host", "tool_angle", "slot_shape"])
+        json!([])
     );
 }
 
-/// An untilted tool keeps the radial CAD cut on the down tube; a port on the
-/// seat tube names its host; a tool on a guide or out of range is refused.
+/// Ports on the down and seat tubes are CAD cuts (#231); a tool on a guide
+/// or out of range is refused.
 #[test]
 fn port_tools_validate_and_name_their_cut_limits() {
     let r = resources();
@@ -356,8 +356,8 @@ fn port_tools_validate_and_name_their_cut_limits() {
         &r,
     );
     let guides = solved["cables"]["guides"].as_array().unwrap();
-    assert_eq!(guides[0]["port_status"], "straight_round_host");
-    assert_eq!(guides[1]["tool"]["cut_limits"], json!(["host"]));
+    assert_eq!(guides[0]["port_status"], "cad_cut");
+    assert_eq!(guides[1]["tool"]["cut_limits"], json!([]));
     // A radial stadium along the tube: 8 mm along, 4 mm around (chord ≈ arc).
     let opening = &guides[0]["tool"]["opening"];
     assert!((opening["along_mm"].as_f64().unwrap() - 8.).abs() < 1e-9);

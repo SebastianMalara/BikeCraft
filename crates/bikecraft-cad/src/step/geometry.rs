@@ -1,7 +1,7 @@
 use super::{kernel_error, Result};
 use crate::{
     Curve, EndCut, LoftMode, LoftPiece, LoftPlane, OutlineEdge, PlateHole, Point2, Section,
-    SectionKind, Shape, Station, SweepSegment, Vector,
+    SectionKind, Shape, Station, SweepSegment, Vector, WallHole,
 };
 use cadrum::{Boundary, DVec3, Edge, Solid};
 use std::f64::consts::TAU;
@@ -434,6 +434,128 @@ pub(super) fn with_plate<T>(shape: &Shape, run: impl FnOnce(Plate<'_>) -> Result
     }
 }
 
+pub(super) fn prism(
+    origin: Vector,
+    [x, y, z]: [Vector; 3],
+    outline: &[Point2],
+    height: f64,
+) -> Result<Solid> {
+    let (x, y) = (direction(x.into())?, direction(y.into())?);
+    let points = outline
+        .iter()
+        .map(|&[u, v]| DVec3::from(origin) + x * u + y * v)
+        .collect::<Vec<_>>();
+    let edges = Edge::polygon(&points).map_err(kernel_error("make prism outline"))?;
+    Solid::extrude(&edges, direction(z.into())? * height).map_err(kernel_error("extrude prism"))
+}
+
+/// The wall a hole crosses on a round, oval or shell base, at `point`.
+pub(super) fn wall_at(base: &Shape, point: DVec3) -> Result<f64> {
+    match base {
+        Shape::Revolution {
+            start,
+            end,
+            axis,
+            profile,
+        } => {
+            let s = (point - DVec3::from(*start)).dot(revolve_axis(*start, *end, *axis)?);
+            let radii = profile
+                .iter()
+                .zip(profile.iter().cycle().skip(1))
+                .filter(|(a, b)| (a[0] - s) * (b[0] - s) <= 0.0 && a[0] != b[0])
+                .map(|(a, b)| a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]));
+            let (lo, hi) = radii.fold((f64::INFINITY, 0.0_f64), |(lo, hi), r| {
+                (lo.min(r), hi.max(r))
+            });
+            (hi > lo)
+                .then_some(hi - lo)
+                .ok_or_else(|| "hole lies outside the tube".into())
+        }
+        Shape::BbShell { diameter, bore, .. } => Ok((diameter - bore) / 2.0),
+        Shape::BentTube { wall, .. } => Ok(*wall),
+        Shape::OvalLoft { stations, .. } => Ok(stations[0].section.wall_mm),
+        Shape::CustomFillet { segments, .. } => Ok(segments[0].station.section.wall_mm),
+        _ => Err("holes need a round, oval or shell wall".into()),
+    }
+}
+
+/// The wall a hole is expected to remove: its profile across the wall,
+/// lengthened by the tool's tilt from the surface normal.
+pub(super) fn hole_estimate(base: &Shape, hole: &WallHole) -> Result<f64> {
+    let tilt = DVec3::from(hole.axis)
+        .dot(hole.normal.into())
+        .abs()
+        .max(0.3);
+    Ok(hole.area() * wall_at(base, hole.center_mm.into())? / tilt)
+}
+
+/// The tool for one wall hole, from above the surface to its depth.
+pub(super) fn hole_tool(hole: &WallHole) -> Result<Solid> {
+    let axis = direction(hole.axis.into())?;
+    let long = DVec3::from(hole.long_axis);
+    let long = direction(long - axis * long.dot(axis))?;
+    let across = axis.cross(long);
+    let lead = 1.0 + hole.length_mm.max(hole.width_mm);
+    let top = DVec3::from(hole.center_mm) + axis * lead;
+    let (a, b) = (hole.length_mm / 2.0, hole.width_mm / 2.0);
+    let r = hole.end_radius_mm.clamp(0.0, a.min(b));
+    if a.min(b) <= 0.0 || hole.depth_mm <= 0.0 {
+        return Err(format!("{}: invalid hole size or depth", hole.id));
+    }
+    let at = |[x, y]: Point2| top + long * x + across * y;
+    let edges = if (a - b).abs() < 1e-9 && (r - a).abs() < 1e-9 {
+        vec![Edge::circle(r, axis).map(|c| c.translate(top))]
+    } else {
+        let corners = [
+            (a - r, b - r),
+            (r - a, b - r),
+            (r - a, r - b),
+            (a - r, r - b),
+        ];
+        let mut edges = Vec::new();
+        for (k, &(cx, cy)) in corners.iter().enumerate() {
+            let point = |t: f64| {
+                let t = std::f64::consts::FRAC_PI_2 * (k as f64 + t);
+                at([cx + r * t.cos(), cy + r * t.sin()])
+            };
+            if r > 1e-9 {
+                edges.push(Edge::arc_3pts(point(0.0), point(0.5), point(1.0)));
+            }
+            let (nx, ny) = corners[(k + 1) % 4];
+            let t = std::f64::consts::FRAC_PI_2 * (k as f64 + 1.0);
+            let next = at([nx + r * t.cos(), ny + r * t.sin()]);
+            if point(1.0).distance(next) > 1e-9 {
+                edges.push(Edge::line(point(1.0), next));
+            }
+        }
+        edges
+    }
+    .into_iter()
+    .collect::<std::result::Result<Vec<_>, _>>()
+    .map_err(kernel_error("make hole profile"))?;
+    Solid::extrude(&edges, -axis * (lead + hole.depth_mm))
+        .map_err(kernel_error("extrude hole tool"))
+}
+
+/// Cut each hole and check it removed about the wall it crosses: a tool
+/// that misses the wall, or cuts the far one, is refused by name.
+fn drilled(base: &Shape, holes: &[WallHole]) -> Result<Solid> {
+    let mut solid = build(base)?;
+    for hole in holes {
+        let before = solid.volume();
+        solid = cut(&solid, &hole_tool(hole)?)?;
+        let removed = before - solid.volume();
+        let expected = hole_estimate(base, hole)?;
+        if !(0.6 * expected..=1.6 * expected).contains(&removed) {
+            return Err(format!(
+                "hole {} removed {removed:.3} mm³ of wall, expected about {expected:.3} mm³",
+                hole.id
+            ));
+        }
+    }
+    Ok(solid)
+}
+
 pub(super) fn build(shape: &Shape) -> Result<Solid> {
     match shape {
         Shape::Revolution {
@@ -493,5 +615,19 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
             );
             cut(&outer, &cavity)
         }
+        Shape::Prism {
+            origin_mm,
+            x_axis,
+            y_axis,
+            z_axis,
+            outline_mm,
+            height_mm,
+        } => prism(
+            *origin_mm,
+            [*x_axis, *y_axis, *z_axis],
+            outline_mm,
+            *height_mm,
+        ),
+        Shape::Drilled { base, holes } => drilled(base, holes),
     }
 }

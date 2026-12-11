@@ -28,6 +28,20 @@ pub struct PreviewMesh {
     /// `cargo`), so viewers and OBJ files can say what is missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub omitted: Vec<String>,
+    /// Frame features shown only as a marker (#231), with the reason:
+    /// `host` (no solid wall to cut), `section` (a section the cuts do not
+    /// cover yet) or `route` (cable housings are not modelled).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<FeatureMarker>,
+}
+
+/// A frame feature the model marks instead of cutting or building.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FeatureMarker {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    pub reason: String,
 }
 
 /// Counterclockwise triangles viewed from outside. Sharp edges can have multiple
@@ -67,6 +81,13 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
     {
         limitations.push("Fitted tubes are shown before their mating cuts.".into());
     }
+    if plan
+        .bodies
+        .iter()
+        .any(|body| matches!(body.shape, crate::Shape::Drilled { .. }))
+    {
+        limitations.push("Wall holes are outlined on their tubes; STEP cuts them.".into());
+    }
     Ok(PreviewMesh {
         version: 1,
         units: plan.units.clone(),
@@ -77,6 +98,7 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
             .collect::<Result<_, _>>()?,
         limitations,
         omitted: Vec::new(),
+        markers: Vec::new(),
     })
 }
 
