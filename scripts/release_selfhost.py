@@ -75,7 +75,7 @@ def browser(source, evidence, url, env):
 
 def native_archive(source, work, artifacts, evidence, env):
     wheels = work / 'wheels'
-    build_env = {**env, 'RUSTFLAGS': ' '.join(filter(None, (env.get('RUSTFLAGS'), rust_remap_flags())))}
+    build_env = {**env, 'RUSTFLAGS': ' '.join(filter(None, (env.get('RUSTFLAGS'), rust_remap_flags(source))))}
     command(sys.executable, source / 'scripts/build_selfhost_wheel.py', '--out-dir', wheels,
             '--target-dir', env.get('BIKECRAFT_RELEASE_TARGET_DIR', work / 'target'), env=build_env)
     wheel, = wheels.glob('*.whl')
