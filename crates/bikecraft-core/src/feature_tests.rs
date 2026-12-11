@@ -1356,3 +1356,23 @@ fn gussets_sit_in_the_joint_corner_and_export_flat_at_full_size() {
         assert!(geometry_edit(&road(&r), json!({ "gussets": bad }), &r).is_err());
     }
 }
+
+/// A cable-guide bolt under the shell takes the low point: the shell drain
+/// moves along the shell axis clear of it (3 mm of wall between the holes).
+#[test]
+fn the_shell_drain_steers_clear_of_a_boss_under_the_bb() {
+    let r = resources();
+    let guide_bolt = presets("feature_boss")
+        .into_iter()
+        .find(|p| p["id"] == "bb-cable-guide-m5")
+        .unwrap();
+    let doc = assembly::set_accessories(&road(&r), &[feature(&guide_bolt, "bolt")], &r).unwrap();
+    let report = venting(&doc, &r);
+    let shell = &report["low_points"][0];
+    assert_eq!(shell["tube"], "bb_shell");
+    let bolt = workshop(&doc, &r)["drilling"]["holes"][0].clone();
+    let gap = distance(v(&shell["surface_mm"]), v(&bolt["surface_mm"]));
+    assert!(gap >= 5. / 2. + 2. + 3. - 1e-9, "{gap}");
+    assert!(shell["proposal"].is_object() && shell["blocked_by_hole"].is_null());
+    assert_ne!(shell["proposal"]["placement"]["offset_mm"], 0.);
+}
