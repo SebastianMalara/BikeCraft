@@ -337,8 +337,11 @@ fn check_beam_parity(name: &str, study: &Value, expected: &Value, resources: &Re
         "/load",
         &mut diffs,
     );
+    // The snapshots pin the plan, while generated metadata uses the workspace version.
+    let mut expected_plan = expected["plan"].clone();
+    expected_plan["engine_metadata"]["engine"]["version"] = env!("CARGO_PKG_VERSION").into();
     // Commands and array-valued parameters retain their order.
-    close(&plan, &expected["plan"], "/plan", &mut diffs);
+    close(&plan, &expected_plan, "/plan", &mut diffs);
     assert!(diffs.is_empty(), "{name}: {diffs:#?}");
     assert_eq!(beam::load(&loaded["study"], resources).unwrap(), loaded);
     plan["commands"].as_array().unwrap().len()
