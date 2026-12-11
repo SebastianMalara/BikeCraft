@@ -149,7 +149,38 @@ async function bom(browser) {
   await context.close();
 }
 
-module.exports = { open, shot, pause, command, pickCsv, saveProject, parseCsv };
+// The canvas's top-left corner on the page, set by `fit`.
+let origin = [0, 0];
+
+async function canvasBox(page) {
+  return page.evaluate(() => {
+    const r = document.getElementById('bikecraft_canvas').getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height];
+  });
+}
+
+// Clicks at fixed positions need the app's 1650×962 layout. A page that gives
+// the canvas less room (the staged preview's 20 px band above it) gets a
+// viewport larger by that much, so the canvas stays 1650×962, and `click`
+// moves every position with the canvas. Returns the canvas box.
+async function fit(page) {
+  const [, , width, height] = await canvasBox(page);
+  if (width !== 1650 || height !== 962) {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: viewport.width + 1650 - width, height: viewport.height + 962 - height });
+    await pause(page, 1200);
+  }
+  const box = await canvasBox(page);
+  assert.deepEqual(box.slice(2), [1650, 962], 'canvas size');
+  origin = box.slice(0, 2);
+  return box;
+}
+
+async function click(page, x, y) {
+  await page.mouse.click(origin[0] + x, origin[1] + y);
+}
+
+module.exports = { open, shot, pause, command, pickCsv, saveProject, parseCsv, fit, click };
 
 if (require.main === module) {
   (async () => {
