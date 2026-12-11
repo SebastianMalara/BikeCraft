@@ -900,6 +900,11 @@ fn miter_edge(
         };
         // #233: the joint method's resolved outer cut (gap or socket).
         let profile = &study["cut_profile"];
+        let status = || study["status"].as_str().unwrap_or("").to_owned();
+        // Inside a lug or sleeve the visible tube starts at its mouth, not at the cut end.
+        if let Some(mark) = profile["socket_mark_mm"].as_f64() {
+            return Ok((joint, mark, status(), "socket_mouth"));
+        }
         let basis = if profile["kind"] == "miter" && profile["gap_mm"] == 0. {
             "zero_gap_outer_cut"
         } else {
@@ -928,13 +933,11 @@ fn miter_edge(
             };
             if a0 <= 0. && a1 >= 0. && a1 - a0 < PI {
                 let f = if a1 - a0 > 1e-12 { -a0 / (a1 - a0) } else { 0. };
-                let status = study["status"].as_str().unwrap_or("").to_owned();
-                return Ok((joint, d0 + (d1 - d0) * f, status, basis));
+                return Ok((joint, d0 + (d1 - d0) * f, status(), basis));
             }
             if a0 >= 0. && a1 <= 0. && a0 - a1 < PI {
                 let f = if a0 - a1 > 1e-12 { a0 / (a0 - a1) } else { 0. };
-                let status = study["status"].as_str().unwrap_or("").to_owned();
-                return Ok((joint, d0 + (d1 - d0) * f, status, basis));
+                return Ok((joint, d0 + (d1 - d0) * f, status(), basis));
             }
         }
         return Err(CoreError::geometry(format!(
@@ -1474,6 +1477,30 @@ mod frame_tests {
         assert_eq!(reference(q)["cut_basis"], "method_outer_cut");
         let edge = |p: &Value| reference(p)["edge_station_mm"].as_f64().unwrap();
         assert!(edge(p) - edge(q) > 0.4 - 1e-9, "{} {}", edge(p), edge(q));
+        // Inside a lug the edge is the lug mouth, the socket depth past the square cut.
+        let mut lugged = doc.clone();
+        lugged["frame"]["geometry"]["joining"] =
+            json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 25}});
+        let solved = assembly::solve(&lugged, &r).unwrap();
+        let l = &solved["accessories"]["mounts"][0]["placement"];
+        let spec = crate::models::frame_spec(&lugged["frame"]["geometry"]).unwrap();
+        let study = crate::miters::study_resolved(
+            &spec,
+            &solved["geometry"],
+            "down_head",
+            None,
+            false,
+            Default::default(),
+            false,
+        )
+        .unwrap();
+        let profile = &study["cut_profile"];
+        let mark = profile["socket_mark_mm"].as_f64().unwrap();
+        assert_eq!(reference(l)["cut_basis"], "socket_mouth");
+        assert!((reference(l)["cut_depth_mm"].as_f64().unwrap() - mark).abs() < 1e-9);
+        assert!((mark - profile["end_station_mm"].as_f64().unwrap() - 25.).abs() < 1e-9);
+        // Measured from the mouth, the boss sits 25 mm farther from the joint than the cut.
+        assert!(edge(p) - edge(l) > 25. - 1e-9, "{} {}", edge(p), edge(l));
     }
 
     /// The developed perimeter matches the wrap template of a round tube.
