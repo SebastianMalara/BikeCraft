@@ -1577,18 +1577,24 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 @mcp.tool()
 def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', tilt_deg: float = 0,
                    head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
-                   output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'] = 'report') -> dict:
+                   head_allowance_mm: tuple[float, float] = (0, 0), bb_allowance_mm: tuple[float, float] = (0, 0),
+                   stock: dict | None = None,
+                   output: Literal['report', 'fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv', 'stock_csv'] = 'report') -> dict:
     """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward.
     The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included).
     joints is the joint sheet: method, parameters, filler alloy, material diagnostics and fabrication notes per joint.
-    fillers gives each fillet's or bead's nominal volume and filler mass, and their total (projects that set joining)."""
+    fillers gives each fillet's or bead's nominal volume and filler mass, and their total (projects that set joining).
+    head_allowance_mm (top, bottom) and bb_allowance_mm (left, drive) add facing stock to those cut lengths; finished lengths stay.
+    stock ({"kerf_mm", "pieces": [{"spec", "length_mm", "quantity", "location"}]}) sets the saw kerf and the pieces in hand for
+    stock_plan: one row per stock piece with its cuts and offcut; butted stock keeps its trims and orientation. Nothing is reserved."""
+    from .core_payloads import workshop_allowance
     result = native_runtime.run('frame.workshop', {'document':document,'setup':{
         'origin':origin,'tilt_deg':tilt_deg,
-        'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm},
-        'fillers':True})
+        'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm,
+        **workshop_allowance(head_allowance_mm, bb_allowance_mm)}, 'fillers':True, **({'stock':stock} if stock else {})})
     if output != 'report':
         return {'format':'csv','filename':output.replace('_csv','')+'.csv','csv':result[output]}
-    for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv'):
+    for key in ('fixture_csv', 'cutlist_csv', 'inspection_csv', 'drilling_csv', 'stock_csv'):
         result.pop(key)
     return result
 

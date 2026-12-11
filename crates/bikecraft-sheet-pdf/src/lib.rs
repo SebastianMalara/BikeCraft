@@ -8,6 +8,7 @@ pub mod job;
 pub mod table;
 
 pub mod raster;
+pub mod workshop;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
 use serde::{Deserialize, Serialize};

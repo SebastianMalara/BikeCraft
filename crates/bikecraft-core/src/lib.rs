@@ -452,7 +452,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.catalog_apply" => &["document", "slot", "snapshot", "gear_rows"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        "frame.workshop" => &["document", "setup", "fillers"],
+        "frame.workshop" => &["document", "setup", "fillers", "stock"],
         "frame.miter_cnc" => &[
             "document",
             "joint",
@@ -852,7 +852,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     Some(value) => Some(inspection::read(value)?),
                     None => None,
                 };
-                let mut report = workshop::analyze(&spec, resources, setup, inspection.as_ref())?;
+                let stock = p.get("stock").unwrap_or(&Value::Null);
+                let mut report =
+                    workshop::analyze(&spec, resources, setup, inspection.as_ref(), stock)?;
                 // #234: the filler of each fillet or bead, on request (about a
                 // second per frame, so not on every edit). Native only (Q170).
                 let fillers = match p.get("fillers") {

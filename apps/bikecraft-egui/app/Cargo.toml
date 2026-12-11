@@ -70,3 +70,5 @@ egui_kittest.workspace = true
 ron = "0.12"
 # Reads the font subset's character map (the_font_subset_covers_every_text).
 ttf-parser = "0.25"
+# #240: the cut plan the tests compare the app with (the export worker runs it).
+bikecraft-stock = { path = "../../../crates/bikecraft-stock" }

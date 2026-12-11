@@ -10,9 +10,14 @@ description = "Pure bicycle geometry, documents and parametric components"
 [features]
 step = ["bikecraft-cad/step"]
 step-source = ["step", "bikecraft-cad/step-source"]
+# #240: `frame.workshop` returns the cutting stock plan for a `stock` request.
+# Off in the egui app, whose web startup module leaves the planner to the
+# export worker; on in the core CLI.
+stock-plan = ["dep:bikecraft-stock"]
 
 [dependencies]
 bikecraft-cad = { path = "../bikecraft-cad" }
+bikecraft-stock = { path = "../bikecraft-stock", optional = true }
 base64 = "0.22.1"
 pdf-writer = "0.14.0"
 serde.workspace = true

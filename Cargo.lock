@@ -78,6 +78,7 @@ version = "1.6.0"
 dependencies = [
  "base64",
  "bikecraft-cad",
+ "bikecraft-stock",
  "pdf-writer 0.14.0",
  "serde",
  "serde_json",
@@ -123,6 +124,7 @@ dependencies = [
 name = "bikecraft-sheet-pdf"
 version = "1.6.0"
 dependencies = [
+ "bikecraft-stock",
  "gif",
  "jpeg-encoder",
  "krilla",
@@ -145,6 +147,14 @@ dependencies = [
  "serde",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "bikecraft-stock"
+version = "1.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

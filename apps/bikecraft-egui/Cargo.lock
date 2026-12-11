@@ -531,6 +531,7 @@ dependencies = [
  "bikecraft-host",
  "bikecraft-presentation",
  "bikecraft-sheet-pdf",
+ "bikecraft-stock",
  "bikecraft-ui-kit",
  "eframe",
  "egui",
@@ -588,6 +589,7 @@ dependencies = [
 name = "bikecraft-sheet-pdf"
 version = "1.6.0"
 dependencies = [
+ "bikecraft-stock",
  "gif",
  "jpeg-encoder",
  "krilla",
@@ -600,6 +602,14 @@ dependencies = [
  "ttf-parser",
  "usvg",
  "zip",
+]
+
+[[package]]
+name = "bikecraft-stock"
+version = "1.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

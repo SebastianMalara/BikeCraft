@@ -475,7 +475,6 @@ fn frame_feature_holes_are_cut_in_step() {
     assert!(error.contains("hole drain"), "{error}");
 }
 
-<<<<<<< HEAD
 /// The side drawing lists every hole to drill (#230) with its type, thread,
 /// size and tool angle, beside the port schedule.
 #[test]
@@ -650,7 +649,34 @@ fn gussets_are_solids_in_step() {
     assert_eq!(export.report.solid_count, plan.bodies.len());
     let volume = |name: &str| {
         export
-=======
+            .report
+            .bodies
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap()
+            .reopened_volume_mm3
+    };
+    let plan_body = plan
+        .bodies
+        .iter()
+        .find(|b| b.name == "feature_gusset_head")
+        .unwrap();
+    let cad::Shape::Prism { outline_mm, .. } = &plan_body.shape else {
+        panic!()
+    };
+    let n = outline_mm.len();
+    let area = (0..n)
+        .map(|i| {
+            let (a, b) = (outline_mm[i], outline_mm[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.;
+    assert!((volume("feature_gusset_head") / (area * 1.5) - 1.).abs() < 1e-3);
+    assert!((volume("feature_gusset_bb") / (50. * 30. * 1.) - 1.).abs() < 1e-2);
+}
+
 /// #234: the Albarda M with TIG by default, a fillet-brazed head junction
 /// (8 mm) and no bead at the down tube's head joint (radius 0).
 fn filleted_frame(joining: bool) -> Value {
@@ -734,35 +760,10 @@ fn joint_fillets_round_trip_through_step() {
             .step
             .contains(&format!("MANIFOLD_SOLID_BREP('{name}',")));
         let row = export
->>>>>>> c93704bc
             .report
             .bodies
             .iter()
             .find(|b| b.name == name)
-<<<<<<< HEAD
-            .unwrap()
-            .reopened_volume_mm3
-    };
-    let plan_body = plan
-        .bodies
-        .iter()
-        .find(|b| b.name == "feature_gusset_head")
-        .unwrap();
-    let cad::Shape::Prism { outline_mm, .. } = &plan_body.shape else {
-        panic!()
-    };
-    let n = outline_mm.len();
-    let area = (0..n)
-        .map(|i| {
-            let (a, b) = (outline_mm[i], outline_mm[(i + 1) % n]);
-            a[0] * b[1] - b[0] * a[1]
-        })
-        .sum::<f64>()
-        .abs()
-        / 2.;
-    assert!((volume("feature_gusset_head") / (area * 1.5) - 1.).abs() < 1e-3);
-    assert!((volume("feature_gusset_bb") / (50. * 30. * 1.) - 1.).abs() < 1e-2);
-=======
             .unwrap();
         let error = row.reopened_volume_mm3 / row.expected_volume_mm3 - 1.;
         assert!(error.abs() <= 0.05, "{name}: {row:?}");
@@ -771,5 +772,4 @@ fn joint_fillets_round_trip_through_step() {
             row.expected_volume_mm3, row.reopened_volume_mm3
         );
     }
->>>>>>> c93704bc
 }

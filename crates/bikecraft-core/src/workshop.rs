@@ -28,10 +28,30 @@ pub(crate) struct Setup {
     tilt_deg: f64,
     head_lower_extension_mm: f64,
     head_upper_extension_mm: f64,
+    /// #245: facing and reaming stock left on each head tube end and BB shell side.
+    head_top_allowance_mm: f64,
+    head_bottom_allowance_mm: f64,
+    bb_left_allowance_mm: f64,
+    bb_drive_allowance_mm: f64,
 }
 
 impl Setup {
     fn validate(self, head_length: f64) -> CoreResult<()> {
+        if [
+            self.head_top_allowance_mm,
+            self.head_bottom_allowance_mm,
+            self.bb_left_allowance_mm,
+            self.bb_drive_allowance_mm,
+        ]
+        .iter()
+        .any(|a| !(0. ..=50.).contains(a))
+        {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/setup",
+                "Invalid facing or reaming allowance",
+            ));
+        }
         if !(-45. ..=45.).contains(&self.tilt_deg)
             || !(-100. ..=100.).contains(&self.head_lower_extension_mm)
             || !(-100. ..=100.).contains(&self.head_upper_extension_mm)
@@ -323,6 +343,9 @@ struct Lengths {
     cut_mm: f64,
     /// Per end, in the member's start/end order: socket depth or overlap (0 for a miter).
     end_depths_mm: [f64; 2],
+    /// #245: facing or reaming stock per end (head tube top/bottom, BB shell left/drive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    allowance_mm: Option<[f64; 2]>,
 }
 
 fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
@@ -333,6 +356,19 @@ fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
         finished_mm: finished.axial_envelope_mm - end_depths_mm[0] - end_depths_mm[1],
         cut_mm: finished.axial_envelope_mm,
         end_depths_mm,
+        allowance_mm: None,
+    }
+}
+
+/// #245: a faced head tube or BB shell, cut long by its allowance at each end;
+/// the finished length stays the declared dimension the drawing shows.
+fn faced(length: f64, allowance: [f64; 2]) -> Lengths {
+    Lengths {
+        center_to_center_mm: length,
+        finished_mm: length,
+        cut_mm: length + allowance[0] + allowance[1],
+        end_depths_mm: [0.; 2],
+        allowance_mm: Some(allowance),
     }
 }
 
@@ -437,6 +473,10 @@ struct Stock {
     trim_start_mm: Option<f64>,
     trim_end_mm: Option<f64>,
     reversed: Option<bool>,
+    /// #240: butted, tapered or bent stock: a part keeps its declared trims
+    /// and orientation, alone on its piece.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    fixed_layout: bool,
 }
 
 #[derive(Serialize)]
@@ -542,6 +582,21 @@ fn custom_stock(spec: &FrameSpec, role: &str, tube: &Value) -> Stock {
         trim_start_mm: tube["trim_start_mm"].as_f64(),
         trim_end_mm: tube["trim_end_mm"].as_f64(),
         reversed: Some(override_.reverse),
+        fixed_layout: override_.on_centreline()
+            || !override_.bends.is_empty()
+            || override_.stations.windows(2).any(|w| {
+                (
+                    w[0].kind.as_str(),
+                    w[0].width_mm,
+                    w[0].height_mm,
+                    w[0].wall_mm,
+                ) != (
+                    w[1].kind.as_str(),
+                    w[1].width_mm,
+                    w[1].height_mm,
+                    w[1].wall_mm,
+                )
+            }),
     }
 }
 
@@ -590,6 +645,9 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                 trim_start_mm: tube["trim_start"].as_f64(),
                 trim_end_mm: tube["trim_end"].as_f64(),
                 reversed: Some(reversed),
+                fixed_layout: tube["stock"]["thickness"]
+                    .as_array()
+                    .is_some_and(|t| t.windows(2).any(|w| w[0] != w[1])),
             }
         };
         let mut reports = Vec::new();
@@ -779,7 +837,7 @@ pub(crate) fn finish_members(spec: &FrameSpec, frame: &mut Value) -> CoreResult<
     Ok(())
 }
 
-fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
+fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Member>> {
     let mut rows = front_members(spec, frame)?;
     for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
         let length = tube["length_mm"].as_f64().unwrap();
@@ -810,18 +868,22 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         Member::new("seat_tube", "study_geometry", chord, length)
     };
     rows.push(seat_row);
-    rows.push(Member::new(
-        "head_tube",
-        "declared_dimension",
-        spec.head_length,
-        spec.head_length,
-    ));
-    rows.push(Member::new(
-        "bb_shell",
-        "declared_dimension",
-        spec.bb_width,
-        spec.bb_width,
-    ));
+    for (id, length, allowance) in [
+        (
+            "head_tube",
+            spec.head_length,
+            [setup.head_top_allowance_mm, setup.head_bottom_allowance_mm],
+        ),
+        (
+            "bb_shell",
+            spec.bb_width,
+            [setup.bb_left_allowance_mm, setup.bb_drive_allowance_mm],
+        ),
+    ] {
+        let mut row = Member::new(id, "declared_dimension", length, length);
+        row.lengths = Some(faced(length, allowance));
+        rows.push(row);
+    }
     let explicit = frame["rear_triangle"]["stays"].as_object();
     for (id, key, side, chain, joint, rear_joint) in [
         (
@@ -875,6 +937,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                     trim_start_mm: catalog["tip_cut_mm"].as_f64(),
                     trim_end_mm: catalog["far_cut_mm"].as_f64(),
                     reversed: Some(true),
+                    fixed_layout: true,
                 };
             }
             let hoods = &frame["rear_triangle"]["dropouts"]["hood_envelopes"];
@@ -1143,6 +1206,16 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
     out
 }
 
+/// #240: the cutting stock plan of the report's cut list for a `stock` request.
+#[cfg(feature = "stock-plan")]
+fn with_stock_plan(mut report: Value, project: &str, stock: &Value) -> CoreResult<Value> {
+    let (plan, csv) = bikecraft_stock::plan(project, &report["cutlist"]["members"], stock)
+        .map_err(|e| CoreError::new("validation_error", "/payload/stock", e))?;
+    report["stock_plan"] = plan;
+    report["stock_csv"] = json!(csv);
+    Ok(report)
+}
+
 /// `inspection`: the document's finished-frame readings (#242), carried in at the
 /// dispatch boundary so the report and its CSV list them with the cut list.
 pub(crate) fn analyze(
@@ -1150,13 +1223,14 @@ pub(crate) fn analyze(
     resources: &Resources,
     setup: Setup,
     inspection: Option<&Value>,
+    stock: &Value,
 ) -> CoreResult<Value> {
     setup.validate(spec.head_length)?;
     let frame = geometry::solve(spec, resources)?;
     let design = crate::inspection::design(spec, &frame)?;
     let (inspection, inspection_csv) = crate::inspection::report(&spec.name, &design, inspection);
     let (points, settings) = fixture(spec, &frame, setup)?;
-    let members = members(spec, &frame)?;
+    let members = members(spec, &frame, setup)?;
     let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
     let cutlist_csv = cutlist_csv(&spec.name, &members);
@@ -1164,7 +1238,7 @@ pub(crate) fn analyze(
         .map(|c| (c.joint.as_str(), c.angle_deg, c.wall_mm))
         .collect();
     let joints = crate::joint_sheet::report(spec, resources, &readings);
-    Ok(json!({
+    let report = json!({
         "joints":joints,
         "schema_version":1, "project":spec.name, "source_id":spec.source_id,
         "units":{"length":"mm","angle":"deg"}, "setup":setup,
@@ -1176,8 +1250,14 @@ pub(crate) fn analyze(
         "limitations":["Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
             "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
             "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included.",
-            "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock."]
-    }))
+            "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
+            "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."]
+    });
+    #[cfg(feature = "stock-plan")]
+    let report = with_stock_plan(report, &spec.name, stock)?;
+    #[cfg(not(feature = "stock-plan"))]
+    let _ = stock;
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -1203,7 +1283,7 @@ mod tests {
     }
 
     fn report(spec: &FrameSpec) -> Value {
-        analyze(spec, &resources(), Setup::default(), None).unwrap()
+        analyze(spec, &resources(), Setup::default(), None, &Value::Null).unwrap()
     }
 
     fn member<'a>(report: &'a Value, id: &str) -> &'a Value {
@@ -1392,6 +1472,133 @@ mod tests {
             .map(|d| &d["joint"])
             .collect();
         assert_eq!(joints, [&json!("top_head")], "{top}");
+    }
+
+    /// #245: the `allowance-245.json` fixture: asymmetric head tube and BB shell
+    /// allowance lengthen only their cut; finished lengths and every other row stay.
+    #[test]
+    fn facing_allowance_lengthens_the_cut_and_keeps_the_finished_length() {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        let doc = crate::documents::load_document(&raw).unwrap();
+        let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+        let plain = report(&spec);
+        let setup: Setup = serde_json::from_value(json!({"head_top_allowance_mm": 1.0,
+            "head_bottom_allowance_mm": 2.5, "bb_left_allowance_mm": 0.5, "bb_drive_allowance_mm": 1.5}))
+        .unwrap();
+        let faced = analyze(&spec, &resources(), setup, None, &Value::Null).unwrap();
+        for (id, finished, cut, allowance) in [
+            ("head_tube", 140., 143.5, [1., 2.5]),
+            ("bb_shell", 68., 70., [0.5, 1.5]),
+        ] {
+            let lengths = &member(&faced, id)["lengths"];
+            assert_eq!(number(&lengths["finished_mm"]), finished, "{id}");
+            assert!((number(&lengths["cut_mm"]) - cut).abs() < 1e-9, "{id}");
+            assert_eq!(lengths["allowance_mm"], json!(allowance), "{id}");
+            // Without an allowance the cut equals the finished length.
+            assert_eq!(
+                member(&plain, id)["lengths"]["cut_mm"],
+                json!(finished),
+                "{id}"
+            );
+            // The declared (drawing) dimension and the #208 developed length stay.
+            assert_eq!(member(&faced, id)["developed_length_mm"], json!(finished));
+        }
+        let others = |r: &Value| {
+            r["cutlist"]["members"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|m| m["id"] != "head_tube" && m["id"] != "bb_shell")
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(others(&faced), others(&plain));
+        let csv = faced["cutlist_csv"].as_str().unwrap();
+        assert!(csv.contains(r#""140.000000","143.500000""#), "{csv}");
+        let negative: Setup = serde_json::from_value(json!({"bb_left_allowance_mm": -1})).unwrap();
+        let error = analyze(&spec, &resources(), negative, None, &Value::Null)
+            .err()
+            .unwrap();
+        assert_eq!(error.message, "Invalid facing or reaming allowance");
+    }
+
+    /// #240 on the road frame: the butted catalogue tubes keep their trims
+    /// and orientation; a piece in hand of another length is not used for a
+    /// butted layout even though it is long enough; tubes without stock stay out.
+    #[cfg(feature = "stock-plan")]
+    #[test]
+    fn the_stock_plan_keeps_butt_layout_orientation_and_kerf() {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        let mut doc = crate::documents::load_document(&raw).unwrap();
+        doc["geometry"]["top_tube"]["reverse"] = json!(true);
+        let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+        let request = json!({"kerf_mm": 3,
+            "pieces": [{"spec": "ZONA12750", "length_mm": 760, "location": "rack A"},
+                       {"spec": "ZONL12670", "length_mm": 670, "quantity": 2}]});
+        let report = analyze(&spec, &resources(), Setup::default(), None, &request).unwrap();
+        let plan = &report["stock_plan"];
+        let pieces = plan["pieces"].as_array().unwrap();
+        let piece = |id: &str| pieces.iter().find(|p| p["id"] == id).unwrap();
+        let (top, down) = (member(&report, "top_tube"), member(&report, "down_tube"));
+        assert_eq!(top["stock"]["fixed_layout"], true);
+        // The 760 mm ZONA piece would hold the down tube by length, not by its butts.
+        assert_eq!(piece("H1")["cuts"], json!([]));
+        assert_eq!(piece("H1")["offcut_mm"], json!(760.));
+        let bought = pieces.iter().find(|p| p["source"] == "buy").unwrap();
+        assert_eq!(
+            (&bought["spec"], &bought["length_mm"]),
+            (&json!("ZONA12750"), &json!(750.))
+        );
+        // The miter lead counts only where the two cuts pair into lengths.
+        let shallow = |m: &Value, i: usize| {
+            let c = &m["cuts"][i];
+            match m["lengths"].is_object() {
+                true => number(&c["outer_depth_mm"][0]).min(number(&c["inner_depth_mm"][0])),
+                false => 0.,
+            }
+        };
+        let cut = &bought["cuts"][0];
+        let from = number(&down["stock"]["trim_start_mm"]) + shallow(down, 0);
+        assert!((number(&cut["from_mm"]) - from).abs() < 1e-9);
+        assert!((number(&cut["to_mm"]) - from - number(&down["lengths"]["cut_mm"])).abs() < 1e-9);
+        assert!((number(&bought["offcut_mm"]) - (750. - number(&cut["to_mm"]) - 3.)).abs() < 1e-9);
+        // The reversed top tube runs from the stock end: its end trim comes first.
+        let cut = &piece("H2.1")["cuts"][0];
+        assert_eq!(cut["reversed"], true);
+        let from = number(&top["stock"]["trim_end_mm"]) + shallow(top, 1);
+        assert!(
+            (number(&cut["from_mm"]) - from).abs() < 1e-9,
+            "{cut} vs {from}"
+        );
+        // It ends where the start trim begins, counted from the stock end.
+        let to = 670. - number(&top["stock"]["trim_start_mm"]) - shallow(top, 0);
+        assert!((number(&cut["to_mm"]) - to).abs() < 1e-9, "{cut} vs {to}");
+        assert_eq!(
+            piece("H2.2")["cuts"],
+            json!([]),
+            "one butted tube per piece"
+        );
+        let unplanned: Vec<&Value> = plan["unplanned"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|u| &u["cuts"][0]["member"])
+            .collect();
+        assert!(
+            unplanned.contains(&&json!("head_tube")) && unplanned.contains(&&json!("seat_tube"))
+        );
+        let csv = report["stock_csv"].as_str().unwrap();
+        assert!(
+            csv.contains(r#""H1","ZONA12750","hand","rack A","760.00","","3.00","760.00""#),
+            "{csv}"
+        );
+        assert!(csv.contains(" reversed"), "{csv}");
     }
 
     #[test]

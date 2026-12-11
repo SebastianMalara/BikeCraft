@@ -150,6 +150,47 @@ def test_workshop_rejects_invalid_setup_and_cli_exports_csv():
     assert row['basis'] == 'setup_offset' and row['head_lower_extension_mm'] == '12.000000'
 
 
+def test_facing_allowance_lengthens_head_and_shell_cuts_only():
+    """#245, `tests/fixtures/workshop_wave3/allowance-245.json`."""
+    case = json.loads(Path('tests/fixtures/workshop_wave3/allowance-245.json').read_text())
+    doc = fixture('road')
+    plain = parts(report(doc))
+    raw = subprocess.check_output([sys.executable,'-m','bikecraft.cli','workshop',str(FIXTURES/'road.json'),
+                                   '--head-allowance-mm','1','2.5','--bb-allowance-mm','0.5','1.5'],text=True)
+    faced = parts(json.loads(raw))
+    for member, expected in case['expected'].items():
+        if member in ('head_tube', 'bb_shell'):
+            assert faced[member]['lengths']['finished_mm'] == expected['finished_mm']
+            assert faced[member]['lengths']['cut_mm'] == pytest.approx(expected['cut_mm'])
+            assert plain[member]['lengths']['cut_mm'] == expected['finished_mm']
+    assert {k:v for k,v in faced.items() if k not in ('head_tube','bb_shell')} == \
+        {k:v for k,v in plain.items() if k not in ('head_tube','bb_shell')}
+    with pytest.raises(native_runtime.NativeCoreError):
+        report(doc, bb_drive_allowance_mm=-1)
+
+
+def test_cut_plan_from_the_cli_lists_pieces_in_hand_and_tubes_without_stock(tmp_path):
+    """#240: the stock CSV of a plain request, computed independently of the core."""
+    doc = fixture('road')
+    top = parts(report(doc))['top_tube']
+    stock = tmp_path/'stock.json'
+    stock.write_text(json.dumps({'kerf_mm': 3, 'pieces': [
+        {'spec': top['stock']['code'], 'length_mm': top['stock']['length_mm'], 'location': 'rack A'}]}))
+    raw = subprocess.check_output([sys.executable,'-m','bikecraft.cli','workshop',str(FIXTURES/'road.json'),
+                                   '--stock',str(stock),'--format','stock-csv'],text=True)
+    rows = list(csv.DictReader(io.StringIO(raw)))
+    hand = [r for r in rows if r['source'] == 'hand']
+    assert len(hand) == 1 and hand[0]['piece'] == 'H1' and hand[0]['location'] == 'rack A'
+    # The top tube sits on its own piece: offcut = stock − end of the cut − kerf.
+    member, interval = hand[0]['cuts'].split(' ')[:2]
+    end = float(interval.split('-')[1])
+    assert member == 'top_tube'
+    assert float(hand[0]['offcut_mm']) == pytest.approx(top['stock']['length_mm'] - end - 3, abs=0.01)
+    assert {r['cuts'].split(' ')[0] for r in rows if r['source'] == 'no_stock'} >= {'head_tube', 'bb_shell'}
+    with pytest.raises(native_runtime.NativeCoreError):
+        native_runtime.run('frame.workshop', {'document':doc,'stock':{'kerf_mm': 11}})
+
+
 def test_cutlist_pairs_a_tapered_tube_by_generator_across_different_end_diameters():
     doc = fixture('round_taper_miter')
     top = parts(report(doc))['top_tube']

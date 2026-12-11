@@ -102,12 +102,11 @@ The Python OCP backend (`bikecraft.step_ocp`) does not build `prism` or
 [OCP reopen test](../../tests/test_cad_features.py) (needs a native core built
 with `--features step`)
 
-<<<<<<< HEAD
 
 The seat slot and its relief hole (#243) are cut the same way into the seat tube, relief first, the slot from 1 mm above the open top end so it opens through it; the collar or binder ears are `feature_seat_collar` or `feature_seat_binder_1`/`_2`. A frame-only document with a seat slot gets the same cuts.
 
 Gussets (#244) are `feature_gusset_<id>` prisms: a plate is its outline extruded through its thickness about the centre plane, a wrap is an annular sector extruded along the member. [Tests](../../crates/bikecraft-host/tests/cad_plan.rs): the plate's origin sits half its thickness below the resolved corner, and the reopened STEP volumes are the plate's outline area times its thickness (0.1 %) and the wrap's length × developed width × thickness (1 %).
-=======
+
 ## Joint fillets in the native plan (#234)
 
 A project that sets joining adds one `joint_fillet` body `fillet_<joint>` per
@@ -122,7 +121,6 @@ catches a turned or broken solid, not the fillet model. Native builds only
 (Q170); the Python OCP backend does not build these bodies.
 [Rust tests](../../crates/bikecraft-host/tests/cad_plan.rs)
 
->>>>>>> c93704bc
 ## API Python
 
 ```python

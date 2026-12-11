@@ -9,12 +9,11 @@ use bikecraft_egui::{
     app::BikeCraftApp,
     commands::{self, Env},
     engine::Engine,
-    export_job::Export,
     forms::{self, officina, Kind},
     i18n::Lang,
     io::{Msg, Purpose},
     settings::{Settings, ThemeMode},
-    sheet_pdf::{self, job::Job},
+    sheet_pdf,
 };
 use egui::Vec2;
 use egui_kittest::Harness;
@@ -624,7 +623,112 @@ fn cut_list_shows_finished_and_cut_lengths_and_butt_warnings() {
     assert_eq!(warnings, diagnostics.len());
 }
 
-<<<<<<< HEAD
+/// #245: the cut list's facing allowance lengthens only the head tube and BB
+/// shell cuts; their finished lengths, the fixture setup and the project stay.
+#[test]
+fn facing_allowance_lengthens_head_and_shell_cuts() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    let plain = table(&a, "cutlist.members");
+    set(&mut a, "head_top", "1");
+    set(&mut a, "head_bottom", "2.5");
+    set(&mut a, "bb_left", "0.5");
+    set(&mut a, "bb_drive", "1.5");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a), None);
+    let rows = table(&a, "cutlist.members");
+    let row = |rows: &[Vec<String>], label: &str| rows.iter().find(|r| r[0] == label).cloned().unwrap();
+    let head = a.lang().t("shop.memberLabels.head_tube").to_string();
+    let shell = a.lang().t("shop.memberLabels.bb_shell").to_string();
+    let n = |s: &str| s.parse::<f64>().unwrap();
+    for (label, extra) in [(&head, 3.5), (&shell, 2.0)] {
+        let [before, after] = [row(&plain, label), row(&rows, label)];
+        assert_eq!(after[3], before[3], "{label}: finished length stays");
+        assert_eq!(n(&before[4]), n(&before[3]), "{label}: no allowance, cut = finished");
+        assert!((n(&after[4]) - n(&after[3]) - extra).abs() < 1e-9, "{label}: {after:?}");
+    }
+    // Every other tube keeps its row; the CSV carries the same cut lengths.
+    let others = |rows: &[Vec<String>]| rows.iter().filter(|r| r[0] != head && r[0] != shell).cloned().collect::<Vec<_>>();
+    assert_eq!(others(&rows), others(&plain));
+    let csv = String::from_utf8(file(&mut a, "download").1).unwrap();
+    let head_row = csv.lines().find(|l| l.contains("\"head_tube\"")).unwrap();
+    assert!(head_row.contains(&format!("\"{:.6}\"", n(&row(&rows, &head)[4]))), "{head_row}");
+    // The fixture view keeps its setup; a negative allowance is refused.
+    a.form_select("view", "fixture".into());
+    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0.0");
+    a.form_select("view", "cutlist".into());
+    set(&mut a, "bb_left", "-1");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidFixture")));
+    assert_eq!(snapshot(&a), before, "the allowance is a workshop setting, not a project edit");
+}
+
+/// #240: the cut plan view lists one row per stock piece from the planner, uses
+/// the pieces typed in hand (quantity and location), and its CSV equals the
+/// planner's (the core's `frame.workshop` stock plan) for the same request.
+/// The print is a PDF of the same rows.
+#[test]
+fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let document = a.doc().document.clone();
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "stock".into());
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let report = studio(&a.engine, "frame.workshop", json!({"document": &document, "setup": &setup}));
+    let project = report["project"].as_str().unwrap();
+    let members = &report["cutlist"]["members"];
+    let (plan, _) = bikecraft_stock::plan(project, members, &Value::Null).unwrap();
+    let plan = &plan;
+    assert_eq!(plan["specs"], json!(["ZONL12670", "ZONA12750"]), "{plan}");
+    // Without stock in hand both butted tubes are bought at their catalogue length.
+    let rows = table(&a, "stock.pieces");
+    let pieces = plan["pieces"].as_array().unwrap().len();
+    assert_eq!(rows.len(), pieces + plan["unplanned"].as_array().unwrap().len());
+    assert!(rows[..pieces].iter().all(|r| r[2] == "To buy"), "{rows:?}");
+    let head = a.lang().t("shop.memberLabels.head_tube").to_string();
+    assert!(rows[pieces..].iter().any(|r| r[2] == "No stock declared" && r[4].starts_with(&head)), "{rows:?}");
+    // Two ZONA12750 in hand on rack A, one of another length: the down tube takes one.
+    let field = |a: &BikeCraftApp, spec: &str| a.form().unwrap().fields.iter().find(|f| f.label == spec).unwrap().key.clone();
+    let zona = field(&a, "ZONA12750");
+    set(&mut a, &zona, "750 x2 @ rack A; 760");
+    set(&mut a, "kerf", "3");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a), None);
+    let rows = table(&a, "stock.pieces");
+    let down = a.lang().t("shop.memberLabels.down_tube").to_string();
+    let first = rows.iter().find(|r| r[0] == "H1.1").unwrap();
+    assert_eq!(first[2], "In hand · rack A");
+    assert!(first[4].starts_with(&down), "{first:?}");
+    assert!(rows.iter().any(|r| r[0] == "H1.2" && r[4].is_empty()), "one butted tube per piece");
+    assert!(rows.iter().any(|r| r[0] == "H2" && r[4].is_empty()), "760 mm does not match the butt layout");
+    let stock = json!({"kerf_mm": 3.0, "pieces": [
+        {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
+        {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
+    let (_, csv) = bikecraft_stock::plan(project, members, &stock).unwrap();
+    let (name, bytes) = file(&mut a, "download");
+    assert_eq!(name, "cut-plan.csv");
+    assert_eq!(bytes, csv.as_bytes());
+    // The typed field shows the applied pieces back.
+    assert_eq!(a.form().unwrap().field(&zona).unwrap().value, "750 x2 @ rack A; 760");
+    let (name, pdf) = file(&mut a, "print");
+    assert_eq!(name, "cut-plan.pdf");
+    assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+        fs::write(format!("{dir}/cut-plan.pdf"), &pdf).unwrap();
+    }
+    // A bad piece is refused and keeps the last plan.
+    set(&mut a, &zona, "750 x0");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidStock")));
+    assert_eq!(file(&mut a, "download").1, bytes);
+    assert_eq!(snapshot(&a), before, "the plan is a read-only estimate");
+}
+
 /// #230: a host with holes and no miter template (the BB shell here) has a
 /// drill-only wrap next to the miter templates; the down tube's template
 /// lists the holes drawn on it. Both are the core's output for the same
@@ -650,7 +754,28 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     assert!(texts(&a).iter().any(|t| t == "bottle_boss_1, bottle_boss_2, port"), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
 }
-=======
+
+/// #241: the cut list prints a label per cut tube end as a PDF on the chosen
+/// label sheet, without editing the project.
+#[test]
+fn tube_labels_print_as_a_pdf_on_the_chosen_sheet() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    for paper in ["a4", "letter"] {
+        a.form_select("labels.paper", paper.into());
+        let (name, pdf) = file(&mut a, "labels");
+        assert_eq!(name, "tube-labels.pdf");
+        assert!(pdf.starts_with(b"%PDF"), "{paper}: a PDF");
+        if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+            fs::write(format!("{dir}/tube-labels-{paper}.pdf"), &pdf).unwrap();
+        }
+    }
+    assert_eq!(snapshot(&a), before);
+}
+
 /// #236: the joint sheet view lists each joint as the workshop report resolves
 /// it (method, gap, fillet radius, socket, filler alloy), then the
 /// guidance line, a jig note per method and the joint notes; its PDF is encoded
@@ -720,4 +845,3 @@ fn project_checks_list_the_joint_notes() {
         assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
     }
 }
->>>>>>> c93704bc

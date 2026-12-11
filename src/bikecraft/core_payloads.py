@@ -270,11 +270,30 @@ class WorkshopSetup(ContractModel):
     tilt_deg: float = Field(default=0, ge=-45, le=45, strict=True)
     head_lower_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
     head_upper_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
+    head_top_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    head_bottom_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    bb_left_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    bb_drive_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
+
+
+class StockPiece(ContractModel):
+    id: str | None = Field(default=None, min_length=1, max_length=80)
+    spec: str = Field(min_length=1, max_length=80)
+    length_mm: float = Field(ge=1, le=10000, strict=True)
+    quantity: int = Field(default=1, ge=1, le=100, strict=True)
+    location: str | None = Field(default=None, max_length=80)
+
+
+class StockRequest(ContractModel):
+    """#240: saw kerf and the stock pieces in hand for the cut plan."""
+    kerf_mm: float = Field(default=2.5, ge=0, le=10, strict=True)
+    pieces: list[StockPiece] = Field(default_factory=list, max_length=500)
 
 
 class FrameWorkshop(DocumentPayload):
     setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
     fillers: bool = Field(default=False, strict=True)
+    stock: StockRequest = Field(default_factory=StockRequest)
 
 
 class FrameMiter(SpatialDocument):
@@ -363,3 +382,9 @@ PAYLOAD_MODELS = {'drivetrain.lab.analyze': DrivetrainLabAnalyze, 'drivetrain.la
 def operation_schemas():
     """JSON schemas for each payload in the contract operation registry."""
     return {name: model.model_json_schema() for name, model in PAYLOAD_MODELS.items()}
+
+
+def workshop_allowance(head_mm=(0, 0), bb_mm=(0, 0)):
+    """#245: the workshop setup keys of a facing allowance per head tube end and BB shell side."""
+    return {'head_top_allowance_mm': float(head_mm[0]), 'head_bottom_allowance_mm': float(head_mm[1]),
+            'bb_left_allowance_mm': float(bb_mm[0]), 'bb_drive_allowance_mm': float(bb_mm[1])}

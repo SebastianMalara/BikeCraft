@@ -59,10 +59,11 @@ def cut_rows(report):
 def allowance(report, document):
     g = document['geometry']
     head, bb = g['head_length'], g['bb_width']
-    allowance = {'head_tube': {'top_mm': 1.0, 'bottom_mm': 2.5}, 'bb_shell': {'left_mm': 0.5, 'drive_mm': 1.5}}
+    allowance = {'head_top_allowance_mm': 1.0, 'head_bottom_allowance_mm': 2.5,
+                 'bb_left_allowance_mm': 0.5, 'bb_drive_allowance_mm': 1.5}
     return {
         'issue': 245,
-        'status': 'Fixture only. #245 adds the allowance after #235 settles finished and cut lengths.',
+        'status': 'Landed: `allowance` is the frame.workshop setup; tests in workshop.rs and tests/test_workshop.py.',
         'document': ROAD,
         'allowance': allowance,
         'baseline': {'head_length_mm': head, 'bb_width_mm': bb, 'cutlist': cut_rows(report)},
@@ -141,7 +142,7 @@ def allocation(report):
     ]
     return {
         'issue': 240,
-        'status': 'Fixture only. #240 reads the final cut rows after #235/#245; the matcher is reused by #247.',
+        'status': 'Landed: crates/bikecraft-core/src/stock.rs replays every case; the matcher is reused by #247.',
         'conventions': {
             'positions': 'Cut intervals are [from, to] in mm from the stock piece start.',
             'kerf': ('Each cut consumes one kerf after its interval. offcut_mm = stock length − end of the last '
