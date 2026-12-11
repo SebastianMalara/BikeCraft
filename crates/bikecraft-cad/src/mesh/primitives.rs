@@ -93,7 +93,47 @@ pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
             max_mm,
             wall_mm,
         } => bucket(mesh, *min_mm, *max_mm, *wall_mm),
+        Shape::Prism {
+            origin_mm,
+            x_axis,
+            y_axis,
+            z_axis,
+            outline_mm,
+            height_mm,
+        } => prism(
+            mesh,
+            *origin_mm,
+            [*x_axis, *y_axis],
+            scale(unit(*z_axis)?, *height_mm),
+            outline_mm,
+        ),
+        // Wall holes are outlined over the preview; STEP cuts them.
+        Shape::Drilled { base, .. } => build(mesh, base),
     }
+}
+
+fn prism(
+    mesh: &mut Builder,
+    origin: Vector,
+    basis: [Vector; 2],
+    height: Vector,
+    outline: &[Point2],
+) -> MeshResult {
+    if outline.len() < 3 || crate::signed_area(outline) == 0. {
+        return Err("A prism needs a closed outline");
+    }
+    let at = |origin| {
+        vec![outline
+            .iter()
+            .map(|&p| basis_point(origin, basis, p))
+            .collect::<Vec<_>>()]
+    };
+    let (front, back) = (at(origin), at(add(origin, height)));
+    let contours = [outline.to_vec()];
+    face(mesh, &contours, &front, true)?;
+    face(mesh, &contours, &back, false)?;
+    quad_sides(mesh, &front[0], &back[0], false);
+    Ok(())
 }
 
 fn revolution(mesh: &mut Builder, origin: Vector, axis: Vector, profile: &[Point2]) -> MeshResult {

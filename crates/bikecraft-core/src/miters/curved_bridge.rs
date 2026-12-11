@@ -217,6 +217,7 @@ pub(super) fn study(
     let Options {
         format: export,
         language,
+        holes: _,
     } = output;
     let Joint {
         name,

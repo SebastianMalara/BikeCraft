@@ -81,8 +81,9 @@ def test_port_tools_validate_in_python_and_solve_in_the_native_core():
     assert document['cables']['guides'][0]['tool']['tilt_along_deg'] == 30
     hole = run('assembly.solve', {'document': document})['cables']['drillings'][0]
     assert hole['tool']['tool_angle_deg'] == pytest.approx(30)
-    assert hole['tool']['cut_limits'] == ['tool_angle', 'slot_shape']
-    assert hole['port_status'] == 'marker_only'
+    # The native CAD adapter (#231) cuts tilted and shaped ports on round tubes.
+    assert hole['tool']['cut_limits'] == []
+    assert hole['port_status'] == 'cad_cut'
     assert len(hole['tool']['opening']['developed_mm']) == 48
 
 

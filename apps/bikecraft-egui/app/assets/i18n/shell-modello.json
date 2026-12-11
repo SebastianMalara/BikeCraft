@@ -222,5 +222,29 @@
   "es": "no se muestra",
   "fr": "non affiché",
   "pt": "não mostrado"
+ },
+ "m3d_marker_host": {
+  "it": "solo marcatore: nessuna parete da forare",
+  "en": "marker only: no wall to cut",
+  "de": "nur Markierung: keine Wand zum Schneiden",
+  "es": "solo marcador: sin pared que cortar",
+  "fr": "repère seul : pas de paroi à percer",
+  "pt": "só marcador: sem parede para cortar"
+ },
+ "m3d_marker_section": {
+  "it": "solo marcatore: sezione non ancora forata",
+  "en": "marker only: section not cut yet",
+  "de": "nur Markierung: Querschnitt noch nicht geschnitten",
+  "es": "solo marcador: sección aún sin cortar",
+  "fr": "repère seul : section pas encore percée",
+  "pt": "só marcador: secção ainda sem corte"
+ },
+ "m3d_marker_route": {
+  "it": "guaina non modellata",
+  "en": "housing not modelled",
+  "de": "Hülle nicht modelliert",
+  "es": "funda no modelada",
+  "fr": "gaine non modélisée",
+  "pt": "bainha não modelada"
  }
 }

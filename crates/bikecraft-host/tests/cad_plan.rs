@@ -365,3 +365,140 @@ fn native_step_operation_supports_full_and_single_body_exports() {
     .unwrap_err();
     assert_eq!(error.key, "validation_error");
 }
+
+/// The road frame with frame features (#231): a two-boss cage mount on the
+/// down tube, an M5 guide bolt under the BB shell, a 30° port and a vent on
+/// the down tube, a drain in the shell, a guide and a stop on the top tube,
+/// and one cable route. The Python CAD gate reopens its STEP.
+fn feature_frame(_: &Resources) -> Value {
+    serde_json::from_str(include_str!(
+        "../../../tests/fixtures/cad_features/feature-frame.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn frame_features_are_bodies_and_wall_holes_in_the_plan_and_preview() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let names: Vec<&str> = plan.bodies.iter().map(|b| b.name.as_str()).collect();
+    for name in [
+        "feature_bottle_boss_1",
+        "feature_bottle_boss_2",
+        "envelope_bottle_rail",
+        "envelope_bottle_cage_1",
+        "feature_guide-bolt_boss_1",
+        "feature_guide_1_sleeve",
+        "feature_guide_base",
+        "feature_stop_1_stop",
+    ] {
+        assert!(names.contains(&name), "{name}: {names:?}");
+    }
+    let holes = |name: &str| match &plan.bodies.iter().find(|b| b.name == name).unwrap().shape {
+        cad::Shape::Drilled { holes, .. } => holes.iter().map(|h| h.id.as_str()).collect(),
+        _ => Vec::new(),
+    };
+    assert_eq!(
+        holes("down_tube"),
+        ["bottle_boss_1", "bottle_boss_2", "port"]
+    );
+    assert_eq!(holes("top_tube"), ["vent"]);
+    assert_eq!(holes("bb_shell"), ["guide-bolt_boss_1", "drain"]);
+    let features = &plan.study["features"];
+    assert_eq!(features["holes"].as_array().unwrap().len(), 6);
+    assert_eq!(
+        features["markers"],
+        json!([{"id":"rear-brake","reason":"route"}])
+    );
+
+    // The preview shows the same bodies, names the route it only marks and
+    // no longer drops the features.
+    let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+    let ids: Vec<&str> = mesh.bodies.iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(ids, names);
+    assert!(mesh
+        .omitted
+        .iter()
+        .all(|s| s != "accessories" && s != "cables"));
+    assert_eq!(mesh.markers.len(), 1);
+    assert_eq!(mesh.markers[0].reason, "route");
+}
+
+/// STEP keeps one solid per plan body. Each hole is checked while cutting
+/// against the wall it crosses: moved off its tube, the cut is refused.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn frame_feature_holes_are_cut_in_step() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let mut plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    let export = bikecraft_cad::step::export(&plan, None).unwrap();
+    assert_eq!(export.report.solid_count, plan.bodies.len());
+    for name in ["down_tube", "top_tube", "bb_shell"] {
+        let row = export
+            .report
+            .bodies
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap();
+        let body = plan.bodies.iter().find(|b| b.name == name).unwrap();
+        let cad::Shape::Drilled { base, .. } = &body.shape else {
+            panic!("{name}")
+        };
+        let stock = bikecraft_cad::step::export(
+            &cad::Plan {
+                bodies: vec![cad::Body::new(name, (**base).clone())],
+                ..plan.clone()
+            },
+            None,
+        )
+        .unwrap();
+        // Exact kernel volumes: the holes removed wall, about what they cross.
+        let removed = stock.report.bodies[0].volume_mm3 - row.reopened_volume_mm3;
+        let expected = stock.report.bodies[0].expected_volume_mm3 - row.expected_volume_mm3;
+        assert!(
+            (removed / expected - 1.).abs() < 0.4,
+            "{name}: {removed} {expected}"
+        );
+    }
+    let shell = plan
+        .bodies
+        .iter_mut()
+        .find(|b| b.name == "bb_shell")
+        .unwrap();
+    let cad::Shape::Drilled { holes, .. } = &mut shell.shape else {
+        panic!()
+    };
+    holes[1].center_mm[0] += 60.;
+    let error = bikecraft_cad::step::export(&plan, Some("bb_shell")).unwrap_err();
+    assert!(error.contains("hole drain"), "{error}");
+}
+
+/// The side drawing lists every hole to drill (#230) with its type, thread,
+/// size and tool angle, beside the port schedule.
+#[test]
+fn drawing_sheet_lists_the_holes_to_drill() {
+    let resources = resources();
+    let document = feature_frame(&resources);
+    let sheet = bikecraft_presentation::preview(&document, "side", &resources).unwrap();
+    let svg = sheet["svg"].as_str().unwrap();
+    let table = &svg[svg.find("data-hole-table").expect("hole table")..];
+    let table = &table[..table.find("</g>").unwrap()];
+    for text in [
+        "bottle_boss_1",
+        "bottle_boss_2",
+        "guide-bolt_boss_1",
+        "port",
+        "vent",
+        "drain",
+        "Ø5",
+        "M5",
+        "10 × 5",
+        "30.0°",
+        "Angolo dall’alto (°)",
+    ] {
+        assert!(table.contains(text), "{text}");
+    }
+    assert!(!table.contains(">stop<") && !table.contains(">guide<"));
+}
