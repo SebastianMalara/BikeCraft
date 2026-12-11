@@ -63,9 +63,11 @@ All lengths are millimetres. Limits are inclusive. Values outside them, and para
 | Lugged brazing (`lugged_brazed`) | `gap_mm` radial clearance | 0.05 | 0.02–0.15 | Capillary brazing clearance. AWS Brazing Handbook tables give about 0.025–0.125 mm for silver (BAg) and 0.05–0.125 mm for copper–zinc (RBCuZn) fillers |
 | | `socket_depth_mm` lug socket depth | 20 | 5–60 | Typical steel lug sockets. Use the lug maker's figure when known |
 | | `filler_alloy` | `silver_56` | silver, brass | Silver or brass, as the issue specifies |
+| | `socket_cut` | `square` | `square`, `partial` | How the tube end is cut in the lug (#233): square, or square with a partial miter against a tube inside the lug |
 | Bonded lugs (`bonded`) | `adhesive_gap_mm` bondline | 0.15 | 0.05–0.5 | Structural epoxy data sheets usually ask for a bondline of about 0.1–0.2 mm. The outer bounds are BikeCraft limits |
 | | `socket_depth_mm` lug socket depth | 30 | 10–80 | Bonded sockets are deeper than brazed ones. BikeCraft nominal |
 | | `lug_material` | `aluminium` | `aluminium`, `carbon` | Carbon or aluminium lugs |
+| | `socket_cut` | `square` | `square`, `partial` | As for lugged brazing |
 | Sleeve or overlap (`sleeved`) | `gap_mm` radial gap | 0.1 | 0–1 | Same meaning as the seat sleeve's `radial_gap_mm` |
 | | `overlap_mm` overlap length | 40 | 10–150 | BikeCraft bound. The seat sleeve's own length stays in `seat_sleeve` |
 
@@ -132,6 +134,6 @@ The MCP tool is `project_joining(document, changes=None)`. A geometry edit throu
 Later issues read `bikecraft_core::joining::resolve(spec, resources)`. It returns one `Effective` row per joint: `id`, `members`, `materials`, `source`, `method` (`None` when not set) and `parameters`. `Effective::number("gap_mm")` gives one numeric value.
 
 - #229 reads the method for its heat-related vent advisory. Unset or bonded joints add no heat.
-- #233 treats a joint with no method, or `gap_mm` 0, as today's zero-gap miter.
+- #233 treats a joint with no method, or `gap_mm` 0, as today's zero-gap miter. It reads `joining::cut_rule(spec, joint)`, which resolves the method, gap, socket depth or overlap and socket cut without the materials, and publishes the resolved cut as the miter study's `cut_profile` ([Joint method cuts](miter-templates.md#joint-method-cuts-233)).
 - #234 uses `fillet_radius_mm` and the filler.
 - #236 uses the whole row.

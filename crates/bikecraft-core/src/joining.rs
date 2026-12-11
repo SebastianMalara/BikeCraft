@@ -61,6 +61,8 @@ pub struct Setting {
     pub filler_alloy: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lug_material: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub socket_cut: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -113,6 +115,14 @@ pub const FILLERS: &[(&str, &str, &[Method], &str)] = &[
 ];
 
 pub const LUG_MATERIALS: [&str; 2] = ["aluminium", "carbon"];
+
+/// How a lugged or bonded tube end is cut (#233): square through the socket, or
+/// a partial miter against a tube that meets it inside the lug.
+pub const SOCKET_CUTS: [&str; 2] = ["square", "partial"];
+
+fn socketed(method: Method) -> bool {
+    matches!(method, LuggedBrazed | Bonded)
+}
 
 /// The stable ids of the main-triangle and rear joints.
 pub const JOINTS: &[&str] = &[
@@ -194,6 +204,14 @@ impl Setting {
             {
                 return Err(invalid(format!(
                     "{at}: filler alloy {alloy} is not available for {}",
+                    method.id()
+                )));
+            }
+        }
+        if let Some(cut) = &self.socket_cut {
+            if !socketed(method) || !SOCKET_CUTS.contains(&cut.as_str()) {
+                return Err(invalid(format!(
+                    "{at}: socket cut {cut} does not apply to {}",
                     method.id()
                 )));
             }
@@ -404,6 +422,64 @@ fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'s
     }
 }
 
+/// A numeric parameter of `method`: the joint's value, else the frame default's
+/// when it has the same method, else the table default.
+fn effective_number(
+    own: &Setting,
+    frame: Option<&Setting>,
+    method: Method,
+    key: &str,
+) -> Option<(f64, Source)> {
+    let (fallback, ..) = limit(method, key)?;
+    let get = |s: &Setting| {
+        numbers(s)
+            .into_iter()
+            .find(|n| n.0 == key)
+            .and_then(|n| n.1)
+    };
+    Some(
+        get(own)
+            .map(|v| (v, Source::Joint))
+            .or_else(|| frame.and_then(get).map(|v| (v, Source::Frame)))
+            .unwrap_or((fallback, Source::Method)),
+    )
+}
+
+/// How one joint's tube end is cut (#233), without its materials.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CutRule {
+    pub method: Method,
+    /// TIG/fillet fit-up gap, lug or sleeve radial clearance, or bondline.
+    pub gap_mm: f64,
+    /// Lug socket depth or sleeve overlap; 0 for a mitered end.
+    pub depth_mm: f64,
+    /// A partial miter against a tube inside the lug.
+    pub partial: bool,
+}
+
+/// The cut rule of joint `id` (the miter variant `down_bb` reads
+/// `down_bb_seat`), or `None` while its method is not set.
+pub fn cut_rule(spec: &FrameSpec, id: &str) -> Option<CutRule> {
+    let id = if id == "down_bb" { "down_bb_seat" } else { id };
+    let joining = spec.joining.as_ref()?;
+    let none = Setting::default();
+    let own = joining.joints.get(id).unwrap_or(&none);
+    let default = joining.default.as_ref().unwrap_or(&none);
+    let method = own.method.or(default.method)?;
+    let frame = (default.method == Some(method)).then_some(default);
+    let number = |key| effective_number(own, frame, method, key).map_or(0., |n| n.0);
+    let cut = own
+        .socket_cut
+        .as_ref()
+        .or(frame.and_then(|f| f.socket_cut.as_ref()));
+    Some(CutRule {
+        method,
+        gap_mm: number("gap_mm") + number("adhesive_gap_mm"),
+        depth_mm: number("socket_depth_mm") + number("overlap_mm"),
+        partial: socketed(method) && cut.is_some_and(|c| c == "partial"),
+    })
+}
+
 /// One effective parameter: `{value, source}`.
 fn param(value: Value, source: Source) -> Value {
     json!({"value": value, "source": source})
@@ -448,21 +524,10 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                         .map(|v| (v, Source::Joint))
                         .or_else(|| frame.and_then(get).map(|v| (v, Source::Frame)))
                 };
-                for &(m, key, fallback, ..) in NUMBERS {
-                    if m != method {
-                        continue;
+                for &(m, key, ..) in NUMBERS.iter().filter(|n| n.0 == method) {
+                    if let Some((value, from)) = effective_number(&own, frame, m, key) {
+                        row.parameters.insert(key, param(value.into(), from));
                     }
-                    let number = |s: &Setting| {
-                        numbers(s)
-                            .into_iter()
-                            .find(|n| n.0 == key)
-                            .and_then(|n| n.1)
-                    };
-                    let (value, from) = number(&own)
-                        .map(|v| (v, Source::Joint))
-                        .or_else(|| frame.and_then(number).map(|v| (v, Source::Frame)))
-                        .unwrap_or((fallback, Source::Method));
-                    row.parameters.insert(key, param(value.into(), from));
                 }
                 if uses_filler(method) {
                     let base = row.materials.first().copied().unwrap_or("steel");
@@ -485,6 +550,11 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     let (value, from) = pick(|s| s.lug_material.clone().map(Value::from))
                         .unwrap_or(("aluminium".into(), Source::Method));
                     row.parameters.insert("lug_material", param(value, from));
+                }
+                if socketed(method) {
+                    let (value, from) = pick(|s| s.socket_cut.clone().map(Value::from))
+                        .unwrap_or(("square".into(), Source::Method));
+                    row.parameters.insert("socket_cut", param(value, from));
                 }
                 row.diagnostics = incompatibilities(method, &row);
             }
@@ -561,7 +631,8 @@ pub fn report(spec: &FrameSpec, resources: &Resources) -> Value {
                 })
                 .collect();
             json!({"id": m, "materials": m.materials(), "parameters": parameters,
-                   "filler_alloy": uses_filler(m), "lug_material": m == Bonded})
+                   "filler_alloy": uses_filler(m), "lug_material": m == Bonded,
+                   "socket_cut": socketed(m)})
         })
         .collect();
     let fillers: Vec<Value> = FILLERS
@@ -572,7 +643,8 @@ pub fn report(spec: &FrameSpec, resources: &Resources) -> Value {
         .collect();
     json!({"default": stored.default, "overrides": stored.joints, "joints": rows,
            "inactive_overrides": inactive, "diagnostics": diagnostics,
-           "catalog": {"methods": methods, "fillers": fillers, "lug_materials": LUG_MATERIALS}})
+           "catalog": {"methods": methods, "fillers": fillers, "lug_materials": LUG_MATERIALS,
+                       "socket_cuts": SOCKET_CUTS}})
 }
 
 fn incompatible(spec: &FrameSpec, resources: &Resources) -> Vec<Value> {

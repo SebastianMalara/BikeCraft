@@ -230,5 +230,85 @@
     "es": "Cada unión usa el valor del cuadro salvo que tenga su propio método. Los proyectos sin método muestran «método no definido» y conservan su geometría. Los valores son orientaciones de fabricación.",
     "fr": "Chaque assemblage utilise la valeur du cadre sauf s'il a sa propre méthode. Les projets sans méthode affichent « méthode non définie » et gardent leur géométrie. Les valeurs sont des indications de fabrication.",
     "pt": "Cada união usa a predefinição do quadro, salvo se tiver método próprio. Os projetos sem método mostram «método não definido» e mantêm a geometria. Os valores são orientações de fabrico."
+  },
+  "joints.socket_cut": {
+    "it": "Taglio nell'innesto",
+    "en": "Socket cut",
+    "de": "Schnitt in der Muffe",
+    "es": "Corte en el encaje",
+    "fr": "Coupe dans l’emboîtement",
+    "pt": "Corte no encaixe"
+  },
+  "joints.socket_cut.square": {
+    "it": "Dritto",
+    "en": "Square",
+    "de": "Gerade",
+    "es": "Recto",
+    "fr": "Droit",
+    "pt": "Reto"
+  },
+  "joints.socket_cut.partial": {
+    "it": "Sgolatura parziale sul tubo interno",
+    "en": "Partial miter on the inner tube",
+    "de": "Teilausklinkung am inneren Rohr",
+    "es": "Entallado parcial en el tubo interior",
+    "fr": "Grugeage partiel sur le tube intérieur",
+    "pt": "Recorte parcial no tubo interior"
+  },
+  "joints.cutHelp": {
+    "it": "Dime e distinta di taglio seguono il metodo: la luce allontana la sgolatura dal tubo d'appoggio; le estremità con congiunzione, incollate o a manicotto si tagliano dritte nel punto più profondo della sgolatura, con un segno alla profondità d'innesto o di sovrapposizione. Il taglio parziale segue solo il piantone dentro la congiunzione del movimento centrale.",
+    "en": "Templates and the cut list follow the method: a gap moves the miter away from the mating tube; lugged, bonded and sleeved ends are cut square at the deepest point of the miter, with a mark at the socket depth or overlap. A partial cut follows only the seat tube inside the bottom bracket lug.",
+    "de": "Schablonen und Zuschnittliste folgen dem Verfahren: Ein Spalt rückt die Ausklinkung vom Anschlussrohr ab; gemuffte, geklebte und gesteckte Enden werden am tiefsten Punkt der Ausklinkung gerade geschnitten, mit einer Markierung bei Einstecktiefe oder Überlappung. Ein Teilschnitt folgt nur dem Sitzrohr in der Tretlagermuffe.",
+    "es": "Las plantillas y la lista de corte siguen el método: la holgura aleja el entallado del tubo de unión; los extremos con racor, pegados o con manguito se cortan rectos en el punto más profundo del entallado, con una marca a la profundidad de encaje o de solape. El corte parcial solo sigue al tubo del sillín dentro del racor del pedalier.",
+    "fr": "Les gabarits et la liste de coupe suivent la méthode : le jeu éloigne le grugeage du tube d’appui ; les extrémités à raccord, collées ou à manchon sont coupées droites au point le plus profond du grugeage, avec un repère à la profondeur d’emboîtement ou de recouvrement. La coupe partielle ne suit que le tube de selle dans le raccord de boîtier.",
+    "pt": "Os moldes e a lista de corte seguem o método: a folga afasta o recorte do tubo de apoio; as extremidades com união, coladas ou com manga são cortadas retas no ponto mais fundo do recorte, com uma marca na profundidade de encaixe ou de sobreposição. O corte parcial só segue o tubo do selim dentro da união do movimento pedaleiro."
+  },
+  "miter.cut.title": {
+    "it": "Taglio del metodo",
+    "en": "Cut for the joint method",
+    "de": "Schnitt nach Verfahren",
+    "es": "Corte según el método",
+    "fr": "Coupe selon la méthode",
+    "pt": "Corte conforme o método"
+  },
+  "miter.cut.miter": {
+    "it": "sgolatura completa",
+    "en": "full miter",
+    "de": "volle Ausklinkung",
+    "es": "entallado completo",
+    "fr": "grugeage complet",
+    "pt": "recorte completo"
+  },
+  "miter.cut.square": {
+    "it": "taglio dritto nell'innesto",
+    "en": "square cut in the socket",
+    "de": "gerader Schnitt in der Muffe",
+    "es": "corte recto en el encaje",
+    "fr": "coupe droite dans l’emboîtement",
+    "pt": "corte reto no encaixe"
+  },
+  "miter.cut.partial": {
+    "it": "taglio dritto con sgolatura parziale sul tubo interno",
+    "en": "square cut with a partial miter on the inner tube",
+    "de": "gerader Schnitt mit Teilausklinkung am inneren Rohr",
+    "es": "corte recto con entallado parcial en el tubo interior",
+    "fr": "coupe droite avec grugeage partiel sur le tube intérieur",
+    "pt": "corte reto com recorte parcial no tubo interior"
+  },
+  "miter.cut.gap": {
+    "it": "luce {gap} mm",
+    "en": "gap {gap} mm",
+    "de": "Spalt {gap} mm",
+    "es": "holgura {gap} mm",
+    "fr": "jeu {gap} mm",
+    "pt": "folga {gap} mm"
+  },
+  "miter.cut.mark": {
+    "it": "taglio a {cut} mm, segno a {mark} mm dal centro della giunzione",
+    "en": "cut at {cut} mm, mark at {mark} mm from the joint centre",
+    "de": "Schnitt bei {cut} mm, Markierung bei {mark} mm ab der Verbindungsmitte",
+    "es": "corte a {cut} mm, marca a {mark} mm del centro de la unión",
+    "fr": "coupe à {cut} mm, repère à {mark} mm du centre de la jonction",
+    "pt": "corte a {cut} mm, marca a {mark} mm do centro da junção"
   }
 }

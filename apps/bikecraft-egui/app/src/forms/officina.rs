@@ -802,6 +802,24 @@ fn miter(ctx: &Ctx) -> Form {
     let depth = lang.f("miter.measure.depth", &[("low", &low), ("high", &high)]);
     let text = [source, target_text, development, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
     form.push(line("result", ctx.t("miter.preview.title"), text));
+    // #233: the cut the joint's method gives (gap, square socket cut and mark).
+    let cut = &result["cut_profile"];
+    if let Some(method) = cut["method"].as_str() {
+        let mut parts =
+            vec![ctx.t(&format!("joints.method.{method}")), ctx.t(&format!("miter.cut.{}", cut["kind"].as_str().unwrap_or("miter")))];
+        if cut["gap_mm"].as_f64().is_some_and(|g| g > 0.) {
+            parts.push(lang.f("miter.cut.gap", &[("gap", &number(lang, &cut["gap_mm"]))]));
+        }
+        if cut["socket_mark_mm"].is_number() {
+            parts.push(
+                lang.f(
+                    "miter.cut.mark",
+                    &[("cut", &number(lang, &cut["end_station_mm"])), ("mark", &number(lang, &cut["socket_mark_mm"]))],
+                ),
+            );
+        }
+        form.push(line("cut", ctx.t("miter.cut.title"), parts.join(" · ")));
+    }
     push_preview(&mut form, ctx.t("miter.preview.title"), miter_preview_svg(app));
     let setup = &result["head_setup"];
     if truthy(setup) {

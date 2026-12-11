@@ -39,9 +39,11 @@ so a miter reference on them is rejected. The miter study develops round,
 elliptical and single linear round taper sources; on another section (a
 rectangular custom tube, for example) a miter reference is refused with the
 study's own message instead of guessing an edge. The report gives the joint, the cut
-depth, the edge station, the study status and `cut_basis: zero_gap_outer_cut`.
-When joining methods change the cut, the method-aware cut replaces this lookup
-at the same seam.
+depth, the edge station, the study status and the `cut_basis`. The edge is the
+joint method's resolved outer cut (#233): `zero_gap_outer_cut` while the joint
+has no method or a zero gap, `method_outer_cut` once a fit-up gap, lug socket
+or sleeve changes the cut. A feature measured from the miter edge then moves
+with the cut.
 
 ## Angular position
 

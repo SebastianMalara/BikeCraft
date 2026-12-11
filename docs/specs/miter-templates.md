@@ -117,6 +117,32 @@ Richiede `cupsfilter`, il filtro macOS `cgpdftops` e Ghostscript (`gs`). Genera 
 
 Per controllare una stampante, esporta la dima PDF, stampa sul formato scelto usando **dimensioni effettive / 100%**, disattiva «adatta alla pagina» e misura il righello da 100 mm su ogni foglio con uno strumento adatto. Registra formato, stampante, impostazione di scala, strumento, lunghezza misurata e scarto rispetto a 100 mm. Per dime su più fogli allinea le croci: i 15 mm indicano la sovrapposizione delle aree utili, non dei fogli interi. In orizzontale i margini laterali di 12 mm portano a 39 mm la sovrapposizione dei fogli interi; in verticale entrano anche i margini superiore e inferiore. Controlla la sovrapposizione e le croci di allineamento; ripeti la verifica dopo ogni cambio di stampante o impostazioni. Se la misura non è adeguata alle tolleranze richieste, correggi la stampa e ripeti la misura prima dell’uso. I controlli digitali non sono una misura su carta né una qualifica dell’attrezzaggio fisico.
 
+## Joint method cuts (#233)
+
+The [joining method](joining.md) of a joint changes its cut. A joint without a method, or with a TIG or fillet-brazed method and a zero gap, keeps the full-contact miter above: the samples, SVG, PDF, DXF and CNC program are byte-identical to a project without `joining`.
+
+| Method | Cut | Template |
+| --- | --- | --- |
+| TIG, fillet brazing | Full miter against the mating envelope grown by `gap_mm` on its radius. Every cut point lies on the host's outside surface plus the gap. | Outer and inner traces of the offset cut. |
+| Lugged brazing, bonded lugs (`socket_cut` `square`, the default) | Square cut at the deepest station of the zero-gap miter (outer and inner walls, every mating tube), so the end clears the host. | One straight trace at that station and a dash-dot socket mark at the cut plus `socket_depth_mm` (layer `SOCKET` in the DXF). |
+| Lugged brazing, bonded lugs (`socket_cut` `partial`) | Square at the deepest station against the main host, mitered with the gap against a second tube inside the lug. Only `down_bb_seat` has one (the seat tube in the BB lug); elsewhere the cut stays square and `partial_without_internal_target` is true. | The square part, the partial miter and the socket mark. |
+| Sleeve or overlap | Square, as the lugged default. The sleeve bore is the tube's outside diameter plus twice `gap_mm`. | Straight trace and an overlap mark at the cut plus `overlap_mm`. |
+
+The radial gap of lugs and sleeves (`gap_mm`, `adhesive_gap_mm`) is the bore clearance of the socket; it does not move the square cut. The mark is drawn at the lug mouth, where the visible tube begins: the tube is cut `socket_depth_mm` (or `overlap_mm`) longer than its visible length, as the cut list shows (#235).
+
+### Cut profile
+
+Every straight study reports `cut_profile`, the single resolved cut that templates, the CNC backplot, the fitted-tube CAD end cuts, the optional CAD miters, miter-edge feature placement (#225) and the cut list (#235) read:
+
+- `joint`: the joining id (`down_bb` reads `down_bb_seat`); `method`: the effective method or `null`;
+- `kind`: `miter`, `square` or `partial`; `gap_mm`; `depth_mm` and `depth_kind` (`socket` or `overlap`) for socket ends;
+- `end_station_mm`: the square cut's station from the joint centre along the inward axis; `socket_mark_mm`: the mark's station; both `null` for a miter or when the zero-gap miter is incomplete;
+- `cutters`: the finite solids that remove the tube end, each with `start_mm`, `end_mm`, `outside_diameters_mm` and `diameter_basis` (`project` and the other target bases, `fit_up_gap`, or `socket_square_cut` for the coaxial cylinder that makes the square cut). In `space: ground` they are placed like `target`.
+
+The samples' `axial_mm`, the depth ranges and `solid_overlap` are those of the method's cut. Curved bridge ends keep the zero-gap miter and report no `cut_profile`.
+
+[Tests](../../crates/bikecraft-core/src/miters/method_tests.rs): the gap cut against an independent offset cylinder, zero-gap byte equality for SVG, PDF, DXF and CNC, the lugged square cut and socket mark, the partial cut in the BB lug, the sleeve overlap mark and the fitted-tube CAD cutter.
+
 ## Limiti e verifica
 
 L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare le giunzioni ai forcellini, sorgenti con conicità a tratti, ovali variabili o curve, altre quote e una distinta di taglio completa. Le [quote d’officina e la distinta attuale](workshop-report.md) coprono il perimetro geometrico disponibile. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
@@ -133,7 +159,7 @@ Dalla CLI, ripetere `--miter-joint` con `plan`, `build`, `assembly-build` o `job
 bikecraft job-start telaio.json --miter-joint top_head --miter-joint down_head --miter-joint down_bb_seat
 ```
 
-Ogni estrusione sottrattiva usa l’inviluppo esterno finito dello sterzo salvato, della scatola del movimento centrale o del tratto cilindrico del piantone e ha come bersaglio il singolo tubo. Lo sterzo salvato può essere cilindrico o conico. I diametri di prova del dialogo agiscono solo sulla dima. I tagli rifiutano profili incompleti, volume non convergente o sovrapposizioni possibili con altri tagli sullo stesso tubo. Il volume è integrato attraverso lo spessore e confrontato dopo un raffinamento numerico. La differenza tra i due passi è un indicatore di convergenza.
+Ogni estrusione sottrattiva usa l’inviluppo esterno finito dello sterzo salvato, della scatola del movimento centrale o del tratto cilindrico del piantone e ha come bersaglio il singolo tubo. With a joining method the cutters are the study's `cut_profile.cutters` instead: the envelope grown by the gap, or the coaxial square cutter of a socket end (#233). Lo sterzo salvato può essere cilindrico o conico. I diametri di prova del dialogo agiscono solo sulla dima. I tagli rifiutano profili incompleti, volume non convergente o sovrapposizioni possibili con altri tagli sullo stesso tubo. Il volume è integrato attraverso lo spessore e confrontato dopo un raffinamento numerico. La differenza tra i due passi è un indicatore di convergenza.
 
 La verifica confronta i volumi, controlla che i corpi di accoppiamento mantengano volume e separazione e cerca sulle parti tagliate le superfici con l’asse e il raggio del bersaglio. Per i coni controlla il raggio alla posizione assiale del punto di superficie. Il controllo si ripete sui file nativo e STEP riaperti. Ai bordi tagliati l’inviluppo deve rientrare nel grezzo; gli estremi che il taglio non raggiunge devono coincidere con il grezzo entro 0,1 mm. L’offset dell’estremo tagliato tra nativo e STEP è registrato nel rapporto. L’inventario di massa segue il progetto salvato e non include i tagli opzionali del CAD. [Prove](../../tests/test_cad_miters.py)
 

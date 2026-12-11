@@ -302,17 +302,29 @@ pub(crate) struct Template<'a> {
     depth: f64,
     outer: Vec<Point>,
     inner: Vec<Point>,
+    /// #233: the lug socket or sleeve overlap line and its depth past the cut.
+    mark: Vec<Point>,
+    mark_depth: f64,
 }
+
+/// A socket mark: the developed line and its depth past the square cut.
+pub(crate) type Mark = Option<(Vec<Point>, f64)>;
 
 impl<'a> Template<'a> {
     pub(crate) fn new(
         label: &'a str,
         touches_edge: bool,
         clock: [f64; 5],
-        outer: Vec<Point>,
-        inner: Vec<Point>,
+        [outer, inner]: [Vec<Point>; 2],
+        mark: Mark,
     ) -> Self {
-        let depth = outer.iter().chain(&inner).map(|p| p[1]).fold(0., f64::max);
+        let (mark, mark_depth) = mark.unwrap_or_default();
+        let depth = outer
+            .iter()
+            .chain(&inner)
+            .chain(&mark)
+            .map(|p| p[1])
+            .fold(0., f64::max);
         Self {
             label,
             language: Language::It,
@@ -323,6 +335,8 @@ impl<'a> Template<'a> {
             depth,
             outer,
             inner,
+            mark,
+            mark_depth,
         }
     }
 
@@ -332,9 +346,10 @@ impl<'a> Template<'a> {
         radius: f64,
         slope: f64,
         length: f64,
-        mut outer: Vec<Point>,
-        mut inner: Vec<Point>,
+        [mut outer, mut inner]: [Vec<Point>; 2],
+        mark: Mark,
     ) -> Self {
+        let (mut mark, mark_depth) = mark.unwrap_or_default();
         let slant = slope.hypot(1.);
         let sector = std::f64::consts::TAU * slope.abs() / slant;
         let wrap = std::f64::consts::TAU * radius;
@@ -349,7 +364,12 @@ impl<'a> Template<'a> {
                 slant * z - slope.signum() * 2. * radial * (angle / 2.).sin().powi(2),
             ]
         };
-        let depth = outer.iter().chain(&inner).map(|p| p[1]).fold(0., f64::max);
+        let depth = outer
+            .iter()
+            .chain(&inner)
+            .chain(&mark)
+            .map(|p| p[1])
+            .fold(0., f64::max);
         let mut clock = std::array::from_fn(|i| {
             let s = wrap * i as f64 / 4.;
             [
@@ -357,12 +377,17 @@ impl<'a> Template<'a> {
                 project([s, (depth + 5. / slant).min(length)]),
             ]
         });
-        for p in outer.iter_mut().chain(&mut inner) {
+        for p in outer.iter_mut().chain(&mut inner).chain(&mut mark) {
             *p = project(*p);
         }
         let mut lo = [f64::INFINITY; 2];
         let mut hi = [f64::NEG_INFINITY; 2];
-        for p in outer.iter().chain(&inner).chain(clock.iter().flatten()) {
+        for p in outer
+            .iter()
+            .chain(&inner)
+            .chain(&mark)
+            .chain(clock.iter().flatten())
+        {
             for axis in 0..2 {
                 lo[axis] = lo[axis].min(p[axis]);
                 hi[axis] = hi[axis].max(p[axis]);
@@ -371,6 +396,7 @@ impl<'a> Template<'a> {
         for p in outer
             .iter_mut()
             .chain(&mut inner)
+            .chain(&mut mark)
             .chain(clock.iter_mut().flatten())
         {
             for axis in 0..2 {
@@ -387,7 +413,25 @@ impl<'a> Template<'a> {
             clock,
             outer,
             inner,
+            mark,
+            mark_depth,
         }
+    }
+
+    /// The socket mark's caption, e.g. "Socket depth mark · 20 mm".
+    fn mark_caption(&self) -> String {
+        format!(
+            "{} {} mm",
+            self.language.choose(
+                "Segno profondità innesto ·",
+                "Socket depth mark ·",
+                "Markierung Einstecktiefe ·",
+                "Marca de profundidad de encaje ·",
+                "Repère de profondeur d’emboîtement ·",
+                "Marca de profundidade de encaixe ·",
+            ),
+            self.language.number(self.mark_depth, 1)
+        )
     }
 
     pub(crate) fn localized(mut self, language: Language, joint: &str) -> Self {
@@ -524,6 +568,22 @@ impl<'a> Template<'a> {
             }
             svg.push_str(r#""/>"#);
         }
+        if let Some([x, y]) = self.mark.first() {
+            let _ = write!(
+                svg,
+                r##"<polyline stroke="#963a00" stroke-dasharray="4 1 1 1" points=""##
+            );
+            for [x, y] in &self.mark {
+                let _ = write!(svg, "{:.6},{:.6} ", 10. + x, 30. + y);
+            }
+            let caption = self.mark_caption();
+            let _ = write!(
+                svg,
+                r##""/><text x="{:.6}" y="{:.6}" fill="#963a00" stroke="none" font-family="sans-serif" font-size="3.2">{caption}</text>"##,
+                12. + x,
+                29. + y
+            );
+        }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
         for [[x, y], [end_x, end_y]] in self.clock {
@@ -598,19 +658,25 @@ impl<'a> Template<'a> {
         };
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
-        out.push_str("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n5\n");
-        for (layer, color) in [
+        let socket = !self.mark.is_empty();
+        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket));
+        let layers = [
             ("0", 7),
             ("OUTER", 7),
             ("INNER", 5),
             ("CLOCK", 8),
             ("SCALE", 3),
-        ] {
+            ("SOCKET", 1),
+        ];
+        for (layer, color) in &layers[..5 + usize::from(socket)] {
             let _ = write!(out, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
         }
         out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
         dxf_path(&mut out, "OUTER", &self.outer);
         dxf_path(&mut out, "INNER", &self.inner);
+        if socket {
+            dxf_path(&mut out, "SOCKET", &self.mark);
+        }
         for line in self.clock {
             dxf_path(&mut out, "CLOCK", &line);
         }
@@ -825,7 +891,17 @@ impl<'a> Template<'a> {
         pdf_path(&mut content, self.outer.iter().copied().map(project));
         content.set_dash_pattern([pt(1.5), pt(1.)], 0.);
         pdf_path(&mut content, self.inner.iter().copied().map(project));
+        if !self.mark.is_empty() {
+            content.set_dash_pattern([pt(4.), pt(1.), pt(1.), pt(1.)], 0.);
+            pdf_path(&mut content, self.mark.iter().copied().map(project));
+        }
         content.restore_state();
+        if let Some(&[_, y]) = self.mark.first() {
+            let at = project([x0, y])[1];
+            if at > top - view_h && at < top {
+                self.pdf_text(&mut content, MARGIN + 2., at + 1., 7., &self.mark_caption());
+            }
+        }
         for (index, label) in [
             (
                 0,

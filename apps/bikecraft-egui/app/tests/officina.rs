@@ -575,3 +575,18 @@ fn officina_screenshots() {
         shot(&mut h, "miters-progetto");
     }
 }
+
+/// #233: a bonded-lug joint's window says how the tube is cut and the template
+/// shows the square cut with its socket mark.
+#[test]
+fn lugged_miter_window_shows_the_square_cut_and_socket_mark() {
+    let mut a = app(Lang::En);
+    let mut doc = example("albarda-m");
+    doc["joining"] = json!({"default": {"method": "bonded", "socket_depth_mm": 25}});
+    open(&mut a, doc);
+    compute_miter(&mut a, "miter_templates", "top_head");
+    let line = a.form().unwrap().field("cut").expect("cut line").hint.clone().unwrap_or_default();
+    assert!(line.starts_with("Bonded lugs · square cut in the socket"), "{line}");
+    assert!(line.contains("mark at"), "{line}");
+    assert!(preview_field(&a).unwrap().contains("Socket depth mark · 25.0 mm"));
+}

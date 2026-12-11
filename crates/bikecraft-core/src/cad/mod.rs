@@ -509,7 +509,10 @@ fn fitted_ends(
         {
             return Err(rejected(format!("{id}: incomplete end cut")));
         }
-        cuts.push(read(&report["target"], "end cut target")?);
+        // #233: the method's cutters (gap-offset host, square socket cut).
+        for cutter in array(&report["cut_profile"], "cutters")? {
+            cuts.push(read(cutter, "end cut")?);
+        }
         volume_mm3 -= removed;
         for row in array(&report, "samples")? {
             for skin in ["outer", "inner"] {

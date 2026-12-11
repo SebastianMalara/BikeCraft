@@ -15,6 +15,8 @@ use crate::{
 };
 
 mod curved_bridge;
+#[cfg(test)]
+mod method_tests;
 
 type Point = [f64; 3];
 const STEPS: usize = 720;
@@ -1166,17 +1168,83 @@ pub(crate) fn study_resolved(
     let developed = source.section.developed_generators(up, side);
     let circumference = developed.last().unwrap().1;
     let clock = std::array::from_fn(|i| developed[i * (STEPS / 4)].1);
-    let samples: Vec<_> = developed
-        .into_iter()
-        .map(|(angle, wrap_mm)| {
-            let ray = source.section.generator(angle);
-            Sample {
-                wrap_mm,
-                outer: source.cut(&ray, &targets, false),
-                inner: source.cut(&ray, &targets, true),
+    let sample = |cutters: &[Target]| -> Vec<Sample> {
+        developed
+            .iter()
+            .map(|&(angle, wrap_mm)| {
+                let ray = source.section.generator(angle);
+                Sample {
+                    wrap_mm,
+                    outer: source.cut(&ray, cutters, false),
+                    inner: source.cut(&ray, cutters, true),
+                }
+            })
+            .collect()
+    };
+    // #233: the joint method decides the cutters. A miter clears the mating
+    // envelope by the fit-up gap; a lug or sleeve end is cut square where the
+    // zero-gap miter is deepest, or (partial) square against the main host and
+    // mitered with the gap against a second tube inside the lug.
+    let rule = crate::joining::cut_rule(spec, joint);
+    let gap = rule.map_or(0., |r| r.gap_mm);
+    let socket = rule.filter(|r| r.depth_mm > 0.);
+    let partial = socket.is_some_and(|r| r.partial) && envelopes.len() > 1;
+    let mut samples = sample(&targets);
+    let mut cut_envelopes: Vec<(Point, Point, [f64; 2])> = if socket.is_none() && gap > 0. {
+        envelopes
+            .iter()
+            .map(|&(a, b, [d0, d1])| (a, b, [d0 + 2. * gap, d1 + 2. * gap]))
+            .collect()
+    } else {
+        envelopes.clone()
+    };
+    let mut square = None;
+    if socket.is_some() {
+        let primary = if partial {
+            sample(&targets[..1])
+        } else {
+            std::mem::take(&mut samples)
+        };
+        let deepest = primary
+            .iter()
+            .flat_map(|p| [&p.outer, &p.inner])
+            .map(|cut| cut.as_ref().map(|c| c.axial_mm))
+            .try_fold(0_f64, |deepest, axial| Some(deepest.max(axial?)));
+        if let Some(station) = deepest {
+            let reach =
+                source.section.radii[0].max(source.section.radii[1]) + (taper * length).abs() + 1.;
+            cut_envelopes = vec![(
+                sub(origin, axis),
+                add(origin, scale(axis, station)),
+                [2. * reach; 2],
+            )];
+            if partial {
+                let (a, b, [d0, d1]) = envelopes[1];
+                cut_envelopes.push((a, b, [d0 + 2. * gap, d1 + 2. * gap]));
             }
-        })
-        .collect();
+            square = Some(station);
+        } else if !partial {
+            samples = primary;
+        }
+    }
+    let cutters = cut_envelopes
+        .iter()
+        .map(|&(start, end, diameters)| Target::new(start, end, diameters))
+        .collect::<CoreResult<Vec<_>>>()?;
+    if gap > 0. || square.is_some() {
+        samples = sample(&cutters);
+    }
+    if let Some(station) = square {
+        // The square cutter's end face is the cut, not an edge of the host.
+        for cut in samples
+            .iter_mut()
+            .flat_map(|p| [p.outer.as_mut(), p.inner.as_mut()])
+            .flatten()
+        {
+            cut.on_target_end &= cut.axial_mm > station + EPS;
+        }
+    }
+    let mark = square.zip(socket).map(|(station, r)| station + r.depth_mm);
     let missing = samples[..STEPS]
         .iter()
         .filter(|p| p.outer.is_none() || p.inner.is_none())
@@ -1236,6 +1304,12 @@ pub(crate) fn study_resolved(
             .iter()
             .map(|sample| [sample.wrap_mm, sample.inner.as_ref().unwrap().axial_mm])
             .collect();
+        let mark = mark.map(|at| {
+            (
+                samples.iter().map(|p| [p.wrap_mm, at]).collect(),
+                at - square.unwrap(),
+            )
+        });
         if taper != 0. {
             return Template::conical(
                 label,
@@ -1243,16 +1317,31 @@ pub(crate) fn study_resolved(
                 source.section.radii[0],
                 taper,
                 length,
-                outer,
-                inner,
+                [outer, inner],
+                mark,
             );
         }
-        Template::new(label, status == "target_end_contact", clock, outer, inner)
+        Template::new(
+            label,
+            status == "target_end_contact",
+            clock,
+            [outer, inner],
+            mark,
+        )
     });
     let template = template.map(|value| value.localized(language, joint));
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
+    let basis = if head_diameters.is_some() {
+        "explicit_analysis_input"
+    } else if declared_flange {
+        "declared_dropout_flange"
+    } else if dropout {
+        "declared_dropout_hood"
+    } else {
+        "project"
+    };
     let mut result = json!({
         "joint": joint, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
         "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":(!oval && taper == 0.).then_some(width),
@@ -1261,18 +1350,43 @@ pub(crate) fn study_resolved(
             "origin_mm":origin, "inward_axis":axis, "seam_direction":up, "quarter_turn_direction":side,
             "wall_stations_from_joint_mm":source.profile},
         "target":{"start_mm":start,"end_mm":end,"outside_diameters_mm":diameters,
-            "diameter_basis":if head_diameters.is_some() {"explicit_analysis_input"}
-                else if declared_flange {"declared_dropout_flange"}
-                else if dropout {"declared_dropout_hood"} else {"project"}},
+            "diameter_basis":basis},
         "wrap_mm":circumference, "outer_depth_range_mm":range(false), "inner_depth_range_mm":range(true),
         "missing_generators":missing, "end_contact_generators":edge,
         "samples":samples, "template_svg":svg,
         "limitations":["Sampled curves for one joint; verify on actual stock and print at 100%.",
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
-            "No weld allowance, structural assessment or change to the STEP model."]
+            if rule.is_some() {"The cut follows the joint's method: nominal fabrication guidance, not a structural assessment."}
+            else {"No weld allowance, structural assessment or change to the STEP model."}]
+    });
+    // The resolved cut profile (#233) that templates, CNC, the CAD end cuts,
+    // feature placement (#225) and the cut list (#235) read.
+    let cutter_rows: Vec<Value> = cut_envelopes
+        .iter()
+        .enumerate()
+        .map(|(i, (a, b, d))| {
+            let basis = match (square, i, gap > 0.) {
+                (Some(_), 0, _) => "socket_square_cut",
+                (_, _, true) => "fit_up_gap",
+                _ if i == 0 => basis,
+                _ => "project",
+            };
+            json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis})
+        })
+        .collect();
+    result["cut_profile"] = json!({
+        "joint": if joint == "down_bb" {"down_bb_seat"} else {joint},
+        "method": rule.map(|r| r.method),
+        "kind": match (socket, partial) {(None, _) => "miter", (Some(_), false) => "square", _ => "partial"},
+        "gap_mm": gap,
+        "depth_mm": socket.map(|r| r.depth_mm),
+        "depth_kind": socket.map(|r| if r.method == crate::joining::Method::Sleeved {"overlap"} else {"socket"}),
+        "end_station_mm": square, "socket_mark_mm": mark,
+        "partial_without_internal_target": socket.is_some_and(|r| r.partial) && !partial,
+        "cutters": cutter_rows,
     });
     if extra.is_some() {
-        result["estimated_removed_mm3"] = json!(source.overlap_volume(&targets, 180, 4));
+        result["estimated_removed_mm3"] = json!(source.overlap_volume(&cutters, 180, 4));
     }
     if rear {
         let full_start = decode_point(&stay["start_mm"]);
@@ -1337,19 +1451,19 @@ pub(crate) fn study_resolved(
     let flange_tool =
         declared_flange && flange["wall_mm"].is_number() && status == "lateral_contact";
     if measure_volume && (!declared_flange || flange_tool) {
-        let coarse = source.overlap_volume(&targets, 360, 4);
-        let volume = source.overlap_volume(&targets, 1440, 8);
+        let coarse = source.overlap_volume(&cutters, 360, 4);
+        let volume = source.overlap_volume(&cutters, 1440, 8);
         // Project the entire finite envelope on the original tube direction.
         // This conservative interval is used to reject competing cuts.
         let axis = unit(sub(b, a))?;
         let mut interval = [length, 0_f64];
-        for (&(start, end, diameters), target) in envelopes.iter().zip(&targets) {
+        for (&(start, end, diameters), target) in cut_envelopes.iter().zip(&cutters) {
             let radial_projection = (1. - dot(axis, target.axis).powi(2)).max(0.).sqrt();
             let [lower, upper] = [start, end].map(|point| dot(sub(point, a), axis));
             let max_radius = diameters[0].max(diameters[1]) / 2.;
             let padding = max_radius * radial_projection;
             let (mut lo, mut hi) = (lower.min(upper) - padding, lower.max(upper) + padding);
-            if (targets.len() > 1 || bridge || extra.is_some()) && radial_projection > EPS {
+            if (cutters.len() > 1 || bridge || extra.is_some()) && radial_projection > EPS {
                 // A point on the source can reach the cylinder only while its
                 // centerline is within the sum of the two radii.
                 let perpendicular = |p| sub(p, scale(target.axis, dot(p, target.axis)));
@@ -1376,10 +1490,10 @@ pub(crate) fn study_resolved(
             "refinement_delta_mm3":(volume - coarse).abs(),
             "source_axis_interval_mm":interval,
         });
-        if targets.len() > 1 {
+        if cutters.len() > 1 && square.is_none() {
             // A wholly contained target leaves no distinct face for CAD to verify.
-            let bb = source.overlap_volume(&targets[..1], 1440, 8);
-            let seat = source.overlap_volume(&targets[1..], 1440, 8);
+            let bb = source.overlap_volume(&cutters[..1], 1440, 8);
+            let seat = source.overlap_volume(&cutters[1..], 1440, 8);
             result["solid_overlap"]["active_targets"] = json!(if volume - bb <= EPS {
                 vec!["target"]
             } else if volume - seat <= EPS {

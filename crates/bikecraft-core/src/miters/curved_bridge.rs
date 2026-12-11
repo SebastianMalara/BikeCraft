@@ -329,8 +329,9 @@ pub(super) fn study(
         });
     }
     let [outer, inner] = profiles;
-    let template = (!curved && (render_svg || export.is_some()))
-        .then(|| Template::new(label, false, clock, outer, inner).localized(language, name));
+    let template = (!curved && (render_svg || export.is_some())).then(|| {
+        Template::new(label, false, clock, [outer, inner], None).localized(language, name)
+    });
     let mut result = json!({
         "joint":name, "status":"lateral_contact",
         "sample_step_deg":(curved || !oval).then_some(360. / STEPS as f64),

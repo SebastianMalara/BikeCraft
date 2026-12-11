@@ -943,6 +943,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         pose.spatial_fields(item);
                     }
                 }
+                if let Some(cutters) = report.pointer_mut("/cut_profile/cutters") {
+                    pose.spatial_fields(cutters);
+                }
             }
             Ok(report)
         }
