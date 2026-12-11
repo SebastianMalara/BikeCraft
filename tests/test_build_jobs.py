@@ -215,3 +215,22 @@ def test_mass_reports_bind_stale_data_to_built_revision_and_manifest(tmp_path):
     assert json.loads(frame['record_json'])['source']=='scale fixture'
     bom_path.write_text('damaged')
     assert jobs.status(started['job_id'])['error']['code']=='artifact_corrupt'
+
+
+def test_finished_jobs_past_the_retention_period_are_deleted(tmp_path, monkeypatch):
+    # Ponytail audit #257: finished CAD job folders were never deleted.
+    jobs = BuildJobs(tmp_path)
+    monkeypatch.setattr(jobs, '_launch', lambda folder, job: (jobs._save(folder, job), job)[1])
+    document = json.loads(Path('examples/albarda-custom-m.json').read_text())
+    old, recent, running, undated = (jobs.start(document, key) for key in ('old', 'recent', 'running', 'undated'))
+    for job, status, age_days in ((old, 'complete', 31), (recent, 'failed', 1), (running, 'running', 90), (undated, 'complete', None)):
+        path = tmp_path / job['job_id'] / 'job.json'
+        stored = json.loads(path.read_text())
+        stored.update(status=status, updated_at=None if age_days is None else time.time() - age_days * 86400)
+        if age_days is None:
+            del stored['updated_at'], stored['created_at']  # ages from the file, not from 1970
+        path.write_text(json.dumps(stored))
+    jobs.start(document, 'new')
+    assert not (tmp_path / old['job_id']).exists()
+    assert all((tmp_path / job['job_id']).is_dir() for job in (recent, running, undated))
+    assert jobs.removed == {old['job_id']}

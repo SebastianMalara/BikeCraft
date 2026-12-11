@@ -377,9 +377,12 @@ pub struct Probe {
     pub sheet_view: Option<Rect>,
 }
 
+static NEXT_DOC_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 /// One open project: its document, file, history, drawing, view and panel.
 pub struct Doc {
-    /// Stable id for the tab (egui ids, saves that finish after a tab switch).
+    /// Stable id for the tab (egui ids, saves that finish after a tab switch), unique
+    /// in the process: caches keyed by it outlive an app (tests make many).
     pub id: u64,
     /// The document shown: the history's current step, or the live result of a drag
     /// in progress (committed when the drag ends).
@@ -451,7 +454,6 @@ pub struct BikeCraftApp {
     pub tabs: [usize; 3],
     pub docs: Vec<Doc>,
     pub active: usize,
-    next_id: u64,
     /// Bumped whenever the drawing to rasterise changes (redraw, theme, tab switch).
     pub generation: u64,
     pub raster: Raster,
@@ -622,7 +624,6 @@ impl BikeCraftApp {
             tabs: [0; 3],
             docs: Vec::new(),
             active: 0,
-            next_id: 1,
             generation: 0,
             raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4], false) },
             drag: None,
@@ -861,7 +862,7 @@ impl BikeCraftApp {
             }
         };
         let doc = Doc {
-            id: self.next_id,
+            id: NEXT_DOC_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             history: History::new(document.clone(), kind, "", saved),
             document,
             path,
@@ -874,10 +875,9 @@ impl BikeCraftApp {
             sheet: Default::default(),
             model: Default::default(),
         };
-        self.next_id += 1;
+        self.cancel_drag();
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
-        self.drag = None;
         self.reference_frame = false;
         self.generation += 1;
         self.screen = Screen::Work;
@@ -905,10 +905,19 @@ impl BikeCraftApp {
         self.load(Engine::sample_document(), None, "example", true);
     }
 
+    /// Drop a drag in progress and put back the committed document it was changing,
+    /// so the drawing never shows geometry that the history (and Save) lacks.
+    fn cancel_drag(&mut self) {
+        if self.drag.take().is_some() && self.has_doc() && self.doc().document != *self.doc().history.document() {
+            self.doc_mut().document = self.doc().history.document().clone();
+            self.redraw();
+        }
+    }
+
     pub fn switch_to(&mut self, i: usize) {
         if i < self.docs.len() && i != self.active {
+            self.cancel_drag();
             self.active = i;
-            self.drag = None;
             self.pending_cmd = None;
             self.generation += 1;
         }
@@ -933,11 +942,11 @@ impl BikeCraftApp {
         if i >= self.docs.len() {
             return;
         }
+        self.cancel_drag();
         self.docs.remove(i);
         if self.active > i || self.active >= self.docs.len() {
             self.active = self.active.saturating_sub(1);
         }
-        self.drag = None;
         self.pending_cmd = None;
         self.generation += 1;
         if self.docs.is_empty() {

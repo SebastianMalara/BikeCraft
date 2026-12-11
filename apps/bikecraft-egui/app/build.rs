@@ -1,10 +1,12 @@
 //! Text tables for the web build (`src/i18n.rs`), written into `OUT_DIR`:
 //! - `i18n/shell*.json`: copies of the shell tables (`assets/i18n/shell*.json`) with
 //!   Italian and English only, which the wasm app embeds;
-//! - `web-i18n/lang.<code>.json` for the languages it does not embed: one file per
-//!   language, `{"shell": {key: text}, "studio": {key: text}}`, with every shell table
-//!   merged (a key in two shell files fails the build) and Studio's table. `build-web.sh`
-//!   copies them next to the page; picking a language fetches its one file.
+//! - `web-i18n/lang.<code>.json` for every language but Italian: one file per language,
+//!   `{"shell": {key: text}, "studio": {key: text}}`, with every shell table merged (a
+//!   key in two shell files fails the build) and Studio's table, which the wasm app
+//!   embeds only in Italian. `build-web.sh` copies them next to the page; the page
+//!   fetches the active language's file at start, and picking another language fetches
+//!   its one file.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +15,7 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 const EMBEDDED: [&str; 2] = ["it", "en"];
-const FETCHED: [&str; 4] = ["de", "es", "fr", "pt"];
+const FETCHED: [&str; 5] = ["en", "de", "es", "fr", "pt"];
 
 fn read(path: &Path) -> Map<String, Value> {
     println!("cargo:rerun-if-changed={}", path.display());

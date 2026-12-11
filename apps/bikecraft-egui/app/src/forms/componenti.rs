@@ -37,16 +37,6 @@ fn unchanged(_: &Draft<'_>) -> Outcome {
     Ok(None)
 }
 
-fn operation(app: &BikeCraftApp, name: &str, payload: Value) -> Result<Value, String> {
-    let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":name,"payload":payload}), app.engine.resources());
-    if response["ok"] == true {
-        Ok(response["result"].clone())
-    } else {
-        let error = &response["errors"][0];
-        Err(error["message"].as_str().or(error["code"].as_str()).unwrap_or("error").into())
-    }
-}
-
 fn edit(app: &BikeCraftApp, name: &str, key: &str, value: Value) -> Outcome {
     app.engine.operation(name, json!({"document":app.doc().document,(key):value})).map(Some)
 }
@@ -766,8 +756,21 @@ fn apply_brakes(d: &Draft<'_>) -> Outcome {
             changes.insert("caliper_envelope".into(), caliper);
         }
         if hardware_dirty {
+            // The core needs every dimension once there is hardware (none after "Clear
+            // hardware"): name the missing ones rather than send a partial object.
+            let lang = d.app.lang();
+            let missing: Vec<&str> = HARDWARE
+                .iter()
+                .filter(|(k, _)| *k != "nut_bore_depth_mm" && !hardware[*k].is_number())
+                .map(|(_, label)| lang.t(label))
+                .collect();
+            if !missing.is_empty() {
+                return Err(lang.f("fit.missing", &[("labels", &missing.join(", "))]));
+            }
             if shape["bore_kind"] == "through" {
-                hardware.as_object_mut().unwrap().remove("nut_bore_depth_mm");
+                if let Some(fields) = hardware.as_object_mut() {
+                    fields.remove("nut_bore_depth_mm");
+                }
             }
             if shape["bore_kind"].as_str().is_some_and(|v| !v.is_empty()) {
                 hardware["nut_shape"] = shape;
@@ -1369,21 +1372,54 @@ fn update_outline(app: &BikeCraftApp, form: &Form, draft: &[String], record: &mu
     Ok(())
 }
 
+type Inspection = Result<Vec<Vec<String>>, String>;
+/// The last inspection: document, language, slots and its rows.
+type Inspected = Option<(Value, String, Vec<String>, Inspection)>;
+
+thread_local! {
+    // Forms are rebuilt every frame: keep the inspector's rows for the last
+    // document, language and slots, so inspect and validate run once per change.
+    static INSPECTED: std::cell::RefCell<Inspected> = const { std::cell::RefCell::new(None) };
+    static INSPECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times the inspector has run the core on this thread (tests:
+/// repaints must not).
+#[doc(hidden)]
+pub fn inspections() -> usize {
+    INSPECTIONS.get()
+}
+
 fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
-    // The Studio library calls inspect for mounted bindings. Validate each
-    // portable preset of the active part, and show its status alongside its name.
     let doc = &c.app.doc().document;
     let has_binding = slots.iter().any(|slot| doc["component_presets"].get(*slot).is_some());
     if !has_binding {
         return;
     }
-    let result = match operation(c.app, "component.inspect", json!({"document":doc})) {
-        Ok(value) => value,
-        Err(message) => {
-            form.notes.push(message);
-            return;
+    let lang = c.app.lang().code();
+    let inspection = INSPECTED.with_borrow_mut(|cached| {
+        if let Some((document, language, keys, rows)) = cached.as_ref() {
+            if document == doc && language == lang && keys.iter().map(String::as_str).eq(slots.iter().copied()) {
+                return rows.clone();
+            }
         }
-    };
+        let rows = inspect(c, doc, slots);
+        *cached = Some((doc.clone(), lang.into(), slots.iter().map(|slot| slot.to_string()).collect(), rows.clone()));
+        rows
+    });
+    match inspection {
+        Ok(rows) => {
+            table(c, form, "binding", "library.parameters", &["catalogPreset.component", "library.part", "componenti.status"], rows)
+        }
+        Err(message) => form.notes.push(message),
+    }
+}
+
+fn inspect(c: &Ctx, doc: &Value, slots: &[&str]) -> Inspection {
+    // The Studio library calls inspect for mounted bindings. Validate each
+    // portable preset of the active part, and show its status alongside its name.
+    INSPECTIONS.set(INSPECTIONS.get() + 1);
+    let result = c.app.engine.query("component.inspect", json!({"document":doc}))?;
     let mut rows = Vec::new();
     for &slot in slots {
         let binding = &doc["component_presets"][slot];
@@ -1403,7 +1439,7 @@ fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
             .find(|row| row["slot"] == slot)
             .and_then(|row| row["status"].as_str())
             .unwrap_or("unsupported_generator");
-        let valid = operation(c.app, "component.validate", json!({"preset":binding}));
+        let valid = c.app.engine.query("component.validate", json!({"preset":binding}));
         rows.push(vec![
             slot_label(c, slot),
             string(binding, "name").into(),
@@ -1413,7 +1449,7 @@ fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
             },
         ]);
     }
-    table(c, form, "binding", "library.parameters", &["catalogPreset.component", "library.part", "componenti.status"], rows);
+    Ok(rows)
 }
 
 const CATALOG_SLOTS: &[&str] = &[
@@ -1460,18 +1496,17 @@ fn slot_label(c: &Ctx, slot: &str) -> String {
 
 fn registry(app: &BikeCraftApp) -> &'static Value {
     static REGISTRY: OnceLock<Value> = OnceLock::new();
-    REGISTRY.get_or_init(|| operation(app, "component.library", json!({})).unwrap_or_default())
+    REGISTRY.get_or_init(|| app.engine.query("component.library", json!({})).unwrap_or_default())
 }
 
 fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
     static ROWS: OnceLock<Vec<Value>> = OnceLock::new();
     ROWS.get_or_init(|| {
         // The curated facts in Studio's component references are extracted from
-        // this catalog. Read it once, retaining only selectable snapshots.
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../../../../src/bikecraft/data/catalog.json")).expect("embedded catalog");
-        let sources: BTreeMap<_, _> = catalog["sources"].as_array().into_iter().flatten().map(|s| (string(s, "id"), s)).collect();
-        let refs: BTreeMap<_, _> = catalog["components"].as_array().into_iter().flatten().map(|v| (string(v, "id"), v)).collect();
+        // the engine's catalogue records, retaining only selectable snapshots.
+        let catalog = engine::catalog_records();
+        let sources: BTreeMap<_, _> = catalog.sources.iter().map(|s| (string(s, "id"), s)).collect();
+        let refs: BTreeMap<_, _> = catalog.components.iter().map(|v| (string(v, "id"), v)).collect();
         let built_in: BTreeMap<_, _> = registry(app)["presets"]
             .as_array()
             .into_iter()
@@ -1480,10 +1515,9 @@ fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
                 library_snapshot(preset, refs.get(string(preset, "id")).copied()).map(|snapshot| (string(preset, "id"), snapshot))
             })
             .collect();
-        let mut rows: Vec<_> = catalog["components"]
-            .as_array()
-            .into_iter()
-            .flatten()
+        let mut rows: Vec<_> = catalog
+            .components
+            .iter()
             .filter(|row| !built_in.contains_key(string(row, "id")))
             .flat_map(|row| reference_snapshots(row, &sources))
             .collect();
@@ -2064,7 +2098,7 @@ fn merge_library(app: &BikeCraftApp, additions: &[Value]) -> Result<String, Stri
         presets.insert(id, preset.clone());
     }
     let input = json!({"library_version":1,"presets":presets.into_values().collect::<Vec<_>>()});
-    let valid = operation(app, "component.validate_library", json!({"library":input}))?;
+    let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
     Ok(valid["library"].to_string())
 }
 
@@ -2285,7 +2319,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             "library_import" => {
                 let raw = panel_text(app, "library_json").unwrap_or_default();
                 let input: Value = serde_json::from_str(&raw).map_err(|_| app.lang().t("componenti.invalidLibrary").to_string())?;
-                let valid = operation(app, "component.validate_library", json!({"library":input}))?;
+                let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
                 update_library(app, valid["library"]["presets"].as_array().map_or(&[], Vec::as_slice))?;
                 app.form_select("library_mode", "transfer".into());
                 app.toast(app.lang().t("library.saved"), false);
@@ -2303,7 +2337,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             .and_then(|value| value.parse::<u64>().ok())
             .filter(|&value| value > 0)
             .ok_or_else(|| app.lang().t("componenti.invalidRevision").to_string())?;
-        let result = operation(app, "component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
+        let result = app.engine.query("component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
         let preset = &result["preset"];
         update_library(app, std::slice::from_ref(preset))?;
         app.form_select("preset", preset_id(preset));
@@ -2327,7 +2361,7 @@ fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
         "library_review" => {
             // Studio's library preview runs component.apply without changing the
             // project. Confirming uses the same payload and adds one undo step.
-            let result = operation(app, "component.apply", payload)?;
+            let result = app.engine.query("component.apply", payload)?;
             let report = json!({"fingerprint":fingerprint,"result":{"changes":result["changes"],"warnings":result["warnings"]}});
             app.form_select("library_review", report.to_string());
             Ok(None)
@@ -2384,8 +2418,7 @@ fn placement(app: &BikeCraftApp, sel: &BTreeMap<String, String>, roll: f64, offs
         let id = sel.get(key).map_or(fallback, String::as_str);
         json!({"name":id,"origin_mm":points[id],"basis":"derived"})
     };
-    operation(
-        app,
+    app.engine.query(
         "component.place",
         json!({"request":{
             "source":datum("source","bb"),"target":datum("target","head_top"),"roll_deg":roll,"offset_mm":offset,"facing":facing,

@@ -118,7 +118,9 @@ class MultiUserAccess:
     def _limited(self, action):
         # Bound both online guesses and concurrent KDF memory/CPU use. No IPs
         # or account names are retained, including behind a reverse proxy.
-        if not self._login_lock.acquire(blocking=False):
+        # Overlapping sign-ins wait their turn (one KDF at a time) instead of
+        # being refused; only a long queue is.
+        if not self._login_lock.acquire(timeout=5):
             raise RateLimited
         try:
             if not self._attempts.check(True):

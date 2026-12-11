@@ -116,13 +116,15 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   Settings › General and View › Language. Studio's tables (4 780 keys each) are
   ported unchanged; the shell's own keys (333 in U2) are in `shell.json`, checked in tests
   for every language and placeholder. Starter projects take their localised names
-  (Road, Straße, Route…). The web build embeds Italian and English only; `build.rs`
-  writes two-language copies of the shell tables and, for German, Spanish, French
-  and Portuguese, one `lang.<code>.json` each (every shell table merged plus Studio's
-  table, about 78 KB brotli), which `build-web.sh` puts in `i18n/` next to the page.
-  Picking one of those languages fetches its file (one request, parsed in 1–3 ms),
-  with English shown until it arrives and a toast plus English if the download
-  fails. Native embeds all six.
+  (Road, Straße, Route…). The web build embeds the shell tables in Italian and English
+  and Studio's table in Italian only; `build.rs` writes one `lang.<code>.json` for
+  each other language (every shell table merged plus Studio's table, about 78 KB
+  brotli), which `build-web.sh` puts in `i18n/` next to the page. When the active
+  language (the address's `?lang=`, else the saved setting, else Italian) is not
+  Italian, the page fetches its file while the module downloads and the app installs
+  it before the first frame. Picking another language fetches its file (one request,
+  parsed in 1–3 ms), with the embedded English and Italian text shown until it
+  arrives and a toast plus English if the download fails. Native embeds all six.
 - **Canvas navigation**: the wheel zooms around the pointer (or pans, Settings ›
   Navigation); trackpad two-finger scroll pans and pinch zooms around the pointer;
   middle-button drag and Space + drag pan; ⌘+ / ⌘− zoom around the centre of the
@@ -414,6 +416,13 @@ revision archive, encrypted sharing and templates): 17.66 MB raw, 5.97 MB gzip,
 **Budget raised to 4.26 MB (4 260 000 bytes)** for wave 2 by the user's decision
 (2026-12-10): 6 366 bytes left. The next large item that could leave the module is
 the embedded component catalogue (2.49 MB raw, about 84 KB brotli).
+Wave 3 audit fixes, with the catalogue and Studio's English table out of the module
+(`catalog.json` and `i18n/lang.en.json`, fetched beside it): 14.85 MB raw, 5.77 MB
+gzip, 4 119 009 bytes brotli (−134 831; 140 991 bytes left). The catalogue is
+84 197 bytes brotli and each fetched language file about 77 KB; an Italian start
+fetches only the catalogue. The DejaVu subset stays in the module: the first frame
+draws with it (symbols in the interface, the drawing of a project opened at start).
+`tools/check-startup-size.sh` fails the build above the budget.
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three
 runs, brotli served by a local static server. U1 grows by the six message tables

@@ -75,6 +75,10 @@ impl eframe::App for EframeApp {
         #[cfg(target_family = "wasm")]
         if self.app.frames == 1 {
             first_frame_mark();
+            // Smokes: `?crash_test=1` checks that a panic shows the page's message.
+            if app::env("crash_test").is_some() {
+                panic!("crash test");
+            }
         }
     }
 

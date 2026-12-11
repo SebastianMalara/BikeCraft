@@ -716,3 +716,21 @@ fn generate_screenshots() {
         }
     }
 }
+
+#[test]
+fn a_finished_build_survives_more_edits_than_the_history_keeps() {
+    // Ponytail audit #254: builds were keyed by the first history step, which the
+    // 200-step history drops, so a finished build vanished after 200 edits.
+    let mut app = loaded("albarda-custom-m");
+    app.open_command("export_step");
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    assert!(matches!(genera::state(&app), State::Complete { current: true, .. }));
+    let mut document = app.doc().history.document().clone();
+    for i in 0..205 {
+        document["geometry"]["name"] = json!(format!("edit {i}"));
+        assert!(app.doc_mut().history.commit(document.clone(), "edit", ""));
+    }
+    assert!(matches!(genera::state(&app), State::Complete { current: false, .. }), "{:?}", genera::state(&app));
+    assert!(genera::built(&app).is_some());
+}

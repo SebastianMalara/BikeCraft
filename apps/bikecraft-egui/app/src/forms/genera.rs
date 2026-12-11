@@ -557,9 +557,10 @@ struct Entry {
 }
 
 thread_local! {
-    // Per project tab: its id and the revision it opened with (a build depends on
-    // the document only). The UI thread owns it; workers share `Shared`.
-    static BUILDS: RefCell<BTreeMap<(u64, String), Entry>> = RefCell::default();
+    // Per project tab, by its id: every load opens a new tab with a new id, so a
+    // tab's builds always belong to its own history. The UI thread owns it;
+    // workers share `Shared`.
+    static BUILDS: RefCell<BTreeMap<u64, Entry>> = RefCell::default();
 }
 
 static WAKER: Mutex<Option<egui::Context>> = Mutex::new(None);
@@ -579,13 +580,12 @@ fn wake() {
 }
 
 fn with_entry<R>(app: &BikeCraftApp, f: impl FnOnce(&mut Entry) -> R) -> R {
-    let doc = app.doc();
-    let key = (doc.id, doc.history.steps().first().map(|s| s.revision.clone()).unwrap_or_default());
+    let id = app.doc().id;
     BUILDS.with(|builds| {
         let mut builds = builds.borrow_mut();
         // Forget closed tabs.
-        builds.retain(|(id, _), _| *id == doc.id || app.doc_index(*id).is_some());
-        f(builds.entry(key).or_default())
+        builds.retain(|other, _| *other == id || app.doc_index(*other).is_some());
+        f(builds.entry(id).or_default())
     })
 }
 

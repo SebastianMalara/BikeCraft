@@ -262,12 +262,12 @@ fn beam_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 return Err(invalid(app));
             }
             let study: Value = serde_json::from_slice(&bytes).map_err(|_| invalid(app))?;
-            let loaded = report(app, "beam.document.load", json!({"study": study})).map_err(|_| invalid(app))?;
+            let loaded = app.engine.query("beam.document.load", json!({"study": study})).map_err(|_| invalid(app))?;
             beam_hold(app, &loaded);
         }
         BEAM_CREATE => {
-            let study = report(app, "beam.document.create", json!({"document": app.doc().document}))?;
-            let loaded = report(app, "beam.document.load", json!({"study": study}))?;
+            let study = app.engine.query("beam.document.create", json!({"document": app.doc().document}))?;
+            let loaded = app.engine.query("beam.document.load", json!({"study": study}))?;
             beam_hold(app, &loaded);
         }
         BEAM_SAVE_STUDY => {
@@ -277,7 +277,7 @@ fn beam_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
         BEAM_SAVE_PLAN => {
             let study = beam_study(app).ok_or_else(|| invalid(app))?;
-            let plan = report(app, "beam.compile", json!({"study": study}))?;
+            let plan = app.engine.query("beam.compile", json!({"study": study}))?;
             let bytes = serde_json::to_vec_pretty(&plan).map_err(|e| e.to_string())?;
             crate::io::export_file("beam-study-solidcraft-plan.json", &bytes)?;
             let counts = json!({
@@ -308,17 +308,6 @@ fn longtail_frame<'a>(app: &'a BikeCraftApp, source: &str) -> &'a Value {
         &longtail_preset().0
     } else {
         engine::frame(&app.doc().document)
-    }
-}
-
-/// The registry's write helper settles a returned document. Read-only operations
-/// return the report itself, so use the same contract with the app's resources.
-fn report(app: &BikeCraftApp, operation: &str, payload: Value) -> Result<Value, String> {
-    let reply = bikecraft_core::execute(&json!({"contract_version":1, "operation":operation, "payload":payload}), app.engine.resources());
-    if reply["ok"] == true {
-        Ok(reply["result"].clone())
-    } else {
-        Err(reply["errors"][0]["message"].as_str().unwrap_or_else(|| app.lang().t("special.failure")).to_owned())
     }
 }
 
@@ -396,7 +385,7 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Previe
         }
         payload["document"] = active.clone();
     }
-    let result = report(app, study.operation(), payload)?;
+    let result = app.engine.query(study.operation(), payload)?;
     Ok(Preview { result, geometry })
 }
 

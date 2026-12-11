@@ -421,3 +421,21 @@ def test_real_solidcraft_jobs_share_queue_but_keep_results_private(workspace):
         url = job['download']['step']
         other.request(url, status=404)
         assert client.request(url)[0].startswith(b'ISO-10303-21')
+
+
+def test_overlapping_sign_ins_wait_instead_of_failing(tmp_path):
+    # Ponytail audit #260: a second sign-in during another's KDF got HTTP 429.
+    access = MultiUserAccess('127.0.0.1', ORIGIN, MultiUserStore(tmp_path))
+    started, results = threading.Event(), []
+
+    def slow_kdf():
+        started.set()
+        threading.Event().wait(0.3)
+        return 'signed in'
+
+    first = threading.Thread(target=lambda: results.append(access._limited(slow_kdf)))
+    first.start()
+    started.wait(5)
+    results.append(access._limited(lambda: 'signed in'))
+    first.join(5)
+    assert results == ['signed in', 'signed in']

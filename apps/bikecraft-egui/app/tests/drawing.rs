@@ -427,3 +427,33 @@ fn dragging_a_dimension_line_changes_its_lane_in_one_step() {
     settle(&mut h);
     assert!(!bikecraft_presentation::standard_dimensions::layout(&app(&mut h).doc().document).is_empty());
 }
+
+#[test]
+fn switching_tabs_during_a_drag_keeps_the_shown_and_saved_document_equal() {
+    // Ponytail audit #255: switching tab mid-drag dropped the drag but kept its
+    // live geometry, which Save (the history's document) never had.
+    let mut h = with_project();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let i = app(&mut h).doc().drawing.nodes.iter().position(|n| n.id == "head").unwrap();
+    let a = app(&mut h).probe.handles[i].center();
+    h.event(Event::PointerMoved(a));
+    h.step();
+    h.event(Event::PointerButton { pos: a, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    for i in 1..=6 {
+        h.event(Event::PointerMoved(a + egui::vec2(5.0 * i as f32, 0.0)));
+        h.step();
+    }
+    let d = app(&mut h);
+    assert!(d.drag.is_some());
+    assert_ne!(d.doc().document, *d.doc().history.document(), "the drag moved the live document");
+    app(&mut h).switch_to(0);
+    h.event(Event::PointerButton { pos: a, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    app(&mut h).switch_to(1);
+    settle(&mut h);
+    let d = app(&mut h).doc();
+    assert_eq!(d.document, *d.history.document(), "what is shown is what Save writes");
+    assert!(!d.dirty());
+}

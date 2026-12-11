@@ -1,11 +1,11 @@
 //! Drivetrain editing, configuration and indexing studies.
 
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
 use super::{no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
-use crate::{app::BikeCraftApp, engine::Engine};
+use crate::app::BikeCraftApp;
 
 #[path = "../widgets/drive_grid.rs"]
 mod drive_grid;
@@ -80,15 +80,6 @@ fn attach(app: &mut BikeCraftApp, _: &str) -> Outcome {
 
 fn drive<'a>(c: &'a Ctx<'_>) -> &'a Value {
     &c.scene()["drivetrain"]["parameters"]
-}
-
-fn solve(engine: &Engine, op: &str, payload: Value) -> Result<Value, String> {
-    let reply = bikecraft_core::execute(&json!({"contract_version":1,"operation":op,"payload":payload}), engine.resources());
-    if reply["ok"] == true {
-        Ok(reply["result"].clone())
-    } else {
-        Err(value(&reply["errors"][0]["message"]))
-    }
 }
 
 // studio.js: drivetrainChanges → previewPayload. A drivetrain-only edit
@@ -1149,13 +1140,8 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 
 const BINDINGS: &[&str] = &["crankset", "cassette", "front_derailleur", "rear_derailleur"];
 
-fn catalog() -> &'static Value {
-    static DATA: OnceLock<Value> = OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(include_str!("../../../../../src/bikecraft/data/catalog.json")).expect("bundled catalog"))
-}
-
 fn records() -> &'static [Value] {
-    array(&catalog()["components"])
+    &crate::engine::catalog_records().components
 }
 
 fn record(id: &str) -> &'static Value {
@@ -1212,7 +1198,7 @@ fn snapshots(r: &Value) -> Vec<Value> {
         return Vec::new();
     }
     let sources: Vec<_> =
-        array(&r["source_ids"]).iter().filter_map(|id| array(&catalog()["sources"]).iter().find(|s| &s["id"] == id)).collect();
+        array(&r["source_ids"]).iter().filter_map(|id| crate::engine::catalog_records().sources.iter().find(|s| &s["id"] == id)).collect();
     let mut snapshot = json!({"catalog_version":1,"id":r["id"],"brand":r["brand"],
         "model":r.get("model").unwrap_or(&r["name"]),"variant":r["variant"].as_str().or(r["sku"].as_str()).unwrap_or(""),
         "parameters":params,"sources":sources,"interfaces":{},"other":{}});
@@ -1327,7 +1313,7 @@ fn lab_analyze(app: &BikeCraftApp, doc: &Value, study: Option<&Value>) -> Result
     if let Some(study) = study {
         payload["study"] = study.clone();
     }
-    solve(&app.engine, "drivetrain.lab.analyze", payload)
+    app.engine.query("drivetrain.lab.analyze", payload)
 }
 
 fn lab(c: &Ctx) -> Form {
@@ -1667,7 +1653,7 @@ fn apply_lab(d: &Draft) -> Outcome {
 }
 
 fn lab_export(app: &BikeCraftApp, study: Value, format: &str) -> Result<(), String> {
-    let export = solve(&app.engine, "drivetrain.lab.export", json!({"study":study, "format":format}))?;
+    let export = app.engine.query("drivetrain.lab.export", json!({"study":study, "format":format}))?;
     crate::io::export_file(value(&export["filename"]).as_str(), value(&export["content"]).as_bytes())
 }
 
