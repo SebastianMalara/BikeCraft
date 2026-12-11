@@ -312,13 +312,15 @@ registry (the plan's "Sharing the registry with K1"). The packages:
   project, a geometry or a photo, calibrated from two clicked points (A, B) and a
   template (P2b), JPG and PNG.
 - **P3 workshop**: miter templates and the frame bag, each with its preview.
-- **P4 exports**: PDF, SVG, PNG and DXF sheets, CSV, BOM, component and report
-  files, each drawing export with a preview of the file it makes; the new icons.
+- **P4 exports**: PDF, SVG, PNG/JPG/BMP and DXF sheets, CSV, BOM, component and
+  report files, each drawing export with a preview of the file it makes; the new
+  icons. What each platform offers today: **Exports** below.
 - **P5 3D view**: the wgpu model view (orbit, section, Fit view and zoom on the
   camera, an eye per body in the tree).
 - **P6 Generate, Export 3D, Open in**: the Rust CAD plan (C1–C4) builds the bodies;
-  OBJ/STL everywhere, STEP natively through OCCT; Open in SolidCraft or FreeCAD
-  only shows when the program is installed and reads "native app only" on the web.
+  OBJ meshes everywhere (no STL), STEP natively through OCCT; Open in SolidCraft or
+  FreeCAD only shows when the program is installed and reads "native app only" on
+  the web.
 - **Appearance**: the 2D canvas paints frame, fork and decals with the project's
   colours in both themes.
 
@@ -331,7 +333,44 @@ uncovered); the four timed walk-throughs at 1440 × 900 and 1024 × 768, 100 and
 landscape page, reopened); 36/36 output commands in the browser with no console
 errors; Compare calibrated from real browser clicks; Open in hidden with the CAD
 paths empty. **Not met:** the wasm is 4.67 MB brotli, 484 545 bytes over the U4
-budget of 4.19 MB (see Measurements); the split is U5's work.
+budget of 4.19 MB (see Measurements); the split is U5's work (since done: the
+encoders run in a lazy worker, see **Exports**).
+
+## Exports (Online and native)
+
+Checked against `forms/esporta.rs`, `forms/genera.rs` and the U5 worker at
+`a564fab8`. Online is the WebAssembly build; native is the packaged app.
+
+| Where | Control | File | Online | Native |
+| --- | --- | --- | --- | --- |
+| Disegno › Export › SVG | Download SVG | sheet or view SVG | yes | yes |
+| Disegno › Export › DXF | Download DXF | `bikecraft-<view>.dxf` (editable linework, mm) | yes, worker | yes |
+| Disegno › Export › PNG/JPG | Image format PNG, JPG or BMP | raster of the sheet or view | yes, worker | yes |
+| Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes |
+| Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes |
+| Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes |
+| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes |
+| Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes |
+| 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes |
+| 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ and STEP |
+| 3D › Export › Reports | Mass report; Bill of materials CSV; Verification report | `mass-report.json`; `BOM.csv`; `validation.json` | mass report and BOM | all three |
+| 3D › Export › STEP | Download STEP | `frame.step` | no ("native app only") | yes, after Generate |
+| 3D › Generate | Generate STEP; Open in SolidCraft / FreeCAD | STEP build, then the external program | no ("native app only") | yes (Open in only when installed) |
+| Tubes › Rear triangle | Export plates DXF (1:1, mm) | `<project>-dropout-plates.dxf` | yes | yes |
+
+The two CSV families live in different panels on purpose: Components only
+exports the BOM of the picked parts, Bill of materials the whole bike's mass BOM
+and the tube purchasing list; 3D › Reports offers the whole-bike BOM again as
+`BOM.csv` next to the mass report.
+
+**Worker status (U5, shipped in the build, `docs/u5-export-worker.md`):** on
+Online the PDF (single, multi-page and zip), bag template PDF, PNG/JPG/BMP,
+sheet DXF, zip and GIF encoders run in a lazy module worker (`export-worker.js`
+with the `export/` module and the DejaVu faces). It starts on the first such
+export, shows a progress card with Cancel and is not requested at startup.
+SVG, CSV, JSON, OBJ, the plate DXF and the core's miter PDF are written on the
+main thread; native calls every encoder directly. The Self-hosted package does
+not ship the egui web build yet.
 
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 
@@ -407,7 +446,7 @@ U3 with on-demand web languages (it/en embedded): 15.22 MB raw, 4.99 MB gzip, 3.
 U4 with P1 (sheet and views) and P4 (exports, icons, preview) merged: 18.56 MB raw,
 6.43 MB gzip, 4.50 MB brotli (P4 alone measured 4.49 MB). **Over budget:** the U4
 budget is U3 + 0.6 MB brotli (4.19 MB), so this is 0.31 MB over; splitting the
-wasm is U5's work.
+wasm is U5's work (done since, see U5 below).
 With P3, P5 (3D view), C3 (STEP off in the app) and the sleeved-chainstay CAD
 plan: 18.78 MB raw, 6.53 MB gzip, 4.57 MB brotli (0.38 MB over the U4 budget).
 With P6 (Generate, Export 3D, Open in; STEP stays native-only): 18.86 MB raw,
