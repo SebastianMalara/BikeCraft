@@ -26,6 +26,7 @@ mod drivetrain;
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod fenders;
+pub mod fillet;
 mod fit;
 mod fork_travel;
 mod frame_type;
@@ -942,6 +943,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     if let Some(item) = report.get_mut(key) {
                         pose.spatial_fields(item);
                     }
+                }
+                if let Some(cutters) = report.pointer_mut("/cut_profile/cutters") {
+                    pose.spatial_fields(cutters);
                 }
             }
             Ok(report)

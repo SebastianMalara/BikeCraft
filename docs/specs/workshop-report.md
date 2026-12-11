@@ -41,6 +41,25 @@ Per un carro dichiarato la distinta riporta separatamente le sgolature dei foder
 
 Un settore dichiarato per il singolo fodero prevale sul cilindro comune. Se la traccia supera il settore o raggiunge il bordo laterale, la distinta lascia vuote le distanze fra i tagli. Il dettaglio Studio e il campo JSON `flange_status` distinguono il motivo. Il CSV riporta lo stato del taglio. [Dime lato forcellino](miter-templates.md#dime-lato-forcellino)
 
+## Joint methods: finished and cut lengths (#235)
+
+Each modeled cut row also gives the joint method's cut from the miter study's `cut_profile` ([Joint method cuts](miter-templates.md#joint-method-cuts-233)): `method` (`null` when not set), `kind` (`miter`, `square` or `partial`), `gap_mm`, and for a lug or sleeve `depth_mm` with `depth_kind` (`socket` or `overlap`).
+
+When both cuts of a member pair up, `lengths` is the length contract for allowances, stock and labels:
+
+| Field | Meaning |
+| --- | --- |
+| `center_to_center_mm` | As the member row. |
+| `finished_mm` | The visible tube between the joints: long point to long point of a miter, or from the lug mouth or sleeve end of a socket end. |
+| `cut_mm` | The length to cut from stock: the axial envelope between the two cuts, which is the finished length plus each end's socket depth or overlap. A square socket cut sits at the deepest point of the zero-gap miter. |
+| `end_depths_mm` | The socket depth or overlap at the member's start and end (0 for a miter). |
+
+With no method, or TIG and fillet brazing at a zero gap, `cut_mm` and `finished_mm` equal the legacy `axial_envelope_mm`. A fit-up gap shortens both by at least the gap at each end.
+
+**Butting.** For a butted wall (catalogue or custom stock whose wall varies by more than 0.01 mm), the thin middle starts at the first wall station, counted from the joint centre (`wall_stations_from_joint_mm`), where the wall reaches its minimum. The joint reaches the deepest point of its cut, plus the socket depth or overlap for a lug or sleeve. When the thin middle starts before that, the member's `diagnostics` and the report's `cutlist.diagnostics` carry `butt_short` with `member`, `joint`, `thin_wall_from_joint_mm`, `joint_extent_mm`, `shortfall_mm` and a message naming the tube, the joint and the shortfall.
+
+The cut list CSV appends `finished_mm`, `cut_mm`, the start and end `method`, `kind` and `depth_mm`, and `butt_short_mm` (the largest shortfall of the member). In the egui app the cut list shows **Finished** and **Cut** columns, the method's cut for each end in the tube detail and each butt warning as a note. [Tests](../../crates/bikecraft-core/src/workshop.rs) cover a lugged top tube, a sleeved top tube end at the seat tube, a mixed frame and the butt warning.
+
 ## Finished-frame inspection
 
 The report also carries the finished-frame readings of the project (#242): `inspection.design` with the current design values, `inspection.records` with each record's design, measured value, signed deviation, tolerance and result, and `inspection_csv`. In the egui app the **Inspection** view of the workshop window lists them and downloads the CSV. The readings, their datum and how records stay bound to the measured revision are in [Finished-frame inspection](frame-inspection.md).

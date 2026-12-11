@@ -92,13 +92,21 @@ def apply_to_plan(plan, document, joints, command):
             previous.append([station - half, station + half])
         if any(lo <= b and hi >= a for a, b in previous):
             raise ValueError(f'{joint}: possibile sovrapposizione con un altro taglio sul tubo.')
-        targets = overlap.get('active_targets', ['target'])
-        cutters = []
-        for key in targets:
-            name = 'miter_' + joint.replace(':', '_').replace('-', '_')
-            if key == 'additional_target':
-                name += '_seat'
-            cutters.append(append_cutter(plan, command, name, {**source, "role":role}, report[key]))
+        name = 'miter_' + joint.replace(':', '_').replace('-', '_')
+        profile = report.get('cut_profile') or {}
+        if profile.get('kind', 'miter') != 'miter' or profile.get('gap_mm', 0) > 0:
+            # #233: the joint method's cutters (gap-offset host, square socket cut).
+            envelopes = [(name + ('_seat' if i else ''), c) for i, c in enumerate(profile['cutters'])]
+        else:
+            envelopes = [(name + ('_seat' if key == 'additional_target' else ''), report[key])
+                         for key in overlap.get('active_targets', ['target'])]
+        cutters = [append_cutter(plan, command, label, {**source, "role":role}, envelope)
+                   for label, envelope in envelopes]
+        for cutter, (_, envelope) in zip(cutters, envelopes):
+            if envelope.get('diameter_basis') == 'socket_square_cut':
+                # A square socket cut leaves a plane end, not a cutter cylinder face;
+                # the removed volume and the stock bounds verify it.
+                cutter['cutter_square'] = True
         cut = {
             'joint':joint, 'status':report['status'],
             'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
@@ -208,6 +216,8 @@ async def topology_for_cuts(call, body, cuts, *, include_cylinders=False):
 
 def has_cut_faces(cuts, topology):
     for cut in cutter_faces(cuts):
+        if cut.get('cutter_square'):
+            continue
         if 'cutter_arc' in cut:
             if not has_arc_face(topology, cut['cutter_arc'], cut['cutter_radius_mm']):
                 return False

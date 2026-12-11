@@ -173,13 +173,14 @@ impl Placement {
                 let at_end = self.reference == "miter_end";
                 let end_station = if at_end { length } else { 0. };
                 let direction = self.surface(host, end_station, basis)?.radial;
-                let (joint, depth, status) = miter_edge(tube, at_end, direction, geometry, spec)?;
+                let (joint, depth, status, basis) =
+                    miter_edge(tube, at_end, direction, geometry, spec)?;
                 let edge = if at_end { length - depth } else { depth };
                 (
                     edge,
                     if at_end { -1. } else { 1. },
                     json!({"kind":self.reference,"joint":joint,"cut_depth_mm":depth,
-                        "edge_station_mm":edge,"miter_status":status,"cut_basis":"zero_gap_outer_cut"}),
+                        "edge_station_mm":edge,"miter_status":status,"cut_basis":basis}),
                 )
             }
             _ => return Err(CoreError::validation("Unknown placement reference")),
@@ -749,7 +750,7 @@ fn miter_edge(
     radial: Vector,
     geometry: &Value,
     spec: &FrameSpec,
-) -> CoreResult<(&'static str, f64, String)> {
+) -> CoreResult<(&'static str, f64, String, &'static str)> {
     let joints: &[&'static str] = match (tube, at_end) {
         ("top_tube", false) => &["top_seat"],
         ("top_tube", true) => &["top_head"],
@@ -786,6 +787,13 @@ fn miter_edge(
                 continue;
             }
         };
+        // #233: the joint method's resolved outer cut (gap or socket).
+        let profile = &study["cut_profile"];
+        let basis = if profile["kind"] == "miter" && profile["gap_mm"] == 0. {
+            "zero_gap_outer_cut"
+        } else {
+            "method_outer_cut"
+        };
         let origin = vector(&study["source"]["origin_mm"])?;
         let axis = vector(&study["source"]["inward_axis"])?;
         let side = cross(axis, radial);
@@ -810,12 +818,12 @@ fn miter_edge(
             if a0 <= 0. && a1 >= 0. && a1 - a0 < PI {
                 let f = if a1 - a0 > 1e-12 { -a0 / (a1 - a0) } else { 0. };
                 let status = study["status"].as_str().unwrap_or("").to_owned();
-                return Ok((joint, d0 + (d1 - d0) * f, status));
+                return Ok((joint, d0 + (d1 - d0) * f, status, basis));
             }
             if a0 >= 0. && a1 <= 0. && a0 - a1 < PI {
                 let f = if a0 - a1 > 1e-12 { a0 / (a0 - a1) } else { 0. };
                 let status = study["status"].as_str().unwrap_or("").to_owned();
-                return Ok((joint, d0 + (d1 - d0) * f, status));
+                return Ok((joint, d0 + (d1 - d0) * f, status, basis));
             }
         }
         return Err(CoreError::geometry(format!(
@@ -1344,6 +1352,17 @@ mod frame_tests {
             / 2.;
         let off = distance(sub(point, a), scale(axis, along));
         assert!((off - radius).abs() < 0.05, "{off} vs {radius}");
+        // #233: with a TIG gap the edge is the method's cut, and the boss moves with it.
+        let reference = |p: &Value| p["reference"].clone();
+        assert_eq!(reference(p)["cut_basis"], "zero_gap_outer_cut");
+        let mut gapped = doc.clone();
+        gapped["frame"]["geometry"]["joining"] =
+            json!({"default": {"method": "tig", "gap_mm": 0.4}});
+        let solved = assembly::solve(&gapped, &r).unwrap();
+        let q = &solved["accessories"]["mounts"][0]["placement"];
+        assert_eq!(reference(q)["cut_basis"], "method_outer_cut");
+        let edge = |p: &Value| reference(p)["edge_station_mm"].as_f64().unwrap();
+        assert!(edge(p) - edge(q) > 0.4 - 1e-9, "{} {}", edge(p), edge(q));
     }
 
     /// The developed perimeter matches the wrap template of a round tube.

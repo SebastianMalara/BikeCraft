@@ -93,11 +93,21 @@ def test_legacy_project_is_unset_and_unchanged():
     assert report['document']['geometry'].get('joining') is None
     assert {row['source'] for row in report['joining']['joints']} == {'unset'}
     joined = joining(rear, MIXED)['document']
-    for operation, extra in (('frame.solve', {}), ('frame.miter', {'joint': 'top_head', 'template_format': 'dxf'}),
-                             ('frame.workshop', {})):
-        before = native_runtime.run(operation, {'document': report['document'], **extra})
-        after = native_runtime.run(operation, {'document': joined, **extra})
-        assert strip_joining(before) == strip_joining(after), operation
+    # Joining never moves the geometry.
+    before, after = (native_runtime.run('frame.solve', {'document': d}) for d in (report['document'], joined))
+    assert strip_joining(before) == strip_joining(after)
+    # The cuts and lengths follow the method (#233, #235): the unset project
+    # keeps the zero-gap miter, the joined one names its method and the TIG
+    # gap shortens the down tube.
+    miter = {d: native_runtime.run('frame.miter', {'document': doc, 'joint': 'top_head'})['cut_profile']
+             for d, doc in (('unset', report['document']), ('joined', joined))}
+    assert (miter['unset']['method'], miter['unset']['kind'], miter['unset']['gap_mm']) == (None, 'miter', 0)
+    assert miter['joined']['method'] == 'fillet_brazed'
+    cut = {}
+    for name, doc in (('unset', report['document']), ('joined', joined)):
+        members = native_runtime.run('frame.workshop', {'document': doc})['cutlist']['members']
+        cut[name] = next(m for m in members if m['id'] == 'down_tube')['lengths']['cut_mm']
+    assert cut['joined'] < cut['unset']
 
 
 def strip_joining(value):

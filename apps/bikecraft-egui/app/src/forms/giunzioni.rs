@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 
 use super::{no_action, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
 use crate::app::BikeCraftApp;
-use bikecraft_core::joining::{Method, FILLERS, LUG_MATERIALS, METHODS, NUMBERS};
+use bikecraft_core::joining::{Method, FILLERS, LUG_MATERIALS, METHODS, NUMBERS, SOCKET_CUTS};
 
 pub const PANEL: Panel = Panel { cmd: "joints", frame_lock: false, build, apply, instant, action: no_action };
 
@@ -78,6 +78,11 @@ fn parameters(c: &Ctx, f: &mut Form, prefix: &str, method: &str, values: &Map<St
         let options = LUG_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
         f.push(c.choice(&format!("{prefix}lug_material"), "joints.lug_material", options, &value("lug_material")));
     }
+    // #233: how a lug or bonded socket end is cut.
+    if matches!(m, Method::LuggedBrazed | Method::Bonded) {
+        let options = SOCKET_CUTS.iter().map(|k| (k.to_string(), c.t(&format!("joints.socket_cut.{k}")))).collect();
+        f.push(c.choice(&format!("{prefix}socket_cut"), "joints.socket_cut", options, &value("socket_cut")));
+    }
 }
 
 /// The frame default's effective values: stored ones, else the method's defaults.
@@ -89,7 +94,7 @@ fn default_values(stored: &Value, method: &str) -> Map<String, Value> {
             out.insert(key.into(), json!({"value": value, "source": from}));
         }
     }
-    for key in ["filler_alloy", "lug_material"] {
+    for key in ["filler_alloy", "lug_material", "socket_cut"] {
         if let Some(v) = stored.get(key) {
             out.insert(key.into(), json!({"value": v, "source": "frame"}));
         }
@@ -121,7 +126,7 @@ fn build(c: &Ctx) -> Form {
         let mut values = default_values(stored, default_method);
         if let Some(row) = r["joints"].as_array().and_then(|j| j.iter().find(|j| j["source"] == "frame")) {
             // The resolved filler of an inheriting joint follows its tube material.
-            for key in ["filler_alloy", "lug_material"] {
+            for key in ["filler_alloy", "lug_material", "socket_cut"] {
                 values.entry(key).or_insert_with(|| row["parameters"][key].clone());
             }
         }
@@ -154,6 +159,7 @@ fn build(c: &Ctx) -> Form {
             .flatten()
             .map(|(k, v)| match v["value"].as_f64() {
                 Some(n) => format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.units, Unit::Plain, c.units.show(n))),
+                None if k == "socket_cut" => c.t(&format!("joints.socket_cut.{}", v["value"].as_str().unwrap_or_default())),
                 None => v["value"].as_str().unwrap_or_default().replace('_', "-"),
             })
             .collect::<Vec<_>>()
@@ -185,6 +191,7 @@ fn build(c: &Ctx) -> Form {
         f.notes.push(c.lang.f("joints.inactive", &[("ids", &inactive.join(", "))]));
     }
     f.notes.push(c.t("joints.help"));
+    f.notes.push(c.t("joints.cutHelp"));
     f
 }
 

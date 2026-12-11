@@ -115,3 +115,18 @@ fn incompatible_pairs_are_refused_and_existing_ones_reported() {
     let notes = a.form().unwrap().notes;
     assert!(notes.iter().any(|n| n.contains("top_head: lugged_brazed cannot join titanium")), "{notes:?}");
 }
+
+/// #233: lugged and bonded settings choose how the socket end is cut.
+#[test]
+fn a_lugged_default_chooses_its_socket_cut() {
+    let mut a = open(rear_frame());
+    a.form_instant("frame_method", "lugged_brazed");
+    assert!(a.form().unwrap().field("d.socket_cut").is_some());
+    set(&mut a, "d.socket_cut", "partial");
+    assert!(a.apply_panel(), "{:?}", error(&a));
+    assert_eq!(joining(&a)["default"]["socket_cut"], "partial");
+    assert!(table(&a).iter().all(|r| r[2].contains("Partial miter on the inner tube")), "{:?}", table(&a));
+    // TIG has no socket.
+    a.form_instant("frame_method", "tig");
+    assert!(a.form().unwrap().field("d.socket_cut").is_none());
+}

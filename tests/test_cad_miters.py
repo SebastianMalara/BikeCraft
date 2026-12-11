@@ -115,6 +115,57 @@ def test_miter_roundtrip_keeps_anchored_bounds_volume_and_shell_guards():
             validate_step_roundtrip({'bodies':[body]}, {'bodies':[bad]}, **args)
 
 
+def method_cut_plan(joining):
+    raw = fixture('road')
+    raw['geometry']['seat_joint_inset'] = 0
+    if joining:
+        raw['geometry']['joining'] = joining
+    document = load_document(raw)
+    return document, compile_frame(document.geometry, document=document, miter_joints=['top_head', 'down_head'])
+
+
+def test_method_cuts_follow_the_joint_gap_and_socket_in_the_cad_plan():
+    # #233: a TIG gap moves the cutter out to the clearance cylinder; a lugged
+    # end is cut square, coaxial with the tube, up to the end of the miter.
+    _, legacy = method_cut_plan(None)
+    _, gapped = method_cut_plan({'default': {'method': 'tig', 'gap_mm': 0.4}})
+    _, lugged = method_cut_plan({'default': {'method': 'tig'},
+                                        'joints': {'top_head': {'method': 'lugged_brazed'}}})
+    for role in ('top_tube', 'down_tube'):
+        [before], [after] = legacy['miter_cuts'][role], gapped['miter_cuts'][role]
+        [grown], [legacy_cutter] = miters_cad.cutter_faces([after]), miters_cad.cutter_faces([before])
+        assert grown['cutter_radius_mm'] == pytest.approx(legacy_cutter['cutter_radius_mm'] + .4)
+        assert after['removed_volume_mm3'] > before['removed_volume_mm3']
+    [square] = lugged['miter_cuts']['top_tube']
+    [cutter] = miters_cad.cutter_faces([square])
+    tube = lugged['geometry']['tubes']['top_tube']
+    axis = unit(sub(tube['end'], tube['start']))
+    assert cutter['cutter_square'] and abs(dot(axis, cutter['cutter_axis'])) == pytest.approx(1)
+    assert cutter['cutter_radius_mm'] > tube['stock']['od'] / 2
+    assert square['removed_volume_mm3'] > legacy['miter_cuts']['top_tube'][0]['removed_volume_mm3']
+    assert lugged['miter_cuts']['down_tube'] == legacy['miter_cuts']['down_tube']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_gap_and_square_socket_cuts_survive_native_and_step_reopen(tmp_path):
+    raw = fixture('road')
+    raw['geometry']['seat_joint_inset'] = 0
+    raw['geometry']['joining'] = {'default': {'method': 'tig', 'gap_mm': 0.4},
+                                  'joints': {'top_head': {'method': 'lugged_brazed'}}}
+    document = load_document(raw)
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=['top_head', 'down_head'])
+    proof = json.loads((Path(result['directory'])/'validation.json').read_text())
+    for role in ('top_tube', 'down_tube'):
+        cut = next(row for row in proof['tube_checks'] if row['body']==role)
+        assert cut['relative_error'] <= .001
+        for stage in ('native_roundtrip','step_roundtrip'):
+            reopened = next(row for row in proof[stage]['body_checks'] if row['body']==role)
+            assert reopened['shells'] == 1 and reopened['miter_topology_passed']
+            assert reopened['relative_volume_error'] <= .001
+
+
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
 def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
     jobs = BuildJobs(tmp_path)
