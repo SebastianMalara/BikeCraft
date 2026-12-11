@@ -63,6 +63,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                 })
                 .collect(),
         })
+        // A group whose commands are all hidden shows no empty label.
+        .filter(|g| !g.buttons.is_empty())
         .collect();
     let r = Ribbon {
         workspaces: &workspaces,

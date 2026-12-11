@@ -241,8 +241,9 @@ pub const COMMANDS: &[Command] = &[
     rib!("chainline", "bc-bottom-bracket", Progetto, "trasmissione", "trasmissione", "U3"),
     rib!("derailleurs", "bc-rear-derailleur", Progetto, "trasmissione", "trasmissione", "U3"),
     rib!("pedals", "bc-pedal", Progetto, "trasmissione", "trasmissione", "U3"),
+    // Hidden while `forms::trasmissione::DRIVE_LAB` is off; its group then has no buttons and no label.
     rib!("drive_lab", "flask-conical", Progetto, "trasmissione", "laboratorio", "U3"),
-    rib!("gear_table", "bc-cassette", Progetto, "trasmissione", "laboratorio", "U3"),
+    rib!("gear_table", "bc-cassette", Progetto, "trasmissione", "verifica", "U3"),
     rib!("drive_compat", "bc-compatibility-check", Progetto, "trasmissione", "verifica", "U3"),
     rib!("rider_profile", "user", Progetto, "ciclista", "ciclista", "U3"),
     rib!("posture", "bc-rider-fit", Progetto, "ciclista", "ciclista", "U3"),
@@ -364,6 +365,7 @@ impl Command {
         let program = match self.id {
             "open_solidcraft" => Some(Program::SolidCraft),
             "open_freecad" => Some(Program::FreeCad),
+            "drive_lab" => return crate::forms::trasmissione::DRIVE_LAB,
             _ => None,
         };
         WEB || program.is_none_or(|p| p.locate().is_some())

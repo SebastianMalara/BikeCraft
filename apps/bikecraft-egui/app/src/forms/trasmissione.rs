@@ -12,6 +12,11 @@ mod drive_grid;
 use drive_grid::{Edit, Grid, MAX_TEETH, MIN_TEETH};
 pub mod configurator;
 
+/// Whether the ribbon and the command search offer the drivetrain lab (#183).
+/// Off until the lab says what it does and what Apply changes; its panel and
+/// tests stay, and `open_command("drive_lab")` still opens it.
+pub const DRIVE_LAB: bool = false;
+
 #[rustfmt::skip]
 pub const PANELS: &[Panel] = &[
     Panel { cmd: configurator::CMD, frame_lock: false, build: configurator_form, apply: no_edit, instant: no_instant, action: attach },

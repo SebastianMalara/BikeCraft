@@ -1071,3 +1071,22 @@ fn read_only_drivetrain_panels_have_a_single_close_button() {
         }
     }
 }
+
+#[test]
+fn the_lab_switch_hides_it_from_the_ribbon_and_search_but_it_still_opens() {
+    use bikecraft_egui::commands::{self, Hit};
+    use bikecraft_egui::forms::trasmissione::DRIVE_LAB;
+    let lab = commands::find("drive_lab").unwrap();
+    assert_eq!(lab.shown(), DRIVE_LAB);
+    let lang = bikecraft_egui::i18n::Lang::En;
+    let hits = commands::search(lab.label(lang), lang, 20);
+    assert_eq!(hits.iter().any(|h| matches!(h, Hit::Command(c) if c.id == "drive_lab")), DRIVE_LAB, "{hits:?}");
+    let groups = commands::groups(commands::Env::Progetto, "trasmissione");
+    let shown: Vec<&str> = groups.iter().flat_map(|(_, cmds)| cmds.iter().filter(|c| c.shown()).map(|c| c.id)).collect();
+    assert!(shown.contains(&"gear_table"), "{shown:?}");
+    assert_eq!(shown.contains(&"drive_lab"), DRIVE_LAB, "{shown:?}");
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("drive_lab");
+    assert!(a.form().unwrap().window, "the switch hides the entry, not the panel");
+}

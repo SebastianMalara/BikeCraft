@@ -236,7 +236,8 @@ fn open_in_is_offered_only_for_an_installed_program() {
         let found = search(program.name(), Lang::En, 20).iter().any(|h| matches!(h, Hit::Command(c) if c.id == id));
         assert_eq!(found, shown, "{id}: the search offers it only when installed");
     }
-    assert!(bikecraft_egui::commands::COMMANDS.iter().filter(|c| !c.id.starts_with("open_")).all(|c| c.shown()));
+    // The drivetrain lab has its own switch (`forms::trasmissione::DRIVE_LAB`).
+    assert!(bikecraft_egui::commands::COMMANDS.iter().filter(|c| !c.id.starts_with("open_") && c.id != "drive_lab").all(|c| c.shown()));
 }
 
 #[test]
