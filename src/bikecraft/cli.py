@@ -145,7 +145,8 @@ def _main():
     p.add_argument('--head-upper-extension-mm',type=float,default=0)
     p.add_argument('--head-allowance-mm',type=float,nargs=2,default=(0,0),metavar=('TOP','BOTTOM'),help='Facing allowance per head tube end')
     p.add_argument('--bb-allowance-mm',type=float,nargs=2,default=(0,0),metavar=('LEFT','DRIVE'),help='Facing allowance per BB shell side')
-    p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv','inspection-csv','drilling-csv'],default='json')
+    p.add_argument('--stock',type=Path,help='JSON {"kerf_mm":2.5,"pieces":[{"spec","length_mm","quantity","location"}]} for the cut plan')
+    p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv','inspection-csv','drilling-csv','stock-csv'],default='json')
     p=sub.add_parser('annotations', help='Replace drawing annotations from a JSON array')
     p.add_argument('spec',type=Path); p.add_argument('annotations',type=Path)
     p=sub.add_parser('sheet',help='Render a physical sheet with scale and title block')
@@ -971,7 +972,8 @@ def _main():
         result=native_runtime.run('frame.workshop',{'document':json.loads(args.spec.read_text()),'setup':{
             'origin':args.origin,'tilt_deg':args.tilt_deg,
             'head_lower_extension_mm':args.head_lower_extension_mm,'head_upper_extension_mm':args.head_upper_extension_mm,
-            **workshop_allowance(args.head_allowance_mm, args.bb_allowance_mm)}})
+            **workshop_allowance(args.head_allowance_mm, args.bb_allowance_mm)},
+            **({'stock':json.loads(args.stock.read_text())} if args.stock else {})})
         if args.format != 'json':
             sys.stdout.buffer.write(result[args.format.replace('-','_')].encode('utf-8'))
             return

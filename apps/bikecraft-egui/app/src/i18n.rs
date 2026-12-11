@@ -83,7 +83,7 @@ shell_files!(
     "shell-features.json",
     // Finished-frame inspection (#242).
     "shell-ispezione.json",
-    // Workshop stock: facing allowance (#245).
+    // Workshop stock: facing allowance (#245), cut plan (#240).
     "shell-stock.json",
 );
 

@@ -665,3 +665,62 @@ fn facing_allowance_lengthens_head_and_shell_cuts() {
     assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidFixture")));
     assert_eq!(snapshot(&a), before, "the allowance is a workshop setting, not a project edit");
 }
+
+/// #240: the cut plan view lists one row per stock piece from the core plan, uses
+/// the pieces typed in hand (quantity and location), and its CSV equals the
+/// core's for the same request. The print is a PDF of the same rows.
+#[test]
+fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let document = a.doc().document.clone();
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "stock".into());
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let report = studio(&a.engine, "frame.workshop", json!({"document": &document, "setup": &setup}));
+    let plan = &report["stock_plan"];
+    assert_eq!(plan["specs"], json!(["ZONL12670", "ZONA12750"]), "{plan}");
+    // Without stock in hand both butted tubes are bought at their catalogue length.
+    let rows = table(&a, "stock.pieces");
+    let pieces = plan["pieces"].as_array().unwrap().len();
+    assert_eq!(rows.len(), pieces + plan["unplanned"].as_array().unwrap().len());
+    assert!(rows[..pieces].iter().all(|r| r[2] == "To buy"), "{rows:?}");
+    let head = a.lang().t("shop.memberLabels.head_tube").to_string();
+    assert!(rows[pieces..].iter().any(|r| r[2] == "No stock declared" && r[4].starts_with(&head)), "{rows:?}");
+    // Two ZONA12750 in hand on rack A, one of another length: the down tube takes one.
+    let field = |a: &BikeCraftApp, spec: &str| a.form().unwrap().fields.iter().find(|f| f.label == spec).unwrap().key.clone();
+    let zona = field(&a, "ZONA12750");
+    set(&mut a, &zona, "750 x2 @ rack A; 760");
+    set(&mut a, "kerf", "3");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a), None);
+    let rows = table(&a, "stock.pieces");
+    let down = a.lang().t("shop.memberLabels.down_tube").to_string();
+    let first = rows.iter().find(|r| r[0] == "H1.1").unwrap();
+    assert_eq!(first[2], "In hand · rack A");
+    assert!(first[4].starts_with(&down), "{first:?}");
+    assert!(rows.iter().any(|r| r[0] == "H1.2" && r[4].is_empty()), "one butted tube per piece");
+    assert!(rows.iter().any(|r| r[0] == "H2" && r[4].is_empty()), "760 mm does not match the butt layout");
+    let stock = json!({"kerf_mm": 3.0, "pieces": [
+        {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
+        {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
+    let report = studio(&a.engine, "frame.workshop", json!({"document": &document, "setup": &setup, "stock": stock}));
+    let (name, bytes) = file(&mut a, "download");
+    assert_eq!(name, "cut-plan.csv");
+    assert_eq!(bytes, report["stock_csv"].as_str().unwrap().as_bytes());
+    // The typed field shows the applied pieces back.
+    assert_eq!(a.form().unwrap().field(&zona).unwrap().value, "750.0 x2 @ rack A; 760.0");
+    let (name, pdf) = file(&mut a, "print");
+    assert_eq!(name, "cut-plan.pdf");
+    assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+        fs::write(format!("{dir}/cut-plan.pdf"), &pdf).unwrap();
+    }
+    // A bad piece is refused and keeps the last plan.
+    set(&mut a, &zona, "750 x0");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidStock")));
+    assert_eq!(file(&mut a, "download").1, bytes);
+    assert_eq!(snapshot(&a), before, "the plan is a read-only estimate");
+}

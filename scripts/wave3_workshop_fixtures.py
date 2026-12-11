@@ -142,7 +142,7 @@ def allocation(report):
     ]
     return {
         'issue': 240,
-        'status': 'Fixture only. #240 reads the final cut rows after #235/#245; the matcher is reused by #247.',
+        'status': 'Landed: crates/bikecraft-core/src/stock.rs replays every case; the matcher is reused by #247.',
         'conventions': {
             'positions': 'Cut intervals are [from, to] in mm from the stock piece start.',
             'kerf': ('Each cut consumes one kerf after its interval. offcut_mm = stock length − end of the last '

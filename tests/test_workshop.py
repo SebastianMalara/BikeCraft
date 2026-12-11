@@ -169,6 +169,28 @@ def test_facing_allowance_lengthens_head_and_shell_cuts_only():
         report(doc, bb_drive_allowance_mm=-1)
 
 
+def test_cut_plan_from_the_cli_lists_pieces_in_hand_and_tubes_without_stock(tmp_path):
+    """#240: the stock CSV of a plain request, computed independently of the core."""
+    doc = fixture('road')
+    top = parts(report(doc))['top_tube']
+    stock = tmp_path/'stock.json'
+    stock.write_text(json.dumps({'kerf_mm': 3, 'pieces': [
+        {'spec': top['stock']['code'], 'length_mm': top['stock']['length_mm'], 'location': 'rack A'}]}))
+    raw = subprocess.check_output([sys.executable,'-m','bikecraft.cli','workshop',str(FIXTURES/'road.json'),
+                                   '--stock',str(stock),'--format','stock-csv'],text=True)
+    rows = list(csv.DictReader(io.StringIO(raw)))
+    hand = [r for r in rows if r['source'] == 'hand']
+    assert len(hand) == 1 and hand[0]['piece'] == 'H1' and hand[0]['location'] == 'rack A'
+    # The top tube sits on its own piece: offcut = stock − end of the cut − kerf.
+    member, interval = hand[0]['cuts'].split(' ')[:2]
+    end = float(interval.split('-')[1])
+    assert member == 'top_tube'
+    assert float(hand[0]['offcut_mm']) == pytest.approx(top['stock']['length_mm'] - end - 3, abs=0.01)
+    assert {r['cuts'].split(' ')[0] for r in rows if r['source'] == 'no_stock'} >= {'head_tube', 'bb_shell'}
+    with pytest.raises(native_runtime.NativeCoreError):
+        native_runtime.run('frame.workshop', {'document':doc,'stock':{'kerf_mm': 11}})
+
+
 def test_cutlist_pairs_a_tapered_tube_by_generator_across_different_end_diameters():
     doc = fixture('round_taper_miter')
     top = parts(report(doc))['top_tube']

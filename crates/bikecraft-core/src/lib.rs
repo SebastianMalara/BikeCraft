@@ -70,6 +70,7 @@ pub mod special_frames;
 pub mod stay_deformation;
 pub mod stay_section;
 mod steering;
+mod stock;
 pub use steering::first_toe_overlap;
 mod tandem;
 mod tandem_project;
@@ -442,7 +443,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.catalog_apply" => &["document", "slot", "snapshot", "gear_rows"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        "frame.workshop" => &["document", "setup"],
+        "frame.workshop" => &["document", "setup", "stock"],
         "frame.miter_cnc" => &[
             "document",
             "joint",
@@ -842,7 +843,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     Some(value) => Some(inspection::read(value)?),
                     None => None,
                 };
-                let mut report = workshop::analyze(&spec, resources, setup, inspection.as_ref())?;
+                let stock = p.get("stock").unwrap_or(&Value::Null);
+                let mut report =
+                    workshop::analyze(&spec, resources, setup, inspection.as_ref(), stock)?;
                 // The shell's standard and the feature holes to drill (#228).
                 report["bb_shell"] = bb_shell::report(&spec);
                 let solved = if document.get("assembly_version").is_some() {

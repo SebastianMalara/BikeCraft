@@ -250,7 +250,7 @@ fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
     let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
-        "cut_list" => workshop_file(app, key).map(ready),
+        "cut_list" => workshop_file(app, key),
         "miter_templates" | "miters" => miter_file(app, key).map(ready),
         "cnc" => cnc_file(app, key).map(ready),
         "frame_bag" => bag_file(app, key),
@@ -281,6 +281,15 @@ fn setup_of(sel: &BTreeMap<String, String>) -> Value {
     sel.get("setup").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_else(default_setup)
 }
 
+/// The workshop request: the setup, plus the #240 stock in hand once applied.
+fn params_of(sel: &BTreeMap<String, String>) -> Value {
+    let mut params = json!({"setup": setup_of(sel)});
+    if let Some(stock) = sel.get("stock").and_then(|s| serde_json::from_str::<Value>(s).ok()) {
+        params["stock"] = stock;
+    }
+    params
+}
+
 /// `workshop.js: calculate`'s error mapping.
 fn workshop_error(lang: Lang, e: &str) -> String {
     let key = match e {
@@ -298,10 +307,13 @@ fn workshop(ctx: &Ctx) -> Form {
     form.push(selector(
         "view",
         &ctx.t("shop.view"),
-        choices(lang, &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("inspection", "group.collaudo")]),
+        choices(
+            lang,
+            &[("fixture", "shop.fixture"), ("cutlist", "shop.cutlist"), ("stock", "shop.plan"), ("inspection", "group.collaudo")],
+        ),
         &view,
     ));
-    let report = cached(ctx.app, "workshop", "frame.workshop", &json!({"setup": setup}));
+    let report = cached(ctx.app, "workshop", "frame.workshop", &params_of(ctx.sel));
     if view == "fixture" {
         form.heading(&ctx.t("shop.setup"));
         let origin = setup["origin"].as_str().unwrap_or("bb");
@@ -351,6 +363,8 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(button("download", ctx.t("shop.downloadFixture")));
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
+    } else if view == "stock" {
+        stock_view(ctx, &mut form, &report["stock_plan"]);
     } else {
         // #245: facing and reaming stock, added to the head tube and BB shell cuts.
         form.heading(&ctx.t("shop.allowance"));
@@ -422,6 +436,132 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(button("download", ctx.t("shop.downloadCutlist")));
     }
     form
+}
+
+/// #240: the pieces in hand for `spec` as typed: `750 x2 @ rack A; 600`.
+fn in_hand(units: super::Units, stock: &Value, spec: &str) -> String {
+    let items = array(&stock["pieces"]).iter().filter(|p| p["spec"] == spec).map(|p| {
+        let mut text = format(units, Unit::Mm, p["length_mm"].as_f64().unwrap_or(0.0));
+        if let Some(n) = p["quantity"].as_u64().filter(|n| *n > 1) {
+            text += &format!(" x{n}");
+        }
+        if let Some(at) = p["location"].as_str() {
+            text += &format!(" @ {at}");
+        }
+        text
+    });
+    items.collect::<Vec<_>>().join("; ")
+}
+
+/// One typed piece: `length[ xQUANTITY][ @ location]`.
+fn piece_of(units: super::Units, spec: &str, item: &str) -> Option<Value> {
+    let (left, at) = item.split_once('@').map_or((item, None), |(l, a)| (l, Some(a.trim()).filter(|a| !a.is_empty())));
+    let (length, count) = left.split_once(['x', '×']).map_or((left, "1"), |(l, n)| (l, n));
+    let length = parse(units, Unit::Mm, length.trim()).filter(|v| (1.0..=10000.0).contains(v))?;
+    let count: u32 = count.trim().parse().ok().filter(|n| (1..=100).contains(n))?;
+    let mut piece = json!({"spec": spec, "length_mm": length, "quantity": count});
+    if let Some(at) = at.filter(|a| a.len() <= 80) {
+        piece["location"] = json!(at);
+    }
+    Some(piece)
+}
+
+/// #240: one row per stock piece with its cuts and offcut (what the CSV and the
+/// printed plan list).
+fn plan_rows(lang: Lang, plan: &Value) -> Vec<Vec<String>> {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    let mm = |v: &Value| if v.is_null() { String::new() } else { length(lang, v) };
+    // The pieces, then the members to order to length and those without stock, as the CSV.
+    let rows = [&plan["pieces"], &plan["buy"], &plan["unplanned"]].map(array).concat();
+    rows.iter()
+        .map(|p| {
+            let cuts = array(&p["cuts"]).iter().map(|c| {
+                let turn = if c["reversed"] == true { " ↺" } else { "" };
+                let from = if c["from_mm"].is_null() { String::new() } else { number(lang, &c["from_mm"]) + "–" };
+                format!("{} {from}{}{turn}", member_label(lang, c["member"].as_str().unwrap_or_default()), number(lang, &c["to_mm"]))
+            });
+            let mut source = lang.t(&format!("shop.source.{}", text(&p["source"]))).to_string();
+            if let Some(at) = p["location"].as_str() {
+                source += &format!(" · {at}");
+            }
+            vec![text(&p["id"]), text(&p["spec"]), source, mm(&p["length_mm"]), cuts.collect::<Vec<_>>().join("; "), mm(&p["offcut_mm"])]
+        })
+        .collect()
+}
+
+fn plan_columns(lang: Lang) -> Vec<String> {
+    ["shop.piece", "shop.spec", "shop.sourceCol", "shop.stock", "shop.cuts", "shop.offcut"].map(|k| lang.t(k).to_string()).to_vec()
+}
+
+fn stock_view(ctx: &Ctx, form: &mut Form, plan: &Value) {
+    let lang = ctx.lang;
+    let stock: Value = ctx.sel.get("stock").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default();
+    form.heading(&ctx.t("shop.inHand"));
+    for (i, spec) in array(&plan["specs"]).iter().filter_map(Value::as_str).enumerate() {
+        form.push(Field::new(format!("hand.{i}"), spec, Kind::Text, in_hand(ctx.units, &stock, spec)));
+    }
+    let kerf = format(ctx.units, Unit::Mm, plan["kerf_mm"].as_f64().unwrap_or(2.5));
+    form.push(Field::new("kerf", ctx.t("shop.kerf"), Kind::Number { unit: Unit::Mm, min: Some(0.0), max: Some(10.0) }, kerf));
+    form.push(button(WINDOW_APPLY, ctx.t("shop.apply")).hint(ctx.t("shop.inHandHelp")));
+    let rows = plan_rows(lang, plan);
+    form.push(
+        Field::new("stock.pieces", ctx.t("shop.plan"), Kind::Table { columns: plan_columns(lang), rows }, "").hint(ctx.t("shop.planHelp")),
+    );
+    form.push(button("download", ctx.t("shop.downloadPlan")));
+    form.push(button("print", ctx.t("shop.printPlan")));
+}
+
+/// #240: the stock in hand typed in the window (lengths per specification,
+/// separated by semicolons) and the saw kerf.
+fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let units = app.settings.units;
+    let invalid = || lang.t("shop.invalidStock").to_string();
+    let form = app.form().ok_or_else(invalid)?;
+    let mut pieces = Vec::new();
+    for field in form.fields.iter().filter(|f| f.key.starts_with("hand.")) {
+        let text = typed(app, &field.key).unwrap_or_default();
+        for item in text.split(';').map(str::trim).filter(|t| !t.is_empty()) {
+            pieces.push(piece_of(units, &field.label, item).ok_or_else(invalid)?);
+        }
+    }
+    let kerf = typed(app, "kerf").and_then(|t| parse(units, Unit::Mm, &t)).filter(|v| (0.0..=10.0).contains(v)).ok_or_else(invalid)?;
+    Ok(json!({"kerf_mm": kerf, "pieces": pieces}))
+}
+
+/// #240: the plan on A4 pages, as the table shows it.
+fn plan_pdf(lang: Lang, project: &str, plan: &Value) -> Job {
+    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let x = [12.0, 24.0, 58.0, 82.0, 100.0, 182.0];
+    let mut lines: Vec<(bool, Vec<String>)> = vec![(true, plan_columns(lang))];
+    // One cut per line under its piece.
+    for mut row in plan_rows(lang, plan) {
+        let cuts = std::mem::take(&mut row[4]);
+        let mut cuts = cuts.split("; ");
+        row[4] = cuts.next().unwrap_or_default().into();
+        lines.push((false, row));
+        lines.extend(cuts.map(|c| (false, vec![String::new(), String::new(), String::new(), String::new(), c.into()])));
+    }
+    let sheets = lines
+        .chunks(48)
+        .map(|page| {
+            let mut svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="DejaVu Sans" font-size="2.6"><rect width="210" height="297" fill="white"/><text x="12" y="16" font-size="4.5">{} · {}</text><text x="12" y="22">{}</text>"#,
+                esc(lang.t("shop.plan")),
+                esc(project),
+                esc(&format!("{}: {}", lang.t("shop.kerf"), length(lang, &plan["kerf_mm"])))
+            );
+            for (i, (bold, cells)) in page.iter().enumerate() {
+                let y = 32.0 + i as f64 * 5.2;
+                let weight = if *bold { r#" font-weight="bold""# } else { "" };
+                for (cell, x) in cells.iter().zip(x) {
+                    svg += &format!(r#"<text x="{x}" y="{y:.1}"{weight}>{}</text>"#, esc(cell));
+                }
+            }
+            crate::sheet_pdf::Sheet { svg: svg + "</svg>", page_mm: [210.0, 297.0] }
+        })
+        .collect();
+    Job::Pdf { sheets }
 }
 
 /// #242: the finished-frame readings of every record, as the workshop CSV lists them.
@@ -576,15 +716,20 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let lang = app.lang();
     match key {
         WINDOW_APPLY => {
-            let setup = typed_setup(app)?;
+            let mut sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
+            let (key, value) = match sel.get("view").map(String::as_str) {
+                Some("stock") => ("stock", typed_stock(app)?),
+                _ => ("setup", typed_setup(app)?),
+            };
+            sel.insert(key.into(), value.to_string());
             // A setup the core refuses keeps the last report, as Studio does.
-            cached(app, "workshop", "frame.workshop", &json!({"setup": setup})).map_err(|e| workshop_error(lang, &e))?;
-            store(app, "setup", setup.to_string());
+            cached(app, "workshop", "frame.workshop", &params_of(&sel)).map_err(|e| workshop_error(lang, &e))?;
+            store(app, key, value.to_string());
             store(app, "status", "shop.updated");
             app.reset_draft();
         }
         "reset" => {
-            forget(app, &["setup", "status"]);
+            forget(app, &["setup", "stock", "status"]);
             app.reset_draft();
         }
         _ => {
@@ -594,20 +739,25 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     Ok(None)
 }
 
-fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
-    if key != "download" {
+fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
+    if key != "download" && key != "print" {
         return Ok(None);
     }
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
+    let report = cached(app, "workshop", "frame.workshop", &params_of(&sel)).map_err(|e| workshop_error(lang, &e))?;
+    if key == "print" {
+        let job = plan_pdf(lang, report["project"].as_str().unwrap_or_default(), &report["stock_plan"]);
+        return Ok(Some(Export::encode(file_name(lang, "file.stockPlan", &[], "pdf"), job)));
+    }
     // `workshop.js`: the button exports the view on screen.
     let (csv, id) = match sel.get("view").map(String::as_str) {
         Some("cutlist") => (&report["cutlist_csv"], "file.cutlist"),
+        Some("stock") => (&report["stock_csv"], "file.stockPlan"),
         Some("inspection") => (&report["inspection_csv"], "file.inspection"),
         _ => (&report["fixture_csv"], "file.fixture"),
     };
-    Ok(Some((file_name(lang, id, &[], "csv"), csv.as_str().unwrap_or_default().as_bytes().to_vec())))
+    Ok(Some(Export::ready(file_name(lang, id, &[], "csv"), csv.as_str().unwrap_or_default().as_bytes().to_vec())))
 }
 
 // ----- miter templates (`studio.js`, the miter dialog) ------------------------------------------
@@ -1525,6 +1675,36 @@ mod tests {
         assert_eq!(decimal(Lang::En, 12.345), "12.35");
         assert_eq!(decimal(Lang::It, 1234.5), "1234,5");
         assert_eq!(number(Lang::It, &Value::Null), "—");
+    }
+
+    /// #240: the printed plan lists the same pieces, sources, stock and offcuts
+    /// as the CSV of the same core plan, with the cuts in the same order.
+    #[test]
+    fn printed_plan_agrees_with_the_csv() {
+        let engine = crate::engine::Engine::new().unwrap();
+        let doc: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let stock = json!({"kerf_mm": 2, "pieces": [{"spec": "ZONL12670", "length_mm": 670, "location": "wall"}]});
+        let report = engine.query("frame.workshop", json!({"document": doc, "stock": stock})).unwrap();
+        let Job::Pdf { sheets } = plan_pdf(Lang::En, "Road", &report["stock_plan"]) else { panic!("a PDF job") };
+        let svg: String = sheets.iter().map(|s| s.svg.as_str()).collect();
+        let csv = report["stock_csv"].as_str().unwrap();
+        let rows: Vec<Vec<&str>> = csv.lines().skip(1).map(|l| l.trim_matches('"').split("\",\"").collect()).collect();
+        let pieces: Vec<_> = rows.iter().filter(|r| !r[1].is_empty()).collect();
+        assert_eq!(pieces.len(), report["stock_plan"]["pieces"].as_array().unwrap().len());
+        for r in pieces {
+            let source = if r[3] == "hand" { "In hand · wall" } else { "To buy" };
+            for cell in [r[1], r[2], source] {
+                assert!(svg.contains(&format!(">{cell}<")), "{cell} in the print");
+            }
+            // Stock and offcut: the CSV's two decimals, the print's mm text.
+            for (i, n) in [(5, r[5]), (8, r[8])] {
+                let mm = format!(">{} mm<", decimal(Lang::En, n.parse().unwrap()));
+                assert!(svg.contains(&mm), "column {i}: {mm}");
+            }
+        }
+        // The members without stock are rows of both.
+        let unplanned = rows.iter().filter(|r| r[3] == "no_stock").count();
+        assert!(unplanned > 0 && svg.matches(">No stock declared<").count() == unplanned);
     }
 
     #[test]

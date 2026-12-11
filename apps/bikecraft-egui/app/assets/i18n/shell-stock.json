@@ -46,5 +46,149 @@
     "es": "Material refrentado tras soldar: se suma al corte; la longitud final y el dibujo no cambian.",
     "fr": "Matière dressée après soudage : ajoutée à la coupe ; la longueur finie et le dessin restent.",
     "pt": "Material facejado após a soldadura: soma-se ao corte; o comprimento final e o desenho mantêm-se."
+  },
+  "shop.plan": {
+    "it": "Piano di taglio",
+    "en": "Cut plan",
+    "de": "Zuschnittplan",
+    "es": "Plan de corte",
+    "fr": "Plan de coupe",
+    "pt": "Plano de corte"
+  },
+  "shop.planHelp": {
+    "it": "Una riga per barra: i tubi a spessori variabili, rastremati o curvati restano nella posizione e nel verso del catalogo, uno per barra. Stima: nulla viene prenotato.",
+    "en": "One row per stock tube: butted, tapered or bent tubes keep their catalogue position and direction, one per tube. An estimate: nothing is reserved.",
+    "de": "Eine Zeile je Stangenrohr: konifizierte, verjüngte oder gebogene Rohre behalten Katalogposition und Richtung, eines je Stange. Schätzung: nichts wird reserviert.",
+    "es": "Una fila por tubo en bruto: los tubos con refuerzos, cónicos o curvados mantienen la posición y el sentido del catálogo, uno por tubo. Estimación: nada se reserva.",
+    "fr": "Une ligne par tube brut : les tubes à épaisseur variable, coniques ou cintrés gardent la position et le sens du catalogue, un par tube. Estimation : rien n’est réservé.",
+    "pt": "Uma linha por tubo em bruto: tubos com reforços, cónicos ou curvados mantêm a posição e o sentido do catálogo, um por tubo. Estimativa: nada é reservado."
+  },
+  "shop.inHand": {
+    "it": "Barre a magazzino",
+    "en": "Stock in hand",
+    "de": "Rohre auf Lager",
+    "es": "Tubos en stock",
+    "fr": "Tubes en stock",
+    "pt": "Tubos em stock"
+  },
+  "shop.inHandHelp": {
+    "it": "Per specifica, separate da punto e virgola: lunghezza, ×quantità, @posizione (750 x2 @ rastrelliera A; 600). Senza barre il piano acquista la lunghezza di catalogo.",
+    "en": "Per specification, separated by semicolons: length, x quantity, @ location (750 x2 @ rack A; 600). Without stock in hand the plan buys the catalogue length.",
+    "de": "Je Spezifikation, durch Semikolon getrennt: Länge, x Anzahl, @ Lagerort (750 x2 @ Regal A; 600). Ohne Lager kauft der Plan die Kataloglänge.",
+    "es": "Por especificación, separados por punto y coma: longitud, x cantidad, @ ubicación (750 x2 @ estante A; 600). Sin stock el plan compra la longitud de catálogo.",
+    "fr": "Par spécification, séparés par des points-virgules : longueur, x quantité, @ emplacement (750 x2 @ râtelier A ; 600). Sans stock, le plan achète la longueur du catalogue.",
+    "pt": "Por especificação, separados por ponto e vírgula: comprimento, x quantidade, @ local (750 x2 @ estante A; 600). Sem stock, o plano compra o comprimento de catálogo."
+  },
+  "shop.kerf": {
+    "it": "Spessore di taglio",
+    "en": "Saw kerf",
+    "de": "Schnittbreite",
+    "es": "Ancho de corte",
+    "fr": "Largeur de trait",
+    "pt": "Largura de corte"
+  },
+  "shop.piece": {
+    "it": "Barra",
+    "en": "Piece",
+    "de": "Stange",
+    "es": "Tubo",
+    "fr": "Tube",
+    "pt": "Tubo"
+  },
+  "shop.spec": {
+    "it": "Specifica",
+    "en": "Specification",
+    "de": "Spezifikation",
+    "es": "Especificación",
+    "fr": "Spécification",
+    "pt": "Especificação"
+  },
+  "shop.sourceCol": {
+    "it": "Origine",
+    "en": "Source",
+    "de": "Herkunft",
+    "es": "Origen",
+    "fr": "Origine",
+    "pt": "Origem"
+  },
+  "shop.source.hand": {
+    "it": "A magazzino",
+    "en": "In hand",
+    "de": "Auf Lager",
+    "es": "En stock",
+    "fr": "En stock",
+    "pt": "Em stock"
+  },
+  "shop.source.buy": {
+    "it": "Da acquistare",
+    "en": "To buy",
+    "de": "Zu kaufen",
+    "es": "Comprar",
+    "fr": "À acheter",
+    "pt": "A comprar"
+  },
+  "shop.cuts": {
+    "it": "Tagli (mm dall’inizio barra)",
+    "en": "Cuts (mm from the stock start)",
+    "de": "Schnitte (mm ab Stangenanfang)",
+    "es": "Cortes (mm desde el inicio)",
+    "fr": "Coupes (mm depuis le début)",
+    "pt": "Cortes (mm desde o início)"
+  },
+  "shop.offcut": {
+    "it": "Sfrido",
+    "en": "Offcut",
+    "de": "Rest",
+    "es": "Retal",
+    "fr": "Chute",
+    "pt": "Retalho"
+  },
+  "shop.downloadPlan": {
+    "it": "Scarica piano (CSV)",
+    "en": "Download plan (CSV)",
+    "de": "Plan laden (CSV)",
+    "es": "Descargar plan (CSV)",
+    "fr": "Télécharger le plan (CSV)",
+    "pt": "Transferir plano (CSV)"
+  },
+  "shop.printPlan": {
+    "it": "Stampa piano (PDF)",
+    "en": "Print plan (PDF)",
+    "de": "Plan drucken (PDF)",
+    "es": "Imprimir plan (PDF)",
+    "fr": "Imprimer le plan (PDF)",
+    "pt": "Imprimir plano (PDF)"
+  },
+  "shop.invalidStock": {
+    "it": "Ogni barra: lunghezza da 1 a 10000 mm, quantità da 1 a 100; spessore di taglio da 0 a 10 mm.",
+    "en": "Each piece: length 1 to 10000 mm, quantity 1 to 100; kerf 0 to 10 mm.",
+    "de": "Je Stange: Länge 1 bis 10000 mm, Anzahl 1 bis 100; Schnittbreite 0 bis 10 mm.",
+    "es": "Cada tubo: longitud de 1 a 10000 mm, cantidad de 1 a 100; corte de 0 a 10 mm.",
+    "fr": "Chaque tube : longueur de 1 à 10000 mm, quantité de 1 à 100 ; trait de 0 à 10 mm.",
+    "pt": "Cada tubo: comprimento de 1 a 10000 mm, quantidade de 1 a 100; corte de 0 a 10 mm."
+  },
+  "file.stockPlan": {
+    "it": "piano-di-taglio",
+    "en": "cut-plan",
+    "de": "zuschnittplan",
+    "es": "plan-de-corte",
+    "fr": "plan-de-coupe",
+    "pt": "plano-de-corte"
+  },
+  "shop.source.special_order": {
+    "it": "Da ordinare su misura",
+    "en": "Order to length",
+    "de": "Auf Maß bestellen",
+    "es": "Pedir a medida",
+    "fr": "À commander à longueur",
+    "pt": "Encomendar à medida"
+  },
+  "shop.source.no_stock": {
+    "it": "Nessuna barra dichiarata",
+    "en": "No stock declared",
+    "de": "Kein Rohr angegeben",
+    "es": "Sin tubo declarado",
+    "fr": "Aucun tube déclaré",
+    "pt": "Sem tubo declarado"
   }
 }

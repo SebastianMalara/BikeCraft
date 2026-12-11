@@ -276,8 +276,23 @@ class WorkshopSetup(ContractModel):
     bb_drive_allowance_mm: float = Field(default=0, ge=0, le=50, strict=True)
 
 
+class StockPiece(ContractModel):
+    id: str | None = Field(default=None, min_length=1, max_length=80)
+    spec: str = Field(min_length=1, max_length=80)
+    length_mm: float = Field(ge=1, le=10000, strict=True)
+    quantity: int = Field(default=1, ge=1, le=100, strict=True)
+    location: str | None = Field(default=None, max_length=80)
+
+
+class StockRequest(ContractModel):
+    """#240: saw kerf and the stock pieces in hand for the cut plan."""
+    kerf_mm: float = Field(default=2.5, ge=0, le=10, strict=True)
+    pieces: list[StockPiece] = Field(default_factory=list, max_length=500)
+
+
 class FrameWorkshop(DocumentPayload):
     setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
+    stock: StockRequest = Field(default_factory=StockRequest)
 
 
 class FrameMiter(SpatialDocument):
