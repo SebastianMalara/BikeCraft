@@ -26,6 +26,7 @@ mod drivetrain;
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod fenders;
+pub mod fillet;
 mod fit;
 mod fork_travel;
 mod frame_type;
