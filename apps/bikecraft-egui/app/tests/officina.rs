@@ -750,3 +750,24 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     assert!(texts(&a).iter().any(|t| t == "bottle_boss_1, bottle_boss_2, port"), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
 }
+
+/// #241: the cut list prints a label per cut tube end as a PDF on the chosen
+/// label sheet, without editing the project.
+#[test]
+fn tube_labels_print_as_a_pdf_on_the_chosen_sheet() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    for paper in ["a4", "letter"] {
+        a.form_select("labels.paper", paper.into());
+        let (name, pdf) = file(&mut a, "labels");
+        assert_eq!(name, "tube-labels.pdf");
+        assert!(pdf.starts_with(b"%PDF"), "{paper}: a PDF");
+        if let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") {
+            fs::write(format!("{dir}/tube-labels-{paper}.pdf"), &pdf).unwrap();
+        }
+    }
+    assert_eq!(snapshot(&a), before);
+}

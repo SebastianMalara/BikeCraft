@@ -434,6 +434,11 @@ fn workshop(ctx: &Ctx) -> Form {
             }
         }
         form.push(button("download", ctx.t("shop.downloadCutlist")));
+        // #241: a label per cut tube end, printed at 1:1 on a label sheet.
+        let paper = ctx.sel.get("labels.paper").map_or("a4", String::as_str);
+        let papers = choices(lang, &[("a4", "shop.labelPaper.a4"), ("letter", "shop.labelPaper.letter")]);
+        form.push(selector("labels.paper", &ctx.t("shop.labelPaper"), papers, paper));
+        form.push(button("labels", ctx.t("shop.printLabels")).hint(ctx.t("shop.labelsHelp")));
     }
     form
 }
@@ -529,9 +534,69 @@ fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
     Ok(json!({"kerf_mm": kerf, "pieces": pieces}))
 }
 
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// #241: label sheets (A4 3 × 8 of 70 × 37 mm, US Letter 2 × 5 of 4 × 2 in):
+/// page, label size, columns and rows, first label corner and pitch, in mm.
+type LabelSheet = (&'static str, [f64; 2], [f64; 2], [usize; 2], [f64; 2], [f64; 2]);
+const LABEL_SHEETS: [LabelSheet; 2] = [
+    ("a4", [210.0, 297.0], [70.0, 37.0], [3, 8], [0.0, 4.5], [70.0, 37.0]),
+    ("letter", [215.9, 279.4], [101.6, 50.8], [2, 5], [3.97, 12.7], [106.36, 50.8]),
+];
+
+/// #241: one label per cut tube end: tube, end (its joint), side and cut length.
+fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
+    let mut out = Vec::new();
+    for m in array(members) {
+        let id = m["id"].as_str().unwrap_or_default();
+        let side = ["left", "drive"].into_iter().find(|s| id.ends_with(&format!("_{s}")));
+        let side = side.map_or(String::new(), |s| lang.t(&format!("rear.sides.{s}")).to_string());
+        let cut = if m["lengths"]["cut_mm"].is_null() { &m["developed_length_mm"] } else { &m["lengths"]["cut_mm"] };
+        for joint in array(&m["cuts"]).iter().filter_map(|c| c["joint"].as_str()) {
+            let end = label_or(lang, &format!("miter.joint.{joint}"), joint);
+            out.push([member_label(lang, id), end, side.clone(), format!("{}: {}", lang.t("shop.cutLength"), length(lang, cut))]);
+        }
+    }
+    out
+}
+
+/// #241: the labels at 1:1. The arrow is the wrap's 0°: the top seam the miter
+/// template marks with the same word, so the label goes on with the template.
+fn label_pdf(lang: Lang, members: &Value, paper: &str) -> Job {
+    let (_, page, [w, h], [cols, rows], [x0, y0], [dx, dy]) = LABEL_SHEETS.into_iter().find(|s| s.0 == paper).unwrap_or(LABEL_SHEETS[0]);
+    let seam = esc(&format!("0° {}", lang.t("shop.labelSeam")));
+    let labels = tube_labels(lang, members);
+    let sheets = labels
+        .chunks(cols * rows)
+        .map(|labels| {
+            let [pw, ph] = page;
+            let mut svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="{pw}mm" height="{ph}mm" viewBox="0 0 {pw} {ph}" font-family="DejaVu Sans" font-size="2.8"><rect width="{pw}" height="{ph}" fill="white"/>"#
+            );
+            for (i, lines) in labels.iter().enumerate() {
+                let (x, y) = (x0 + (i % cols) as f64 * dx, y0 + (i / cols) as f64 * dy);
+                let c = x + w / 2.0;
+                svg += &format!(
+                    r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="none" stroke="#bbbbbb" stroke-width="0.1"/><path d="M{c},{:.2} l-2.5,4.5 h5 z"/><text x="{:.2}" y="{:.2}">{seam}</text>"##,
+                    y + 1.5,
+                    c + 3.5,
+                    y + 5.5
+                );
+                for (k, line) in lines.iter().enumerate() {
+                    let weight = if k == 0 { r#" font-weight="bold" font-size="3.4""# } else { "" };
+                    svg += &format!(r#"<text x="{:.2}" y="{:.2}"{weight}>{}</text>"#, x + 4.0, y + 12.0 + k as f64 * 5.0, esc(line));
+                }
+            }
+            crate::sheet_pdf::Sheet { svg: svg + "</svg>", page_mm: page.map(|v| v as f32) }
+        })
+        .collect();
+    Job::Pdf { sheets }
+}
+
 /// #240: the plan on A4 pages, as the table shows it.
 fn plan_pdf(lang: Lang, project: &str, plan: &Value) -> Job {
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let x = [12.0, 24.0, 58.0, 82.0, 100.0, 182.0];
     let mut lines: Vec<(bool, Vec<String>)> = vec![(true, plan_columns(lang))];
     // One cut per line under its piece.
@@ -740,12 +805,17 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 }
 
 fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
-    if key != "download" && key != "print" {
+    if !["download", "print", "labels"].contains(&key) {
         return Ok(None);
     }
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &params_of(&sel)).map_err(|e| workshop_error(lang, &e))?;
+    if key == "labels" {
+        let paper = sel.get("labels.paper").map_or("a4", String::as_str);
+        let job = label_pdf(lang, &report["cutlist"]["members"], paper);
+        return Ok(Some(Export::encode(file_name(lang, "file.tubeLabels", &[], "pdf"), job)));
+    }
     if key == "print" {
         let job = plan_pdf(lang, report["project"].as_str().unwrap_or_default(), &report["stock_plan"]);
         return Ok(Some(Export::encode(file_name(lang, "file.stockPlan", &[], "pdf"), job)));
@@ -1746,6 +1816,32 @@ mod tests {
         // The members without stock are rows of both.
         let unplanned = rows.iter().filter(|r| r[3] == "no_stock").count();
         assert!(unplanned > 0 && svg.matches(">No stock declared<").count() == unplanned);
+    }
+
+    /// #241: every label's 0° arrow carries the word the miter template prints
+    /// at its seam origin (wrap x = 0) for the same tube end, in each language.
+    #[test]
+    fn tube_label_arrow_matches_the_template_seam() {
+        let engine = crate::engine::Engine::new().unwrap();
+        let doc: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let report = engine.query("frame.workshop", json!({"document": doc})).unwrap();
+        let members = &report["cutlist"]["members"];
+        for (lang, code) in [(Lang::It, "it"), (Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Fr, "fr"), (Lang::Pt, "pt")] {
+            let template = engine.query("frame.miter", json!({"document": doc, "joint": "top_head", "template_language": code})).unwrap();
+            // The template's first clock caption sits at its seam, wrap x = 0 (10 mm margin).
+            let svg = template["template_svg"].as_str().unwrap();
+            let seam = svg.split(r#"<text x="10.000000" y="27">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
+            let word = lang.t("shop.labelSeam");
+            assert_eq!(seam.to_uppercase(), word, "{code}: the printed template writes the seam word in capitals");
+            let labels = tube_labels(lang, members);
+            let top = labels.iter().find(|l| l[1] == lang.t("miter.joint.top_head")).expect("a label on the top tube's head end");
+            assert_eq!(top[0], member_label(lang, "top_tube"));
+            for paper in ["a4", "letter"] {
+                let Job::Pdf { sheets } = label_pdf(lang, members, paper) else { panic!("a PDF job") };
+                let arrows: usize = sheets.iter().map(|s| s.svg.matches(&format!(">0° {word}<")).count()).sum();
+                assert_eq!(arrows, labels.len(), "{code} {paper}: one arrow per label");
+            }
+        }
     }
 
     #[test]

@@ -190,5 +190,61 @@
     "es": "Sin tubo declarado",
     "fr": "Aucun tube déclaré",
     "pt": "Sem tubo declarado"
+  },
+  "shop.labelPaper": {
+    "it": "Foglio etichette",
+    "en": "Label sheet",
+    "de": "Etikettenbogen",
+    "es": "Hoja de etiquetas",
+    "fr": "Planche d’étiquettes",
+    "pt": "Folha de etiquetas"
+  },
+  "shop.labelPaper.a4": {
+    "it": "A4 · 24 etichette 70 × 37 mm",
+    "en": "A4 · 24 labels 70 × 37 mm",
+    "de": "A4 · 24 Etiketten 70 × 37 mm",
+    "es": "A4 · 24 etiquetas 70 × 37 mm",
+    "fr": "A4 · 24 étiquettes 70 × 37 mm",
+    "pt": "A4 · 24 etiquetas 70 × 37 mm"
+  },
+  "shop.labelPaper.letter": {
+    "it": "US Letter · 10 etichette 4 × 2 in",
+    "en": "US Letter · 10 labels 4 × 2 in",
+    "de": "US Letter · 10 Etiketten 4 × 2 in",
+    "es": "US Letter · 10 etiquetas 4 × 2 in",
+    "fr": "US Letter · 10 étiquettes 4 × 2 in",
+    "pt": "US Letter · 10 etiquetas 4 × 2 in"
+  },
+  "shop.printLabels": {
+    "it": "Stampa etichette tubi",
+    "en": "Print tube labels",
+    "de": "Rohretiketten drucken",
+    "es": "Imprimir etiquetas de tubos",
+    "fr": "Imprimer les étiquettes de tubes",
+    "pt": "Imprimir etiquetas dos tubos"
+  },
+  "shop.labelsHelp": {
+    "it": "Un’etichetta per ogni estremità tagliata, in scala 1:1, con tubo, giunto, lato e lunghezza di taglio. Allineare la freccia ▲ 0° alla linea ALTO della dima di taglio (la cucitura).",
+    "en": "One label per cut tube end, at 1:1, with tube, joint, side and cut length. Line up the ▲ 0° arrow with the TOP line of the miter template (its seam).",
+    "de": "Ein Etikett pro geschnittenem Rohrende, im Maßstab 1:1, mit Rohr, Verbindung, Seite und Schnittlänge. Den Pfeil ▲ 0° auf die Linie OBEN der Gehrungsschablone (ihre Naht) ausrichten.",
+    "es": "Una etiqueta por cada extremo cortado, a escala 1:1, con tubo, unión, lado y longitud de corte. Alinear la flecha ▲ 0° con la línea ARRIBA de la plantilla de inglete (su costura).",
+    "fr": "Une étiquette par extrémité coupée, à l’échelle 1:1, avec tube, jonction, côté et longueur de coupe. Aligner la flèche ▲ 0° sur la ligne HAUT du gabarit d’onglet (sa couture).",
+    "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha TOPO do gabarito de corte (a sua costura)."
+  },
+  "shop.labelSeam": {
+    "it": "ALTO",
+    "en": "TOP",
+    "de": "OBEN",
+    "es": "ARRIBA",
+    "fr": "HAUT",
+    "pt": "TOPO"
+  },
+  "file.tubeLabels": {
+    "it": "etichette-tubi",
+    "en": "tube-labels",
+    "de": "rohretiketten",
+    "es": "etiquetas-tubos",
+    "fr": "etiquettes-tubes",
+    "pt": "etiquetas-tubos"
   }
 }
