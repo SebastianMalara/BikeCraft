@@ -342,5 +342,53 @@
   "es": "Plato",
   "fr": "Plateau",
   "pt": "Coroa"
+ },
+ "plate.preview": {
+  "it": "Anteprima piastra",
+  "en": "Plate preview",
+  "de": "Plattenvorschau",
+  "es": "Vista previa de placa",
+  "fr": "Aperçu de la plaque",
+  "pt": "Pré-visualização da placa"
+ },
+ "plate.left": {
+  "it": "Sinistra",
+  "en": "Left",
+  "de": "Links",
+  "es": "Izquierda",
+  "fr": "Gauche",
+  "pt": "Esquerda"
+ },
+ "plate.dxf": {
+  "it": "Corrisponde al DXF in scala 1:1",
+  "en": "Matches the DXF at 1:1",
+  "de": "Entspricht dem DXF im Maßstab 1:1",
+  "es": "Coincide con el DXF a escala 1:1",
+  "fr": "Correspond au DXF à l’échelle 1:1",
+  "pt": "Corresponde ao DXF em escala 1:1"
+ },
+ "plate.hubSeat": {
+  "it": "Profilo DXF non disponibile con sede del mozzo",
+  "en": "DXF profile unavailable with a hub seat",
+  "de": "Kein DXF-Profil bei Nabensitz",
+  "es": "Perfil DXF no disponible con asiento de buje",
+  "fr": "Profil DXF indisponible avec portée de moyeu",
+  "pt": "Perfil DXF indisponível com assento de cubo"
+ },
+ "plate.missing": {
+  "it": "Dati del profilo piastra incompleti",
+  "en": "Plate profile data incomplete",
+  "de": "Unvollständige Profildaten",
+  "es": "Datos de perfil incompletos",
+  "fr": "Données du profil incomplètes",
+  "pt": "Dados do perfil incompletos"
+ },
+ "plate.fromEdge": {
+  "it": "Fori dal bordo anteriore",
+  "en": "Holes from front edge",
+  "de": "Bohrungen ab Vorderkante",
+  "es": "Orificios desde el borde delantero",
+  "fr": "Perçages depuis le bord avant",
+  "pt": "Furos a partir da borda dianteira"
  }
 }

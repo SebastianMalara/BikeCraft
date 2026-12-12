@@ -305,6 +305,29 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
     assert_eq!(steps(a), before);
     let dxf = dropout_plate::dxf(&scene(a)).unwrap();
     assert_eq!(dxf.matches("\nCIRCLE\n").count(), 2 + 3, "left: axle, eyelet; drive: axle, eyelet, hanger");
+    // Read the same drawing coordinates the DXF uses, before the SVG's Z flip.
+    let profiles = dropout_plate::profiles(&scene(a)).unwrap();
+    for p in &profiles {
+        a.form_select("diagram_view", p.side.into());
+        let form = a.form().unwrap();
+        let Kind::Diagram { svg, .. } = &form.field("plate_profile").unwrap().kind else { panic!() };
+        let xml = usvg::roxmltree::Document::parse(svg).unwrap();
+        let [ox, oz] = dropout_plate::dxf_origin(&profiles, p.side);
+        let outline = xml.descendants().find(|e| e.has_tag_name("polygon")).unwrap().attribute("points").unwrap();
+        for [x, z] in p.outline() {
+            assert!(outline.contains(&format!("{},{} ", ox + x, oz + z)));
+            assert!(dxf.contains(&format!("10\n{:.6}\n20\n{:.6}\n", ox + x, oz + z)));
+        }
+        let circles: Vec<_> = xml.descendants().filter(|e| e.has_tag_name("circle")).collect();
+        assert_eq!(circles.len(), p.holes.len());
+        assert_eq!(svg.contains("data-hole=\"hanger\""), p.side == "drive");
+        for (circle, hole) in circles.iter().zip(&p.holes) {
+            let at = |key: &str| circle.attribute(key).unwrap().parse::<f64>().unwrap();
+            assert_eq!([at("cx"), at("cy"), at("r")], [ox + hole.x_mm, oz + hole.z_mm, hole.diameter_mm / 2.]);
+            assert!(dxf.contains(&format!("10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n{:.6}\n", at("cx"), at("cy"), at("r"))));
+        }
+    }
+    assert_eq!(steps(a), before);
     assert!(dxf.contains(dropout_plate::GENERIC_NOTE));
     assert_eq!(a.form().unwrap().notes.last().map(String::as_str), Some(a.lang().t("rear.plate.generic")));
     // (The sample's sleeved chain stays have no CAD plan; the core test
@@ -339,6 +362,9 @@ fn kickstand_plate_is_added_edited_checked_and_removed_from_the_rear_editor() {
     let form = a.form().unwrap();
     assert_eq!(form.field("kickstand.hole_spacing_mm").map(|f| f.value.as_str()), Some("18"));
     assert!(form.field("kickstand_clearance").is_some(), "clearance table");
+    assert!(
+        matches!(&form.field("kickstand_plan").unwrap().kind,Kind::Diagram{svg,..} if svg.matches("<circle").count()==2 && svg.contains("18.0 mm"))
+    );
     assert!(form.notes.iter().any(|n| n == a.lang().t("rear.kickstand.generic")));
     // Every fitted target has a row; the sample's rows are evaluated or say why not.
     let rows = plate["clearance"]["rows"].as_array().unwrap();
@@ -689,4 +715,35 @@ fn stay_plan_explains_absent_ring_and_yoke() {
     let form = a.form().unwrap();
     assert!(form.field("stay_plan").is_none());
     assert!(form.fields.iter().any(|f| f.label == a.lang().t("plan.yoke")));
+}
+
+#[test]
+fn rear_plate_preview_distinguishes_slider_recess_and_asymmetric_kickstand() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    let r = &mut doc["frame"]["geometry"]["rear_triangle"];
+    r["dropouts"]["hub_seat_diameter_mm"] = 20.into();
+    r["chain_stays_per_side"] = true.into();
+    r["stays"]["chain_drive"]["start_offset_mm"] = serde_json::json!([-15., -26., 6.]);
+    r["kickstand_plate"] = serde_json::from_str(bikecraft_core::kickstand_plate::DEFAULT_JSON).unwrap();
+    assert!(a.load(doc.clone(), None, "test", false));
+    a.open_command("rear_triangle");
+    let f = a.form().unwrap();
+    assert!(f.fields.iter().any(|field| field.label == a.lang().t("plate.hubSeat")));
+    assert!(f.field("plate_profile").is_none());
+    let label = &f.field("kickstand_plan").unwrap().label;
+    assert!(label.contains(a.lang().t("plan.drive")) && label.contains(a.lang().t("plan.left")));
+    let d = &mut doc["frame"]["geometry"]["rear_triangle"]["dropouts"];
+    d["mode"] = "slider".into();
+    d["hub_seat_diameter_mm"] = Value::Null;
+    d["slider_min_mm"] = (-5).into();
+    d["slider_max_mm"] = 15.into();
+    d["slider_position_mm"] = 0.into();
+    assert!(a.load(doc, None, "test", false));
+    a.open_command("rear_triangle");
+    let f = a.form().unwrap();
+    assert!(matches!(&f.field("slider_axis").unwrap().kind, Kind::Diagram {svg,..} if svg.contains("cx=\"200\"")));
+    assert!(f.field("plate_profile").is_none());
+    assert_eq!(f.field("kickstand.front_edge_mm").unwrap().letter, Some('D'));
 }

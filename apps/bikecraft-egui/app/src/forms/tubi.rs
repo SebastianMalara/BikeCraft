@@ -3,6 +3,7 @@
 //! Instradamento cavi (U3 P1).
 
 mod plan;
+mod plates;
 
 use std::collections::BTreeMap;
 
@@ -336,7 +337,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
 }
 
 fn rear_triangle(c: &Ctx) -> Form {
-    let mut f = Form { schematic: true, highlight: vec![("rear_axle", "bb"), ("rear_axle", "seat_top")], ..Default::default() };
+    let mut f = Form::default();
     let r = &c.geometry()["rear_triangle"];
     if !r.is_object() {
         f.push(Field::new("seed", c.t("rear.configure"), Kind::Button, ""));
@@ -352,20 +353,23 @@ fn rear_triangle(c: &Ctx) -> Form {
         vec![("fixed".into(), c.t("rear.dropout.fixed")), ("slider".into(), c.t("rear.dropout.slider"))],
         mode,
     ));
+    let profile = mode == "fixed" && d["hub_seat_diameter_mm"].is_null();
+    plates::dropout(c, &mut f, mode == "slider", profile);
     if mode == "slider" {
-        f.push(c.num("slider_position_mm", "rear.slider.position", Unit::Mm, n("slider_position_mm")).at(Anchor::Point("rear_axle")));
-        f.push(c.num("slider_min_mm", "rear.field.forwardLimit", Unit::Mm, n("slider_min_mm")));
-        f.push(c.num("slider_max_mm", "rear.field.rearwardLimit", Unit::Mm, n("slider_max_mm")));
+        f.push(c.num("slider_position_mm", "rear.slider.position", Unit::Mm, n("slider_position_mm")).letter('A'));
+        f.push(c.num("slider_min_mm", "rear.field.forwardLimit", Unit::Mm, n("slider_min_mm")).letter('B'));
+        f.push(c.num("slider_max_mm", "rear.field.rearwardLimit", Unit::Mm, n("slider_max_mm")).letter('C'));
     }
     f.push(c.num("left_reference_y_mm", "rear.field.leftY", Unit::Mm, n("left_reference_y_mm")));
     f.push(c.num("drive_reference_y_mm", "rear.field.driveY", Unit::Mm, n("drive_reference_y_mm")));
-    f.push(c.num("plate_length_mm", "rear.field.plateLength", Unit::Mm, n("plate_length_mm")).at(Anchor::Point("rear_axle")));
-    f.push(c.num("plate_height_mm", "rear.field.plateHeight", Unit::Mm, n("plate_height_mm")));
+    for (key, label, letter) in [("plate_length_mm", "rear.field.plateLength", 'A'), ("plate_height_mm", "rear.field.plateHeight", 'B')] {
+        let field = c.num(key, label, Unit::Mm, n(key));
+        f.push(if profile { field.letter(letter) } else { field });
+    }
     f.push(c.num("plate_thickness_mm", "rear.field.plateThickness", Unit::Mm, n("plate_thickness_mm")));
     f.push(c.num("axle_diameter_mm", "rear.field.axleHole", Unit::Mm, n("axle_diameter_mm")));
     // The plate profile (#239): fittings on a fixed plate, the fitted outline
     // and the 1:1 DXF of both plates.
-    let profile = mode == "fixed" && d["hub_seat_diameter_mm"].is_null();
     if profile {
         let hanger = &d["fittings"]["hanger"];
         f.push(c.check("fitting:hanger", "rear.plate.hanger", hanger.is_object()).behaviour(Behaviour::Instant));
@@ -394,7 +398,7 @@ fn rear_triangle(c: &Ctx) -> Form {
     kickstand_fields(c, &mut f, &r["kickstand_plate"]);
     if c.locked() {
         for field in &mut f.fields {
-            field.enabled = field.key == "slider_position_mm";
+            field.enabled = matches!(field.key.as_str(), "slider_position_mm" | "diagram_view");
         }
     }
     if profile {
@@ -418,6 +422,8 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
         return;
     }
     let resolved = &c.scene()["rear_triangle"]["kickstand_plate"];
+    let letter = if f.field("slider_axis").is_some() { 'D' } else { 'C' };
+    plates::kickstand(c, f, resolved, letter);
     let spacing = format!("{}", plate["hole_spacing_mm"].as_f64().unwrap_or(18.0));
     let mut spacings: Vec<(String, String)> =
         bikecraft_core::kickstand_plate::SPACINGS_MM.iter().map(|s| (format!("{s}"), format!("{s} mm"))).collect();
@@ -425,7 +431,7 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
         spacings.push((spacing.clone(), format!("{spacing} mm")));
     }
     f.push(c.choice("kickstand.hole_spacing_mm", "rear.kickstand.spacing", spacings, &spacing));
-    f.push(c.num("kickstand.front_edge_mm", "rear.kickstand.frontEdge", Unit::Mm, plate["front_edge_mm"].as_f64()).at(Anchor::Point("bb")));
+    f.push(c.num("kickstand.front_edge_mm", "rear.kickstand.frontEdge", Unit::Mm, plate["front_edge_mm"].as_f64()).letter(letter));
     f.push(c.num("kickstand.hole_diameter_mm", "rear.kickstand.hole", Unit::Mm, plate["hole_diameter_mm"].as_f64()));
     f.push(c.num("kickstand.thickness_mm", "rear.kickstand.thickness", Unit::Mm, plate["thickness_mm"].as_f64()));
     let length = plate["length_mm"].as_f64().or_else(|| resolved["length_mm"].as_f64());
@@ -453,7 +459,9 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
             vec![target, c.lang.f(&format!("rear.kickstand.status.{status}"), &[("mm", &mm)])]
         })
         .collect::<Vec<_>>();
-    if !rows.is_empty() {
+    if rows.is_empty() {
+        f.info("kickstand_clearance", &c.t("rear.kickstand.clearance"), c.t("plan.na"));
+    } else {
         let columns = vec![c.t("rear.kickstand.target"), c.t("rear.kickstand.result")];
         f.push(Field::new("kickstand_clearance", c.t("rear.kickstand.clearance"), Kind::Table { columns, rows }, ""));
     }
