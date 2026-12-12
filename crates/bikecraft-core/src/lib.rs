@@ -62,11 +62,9 @@ pub use cables::schedule_clock;
 pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
-pub use miters::{extra_host_envelope, resolved_miter_profile};
 #[cfg(feature = "shop-sheet-data")]
-pub fn bench_profile(spec: &models::FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
-    miters::study_resolved(spec, frame, joint, None, false, Default::default(), false)
-}
+pub use miters::bench_profile;
+pub use miters::{extra_host_envelope, resolved_miter_profile};
 #[cfg(test)]
 mod feature_tests;
 pub mod gusset;

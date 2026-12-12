@@ -932,8 +932,27 @@ pub fn resolved_miter_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> C
     )
 }
 
+/// Saw angles and offsets belong only to shop drawings. The resolved
+/// cutters also cross the CAD boundary, which has its own stable schema.
+#[cfg(feature = "shop-sheet-data")]
+pub fn bench_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
+    study_output(
+        spec,
+        frame,
+        joint,
+        None,
+        false,
+        Default::default(),
+        Output::Bench,
+    )
+}
+
 enum Output {
-    Study { render_svg: bool },
+    #[cfg(feature = "shop-sheet-data")]
+    Bench,
+    Study {
+        render_svg: bool,
+    },
     Drawing,
 }
 
@@ -1676,12 +1695,23 @@ fn study_output(
                 _ if i == 0 => basis,
                 _ => "project",
             };
-            let target = &cutters[i];
-            let angle = dot(axis, target.axis).abs().min(1.).acos().to_degrees();
-            // The common normal is the shortest displacement to the cutter axis.
-            let offset = unit(cross(axis, target.axis)).map(|n| scale(n, dot(n, sub(*a, origin)))).unwrap_or([0.;3]);
-            json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis,
-                "angle_deg":angle, "offset_left_mm":dot(offset,side), "offset_top_mm":dot(offset,up)})
+            let row =
+                json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis});
+            #[cfg(feature = "shop-sheet-data")]
+            if matches!(mode, Output::Bench) {
+                let mut row = row;
+                let target = &cutters[i];
+                let angle = dot(axis, target.axis).abs().min(1.).acos().to_degrees();
+                // The common normal is the shortest displacement to the cutter axis.
+                let offset = unit(cross(axis, target.axis))
+                    .map(|n| scale(n, dot(n, sub(*a, origin))))
+                    .unwrap_or([0.; 3]);
+                row["angle_deg"] = json!(angle);
+                row["offset_left_mm"] = json!(dot(offset, side));
+                row["offset_top_mm"] = json!(dot(offset, up));
+                return row;
+            }
+            row
         })
         .collect();
     result["cut_profile"] = json!({
