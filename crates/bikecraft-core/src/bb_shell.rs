@@ -141,6 +141,9 @@ pub(crate) fn drill_rows(solved: &Value) -> Vec<Value> {
         .into_iter()
         .flatten()
     {
+        if !m["tube_hole_mm"].is_number() {
+            continue;
+        }
         for boss in m["bosses"].as_array().into_iter().flatten() {
             let mut row = place(&boss["placement"]);
             row["id"] = boss["placement"]["feature_id"].clone();

@@ -238,7 +238,9 @@ pub fn report(
         vented_by.extend(
             mounts
                 .iter()
-                .filter(|m| m["bosses"][0]["placement"]["host"] == tube)
+                .filter(|m| {
+                    m["tube_hole_mm"].is_number() && m["bosses"][0]["placement"]["host"] == tube
+                })
                 .map(|m| m["id"].clone()),
         );
         let into = |rows: &Value| {

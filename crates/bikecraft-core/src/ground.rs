@@ -124,6 +124,10 @@ impl GroundPose {
                 | "upper_deck_mm"
                 | "lower_deck_mm"
                 | "base_mm"
+                | "flat_axis"
+                | "tip_mm"
+                | "pivot_mm"
+                | "direction"
                 | "face_mm"
                 | "eyelet_mm"
                 | "shell_contact_mm"
@@ -137,6 +141,13 @@ impl GroundPose {
                     if let Some(rows) = value.as_array_mut() {
                         for row in rows {
                             self.vector(row);
+                        }
+                    }
+                }
+                "saddle_sections" => {
+                    for section in value.as_array_mut().into_iter().flatten() {
+                        for point in section.as_array_mut().into_iter().flatten() {
+                            self.vector(point);
                         }
                     }
                 }

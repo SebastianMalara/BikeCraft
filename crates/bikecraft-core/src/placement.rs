@@ -774,10 +774,26 @@ pub(crate) fn opening(
 ) -> CoreResult<(Vec<Vector>, Vec<P2>)> {
     let profile = Outline::rounded(half[0], half[1], end_radius);
     let total = profile.length();
+    project_outline(
+        host,
+        at,
+        axis,
+        [long, across],
+        (0..48).map(|i| profile.at(total * f64::from(i) / 48.).1),
+    )
+}
+
+/// Project a tool or fitting outline onto the local outer wall.
+pub(crate) fn project_outline(
+    host: &Host,
+    at: &Surface,
+    axis: Vector,
+    [long, across]: [Vector; 2],
+    outline: impl Iterator<Item = P2>,
+) -> CoreResult<(Vec<Vector>, Vec<P2>)> {
     let mut points = Vec::new();
     let mut developed = Vec::new();
-    for i in 0..48 {
-        let (_, xy, _) = profile.at(total * f64::from(i) / 48.);
+    for xy in outline {
         let q = add(at.point, add(scale(long, xy[0]), scale(across, xy[1])));
         let (mut station, mut wall) = (at.station, q);
         let mut around = 0.;

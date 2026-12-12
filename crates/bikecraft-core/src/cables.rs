@@ -502,7 +502,7 @@ impl CableLayout {
         let guides: Vec<_> = self
             .guides
             .iter()
-            .map(|g| resolve_guide(g, geometry, spec))
+            .map(|g| resolve_guide(g, geometry, spec, false))
             .collect::<CoreResult<_>>()?;
         let routes: Vec<_> = self
             .routes
@@ -927,7 +927,12 @@ fn number(v: &Value) -> CoreResult<f64> {
         .ok_or_else(|| CoreError::geometry("Missing resolved cable host dimension"))
 }
 
-fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
+fn resolve_guide(
+    g: &Guide,
+    geometry: &Value,
+    spec: &FrameSpec,
+    stop_at_start: bool,
+) -> CoreResult<Value> {
     let host = Host::for_member(&g.tube, geometry, spec, &Value::Null).map_err(|error| {
         if g.tube.ends_with("_tube") || g.tube == "bb_shell" {
             error
@@ -1005,9 +1010,10 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
                 "center_mm":center,"axis":axis,"inner_radius_mm":bore,"outer_radius_mm":bore+1.,"thickness_mm":g.length_mm}));
             if g.kind == "stop" {
                 let thickness = (g.length_mm / 3.).min(1.);
+                let sign = if stop_at_start { -1. } else { 1. };
                 primitives.push(
                     json!({"id":format!("{}_{channel}_stop",g.id),"guide_id":g.id,"kind":"annulus",
-                    "center_mm":add(center,scale(axis,(g.length_mm+thickness)/2.)),"axis":axis,
+                    "center_mm":add(center,scale(axis,sign*(g.length_mm+thickness)/2.)),"axis":axis,
                     "inner_radius_mm":0.8,"outer_radius_mm":bore+1.,"thickness_mm":thickness}),
                 );
             }
@@ -1456,6 +1462,47 @@ pub(crate) fn annotate_inventory(rows: &mut Value, presets: &Value, cables: &Val
         row["preset_id"] = preset["id"].clone();
         row["preset_revision"] = preset["revision"].clone();
     }
+}
+
+/// Owned by a shifter pair. Rebuild on every solve so undo/removal never
+/// leaves an orphan stop or route in the editable cable layout.
+pub(crate) fn shifter_stop(
+    id: String,
+    placement: Placement,
+    geometry: &Value,
+    spec: &FrameSpec,
+) -> CoreResult<Value> {
+    resolve_guide(
+        &Guide {
+            id,
+            kind: "stop".into(),
+            placement: Some(placement),
+            ..Default::default()
+        },
+        geometry,
+        spec,
+        true, // Housing enters from the head end, inner wire leaves towards the BB.
+    )
+}
+
+pub(crate) fn shifter_run(
+    id: String,
+    start: Vector,
+    end: Vector,
+    housing: bool,
+) -> CoreResult<Value> {
+    resolve_route(
+        &Route {
+            id,
+            purpose: "shift".into(),
+            routing: "external".into(),
+            internal_spans: vec![],
+            diameter_mm: if housing { 4. } else { 1.2 },
+            bend_radius_mm: 30.,
+            waypoints: vec![Waypoint::Position(start), Waypoint::Position(end)],
+        },
+        &[],
+    )
 }
 
 #[cfg(test)]

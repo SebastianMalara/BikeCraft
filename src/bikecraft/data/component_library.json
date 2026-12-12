@@ -572,6 +572,22 @@
       "generator_version": "features-0.1.0"
     },
     {
+      "family": "feature_trunnion",
+      "label": "Down tube shifter trunnions",
+      "slots": [],
+      "parameter_fields": [
+        "tube",
+        "equipment",
+        "count",
+        "trunnions",
+        "thread",
+        "boss_diameter_mm",
+        "boss_height_mm",
+        "placement"
+      ],
+      "generator_version": "features-0.1.0"
+    },
+    {
       "family": "feature_port",
       "label": "Passaggi e fori del telaio",
       "slots": [],
@@ -4709,6 +4725,107 @@
           "basis": "assumed",
           "reference": null,
           "note": "Typical position; adjust to the frame."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "down-tube-shifters",
+      "revision": 1,
+      "name": "Down tube shifter trunnions · Pair",
+      "family": "feature_trunnion",
+      "generator_version": "features-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tube": "down_tube",
+        "equipment": "bosses",
+        "count": 2,
+        "thread": "M5",
+        "boss_diameter_mm": 12.0,
+        "boss_height_mm": 10.0,
+        "placement": {
+          "reference": "joint",
+          "joint": "down_head_joint",
+          "offset_mm": -120.0,
+          "around": "angle",
+          "angle_deg": 90.0
+        },
+        "trunnions": {
+          "style": "flats",
+          "flat_deg": 0.0,
+          "routing": "exposed"
+        }
+      },
+      "evidence": {
+        "/parameters/tube": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/equipment": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/count": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/thread": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/placement/reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/placement/joint": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/placement/offset_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/placement/around": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/placement/angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/trunnions/style": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/trunnions/flat_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
+        },
+        "/parameters/trunnions/routing": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Verify fitting and jig before brazing."
         }
       }
     },

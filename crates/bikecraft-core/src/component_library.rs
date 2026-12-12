@@ -445,7 +445,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             item.validate()?;
         }
         // Frame feature presets (#226): one mount or fitting with its placement.
-        "feature_boss" => {
+        "feature_boss" | "feature_trunnion" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");
             let item: crate::accessories::Mount = parse(mount)?;

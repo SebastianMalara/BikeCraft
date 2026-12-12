@@ -1,4 +1,5 @@
 //! Tube-relative attachment layouts and generic study solids.
+mod trunnions;
 use crate::{
     interfaces::{add, cross, distance, scale, unit, vector, Vector},
     models::FrameSpec,
@@ -37,6 +38,8 @@ pub(crate) struct Mount {
     /// The catalogue feature preset this mount started from.
     #[serde(skip_serializing_if = "Option::is_none")]
     preset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    trunnions: Option<trunnions::Pair>,
     equipment: String,
     bottle_diameter_mm: f64,
     bottle_height_mm: f64,
@@ -59,6 +62,7 @@ impl Default for Mount {
             thread: None,
             bore_diameter_mm: None,
             preset: None,
+            trunnions: None,
             equipment: "bottle".into(),
             bottle_diameter_mm: 74.,
             bottle_height_mm: 190.,
@@ -110,6 +114,11 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
         ));
     }
     for m in mounts {
+        if let Some(pair) = &m.trunnions {
+            pair.validate(m)?;
+        } else if m.preset.as_deref() == Some("down-tube-shifters") {
+            return Err(CoreError::validation("Missing shifter pair parameters"));
+        }
         let mut bytes = m.id.bytes();
         if m.id.len() > 32
             || !bytes.next().is_some_and(|b| b.is_ascii_lowercase())
@@ -501,6 +510,9 @@ fn resolve_mount(
     frontend: &Value,
 ) -> CoreResult<Value> {
     let host = Host::for_member(&m.tube, geometry, spec, frontend)?;
+    if let Some(pair) = &m.trunnions {
+        return pair.resolve(m, &host, geometry, spec);
+    }
     let length = host.length();
     let (placement, basis) = m.placement();
     let (thread_label, bore, tube_hole) = thread(m);
@@ -593,12 +605,20 @@ pub(crate) fn resolve(
     mounts: &[Mount],
     geometry: &Value,
     spec: &FrameSpec,
-    frontend: &Value,
+    scene: &Value,
 ) -> CoreResult<Value> {
-    let resolved: Vec<Value> = mounts
+    let frontend = &scene["front_end"];
+    let mut resolved: Vec<Value> = mounts
         .iter()
         .map(|m| resolve_mount(m, geometry, spec, frontend))
         .collect::<CoreResult<_>>()?;
+    for (index, m) in mounts.iter().enumerate() {
+        if let Some(pair) = &m.trunnions {
+            let mut report = std::mem::take(&mut resolved[index]);
+            pair.equip(&mut report, &resolved, scene, spec)?;
+            resolved[index] = report;
+        }
+    }
     let primitives: Vec<_> = resolved
         .iter()
         .flat_map(|m| m["primitives"].as_array().unwrap())
@@ -614,7 +634,7 @@ pub(crate) fn cnc_mounts(
 ) -> CoreResult<Vec<Value>> {
     mounts
         .iter()
-        .filter(|mount| mount.tube == tube)
+        .filter(|mount| mount.tube == tube && mount.trunnions.is_none())
         .map(|mount| resolve_mount(mount, geometry, spec, &Value::Null))
         .collect()
 }

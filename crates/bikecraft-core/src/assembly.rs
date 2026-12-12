@@ -793,11 +793,6 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             )
         })
         .transpose()?;
-    let accessories = if assembly.accessories.is_empty() {
-        Value::Null
-    } else {
-        crate::accessories::resolve(&assembly.accessories, &geometry, &spec, &front_end)?
-    };
     let wheels =
         json!({"front":assembly.wheels.front.resolve("front", front_axle),"rear":rear_wheel});
     crate::rear_clearance::fitted_clearances(&mut geometry, &wheels, &drivetrain);
@@ -843,8 +838,9 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         );
         result["cables"] = solved;
     }
-    if !accessories.is_null() {
-        result["accessories"] = accessories;
+    if !assembly.accessories.is_empty() {
+        result["accessories"] =
+            crate::accessories::resolve(&assembly.accessories, &geometry, &spec, &result)?;
     }
     if let Some(cargo) = &assembly.cargo {
         result["cargo"] = cargo.resolve(&geometry, &spec, &result)?;
