@@ -286,6 +286,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("vs_photo", "bc-compare-photo", Disegno, "confronta", "confronta", "U4"),
     rib!("deltas", "bc-drawing-deltas", Disegno, "confronta", "confronta", "U4"),
     rib!("cut_list", "bc-cut-list", Disegno, "officina", "officina", "U4"),
+    rib!("tube_stock", "layers", Disegno, "officina", "officina", "U4"),
     rib!("miter_templates", "bc-miter", Disegno, "officina", "officina", "U4"),
     rib!("cnc", "bc-cnc-toolpath", Disegno, "officina", "officina", "U4"),
     rib!("frame_bag", "bc-frame-bag", Disegno, "officina", "officina", "U4"),

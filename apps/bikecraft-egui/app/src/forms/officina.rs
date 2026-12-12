@@ -20,7 +20,10 @@ use crate::form_ui::WINDOW_APPLY;
 use crate::i18n::Lang;
 use crate::sheet_pdf::{job::Job, table::Table};
 
+mod inventory;
+
 pub const PANELS: &[Panel] = &[
+    Panel { cmd: "tube_stock", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
     Panel { cmd: "cut_list", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
     Panel { cmd: "miter_templates", frame_lock: false, build: miter, apply: |_| Ok(None), instant: miter_instant, action: miter_action },
     // Tubi › Officina › Miters (Progetto) opens the same window (the U3 leftover).
@@ -250,8 +253,9 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
     let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
     let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
-        "cut_list" if key == "pdf" => joint_pdf(app).map(Some),
-        "cut_list" => workshop_file(app, key),
+        "cut_list" | "tube_stock" if key == "inventory.export" => inventory::export(app).map(Some),
+        "cut_list" | "tube_stock" if key == "pdf" => joint_pdf(app).map(Some),
+        "cut_list" | "tube_stock" => workshop_file(app, key),
         "miter_templates" | "miters" => miter_file(app, key).map(ready),
         "cnc" => cnc_file(app, key).map(ready),
         "frame_bag" => bag_file(app, key),
@@ -291,10 +295,15 @@ fn workshop_error(lang: Lang, e: &str) -> String {
     lang.t(key).into()
 }
 
+fn workshop_view(app: &BikeCraftApp) -> &str {
+    let Some(panel) = app.panel() else { return "fixture" };
+    panel.sel.get("view").map(String::as_str).unwrap_or(if panel.cmd == "tube_stock" { "inventory" } else { "fixture" })
+}
+
 fn workshop(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
     let mut form = Form { window: true, ..Default::default() };
-    let view = ctx.sel("view", "fixture");
+    let view = workshop_view(ctx.app);
     let setup = setup_of(ctx.sel);
     form.push(selector(
         "view",
@@ -305,13 +314,18 @@ fn workshop(ctx: &Ctx) -> Form {
                 ("fixture", "shop.fixture"),
                 ("cutlist", "shop.cutlist"),
                 ("joints", "joints.sheet"),
+                ("inventory", "cmd.tube_stock"),
                 ("stock", "shop.plan"),
                 ("inspection", "group.collaudo"),
             ],
         ),
-        &view,
+        view,
     ));
     let report = cached(ctx.app, "workshop", "frame.workshop", &json!({"setup": setup}));
+    if view == "inventory" {
+        inventory::view(ctx, &mut form, report.as_deref().unwrap_or(&Value::Null));
+        return form;
+    }
     if view == "fixture" {
         form.heading(&ctx.t("shop.setup"));
         let origin = setup["origin"].as_str().unwrap_or("bb");
@@ -482,7 +496,7 @@ fn stock_plan(app: &BikeCraftApp, report: &Value, stock: &Value) -> Option<Resul
     let request = json!({
         "project": report["project"], "members": report["cutlist"]["members"],
         "kerf_mm": stock.get("kerf_mm").unwrap_or(&json!(2.5)), "hand": stock["hand"],
-        "unit_mm": app.settings.units.parse(1.0),
+        "unit_mm": app.settings.units.parse(1.0), "inventory": stock["inventory"],
     });
     let result = crate::export_job::computed(&request.to_string(), || Job::StockPlan { request });
     result.map(|r| r.and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string())))
@@ -494,7 +508,14 @@ fn stock_plan(app: &BikeCraftApp, report: &Value, stock: &Value) -> Option<Resul
 /// or when it refused the pieces.
 fn shown_plan(app: &BikeCraftApp, sel: &BTreeMap<String, String>, report: &Value) -> (Value, Option<Value>, Option<&'static str>) {
     let get = |k: &str| sel.get(k).and_then(|s| serde_json::from_str::<Value>(s).ok());
-    let stock = get("stock").unwrap_or_default();
+    let mut stock = get("stock").unwrap_or_default();
+    let mut note = None;
+    if stock["hand"].is_null() {
+        match inventory::read(app) {
+            Ok(rows) => stock["inventory"] = json!(rows),
+            Err(_) => note = Some("inventory.storage"),
+        }
+    }
     if let Some(tried) = get("stock_try") {
         let note = match stock_plan(app, report, &tried) {
             Some(Ok(plan)) => return (tried, Some(plan), None),
@@ -507,7 +528,7 @@ fn shown_plan(app: &BikeCraftApp, sel: &BTreeMap<String, String>, report: &Value
         };
     }
     match stock_plan(app, report, &stock) {
-        Some(Ok(plan)) => (stock, Some(plan), None),
+        Some(Ok(plan)) => (stock, Some(plan), note),
         Some(Err(_)) => (stock, None, Some("shop.invalidStock")),
         None => (stock, None, Some("shop.planPending")),
     }
@@ -519,9 +540,11 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
     form.notes.extend(note.map(|n| ctx.t(n)));
     let Some(result) = result else { return };
     let plan = &result["plan"];
+    inventory::comparison(ctx, form, &result);
+    let hand = stock.get("hand").unwrap_or(&result["hand"]);
     form.heading(&ctx.t("shop.inHand"));
     for (i, spec) in array(&plan["specs"]).iter().filter_map(Value::as_str).enumerate() {
-        let text = array(&stock["hand"]).iter().find(|p| p[0] == spec).and_then(|p| p[1].as_str()).unwrap_or_default();
+        let text = array(hand).iter().find(|p| p[0] == spec).and_then(|p| p[1].as_str()).unwrap_or_default();
         form.push(Field::new(format!("hand.{i}"), spec, Kind::Text, text));
     }
     let kerf = stock["kerf_mm"].as_f64().or(plan["kerf_mm"].as_f64()).unwrap_or(2.5);
@@ -788,6 +811,9 @@ const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
 
 fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     clear_error(app);
+    if workshop_view(app) == "inventory" && key != "inventory.export" {
+        return inventory::action(app, key);
+    }
     let lang = app.lang();
     match key {
         WINDOW_APPLY => {

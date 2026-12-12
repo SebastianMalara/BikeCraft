@@ -674,6 +674,7 @@ fn facing_allowance_lengthens_head_and_shell_cuts() {
 #[test]
 fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let mut a = app(Lang::En);
+    a.store = Box::new(bikecraft_egui::store::Memory::default());
     open(&mut a, example("albarda-m"));
     let document = a.doc().document.clone();
     let before = snapshot(&a);
@@ -845,4 +846,130 @@ fn project_checks_list_the_joint_notes() {
         assert_eq!(notes.len(), expected, "{rows:?}");
         assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
     }
+}
+
+/// #247: the rack survives a fresh app instance, supplies the existing hand
+/// fields and only changes when the builder edits it, never on a cut or export.
+#[test]
+fn workshop_stock_survives_restart_and_tracks_each_cut() {
+    use bikecraft_egui::store::Files;
+    let dir = std::env::temp_dir().join(format!("bikecraft-rack-{}", std::process::id()));
+    let start = || {
+        let mut a = app(Lang::En);
+        a.store = Box::new(Files(dir.clone()));
+        open(&mut a, example("albarda-m"));
+        a
+    };
+    let mut a = start();
+    a.open_command("tube_stock");
+    let before = snapshot(&a);
+    a.form_select("inventory.row", "down_tube".into());
+    set(&mut a, "inventory.at", "Rack B");
+    a.form_action("inventory.save");
+    a.form_select("inventory.row", "top_tube".into());
+    set(&mut a, "inventory.qty", "2");
+    a.form_action(WINDOW_APPLY);
+    assert_eq!(error(&a), None);
+    let rack = table(&a, "inventory.rows");
+    assert_eq!(rack[0], ["1", "ZONA12750", "750", "1", "Rack B"]);
+    assert_eq!(rack[1], ["2", "ZONL12670", "670", "2", ""]);
+    assert_eq!(snapshot(&a), before);
+    drop(a);
+
+    let mut a = start();
+    let before = snapshot(&a);
+    a.open_command("cut_list");
+    a.form_select("view", "stock".into());
+    let rows = table(&a, "inventory.comparison");
+    assert_eq!(rows.len(), table(&a, "stock.pieces").len() - 1); // one unused top tube
+    let down = a.lang().t("shop.memberLabels.down_tube");
+    assert!(rows.iter().any(|r| r[0] == down && r[2] == "From stock: 750 mm (Rack B)"), "{rows:?}");
+    assert!(rows.iter().any(|r| r[2] == "Buy"));
+    assert_eq!(a.form().unwrap().field("hand.1").unwrap().value, "750 @ Rack B");
+    assert_eq!(a.form().unwrap().field("hand.0").unwrap().value, "670 x2");
+    set(&mut a, "hand.1", "");
+    set(&mut a, "kerf", "3");
+    a.form_action(WINDOW_APPLY);
+    assert!(table(&a, "inventory.comparison").iter().any(|r| r[0] == down && r[2] == "Buy"));
+
+    a.form_select("view", "inventory".into());
+    assert_eq!(table(&a, "inventory.rows"), rack);
+    a.form_select("inventory.row", "0".into());
+    set(&mut a, "inventory.mm", "738");
+    a.form_action("inventory.use");
+    let rows = table(&a, "inventory.comparison");
+    assert!(rows.iter().any(|r| r[0] == down && r[2] == "Buy · Stock too short by 12 mm"), "{rows:?}");
+    assert_eq!(a.form().unwrap().field("kerf").unwrap().value, "3.0");
+    assert_eq!(a.form().unwrap().field("hand.1").unwrap().value, "738 @ Rack B");
+    assert!(String::from_utf8(file(&mut a, "download").1).unwrap().contains("\"ZONA12750\",\"buy\""));
+    a.form_select("view", "inventory".into());
+    a.form_select("inventory.row", "0".into());
+    a.form_action("inventory.remove");
+    assert_eq!(table(&a, "inventory.rows").len(), 1);
+    assert_eq!(snapshot(&a), before);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// A browser backup can be restored after clearing local data. Even a bad
+/// final line leaves every existing row intact.
+#[test]
+fn stock_csv_round_trips_and_rejects_partial_imports() {
+    use bikecraft_egui::{settings::Units, store::Memory};
+    let mut h = harness(Vec2::new(1650., 962.), Settings { lang: Lang::En, units: Units::Inches, ..Default::default() }, false);
+    let a = state(&mut h);
+    a.store = Box::new(Memory::default());
+    open(a, example("albarda-m"));
+    a.open_command("tube_stock");
+    set(a, "inventory.spec", "=X");
+    set(a, "inventory.mm", "30");
+    set(a, "inventory.at", "'Rack B, \"upper\"");
+    a.form_action("inventory.save");
+    let rack = table(a, "inventory.rows");
+    assert_eq!(rack[0][2], "762");
+    let (name, bytes) = file(a, "inventory.export");
+    assert!(String::from_utf8_lossy(&bytes).contains("\"'=X\""));
+    a.store = Box::new(Memory::default());
+    assert!(table(a, "inventory.rows").is_empty());
+    let send = |h: &mut Harness<'static, State>, bytes| {
+        let msg = Msg::Opened { purpose: Purpose::Panel("inventory.import"), label: name.clone(), path: None, bytes };
+        state(h).tx.send(msg).unwrap();
+        settle(h);
+    };
+    send(&mut h, bytes.clone());
+    assert_eq!(table(state(&mut h), "inventory.rows"), rack);
+    for line in ["bad", "X,NaN,1,", "X,0,1,", "X,100,101,", "X,100,1,Rack; 900", "X,100,1,\""] {
+        send(&mut h, [bytes.as_slice(), line.as_bytes()].concat());
+        assert_eq!(error(state(&mut h)).as_deref(), Some(Lang::En.t("inventory.invalid")), "{line}");
+        assert_eq!(table(state(&mut h), "inventory.rows"), rack);
+    }
+    send(&mut h, b"spec,length_mm,quantity\nX,600,1\n".to_vec());
+    let saved = table(state(&mut h), "inventory.rows");
+    assert_eq!(saved[0], rack[0]);
+    assert_eq!(saved[1], ["2", "X", "600", "1", ""]);
+    send(&mut h, format!("spec,length_mm,quantity\n{}", "X,600,100\n".repeat(5)).into_bytes());
+    assert_eq!(table(state(&mut h), "inventory.rows"), saved);
+}
+
+#[test]
+fn unavailable_stock_is_reported_and_manual_planning_still_works() {
+    use bikecraft_egui::store::{Store, StoreError};
+    struct Blocked;
+    impl Store for Blocked {
+        fn get(&self, _: &str) -> Result<Option<String>, StoreError> {
+            Err(StoreError::Unavailable)
+        }
+        fn set(&mut self, _: &str, _: &str) -> Result<(), StoreError> {
+            panic!("must never overwrite unreadable stock")
+        }
+    }
+    let mut a = app(Lang::En);
+    a.store = Box::new(Blocked);
+    open(&mut a, example("albarda-m"));
+    a.open_command("tube_stock");
+    assert!(texts(&a).contains(&Lang::En.t("inventory.storage").to_owned()));
+    a.form_select("view", "stock".into());
+    assert!(texts(&a).contains(&Lang::En.t("inventory.storage").to_owned()));
+    set(&mut a, "hand.1", "750");
+    a.form_action(WINDOW_APPLY);
+    assert!(table(&a, "inventory.comparison").iter().any(|r| r[2] == "From stock: 750 mm"));
 }
