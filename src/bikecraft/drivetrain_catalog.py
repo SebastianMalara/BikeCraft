@@ -101,6 +101,8 @@ def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette, cassette_
     rear_speeds = specs.get('rear_speed_options', []) + [specs.get('rear_speeds')]
     checks = {'mount': fit_member(mount, mounts),
               'rear_speeds': fit_member(len(cogs), [x for x in rear_speeds if x is not None])}
+    if not front and checks['rear_speeds']['status'] == 'incompatible':
+        checks['rear_speeds'].update(status='warning', reason='check_cable_pull')
     ecosystem = record.get('interfaces', {}).get('shift_ecosystem')
     cassette_system = (cassette_record or {}).get('interfaces', {}).get('shift_ecosystem')
     if ecosystem and cassette_system:

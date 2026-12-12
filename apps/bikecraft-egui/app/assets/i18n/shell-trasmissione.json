@@ -1943,6 +1943,22 @@
     "fr": "Pas encore vérifié : revoyez-le dans {place}.",
     "pt": "Ainda não verificado: reveja-o em {place}."
   },
+  "driveCompat.toVerify": {
+    "en": "To verify",
+    "it": "Da verificare",
+    "de": "Zu prüfen",
+    "es": "Por verificar",
+    "fr": "À vérifier",
+    "pt": "Por verificar"
+  },
+  "driveCompat.cablePull": {
+    "en": "Speeds differ ({speeds} vs {count}). Check the shifter’s cable pull.",
+    "it": "Le velocità non coincidono ({speeds} contro {count}). Verifica il tiro del cavo del comando.",
+    "de": "Die Gangzahlen weichen ab ({speeds} statt {count}). Prüfe den Seileinzug des Schalthebels.",
+    "es": "Las velocidades difieren ({speeds} frente a {count}). Comprueba el tiro de cable del mando.",
+    "fr": "Le nombre de vitesses diffère ({speeds} contre {count}). Vérifiez le tirage de câble de la manette.",
+    "pt": "O número de velocidades difere ({speeds} contra {count}). Verifique o curso do cabo do manípulo."
+  },
   "driveCompat.differs": {
     "en": "Does not match: change it under {place}.",
     "it": "Non corrisponde: modificalo in {place}.",
