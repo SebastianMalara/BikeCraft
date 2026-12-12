@@ -58,7 +58,7 @@ pub use cables::schedule_clock;
 pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
-pub use miters::extra_host_envelope;
+pub use miters::{extra_host_envelope, resolved_miter_profile};
 #[cfg(test)]
 mod feature_tests;
 pub mod gusset;
