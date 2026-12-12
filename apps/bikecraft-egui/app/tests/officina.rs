@@ -261,9 +261,30 @@ fn seat_bb_is_first_and_the_combined_bb_joint_hints_to_fit_the_seat_tube() {
 }
 
 #[test]
+fn templates_list_proxy_rear_and_generated_tandem_stock_and_disable_missing_hoods() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    let list = officina::miter_joints(&a);
+    for id in ["seat_left_seat", "chain_drive_dropout", "seat_bridge_drive"] {
+        assert!(list.iter().any(|(key, _)| key == id));
+        assert!(!a.form().unwrap().field("joint").unwrap().unavailable.contains_key(id), "{id}");
+    }
+    let tandem = studio(&a.engine, "project.special_frame.apply", json!({"family":"tandem","variant":"mixte"}));
+    open(&mut a, tandem["document"].clone());
+    a.open_command("miter_templates");
+    let list = officina::miter_joints(&a);
+    assert!(list.iter().any(|(key, label)| key == "seat_bb" && label.contains("Stoker seat tube") && label.contains("mm")), "{list:?}");
+    assert!(list.iter().any(|(key, label)| key == "extra:captain-seat:start" && label.contains("35") && label.contains("mm")));
+    let form = a.form().unwrap();
+    let unavailable = &form.field("joint").unwrap().unavailable;
+    assert!(!unavailable["extra:captain-seat:end"].is_empty());
+    assert!(!unavailable.contains_key("extra:captain-seat:start"));
+}
+
+#[test]
 fn miter_core_errors_show_in_the_window() {
-    // A rear joint without a configured rear triangle is not offered; a refused joint
-    // shows Studio's message instead of a template.
+    // Even an unavailable end remains visible, with its reason.
     let mut a = app(Lang::En);
     open(&mut a, example("mixte-curved-host-study"));
     let before = snapshot(&a);

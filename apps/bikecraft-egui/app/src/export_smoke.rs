@@ -159,6 +159,13 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             publish(&run.results, true);
             return;
         };
+        // The worker prepares the wrap asynchronously after Calculate.
+        if matches!(step, Select("format", "pdf"))
+            && app.panel().is_some_and(|p| p.cmd == "miter_templates")
+            && crate::forms::officina::miter_preview_svg(app).is_none()
+        {
+            return;
+        }
         run.next += 1;
         if let Some((label, key)) = prepare(app, step) {
             let start = crate::export_job::now();

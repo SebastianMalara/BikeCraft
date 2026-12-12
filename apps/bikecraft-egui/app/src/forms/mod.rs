@@ -123,6 +123,8 @@ pub struct Field {
     pub anchor: Option<Anchor>,
     pub letter: Option<char>,
     pub hint: Option<String>,
+    /// Visible but unavailable choices and the reason to show beside each.
+    pub unavailable: std::collections::BTreeMap<String, String>,
 }
 
 impl Field {
@@ -137,6 +139,7 @@ impl Field {
             anchor: None,
             letter: None,
             hint: None,
+            unavailable: Default::default(),
         }
     }
     pub fn at(mut self, a: Anchor) -> Self {

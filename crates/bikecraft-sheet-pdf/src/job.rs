@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -75,6 +75,8 @@ pub enum Job {
     MiterPack { data: Value },
     /// A single developed wrap, with the PDF or DXF settings chosen in Studio.
     MiterTemplate { data: Value },
+    /// A joint menu, a single preview or one development for a template pack.
+    MiterStudy { request: Value, catalog: Value },
 }
 
 /// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
@@ -169,6 +171,19 @@ impl Job {
                 seam,
                 labels,
             } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
+            #[cfg(feature = "shop-sheets")]
+            Self::MiterStudy { request, catalog } => {
+                let resources =
+                    bikecraft_core::Resources::from_catalog(&catalog).map_err(|e| e.message)?;
+                let mut result = bikecraft_core::template_request(&request, &resources)
+                    .map_err(|e| e.message)?;
+                if let Some(object) = result.as_object_mut() {
+                    object.remove("samples");
+                }
+                serde_json::to_vec(&result).map_err(|e| e.to_string())
+            }
+            #[cfg(not(feature = "shop-sheets"))]
+            Self::MiterStudy { .. } => Err("Wrap templates require the export worker.".into()),
             #[cfg(any(not(target_family = "wasm"), feature = "shop-sheets"))]
             Self::MiterPack { data } => crate::miter_pack::encode(data),
             #[cfg(all(target_family = "wasm", not(feature = "shop-sheets")))]

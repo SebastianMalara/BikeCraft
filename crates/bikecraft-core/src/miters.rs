@@ -7,16 +7,19 @@ use std::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
+#[cfg(test)]
+use crate::{geometry, Resources};
 use crate::{
-    geometry::{self, add, cross, dot, norm, scale, sub, unit},
+    geometry::{add, cross, dot, norm, scale, sub, unit},
     miter_exports::{Options, Template},
     models::FrameSpec,
-    CoreError, CoreResult, Resources,
+    CoreError, CoreResult,
 };
 
 mod curved_bridge;
 #[cfg(test)]
 mod method_tests;
+pub(crate) mod wrap;
 
 type Point = [f64; 3];
 const STEPS: usize = 720;
@@ -28,6 +31,7 @@ struct Target {
     length: f64,
     radius: f64,
     taper: f64,
+    surface: Option<(std::rc::Rc<[wrap::Plane]>, f64)>,
 }
 
 impl Target {
@@ -38,6 +42,7 @@ impl Target {
             origin: start,
             axis,
             length,
+            surface: None,
             radius: diameters[0] / 2.,
             taper: (diameters[1] - diameters[0]) / (2. * length),
         })
@@ -50,6 +55,9 @@ impl Target {
         range: Range<f64>,
         hits: &mut Vec<Range<f64>>,
     ) {
+        if let Some((planes, gap)) = &self.surface {
+            return wrap::Plane::intersect(planes, *gap, point, direction, range, hits);
+        }
         let relative = sub(point, self.origin);
         let station = dot(relative, self.axis);
         let speed = dot(direction, self.axis);
@@ -113,6 +121,9 @@ impl Target {
     }
 
     fn on_end(&self, point: Point) -> bool {
+        if let Some((planes, _)) = &self.surface {
+            return wrap::Plane::on_end(planes, point);
+        }
         let station = dot(sub(point, self.origin), self.axis);
         station.abs() <= EPS || (station - self.length).abs() <= EPS
     }
@@ -296,7 +307,7 @@ impl Source {
             for target in targets {
                 target.intersection(point, direction, s0..s1, &mut hits);
             }
-            if targets.len() > 1 {
+            if targets.len() > 1 || targets[0].surface.is_some() {
                 merge_intervals(&mut hits);
             }
             let jacobian = |s| {
@@ -334,6 +345,7 @@ impl Source {
         volume * step / (3. * f64::from(depths))
     }
 
+    #[cfg(test)]
     fn cut(&self, ray: &Generator, targets: &[Target], inner: bool) -> Option<Cut> {
         self.cut_generator(ray, targets, inner, false)
     }
@@ -363,7 +375,10 @@ impl Source {
         if retain_untouched && hits.is_empty() {
             return Some(Cut {
                 axial_mm: 0.,
-                point_mm: add(self.origin, ray.offset(0.)),
+                point_mm: add(
+                    self.origin,
+                    ray.offset(if inner { self.profile[0][1] } else { 0. }),
+                ),
                 on_target_end: false,
                 entry_mm: 0.,
             });
@@ -623,6 +638,7 @@ fn head_setup(source: &Source, target: &Target, samples: &[Sample], cap_contact:
     json!({"outer_top":edge(top), "outer_bottom":edge(bottom), "precut_reference":guide})
 }
 
+#[cfg(test)]
 pub(crate) fn study(
     spec: &FrameSpec,
     resources: &Resources,
@@ -934,7 +950,30 @@ pub fn resolved_miter_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> C
 
 enum Output {
     Study { render_svg: bool },
+    Availability,
     Drawing,
+}
+
+/// Reuse the resolved frame and the actual cut checks. A menu needs
+/// failure reasons, not 720 samples, volumes and paper artwork per joint.
+pub(crate) fn unavailable_joints(spec: &FrameSpec, frame: &Value, ids: &[Value]) -> Value {
+    let mut errors = json!({});
+    for joint in ids.iter().filter_map(Value::as_str) {
+        match study_output(
+            spec,
+            frame,
+            joint,
+            None,
+            false,
+            Options::default(),
+            Output::Availability,
+        ) {
+            Ok(report) if report["status"] == "incomplete" => errors[joint] = report,
+            Err(error) => errors[joint] = json!(error.message),
+            _ => {}
+        }
+    }
+    errors
 }
 
 pub(crate) fn study_resolved(
@@ -966,7 +1005,11 @@ fn study_output(
     output: Options,
     mode: Output,
 ) -> CoreResult<Value> {
-    let render_svg = matches!(mode, Output::Study { render_svg: true });
+    let render_svg = !crate::STARTUP
+        && matches!(
+            mode,
+            Output::Availability | Output::Study { render_svg: true }
+        );
     let drawing = matches!(mode, Output::Drawing);
     let Options {
         format: export,
@@ -974,6 +1017,7 @@ fn study_output(
         holes: ref drill_rows,
         geometry,
     } = output;
+    let export = if crate::STARTUP { None } else { export };
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
         let (id, end) = name
             .rsplit_once(':')
@@ -981,8 +1025,11 @@ fn study_output(
         let tube = frame["extra_tubes"]
             .as_array()
             .and_then(|rows| {
-                rows.iter()
-                    .find(|t| t["id"] == id && !t["material"].is_null())
+                rows.iter().find(|t| {
+                    t["id"] == id
+                        && (render_svg || !t["material"].is_null())
+                        && t["wall_mm"].is_number()
+                })
             })
             .ok_or_else(|| CoreError::validation("Unknown fitted tube"))?;
         if !matches!(end, "start" | "end") {
@@ -1051,7 +1098,13 @@ fn study_output(
         }
     }
     let stay = &frame["rear_triangle"][if bridge { "bridges" } else { "stays" }][role];
-    if bridge && !stay.is_null() {
+    let proxy = rear && frame["rear_triangle"]["proxy"] == true;
+    let bend = if render_svg {
+        wrap::bend_distance(frame, role, stay, reverse)
+    } else {
+        None
+    };
+    if bridge && !stay.is_null() && !proxy {
         let (family, _) = role.split_once('_').unwrap();
         let side = if reverse { "left" } else { "drive" };
         let host = format!("{family}_{side}");
@@ -1117,7 +1170,7 @@ fn study_output(
         } else {
             &segments[0]
         };
-        if segment["kind"] != "line" {
+        if segment["kind"] != "line" && !render_svg {
             return Err(CoreError::geometry(
                 "Stay miters require a straight terminal segment",
             ));
@@ -1127,7 +1180,9 @@ fn study_output(
             decode_point(&segment["start_mm"]),
         ));
         let wall = stay["wall_mm"].as_f64().expect("resolved stay wall");
-        let source_id = if bridge {
+        let source_id = if proxy {
+            "study proxy"
+        } else if bridge {
             "declared rear bridge"
         } else {
             "declared rear stay"
@@ -1147,8 +1202,34 @@ fn study_output(
     let a = decode_point(&tube["start"]);
     let b = decode_point(&tube["end"]);
     let (origin, far) = if reverse { (b, a) } else { (a, b) };
-    let axis = unit(sub(far, origin))?;
-    let length = norm(sub(far, origin));
+    let mut axis = unit(sub(far, origin))?;
+    let mut length = norm(sub(far, origin));
+    fn end_plane(rows: &Value, reverse: bool) -> &Value {
+        if reverse {
+            rows.as_array().unwrap().last().unwrap()
+        } else {
+            &rows[0]
+        }
+    }
+    if render_svg && bend.is_some() {
+        let custom = &frame["tubing"][role];
+        if custom.is_object() {
+            axis = scale(
+                decode_point(&end_plane(&custom["stations"], reverse)["tangent"]),
+                if reverse { -1. } else { 1. },
+            );
+            length = custom["path"]["length_mm"].as_f64().unwrap();
+        } else if rear && bend == Some(0.) {
+            let arc = end_plane(&stay["segments"], reverse);
+            axis = unit(cross(
+                decode_point(&arc["normal"]),
+                sub(origin, decode_point(&arc["center_mm"])),
+            ))?;
+            if reverse {
+                axis = scale(axis, -1.);
+            }
+        }
+    }
     // #295: the seat tube's seam is its forward generator (FRONT on the wrap),
     // also when the tube stands vertical.
     let ref_up = if joint == "seat_bb" || (extra.is_some() && axis[2].abs() > 0.99) {
@@ -1156,8 +1237,16 @@ fn study_output(
     } else {
         [0., 0., 1.]
     };
-    let up = unit(sub(ref_up, scale(axis, dot(ref_up, axis))))?;
-    let side = if bridge || extra.is_some() {
+    let up = if render_svg && joint != "seat_bb" {
+        crate::placement::top(axis)?
+    } else {
+        unit(sub(ref_up, scale(axis, dot(ref_up, axis))))?
+    };
+    // Looking at the printed face, paper +Y runs into the tube. Paper
+    // +X therefore points along seam × inward, reversing at the other end.
+    let side = if render_svg {
+        cross(up, axis)
+    } else if bridge || extra.is_some() {
         cross(if reverse { scale(axis, -1.) } else { axis }, up)
     } else if rear {
         let quarter = cross(axis, up);
@@ -1188,7 +1277,7 @@ fn study_output(
     }
     if rear && !bridge && stay["section_profile"].is_object() {
         // A profiled stay (#166) is developed with the section at its joint,
-        // which must stay constant along the terminal straight.
+        // using the local ellipse on paper. CAD needs a constant terminal section.
         let segments = stay["segments"].as_array().expect("resolved stay segments");
         let segment = if dropout {
             segments.last().unwrap()
@@ -1211,16 +1300,23 @@ fn study_output(
         let dims = |plane: &Value| {
             ["width_mm", "height_mm"].map(|key| plane["section"][key].as_f64().unwrap())
         };
-        let [width, height] = dims(planes[0]);
-        if planes.iter().any(|plane| {
-            let [w, h] = dims(plane);
-            (w - width).abs() > EPS || (h - height).abs() > EPS
-        }) {
+        let first = if dropout {
+            *planes.last().unwrap()
+        } else {
+            planes[0]
+        };
+        let [width, height] = dims(first);
+        if !render_svg
+            && planes.iter().any(|plane| {
+                let [w, h] = dims(plane);
+                (w - width).abs() > EPS || (h - height).abs() > EPS
+            })
+        {
             return Err(CoreError::geometry(
                 "Stay miters require a constant section along the terminal straight",
             ));
         }
-        let first = planes[0];
+
         section = if (width - height).abs() <= EPS {
             Section::round(up, side, width / 2.)
         } else {
@@ -1241,6 +1337,17 @@ fn study_output(
         let stations = frame["tubing"][role]["stations"]
             .as_array()
             .expect("resolved stock stations");
+        // A bent tube's paper references only its terminal straight.
+        // Never extend a cone through a bend to find the opposite end.
+        let stations = if bend.is_some() {
+            std::slice::from_ref(if reverse {
+                stations.last().unwrap()
+            } else {
+                &stations[0]
+            })
+        } else {
+            stations.as_slice()
+        };
         let first = &stations[0];
         let dimensions = |station: &Value| {
             ["width_mm", "height_mm"].map(|key| {
@@ -1253,7 +1360,7 @@ fn study_output(
         let [end_width, _] = dimensions(stations.last().unwrap());
         let round = first["section"]["kind"] == "round";
         let drift = end_width - width;
-        if !stock.bends.is_empty()
+        if (!stock.bends.is_empty() && !render_svg)
             || !matches!(first["section"]["kind"].as_str(), Some("round" | "oval"))
             || stations.iter().any(|station| {
                 let [w, h] = dimensions(station);
@@ -1269,11 +1376,16 @@ fn study_output(
                 "Miter development requires a straight source with a constant round or elliptical section, or a single linear round taper",
             ));
         }
-        if round && drift.abs() > EPS {
+        if round && (bend.is_some() || drift.abs() > EPS) {
             taper = if is_head { -drift } else { drift } / (2. * length);
             section = Section::round(up, side, if is_head { end_width } else { width } / 2.);
         }
         if first["section"]["kind"] == "oval" {
+            let first = if reverse {
+                stations.last().unwrap()
+            } else {
+                first
+            };
             section = Section {
                 axes: [
                     decode_point(&first["axis_u"]),
@@ -1302,18 +1414,57 @@ fn study_output(
     let flange = &stay["dropout_flange"];
     let declared_flange = dropout && !flange.is_null();
     let mut bridge_contact = None;
+    let mut sampled = None;
+    let mut host_surface = |host: &str, upper: Option<bool>| -> CoreResult<_> {
+        if let Some(upper) = upper {
+            if !render_svg || frame["tubing"]["seat_tube"].is_null() {
+                return seat_envelope(spec, frame, upper);
+            }
+        }
+        let profiled = host
+            .strip_prefix("rear_")
+            .is_some_and(|id| frame["rear_triangle"]["stays"][id]["section_profile"].is_object());
+        if !render_svg || !profiled {
+            if let Some(surface) = extra_host_envelope(spec, frame, host) {
+                return Ok(surface);
+            }
+        }
+        if !render_svg {
+            return Err(CoreError::geometry(format!(
+                "No finite CAD mating surface for {host}"
+            )));
+        }
+        let planes = wrap::planes(frame, host, spec)?;
+        let envelope = wrap::Plane::envelope(&planes);
+        sampled = Some(std::rc::Rc::<[wrap::Plane]>::from(planes));
+        Ok(envelope)
+    };
     let (start, end, diameters) = if let Some((t, end)) = extra {
-        let host = t[format!("{end}_host")].as_str().unwrap_or("");
-        extra_host_envelope(spec, frame, host).ok_or_else(|| {
-            CoreError::geometry(format!("No finite CAD mating surface for {host}"))
-        })?
+        let anchor = spec.topology.as_ref().and_then(|topology| {
+            let tube = topology.extra_tubes.iter().find(|r| t["id"] == r.id)?;
+            let attachment = if end == "start" {
+                &tube.start
+            } else {
+                &tube.end
+            };
+            Some(topology.mating_host(&tube.id, attachment))
+        });
+        let host = t[format!("{end}_host")].as_str().or(anchor).unwrap_or("");
+        host_surface(host, None)?
     } else if bridge {
         let (family, _) = role.split_once('_').unwrap();
         let side = if reverse { "left" } else { "drive" };
         let host = format!("{family}_{side}");
         let (start, end, diameters, index) = bridge_target(frame, &host, origin)?;
+        let surface = if render_svg
+            && frame["rear_triangle"]["stays"][&host]["section_profile"].is_object()
+        {
+            host_surface(&format!("rear_{host}"), None)?
+        } else {
+            (start, end, diameters)
+        };
         bridge_contact = Some((host, index));
-        (start, end, diameters)
+        surface
     } else if is_head {
         (
             decode_point(&frame["points"]["head_bottom"]),
@@ -1340,7 +1491,7 @@ fn study_output(
             [diameter; 2],
         )
     } else if matches!(joint, "top_seat" | "seat_left_seat" | "seat_drive_seat") {
-        seat_envelope(spec, frame, true)?
+        host_surface("seat_tube", Some(true))?
     } else {
         (
             [0., -spec.bb_width / 2., 0.],
@@ -1350,15 +1501,39 @@ fn study_output(
     };
     let mut envelopes = vec![(start, end, diameters)];
     if joint == "down_bb_seat" {
-        envelopes.push(seat_envelope(spec, frame, false)?);
+        envelopes.push(host_surface("seat_tube", Some(false))?);
     }
-    let targets = envelopes
-        .iter()
-        .map(|&(start, end, diameters)| Target::new(start, end, diameters))
-        .collect::<CoreResult<Vec<_>>>()?;
+    let shape = sampled.as_ref().map_or_else(
+        || {
+            if envelopes.iter().any(|(_, _, d)| d[0] != d[1]) {
+                "tapered"
+            } else {
+                "round"
+            }
+        },
+        |p| wrap::Plane::shape(p),
+    );
+    let build_targets = |rows: &[(Point, Point, [f64; 2])], gap: f64| -> CoreResult<Vec<Target>> {
+        let mut targets = rows
+            .iter()
+            .map(|&(a, b, d)| Target::new(a, b, d))
+            .collect::<CoreResult<Vec<_>>>()?;
+        // The sampled host is always last. A square socket can replace
+        // the first cutter, including the only cutter on a simple joint.
+        if let Some(planes) = &sampled {
+            if rows.last().unwrap().0 == envelopes.last().unwrap().0 {
+                targets.last_mut().unwrap().surface = Some((planes.clone(), gap));
+            }
+        }
+        Ok(targets)
+    };
+    let targets = build_targets(&envelopes, 0.)?;
     let developed = source.section.developed_generators(up, side);
     let circumference = developed.last().unwrap().1;
     let clock = std::array::from_fn(|i| developed[i * (STEPS / 4)].1);
+    // At a shared end (e.g. deck rail to cross tube) only part of the
+    // circumference overlaps the finite host. Preserve the rest at datum.
+    let keep_square = proxy || (render_svg && extra.is_some());
     let sample = |cutters: &[Target]| -> Vec<Sample> {
         developed
             .iter()
@@ -1366,8 +1541,8 @@ fn study_output(
                 let ray = source.section.generator(angle);
                 Sample {
                     wrap_mm,
-                    outer: source.cut(&ray, cutters, false),
-                    inner: source.cut(&ray, cutters, true),
+                    outer: source.cut_generator(&ray, cutters, false, keep_square),
+                    inner: source.cut_generator(&ray, cutters, true, keep_square),
                 }
             })
             .collect()
@@ -1418,10 +1593,7 @@ fn study_output(
             samples = primary;
         }
     }
-    let cutters = cut_envelopes
-        .iter()
-        .map(|&(start, end, diameters)| Target::new(start, end, diameters))
-        .collect::<CoreResult<Vec<_>>>()?;
+    let cutters = build_targets(&cut_envelopes, gap)?;
     if gap > 0. || square.is_some() {
         samples = sample(&cutters);
     }
@@ -1460,7 +1632,17 @@ fn study_output(
     } else {
         0
     };
-    let incomplete = missing > 0 || detached > 0 || (bridge && edge > 0);
+    // The proxy seatstay starts on the *outside* of the seat tube. Open
+    // the few grazing cuts to the end of the stock, leaving rays that miss
+    // the seat tube square. Declared stays still require continuous contact.
+    let open_cope = proxy && matches!(joint, "seat_left_seat" | "seat_drive_seat");
+    let incomplete = (keep_square
+        && !samples
+            .iter()
+            .any(|p| p.outer.as_ref().is_some_and(|c| c.axial_mm > EPS)))
+        || missing > 0
+        || (detached > 0 && !open_cope)
+        || (bridge && edge > 0);
     let sector_check =
         declared_flange.then(|| flange_check(&source, &targets[0], flange, incomplete, edge > 0));
     let status = if incomplete
@@ -1474,6 +1656,9 @@ fn study_output(
     } else {
         "lateral_contact"
     };
+    if matches!(mode, Output::Availability) {
+        return Ok(json!({"status":status,"target":{"flange_sector":sector_check}}));
+    }
     let range = |inside: bool| {
         let cuts = samples.iter().filter_map(|p| {
             if inside {
@@ -1609,7 +1794,12 @@ fn study_output(
     } else {
         Vec::new()
     };
-    let template = template.map(|value| value.localized(language, joint).with_holes(holes.clone()));
+    let template = template.map(|value| {
+        value
+            .localized(language, joint)
+            .with_guides(side, shape, bend, proxy)
+            .with_holes(holes.clone())
+    });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
@@ -1617,6 +1807,8 @@ fn study_output(
         "explicit_analysis_input"
     } else if declared_flange {
         "declared_dropout_flange"
+    } else if dropout && proxy {
+        "proxy_dropout_hood"
     } else if dropout {
         "declared_dropout_hood"
     } else {
@@ -1665,6 +1857,11 @@ fn study_output(
         "partial_without_internal_target": socket.is_some_and(|r| r.partial) && !partial,
         "cutters": cutter_rows,
     });
+    if render_svg {
+        result["target"]["shape"] = json!(shape);
+        result["source"]["bend_start_mm"] = json!(bend);
+        result["source"]["proxy"] = json!(proxy);
+    }
     if let Some((front, back, asymmetric)) = frame_plane {
         result["template_frame_plane"] = json!({
             "front_wrap_mm":front, "back_wrap_mm":back, "asymmetric":asymmetric
@@ -1673,7 +1870,7 @@ fn study_output(
     if !holes.is_empty() {
         result["holes"] = crate::hole_wrap::report(&holes);
     }
-    if extra.is_some() {
+    if extra.is_some() && sampled.is_none() {
         result["estimated_removed_mm3"] = json!(source.overlap_volume(&cutters, 180, 4));
     }
     if rear {
@@ -1736,7 +1933,11 @@ fn study_output(
         }
     }
     if let Some(export) = export {
-        let stock_code = tube["stock"]["code"].as_str().unwrap_or("CUSTOM");
+        let stock_code = if proxy {
+            "PROXY"
+        } else {
+            tube["stock"]["code"].as_str().unwrap_or("CUSTOM")
+        };
         result["template_export"] = template
             .map(|template| template.export(export, joint, stock_code, [width, height]))
             .unwrap_or(Value::Null);

@@ -122,7 +122,7 @@ function watch(page) {
   const failed = Object.values(report.exports).flat().filter(e => e.error);
   const lazyAtStart = report.startup.filter(s => s.lazy_requests.length);
   const ok = !report.mismatches.length && !report.errors.length && !failed.length
-    && Object.values(report.files).every(f => f.length === 15);
+    && Object.values(report.files).every(f => f.length === 17);
   if (!ok) {
     console.error('FAIL', { mismatches: report.mismatches, errors: report.errors, failed, lazyAtStart: lazyAtStart.length });
     process.exit(1);

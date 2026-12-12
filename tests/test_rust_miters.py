@@ -137,7 +137,7 @@ def test_compound_down_tube_uses_both_finite_targets_without_double_counting(cas
     assert report['template_export']['format'] == 'dxf'
 
 
-def test_compound_miter_rejects_a_shaped_seat_while_bb_only_remains_available():
+def test_compound_wrap_samples_a_shaped_seat_without_modifying_cad_cutters():
     doc = fixture('road')
     doc['geometry']['tube_overrides'] = {'seat_tube': {
         'source':'Oval test seat', 'stock_length_mm':560,
@@ -145,8 +145,19 @@ def test_compound_miter_rejects_a_shaped_seat_while_bb_only_remains_available():
                     for s in (0,560)],
     }}
     assert solve(doc, 'down_bb')['template_svg']
-    with pytest.raises(native_runtime.NativeCoreError, match='round seat target'):
-        solve(doc, 'down_bb_seat')
+    result = solve(doc, 'down_bb_seat', template_language='en')
+    assert 'Host oval' in result['template_svg']
+    seat = native_runtime.run('frame.solve', {'document':doc})['tubing']['seat_tube']['stations'][0]
+    # The protruding seat cuts have to be on the actual rotated ellipse.
+    contacts = 0
+    for sample, bb in zip(result['samples'], solve(doc,'down_bb')['samples'], strict=True):
+        if sample['outer']['axial_mm'] > bb['outer']['axial_mm'] + 1e-5:
+            point = add(sample['outer']['point_mm'], scale(seat['origin_mm'], -1))
+            def project(axis):
+                return sum(x*y for x,y in zip(point,seat[axis],strict=True))
+            assert hypot(project('axis_u')/14, project('axis_v')/16) == pytest.approx(1,abs=1e-6)
+            contacts += 1
+    assert contacts > 0
     workshop = native_runtime.run('frame.workshop', {'document':doc})
     down = next(row for row in workshop['cutlist']['members'] if row['id'] == 'down_tube')
     assert down['cuts'][0]['status'] == 'unsupported_profile'
@@ -280,7 +291,9 @@ def test_rolled_elliptical_source_develops_and_intersects_a_tapered_head():
                           scale(source['seam_direction'],-1),scale(source['quarter_turn_direction'],-1)]
             assert scale(offset,1/hypot(*offset)) == pytest.approx(directions[i//180%4],abs=1e-8)
     opposite = solve(fixture('oval_miter'),'top_seat')
-    assert opposite['clock_wrap_mm'] == pytest.approx(report['clock_wrap_mm'],abs=1e-8)
+    # Printed side out, the opposite end reverses the order of the quarters.
+    assert opposite['clock_wrap_mm'] == pytest.approx(
+        [perimeter-s for s in reversed(report['clock_wrap_mm'])],abs=1e-8)
 
 
 def test_saved_taper_drives_miters_and_can_be_cleared():
@@ -504,8 +517,70 @@ def test_rear_miters_mirror_as_separate_joints_and_withhold_a_cut_reaching_the_b
     assert partial['status']=='incomplete' and partial['template_export'] is None
     assert partial['missing_generators'] > 0
     assert solve(document,'seat_drive_seat')['status']=='lateral_contact'
-    with pytest.raises(native_runtime.NativeCoreError,match='declared rear triangle'):
-        solve(fixture('road'),'seat_left_seat')
+
+
+def test_chainstay_wrap_labels_match_the_printed_face_on_each_side():
+    doc = fixture('rear_miters')
+    cuts = []
+    for role, name in [('chain_left','Left'), ('chain_drive','Right')]:
+        r = solve(doc, role + '_bb', template_language='en', include_template_geometry=True)
+        assert name + ' chainstay' in r['template_svg']
+        assert r['template_geometry']['sides'] == ['RIGHT', 'LEFT']
+        assert r['source']['quarter_turn_direction'][1] < 0
+        cuts.append([p['outer']['axial_mm'] for p in r['samples']])
+    assert cuts[0] != pytest.approx(cuts[1])
+    assert cuts[0] == pytest.approx(cuts[1][::-1], abs=1e-8)
+
+
+@pytest.mark.parametrize('joint', ['seat_left_seat','chain_drive_bb','seat_drive_dropout',
+                                   'chain_left_dropout','seat_bridge_drive','chain_bridge_left'])
+def test_proxy_rear_wraps_mark_the_assumption_and_printed_side(joint):
+    result = solve(fixture('road'), joint, template_language='en')
+    assert result['source']['proxy']
+    svg = result['template_svg']
+    assert 'Proxy' in svg and 'Printed side out' in svg and 'TOP 0°' in svg
+    if 'bridge' not in joint:
+        assert 'LEFT' in svg and 'RIGHT' in svg
+    assert 'scale-100mm' in svg
+
+
+def test_bent_source_uses_its_end_tangent_and_marks_the_first_bend():
+    doc = fixture('road')
+    doc['geometry']['tube_overrides'] = {'top_tube': {
+        'source':'Bent test stock','stock_length_mm':680,
+        'bends':[{'fraction':.45,'offset_mm':12,'radius_mm':100}],
+        'stations':[{'s_mm':s,'kind':'round','width_mm':26,'height_mm':26,'wall_mm':.8} for s in (0,680)],
+    }}
+    tube = native_runtime.run('frame.solve', {'document':doc})['tubing']['top_tube']
+    for joint, index, sign in [('top_seat',0,1),('top_head',-1,-1)]:
+        result = solve(doc,joint,template_language='en',include_template_geometry=True)
+        segment = tube['path']['segments'][index]
+        length = dist(segment['start_mm'],segment['end_mm'])
+        assert result['source']['inward_axis'] == pytest.approx(scale(tube['stations'][index]['tangent'],sign))
+        assert result['template_geometry']['bend'] == pytest.approx(length)
+        assert f'Bend starts {length:.1f} mm from this end' in result['template_svg']
+        assert 'bend-datum' in result['template_svg']
+
+
+def test_generated_cargo_rail_keeps_the_square_half_outside_the_cross_tube():
+    doc = native_runtime.run('project.special_frame.apply', {
+        'family':'long_john','variant':'diamond',
+    })['document']
+    report = solve(doc, 'extra:deck-rail-left:start')
+    assert report['template_svg'] and report['target']['shape'] == 'round'
+    assert report['outer_depth_range_mm'] == pytest.approx([0,15])
+    assert all(p['outer']['axial_mm'] == 0 for p in report['samples']
+               if p['outer']['point_mm'][1] > report['target']['start_mm'][1] + 1e-6)
+
+
+def test_generated_tandem_stock_and_host_are_resolved_without_material():
+    for configuration,joint,d in [({},'extra:captain-seat:start',35),
+                                 ({'chain_pitch_mm':12.7},'extra:stoker-seat:start',28.6)]:
+        doc = native_runtime.run('project.special_frame.apply', {
+            'family':'tandem','variant':'mixte','configuration':configuration})['document']
+        result = solve(doc,joint)
+        assert result['wrap_mm'] == pytest.approx(d*pi)
+        assert result['template_svg']
 
 
 def test_rear_miter_does_not_export_an_intersection_detached_from_the_stock_end():

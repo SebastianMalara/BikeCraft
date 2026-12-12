@@ -51,6 +51,7 @@ mod miter_cnc;
 mod miter_exports;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
+pub use miter_exports::prepared_template_file;
 mod miters;
 pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;
@@ -60,7 +61,7 @@ pub use cables::schedule_clock;
 pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
-pub use miters::{extra_host_envelope, resolved_miter_profile};
+pub use miters::{extra_host_envelope, resolved_miter_profile, wrap::TANDEM_STOCK};
 #[cfg(test)]
 mod feature_tests;
 pub mod gusset;
@@ -383,6 +384,138 @@ fn check_payload(payload: &Value, fields: &[&str]) -> CoreResult<()> {
 fn pointer(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
+// Only the Online shell omits the paper code. The lazy export module
+// and standalone core WASM both retain the same template API as native.
+const STARTUP: bool = cfg!(all(
+    target_family = "wasm",
+    feature = "defer-template-files",
+    not(feature = "shop-sheet-data")
+));
+
+/// The web export worker links only this operation, independently of the shell.
+pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
+    let document = object_member(p, "document")?;
+    let geometry = if document.get("assembly_version").is_some() {
+        assembly::effective_geometry(document)?
+    } else {
+        documents::load_document(document)?["geometry"].clone()
+    };
+    let spec = models::frame_spec(&geometry)?;
+    if spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
+        return Err(CoreError::new("validation_error","/payload/document/geometry/topology/omit_seat_tube","Seat-tube-less topology is supported only by frame.connectivity and project.connectivity"));
+    }
+    let mut solved = geometry::solve(&spec, resources)?;
+    if document["special_frame"]["family"] == "tandem" {
+        let study = special_frames::resolve(document, resources)?;
+        miters::wrap::tandem(&mut solved, &study["geometry"], &spec);
+    } else if document["special_frame"].is_object() {
+        return Err(CoreError::validation(
+            "Use the applied special frame controls",
+        ));
+    } else if solved["rear_triangle"].is_null() {
+        solved["rear_triangle"] = miters::wrap::proxy_rear(&solved);
+    }
+    if let Some(ids) = p["joints"].as_array() {
+        return Ok(miters::unavailable_joints(&spec, &solved, ids));
+    }
+    let joint = member(p, "joint")?
+        .as_str()
+        .ok_or_else(|| CoreError::validation("Expected a joint identifier"))?;
+    let diameters = p
+        .get("head_diameters_mm")
+        .map(|v| {
+            serde_json::from_value(v.clone())
+                .map_err(|_| CoreError::validation("Expected two head diameters in mm"))
+        })
+        .transpose()?;
+    let measure_volume = match p.get("measure_volume") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
+    };
+    let geometry = match p.get("include_template_geometry") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
+    };
+    let mut output = miter_exports::Options {
+        format: miter_exports::Export::parse(
+            p.get("template_format"),
+            p.get("paper"),
+            p.get("template_palette"),
+        )?,
+        language: miter_exports::Language::parse(p.get("template_language"))?,
+        holes: Vec::new(),
+        geometry,
+    };
+    if p["prepare_template"] == true {
+        output.format = Some(miter_exports::Export::Prepared);
+    }
+    // #244: a gusset's flat 1:1 pattern.
+    if let Some(id) = joint.strip_prefix("gusset:") {
+        return gusset::flat_study(id, &solved["gussets"], &output);
+    }
+    // #230: the holes to drill go on the member's templates, and on a
+    // drill-only wrap for a host without one.
+    let drill = joint.strip_prefix("drill:");
+    let assembly = document.get("assembly_version").is_some();
+    if (assembly
+        && ["accessories", "cables"]
+            .iter()
+            .any(|key| document.get(*key).is_some_and(|v| !v.is_null())))
+        || spec.seat_slot.is_some()
+    {
+        let solved = if assembly {
+            assembly::solve(document, resources)
+        } else {
+            geometry::solve(&spec, resources).map(|g| json!({ "geometry": g }))
+        };
+        if let Some(host) = drill {
+            let solved = solved?;
+            let rows = bb_shell::drill_rows(&solved);
+            return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+        }
+        output.holes = solved.map(|s| bb_shell::drill_rows(&s)).unwrap_or_default();
+    }
+    if drill.is_some() {
+        return Err(CoreError::validation("This host has no holes to drill"));
+    }
+    let mut report = miters::study_resolved(
+        &spec,
+        &solved,
+        joint,
+        diameters,
+        measure_volume,
+        output,
+        true,
+    )?;
+    if ground_space(p)? {
+        let pose = ground::GroundPose::for_geometry(&solved);
+        if joint.starts_with("extra:") {
+            for sample in report["samples"].as_array_mut().into_iter().flatten() {
+                for skin in ["outer", "inner"] {
+                    if let Ok(point) =
+                        serde_json::from_value::<[f64; 3]>(sample[skin]["point_mm"].clone())
+                    {
+                        sample[skin]["point_mm"] = json!(pose.place(point));
+                    }
+                }
+            }
+        }
+        for key in ["source", "target", "additional_target"] {
+            if let Some(item) = report.get_mut(key) {
+                pose.spatial_fields(item);
+            }
+        }
+        if let Some(cutters) = report.pointer_mut("/cut_profile/cutters") {
+            pose.spatial_fields(cutters);
+        }
+    }
+    Ok(report)
+}
+
 fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Value> {
     let empty = json!({});
     let fields: &[&str] = match operation {
@@ -573,6 +706,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ));
     }
     if p["document"]["special_frame"].is_object()
+        && !(operation == "frame.miter" && p["document"]["special_frame"]["family"] == "tandem")
         && !matches!(
             operation,
             "project.special_frame.apply"
@@ -855,7 +989,15 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 })
             }
         }
-        "frame.miter" | "frame.miter_cnc" | "frame.workshop" => {
+        "frame.miter" => {
+            if STARTUP {
+                return Err(CoreError::validation(
+                    "Use the export worker for wrap templates",
+                ));
+            }
+            template_request(p, resources)
+        }
+        "frame.miter_cnc" | "frame.workshop" => {
             let document = object_member(p, "document")?;
             let geometry = if document.get("assembly_version").is_some() {
                 assembly::effective_geometry(document)?
@@ -950,144 +1092,59 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         .map_err(|_| CoreError::validation("Expected two head diameters in mm"))
                 })
                 .transpose()?;
-            if operation == "frame.miter_cnc" {
-                let machine = object_member(p, "machine")?;
-                let mut profile = machine.clone();
-                let drill = profile.as_object_mut().unwrap().remove("drill");
-                if drill.is_some() && p.get("end_joint").is_none() {
+
+            let machine = object_member(p, "machine")?;
+            let mut profile = machine.clone();
+            let drill = profile.as_object_mut().unwrap().remove("drill");
+            if drill.is_some() && p.get("end_joint").is_none() {
+                return Err(CoreError::validation(
+                    "Per la foratura scegli entrambe le estremità del tubo.",
+                ));
+            }
+            if let Some(value) = p.get("end_joint") {
+                let end = value
+                    .as_str()
+                    .ok_or_else(|| CoreError::validation("Expected a second joint identifier"))?;
+                if diameters.is_some() && ![joint, end].iter().any(|id| id.ends_with("_head")) {
                     return Err(CoreError::validation(
-                        "Per la foratura scegli entrambe le estremità del tubo.",
+                        "Head diameters apply only to head joints",
                     ));
                 }
-                if let Some(value) = p.get("end_joint") {
-                    let end = value.as_str().ok_or_else(|| {
-                        CoreError::validation("Expected a second joint identifier")
-                    })?;
-                    if diameters.is_some() && ![joint, end].iter().any(|id| id.ends_with("_head")) {
-                        return Err(CoreError::validation(
-                            "Head diameters apply only to head joints",
-                        ));
-                    }
-                    let frame = geometry::solve(&spec, resources)?;
-                    let study = |id: &str| {
-                        miters::study_resolved(
-                            &spec,
-                            &frame,
-                            id,
-                            if id.ends_with("_head") {
-                                diameters
-                            } else {
-                                None
-                            },
-                            false,
-                            Default::default(),
-                            false,
-                        )
-                    };
-                    let mut pair =
-                        miter_cnc::postprocess_pair(&study(joint)?, &study(end)?, &profile)?;
-                    if let Some(settings) = drill {
-                        let tube = pair["programs"][0]["source"]["role"].as_str().unwrap();
-                        let mounts = assembly::cnc_mounts(document, &frame, &spec, tube)?;
-                        pair["drill"] = cnc_drill::postprocess(&pair, &mounts, &settings)?;
-                    }
-                    return Ok(pair);
-                }
-                let study = miters::study(
-                    &spec,
-                    resources,
-                    joint,
-                    diameters,
-                    false,
-                    Default::default(),
-                )?;
-                return miter_cnc::postprocess(&study, machine);
-            }
-            let measure_volume = match p.get("measure_volume") {
-                None => false,
-                Some(value) => value
-                    .as_bool()
-                    .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
-            };
-            let geometry = match p.get("include_template_geometry") {
-                None => false,
-                Some(value) => value
-                    .as_bool()
-                    .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
-            };
-            let mut output = miter_exports::Options {
-                format: miter_exports::Export::parse(
-                    p.get("template_format"),
-                    p.get("paper"),
-                    p.get("template_palette"),
-                )?,
-                language: miter_exports::Language::parse(p.get("template_language"))?,
-                holes: Vec::new(),
-                geometry,
-            };
-            // #244: a gusset's flat 1:1 pattern.
-            if let Some(id) = joint.strip_prefix("gusset:") {
                 let frame = geometry::solve(&spec, resources)?;
-                return gusset::flat_study(id, &frame["gussets"], &output);
-            }
-            // #230: the holes to drill go on the member's templates, and on a
-            // drill-only wrap for a host without one.
-            let drill = joint.strip_prefix("drill:");
-            let assembly = document.get("assembly_version").is_some();
-            if (assembly
-                && ["accessories", "cables"]
-                    .iter()
-                    .any(|key| document.get(*key).is_some_and(|v| !v.is_null())))
-                || spec.seat_slot.is_some()
-            {
-                let solved = if assembly {
-                    assembly::solve(document, resources)
-                } else {
-                    geometry::solve(&spec, resources).map(|g| json!({ "geometry": g }))
+                let study = |id: &str| {
+                    miters::study_resolved(
+                        &spec,
+                        &frame,
+                        id,
+                        if id.ends_with("_head") {
+                            diameters
+                        } else {
+                            None
+                        },
+                        false,
+                        Default::default(),
+                        false,
+                    )
                 };
-                if let Some(host) = drill {
-                    let solved = solved?;
-                    let rows = bb_shell::drill_rows(&solved);
-                    return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+                let mut pair = miter_cnc::postprocess_pair(&study(joint)?, &study(end)?, &profile)?;
+                if let Some(settings) = drill {
+                    let tube = pair["programs"][0]["source"]["role"].as_str().unwrap();
+                    let mounts = assembly::cnc_mounts(document, &frame, &spec, tube)?;
+                    pair["drill"] = cnc_drill::postprocess(&pair, &mounts, &settings)?;
                 }
-                output.holes = solved.map(|s| bb_shell::drill_rows(&s)).unwrap_or_default();
+                return Ok(pair);
             }
-            if drill.is_some() {
-                return Err(CoreError::validation("This host has no holes to drill"));
-            }
-            let solved = geometry::solve(&spec, resources)?;
-            let mut report = miters::study_resolved(
+            let frame = geometry::solve(&spec, resources)?;
+            let study = miters::study_resolved(
                 &spec,
-                &solved,
+                &frame,
                 joint,
                 diameters,
-                measure_volume,
-                output,
-                true,
+                false,
+                Default::default(),
+                false,
             )?;
-            if ground_space(p)? {
-                let pose = ground::GroundPose::for_geometry(&solved);
-                if joint.starts_with("extra:") {
-                    for sample in report["samples"].as_array_mut().into_iter().flatten() {
-                        for skin in ["outer", "inner"] {
-                            if let Ok(point) =
-                                serde_json::from_value::<[f64; 3]>(sample[skin]["point_mm"].clone())
-                            {
-                                sample[skin]["point_mm"] = json!(pose.place(point));
-                            }
-                        }
-                    }
-                }
-                for key in ["source", "target", "additional_target"] {
-                    if let Some(item) = report.get_mut(key) {
-                        pose.spatial_fields(item);
-                    }
-                }
-                if let Some(cutters) = report.pointer_mut("/cut_profile/cutters") {
-                    pose.spatial_fields(cutters);
-                }
-            }
-            Ok(report)
+            miter_cnc::postprocess(&study, machine)
         }
         "assembly.solve" => {
             let mut solved = assembly::solve(object_member(p, "document")?, resources)?;

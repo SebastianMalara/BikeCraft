@@ -118,12 +118,21 @@ def test_stay_cnc_uses_the_local_terminal_datum(joint):
     request = {'document':document,'joint':joint}
     source = native_runtime.run('frame.miter',request)
     result = native_runtime.run('frame.miter_cnc',{**request,'machine':machine})
-    assert result['source'] == source['source']
+    # CNC always turns towards the bicycle's left. With the printed face
+    # outside, a wrap turns the other way at the front end of the stay.
+    direction = 1 if joint.endswith('_dropout') else -1
+    paper = dict(source['source'])
+    assert paper.pop('proxy') is False
+    assert paper.pop('bend_start_mm') == (paper['straight_span_mm'] if joint.startswith('seat') else None)
+    assert paper.pop('seam_direction') == pytest.approx(result['source']['seam_direction'])
+    assert paper.pop('quarter_turn_direction') == pytest.approx(
+        [direction * x for x in result['source']['quarter_turn_direction']])
+    assert paper == {k:v for k,v in result['source'].items() if k not in ('seam_direction','quarter_turn_direction')}
     assert result['source']['study_scope'] == ('end_segment' if joint.endswith('_dropout') else 'start_segment')
     assert f'Joint {joint}' in result['gcode']
     if joint.startswith('seat'):
         assert result['source']['straight_span_mm'] < result['source']['declared_stay_length_mm']
-    for sample, point in zip(source['samples'],result['points'],strict=True):
+    for sample, point in zip(source['samples'][::direction],result['points'],strict=True):
         assert point['cut_axial_mm'] == pytest.approx(max(sample[trace]['axial_mm'] for trace in ('outer','inner')),abs=1e-8)
 
 

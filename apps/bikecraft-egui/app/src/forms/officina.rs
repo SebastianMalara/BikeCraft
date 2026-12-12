@@ -946,8 +946,7 @@ const BRIDGE_JOINTS: &[(&str, &str)] = &[
 const FORMATS: &[(&str, &str)] = &[("svg", "miter.export.svg"), ("pdf", "miter.export.pdf"), ("dxf", "miter.export.dxf")];
 const PAPERS: &[&str] = &["a4", "a3", "letter"];
 
-/// Studio's `miterEntry` click: the joints the project offers, in the select's
-/// order, with their labels (extra tubes with a material last).
+/// Every joint in the project, including disabled choices and proxy stays.
 pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
     let lang = app.lang();
     let scene = &app.doc().drawing.scene;
@@ -960,25 +959,41 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
         .map(|id| (id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()))
         .collect();
     let rear = &scene["rear_triangle"];
-    if truthy(rear) {
-        out.extend(STAY_JOINTS.iter().map(|id| (id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string())));
-        for id in DROPOUT_JOINTS {
-            if dropout_offered(rear, id) {
-                out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()));
-            }
+    let document = &app.doc().document;
+    let study = document["special_frame"]["family"] == "tandem";
+    if !study {
+        for id in STAY_JOINTS.iter().chain(DROPOUT_JOINTS) {
+            out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).into()));
         }
         for (id, bridge) in BRIDGE_JOINTS {
-            if bridge_segment(rear, bridge).is_some() {
-                out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()));
+            if !truthy(rear) || bridge_segment(rear, bridge).is_some() {
+                out.push((id.to_string(), lang.t(&format!("miter.joint.{id}")).into()));
             }
         }
     }
+    let stock = |d: &Value, w: &Value| lang.f("miter.pack.spec", &[("diameter", &number(lang, d)), ("wall", &number(lang, w))]);
+    let stoker = lang.t("tandem.connectivity.tandem_stoker_seat");
+    let g = &scene["effective_geometry"];
+    if g["tandem_variant"].is_string() || document["geometry"]["tandem_variant"].is_string() {
+        if let Some((_, label)) = out.iter_mut().find(|(id, _)| id == "seat_bb") {
+            *label = format!("{stoker} · {} · {}", stock(&g["seat_od"], &g["seat_wall"]), lang.t("miter.pack.end.bb"));
+        }
+    }
+    let mut extra = |id: &str, dimensions: String| {
+        for end in ["start", "end"] {
+            let name = if id == "stoker-seat" { stoker } else { id };
+            out.push((format!("extra:{id}:{end}"), format!("{name} · {} · {dimensions}", lang.t(&format!("cables.guide.{end}")))));
+        }
+    };
     for tube in array(&topology["extra_tubes"]) {
-        if truthy(&tube["material"]) {
-            let id = tube["id"].as_str().unwrap_or_default();
-            for end in ["start", "end"] {
-                out.push((format!("extra:{id}:{end}"), format!("{id} · {}", lang.t(&format!("cables.guide.{end}")))));
-            }
+        extra(tube["id"].as_str().unwrap_or_default(), stock(&tube["diameter_mm"], &tube["wall_mm"]));
+    }
+    if study {
+        for (id, d, w, _, _) in bikecraft_core::TANDEM_STOCK {
+            extra(id, stock(&json!(d), &json!(w)));
+        }
+        for tube in array(&scene["special_frame"]["geometry"]["generated_tubes"]) {
+            extra(tube["id"].as_str().unwrap_or_default(), stock(&tube["diameter_mm"], &tube["wall_mm"]));
         }
     }
     for host in drill_hosts(scene) {
@@ -1039,8 +1054,39 @@ fn is_rear(id: &str) -> bool {
     is_bridge(id) || STAY_JOINTS.contains(&id) || DROPOUT_JOINTS.contains(&id)
 }
 
-fn is_curved_bridge(scene: &Value, id: &str) -> bool {
-    BRIDGE_JOINTS.iter().any(|(j, b)| *j == id && bridge_segment(&scene["rear_triangle"], b).is_some_and(|s| s["kind"] == "arc"))
+fn template_study(app: &BikeCraftApp, slot: &str, params: &Value, document: &Value, revision: &str) -> Option<Result<Value, String>> {
+    let key = format!("{slot}:{revision}:{params}");
+    let bytes = crate::export_job::computed(&key, || {
+        let mut request = params.clone();
+        request["document"] = document.clone();
+        request["prepare_template"] = json!(slot == "miter");
+        let mut catalog = json!({"tubes":app.engine.resources().tubes});
+        // Only the assembly solve for feature placements can look up a
+        // drivetrain. Avoid sending the component library with every joint.
+        if slot != "joint_menu" && document["drivetrain"].is_object() {
+            let records = crate::engine::catalog_records();
+            catalog["components"] = json!(records.components);
+            catalog["sources"] = json!(records.sources);
+        }
+        Job::MiterStudy { request, catalog }
+    })?;
+    Some(bytes.and_then(|data| serde_json::from_slice(&data).map_err(|e| e.to_string())))
+}
+
+/// A worker result is pending until the next repaint. Keep the parsed menu and
+/// preview across repaints, even while the pack runs through its own jobs.
+fn template_report(app: &BikeCraftApp, slot: &'static str, params: &Value, document: &Value) -> Option<Report> {
+    let revision = app.doc().history.revision();
+    REPORTS.with_borrow_mut(|reports| {
+        if let Some((rev, p, report)) = reports.get(slot) {
+            if rev == revision && p == params {
+                return Some(report.clone());
+            }
+        }
+        let result = template_study(app, slot, params, document, revision)?.map(Rc::new);
+        reports.insert(slot, (revision.to_string(), params.clone(), result.clone()));
+        Some(result)
+    })
 }
 
 /// The joint shown: the chosen one while offered, else the first offered.
@@ -1067,7 +1113,7 @@ fn miter_request(sel: &BTreeMap<String, String>, joint: &str) -> Option<Value> {
 fn miter_report(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<(Value, Report)> {
     let (joint, _) = miter_joint(app, sel)?;
     let request = miter_request(sel, &joint)?;
-    let report = cached(app, "miter", "frame.miter", &request);
+    let report = template_report(app, "miter", &request, &app.doc().document)?;
     Some((request, report))
 }
 
@@ -1092,6 +1138,9 @@ fn push_preview(form: &mut Form, label: String, svg: Option<String>) {
 /// Studio's mapping of the core's miter errors.
 fn miter_error(lang: Lang, e: &str) -> String {
     const ERRORS: &[(&str, &str)] = &[
+        ("No finite mating surface", "miter.noHost"),
+        ("declared hood cylinder", "miter.hoodHint"),
+        ("Unsupported mating section", "miter.hostShape"),
         ("Miter development requires", "miter.error.development"),
         ("round seat target", "miter.error.seat"),
         ("straight mating stay segment", "miter.error.stay"),
@@ -1124,17 +1173,31 @@ fn miter_body(ctx: &Ctx) -> Form {
         return form;
     };
     let rear = &scene["rear_triangle"];
-    form.push(selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t("miter.help")));
+    let ids: Vec<_> = joints.iter().map(|(id, _)| id).filter(|id| !id.starts_with("drill:") && !id.starts_with("gusset:")).collect();
+    let menu = template_report(app, "joint_menu", &json!({"joints":ids}), &app.doc().document);
+    let mut field = selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t("miter.help"));
+    match menu {
+        Some(Ok(errors)) => {
+            for (id, error) in errors.as_object().into_iter().flatten() {
+                let reason = error.as_str().map_or_else(|| ctx.t(miter_status_key(id, error)), |e| miter_error(lang, e));
+                field.unavailable.insert(id.clone(), reason);
+            }
+        }
+        Some(Err(message)) => form.notes.push(message),
+        None => field.hint = Some(ctx.t("miter.status.calculating")),
+    }
+    let unavailable = field.unavailable.get(&joint).cloned();
+    form.push(field);
     if joint == "down_bb_seat" {
         // #295: the down tube clears the seat tube, so fit the seat tube first.
         form.notes.push(ctx.t("miter.hint.down_bb_seat"));
     }
-    if !truthy(rear) {
-        form.notes.push(ctx.t("miter.rearHint"));
-    } else if !is_bridge(&joint) && DROPOUT_JOINTS.iter().any(|id| !dropout_offered(rear, id)) {
+    if !truthy(rear) && is_rear(&joint) {
+        form.notes.push(ctx.t("miter.proxy"));
+    } else if truthy(rear) && !is_bridge(&joint) && DROPOUT_JOINTS.iter().any(|id| !dropout_offered(rear, id)) {
         form.notes.push(ctx.t("miter.hoodHint"));
     }
-    if joint.ends_with("_dropout") {
+    if truthy(rear) && joint.ends_with("_dropout") {
         // `syncMiterBuild`: the hood note follows the flange and its wall.
         let flange = &rear["stays"][dropout_role(&joint)]["dropout_flange"];
         let key = if !truthy(flange) {
@@ -1158,10 +1221,17 @@ fn miter_body(ctx: &Ctx) -> Form {
         form.push(mm("head_lower", "miter.head.lower", lower));
         form.push(mm("head_upper", "miter.head.upper", upper).hint(ctx.t("miter.head.optionsHelp")));
     }
-    let curved = is_curved_bridge(scene, &joint);
-    let compute = button("compute", ctx.t(if curved { "miter.compute.cut" } else { "miter.compute.template" }));
+    let compute = button("compute", ctx.t("miter.compute.template"));
+    if let Some(reason) = unavailable.filter(|_| !joint.ends_with("_head")) {
+        form.push(compute.enabled(false).hint(reason));
+        return form;
+    }
     let Some((request, report)) = miter_report(app, ctx.sel) else {
-        form.push(compute);
+        form.push(if miter_request(ctx.sel, &joint).is_some() {
+            compute.enabled(false).hint(ctx.t("miter.status.calculating"))
+        } else {
+            compute
+        });
         return form;
     };
     let result = match report {
@@ -1173,7 +1243,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     };
     let curved_bridge = result["source"]["path_kind"] == "arc" && result["status"] == "lateral_contact";
     let status = miter_status_key(&joint, &result);
-    if result["template_svg"].as_str().is_none() && !curved_bridge {
+    if result["template_svg"].as_str().is_none() {
         form.push(compute.hint(ctx.t(status)));
         return form;
     }
@@ -1213,6 +1283,7 @@ fn miter_body(ctx: &Ctx) -> Form {
         let text = [source, host, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         form.push(line("result", ctx.t("miter.preview.curvedTitle"), text));
         push_preview(&mut form, ctx.t("miter.preview.curvedTitle"), miter_preview_svg(app));
+        push_export(ctx, &mut form);
         return form;
     }
     let section = &result["source"]["outside_section"];
@@ -1235,7 +1306,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     let study = !request["head_diameters_mm"].is_null();
     let target_text = if !host.is_empty() {
         host
-    } else if study || diameters.first() != diameters.get(1) {
+    } else if study || (joint.ends_with("_head") && diameters.first() != diameters.get(1)) {
         let list = diameters.iter().map(|d| number(lang, d)).collect::<Vec<_>>().join(" / ");
         lang.f(if study { "miter.measure.studyHead" } else { "miter.measure.projectHead" }, &[("diameters", &list)])
     } else {
@@ -1425,28 +1496,15 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
         payload["template_palette"] = json!(miter_print_palette(app));
         payload["paper"] = json!(sel.get("paper").cloned().unwrap_or_else(|| "a4".into()));
     }
-    payload["document"] = app.doc().document.clone();
-    let mut result = app.engine.query("frame.miter", payload)?;
-    let file = result.get_mut("template_export").ok_or_else(unavailable)?;
-    let name = miter_file_name(app, &joint, file["format"].as_str().unwrap_or(&format), file["paper"].as_str());
-    let pages = file["pages"].as_f64().unwrap_or(1.0);
-    let status = if pages > 1.0 {
-        lang.f("miter.export.tiled", &[("pages", &number(lang, &file["pages"])), ("overlap", &number(lang, &file["overlap_mm"]))])
+    let (data, pages, overlap) = bikecraft_core::prepared_template_file(&result, &payload).map_err(|_| unavailable())?;
+    let name = miter_file_name(app, &joint, &format, payload["paper"].as_str());
+    let status = if pages > 1 {
+        lang.f("miter.export.tiled", &[("pages", &number(lang, &json!(pages))), ("overlap", &number(lang, &json!(overlap)))])
     } else {
         lang.f("miter.export.ready", &[("format", &format.to_uppercase())])
     };
     store(app, "export_meta", format!("{}{status}", export_tag(&sel)));
-    #[cfg(target_family = "wasm")]
-    {
-        let data = file.get_mut("job").ok_or_else(unavailable)?.take();
-        Ok(Some(Export::encode(name, Job::MiterTemplate { data })))
-    }
-    #[cfg(not(target_family = "wasm"))]
-    {
-        use base64::{engine::general_purpose::STANDARD, Engine as _};
-        let content = file["content_base64"].as_str().ok_or_else(unavailable)?;
-        Ok(Some(Export::ready(name, STANDARD.decode(content).map_err(|_| unavailable())?)))
-    }
+    Ok(Some(Export::encode(name, Job::MiterTemplate { data })))
 }
 
 // ----- all templates in one PDF (UX review of #294) ----------------------------------------------
@@ -1486,8 +1544,9 @@ struct PackRun {
     /// The joints offered when it started, with their labels: an undo mid-run
     /// must not mix two documents in one file.
     joints: Vec<(String, String)>,
-    /// The document when it started.
+    /// The document and cache key when it started.
     document: Value,
+    revision: String,
     lang: Lang,
     paper: String,
     rows: Vec<Value>,
@@ -1509,12 +1568,11 @@ pub fn pack_progress(app: &BikeCraftApp) -> Option<(usize, usize)> {
 
 /// One core request for a joint: the same as the window's, plus the 1:1 geometry
 /// the export worker tiles onto paper.
-fn pack_request(lang: Lang, document: &Value, joint: &str, head: Option<[f64; 2]>) -> Value {
+fn pack_request(lang: Lang, joint: &str, head: Option<[f64; 2]>) -> Value {
     let mut request = json!({"joint": joint, "template_language": lang.code(), "include_template_geometry": true});
     if let (Some(diameters), true) = (head, joint.ends_with("_head")) {
         request["head_diameters_mm"] = json!(diameters);
     }
-    request["document"] = document.clone();
     request
 }
 
@@ -1549,7 +1607,8 @@ fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
     let document = app.doc().document.clone();
     let opened = app.panel().map(|p| p.opened).unwrap_or(0);
     let paper = sel_of(app, "paper").unwrap_or_else(|| "a4".into());
-    Ok(PackRun { opened, joints, document, lang, paper, rows: Vec::new(), templates: Vec::new(), head })
+    let revision = app.doc().history.revision().to_owned();
+    Ok(PackRun { opened, joints, document, revision, lang, paper, rows: Vec::new(), templates: Vec::new(), head })
 }
 
 fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
@@ -1581,7 +1640,7 @@ pub fn pack_step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             return None;
         }
         let run = slot.as_mut()?;
-        prepare_joint(app, run);
+        prepare_joint(app, run)?;
         ctx.request_repaint();
         if run.rows.len() < run.joints.len() {
             return None;
@@ -1611,7 +1670,7 @@ fn pack_saved(app: &mut BikeCraftApp) {
 fn prepared_run(app: &BikeCraftApp) -> Result<PackRun, String> {
     let mut run = new_pack(app)?;
     while run.rows.len() < run.joints.len() {
-        prepare_joint(app, &mut run);
+        prepare_joint(app, &mut run).expect("native template requests are synchronous");
     }
     Ok(run)
 }
@@ -1648,12 +1707,12 @@ fn document_name(document: &Value) -> String {
 
 /// Keep only the contents row and printable geometry. Drop the study's SVG
 /// and hundreds of sample points before calculating the next joint.
-fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) {
+fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     let index = run.rows.len();
     let (joint, label) = &run.joints[index];
     let lang = run.lang;
-    let payload = pack_request(lang, &run.document, joint, run.head);
-    let result = app.engine.query("frame.miter", payload);
+    let payload = pack_request(lang, joint, run.head);
+    let result = template_study(app, "pack_joint", &payload, &run.document, &run.revision)?;
     let (tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
     let (status, reason) = match result {
         Ok(mut report) if !report["template_geometry"].is_null() => {
@@ -1669,6 +1728,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) {
     run.rows.push(json!({
         "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason,
     }));
+    Some(())
 }
 
 fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
@@ -1698,7 +1758,7 @@ fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
 fn miter_status_key(joint: &str, result: &Value) -> &'static str {
     let sector = &result["target"]["flange_sector"];
     let curved_bridge = result["source"]["path_kind"] == "arc" && result["status"] == "lateral_contact";
-    if result["template_svg"].as_str().is_none() && !curved_bridge {
+    if result["template_svg"].as_str().is_none() {
         return match sector["status"].as_str() {
             Some("outside_sector") => "miter.status.outsideSector",
             Some("axial_edge") => "miter.status.axialEdge",
@@ -2309,7 +2369,7 @@ mod tests {
             let svg = template["template_svg"].as_str().unwrap();
             let seam = svg.split(r#"<text x="10.000000" y="27">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
             let word = lang.t("shop.labelSeam");
-            assert_eq!(seam.to_uppercase(), word, "{code}: the printed template writes the seam word in capitals");
+            assert_eq!(seam, format!("{word} 0°"), "{code}: the printed template marks the label's zero angle");
             let labels = tube_labels(lang, members);
             let top = labels.iter().find(|l| l[1] == lang.t("miter.joint.top_head")).expect("a label on the top tube's head end");
             assert_eq!(top[0], member_label(lang, "top_tube"));
@@ -2331,16 +2391,16 @@ mod tests {
         app.open_command("miter_templates");
         let mut run = new_pack(&app).unwrap();
         run.joints = vec![("unknown".into(), "Unavailable".into())];
-        prepare_joint(&app, &mut run);
+        prepare_joint(&app, &mut run).unwrap();
         assert!(run.rows[0]["reason"].is_string());
         assert_eq!(pack_data(&app, run).unwrap_err(), app.lang().t("miter.pack.none"));
     }
 
-    /// #294: a curved bridge has no flat template; the pack lists the 3D cut.
+    /// A curved bridge has a tangent wrap when the contact is continuous.
     #[test]
-    fn curved_bridges_are_skipped_with_the_3d_cut_reason() {
+    fn curved_bridges_distinguish_tangent_wraps_from_an_incomplete_cut() {
         let report = json!({"source":{"path_kind":"arc"}, "status":"lateral_contact",
-            "template_svg": null, "target": {}});
+            "template_svg": "<svg/>", "target": {}});
         assert_eq!(miter_status_key("chain_bridge_drive", &report), "miter.status.curved");
         let incomplete = json!({"target":{"flange_sector":{"status":"outside_sector"}}, "template_svg": null});
         assert_eq!(miter_status_key("chain_bridge_drive", &incomplete), "miter.status.outsideSector");

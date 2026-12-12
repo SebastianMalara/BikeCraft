@@ -124,6 +124,32 @@ pub(crate) fn valid_member_id(id: &str) -> bool {
 }
 
 impl FrameTopology {
+    /// The finite member that owns this attachment, including a nominal
+    /// joint shared with a different piece of stock.
+    pub(crate) fn mating_host<'a>(&'a self, member: &str, anchor: &'a Attachment) -> &'a str {
+        let host = anchor
+            .tube
+            .strip_prefix("joint:")
+            .and_then(|id| self.joints.iter().find(|j| j.id == id))
+            .and_then(|j| j.host.as_ref())
+            .unwrap_or(anchor);
+        match (host.tube.as_str(), host.fraction) {
+            ("top_tube" | "down_tube", 1.) => "head_tube",
+            ("top_tube", 0.) => "seat_tube",
+            ("down_tube", 0.) => "bb_shell",
+            (id, _) if id.starts_with("joint:") => self
+                .extra_tubes
+                .iter()
+                .find(|t| {
+                    t.id != member
+                        && t.material.is_none()
+                        && (t.start.tube == id || t.end.tube == id)
+                })
+                .map_or(id, |t| t.id.as_str()),
+            (id, _) => id,
+        }
+    }
+
     pub(crate) fn seat_connections(
         &self,
     ) -> impl Iterator<Item = (usize, &'static str, &'static str)> + '_ {
@@ -390,25 +416,7 @@ impl FrameTopology {
             if let Some(material) = tube.material {
                 members[index]["material"] = json!(material);
                 for (end, anchor) in [("start_host", &tube.start), ("end_host", &tube.end)] {
-                    let host = anchor
-                        .tube
-                        .strip_prefix("joint:")
-                        .and_then(|id| self.joints.iter().find(|j| j.id == id))
-                        .and_then(|j| j.host.as_ref())
-                        .unwrap_or(anchor);
-                    let surface = match (host.tube.as_str(), host.fraction) {
-                        ("top_tube" | "down_tube", 1.) => "head_tube",
-                        ("top_tube", 0.) => "seat_tube",
-                        ("down_tube", 0.) => "bb_shell",
-                        (id, _) if id.starts_with("joint:") => self
-                            .extra_tubes
-                            .iter()
-                            .find(|t| {
-                                t.material.is_none() && (t.start.tube == id || t.end.tube == id)
-                            })
-                            .map_or(id, |t| t.id.as_str()),
-                        (id, _) => id,
-                    };
+                    let surface = self.mating_host(&tube.id, anchor);
                     members[index][end] = json!(surface);
                 }
             }
