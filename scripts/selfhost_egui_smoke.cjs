@@ -30,6 +30,15 @@ async function openStudio(page, name, password) {
     await shot(page, 'account-signed-in');
 }
 
+async function openArchive(page) {
+    const [list] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/archive/list')),
+        page.locator('#server-tools summary').click(),
+    ]);
+    assert.equal(list.status(), 200);
+    await page.locator('#server-tools[open]:not([aria-busy])').waitFor();
+}
+
 async function main() {
     assert.ok(output, 'Set BIKECRAFT_UX_ARTIFACTS');
     await fs.mkdir(output, {recursive: true});
@@ -47,7 +56,7 @@ async function main() {
         await fs.writeFile(path.join(output, 'edited.json'), JSON.stringify(saved));
         await fs.writeFile(path.join(output, 'drawing.pdf'), pdf);
 
-        await page.locator('#server-tools summary').click();
+        await openArchive(page);
         const note = page.locator('#server-tools input').first();
         await note.fill('Reach 391');
         const [archived] = await Promise.all([
@@ -64,7 +73,7 @@ async function main() {
         const fresh = await world(browser, password);
         const reopened = await fresh.newPage();
         await openStudio(reopened, username, password);
-        await reopened.locator('#server-tools summary').click();
+        await openArchive(reopened);
         const [revision] = await Promise.all([
             reopened.waitForResponse(response => response.url().endsWith('/api/archive/get')),
             reopened.getByRole('button', {name: 'Open · Road'}).first().click(),
@@ -77,14 +86,22 @@ async function main() {
         assert.equal(roundtrip.geometry.reach, saved.geometry.reach);
         await shot(reopened, '10-server-archive-reopened');
 
-        await reopened.locator('#server-tools summary').click();
+        // A slow refresh must not offer clickable actions for the previous list.
+        let staleActions;
+        await reopened.route('**/api/archive/list', async route => {
+            staleActions = await reopened.locator('#server-tools li button:enabled').count();
+            await shot(reopened, '10-server-archive-refresh');
+            await route.continue();
+        }, {times: 1});
+        await openArchive(reopened);
+        assert.equal(staleActions, 0, 'Stale archive actions available during refresh');
         await reopened.getByRole('button', {name: 'Start from template · Road'}).first().click();
         await reopened.locator('#server-tools:not([open])').waitFor();
         const copy = JSON.parse(await download(reopened, 156, 17));
         assert.deepEqual(copy, roundtrip);
         await shot(reopened, '10-server-template-copy');
 
-        await reopened.locator('#server-tools summary').click();
+        await openArchive(reopened);
         const [result, step] = await Promise.all([
             reopened.waitForResponse(response => response.url().endsWith('/api/step-build'), {timeout: 180000}),
             reopened.waitForEvent('download', {timeout: 180000}),
@@ -110,7 +127,7 @@ async function main() {
             await staleTab.waitForURL(url => url.pathname === '/account');
             await staleTab.close();
             await openStudio(reopened, secondUser, password);
-            await reopened.locator('#server-tools summary').click();
+            await openArchive(reopened);
             await reopened.getByText('The archive is empty.').waitFor();
             assert.equal(await reopened.getByRole('button', {name: 'Open · Road'}).count(), 0);
             await shot(reopened, '12-account-isolation');

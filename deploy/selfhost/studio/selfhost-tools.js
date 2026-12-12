@@ -104,8 +104,8 @@
     }
 
     async function refresh(before) {
-        const result = await withSession('/api/archive/list', {query, ...(before ? {before} : {})});
         if (!before) list.replaceChildren();
+        const result = await withSession('/api/archive/list', {query, ...(before ? {before} : {})});
         for (const entry of result.entries) {
             const row = list.appendChild(document.createElement('li'));
             const revision = row.appendChild(document.createElement('span'));
