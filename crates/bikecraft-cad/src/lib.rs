@@ -176,8 +176,7 @@ pub enum Shape {
         outline_mm: Vec<Point2>,
         height_mm: f64,
     },
-    /// A round, oval or shell wall with holes and slots cut through one wall
-    /// (#231). The preview shows the uncut base.
+    /// Holes and slots cut through one wall of a tube or shell.
     Drilled {
         base: Box<Shape>,
         holes: Vec<WallHole>,

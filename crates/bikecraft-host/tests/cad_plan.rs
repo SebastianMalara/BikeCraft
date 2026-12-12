@@ -686,11 +686,18 @@ fn seat_slot_is_cut_drawn_and_listed() {
     };
     let ids: Vec<&str> = holes.iter().map(|h| h.id.as_str()).collect();
     assert_eq!(ids, ["seat_slot_relief", "seat_slot"]);
+    // The slot opens at the top and intersects the relief hole.
+    bikecraft_cad::mesh::tessellate_body(seat).unwrap();
     assert!(plan.bodies.iter().any(|b| b.name == "feature_seat_collar"));
-    let binders = cad::plan(
-        &slotted_frame(&resources, "binder_bosses"),
-        cad::Space::Ground,
-        &resources,
+    let mut wider = slotted_frame(&resources, "binder_bosses");
+    wider["frame"]["geometry"]["seat_slot"]["width_mm"] = json!(3.);
+    let binders = cad::plan(&wider, cad::Space::Ground, &resources).unwrap();
+    bikecraft_cad::mesh::tessellate_body(
+        binders
+            .bodies
+            .iter()
+            .find(|b| b.name == "seat_tube")
+            .unwrap(),
     )
     .unwrap();
     for name in ["feature_seat_binder_1", "feature_seat_binder_2"] {

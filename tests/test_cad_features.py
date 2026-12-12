@@ -192,3 +192,29 @@ def test_shifter_step_keeps_bores_on_bosses_and_down_tube_intact(tmp_path, style
         name = 'feature_' + boss['placement']['feature_id']
         assert has_cylinder(solids[name][1], 2.5, boss['base_mm'], boss['axis'])
         assert not has_cylinder(solids['down_tube'][1], 2.5, boss['base_mm'], boss['axis'])
+
+
+def test_tapered_rectangle_slot_reopens_on_the_drill_axis(tmp_path):
+    document = run('project.new', {'preset': 'road'})['document']
+    document['geometry']['tube_overrides'] = {'down_tube': {
+        'stock_length_mm': 1000, 'source': 'Tapered rectangle',
+        'stations': [
+            dict(s_mm=0, kind='rectangular', width_mm=44, height_mm=34, wall_mm=1, corner_radius_mm=4),
+            dict(s_mm=1000, kind='rectangular', width_mm=51, height_mm=40, wall_mm=2, corner_radius_mm=5),
+        ],
+    }}
+    slot = dict(id='slot', kind='port', tube='down_tube', length_mm=12, width_mm=4,
+                channels=1, stand_off_mm=0, placement=dict(offset_mm=410, angle_deg=0),
+                tool=dict(tilt_along_deg=20, tilt_side_deg=10, slot_angle_deg=35))
+    document = run('assembly.cables', {'document': document, 'changes': {'guides': [slot]}})['document']
+    payload = {'document': document, 'space': 'frame'}
+    row, = run('frame.workshop', {'document': document})['drilling']['holes']
+    guide, = run('assembly.solve', payload)['cables']['guides']
+    assert row['port_status'] == 'cad_cut'
+    assert not run('project.cad_mesh', payload).get('markers')
+    path = tmp_path / 'slot.step'
+    path.write_text(run('project.cad_step', {**payload, 'body_name': 'down_tube'})['step'], encoding='utf-8')
+    (_, cylinders), = reopen(path)
+    for offset in (-4, 4):
+        center = [x + offset * u for x, u in zip(row['surface_mm'], guide['tool']['slot_axis'])]
+        assert has_cylinder(cylinders, 2, center, row['axis'])

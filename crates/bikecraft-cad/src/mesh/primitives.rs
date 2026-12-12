@@ -109,8 +109,10 @@ pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
             scale(unit(*z_axis)?, *height_mm),
             outline_mm,
         ),
-        // Wall holes are outlined over the preview; STEP cuts them.
-        Shape::Drilled { base, .. } => build(mesh, base),
+        Shape::Drilled { base, holes } => {
+            build(mesh, base)?;
+            holes.iter().try_for_each(|h| drill::drill(mesh, h))
+        }
         Shape::Trunnion {
             saddle_sections, ..
         } => ring(mesh, saddle_sections),

@@ -449,44 +449,12 @@ pub(super) fn prism(
     Solid::extrude(&edges, direction(z.into())? * height).map_err(kernel_error("extrude prism"))
 }
 
-/// The wall a hole crosses on a round, oval or shell base, at `point`.
-pub(super) fn wall_at(base: &Shape, point: DVec3) -> Result<f64> {
-    match base {
-        Shape::Revolution {
-            start,
-            end,
-            axis,
-            profile,
-        } => {
-            let s = (point - DVec3::from(*start)).dot(revolve_axis(*start, *end, *axis)?);
-            let radii = profile
-                .iter()
-                .zip(profile.iter().cycle().skip(1))
-                .filter(|(a, b)| (a[0] - s) * (b[0] - s) <= 0.0 && a[0] != b[0])
-                .map(|(a, b)| a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]));
-            let (lo, hi) = radii.fold((f64::INFINITY, 0.0_f64), |(lo, hi), r| {
-                (lo.min(r), hi.max(r))
-            });
-            (hi > lo)
-                .then_some(hi - lo)
-                .ok_or_else(|| "hole lies outside the tube".into())
-        }
-        Shape::BbShell { diameter, bore, .. } => Ok((diameter - bore) / 2.0),
-        Shape::BentTube { wall, .. } => Ok(*wall),
-        Shape::OvalLoft { stations, .. } => Ok(stations[0].section.wall_mm),
-        Shape::CustomFillet { segments, .. } => Ok(segments[0].station.section.wall_mm),
-        _ => Err("holes need a round, oval or shell wall".into()),
-    }
-}
-
-/// The wall a hole is expected to remove: its profile across the wall,
-/// lengthened by the tool's tilt from the surface normal.
+/// Independent estimate from the faceted stock at the actual tool station.
 pub(super) fn hole_estimate(base: &Shape, hole: &WallHole) -> Result<f64> {
-    let tilt = DVec3::from(hole.axis)
-        .dot(hole.normal.into())
-        .abs()
-        .max(0.3);
-    Ok(hole.area() * wall_at(base, hole.center_mm.into())? / tilt)
+    let (wall, _) = hole
+        .wall_span(base)
+        .map_err(|error| format!("hole {}: {error}", hole.id))?;
+    Ok(hole.area() * wall)
 }
 
 /// The tool for one wall hole, from above the surface to its depth.
@@ -542,16 +510,21 @@ pub(super) fn hole_tool(hole: &WallHole) -> Result<Solid> {
 fn drilled(base: &Shape, holes: &[WallHole]) -> Result<Solid> {
     let mut solid = build(base)?;
     for hole in holes {
-        let before = solid.volume();
-        solid = cut(&solid, &hole_tool(hole)?)?;
-        let removed = before - solid.volume();
         let expected = hole_estimate(base, hole)?;
+        let tool = hole_tool(hole)?;
+        // Subtracting two whole-body integrals on trimmed spline surfaces
+        // loses the volume of small holes. Measure the one plug directly.
+        let removed = (&solid * &tool)
+            .build()
+            .map_err(|error| format!("hole {}: expected one wall crossing: {error:?}", hole.id))?
+            .volume();
         if !(0.6 * expected..=1.6 * expected).contains(&removed) {
             return Err(format!(
                 "hole {} removed {removed:.3} mm³ of wall, expected about {expected:.3} mm³",
                 hole.id
             ));
         }
+        solid = cut(&solid, &tool)?;
     }
     Ok(solid)
 }

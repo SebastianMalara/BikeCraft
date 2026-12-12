@@ -363,7 +363,8 @@ pub fn cope(app: &BikeCraftApp) -> bool {
     app.settings.flags.get(COPE) == Some(&true)
 }
 
-pub(crate) fn cad_payload(app: &BikeCraftApp) -> Value {
+#[cfg(not(target_family = "wasm"))]
+fn cad_payload(app: &BikeCraftApp) -> Value {
     json!({"document": app.doc().document, "cope_tube_ends": cope(app)})
 }
 
@@ -530,6 +531,7 @@ enum Failure {
     Cancelled,
     Failed(String),
     /// `project.cad_step` refused the geometry (Studio's `step.unsupported`).
+    #[cfg(not(target_family = "wasm"))]
     Step(String),
 }
 
@@ -666,6 +668,7 @@ pub fn state(app: &BikeCraftApp) -> State {
     with_entry(app, |entry| match &entry.job {
         Some(Job { ended: Some(Failure::Cancelled), .. }) => State::Cancelled,
         Some(Job { ended: Some(Failure::Failed(message)), .. }) => State::Failed(message.clone()),
+        #[cfg(not(target_family = "wasm"))]
         Some(Job { ended: Some(Failure::Step(reason)), .. }) => State::Failed(app.lang().f("step.unsupported", &[("reason", reason)])),
         Some(job) => {
             let progress = job.shared.progress.lock().unwrap();
@@ -729,13 +732,40 @@ pub fn start(app: &mut BikeCraftApp, open: Option<Opener>) {
         }
         return;
     }
+    #[cfg(not(target_family = "wasm"))]
     let payload = cad_payload(app);
     let digest = digest(&app.doc().document);
+    #[cfg(not(target_family = "wasm"))]
     let stem = stem(app, &digest);
     let shared = Arc::new(Shared { open: Mutex::new(open), ..Shared::default() });
     let job = Job { revision: revision(app), digest, shared: shared.clone(), ended: None };
     with_entry(app, |entry| entry.job = Some(job));
+    #[cfg(target_family = "wasm")]
+    crate::export_job::compute(mesh_job(app), move |result| {
+        let result = result.map_err(Failure::Failed).and_then(|bytes| {
+            if shared.cancel.load(Ordering::SeqCst) {
+                return Err(Failure::Cancelled);
+            }
+            let mesh: bikecraft_core::cad::PreviewMesh = serde_json::from_slice(&bytes).map_err(|e| Failure::Failed(e.to_string()))?;
+            if mesh.omitted.iter().any(|id| bikecraft_core::cad::ATTACHED_SECTIONS.contains(&id.as_str())) {
+                return Err(Failure::Failed(bikecraft_core::cad::ATTACHED_ERROR.into()));
+            }
+            let bodies = mesh.bodies.iter().map(|b| b.id.clone()).collect();
+            Ok(Output {
+                bodies,
+                mesh: Arc::new(mesh),
+                step: None,
+                report: None,
+                body_steps: Vec::new(),
+                metadata: bikecraft_core::engine_metadata(),
+            })
+        });
+        shared.progress.lock().unwrap().result = Some(result);
+        wake();
+    });
+    #[cfg(not(target_family = "wasm"))]
     let resources = app.engine.resources().clone();
+    #[cfg(not(target_family = "wasm"))]
     let run = move || {
         let result = work(&payload, &resources, &shared);
         let open = shared.open.lock().unwrap().take();
@@ -751,9 +781,6 @@ pub fn start(app: &mut BikeCraftApp, open: Option<Opener>) {
     };
     #[cfg(not(target_family = "wasm"))]
     std::thread::spawn(run);
-    // The web build has no STEP and the preview mesh takes milliseconds.
-    #[cfg(target_family = "wasm")]
-    run();
 }
 
 /// Ask the running build to stop; it stops at the next stage and keeps nothing.
@@ -782,6 +809,7 @@ fn operation(resources: &bikecraft_core::Resources, op: &str, payload: Value) ->
     Ok((result, metadata))
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn work(payload: &Value, resources: &bikecraft_core::Resources, shared: &Shared) -> Result<Output, Failure> {
     let step = |stage: Stage, done: usize, total: usize, body: &str| {
         if shared.cancel.load(Ordering::SeqCst) {
@@ -819,6 +847,7 @@ fn work(payload: &Value, resources: &bikecraft_core::Resources, shared: &Shared)
     Ok(output)
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn step_failure(failure: Failure) -> Failure {
     match failure {
         Failure::Failed(reason) => Failure::Step(reason),
@@ -831,6 +860,31 @@ fn stem(app: &BikeCraftApp, digest: &str) -> String {
     format!("{}-{digest}", io::file_name_for(&app.doc().name(app.lang())).trim_end_matches(".json"))
 }
 
+#[cfg(target_family = "wasm")]
+fn mesh_job(app: &BikeCraftApp) -> bikecraft_sheet_pdf::job::Job {
+    // The preview drops the drivetrain and other unmodelled attachments.
+    bikecraft_sheet_pdf::job::Job::CadMesh {
+        cope: cope(app),
+        document: app.doc().document.clone(),
+        catalog: json!({"tubes": app.engine.resources().tubes}),
+    }
+}
+
+/// None while Online loads the worker or computes this revision.
+pub(crate) fn preview(app: &BikeCraftApp) -> Option<Result<bikecraft_core::cad::PreviewMesh, String>> {
+    #[cfg(target_family = "wasm")]
+    {
+        let key = format!("cad:{}:{}", app.doc().id, revision(app));
+        let result = crate::export_job::computed(&key, || mesh_job(app))?;
+        Some(result.and_then(|data| serde_json::from_slice(&data).map_err(|e| e.to_string())))
+    }
+    #[cfg(not(target_family = "wasm"))]
+    Some(
+        bikecraft_core::cad::preview_mesh_with(&app.doc().document, bikecraft_core::cad::Space::Ground, cope(app), app.engine.resources())
+            .map_err(|e| e.message),
+    )
+}
+
 /// The current revision's preview mesh: the build's when current, else computed
 /// once per revision (`project.cad_mesh`, milliseconds; the web has no build).
 pub fn current_mesh(app: &BikeCraftApp) -> Result<Arc<bikecraft_core::cad::PreviewMesh>, String> {
@@ -841,8 +895,7 @@ pub fn current_mesh(app: &BikeCraftApp) -> Result<Arc<bikecraft_core::cad::Previ
     if let Some(mesh) = with_entry(app, |entry| entry.mesh.as_ref().filter(|(r, _)| *r == current).map(|(_, m)| m.clone())) {
         return Ok(mesh);
     }
-    let value = app.engine.query("project.cad_mesh", cad_payload(app))?;
-    let mesh: Arc<bikecraft_core::cad::PreviewMesh> = Arc::new(serde_json::from_value(value).map_err(|e| e.to_string())?);
+    let mesh = Arc::new(preview(app).ok_or_else(|| app.lang().t("genera.running").to_string())??);
     with_entry(app, |entry| entry.mesh = Some((current, mesh.clone())));
     Ok(mesh)
 }
@@ -1094,7 +1147,9 @@ fn mass(app: &BikeCraftApp) -> Result<(Value, Vec<Value>, Value), String> {
     let document = &app.doc().document;
     let (attached, metadata) =
         operation(app.engine.resources(), "assembly.mass_properties", json!({"document": document})).map_err(|failure| match failure {
-            Failure::Failed(message) | Failure::Step(message) => message,
+            Failure::Failed(message) => message,
+            #[cfg(not(target_family = "wasm"))]
+            Failure::Step(message) => message,
             Failure::Cancelled => String::new(),
         })?;
     let scene = &app.doc().drawing.scene;

@@ -30,6 +30,8 @@ pub use bikecraft_cad::{Body, Plan, Shape};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
+pub const ATTACHED_ERROR: &str = "CAD planning supports frame, wheel, front-end and frame feature geometry. Remove other attached geometry in a study copy.";
+
 const FRAME_SCOPE: &str =
     "CAD planning requires tubular chainstays without sleeves. Custom profiles require distinct stations and a separated planar sweep; sections the exact sweeps cannot describe are lofted through their resolved planes.";
 
@@ -659,7 +661,7 @@ fn frame_plan(
             .iter()
             .any(|key| present(&normalized[key]))
     {
-        return Err(rejected("CAD planning supports frame, wheel, front-end and frame feature geometry. Remove other attached geometry in a study copy."));
+        return Err(rejected(ATTACHED_ERROR));
     }
     let geometry = if assembly {
         crate::assembly::effective_geometry(&normalized)?

@@ -458,8 +458,15 @@ pub fn load(app: &mut BikeCraftApp) {
     if app.doc().model.mesh_key.as_deref() == Some(key.as_str()) {
         return;
     }
-    let payload = crate::forms::genera::cad_payload(app);
-    let result = app.engine.query("project.cad_mesh", payload).and_then(Model::from_preview);
+    let Some(result) = crate::forms::genera::preview(app) else {
+        let loading = app.lang().t("genera.running").to_string();
+        let st = &mut app.doc_mut().model;
+        st.model = None;
+        st.mesh_key = None;
+        st.error = Some(loading);
+        return;
+    };
+    let result = result.and_then(Model::from_preview);
     let pad = crate::app::env("orbit_tris").and_then(|v| v.parse::<usize>().ok());
     let st = &mut app.doc_mut().model;
     st.mesh_key = Some(key);
@@ -660,6 +667,17 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     load(app);
     bench_project(app);
     let Some(model) = app.doc().model.model.clone() else {
+        if app.doc().model.mesh_key.is_none() {
+            ui.painter().text(
+                fit_area.center(),
+                egui::Align2::CENTER_CENTER,
+                app.lang().t("genera.running"),
+                theme::font(size::FONT_BODY),
+                t.text,
+            );
+            app.probe.sheet = None;
+            return;
+        }
         app.probe.sheet = Some(refusal(app, ui, fit_area));
         return;
     };
@@ -985,7 +1003,11 @@ pub fn pick(model: &Model, st: &State, view: &View, at: Pos2) -> Option<(usize, 
 /// is refused (the bundled sample has sleeved chainstays), open the bundled
 /// Albarda custom M instead.
 fn bench_project(app: &mut BikeCraftApp) {
-    if crate::app::env("orbit").is_none() || app.doc().model.model.is_some() || app.doc().model.bench.frames > 0 {
+    if crate::app::env("orbit").is_none()
+        || app.doc().model.mesh_key.is_none()
+        || app.doc().model.model.is_some()
+        || app.doc().model.bench.frames > 0
+    {
         return;
     }
     app.doc_mut().model.bench.frames = 1;
