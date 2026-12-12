@@ -152,6 +152,9 @@ fn presets(app: &BikeCraftApp) -> &'static [Value] {
 }
 
 pub(super) fn tube_label(c: &Ctx, tube: &str) -> String {
+    if !TUBES.contains(&tube) {
+        return tube.strip_prefix("extra_tube_").unwrap_or(tube).into();
+    }
     c.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") })
 }
 
@@ -175,6 +178,10 @@ fn tube_options(c: &Ctx, mount: bool, current: &str) -> Vec<(String, String)> {
                 }
         })
         .map(|t| ((*t).into(), tube_label(c, t)))
+        .chain(topo["extra_tubes"].as_array().into_iter().flatten().filter_map(|tube| {
+            let id = tube["id"].as_str()?;
+            Some((format!("extra_tube_{id}"), id.into()))
+        }))
         .collect()
 }
 

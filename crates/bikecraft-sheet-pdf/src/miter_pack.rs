@@ -949,7 +949,7 @@ fn template_sheet(
         let [x, y] = map([label.x, label.y]);
         if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
             svg.push_str(&format!(
-                r#"<text x="{x:.3}" y="{y:.3}" font-size="2.8" fill="{}">{}</text>"#,
+                r#"<text x="{x:.3}" y="{y:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 ink.mark,
                 esc(&label.text)
             ));

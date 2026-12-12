@@ -22,8 +22,36 @@ pub(crate) struct WrapHole {
     /// Closed developed outlines; a hole across the seam is drawn on both sides.
     pub(crate) outlines: Vec<Vec<Point>>,
     pub(crate) radius: f64,
+    angle_deg: f64,
     /// Unicode caption for SVG, ASCII caption for PDF and DXF.
     pub(crate) caption: [String; 2],
+}
+
+impl WrapHole {
+    /// Keep a long ID with its size and angle inside portrait paper,
+    /// even for a hole right beside the seam or the top datum.
+    pub(crate) fn label(&self, seam: f64) -> Point {
+        let width = 2. * self.caption[1].len() as f64;
+        let mut x = self.center[0] + self.radius + 2.;
+        if x + width >= seam - 1. {
+            // Keep the text clear of the bold TOP line on small stays.
+            x = if seam + 2. + width <= 165. {
+                x.max(seam + 2.)
+            } else {
+                seam - width - 2.
+            };
+        }
+        let x = x.min(165. - width).max(0.);
+        let y = self.center[1] - self.radius - 1.;
+        [
+            x,
+            if y < 4. {
+                self.center[1] + self.radius + 4.
+            } else {
+                y
+            },
+        ]
+    }
 }
 
 /// Where a wrap sits on its member: the datum point and inward axis (y),
@@ -72,6 +100,9 @@ fn caption(row: &Value, ascii: bool) -> String {
     if let Some(a) = row["tool_angle_deg"].as_f64().filter(|a| *a > 0.05) {
         text += &format!("{angle}{a:.1}{degree}");
     }
+    if let Some(clock) = row["angle_deg"].as_f64() {
+        text += &format!(" {clock:.1}{degree}");
+    }
     text
 }
 
@@ -85,17 +116,26 @@ fn top(row: &Value) -> Option<(Vector, Vector)> {
 
 /// Place the rows on `wrap`; rows whose seam does not match the wrap's
 /// (a host whose top seam differs, such as a near-vertical one) are skipped.
-pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
+pub(crate) fn place(rows: &[&Value], wrap: &Wrap, from_start: bool) -> Vec<WrapHole> {
     let mut out = Vec::new();
     for row in rows {
         let (Ok(at), Some((t, top))) = (vector(&row["surface_mm"]), top(row)) else {
             continue;
         };
-        if dot(top, wrap.seam) < 0.9999 {
-            continue;
-        }
-        let sense = dot(cross(t, top), wrap.side).signum();
-        let along = dot(t, wrap.inward).signum();
+        // On a bent stay use each hole's own 0° line and distance along
+        // the centreline. Projecting it on the first tangent shortens it.
+        let (sense, along, y) = if from_start {
+            (-1., 1., number(&row["station_mm"]))
+        } else {
+            if dot(top, wrap.seam) < 0.9999 {
+                continue;
+            }
+            (
+                dot(cross(t, top), wrap.side).signum(),
+                dot(t, wrap.inward).signum(),
+                dot(sub(at, wrap.origin), wrap.inward),
+            )
+        };
         let perimeter = number(&row["perimeter_mm"]);
         let x = if sense > 0. {
             perimeter
@@ -103,7 +143,7 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
             wrap.length - perimeter
         }
         .rem_euclid(wrap.length);
-        let y = dot(sub(at, wrap.origin), wrap.inward);
+
         // Developed [along, around] offsets: a port's opening, a drilled
         // circle on the local round wall for a boss.
         let developed: Vec<Point> = match row["developed_mm"].as_array() {
@@ -129,6 +169,9 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
             .iter()
             .map(|[a, b]| [x + sense * b, y + along * a])
             .collect();
+        if ring.is_empty() {
+            continue;
+        }
         ring.push(ring[0]);
         let radius = developed
             .iter()
@@ -146,6 +189,7 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
         out.push(WrapHole {
             id: row["id"].as_str().unwrap_or_default().to_owned(),
             center: [x, y],
+            angle_deg: number(&row["angle_deg"]),
             outlines,
             radius,
             caption: [caption(row, false), caption(row, true)],
@@ -159,21 +203,29 @@ pub(crate) fn report(holes: &[WrapHole]) -> Value {
     json!(holes
         .iter()
         .map(
-            |h| json!({"id":h.id, "wrap_mm":h.center, "radius_mm":h.radius,
+            |h| json!({"id":h.id, "angle_deg":h.angle_deg, "wrap_mm":h.center, "radius_mm":h.radius,
             "spans_seam":h.outlines.len() > 1, "caption":h.caption[0]})
         )
         .collect::<Vec<_>>())
 }
 
-const HOSTS: [&str; 5] = [
-    "top_tube",
-    "down_tube",
-    "seat_tube",
-    "head_tube",
-    "bb_shell",
-];
+/// Syntax only. Host::for_member resolves extra IDs against this frame.
+pub(crate) fn valid_host(host: &str) -> bool {
+    matches!(
+        host,
+        "top_tube"
+            | "down_tube"
+            | "seat_tube"
+            | "head_tube"
+            | "bb_shell"
+            | "chain_left"
+            | "chain_drive"
+            | "seat_left"
+            | "seat_drive"
+    ) || crate::topology::valid_member_id(host.strip_prefix("extra_tube_").unwrap_or(host))
+}
 
-fn host_name(language: Language, host: &str) -> &'static str {
+fn host_name(language: Language, host: &str) -> &str {
     match host {
         "top_tube" => language.choose(
             "Orizzontale",
@@ -207,7 +259,39 @@ fn host_name(language: Language, host: &str) -> &'static str {
             "Douille de direction",
             "Tubo de direção",
         ),
-        _ => language.choose(
+        "chain_drive" => language.choose(
+            "Fodero basso destro",
+            "Drive chainstay",
+            "Rechte Kettenstrebe",
+            "Vaina derecha",
+            "Base droite",
+            "Escora inferior direita",
+        ),
+        "chain_left" => language.choose(
+            "Fodero basso sinistro",
+            "Left chainstay",
+            "Linke Kettenstrebe",
+            "Vaina izquierda",
+            "Base gauche",
+            "Escora inferior esquerda",
+        ),
+        "seat_drive" => language.choose(
+            "Fodero alto destro",
+            "Drive seatstay",
+            "Rechte Sitzstrebe",
+            "Tirante derecho",
+            "Hauban droit",
+            "Escora superior direita",
+        ),
+        "seat_left" => language.choose(
+            "Fodero alto sinistro",
+            "Left seatstay",
+            "Linke Sitzstrebe",
+            "Tirante izquierdo",
+            "Hauban gauche",
+            "Escora superior esquerda",
+        ),
+        "bb_shell" => language.choose(
             "Scatola movimento",
             "BB shell",
             "Tretlagergehäuse",
@@ -215,29 +299,42 @@ fn host_name(language: Language, host: &str) -> &'static str {
             "Boîtier de pédalier",
             "Caixa do pedaleiro",
         ),
+        _ => host.strip_prefix("extra_tube_").unwrap_or(host),
     }
 }
 
 /// A 1:1 drill-only wrap for a host without a miter template (#230): the
 /// datum is the host's start (the seat tube's top end, the end that stays
-/// open), the seam is the wall top at angle 0 and x runs in the positive
-/// angle sense.
+/// open). With the paper face out, x runs from TOP towards seam × inward.
 pub(crate) fn drill_study(
     host: &str,
     rows: &[Value],
     geometry: &Value,
     output: &Options,
 ) -> CoreResult<Value> {
-    if !HOSTS.contains(&host) {
+    if !valid_host(host) {
         return Err(CoreError::validation("Unknown drilling host"));
     }
     let rows: Vec<&Value> = rows.iter().filter(|r| r["host"] == host).collect();
     let first = rows
         .first()
         .ok_or_else(|| CoreError::validation("This host has no holes to drill"))?;
-    let (t, seam) = top(first).ok_or_else(|| CoreError::geometry("Unplaced hole"))?;
+    let (mut t, mut seam) = top(first).ok_or_else(|| CoreError::geometry("Unplaced hole"))?;
     let at = vector(&first["surface_mm"])?;
-    let start = sub(at, scale(t, number(&first["station_mm"])));
+    let stay = &geometry["rear_triangle"]["stays"][host];
+    let tube = geometry["extra_tubes"].as_array().and_then(|rows| {
+        rows.iter()
+            .find(|row| row["id"] == host.strip_prefix("extra_tube_").unwrap_or(host))
+    });
+    let start = if let Some(first) = stay["sections"].get(0) {
+        t = vector(&first["tangent"])?;
+        seam = crate::placement::top(t)?;
+        vector(&first["origin_mm"])?
+    } else if let Some(tube) = tube {
+        vector(&tube["start"])?
+    } else {
+        sub(at, scale(t, number(&first["station_mm"])))
+    };
     let (origin, inward, datum) = if host == "seat_tube" {
         (
             vector(&geometry["points"]["seat_top"])?,
@@ -252,14 +349,14 @@ pub(crate) fn drill_study(
         origin,
         inward,
         seam,
-        side: cross(t, seam),
+        side: cross(seam, inward),
         length,
     };
     // A tapered or changing section has another wrap length at the hole.
     let (fits, skipped): (Vec<&Value>, Vec<&Value>) = rows
         .iter()
         .partition(|r| (number(&r["perimeter_length_mm"]) - length).abs() <= 0.5);
-    let holes = place(&fits, &wrap);
+    let holes = place(&fits, &wrap, datum == "start");
     let language = output.language;
     let label = format!(
         "{} · {}",
@@ -273,7 +370,9 @@ pub(crate) fn drill_study(
         ),
         host_name(language, host)
     );
-    let template = Template::drill(&label, language, length).with_holes(holes.clone());
+    let template = Template::drill(&label, language, length, datum == "end")
+        .with_guides(wrap.side, "", None, false)
+        .with_holes(holes.clone());
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",

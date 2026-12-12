@@ -2981,6 +2981,7 @@
   "miter.status.axialEdge": "L’empreinte touche ou franchit une limite latérale de la bride. Vérifier les limites Y et l’attache de la base ou du hauban.",
   "miter.status.calculated": "Profils intérieur et extérieur calculés. Vérifier la jonction sur la pièce réelle.",
   "miter.status.calculating": "Calcul du profil…",
+  "miter.onEnds": "Trous déjà marqués sur les gabarits des extrémités.",
   "miter.proxy": "Triangle estimé. Vérifier les pattes Ø30 mm et les pontets Ø12 mm.",
   "miter.noHost": "Aucun tube à cette extrémité.",
   "miter.hostShape": "Section de raccord non prise en charge.",

@@ -2981,6 +2981,7 @@
   "miter.status.axialEdge": "L’impronta tocca o supera un limite laterale della flangia. Controlla i limiti Y e l’attacco del fodero.",
   "miter.status.calculated": "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.",
   "miter.status.calculating": "Calcolo del profilo…",
+  "miter.onEnds": "Fori già indicati sulle dime di estremità.",
   "miter.proxy": "Carro stimato. Verifica le sedi Ø30 mm e i ponticelli Ø12 mm sul telaio.",
   "miter.noHost": "Nessun tubo di incontro a questa estremità.",
   "miter.hostShape": "Sezione di incontro non ancora supportata.",

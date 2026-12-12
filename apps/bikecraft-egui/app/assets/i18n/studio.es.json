@@ -2981,6 +2981,7 @@
   "miter.status.axialEdge": "La huella toca o cruza un límite lateral de la brida. Comprobar los límites Y y el anclaje de la vaina o del tirante.",
   "miter.status.calculated": "Perfiles interior y exterior calculados. Comprobar la unión en la pieza real.",
   "miter.status.calculating": "Calculando perfil…",
+  "miter.onEnds": "Agujeros ya marcados en las plantillas de los extremos.",
   "miter.proxy": "Triángulo estimado. Comprueba las punteras Ø30 mm y los puentes Ø12 mm.",
   "miter.noHost": "Sin tubo de unión en este extremo.",
   "miter.hostShape": "Sección de unión aún no compatible.",

@@ -997,8 +997,8 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
         }
     }
     for host in drill_hosts(scene) {
-        let tube = lang.t(&format!("shop.memberLabels.{host}"));
-        out.push((format!("drill:{host}"), lang.f("miter.drill.joint", &[("tube", tube)])));
+        let tube = pack_tube_label(lang, host, "");
+        out.push((format!("drill:{host}"), lang.f("miter.drill.joint", &[("tube", &tube)])));
     }
     // #244: each gusset's flat 1:1 pattern.
     for item in array(&scene["gussets"]["items"]) {
@@ -1008,16 +1008,17 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
     out
 }
 
-/// #230: the hosts with holes and no miter template to draw them on (the
-/// seat and head tubes, the BB shell, an oval top or down tube) get a
-/// drill-only wrap.
+/// Stays and extras also have a direct drill entry. The pack omits a
+/// duplicate sheet when end wraps already carry every hole.
 fn drill_hosts(scene: &Value) -> Vec<&str> {
     let bosses = array(&scene["accessories"]["mounts"]).iter().flat_map(|m| array(&m["bosses"]));
     let ports = array(&scene["cables"]["guides"]).iter().filter(|g| g["kind"] == "port");
     let mut hosts = Vec::new();
     for p in bosses.map(|b| &b["placement"]).chain(ports.map(|g| &g["placement"])) {
-        let Some(host) = p["host"].as_str().filter(|h| DRILL_HOSTS.contains(h)) else { continue };
-        let templated = matches!(host, "top_tube" | "down_tube") && p["section_kind"] == "round";
+        let Some(host) = p["host"].as_str().filter(|h| !h.starts_with("fork_")) else { continue };
+        let templated = matches!(host, "top_tube" | "down_tube")
+            && p["section_kind"] == "round"
+            && array(&scene["effective_geometry"]["tube_overrides"][host]["bends"]).is_empty();
         if !templated && !hosts.contains(&host) {
             hosts.push(host);
         }
@@ -1028,8 +1029,6 @@ fn drill_hosts(scene: &Value) -> Vec<&str> {
     }
     hosts
 }
-
-const DRILL_HOSTS: &[&str] = &["top_tube", "down_tube", "seat_tube", "head_tube", "bb_shell"];
 
 fn dropout_role(id: &str) -> &str {
     id.strip_suffix("_dropout").unwrap_or(id)
@@ -1175,7 +1174,8 @@ fn miter_body(ctx: &Ctx) -> Form {
     let rear = &scene["rear_triangle"];
     let ids: Vec<_> = joints.iter().map(|(id, _)| id).filter(|id| !id.starts_with("drill:") && !id.starts_with("gusset:")).collect();
     let menu = template_report(app, "joint_menu", &json!({"joints":ids}), &app.doc().document);
-    let mut field = selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t("miter.help"));
+    let help = if joint.starts_with("drill:") { "miter.drill.align" } else { "miter.help" };
+    let mut field = selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t(help));
     match menu {
         Some(Ok(errors)) => {
             for (id, error) in errors.as_object().into_iter().flatten() {
@@ -1247,15 +1247,22 @@ fn miter_body(ctx: &Ctx) -> Form {
         form.push(compute.hint(ctx.t(status)));
         return form;
     }
-    form.push(compute.hint(ctx.t(status)));
     if joint.starts_with("drill:") {
-        let holes = array(&result["holes"]).len().to_string();
-        let text = lang.f("miter.drill.summary", &[("wrap", &number(lang, &result["wrap_mm"])), ("holes", &holes)]);
+        form.push(compute);
+        let wrap = number(lang, &result["wrap_mm"]);
+        let text = match array(&result["holes"]) {
+            [hole] => lang.f("miter.drill.single", &[("wrap", &wrap), ("hole", hole["caption"].as_str().unwrap_or_default())]),
+            holes => lang.f("miter.drill.summary", &[("wrap", &wrap), ("holes", &holes.len().to_string())]),
+        };
+        if let Some(reason) = skipped_holes(lang, &result) {
+            form.notes.push(reason);
+        }
         form.push(line("result", ctx.t("miter.drill.title"), text));
         push_preview(&mut form, ctx.t("miter.drill.title"), miter_preview_svg(app));
         push_export(ctx, &mut form);
         return form;
     }
+    form.push(compute.hint(ctx.t(status)));
     if joint.starts_with("gusset:") {
         let g = &result["gusset"];
         let size = [&g["length_mm"], &g["height_mm"], &g["thickness_mm"]].map(|v| number(lang, v));
@@ -1551,6 +1558,9 @@ struct PackRun {
     paper: String,
     rows: Vec<Value>,
     templates: Vec<Value>,
+    notes: Vec<String>,
+    /// Features already printed on this member's end wraps.
+    marked: BTreeMap<String, std::collections::BTreeSet<String>>,
     /// The study head diameters, when the head-tube override is set.
     head: Option<[f64; 2]>,
 }
@@ -1608,7 +1618,19 @@ fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
     let opened = app.panel().map(|p| p.opened).unwrap_or(0);
     let paper = sel_of(app, "paper").unwrap_or_else(|| "a4".into());
     let revision = app.doc().history.revision().to_owned();
-    Ok(PackRun { opened, joints, document, revision, lang, paper, rows: Vec::new(), templates: Vec::new(), head })
+    Ok(PackRun {
+        opened,
+        joints,
+        document,
+        revision,
+        lang,
+        paper,
+        rows: Vec::new(),
+        templates: Vec::new(),
+        notes: Vec::new(),
+        marked: BTreeMap::new(),
+        head,
+    })
 }
 
 fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
@@ -1705,6 +1727,11 @@ fn document_name(document: &Value) -> String {
     frame["geometry"]["name"].as_str().unwrap_or_default().to_string()
 }
 
+fn skipped_holes(lang: Lang, report: &Value) -> Option<String> {
+    let ids: Vec<_> = array(&report["skipped_holes"]).iter().filter_map(|h| h["id"].as_str()).collect();
+    (!ids.is_empty()).then(|| lang.f("miter.drill.skipped", &[("holes", &ids.join(", "))]))
+}
+
 /// Keep only the contents row and printable geometry. Drop the study's SVG
 /// and hundreds of sample points before calculating the next joint.
 fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
@@ -1716,11 +1743,32 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     let (tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
     let (status, reason) = match result {
         Ok(mut report) if !report["template_geometry"].is_null() => {
-            let status = if report["status"] == "target_end_contact" { "miter.pack.checkEdge" } else { "miter.pack.ready" };
-            let mut template = json!({"row": index, "joint": label, "tube": tube, "end": end});
-            template["geometry"] = report["template_geometry"].take();
-            run.templates.push(template);
-            (status, None)
+            let holes = array(&report["holes"]);
+            let role = report["source"]["role"].as_str().unwrap_or_default();
+            let host = role.strip_prefix("extra_tube_").unwrap_or(role);
+            let marked = run.marked.entry(host.into()).or_default();
+            let skipped = skipped_holes(lang, &report);
+            if joint.starts_with("drill:")
+                && skipped.is_none()
+                && !holes.is_empty()
+                && holes.iter().all(|h| h["id"].as_str().is_some_and(|id| marked.contains(id)))
+            {
+                ("miter.pack.skipped", Some(lang.t("miter.onEnds").into()))
+            } else {
+                marked.extend(holes.iter().filter_map(|h| h["id"].as_str().map(str::to_owned)));
+                let status = if let Some(reason) = skipped {
+                    run.notes.push(format!("{label} · {reason}"));
+                    "miter.drill.partial"
+                } else if report["status"] == "target_end_contact" {
+                    "miter.pack.checkEdge"
+                } else {
+                    "miter.pack.ready"
+                };
+                let mut template = json!({"row": index, "joint": label, "tube": tube, "end": end});
+                template["geometry"] = report["template_geometry"].take();
+                run.templates.push(template);
+                (status, None)
+            }
         }
         Ok(report) => ("miter.pack.skipped", Some(lang.t(miter_status_key(joint, &report)).to_string())),
         Err(error) => ("miter.pack.skipped", Some(miter_error(lang, &error))),
@@ -1735,19 +1783,21 @@ fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
     if run.templates.is_empty() {
         return Err(run.lang.t("miter.pack.none").to_string());
     }
+    let mut notes = run.notes;
+    if run.head.is_some() {
+        notes.push(run.lang.t("miter.pack.customHead").into());
+    }
     let mut data = json!({
         "project": document_name(&run.document),
         "paper": run.paper,
         "ink": miter_print_palette(app),
         "language": run.lang.code(),
-        "notes": [],
+        "notes": notes,
     });
     data["rows"] = Value::Array(run.rows);
     data["templates"] = Value::Array(run.templates);
     // Shop sheets solve the project's head tube. Never mix them with custom study diameters.
-    if run.head.is_some() {
-        data["notes"] = json!([run.lang.t("miter.pack.customHead")]);
-    } else {
+    if run.head.is_none() {
         data["shop_sheets"] = json!({"catalog": {"tubes": app.engine.resources().tubes}});
         data["shop_sheets"]["document"] = run.document;
     }
@@ -1813,7 +1863,7 @@ fn pack_tube_label(lang: Lang, role: &str, joint: &str) -> String {
         "chain_drive" => "chainstay_drive",
         other => other,
     };
-    member_label(lang, role)
+    member_label(lang, role.strip_prefix("extra_tube_").unwrap_or(role))
 }
 
 fn pack_spec(lang: Lang, source: &Value) -> String {

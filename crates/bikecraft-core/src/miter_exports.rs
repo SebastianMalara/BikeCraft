@@ -387,7 +387,7 @@ impl<'a> Template<'a> {
     }
 
     /// A 1:1 drill-only wrap: the datum line at y = 0 and the quarter lines.
-    pub(crate) fn drill(label: &'a str, language: Language, wrap: f64) -> Self {
+    pub(crate) fn drill(label: &'a str, language: Language, wrap: f64, from_top: bool) -> Self {
         let clock = std::array::from_fn(|i| wrap * i as f64 / 4.);
         let mut template = Self::new(
             label,
@@ -398,6 +398,26 @@ impl<'a> Template<'a> {
         );
         template.language = language;
         template.drill = true;
+        template.header = if from_top {
+            language.choose(
+                "Dal lato sella",
+                "From the saddle end",
+                "Ab Sattelende",
+                "Desde el sillín",
+                "Depuis la selle",
+                "A partir do selim",
+            )
+        } else {
+            language.choose(
+                "Dall’inizio del tubo",
+                "From the tube start",
+                "Ab Rohranfang",
+                "Desde el inicio del tubo",
+                "Depuis le début du tube",
+                "A partir do início do tubo",
+            )
+        }
+        .to_owned();
         template
     }
 
@@ -733,11 +753,8 @@ impl<'a> Template<'a> {
             .holes
             .iter()
             .map(|hole| {
-                json!({
-                    "text": hole.caption[1],
-                    "x": hole.center[0] + hole.radius + 2.,
-                    "y": hole.center[1] - hole.radius - 1.,
-                })
+                let [x, y] = hole.label(self.width);
+                json!({"text":hole.caption[1], "x":x, "y":y})
             })
             .collect();
         json!({
@@ -983,13 +1000,13 @@ impl<'a> Template<'a> {
                 svg.push_str(r#""/>"#);
             }
             for hole in &self.holes {
-                let [x, y] = hole.center;
+                let [x, y] = hole.label(self.width);
                 let _ = write!(
                     svg,
-                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="2.6">{}</text>"##,
+                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="3.2">{}</text>"##,
                     hole.id,
-                    12. + x + hole.radius,
-                    28. + y - hole.radius,
+                    10. + x,
+                    30. + y,
                     hole.caption[0]
                 );
             }
@@ -1129,7 +1146,7 @@ impl<'a> Template<'a> {
             dxf_path(&mut out, "HOLES", &path);
         }
         for hole in &self.holes {
-            let [x, y] = hole.center;
+            let [x, y] = hole.label(self.width);
             let text: String = hole.caption[1]
                 .chars()
                 .filter(|c| c.is_ascii_graphic() || *c == ' ')
@@ -1137,8 +1154,7 @@ impl<'a> Template<'a> {
             let _ = write!(
                 out,
                 "0\nTEXT\n100\nAcDbEntity\n8\nHOLES\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n2.5\n1\n{text}\n100\nAcDbText\n",
-                x + hole.radius + 2.,
-                -(y - hole.radius - 2.)
+                x, -y
             );
         }
         if let Some(at) = self.bend {
@@ -1423,12 +1439,9 @@ impl<'a> Template<'a> {
         }
         content.restore_state();
         for hole in &self.holes {
-            let [x, y] = project([
-                hole.center[0] + hole.radius + 2.,
-                hole.center[1] - hole.radius - 1.,
-            ]);
-            if x >= MARGIN && x < MARGIN + view_w - 20. && y > top - view_h && y < top {
-                self.pdf_text(&mut content, x, y, 6., &hole.caption[1]);
+            let [x, y] = project(hole.label(self.width));
+            if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
+                self.pdf_text(&mut content, x, y, 9., &hole.caption[1]);
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
@@ -1686,14 +1699,14 @@ mod tests {
 
     #[test]
     fn single_template_worker_matches_direct_files_and_bounds_tiling() {
-        let template = Template::drill("Drill", Language::En, 500.);
+        let template = Template::drill("Drill", Language::En, 500., false);
         for format in [Export::Pdf(Paper::Letter, None), Export::Dxf] {
             let job = json!([template, format, "drill:bb_shell", "", [50., 50.]]);
             let direct = template.export(format, "drill:bb_shell", "", [50., 50.]);
             let encoded = encode_template_file(&job).unwrap();
             assert_eq!(STANDARD.encode(encoded), direct["content_base64"]);
         }
-        let huge = Template::drill("Drill", Language::En, 1e30);
+        let huge = Template::drill("Drill", Language::En, 1e30, false);
         let job = json!([huge, Export::Pdf(Paper::A4, None), "drill", "", [50., 50.]]);
         assert!(encode_template_file(&job).is_err());
     }

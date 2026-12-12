@@ -95,6 +95,38 @@
     "fr": "Gabarit de perçage",
     "pt": "Molde de furação"
   },
+  "miter.drill.align": {
+    "it": "Allinea la linea ALTO 0° con il riferimento sul tubo, con la stampa verso l’esterno.",
+    "en": "Align TOP 0° with the mark on the tube, printed side out.",
+    "de": "OBEN 0° an der Markierung am Rohr ausrichten, Druck nach außen.",
+    "es": "Alinea ARRIBA 0° con la marca del tubo, con la impresión hacia fuera.",
+    "fr": "Aligner HAUT 0° sur le repère du tube, face imprimée vers l’extérieur.",
+    "pt": "Alinhe TOPO 0° com a marca no tubo, com a impressão para fora."
+  },
+  "miter.drill.single": {
+    "it": "Sviluppo {wrap} mm · {hole} · riferimento all’estremità del tubo",
+    "en": "Wrap {wrap} mm · {hole} · datum at the tube end",
+    "de": "Abwicklung {wrap} mm · {hole} · Bezug am Rohrende",
+    "es": "Desarrollo {wrap} mm · {hole} · referencia en el extremo del tubo",
+    "fr": "Développé {wrap} mm · {hole} · référence en bout de tube",
+    "pt": "Desenvolvimento {wrap} mm · {hole} · referência na ponta do tubo"
+  },
+  "miter.drill.partial": {
+    "it": "Parziale",
+    "en": "Partial",
+    "de": "Teilweise",
+    "es": "Parcial",
+    "fr": "Partiel",
+    "pt": "Parcial"
+  },
+  "miter.drill.skipped": {
+    "it": "Perimetro diverso. Fori esclusi dalla dima · {holes}",
+    "en": "Different perimeter. Holes omitted from this wrap · {holes}",
+    "de": "Anderer Umfang. Ausgelassene Bohrungen · {holes}",
+    "es": "Perímetro distinto. Agujeros omitidos en esta plantilla · {holes}",
+    "fr": "Périmètre différent. Trous exclus de ce gabarit · {holes}",
+    "pt": "Perímetro diferente. Furos omitidos neste molde · {holes}"
+  },
   "miter.drill.summary": {
     "it": "Sviluppo {wrap} mm · {holes} fori · riferimento all’estremità del tubo",
     "en": "Wrap {wrap} mm · {holes} holes · datum at the tube end",

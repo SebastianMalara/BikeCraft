@@ -2981,6 +2981,7 @@
   "miter.status.axialEdge": "A área de contacto toca ou ultrapassa um limite lateral da flange. Verifique os limites Y e a fixação da escora.",
   "miter.status.calculated": "Perfis interior e exterior calculados. Verifique a junção na peça real.",
   "miter.status.calculating": "A calcular o perfil…",
+  "miter.onEnds": "Furos já marcados nos moldes das pontas.",
   "miter.proxy": "Triângulo estimado. Verifique as ponteiras Ø30 mm e as pontes Ø12 mm.",
   "miter.noHost": "Sem tubo de união nesta ponta.",
   "miter.hostShape": "Secção de união ainda não suportada.",

@@ -1228,6 +1228,112 @@ fn hole_templates_keep_the_pdf_calibration_and_tiling() {
     );
 }
 
+#[test]
+fn stay_and_extra_drill_wraps_follow_the_hole_table() {
+    let r = resources();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/core_contract/v1/rear_miters.json"
+    ))
+    .unwrap();
+    let geometry = &mut doc["geometry"];
+    geometry["topology"] = json!({"extra_tubes":[{"id":"brace",
+        "start":{"tube":"seat_tube","fraction":0.55},"end":{"tube":"head_tube","fraction":0.45},
+        "diameter_mm":18.0,"wall_mm":1.0}]});
+    let boss = |id: &str, tube: &str, station: f64| {
+        json!({"id":id,"tube":tube,"equipment":"bosses","thread":"M5","count":1,
+        "placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":65}})
+    };
+    let doc = assembly::set_accessories(
+        &doc,
+        &[
+            boss("rack", "chain_drive", 80.),
+            boss("near", "seat_left", 60.),
+            boss("far", "seat_left", 360.),
+        ],
+        &r,
+    )
+    .unwrap();
+    let port = json!({"id":"wire","kind":"port","tube":"extra_tube_brace","length_mm":6,"width_mm":4,
+        "channels":1,"stand_off_mm":0,"placement":{"reference":"start","offset_mm":70,"around":"angle","angle_deg":100}});
+    let doc = assembly::set_cables(&doc, &json!({"guides":[port],"routes":[]}), &r).unwrap();
+    let table = workshop(&doc, &r);
+    let rows = table["drilling"]["holes"].as_array().unwrap();
+    assert_eq!(rows.len(), 4);
+    for (host, count) in [
+        ("chain_drive", 1),
+        ("seat_left", 2),
+        ("extra_tube_brace", 1),
+    ] {
+        let study = miter(
+            &doc,
+            &format!("drill:{host}"),
+            json!({"template_format":"pdf","include_template_geometry":true}),
+            &r,
+        );
+        let svg = study["template_svg"].as_str().unwrap();
+        assert!(svg.contains("TOP 0°") && svg.contains("scale-100mm"));
+        let holes = study["holes"].as_array().unwrap();
+        assert_eq!(holes.len(), count);
+        if host == "chain_drive" {
+            let label = &study["template_geometry"]["hole_labels"][0];
+            assert!(label["x"].as_f64().unwrap() > study["wrap_mm"].as_f64().unwrap());
+        }
+        let pdf = decoded(&study["template_export"]);
+        for hole in holes {
+            let row = rows
+                .iter()
+                .find(|r| r["host"] == host && r["id"] == hole["id"])
+                .unwrap();
+            assert_eq!(hole["angle_deg"], row["angle_deg"]);
+            let angle = row["angle_deg"].as_f64().unwrap();
+            let wrap = study["wrap_mm"].as_f64().unwrap();
+            // The printed face is outside. The right edge of the page goes
+            // towards TOP × inward, opposite the table's positive rotation.
+            let expected = (-angle / 360.).rem_euclid(1.) * wrap;
+            assert!((hole["wrap_mm"][0].as_f64().unwrap() - expected).abs() < 0.01);
+            assert_eq!(hole["wrap_mm"][1], row["station_mm"]);
+            assert!(pdf.contains(&format!("{angle:.1}deg")));
+            assert!(svg.contains(&format!("{angle:.1}°")));
+        }
+    }
+    for (joint, id) in [
+        ("chain_drive_bb", "rack_boss_1"),
+        ("extra:brace:start", "wire"),
+    ] {
+        let report = miter(&doc, joint, json!({}), &r);
+        assert_eq!(report["holes"][0]["id"], id, "{joint}");
+        assert!(report["template_svg"].as_str().unwrap().contains(id));
+    }
+    assert!(miter(&doc, "seat_left_seat", json!({}), &r)["holes"].is_null());
+}
+
+#[test]
+fn oval_stay_uses_its_true_perimeter_in_the_table_and_on_paper() {
+    let r = resources();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/core_contract/v1/rear_miters.json"
+    ))
+    .unwrap();
+    for side in ["chain_left", "chain_drive"] {
+        doc["geometry"]["rear_triangle"]["stays"][side]["section"] =
+            json!({"stations":[{"from_tip_mm":0,"side_mm":22,"plan_mm":16}]});
+    }
+    let boss = json!({"id":"rack","tube":"chain_drive","equipment":"bosses","count":1,
+        "placement":{"reference":"start","offset_mm":80,"angle_deg":90}});
+    let doc = assembly::set_accessories(&doc, &[boss], &r).unwrap();
+    let study = miter(&doc, "drill:chain_drive", json!({}), &r);
+    let length = study["wrap_mm"].as_f64().unwrap();
+    let table = workshop(&doc, &r);
+    assert_eq!(
+        table["drilling"]["holes"][0]["perimeter_length_mm"],
+        study["wrap_mm"]
+    );
+    // Ramanujan's ellipse perimeter, independently of the placement solver.
+    let expected =
+        std::f64::consts::PI * (3. * (11. + 8.) - ((3_f64 * 11. + 8.) * (11. + 3. * 8.)).sqrt());
+    assert!((length - expected).abs() < 0.01);
+}
+
 /// A drill-only wrap for a host without a miter template: the BB shell and
 /// an oval down tube, whose centres are measured independently along the
 /// section outline from the top (within 0.1 mm).
@@ -1251,7 +1357,7 @@ fn drill_wraps_place_holes_on_round_and_oval_hosts() {
     for hole in shell["holes"].as_array().unwrap() {
         let row = rows.iter().find(|row| row["id"] == hole["id"]).unwrap();
         let wrap = shell["wrap_mm"].as_f64().unwrap();
-        let x = row["perimeter_mm"].as_f64().unwrap().rem_euclid(wrap);
+        let x = (-row["perimeter_mm"].as_f64().unwrap()).rem_euclid(wrap);
         assert!((hole["wrap_mm"][0].as_f64().unwrap() - x).abs() < 1e-6);
     }
     assert!(decoded(&shell["template_export"]).contains("8\nHOLES\n"));
@@ -1315,7 +1421,7 @@ fn drill_wraps_place_holes_on_round_and_oval_hosts() {
         let phi = (dot(d, side) / 20.)
             .atan2(dot(d, up) / 14.)
             .rem_euclid(std::f64::consts::TAU);
-        let x = ellipse(phi);
+        let x = length - ellipse(phi);
         let [hx, hy] = [0, 1].map(|i| hole["wrap_mm"][i].as_f64().unwrap());
         let dx = (hx - x + length / 2.).rem_euclid(length) - length / 2.;
         assert!(dx.abs() < 0.1, "{}: {hx} vs {x}", hole["id"]);

@@ -2981,6 +2981,7 @@
   "miter.status.axialEdge": "The footprint touches or crosses a lateral flange limit. Check the Y limits and stay attachment.",
   "miter.status.calculated": "Inner and outer profiles calculated. Check the joint on the actual part.",
   "miter.status.calculating": "Calculating profile…",
+  "miter.onEnds": "All holes marked on end wraps.",
   "miter.proxy": "Estimated rear triangle. Check the Ø30 mm hoods and Ø12 mm bridges on the actual frame.",
   "miter.noHost": "No mating tube at this end.",
   "miter.hostShape": "This mating section cannot be developed yet.",

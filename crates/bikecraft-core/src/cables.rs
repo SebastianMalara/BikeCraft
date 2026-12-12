@@ -355,18 +355,7 @@ impl CableLayout {
         }
         for g in &self.guides {
             if !valid_id(&g.id)
-                || !matches!(
-                    g.tube.as_str(),
-                    "down_tube"
-                        | "top_tube"
-                        | "seat_tube"
-                        | "head_tube"
-                        | "chain_left"
-                        | "chain_drive"
-                        | "seat_left"
-                        | "seat_drive"
-                        | "bb_shell"
-                )
+                || !crate::hole_wrap::valid_host(&g.tube)
                 || !matches!(g.reference.as_deref(), None | Some("start" | "end"))
                 || !matches!(g.kind.as_str(), "guide" | "stop" | "port" | "clip")
                 || !(1..=4).contains(&g.channels)
@@ -929,7 +918,10 @@ fn number(v: &Value) -> CoreResult<f64> {
 
 fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
     let host = Host::for_member(&g.tube, geometry, spec, &Value::Null).map_err(|error| {
-        if g.tube.ends_with("_tube") || g.tube == "bb_shell" {
+        if !matches!(
+            g.tube.as_str(),
+            "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
+        ) {
             error
         } else {
             CoreError::geometry(format!(

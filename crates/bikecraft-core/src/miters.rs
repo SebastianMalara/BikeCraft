@@ -1769,7 +1769,11 @@ fn study_output(
     });
     // #230: the member's holes on this end's half, on a round cylindrical
     // wrap of the same length (an oval or tapered host has a drill wrap).
-    let holes = if taper == 0. && !source.section.oval {
+    let holes = if taper == 0.
+        && !source.section.oval
+        && bend.is_none()
+        && !stay["section_profile"].is_object()
+    {
         let wrap = crate::hole_wrap::Wrap {
             origin,
             inward: axis,
@@ -1777,20 +1781,30 @@ fn study_output(
             side,
             length: circumference,
         };
+        let hood_side = if role.ends_with("_left") {
+            "left"
+        } else {
+            "drive"
+        };
+        let only_front = rear
+            && !dropout
+            && !bridge
+            && flange.is_null()
+            && frame["rear_triangle"]["dropouts"]["hood_envelopes"][hood_side].is_null();
         let rows: Vec<&Value> = drill_rows
             .iter()
-            .filter(|r| r["host"] == role)
+            .filter(|r| r["host"] == role || extra.is_some_and(|(tube, _)| r["host"] == tube["id"]))
             .filter(|r| {
                 (r["perimeter_length_mm"].as_f64().unwrap_or(f64::NAN) - circumference).abs() <= 0.5
             })
             .filter(|r| {
                 crate::interfaces::vector(&r["surface_mm"]).is_ok_and(|at| {
                     let y = dot(sub(at, origin), axis);
-                    y < length / 2. || (y == length / 2. && !reverse)
+                    only_front || y < length / 2. || (y == length / 2. && !reverse)
                 })
             })
             .collect();
-        crate::hole_wrap::place(&rows, &wrap)
+        crate::hole_wrap::place(&rows, &wrap, false)
     } else {
         Vec::new()
     };

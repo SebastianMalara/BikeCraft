@@ -935,10 +935,49 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     assert_eq!(snapshot(&a), before, "the plan is a read-only estimate");
 }
 
+#[test]
+fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
+    let mut a = app(Lang::En);
+    let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/rear_miters.json")).unwrap();
+    let mount = json!({"id":"rack","tube":"chain_drive","equipment":"bosses","count":1,
+        "placement":{"reference":"start","offset_mm":80,"around":"angle","angle_deg":65}});
+    let doc = bikecraft_core::assembly::set_accessories(&doc, &[mount], a.engine.resources()).unwrap();
+    open(&mut a, doc);
+    let label = "Drill wrap · Drive-side chainstay";
+    assert!(officina::miter_joints(&a).contains(&("drill:chain_drive".into(), label.into())));
+    compute_miter(&mut a, "miter_templates", "drill:chain_drive");
+    let svg = preview_field(&a).unwrap();
+    assert!(svg.contains("rack_boss_1") && svg.contains("Ø5") && svg.contains("65.0°"));
+    assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
+    let pack = officina::pack_preview(&a).unwrap();
+    let row = pack["rows"].as_array().unwrap().iter().find(|r| r["joint"] == label).unwrap();
+    assert_eq!(row["reason"], a.lang().t("miter.onEnds"));
+    assert!(pack["templates"].as_array().unwrap().iter().all(|t| t["joint"] != label));
+}
+
+#[test]
+fn a_drill_wrap_lists_holes_that_need_a_different_perimeter() {
+    let mut a = app(Lang::En);
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/rear_miters.json")).unwrap();
+    for role in ["chain_left", "chain_drive"] {
+        doc["geometry"]["rear_triangle"]["stays"][role]["section"] = json!({"stations":[
+            {"from_tip_mm":0,"side_mm":16,"plan_mm":16},{"from_tip_mm":400,"side_mm":22,"plan_mm":16}]});
+    }
+    let mounts = [("rack", 80), ("rear", 260)].map(|(id, at)| {
+        json!({"id":id,"tube":"chain_drive","equipment":"bosses","count":1,
+            "placement":{"reference":"start","offset_mm":at,"around":"angle","angle_deg":65}})
+    });
+    let doc = bikecraft_core::assembly::set_accessories(&doc, &mounts, a.engine.resources()).unwrap();
+    open(&mut a, doc);
+    compute_miter(&mut a, "miter_templates", "drill:chain_drive");
+    assert!(texts(&a).iter().any(|t| t.contains("rear_boss_1") && t.contains("omitted")));
+    let pack = officina::pack_preview(&a).unwrap();
+    assert!(pack["notes"].to_string().contains("rear_boss_1"));
+}
+
 /// #230: a host with holes and no miter template (the BB shell here) has a
-/// drill-only wrap next to the miter templates; the down tube's template
-/// lists the holes drawn on it. Both are the core's output for the same
-/// request, and neither edits the project.
+/// drill-only wrap next to the miter templates. The down tube's template
+/// lists the holes drawn on it. Both match the core and neither edits the project.
 #[test]
 fn drill_wraps_sit_next_to_the_miter_templates() {
     let mut a = app(Lang::En);
