@@ -139,7 +139,7 @@ fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
     }
 }
 
-fn member_label(lang: Lang, id: &str) -> String {
+pub(crate) fn member_label(lang: Lang, id: &str) -> String {
     label_or(lang, &format!("shop.memberLabels.{id}"), id)
 }
 
@@ -486,30 +486,16 @@ fn workshop(ctx: &Ctx) -> Form {
     form
 }
 
-/// #240: one row per stock piece with its cuts and offcut (what the CSV and the
-/// printed plan list).
 fn plan_rows(lang: Lang, plan: &Value) -> Vec<Vec<String>> {
-    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-    let mm = |v: &Value| if v.is_null() { String::new() } else { length(lang, v) };
-    // The pieces, then the members to order to length and those without stock, as the CSV.
-    let rows = [&plan["pieces"], &plan["buy"], &plan["unplanned"]].map(array).concat();
-    rows.iter()
-        .map(|p| {
-            let cuts = array(&p["cuts"]).iter().map(|c| {
-                let turn = if c["reversed"] == true { " ↺" } else { "" };
-                let from = if c["from_mm"].is_null() { String::new() } else { number(lang, &c["from_mm"]) + "–" };
-                format!("{} {from}{}{turn}", member_label(lang, c["member"].as_str().unwrap_or_default()), number(lang, &c["to_mm"]))
-            });
-            let mut source = lang.t(&format!("shop.source.{}", text(&p["source"]))).to_string();
-            if let Some(at) = p["location"].as_str() {
-                source += &format!(" · {at}");
-            }
-            vec![text(&p["id"]), text(&p["spec"]), source, mm(&p["length_mm"]), cuts.collect::<Vec<_>>().join("; "), mm(&p["offcut_mm"])]
-        })
-        .collect()
+    crate::sheet_pdf::workshop::plan_rows(
+        plan,
+        |v| number(lang, v),
+        |id| member_label(lang, id),
+        |source| lang.t(&format!("shop.source.{source}")).into(),
+    )
 }
 
-fn plan_columns(lang: Lang) -> Vec<String> {
+pub(crate) fn plan_columns(lang: Lang) -> Vec<String> {
     ["shop.piece", "shop.spec", "shop.sourceCol", "shop.stock", "shop.cuts", "shop.offcut"].map(|k| lang.t(k).to_string()).to_vec()
 }
 

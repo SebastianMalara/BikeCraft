@@ -227,7 +227,37 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
         rows,
         notes: vec![(false, lang.t("shop.coordinates").into())],
     };
+    // Give the bench the current targets and blank spaces for actual
+    // measurements. Never copy a customer's inspection history into a run.
+    let inspection = Table {
+        title: title("group.collaudo"),
+        columns: ["p4.measure", "inspection.design", "inspection.measured", "inspection.deviation", "inspection.tolerance"]
+            .map(|k| lang.t(k).to_owned())
+            .to_vec(),
+        widths: vec![56., 33., 31., 30., 30.],
+        rows: shop["inspection"]["design"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| {
+                let label = lang.t(&format!("inspection.reading.{}", r["id"].as_str().unwrap_or_default()));
+                let unit = if r["unit"] == "deg" { "°" } else { " mm" };
+                vec![label.into(), format!("{}{unit}", officina::number(lang, &r["value"])), String::new(), String::new(), String::new()]
+            })
+            .collect(),
+        notes: vec![(false, lang.t("inspection.datum").into())],
+    };
+    let names = members
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["id"].as_str())
+        .map(|id| (id.to_owned(), officina::member_label(lang, id)))
+        .chain(["buy", "no_stock", "special_order"].map(|s| (s.to_owned(), lang.t(&format!("shop.source.{s}")).into())))
+        .collect();
     Ok(family::Files {
+        names,
+        inspection,
         drawing,
         model,
         tubes,
@@ -264,6 +294,9 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
         seam: format!("0° {}", lang.t("shop.labelSeam")),
         paper,
         table: family_table(app, Some(ids)),
+        plan_columns: officina::plan_columns(lang),
+        plan_title: lang.t("shop.plan").into(),
+        kerf_label: lang.t("shop.kerf").into(),
     };
     Ok(Export::encode("sizes.zip", Job::FamilyArchive { package: Box::new(package) }))
 }
@@ -383,6 +416,8 @@ mod tests {
                 "tube-bom.csv",
                 "fixture.csv",
                 "fixture.pdf",
+                "inspection.pdf",
+                "stock.pdf",
                 "joints.pdf",
                 "cut-list.csv",
                 "cut-list.pdf",
@@ -427,7 +462,7 @@ mod tests {
         let files = report["files"].as_array().unwrap();
         let has = |id: i64, suffix: &str| files.iter().any(|f| f["member_id"] == id && f["file"].as_str().unwrap().ends_with(suffix));
         assert!(has(-2, "drawing.pdf"));
-        for suffix in ["labels.pdf", "cut-list.csv", "cut-list.pdf", "top-head.pdf", "drilling.csv", "stock.csv"] {
+        for suffix in ["labels.pdf", "cut-list.csv", "cut-list.pdf", "top-head.pdf", "drilling.csv", "stock.csv", "stock.pdf"] {
             assert!(!has(-2, suffix));
             assert!(has(2, suffix));
         }

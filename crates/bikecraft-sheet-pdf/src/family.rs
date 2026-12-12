@@ -4,7 +4,10 @@ use super::{batch::Archive, table::Table, Sheet};
 use bikecraft_core::{json::revision, size_run};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::io::{Cursor, Write};
+use std::{
+    collections::BTreeMap,
+    io::{Cursor, Write},
+};
 use zip::{write::SimpleFileOptions, ZipWriter};
 
 #[derive(Serialize, Deserialize)]
@@ -23,7 +26,9 @@ pub struct Files {
     pub fixture_sheet: Table,
     pub cut_sheet: Table,
     pub fixture: String,
+    pub inspection: Table,
     pub stock: Value,
+    pub names: BTreeMap<String, String>,
     pub project: String,
     pub drilling: String,
     pub cuts: String,
@@ -40,6 +45,9 @@ pub struct Package {
     pub seam: String,
     pub paper: String,
     pub table: Table,
+    pub plan_columns: Vec<String>,
+    pub plan_title: String,
+    pub kerf_label: String,
 }
 
 struct Index {
@@ -92,6 +100,9 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         seam,
         paper,
         table: summary,
+        plan_columns,
+        plan_title,
+        kerf_label,
     } = package;
     let mut index = Index {
         zip: ZipWriter::new(Cursor::new(Vec::new())),
@@ -170,6 +181,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         )?;
         index.add(&identity, &name("fixture.pdf"), table(&files.fixture_sheet))?;
         index.add(&identity, &name("joints.pdf"), table(&files.joints))?;
+        index.add(&identity, &name("inspection.pdf"), table(&files.inspection))?;
         if !files.blocked.is_empty() {
             identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels", "stock"]);
             identity["reason"] = json!(files.blocked.join(", "));
@@ -188,6 +200,25 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
             Ok(files.drilling.into_bytes()),
         )?;
         let stock = bikecraft_stock::plan(&files.project, &files.stock, &Value::Null);
+        let printed = stock.as_ref().map_err(Clone::clone).and_then(|(plan, _)| {
+            let number = |v: &Value| {
+                let text = format!("{:.2}", v.as_f64().unwrap_or_default());
+                if lang == "en" {
+                    text
+                } else {
+                    text.replace('.', ",")
+                }
+            };
+            let label = |id: &str| files.names.get(id).cloned().unwrap_or_else(|| id.into());
+            let rows = super::workshop::plan_rows(plan, number, label, label);
+            super::encode(&super::workshop::cut_plan_sheets(
+                &format!("{} · {plan_title}", files.project),
+                &format!("{kerf_label} {} mm", number(&plan["kerf_mm"])),
+                &plan_columns,
+                &rows,
+            ))
+        });
+        index.add(&identity, &name("stock.pdf"), printed)?;
         index.add(
             &identity,
             &name("stock.csv"),
