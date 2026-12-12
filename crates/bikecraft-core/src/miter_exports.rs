@@ -53,7 +53,7 @@ impl Language {
     }
     fn number(self, value: f64, digits: usize) -> String {
         let text = format!("{value:.digits$}");
-        if matches!(self, Self::De | Self::Es | Self::Fr | Self::Pt) {
+        if !matches!(self, Self::En) {
             text.replace('.', ",")
         } else {
             text
@@ -179,7 +179,7 @@ impl Language {
             ),
             "chain_bridge_drive" => self.choose(
                 original,
-                "Chainstay bridge → drive-side stay",
+                "Chainstay bridge → right stay",
                 "Kettenstrebenbrücke → rechte Strebe",
                 "Puente de vainas → vaina del lado de la transmisión",
                 "Pontet de bases → base côté transmission",
@@ -195,7 +195,7 @@ impl Language {
             ),
             "seat_bridge_drive" => self.choose(
                 original,
-                "Seatstay bridge → drive-side stay",
+                "Seatstay bridge → right stay",
                 "Sitzstrebenbrücke → rechte Strebe",
                 "Puente de tirantes → tirante del lado de la transmisión",
                 "Pontet de haubans → hauban côté transmission",
@@ -217,8 +217,8 @@ impl Language {
 type Point = [f64; 2];
 const OVERLAP: f64 = 15.;
 const MARGIN: f64 = 12.;
-const TOP: f64 = 50.;
-const FOOTER: f64 = 33.;
+const TOP: f64 = 80.;
+const FOOTER: f64 = 64.;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -232,6 +232,7 @@ pub(crate) enum Export {
 #[derive(Clone, Default)]
 pub(crate) struct Options {
     pub(crate) member: Option<String>,
+    pub(crate) project: String,
     pub(crate) format: Option<Export>,
     pub(crate) language: Language,
     /// #230: the project's drill rows (`bb_shell::drill_rows`); the holes on
@@ -320,15 +321,36 @@ pub(crate) struct FramePlane {
     pub(crate) asymmetric: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize)]
+struct Notes {
+    labels: Vec<(f64, f64, f64, String)>,
+    strokes: Vec<(Vec<Point>, bool)>,
+    quarters: [String; 5],
+    body: String,
+    tape: String,
+    legend: String,
+    print: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Template<'a> {
     member: Option<String>,
+    #[serde(default)]
+    project: String,
+    #[serde(default)]
+    view: crate::bench::EndView,
+    #[serde(default)]
+    section: Point,
+    #[serde(default)]
+    joint: String,
     label: &'a str,
     language: Language,
     touches_edge: bool,
     width: f64,
     clock: [[Point; 2]; 5],
     cone_diameters: Option<Point>,
+    #[serde(default)]
+    slope: f64,
     depth: f64,
     outer: Vec<Point>,
     inner: Vec<Point>,
@@ -367,12 +389,17 @@ impl<'a> Template<'a> {
             .map(|p| p[1])
             .fold(0., f64::max);
         Self {
+            project: String::new(),
+            section: [0.; 2],
+            view: Default::default(),
+            joint: String::new(),
             label,
             member: None,
             language: Language::It,
             touches_edge,
             width: clock[4],
             clock: clock.map(|x| [[x, 0.], [x, depth + 5.]]),
+            slope: 0.,
             cone_diameters: None,
             depth,
             outer,
@@ -663,12 +690,17 @@ impl<'a> Template<'a> {
             }
         }
         Self {
+            project: String::new(),
+            section: [0.; 2],
+            view: Default::default(),
+            joint: String::new(),
             label,
             member: None,
             language: Language::It,
             touches_edge,
             width: hi[0] - lo[0],
             depth: hi[1] - lo[1],
+            slope,
             cone_diameters: Some([2. * radius, 2. * (radius + slope * length)]),
             clock,
             outer,
@@ -712,11 +744,26 @@ impl<'a> Template<'a> {
         )
     }
 
-    pub(crate) fn identified(mut self, options: &Options) -> Self {
+    pub(crate) fn identified(
+        mut self,
+        options: &Options,
+        joint: &str,
+        view: crate::bench::EndView,
+    ) -> Self {
         self.member.clone_from(&options.member);
+        self.project = options
+            .member
+            .clone()
+            .unwrap_or_else(|| options.project.clone());
+        self.joint = joint.to_owned();
+        self.view = view;
         self
     }
 
+    pub(crate) fn section(mut self, dimensions: Point) -> Self {
+        self.section = dimensions;
+        self
+    }
     pub(crate) fn localized(mut self, language: Language, joint: &str) -> Self {
         self.label = language.label(joint, self.label);
         self.language = language;
@@ -807,8 +854,413 @@ impl<'a> Template<'a> {
         )
     }
 
+    fn quarters(&self) -> [&'static str; 5] {
+        let l = self.language;
+        let top = l.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO");
+        [
+            top,
+            l.choose(
+                "SINISTRA",
+                "LEFT",
+                "LINKS",
+                "IZQUIERDA",
+                "GAUCHE",
+                "ESQUERDA",
+            ),
+            l.choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
+            l.choose("DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA"),
+            top,
+        ]
+    }
+
+    /// The same text and end-on strokes go to SVG, single PDF and the pack.
+    /// The header is in page millimetres, y down, independent of tile origin.
+    fn notes(&self) -> Notes {
+        let l = self.language;
+        let mut notes = Notes::default();
+        let mut label = |x, y, size, s: String| notes.labels.push((x, y, size, s));
+        let end = crate::bench::order(&self.joint).1;
+        let title = self.label.replace('→', "/");
+        let (tube, target) = title.split_once(" / ").unwrap_or((&title, ""));
+        let side = if self.joint.contains("_left_") {
+            l.choose("SINISTRO", "LEFT", "LINKS", "IZQ.", "GAUCHE", "ESQ.")
+        } else if self.joint.contains("_drive_") {
+            l.choose("DESTRO", "RIGHT", "RECHTS", "DER.", "DROITE", "DIR.")
+        } else {
+            ""
+        };
+        let drive = if self.joint.contains("_drive_") {
+            l.choose(
+                " (lato trasmissione)",
+                " (drive side)",
+                " (Antrieb)",
+                " (transmisión)",
+                " (transmission)",
+                " (transmissão)",
+            )
+        } else {
+            ""
+        };
+        label(12., 14., 14., format!("{}{drive}", tube.to_uppercase()));
+        if !side.is_empty() {
+            label(155., 14., 20., side.into());
+            notes.strokes.push((
+                vec![[152., 7.], [196., 7.], [196., 17.], [152., 17.], [152., 7.]],
+                false,
+            ));
+        }
+        if end > 0 {
+            let word = l.choose(
+                "Estremità",
+                "End",
+                "Ende",
+                "Extremo",
+                "Extrémité",
+                "Extremidade",
+            );
+            label(12., 21., 11., format!("{word} {end} · {target}"));
+        }
+        if self.flat {
+            return notes;
+        }
+        let [top, left, ..] = self.quarters();
+        notes.strokes.extend(self.view.lines(168., 34.));
+        label(164., 22., 9., top.into());
+        label(
+            if self.view.left_on_right {
+                179.5
+            } else {
+                139.5
+            },
+            35.,
+            9.,
+            left.into(),
+        );
+        label(
+            137.,
+            49.,
+            9.,
+            l.choose(
+                "Vista dentro questa estremità",
+                "Seen looking into this end",
+                "Blick in dieses Ende",
+                "Vista desde este extremo",
+                "Vue depuis cette extrémité",
+                "Vista desta extremidade",
+            )
+            .into(),
+        );
+        let length = self.cone_diameters.map_or(self.width, |d| {
+            std::f64::consts::PI * (d[0] + 2. * crate::bench::PAPER_MM)
+        });
+        let extent = l.choose(
+            "Sviluppo",
+            "Wrap length",
+            "Abwicklung",
+            "Desarrollo",
+            "Développé",
+            "Desenvolvimento",
+        );
+        let paper = l.choose("carta", "paper", "Papier", "papel", "papier", "papel");
+        let n = |v| l.number(v, 1);
+        let od = if self.section[0] > 0. && self.section[0] != self.section[1] {
+            format!("{} × {} mm", n(self.section[0]), n(self.section[1]))
+        } else {
+            format!(
+                "Ø {} mm",
+                n(length / std::f64::consts::PI - 2. * crate::bench::PAPER_MM)
+            )
+        };
+        label(12., 30., 14., format!("{extent} {} mm", n(length)));
+        label(
+            82.,
+            30.,
+            9.,
+            format!("{od} + {paper} {} mm", l.number(crate::bench::PAPER_MM, 2)),
+        );
+        label(
+            12.,
+            37.,
+            9.,
+            l.choose(
+                "LATO STAMPATO ALL’ESTERNO · Unisci su ALTO, non sul bordo della linguetta.",
+                "PRINTED SIDE OUT · Match the TOP lines, not the tab edge.",
+                "DRUCK AUSSEN · OBEN an OBEN, nicht am Laschenrand.",
+                "IMPRESIÓN FUERA · Une en ARRIBA, no en la pestaña.",
+                "FACE IMPRIMÉE DEHORS · Aligner les traits HAUT, pas la languette.",
+                "IMPRESSÃO FORA · Unir no TOPO, não na aba.",
+            )
+            .into(),
+        );
+        label(
+            12.,
+            43.,
+            9.,
+            l.choose(
+                "Fessura o sovrapposizione oltre 1 mm? Non usare. Ristampa al 100%.",
+                "Gap or overlap over 1 mm? Do not use. Reprint at 100%.",
+                "Spalt oder Überlappung über 1 mm? Mit 100 % neu drucken.",
+                "¿Hueco o solape mayor de 1 mm? Reimprime al 100 %.",
+                "Écart ou recouvrement supérieur à 1 mm ? Réimprimer à 100 %.",
+                "Folga ou sobreposição acima de 1 mm? Reimprima a 100 %.",
+            )
+            .into(),
+        );
+        if self.frame_plane.is_some() {
+            label(
+                12.,
+                49.,
+                9.,
+                l.choose(
+                    "ALTO = ANTERIORE · BASSO = POSTERIORE · piano del telaio",
+                    "TOP = FRONT · BOTTOM = BACK · frame plane",
+                    "OBEN = VORN · UNTEN = HINTEN",
+                    "ARRIBA = DELANTERO · ABAJO = TRASERO",
+                    "HAUT = AVANT · BAS = ARRIÈRE",
+                    "TOPO = FRENTE · FUNDO = TRÁS",
+                )
+                .into(),
+            );
+        }
+        if self.view.asymmetric || self.frame_plane.is_some_and(|p| p.asymmetric) {
+            label(
+                12.,
+                55.,
+                9.,
+                l.choose(
+                    "Taglio asimmetrico · allinea ad ALTO. Fase indicativa.",
+                    "Asymmetric cope · align to TOP. Phase is a guide only.",
+                    "Asymmetrischer Schnitt · an OBEN ausrichten.",
+                    "Corte asimétrico · alinea en ARRIBA.",
+                    "Coupe asymétrique · aligner sur HAUT.",
+                    "Corte assimétrico · alinhar no TOPO.",
+                )
+                .into(),
+            );
+        }
+        if self.touches_edge {
+            label(
+                12.,
+                61.,
+                9.,
+                l.choose(
+                    "Il profilo raggiunge un bordo del tubo bersaglio.",
+                    "The profile reaches an edge of the target tube.",
+                    "Das Profil erreicht eine Kante des Anschlussrohrs.",
+                    "El perfil alcanza un borde del tubo de unión.",
+                    "Le profil atteint un bord du tube à assembler.",
+                    "O perfil atinge um bordo do tubo a unir.",
+                )
+                .into(),
+            );
+        }
+        if !self.drill {
+            label(
+                148.,
+                61.,
+                9.,
+                l.choose("SCARTO", "WASTE", "ABFALL", "DESCARTE", "CHUTE", "SOBRA")
+                    .into(),
+            );
+            for x in [136., 139., 142.] {
+                notes.strokes.push((vec![[x, 62.], [x + 4., 58.]], false));
+            }
+        }
+        notes.body = l
+            .choose(
+                "CORPO DEL TUBO",
+                "TUBE BODY",
+                "ROHR",
+                "CUERPO DEL TUBO",
+                "CORPS DU TUBE",
+                "CORPO DO TUBO",
+            )
+            .into();
+        notes.tape = l
+            .choose(
+                "Nastro qui",
+                "Tape here",
+                "Hier kleben",
+                "Pega aquí",
+                "Coller ici",
+                "Cole aqui",
+            )
+            .into();
+        notes.quarters = self.quarters().map(str::to_owned);
+        notes.quarters[0].push_str(" 0°");
+        if !self.sides[0].is_empty() {
+            notes.quarters[1] = self.sides[0].into();
+            notes.quarters[3] = self.sides[1].into();
+        }
+        label(12., 72., 9., self.header.clone());
+        if let Some(h) = self.braze() {
+            label(
+                12.,
+                49.,
+                9.,
+                format!("{} / {}", h.braze.as_deref().unwrap(), h.direction()),
+            );
+            label(12., 55., 10., self.instructions()[0].into());
+            label(139., 55., 9., "100 x 100 mm".into());
+        }
+        notes.legend=if self.drill {self.legend()} else {l.choose(
+            "Lima fino alla linea più vicina al corpo del tubo, punto per punto. Continua = parete esterna, tratteggiata = interna.",
+            "File to whichever line is closer to the tube body at each point. Solid = outside wall, dashed = inside wall.",
+            "An jedem Punkt zur Linie näher am Rohr feilen. Außen durchgezogen / innen gestrichelt.",
+            "Lima hasta la línea más cercana al cuerpo en cada punto. Exterior continuo, interior discontinuo.",
+            "Limer au trait le plus proche du corps à chaque point. Extérieur plein, intérieur pointillé.",
+            "Lime até à linha mais próxima do corpo em cada ponto. Exterior contínuo, interior tracejado."
+        )}.into();
+        notes.print=l.choose("Stampa al 100% / Dimensioni effettive. Misura entrambi gli assi prima di tagliare.",
+            "Print at 100% / Actual size. Measure both axes before cutting.",
+            "Bei 100 % drucken. Beide Achsen vor dem Schnitt messen.",
+            "Imprima al 100 %. Mida ambos ejes antes de cortar.",
+            "Imprimez à 100 %. Mesurez les deux axes avant la coupe.",
+            "Imprima a 100 %. Meça os dois eixos antes de cortar.").into();
+        notes.print.push(' ');
+        notes.print.push_str(self.direction());
+        notes
+    }
+
+    /// Clip 45° lines to the polygon between the rim and the waste edge.
+    /// Split each stripe at every crossing (a compound cut can cross it twice).
+    fn hatching(&self) -> Vec<[Point; 2]> {
+        if self.flat || self.drill || self.outer.len() < 2 {
+            return Vec::new();
+        }
+        let mut rim = self.outer.clone();
+        let start = rim[0];
+        let last = *rim.last().unwrap();
+        rim.extend([[last[0], 0.], [start[0], 0.], start]);
+        let mut lines = Vec::new();
+        let mut crossings = Vec::new();
+        for stripe in 1..=((self.width + self.depth) / 4.).min(2000.) as usize {
+            crossings.clear();
+            let c = 4. * stripe as f64;
+            for edge in rim.windows(2) {
+                let [x, y] = edge[0];
+                let [u, v] = edge[1];
+                if (x + y < c) != (u + v < c) {
+                    let t = (c - x - y) / (u + v - x - y);
+                    crossings.push(x + t * (u - x));
+                }
+            }
+            crossings.sort_by(f64::total_cmp);
+            for pair in crossings.chunks_exact(2) {
+                lines.push([[pair[0], c - pair[0]], [pair[1], c - pair[1]]]);
+            }
+        }
+        lines
+    }
+
+    fn print_width(&self) -> f64 {
+        self.width + if self.flat { 0. } else { 10. }
+    }
+
+    /// The tab is past the right TOP generator, only on the stock side.
+    fn tab(&self) -> Vec<[Point; 2]> {
+        if self.flat {
+            return Vec::new();
+        }
+        let right = if self.clock[0][0][0] > self.clock[4][0][0] {
+            0
+        } else {
+            4
+        };
+        let [[x, y], [u, v]] = self.clock[right];
+        let at = |d: f64| [u - (u - x) * d / (v - y).max(1e-6), v - d];
+        let edge = |d: f64| [at(d)[0] + 10., v - d];
+        let mut lines = vec![[at(4.), edge(4.)], [edge(4.), edge(0.)], [edge(0.), at(0.)]];
+        for i in [0., 2., 4., 6., 8.] {
+            let d = (10_f64 - i).min(4.);
+            lines.push([[u + i, v], [at(d)[0] + i + d, v - d]]);
+        }
+        lines
+    }
+
+    /// Only paper gets the extra perimeter and the handedness seen through
+    /// the printed face. The CNC samples and DXF stay in machine coordinates.
+    fn paper(&self) -> Self {
+        use crate::bench::PAPER_MM;
+        let mut p = self.clone();
+        if self.flat || self.width <= 0. {
+            return p;
+        }
+        let extra = std::f64::consts::TAU * PAPER_MM;
+        let factor = (self.width + extra) / self.width;
+        let convert = |point: &mut Point| {
+            if let Some([od, _]) = self.cone_diameters {
+                // Add t to the radius of every parallel, keeping the angle of
+                // the sector fixed. The middle generator is its symmetry axis.
+                let k = self.slope.abs() / self.slope.hypot(1.);
+                let [cx, cy] = self.clock[2][0];
+                let theta = ((point[0] - cx) * k)
+                    .atan2(od / 2. + (point[1] - cy) * k * self.slope.signum());
+                point[0] += PAPER_MM * theta.sin() / k;
+                point[1] -= self.slope.signum() * 2. * PAPER_MM * (theta / 2.).sin().powi(2) / k;
+            } else {
+                point[0] *= factor;
+            }
+        };
+        let mut low = [f64::INFINITY; 2];
+        let mut high = [f64::NEG_INFINITY; 2];
+        for point in p
+            .outer
+            .iter_mut()
+            .chain(&mut p.inner)
+            .chain(&mut p.mark)
+            .chain(p.clock.iter_mut().flatten())
+        {
+            convert(point);
+            for i in 0..2 {
+                low[i] = low[i].min(point[i]);
+                high[i] = high[i].max(point[i]);
+            }
+        }
+        p.width = high[0] - low[0];
+        if self.cone_diameters.is_some() {
+            p.depth = high[1] - low[1];
+        }
+        let place = |point: &mut Point| {
+            point[0] = if self.view.left_on_right {
+                high[0] - point[0]
+            } else {
+                point[0] - low[0]
+            };
+            point[1] -= low[1];
+        };
+        for point in p
+            .outer
+            .iter_mut()
+            .chain(&mut p.inner)
+            .chain(&mut p.mark)
+            .chain(p.clock.iter_mut().flatten())
+        {
+            place(point);
+        }
+        for hole in &mut p.holes {
+            for point in hole
+                .outlines
+                .iter_mut()
+                .flatten()
+                .chain(std::iter::once(&mut hole.center))
+            {
+                convert(point);
+                place(point);
+            }
+        }
+        if let Some(plane) = &mut p.frame_plane {
+            plane.front = p.clock[0][0][0];
+            plane.back = p.clock[2][0][0];
+        }
+        p
+    }
+
     /// #294: the 1:1 geometry the export worker tiles onto paper.
     pub(crate) fn geometry(&self) -> Value {
+        self.paper().paper_geometry()
+    }
+    fn paper_geometry(&self) -> Value {
         let hole_paths: Vec<Value> = self
             .hole_paths(false)
             .into_iter()
@@ -824,7 +1276,7 @@ impl<'a> Template<'a> {
             })
             .collect();
         json!({
-            "width": self.width,
+            "width": self.width, "hatching":self.hatching(), "tab":self.tab(),
             "sides":self.sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
             "depth": self.depth,
             "clock": self.clock,
@@ -836,6 +1288,7 @@ impl<'a> Template<'a> {
             "hole_paths": hole_paths,
             "hole_labels": hole_labels,
             "flat": self.flat,
+            "notes":self.notes(), "drill":self.drill,
             "touches_edge": self.touches_edge,
             // #295: the seat tube's FRONT/BACK generators.
             "frame_plane": self.frame_plane.map(|plane| json!({
@@ -874,7 +1327,8 @@ impl<'a> Template<'a> {
         let mut file = match format {
             Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
-                let tiles = Tiles::new(paper, self.width, self.depth + 5.);
+                let template = self.paper();
+                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5.);
                 json!({
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
@@ -900,100 +1354,64 @@ impl<'a> Template<'a> {
         file
     }
 
-    fn encode(&self, format: Export, joint: &str, stock: &str, [width, height]: Point) -> Vec<u8> {
+    fn encode(&self, format: Export, joint: &str, stock: &str, _dimensions: Point) -> Vec<u8> {
         match format {
             Export::Prepared => unreachable!("Only file formats are encoded"),
             Export::Dxf => self.dxf(joint, stock).into_bytes(),
             Export::Pdf(paper, ink) => {
                 let section = if self.flat {
                     format!(
-                        "{} {} x {} mm",
-                        self.language.choose(
-                            "Ingombro",
-                            "Extent",
-                            "Abmessungen",
-                            "Dimensiones",
-                            "Encombrement",
-                            "Dimensões"
-                        ),
+                        "{} × {} mm",
                         self.language.number(self.width, 1),
                         self.language.number(self.depth, 1)
                     )
-                } else if let Some([a, b]) = self.cone_diameters {
-                    format!(
-                        "{} {} / {} mm",
-                        self.language
-                            .choose("Cono", "Cone", "Konus", "Cono", "Cône", "Cone"),
-                        self.language.number(a, 2),
-                        self.language.number(b, 2)
-                    )
-                } else if (width - height).abs() <= 1e-8 {
-                    format!(
-                        "{} {} mm",
-                        self.language.choose(
-                            "Diametro",
-                            "Diameter",
-                            "Durchmesser",
-                            "Diámetro",
-                            "Diamètre",
-                            "Diâmetro"
-                        ),
-                        self.language.number(width, 2)
-                    )
+                } else if self.cone_diameters.is_some() {
+                    self.language
+                        .choose(
+                            "Settore conico",
+                            "Conical sector",
+                            "Konus",
+                            "Sector cónico",
+                            "Secteur conique",
+                            "Setor cónico",
+                        )
+                        .into()
                 } else {
-                    format!(
-                        "{} {} x {} mm",
-                        self.language.choose(
-                            "Sezione",
-                            "Section",
-                            "Querschnitt",
-                            "Sección",
-                            "Section",
-                            "Secção"
-                        ),
-                        self.language.number(width, 2),
-                        self.language.number(height, 2)
-                    )
+                    String::new()
                 };
-                self.pdf(paper, stock, &section, ink)
+                self.paper().pdf(paper, stock, &section, ink)
             }
         }
     }
 
     pub(crate) fn svg(&self) -> String {
-        let Self {
-            label,
-            width,
-            depth,
-            ..
-        } = *self;
+        self.paper().paper_svg()
+    }
+    /// Two project lines and a separate revision, alongside the gauge.
+    fn folio(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for line in self.project.lines() {
+            let mut rest = line;
+            while let Some((at, _)) = rest.char_indices().nth(38) {
+                lines.push(rest[..at].to_string());
+                rest = &rest[at..];
+            }
+            lines.push(rest.to_string());
+        }
+        lines
+    }
+    fn paper_svg(&self) -> String {
         let language = self.language;
-        let title = language.choose(
-            "Studio di sgolatura",
-            "Miter study",
-            "Ausklinkschablone",
-            "Plantilla de entallado",
-            "Gabarit de grugeage",
-            "Molde de recorte",
-        );
-        let legend = self.legend();
-        let edge = language.choose(
-            "Il profilo raggiunge un bordo del tubo bersaglio.",
-            "The profile reaches an edge of the target tube.",
-            "Das Profil erreicht eine Kante des Anschlussrohrs.",
-            "El perfil alcanza un borde del tubo de unión.",
-            "Le profil atteint un bord du tube à assembler.",
-            "O perfil atinge um bordo do tubo a unir.",
-        );
-        let top = language.choose(
-            "ALTO 0°",
-            "TOP 0°",
-            "OBEN 0°",
-            "ARRIBA 0°",
-            "HAUT 0°",
-            "TOPO 0°",
-        );
-        let bottom_label = language.choose("Basso", "Bottom", "Unten", "Abajo", "Bas", "Fundo");
+        let width = self.width;
+        let depth = self.depth;
+        let notes = self.notes();
+        let esc = |v: &str| {
+            v.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+        };
+        let label = esc(self.label);
         let ruler_label = language.choose(
             "Controllo stampa · 100 mm",
             "Print check · 100 mm",
@@ -1002,68 +1420,69 @@ impl<'a> Template<'a> {
             "Contrôle d’impression · 100 mm",
             "Controlo de impressão · 100 mm",
         );
-        let braze = self.braze();
-        let paper_width = if braze.is_some() {
-            width.max(158.) + 30.
-        } else {
-            width.max(170.) + 20.
-        };
-        let paper_height = if braze.is_some() {
-            depth.max(100.) + 83.
-        } else {
-            depth + 76.
-        };
+        let paper_width = (width + 32.).max(210.);
+        let paper_height = (depth + TOP + FOOTER + 6.).max(200.);
         let mut svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · {title}</text><text x="10" y="14">{legend}</text>"##
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26">"##
         );
-        if let Some(member) = &self.member {
-            let mark = member
-                .replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;");
-            let _ = write!(svg, r#"<text x="10" y="3.5" font-size="2.5">{mark}</text>"#);
-        }
-        if !self.flat {
+        for (x, y, size, value) in &notes.labels {
+            let weight = if *size >= 14. { "bold" } else { "normal" };
             let _ = write!(
                 svg,
-                r#"<text x="10" y="20">{}</text><text x="10" y="{:.6}">↓ {}</text>"#,
-                self.header,
-                depth + 63.,
-                self.direction()
+                r#"<text x="{x}" y="{y}" font-weight="{weight}" font-size="{:.3}">{}</text>"#,
+                size * 25.4 / 72.,
+                esc(value)
             );
         }
-        if self.touches_edge {
+        for (line, dash) in &notes.strokes {
             let _ = write!(
                 svg,
-                r##"<text x="10" y="{:.6}" fill="#963a00">{edge}</text>"##,
-                depth + 69.
+                r##"<path fill="none" stroke="#172d26" stroke-width=".45" stroke-dasharray="{}" d="M"##,
+                if *dash { "1 1" } else { "none" }
             );
-        }
-        if self.flat {
-            svg.push_str(r#"</g><g fill="none" stroke-width="0.25">"#);
-        } else {
-            for (i, label) in [(1, self.sides[0]), (3, self.sides[1])] {
-                let _ = write!(
-                    svg,
-                    r#"<text x="{:.6}" y="24" text-anchor="middle">{label}</text>"#,
-                    10. + self.clock[i][0][0]
-                );
+            for [x, y] in line {
+                let _ = write!(svg, "{x:.3} {y:.3} ");
             }
-            let (first_label, middle_label, last_label) = if self.frame_plane.is_some() {
-                let front =
-                    language.choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE");
-                let back =
-                    language.choose("POSTERIORE", "BACK", "HINTEN", "TRASERO", "ARRIÈRE", "TRÁS");
-                (front, back, front)
-            } else {
-                (top, bottom_label, top)
-            };
+            svg.push_str(r#""/>"#);
+        }
+
+        if !self.flat {
+            for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
+                let step = if i % 2 == 1 && self.width < 82. {
+                    4.5
+                } else {
+                    0.
+                };
+                for ([x, _], y) in [
+                    (line[0], TOP - 2. - step),
+                    (line[1], TOP + depth + 10. + step),
+                ] {
+                    let _ = write!(
+                        svg,
+                        r#"<text x="{:.6}" y="{y}" text-anchor="middle">{word}</text>"#,
+                        12. + x
+                    );
+                }
+            }
+        }
+        let _ = write!(
+            svg,
+            r#"</g><g transform="translate(2 {})" fill="none" stroke-width="0.27">"#,
+            TOP - 30.
+        );
+        for ([[x, y], [u, v]], color) in self
+            .hatching()
+            .into_iter()
+            .map(|p| (p, "#d9d9d9"))
+            .chain(self.tab().into_iter().map(|p| (p, "#969696")))
+        {
             let _ = write!(
                 svg,
-                r#"<text x="{:.6}" y="27">{first_label}</text><text x="{:.6}" y="27" text-anchor="middle">{middle_label}</text><text x="{:.6}" y="27" text-anchor="end">{last_label}</text></g><g fill="none" stroke-width="0.25">"#,
-                10. + self.clock[0][0][0],
-                10. + self.clock[2][0][0],
-                10. + self.clock[4][0][0]
+                r#"<path stroke="{color}" d="M{} {} L{} {}"/>"#,
+                10. + x,
+                30. + y,
+                10. + u,
+                30. + v
             );
         }
         for (path, dash) in [
@@ -1076,7 +1495,7 @@ impl<'a> Template<'a> {
             }
             svg.push_str(r#""/>"#);
         }
-        if let Some([x, y]) = self.mark.first() {
+        if let Some([_, y]) = self.mark.first() {
             let _ = write!(
                 svg,
                 r##"<polyline stroke="#963a00" stroke-dasharray="4 1 1 1" points=""##
@@ -1088,7 +1507,7 @@ impl<'a> Template<'a> {
             let _ = write!(
                 svg,
                 r##""/><text x="{:.6}" y="{:.6}" fill="#963a00" stroke="none" font-family="sans-serif" font-size="3.2">{caption}</text>"##,
-                12. + x,
+                12.,
                 29. + y
             );
         }
@@ -1115,10 +1534,10 @@ impl<'a> Template<'a> {
                         let _ = write!(
                             svg,
                             r#"<text data-feature="{}" x="{}" y="{}" text-anchor="middle" fill="black" stroke="none" font-family="sans-serif" font-size="4">{}</text>"#,
-                            hole.id,
+                            esc(&hole.id),
                             10. + x,
                             25. + y - hole.radius,
-                            hole.caption[0]
+                            esc(&hole.caption[0])
                         );
                         continue;
                     }
@@ -1126,38 +1545,18 @@ impl<'a> Template<'a> {
                     let _ = write!(
                         svg,
                         r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="{}">{}</text>"##,
-                        hole.id,
+                        esc(&hole.id),
                         10. + x,
                         30. + y,
                         3.2,
-                        hole.caption[0]
+                        esc(&hole.caption[0])
                     );
                 }
                 svg.push_str("</g>");
             }
         }
-        if let Some(h) = braze {
-            let [warning, print] = self.instructions();
-            let x = paper_width - 10.;
-            let labels = h.sides();
-            let dir = h.direction();
-            let compensation = self.compensation();
-            let _ = write!(
-                svg,
-                r#"<path id="vertical-100mm" d="M{x} 30v100m-2 0h4m-4 -100h4" stroke="black"/></g><g font-family="sans-serif" font-size="3.3"><text x="{}" y="27" text-anchor="middle">{}</text><text x="{}" y="27" text-anchor="middle">{}</text><text x="{}" y="138">100 mm</text><text x="10" y="{}">{} / {dir} / {compensation}</text><text x="10" y="{}" font-size="4">{warning}</text><text x="10" y="{}">{print}</text></g><g fill="none" stroke-width="0.25">"#,
-                10. + self.clock[1][0][0],
-                labels[0],
-                10. + self.clock[3][0][0],
-                labels[1],
-                x - 8.,
-                paper_height - 16.,
-                h.braze.as_deref().unwrap(),
-                paper_height - 10.,
-                paper_height - 4.
-            );
-        }
         let bottom = depth + 35.;
-        let ruler = bottom + 9.;
+        let ruler = paper_height - 18.;
         if let Some(at) = self.bend {
             let _ = write!(
                 svg,
@@ -1169,7 +1568,7 @@ impl<'a> Template<'a> {
             let stroke = if i == 0 || i == 4 {
                 r##"stroke="#172d26" stroke-width="0.5""##
             } else {
-                r##"stroke="#56645d" stroke-dasharray="1 1""##
+                r##"stroke="#56645d" stroke-dasharray="4 1.5""##
             };
             if self.cone_diameters.is_some() {
                 let _ = write!(
@@ -1200,45 +1599,45 @@ impl<'a> Template<'a> {
             }
             svg.push_str("</g>");
         }
-        let caption = self.extent_caption();
+        let y = TOP + depth + 16.;
+        let print = if self.flat {
+            self.legend()
+        } else {
+            &notes.print
+        };
         let _ = write!(
             svg,
-            r##"<path id="scale-100mm" d="M10,{ruler:.6} h100 m0,-2 v4 M10,{:.6} v4" stroke="#172d26"/></g><g fill="#172d26" font-family="sans-serif" font-size="3.2"><text x="10" y="{:.6}">{ruler_label}</text><text x="10" y="{:.6}">{caption}</text></g></svg>"##,
-            ruler - 2.,
-            ruler + 6.,
-            ruler + 12.
+            r##"</g><g fill="#172d26" font-size="3.2" font-family="sans-serif"><path id="scale-100mm" d="M9,{ruler} h100 m0,-2 v4" fill="none" stroke="#172d26" stroke-width=".35"/><path id="vertical-100mm" d="M9,{ruler} v-100 h2 h-4" fill="none" stroke="#172d26" stroke-width=".35"/><text x="12" y="{}">{ruler_label}</text><text x="12" y="{}">{print}</text><text x="12" y="{}">{}</text>"##,
+            ruler + 7.,
+            ruler - 6.,
+            ruler - 12.,
+            notes.legend
         );
-        svg
-    }
-
-    fn extent_caption(&self) -> String {
-        if self.cone_diameters.is_some() {
-            format!(
-                "{} {} mm",
-                self.language.choose(
-                    "Settore conico · Ingombro",
-                    "Conical sector · Extent",
-                    "Konusabwicklung · Breite",
-                    "Sector cónico · Anchura",
-                    "Secteur conique · Largeur",
-                    "Setor cónico · Largura"
-                ),
-                self.language.number(self.width, 2)
-            )
-        } else {
-            format!(
-                "{} {} mm",
-                self.language.choose(
-                    "Sviluppo esterno ·",
-                    "Outer development ·",
-                    "Außenabwicklung ·",
-                    "Desarrollo exterior ·",
-                    "Développé extérieur ·",
-                    "Desenvolvimento exterior ·"
-                ),
-                self.language.number(self.width, 2)
-            )
+        for (i, line) in self.folio().iter().enumerate() {
+            let _ = write!(
+                svg,
+                r#"<text x="115" y="{}">{}</text>"#,
+                ruler - 2. + 4. * i as f64,
+                esc(line)
+            );
         }
+        if !self.flat {
+            let _ = write!(
+                svg,
+                r##"<path d="M14 {y}v8 l-1.6 -2 m1.6 2 l1.6 -2" stroke="#172d26" stroke-width=".55" fill="none"/><text x="19" y="{}">{}</text>"##,
+                y + 6.,
+                notes.body
+            );
+            let _ = write!(
+                svg,
+                r#"<text x="{}" y="{}">{}</text>"#,
+                width + 7.,
+                y + 6.,
+                notes.tape
+            );
+        }
+        svg.push_str("</g></svg>");
+        svg
     }
 
     fn dxf(&self, joint: &str, stock: &str) -> String {
@@ -1362,7 +1761,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
-        let tiles = Tiles::new(paper, self.width, self.depth + 5.);
+        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5.);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
         let catalog = Ref::new(1);
@@ -1378,18 +1777,25 @@ impl<'a> Template<'a> {
         font_definition.base_font(Name(b"Helvetica"));
         font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
         font_definition.finish();
-        let page_refs = (0..tiles.count()).map(|i| Ref::new(5 + i as i32 * 2));
+        let bold = Ref::new(5);
+        pdf.type1_font(bold)
+            .base_font(Name(b"Helvetica-Bold"))
+            .encoding_predefined(Name(b"WinAnsiEncoding"));
+        let page_refs = (0..tiles.count()).map(|i| Ref::new(6 + i as i32 * 2));
         pdf.pages(tree)
             .kids(page_refs.clone())
             .count(tiles.count() as i32);
         let [width, height] = paper.size();
         for (index, page_ref) in page_refs.enumerate() {
-            let stream_ref = Ref::new(6 + index as i32 * 2);
+            let stream_ref = Ref::new(7 + index as i32 * 2);
             let mut page = pdf.page(page_ref);
             page.parent(tree)
                 .media_box(Rect::new(0., 0., pt(width), pt(height)))
                 .contents(stream_ref);
-            page.resources().fonts().pair(Name(b"F1"), font);
+            page.resources()
+                .fonts()
+                .pair(Name(b"F1"), font)
+                .pair(Name(b"F2"), bold);
             page.finish();
             let content = self.pdf_page(&tiles, index, stock, section, ink);
             pdf.stream(stream_ref, &content);
@@ -1417,122 +1823,53 @@ impl<'a> Template<'a> {
         let [x0, y0] = tiles.origin(col, row);
         let [view_w, view_h] = tiles.viewport;
         let top = height - TOP;
-        let label = self.label.replace('→', "/");
-        let stock: String = stock
-            .chars()
-            .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
-            .take(24)
-            .collect();
-        if let Some(member) = &self.member {
-            self.pdf_text(&mut content, MARGIN, height - 10., 9., member);
+        let notes = self.notes();
+        for (x, y, size, value) in &notes.labels {
+            self.pdf_text(&mut content, *x, height - y, *size as f32, value);
         }
-        self.pdf_text(&mut content, MARGIN, height - 17., 13., &label);
+        content.set_line_width(pt(0.45));
+        for (line, ghost) in &notes.strokes {
+            if *ghost {
+                content.set_dash_pattern([pt(1.), pt(1.)], 0.);
+            }
+            pdf_path(&mut content, line.iter().map(|[x, y]| [*x, height - y]));
+            content.set_dash_pattern([], 0.);
+        }
+        if self.flat {
+            let extent = self.language.choose(
+                "Ingombro",
+                "Extent",
+                "Abmessungen",
+                "Dimensiones",
+                "Dimensions",
+                "Dimensões",
+            );
+            self.pdf_text(&mut content, MARGIN, height - 31., 10., extent);
+            self.pdf_text(&mut content, MARGIN + 36., height - 31., 14., section);
+        }
+        let stock = if stock == "DECLARED" { "" } else { stock };
+        for (i, line) in self.folio().iter().enumerate() {
+            self.pdf_text(&mut content, 115., 20. - 4. * i as f64, 9., line);
+        }
         self.pdf_text(
             &mut content,
             MARGIN,
-            height - 24.,
+            height - 67.,
             9.,
             &format!(
-                "{}  |  {} {}  |  {}  |  {}",
-                tiles.paper.id().to_ascii_uppercase(),
-                self.language.choose(
-                    "Grezzo",
-                    "Stock",
-                    "Rohling",
-                    "Tubo en bruto",
-                    "Tube brut",
-                    "Tubo em bruto"
-                ),
-                stock,
-                section,
-                if self.cone_diameters.is_some() {
-                    format!(
-                        "{} {} mm",
-                        self.language.choose(
-                            "Settore conico - Ingombro",
-                            "Conical sector - Extent",
-                            "Konusabwicklung - Breite",
-                            "Sector cónico - Anchura",
-                            "Secteur conique - Largeur",
-                            "Setor cónico - Largura"
-                        ),
-                        self.language.number(self.width, 2)
-                    )
-                } else {
-                    format!(
-                        "{} {} mm",
-                        self.language.choose(
-                            "Sviluppo",
-                            "Development",
-                            "Abwicklung",
-                            "Desarrollo",
-                            "Développé",
-                            "Desenvolvimento"
-                        ),
-                        self.language.number(self.width, 2)
-                    )
-                },
+                "{}  {stock} {}",
+                tiles.paper.id().to_uppercase(),
+                if self.flat { "" } else { section }
             ),
         );
-        self.pdf_text(
-            &mut content,
-            MARGIN,
-            height - 30.,
-            9.,
-            if self.drill || self.flat || self.frame_plane.is_some() {
-                self.legend()
-            } else {
-                self.language.choose(
-                    "Esterno continuo / interno tratteggiato. Stampa al 100%.",
-                    "Solid outer / dashed inner. Print at 100%.",
-                    "Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.",
-                    "Exterior continuo / interior discontinuo. Imprima al 100 %.",
-                    "Extérieur en trait plein / intérieur en pointillés. Imprimez à 100 %.",
-                    "Exterior contínuo / interior tracejado. Imprima a 100 %.",
-                )
-            },
-        );
-        if !self.flat {
-            self.pdf_text(&mut content, MARGIN, height - 36., 9., &self.header);
-            self.pdf_text(&mut content, MARGIN, 7.5, 9., self.direction());
-            content.set_line_width(pt(0.35));
-            pdf_path(
-                &mut content,
-                [[width - 18., height - 31.], [width - 18., height - 41.]],
-            );
-            pdf_path(
-                &mut content,
-                [
-                    [width - 20., height - 38.],
-                    [width - 18., height - 41.],
-                    [width - 16., height - 38.],
-                ],
-            );
-        }
-        if self.touches_edge {
-            self.pdf_text(
-                &mut content,
-                MARGIN,
-                31.,
-                9.,
-                self.language.choose(
-                    "Il profilo raggiunge un bordo del tubo bersaglio.",
-                    "The profile reaches an edge of the target tube.",
-                    "Das Profil erreicht eine Kante des Anschlussrohrs.",
-                    "El perfil alcanza un borde del tubo de unión.",
-                    "Le profil atteint un bord du tube à assembler.",
-                    "O perfil atinge um bordo do tubo a unir.",
-                ),
-            );
-        }
         if tiles.count() > 1 {
             self.pdf_text(
                 &mut content,
                 MARGIN,
-                height - 42.,
+                41.,
                 9.,
                 &format!(
-                    "{} {}/{}   R{} C{}   {} X {} / Z {} mm",
+                    "{} {}/{}   R{} C{}   {} X {} mm / Z {} mm",
                     self.language
                         .choose("Foglio", "Sheet", "Blatt", "Hoja", "Feuille", "Folha"),
                     index + 1,
@@ -1541,8 +1878,8 @@ impl<'a> Template<'a> {
                     col + 1,
                     self.language
                         .choose("Origine", "Origin", "Ursprung", "Origen", "Origine", "Origem"),
-                    self.language.number(x0, 2),
-                    self.language.number(y0, 2),
+                    self.language.number(x0, 1),
+                    self.language.number(y0, 1),
                 ),
             );
         }
@@ -1559,14 +1896,22 @@ impl<'a> Template<'a> {
             )
             .clip_nonzero()
             .end_path();
+        content.set_line_width(pt(0.25)).set_stroke_gray(0.85);
+        for line in self.hatching() {
+            pdf_path(&mut content, line.map(project));
+        }
+        content.set_stroke_gray(0.55);
+        for line in self.tab() {
+            pdf_path(&mut content, line.map(project));
+        }
         if let Some([_, [r, g, b], _]) = ink {
             content.set_stroke_rgb(r, g, b);
         } else {
-            content.set_stroke_gray(0.55);
+            content.set_stroke_gray(0.35);
         }
         content
             .set_line_width(pt(0.18))
-            .set_dash_pattern([pt(1.), pt(1.)], 0.);
+            .set_dash_pattern([pt(4.), pt(1.5)], 0.);
         for (i, line) in self.clock.iter().enumerate() {
             if i == 0 || i == 4 {
                 content
@@ -1576,8 +1921,8 @@ impl<'a> Template<'a> {
             } else {
                 content
                     .set_stroke_gray(0.35)
-                    .set_line_width(pt(0.25))
-                    .set_dash_pattern([pt(1.), pt(1.)], 0.);
+                    .set_line_width(pt(0.27))
+                    .set_dash_pattern([pt(4.), pt(1.5)], 0.);
             }
             pdf_path(&mut content, line.map(project));
         }
@@ -1613,9 +1958,9 @@ impl<'a> Template<'a> {
             pdf_path(&mut content, self.mark.iter().copied().map(project));
         }
         if !self.holes.is_empty() {
-            content.set_line_width(pt(0.22)).set_dash_pattern([], 0.);
+            content.set_line_width(pt(0.27)).set_dash_pattern([], 0.);
             for braze in [false, true] {
-                content.set_line_width(pt(if braze { 0.45 } else { 0.22 }));
+                content.set_line_width(pt(if braze { 0.45 } else { 0.27 }));
                 for path in self.hole_paths(braze) {
                     pdf_path(&mut content, path.into_iter().map(project));
                 }
@@ -1644,87 +1989,82 @@ impl<'a> Template<'a> {
         if let Some(&[_, y]) = self.mark.first() {
             let at = project([x0, y])[1];
             if at > top - view_h && at < top {
-                self.pdf_text(
-                    &mut content,
-                    MARGIN + 2.,
-                    at + 1.,
-                    if self.braze().is_some() { 9. } else { 7. },
-                    &self.mark_caption(),
-                );
+                self.pdf_text(&mut content, MARGIN + 2., at + 1., 9., &self.mark_caption());
             }
         }
-        if let Some(h) = self.braze() {
-            let [warning, print] = self.instructions();
-            let x = width - 8.;
-            pdf_path(&mut content, [[x, 19.], [x, 119.]]);
-            for y in [19., 119.] {
-                pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
-            }
-            let dir = h.direction();
-            let label = format!("{} / {dir}", h.braze.as_deref().unwrap());
-            self.pdf_text(&mut content, MARGIN + 52., height - 17., 9., &label);
-            self.pdf_text(&mut content, MARGIN + 51., 12., 9., print);
-            self.pdf_text(&mut content, MARGIN + 105., 18., 11., warning);
-            self.pdf_text(
-                &mut content,
-                MARGIN + 105.,
-                25.,
-                9.,
-                &format!("100 x 100 mm / {}", self.compensation()),
-            );
-            let sides = h.sides();
-            for (index, label) in [(1, sides[0]), (3, sides[1])] {
-                let x = self.clock[index][0][0];
-                if row == 0 && (x0..=x0 + view_w).contains(&x) {
-                    self.pdf_text(&mut content, MARGIN + x - x0 - 4., top + 2., 9., label);
+        if !self.flat {
+            for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
+                let step = if i % 2 == 1 && self.width < 82. {
+                    4.5
+                } else {
+                    0.
+                };
+                for (point, y) in [
+                    (line[0], top + 2. + step),
+                    (
+                        line[1],
+                        project([0., self.depth + 5.])[1].max(top - view_h) - 4. - step,
+                    ),
+                ] {
+                    let x = project(point)[0];
+                    if (MARGIN - 0.01..=MARGIN + view_w + 0.01).contains(&x) {
+                        let place = (x - 1.05 * word.len() as f64)
+                            .clamp(7., width - 7. - 2.4 * word.len() as f64);
+                        self.pdf_text(&mut content, place, y, 9., word);
+                    }
                 }
             }
-        }
-        let plane_labels = self.frame_plane.map(|_| {
-            [
-                self.language
-                    .choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE"),
-                self.language
-                    .choose("POSTERIORE", "BACK", "HINTEN", "TRASERO", "ARRIÈRE", "TRÁS"),
-                self.language
-                    .choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE"),
-            ]
-        });
-        let labels = plane_labels.unwrap_or([
-            self.language
-                .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
-            self.language
-                .choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
-            self.language
-                .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
-        ]);
-        for (index, label) in [
-            (0, labels[0]),
-            (1, self.sides[0]),
-            (2, labels[1]),
-            (3, self.sides[1]),
-            (4, labels[2]),
-        ] {
-            let x = self.clock[index][0][0];
-            if !self.flat && x >= x0 && x <= x0 + view_w {
-                let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
-                let text = if index == 0 {
-                    format!("{label} 0°")
-                } else {
-                    label.into()
-                };
+            let y = project([0., self.depth + 5.])[1].max(top - view_h) - 10.;
+            content.set_line_width(pt(0.6));
+            pdf_path(
+                &mut content,
+                [
+                    [16., y],
+                    [16., y - 8.],
+                    [14., y - 6.],
+                    [16., y - 8.],
+                    [18., y - 6.],
+                ],
+            );
+            self.pdf_text(&mut content, 20., y - 6., 10., &notes.body);
+            if col + 1 == tiles.columns && row + 1 == tiles.rows {
                 self.pdf_text(
                     &mut content,
-                    place,
-                    top + if index % 2 == 0 { 1. } else { 4.5 },
+                    project([self.width, 0.])[0].clamp(64., width - 32.),
+                    y - 6.,
                     9.,
-                    &text,
+                    &notes.tape,
                 );
             }
+            self.pdf_text(&mut content, MARGIN, 32., 9., &notes.legend);
         }
+        self.pdf_text(
+            &mut content,
+            MARGIN,
+            26.,
+            9.,
+            if self.flat {
+                self.legend()
+            } else {
+                &notes.print
+            },
+        );
+        self.pdf_text(
+            &mut content,
+            115.,
+            8.,
+            9.,
+            &format!(
+                "{} {}/{}",
+                self.language
+                    .choose("Pagina", "Page", "Seite", "Página", "Page", "Página"),
+                index + 1,
+                tiles.count()
+            ),
+        );
         if tiles.count() > 1 {
             let [r, g, b] = ink.map_or([0.19, 0.36, 0.55], |palette| palette[2]);
-            content.set_line_width(pt(0.22)).set_stroke_rgb(r, g, b);
+            content.set_line_width(pt(0.27)).set_stroke_rgb(r, g, b);
             for mark in tiles.marks(col, row).into_iter().map(project) {
                 let [x, y] = mark;
                 pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
@@ -1733,8 +2073,8 @@ impl<'a> Template<'a> {
             self.pdf_text(
                 &mut content,
                 MARGIN,
-                26.,
-                if self.braze().is_some() { 9. } else { 8. },
+                37.,
+                9.,
                 self.language.choose(
                     "Allinea le croci. Area utile sovrapposta: 15 mm.",
                     "Align crosses. Content overlap: 15 mm.",
@@ -1747,18 +2087,10 @@ impl<'a> Template<'a> {
         }
         outline(&mut content);
         content.set_line_width(pt(0.25));
-        // The second 100 mm axis fits outside the tile's clipping rectangle.
-        // Keep both checks on every family page, even on a short last tile.
-        if self.member.is_some() {
-            let x = width - 8.;
-            pdf_path(&mut content, [[x, 19.], [x, 119.]]);
-            for y in [19., 119.] {
-                pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
-            }
-            self.pdf_text(&mut content, width - MARGIN - 18., 18., 8., "100 mm");
-        }
-        pdf_path(&mut content, [[MARGIN, 19.], [MARGIN + 100., 19.]]);
-        for x in [MARGIN, MARGIN + 100.] {
+        pdf_path(&mut content, [[9., 19.], [109., 19.]]);
+        pdf_path(&mut content, [[9., 19.], [9., 119.]]);
+        pdf_path(&mut content, [[7., 119.], [11., 119.]]);
+        for x in [9., 109.] {
             pdf_path(&mut content, [[x, 17.], [x, 21.]]);
         }
         self.pdf_text(
@@ -1779,7 +2111,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-        let win_ansi = text
+        let bytes = text
             .chars()
             .map(|character| match character {
                 '€' => 0x80,
@@ -1791,12 +2123,18 @@ impl<'a> Template<'a> {
                 value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
             })
             .collect::<Vec<_>>();
-        let bytes = win_ansi.as_slice();
         content
             .begin_text()
-            .set_font(Name(b"F1"), size)
+            .set_font(
+                if size >= 14. {
+                    Name(b"F2")
+                } else {
+                    Name(b"F1")
+                },
+                size,
+            )
             .next_line(pt(x), pt(y))
-            .show(Str(bytes))
+            .show(Str(&bytes))
             .end_text();
     }
 }
@@ -1834,7 +2172,8 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
     let (template, format, joint, stock, section): (Template<'_>, Export, &str, &str, Point) =
         Deserialize::deserialize(job).map_err(|e| e.to_string())?;
     if let Export::Pdf(paper, _) = format {
-        let tiles = Tiles::new(paper, template.width, template.depth + 5.);
+        let printable = template.paper();
+        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5.);
         if tiles.columns.saturating_mul(tiles.rows) > 120 {
             return Err("Too many template pages".into());
         }
@@ -1938,6 +2277,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bench_symbols_use_winansi_in_both_languages() {
+        for language in [Language::It, Language::En] {
+            let template = Template::drill("Ø × ° estremità", language, 80.);
+            let pdf = template.pdf(Paper::A4, "", "", None);
+            assert!(String::from_utf8_lossy(&pdf).contains("/WinAnsiEncoding"));
+            let mut text = Content::new();
+            template.pdf_text(&mut text, 10., 10., 10., template.label);
+            let bytes = text.finish();
+            let text = String::from_utf8_lossy(&bytes).to_uppercase();
+            assert!(text.contains("D820D720B02065737472656D6974E0"), "{text}");
+        }
+    }
+
+    #[test]
     fn single_template_worker_matches_direct_files_and_bounds_tiling() {
         let template = Template::drill("Drill", Language::En, 500., false);
         for format in [Export::Pdf(Paper::Letter, None), Export::Dxf] {
@@ -1952,14 +2305,26 @@ mod tests {
     }
 
     #[test]
+    fn paper_width_is_compensated_once_and_dxf_keeps_the_nominal_seam() {
+        let w = std::f64::consts::PI * 28.6;
+        let raw = Template::drill("Drill", Language::En, w);
+        let print = raw.paper();
+        assert!((print.width - 90.4778684).abs() < 0.00001);
+        assert_eq!(print.clock[4][0][0], print.width);
+        assert_eq!(raw.clock[4][0][0], w);
+        assert_eq!(raw.geometry()["width"], print.width);
+        assert!(raw.dxf("test", "").contains(&format!("{w:.6}")));
+    }
+
+    #[test]
     fn tiles_cover_both_axes_and_share_registration_coordinates() {
-        let tiles = Tiles::new(Paper::A4, 500., 445.);
+        let tiles = Tiles::new(Paper::A4, 500., 398.);
         assert_eq!([tiles.columns, tiles.rows], [3, 3]);
-        assert_eq!(tiles.origin(1, 1), [171., 199.]);
+        assert_eq!(tiles.origin(1, 1), [171., 138.]);
         assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);
         assert_eq!(tiles.marks(0, 0)[2..], tiles.marks(0, 1)[2..4]);
         let last = tiles.origin(2, 2);
         assert!(last[0] + tiles.viewport[0] >= 500.);
-        assert!(last[1] + tiles.viewport[1] >= 445.);
+        assert!(last[1] + tiles.viewport[1] >= 398.);
     }
 }

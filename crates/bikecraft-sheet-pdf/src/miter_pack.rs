@@ -22,9 +22,9 @@ pub const MAX_PAGES: usize = 120;
 
 const MARGIN: f64 = 12.;
 /// Height of the page header; the template body starts below it.
-const TOP: f64 = 50.;
+const TOP: f64 = 80.;
 /// Height of the footer (alignment note, 100 mm bar and its caption).
-const FOOTER: f64 = 33.;
+const FOOTER: f64 = 64.;
 /// How much neighbouring tiles repeat, so crosses can be aligned.
 const OVERLAP: f64 = 15.;
 const LINE_STEP: f64 = 1.45;
@@ -48,6 +48,8 @@ pub fn encode(data: Value) -> Result<Vec<u8>, String> {
 #[derive(Deserialize, Serialize)]
 struct Pack {
     project: String,
+    #[serde(default)]
+    stamp: String,
     paper: String,
     #[serde(default)]
     ink: Option<[[u8; 3]; 3]>,
@@ -102,7 +104,7 @@ fn words(language: &str) -> Words {
             contents: "Contents",
             page: "Page {page} of {total}",
             tile: "Tile row {row} of {rows}, column {column} of {columns}",
-            print: "Print at 100% / Actual size. Turn off Fit to page.",
+            print: "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting.",
             print_check: "Print check: 100 mm",
             align: "Align crosses. Content overlap: {overlap} mm.",
             joint: "Joint",
@@ -217,7 +219,7 @@ fn words(language: &str) -> Words {
             contents: "Contenuti",
             page: "Pagina {page} di {total}",
             tile: "Riquadro riga {row} di {rows}, colonna {column} di {columns}",
-            print: "Stampa al 100% / Dimensioni reali. Disattiva «Adatta alla pagina».",
+            print: "Stampa al 100% / Dimensioni reali. Misura entrambi gli assi prima di tagliare.",
             print_check: "Controllo stampa: 100 mm",
             align: "Allinea le croci. Sovrapposizione del contenuto: {overlap} mm.",
             joint: "Giunzione",
@@ -266,6 +268,12 @@ struct Geometry {
     width: f64,
     depth: f64,
     clock: [[[f64; 2]; 2]; 5],
+    #[serde(default)]
+    notes: Option<Notes>,
+    #[serde(default)]
+    hatching: Vec<[[f64; 2]; 2]>,
+    #[serde(default)]
+    tab: Vec<[[f64; 2]; 2]>,
     outer: Vec<[f64; 2]>,
     inner: Vec<[f64; 2]>,
     #[serde(default)]
@@ -300,6 +308,16 @@ struct FramePlane {
     asymmetric: bool,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Notes {
+    labels: Vec<(f64, f64, f64, String)>,
+    strokes: Vec<(Vec<[f64; 2]>, bool)>,
+    quarters: [String; 5],
+    body: String,
+    tape: String,
+    legend: String,
+    print: String,
+}
 #[derive(Deserialize, Serialize)]
 struct HoleLabel {
     text: String,
@@ -351,7 +369,15 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
         if std::mem::replace(claimed, true) {
             return Err("Invalid miter pack: two templates on one contents row.".into());
         }
-        let columns = count(template.geometry.width, viewport[0]);
+        let columns = count(
+            template.geometry.width
+                + if template.geometry.tab.is_empty() {
+                    0.
+                } else {
+                    10.
+                },
+            viewport[0],
+        );
         let lines = count(template.geometry.depth + 5., viewport[1]);
         // Leave room for the contents before allocating a tile per page.
         if out.len() + columns * lines >= MAX_PAGES {
@@ -411,23 +437,9 @@ fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
             blocks,
         ));
     }
-    // #293: the tube shop sheets keep their own layout; they gain the pack's
-    // page number in the top right corner.
+    #[cfg(feature = "shop-sheets")]
     for mut sheet in shop {
-        let number = words
-            .page
-            .replace("{page}", &(sheets.len() + 1).to_string())
-            .replace("{total}", &total.to_string());
-        let end = sheet.svg.rfind("</svg>").unwrap_or(sheet.svg.len());
-        sheet.svg.insert_str(
-            end,
-            &format!(
-                r#"<text x="{}" y="8" font-size="3.2" font-family="DejaVu Sans" fill="{}" text-anchor="end">{}</text>"#,
-                paper[0] - MARGIN,
-                ink.dim,
-                esc(&number)
-            ),
-        );
+        crate::shop::number(&mut sheet, &pack.language, sheets.len() + 1, total);
         sheets.push(sheet);
     }
     for plan in &plans {
@@ -447,12 +459,13 @@ fn shop_sheets(pack: &Pack, paper: [f64; 2]) -> Vec<Sheet> {
     bikecraft_core::Resources::from_catalog(&request.catalog)
         .map_err(|error| error.message)
         .and_then(|resources| {
-            crate::shop::sheets(
+            crate::shop::drawings(
                 &request.document,
                 &resources,
                 &pack.language,
                 paper.map(|mm| mm as f32),
                 None,
+                &pack.stamp,
             )
         })
         .unwrap_or_default()
@@ -545,25 +558,8 @@ fn row_height(row: &[Line]) -> f64 {
     row.iter().map(Line::height).fold(0., f64::max)
 }
 
-/// Fit `text` in `width` millimetres at `size`, cutting it with an ellipsis.
-fn fit(text: &str, width: f64, size: f64) -> String {
-    if text_width(text, size) <= width {
-        return text.to_string();
-    }
-    let mut out = String::new();
-    for c in text.chars() {
-        let next = format!("{out}{c}…");
-        if text_width(&next, size) > width {
-            break;
-        }
-        out.push(c);
-    }
-    out.push('…');
-    out
-}
-
 /// Split `text` into lines of at most `width` millimetres.
-fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
@@ -613,8 +609,8 @@ fn columns(paper: [f64; 2]) -> [f64; 5] {
     let width = paper[0] - 2. * MARGIN;
     [
         MARGIN,
-        MARGIN + 0.36 * width,
-        MARGIN + 0.66 * width,
+        MARGIN + 0.35 * width,
+        MARGIN + 0.63 * width,
         MARGIN + 0.79 * width,
         MARGIN + 0.88 * width,
     ]
@@ -640,6 +636,24 @@ fn contents_blocks(
         next += 1;
     }
     let mut blocks = Vec::new();
+    if pack.shop_sheets.is_some() {
+        let square = if pack.language == "it" {
+            [
+                "Scatola movimento · Taglio dritto · vedi lista di taglio",
+                "Piantone · Estremità 2 · Taglio dritto",
+                "Tubo di sterzo · Taglio dritto · vedi lista di taglio",
+            ]
+        } else {
+            [
+                "BB shell · Square cut · see cut list",
+                "Seat tube · End 2 · Square cut",
+                "Head tube · Square cut · see cut list",
+            ]
+        };
+        for label in square {
+            blocks.push(Block::line(Line::new(x0, 3.2, label)));
+        }
+    }
     if shop_pages > 0 {
         let range = if shop_pages == 1 {
             after_contents.to_string()
@@ -655,11 +669,11 @@ fn contents_blocks(
         blocks.push(Block::line(Line::new(x0, 2.4, "")));
     }
     blocks.push(Block::header(vec![
-        Line::new(x0, 2.9, words.joint).dim().bold(),
-        Line::new(x1, 2.9, words.tube).dim().bold(),
-        Line::new(x2, 2.9, words.end).dim().bold(),
-        Line::new(x3, 2.9, words.pages).right(x4 - 2.).dim().bold(),
-        Line::new(x4, 2.9, words.status).dim().bold(),
+        Line::new(x0, 3.2, words.joint).dim().bold(),
+        Line::new(x1, 3.2, words.tube).dim().bold(),
+        Line::new(x2, 3.2, words.end).dim().bold(),
+        Line::new(x3, 3.2, words.pages).right(x4 - 2.).dim().bold(),
+        Line::new(x4, 3.2, words.status).dim().bold(),
     ]));
     for (index, row) in pack.rows.iter().enumerate() {
         let pages = match (first_page[index], page_count[index]) {
@@ -670,18 +684,26 @@ fn contents_blocks(
                 .replace("{from}", &first.to_string())
                 .replace("{to}", &(first + count - 1).to_string()),
         };
-        let tube = if row.spec.is_empty() || row.spec == words.no_pages {
-            row.tube.clone()
-        } else {
-            format!("{} · {}", row.tube, row.spec)
-        };
-        blocks.push(Block::row(vec![
-            Line::new(x0, 2.8, fit(&row.joint, x1 - x0 - 3., 2.8)),
-            Line::new(x1, 2.8, fit(&tube, x2 - x1 - 3., 2.8)),
-            Line::new(x2, 2.8, fit(&row.end, x3 - x2 - 3., 2.8)),
-            Line::new(x3, 2.8, pages).right(x4 - 2.),
-            Line::new(x4, 2.8, fit(&row.status, width + MARGIN - x4, 2.8)),
-        ]));
+        let columns = [
+            (x0, x1, row.joint.as_str()),
+            (x1, x2, &row.tube),
+            (x2, x3, &row.end),
+            (x4, width + MARGIN, &row.status),
+        ];
+        let mut block = Block::row(vec![Line::new(x3, 3.2, pages).right(x4 - 2.)]);
+        for (x, right, cell) in columns {
+            let mut lines = wrap(cell, right - x - 3., 3.2);
+            if x == x1 && row.spec != words.no_pages {
+                lines.extend(wrap(&row.spec, right - x - 3., 3.2));
+            }
+            for (i, s) in lines.into_iter().enumerate() {
+                if i == block.rows.len() {
+                    block.rows.push(Vec::new());
+                }
+                block.rows[i].push(Line::new(x, 3.2, s));
+            }
+        }
+        blocks.push(block);
     }
     // Skipped joints each with their reason in plain words.
     let skipped: Vec<&Row> = pack
@@ -694,8 +716,8 @@ fn contents_blocks(
         blocks.push(Block::line(Line::new(x0, 3.6, words.skipped).bold()));
         for row in skipped {
             blocks.push(Block::line(Line::new(x0, 3.2, row.joint.clone()).bold()));
-            for line in wrap(row.reason.as_deref().unwrap_or_default(), width, 3.0) {
-                blocks.push(Block::line(Line::new(x0, 3.0, line).dim()));
+            for line in wrap(row.reason.as_deref().unwrap_or_default(), width, 3.2) {
+                blocks.push(Block::line(Line::new(x0, 3.2, line).dim()));
             }
         }
     }
@@ -711,7 +733,7 @@ fn contents_blocks(
 
 /// Split the blocks into pages, repeating the table header after a page break.
 fn paginate(blocks: Vec<Block>, paper_height: f64) -> Vec<Vec<Block>> {
-    let body = paper_height - TOP - FOOTER - 7.;
+    let body = paper_height - 82.;
     let table_header = blocks.iter().find(|block| block.table_header).cloned();
     let mut pages: Vec<Vec<Block>> = vec![Vec::new()];
     let mut used = 0f64;
@@ -768,7 +790,7 @@ fn contents_sheet(
         page,
         total,
     );
-    let mut y = TOP;
+    let mut y = 44.;
     for block in blocks {
         for row in &block.rows {
             let baseline = y + row.iter().map(|line| line.size).fold(0., f64::max);
@@ -796,34 +818,51 @@ fn contents_sheet(
 /// page number of the pack.
 fn header(svg: &mut String, page: &Page, title: &str, number: usize, total: usize) {
     let right = page.paper[0] - MARGIN;
-    let text = page
-        .words
-        .page
-        .replace("{page}", &number.to_string())
-        .replace("{total}", &total.to_string());
+    folio(
+        svg, page.pack, page.words, page.ink, page.paper, number, total,
+    );
     svg.push_str(&format!(
         r#"<text x="{MARGIN}" y="17" font-size="4.6" fill="{}">{}</text>"#,
         page.ink.text,
         esc(title)
     ));
-    svg.push_str(&format!(
-        r#"<text x="{MARGIN}" y="25" font-size="3.6" fill="{}">{}</text>"#,
-        page.ink.text,
-        esc(&format!(
-            "{} · {}",
-            fit(&page.pack.project, right - MARGIN - 22., 3.6),
-            paper_label(&page.pack.paper)
-        ))
-    ));
-    svg.push_str(&format!(
-        r#"<text x="{MARGIN}" y="32" font-size="3.2" fill="{}">{}</text>"#,
-        page.ink.dim,
-        esc(&text)
-    ));
+    let project = format!("{} · {}", page.pack.project, paper_label(&page.pack.paper));
+    for (i, line) in wrap(&project, right - MARGIN, 3.6).iter().enumerate() {
+        draw_text(
+            svg,
+            &Line::new(MARGIN, 3.6, line),
+            24. + 5. * i as f64,
+            &page.ink.text,
+        );
+    }
     svg.push_str(&format!(
         r#"<text x="{right}" y="17" font-size="5.2" fill="{}" text-anchor="end">1:1</text>"#,
         page.ink.text
     ));
+}
+
+fn folio(
+    svg: &mut String,
+    pack: &Pack,
+    words: &Words,
+    ink: &Ink,
+    paper: [f64; 2],
+    page: usize,
+    total: usize,
+) {
+    let n = words
+        .page
+        .replace("{page}", &page.to_string())
+        .replace("{total}", &total.to_string());
+    let text = format!("{} · {} · {n}", pack.project, pack.stamp);
+    for (i, line) in wrap(&text, paper[0] - 126., 3.2).iter().enumerate() {
+        draw_text(
+            svg,
+            &Line::new(115., 3.2, line),
+            paper[1] - 20. + 4. * i as f64,
+            &ink.text,
+        );
+    }
 }
 
 fn template_sheet(
@@ -843,11 +882,8 @@ fn template_sheet(
     let mut svg = String::new();
     root(&mut svg, paper);
     let right = paper[0] - MARGIN;
-    let mut sub = words
-        .page
-        .replace("{page}", &page.to_string())
-        .replace("{total}", &total.to_string());
-    sub.push_str(&format!(" · {}", paper_label(&pack.paper)));
+    folio(&mut svg, pack, words, ink, paper, page, total);
+    let mut sub = paper_label(&pack.paper);
     if plan.columns * plan.lines > 1 {
         let tile = words
             .tile
@@ -857,36 +893,41 @@ fn template_sheet(
             .replace("{columns}", &plan.columns.to_string());
         sub.push_str(&format!(" · {tile}"));
     }
-    svg.push_str(&format!(
-        r#"<text x="{MARGIN}" y="17" font-size="4.2" fill="{}">{}</text>"#,
-        ink.text,
-        esc(&fit(&pack.project, right - MARGIN - 18., 4.2))
-    ));
-    let title = [
-        template.joint.as_str(),
-        template.tube.as_str(),
-        template.end.as_str(),
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty() && *part != words.no_pages)
-    .collect::<Vec<_>>()
-    .join(" · ");
-    svg.push_str(&format!(
-        r#"<text x="{MARGIN}" y="25" font-size="3.6" fill="{}">{}</text>"#,
-        ink.text,
-        esc(&fit(&title, right - MARGIN, 3.6))
-    ));
-    svg.push_str(&format!(
-        r#"<text x="{MARGIN}" y="32" font-size="3.2" fill="{}">{}</text>"#,
-        ink.dim,
-        esc(&sub)
-    ));
-    svg.push_str(&format!(
-        r#"<text x="{right}" y="17" font-size="5.2" fill="{}" text-anchor="end">1:1</text>"#,
-        ink.text
-    ));
-
     let geometry = &template.geometry;
+    if let Some(notes) = &geometry.notes {
+        for (x, y, size, s) in &notes.labels {
+            let mut line = Line::new(*x, *size * 25.4 / 72., s);
+            line.bold = *size >= 14.;
+            draw_text(&mut svg, &line, *y, &ink.text);
+        }
+        for (points, ghost) in &notes.strokes {
+            path(
+                &mut svg,
+                points,
+                &ink.text,
+                0.45,
+                if *ghost { "1.5 1" } else { "" },
+            );
+        }
+        draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 67., &ink.text);
+    } else {
+        draw_text(
+            &mut svg,
+            &Line::new(MARGIN, 4.2, &pack.project),
+            17.,
+            &ink.text,
+        );
+        let title = format!("{} · {} · {}", template.joint, template.tube, template.end);
+        for (i, line) in wrap(&title, right - MARGIN, 3.6).iter().enumerate() {
+            draw_text(
+                &mut svg,
+                &Line::new(MARGIN, 3.6, line),
+                25. + i as f64 * 5.,
+                &ink.text,
+            );
+        }
+        draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 36., &ink.text);
+    }
     let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
     svg.push_str(&format!(
         r#"<defs><clipPath id="sheet"><rect x="{}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
@@ -894,13 +935,18 @@ fn template_sheet(
     ));
     let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], TOP + y - plan.origin[1]];
     svg.push_str(r#"<g clip-path="url(#sheet)" fill="none">"#);
+    for (lines, color) in [(&geometry.hatching, "#d9d9d9"), (&geometry.tab, "#969696")] {
+        for line in lines {
+            path(&mut svg, &line.map(map), color, 0.25, "");
+        }
+    }
     // The development's clock lines, the socket mark, the cut and the hole wraps.
     if !geometry.flat {
         for (i, line) in geometry.clock.iter().enumerate() {
             if i == 0 || i == 4 {
                 path(&mut svg, &line.map(map), &ink.text, 0.6, "");
             } else {
-                path(&mut svg, &line.map(map), &ink.dim, 0.25, "1 1");
+                path(&mut svg, &line.map(map), &ink.dim, 0.27, "4 1.5");
             }
         }
         if let Some(at) = geometry.bend {
@@ -941,7 +987,7 @@ fn template_sheet(
             &mut svg,
             &outline.iter().copied().map(map).collect::<Vec<_>>(),
             &ink.text,
-            0.22,
+            0.27,
             "",
         );
     }
@@ -959,7 +1005,7 @@ fn template_sheet(
         let y = TOP + at[1] - plan.origin[1];
         if (TOP..TOP + viewport[1]).contains(&y) {
             svg.push_str(&format!(
-                r#"<text x="{:.3}" y="{:.3}" font-size="2.8" fill="{}">{}</text>"#,
+                r#"<text x="{:.3}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 MARGIN + 2.,
                 y + 1.,
                 ink.mark,
@@ -980,44 +1026,106 @@ fn template_sheet(
         }
     }
     svg.push_str("</g>");
-    if geometry.frame_plane.is_some_and(|plane| plane.asymmetric) {
-        svg.push_str(&format!(
+    if let Some(notes) = &geometry.notes {
+        if !geometry.flat {
+            let bottom = map([0., geometry.depth + 5.])[1].min(TOP + viewport[1]);
+            for (i, (line, word)) in geometry.clock.iter().zip(&notes.quarters).enumerate() {
+                let step = if i % 2 == 1 && geometry.width < 82. {
+                    4.5
+                } else {
+                    0.
+                };
+                for (p, y) in [(line[0], TOP - 2. - step), (line[1], bottom + 4. + step)] {
+                    let [x, _] = map(p);
+                    if (MARGIN - 0.01..=right + 0.01).contains(&x) {
+                        let place = (x - text_width(word, 3.2) / 2.).clamp(7., right - 10.);
+                        draw_text(&mut svg, &Line::new(place, 3.2, word), y, &ink.text);
+                    }
+                }
+            }
+            let y = bottom + 10.;
+            if plan.column + 1 == plan.columns && plan.line + 1 == plan.lines {
+                let x = map([geometry.width, 0.])[0].clamp(64., right - 24.);
+                draw_text(&mut svg, &Line::new(x, 3.2, &notes.tape), y + 6., &ink.text);
+            }
+            path(
+                &mut svg,
+                &[
+                    [16., y],
+                    [16., y + 8.],
+                    [14., y + 6.],
+                    [16., y + 8.],
+                    [18., y + 6.],
+                ],
+                &ink.text,
+                0.6,
+                "",
+            );
+            draw_text(
+                &mut svg,
+                &Line::new(20., 3.5, &notes.body),
+                y + 6.,
+                &ink.text,
+            );
+            for (i, line) in wrap(&notes.legend, right - MARGIN, 3.2).iter().enumerate() {
+                draw_text(
+                    &mut svg,
+                    &Line::new(MARGIN, 3.2, line),
+                    paper[1] - 36. + i as f64 * 4.,
+                    &ink.text,
+                );
+            }
+        }
+        footer_note(
+            &mut svg,
+            ink,
+            paper,
+            if notes.print.is_empty() {
+                words.print
+            } else {
+                &notes.print
+            },
+        );
+    } else {
+        if geometry.frame_plane.is_some_and(|plane| plane.asymmetric) {
+            svg.push_str(&format!(
             r#"<text x="{MARGIN}" y="40" font-size="3.4" fill="{}" font-weight="bold">{}</text>"#,
             ink.mark,
             esc(words.asymmetric)
         ));
-    }
-    // Orientation labels, on each tile: FRONT/BACK on a seat tube.
-    let [first, middle] = if geometry.frame_plane.is_some() {
-        [words.front, words.back]
-    } else {
-        [words.top, words.bottom]
-    };
-    if !geometry.flat {
-        svg.push_str(&format!(r#"<text x="{MARGIN}" y="37" font-size="3.2" fill="{}">{}</text><text x="{MARGIN}" y="{}" font-size="3.2" fill="{}">↓ {}</text>"#,ink.text,esc(&geometry.header),paper[1]-7.,ink.text,esc(&geometry.direction)));
-        let zero = format!("{first} 0°");
-        for (index, label) in [
-            (0, zero.as_str()),
-            (1, &geometry.sides[0]),
-            (2, middle),
-            (3, &geometry.sides[1]),
-            (4, first),
-        ] {
-            let x = MARGIN + geometry.clock[index][0][0] - plan.origin[0];
-            if (MARGIN..MARGIN + viewport[0]).contains(&x) {
-                svg.push_str(&format!(
-                    r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
-                    x.clamp(MARGIN, paper[0] - MARGIN - 14.),
-                    TOP - if index % 2 == 0 { 1. } else { 5. },
-                    ink.dim,
-                    esc(label)
-                ));
+        }
+        // Orientation labels, on each tile: FRONT/BACK on a seat tube.
+        let [first, middle] = if geometry.frame_plane.is_some() {
+            [words.front, words.back]
+        } else {
+            [words.top, words.bottom]
+        };
+        if !geometry.flat {
+            svg.push_str(&format!(r#"<text x="{MARGIN}" y="37" font-size="3.2" fill="{}">{}</text><text x="{MARGIN}" y="{}" font-size="3.2" fill="{}">↓ {}</text>"#,ink.text,esc(&geometry.header),paper[1]-7.,ink.text,esc(&geometry.direction)));
+            let zero = format!("{first} 0°");
+            for (index, label) in [
+                (0, zero.as_str()),
+                (1, &geometry.sides[0]),
+                (2, middle),
+                (3, &geometry.sides[1]),
+                (4, first),
+            ] {
+                let x = MARGIN + geometry.clock[index][0][0] - plan.origin[0];
+                if (MARGIN..MARGIN + viewport[0]).contains(&x) {
+                    svg.push_str(&format!(
+                        r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
+                        x.clamp(MARGIN, paper[0] - MARGIN - 14.),
+                        TOP - if index % 2 == 0 { 1. } else { 5. },
+                        ink.dim,
+                        esc(label)
+                    ));
+                }
             }
         }
     }
     // Crosses where the next tile repeats, so neighbouring sheets line up.
     if plan.columns * plan.lines > 1 {
-        svg.push_str(&format!(r#"<g stroke="{}" stroke-width="0.22">"#, ink.mark));
+        svg.push_str(&format!(r#"<g stroke="{}" stroke-width="0.27">"#, ink.mark));
         for [x, y] in tile_marks(plan, viewport).into_iter().map(map) {
             svg.push_str(&format!(
                 r#"<path d="M{:.3} {y:.3} h4 M{x:.3} {:.3} v4"/>"#,
@@ -1028,8 +1136,8 @@ fn template_sheet(
         svg.push_str("</g>");
         let note = words.align.replace("{overlap}", &format!("{OVERLAP:.0}"));
         svg.push_str(&format!(
-            r#"<text x="{MARGIN}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
-            paper[1] - 26.,
+            r#"<text x="{MARGIN}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
+            paper[1] - 40.5,
             ink.dim,
             esc(&note)
         ));
@@ -1110,7 +1218,7 @@ fn draw_text(svg: &mut String, line: &Line, y: f64, color: &str) {
         None => ("", line.x),
     };
     let weight = if line.bold {
-        r#" font-weight="bold""#
+        r#" font-weight="bold" stroke="currentColor" stroke-width=".11""#
     } else {
         ""
     };
@@ -1122,7 +1230,7 @@ fn draw_text(svg: &mut String, line: &Line, y: f64, color: &str) {
 }
 
 /// A polyline in page millimetres.
-fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &str) {
+pub(crate) fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &str) {
     if points.len() < 2 {
         return;
     }
@@ -1140,7 +1248,7 @@ fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &s
         format!(r#" stroke-dasharray="{dash}""#)
     };
     svg.push_str(&format!(
-        r#"<path d="{d}" stroke="{color}" stroke-width="{width}"{dash}/>"#
+        r#"<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"{dash}/>"#
     ));
 }
 
@@ -1148,7 +1256,7 @@ fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &s
 fn footer_note(svg: &mut String, ink: &Ink, paper: [f64; 2], note: &str) {
     svg.push_str(&format!(
         r#"<text x="{MARGIN}" y="{:.3}" font-size="3.6" fill="{}">{}</text>"#,
-        paper[1] - 30.,
+        paper[1] - 26.,
         ink.text,
         esc(note)
     ));
@@ -1158,9 +1266,13 @@ fn footer_note(svg: &mut String, ink: &Ink, paper: [f64; 2], note: &str) {
 fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
     let y = paper[1] - 19.;
     svg.push_str(&format!(
-        r#"<path d="M{MARGIN} {y:.3} h100 M{MARGIN} {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
+        r#"<path d="M9 {y} v-100 h2 h-4" stroke="{}" stroke-width=".35" fill="none"/>"#,
+        ink.text
+    ));
+    svg.push_str(&format!(
+        r#"<path d="M9 {y:.3} h100 M9 {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
         y - 2.,
-        MARGIN + 100.,
+        109.,
         y - 2.,
         ink.text
     ));
@@ -1172,7 +1284,7 @@ fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
     ));
 }
 
-fn esc(text: &str) -> String {
+pub(crate) fn esc(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -1195,6 +1307,9 @@ mod tests {
         Geometry {
             width,
             depth,
+            notes: None,
+            hatching: vec![],
+            tab: vec![],
             clock: std::array::from_fn(|i| {
                 let x = width * i as f64 / 4.;
                 [[x, 0.], [x, depth]]
@@ -1247,6 +1362,7 @@ mod tests {
             .collect();
         Pack {
             project: "Albarda M".into(),
+            stamp: String::new(),
             paper: paper.into(),
             ink: None,
             notes: Vec::new(),
@@ -1259,7 +1375,7 @@ mod tests {
 
     #[test]
     fn contents_is_the_first_page_and_page_numbers_match_the_tiles() {
-        let pack = pack("a4", vec![(120., 90.), (400., 300.)]);
+        let pack = pack("a4", vec![(120., 90.), (400., 250.)]);
         let pages = pages(&pack).unwrap();
         // A4: the 400 mm template takes 3 columns and the 300 mm one 2 rows.
         assert_eq!(pages.len(), 1 + 1 + 6);
@@ -1283,19 +1399,19 @@ mod tests {
         assert!(pages[3].svg.contains("column 2 of 3"));
         // The registration crosses meet at their centre (the single PDF's shape).
         assert!(
-            pages[2].svg.contains("M188.500 56.000 h4"),
+            pages[2].svg.contains("M188.500 86.000 h4"),
             "{}",
             pages[2].svg
         );
-        assert!(pages[2].svg.contains("M190.500 54.000 v4"));
+        assert!(pages[2].svg.contains("M190.500 84.000 v4"));
         assert!(pages[1].svg.contains("Top tube"));
         assert!(pages[1].svg.contains("Head tube end"));
     }
 
     #[test]
     fn a3_needs_fewer_tiles_and_every_page_keeps_the_100_mm_check() {
-        let a4 = pages(&pack("a4", vec![(400., 300.)])).unwrap();
-        let a3 = pages(&pack("a3", vec![(400., 300.)])).unwrap();
+        let a4 = pages(&pack("a4", vec![(400., 250.)])).unwrap();
+        let a3 = pages(&pack("a3", vec![(400., 250.)])).unwrap();
         assert!(
             a3.len() < a4.len(),
             "A3 {} pages, A4 {}",
@@ -1304,7 +1420,7 @@ mod tests {
         );
         for (index, sheet) in a4.iter().chain(&a3).enumerate() {
             assert!(
-                sheet.svg.contains(r#"d="M12 "#) && sheet.svg.contains(" h100"),
+                sheet.svg.contains(r#"d="M9 "#) && sheet.svg.contains(" h100"),
                 "page {}: 100 mm bar",
                 index + 1
             );
@@ -1320,7 +1436,7 @@ mod tests {
     #[cfg(feature = "shop-sheets")]
     #[test]
     fn shop_sheets_follow_the_contents_and_shift_the_template_pages() {
-        let mut pack = pack("a4", vec![(400., 300.)]);
+        let mut pack = pack("a4", vec![(400., 250.)]);
         let catalog = include_str!("../../../src/bikecraft/data/catalog.json");
         let document = include_str!("../../../tests/fixtures/core_contract/v1/dropout_miters.json");
         pack.shop_sheets = Some(ShopSheets {
@@ -1373,8 +1489,8 @@ mod tests {
             "{svg}"
         );
         assert!(
-            svg.contains("M12.000 50.000 L12.000 140.000")
-                && svg.contains("M72.000 50.000 L72.000 140.000"),
+            svg.contains("M12.000 80.000 L12.000 170.000")
+                && svg.contains("M72.000 80.000 L72.000 170.000"),
             "{svg}"
         );
         assert!(svg.contains("Asymmetric cope"));
@@ -1404,7 +1520,7 @@ mod tests {
 
     #[test]
     fn a_pack_encodes_as_one_pdf_with_the_contents_page_first() {
-        let pack = pack("a4", vec![(120., 90.), (400., 300.)]);
+        let pack = pack("a4", vec![(120., 90.), (400., 250.)]);
         let data = serde_json::to_value(&pack).unwrap();
         let bytes = encode(data).unwrap();
         assert!(bytes.starts_with(b"%PDF"));

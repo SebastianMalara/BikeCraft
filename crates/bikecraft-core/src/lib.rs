@@ -8,6 +8,7 @@ pub mod assembly;
 mod bakfiets;
 mod bb_shell;
 mod beam;
+pub mod bench;
 mod bikegeocalc;
 mod boss_access;
 mod brakes;
@@ -62,6 +63,8 @@ pub use cables::schedule_clock;
 pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
+#[cfg(feature = "shop-sheet-data")]
+pub use miters::bench_profile;
 pub use miters::{extra_host_envelope, resolved_miter_profile, wrap::TANDEM_STOCK};
 #[cfg(test)]
 mod feature_tests;
@@ -478,6 +481,11 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
     };
     let mut output = miter_exports::Options {
         member: member_mark(document, &spec.name),
+        project: format!(
+            "{}\n{}",
+            spec.name,
+            bench::stamp(document, p["print_date"].as_str().unwrap_or_default())
+        ),
         format: miter_exports::Export::parse(
             p.get("template_format"),
             p.get("paper"),
@@ -683,6 +691,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "template_revision",
             "template_palette",
             "include_template_geometry",
+            "print_date",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {

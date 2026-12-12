@@ -255,8 +255,11 @@ pub(crate) fn flat_study(
             "Reforço",
         )
     );
-    let template =
-        crate::miter_exports::Template::flat(&label, language, &outline).identified(output);
+    let template = crate::miter_exports::Template::flat(&label, language, &outline).identified(
+        output,
+        id,
+        Default::default(),
+    );
     let thickness = item["thickness_mm"].as_f64().unwrap_or_default();
     let mut result = json!({
         "joint": format!("gusset:{id}"), "status": "flat_pattern",

@@ -23,6 +23,7 @@ fn spec(joining: Value) -> FrameSpec {
 
 fn run(spec: &FrameSpec, joint: &str, format: Option<Export>) -> Value {
     let output = Options {
+        project: String::new(),
         format,
         language: Language::En,
         ..Default::default()

@@ -518,6 +518,7 @@ fn workshop(ctx: &Ctx) -> Form {
 
 fn shop_sheets_job(app: &BikeCraftApp, preview: Option<String>) -> Job {
     Job::ShopSheets {
+        date: print_date(),
         document: app.doc().document.clone(),
         catalog: json!({"tubes": app.engine.resources().tubes}),
         language: app.lang().code().into(),
@@ -898,7 +899,12 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
     let lengths = &row["lengths"];
     if truthy(lengths) {
         out.push((t("shop.finishedLength"), length(lang, &lengths["finished_mm"])));
-        out.push((t("shop.cutLength"), length(lang, &lengths["cut_mm"])));
+        if lengths["rough_cut_mm"].is_number() {
+            out.push((t("shop.roughCut"), length(lang, &lengths["rough_cut_mm"])));
+            out.push((t("shop.tipToTip"), length(lang, &lengths["cut_mm"])));
+        } else {
+            out.push((t("shop.cutLength"), length(lang, &lengths["cut_mm"])));
+        }
     }
     if let [a, b] = array(&lengths["allowance_mm"]) {
         out.push((t("shop.allowance"), format!("{} + {} mm", number(lang, a), number(lang, b))));
@@ -907,8 +913,10 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
     if truthy(finished) {
         out.push((t("shop.label10"), range(lang, &finished["pointwise_span_mm"])));
         out.push((t("shop.label11"), length(lang, &finished["axial_envelope_mm"])));
-        out.push((t("shop.label12"), length(lang, &finished["outer_top_span_mm"])));
-        out.push((t("shop.label13"), length(lang, &finished["outer_bottom_span_mm"])));
+    }
+    if let [top, bottom] = array(&row["outer_edges_mm"]) {
+        out.push((t("shop.label12"), length(lang, top)));
+        out.push((t("shop.label13"), length(lang, bottom)));
     } else {
         let developed = row["developed_length_mm"].as_f64().unwrap_or(0.0);
         let cc = row["center_to_center_mm"].as_f64().unwrap_or(0.0);
@@ -1561,7 +1569,7 @@ fn typed_miter_request(app: &BikeCraftApp) -> Result<Value, String> {
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let (joint, _) = miter_joint(app, &sel).ok_or_else(|| lang.t("miter.error.development").to_string())?;
-    let mut request = json!({"joint": joint, "template_language": lang.code()});
+    let mut request = json!({"joint": joint, "template_language": lang.code(), "print_date": print_date()});
     if joint.ends_with("_head") && sel.get("head_override").is_some_and(|v| v == "true") {
         request["head_diameters_mm"] = json!(typed_head(app)?);
     }
@@ -1658,31 +1666,18 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 
 // ----- all templates in one PDF (UX review of #294) ----------------------------------------------
 
-/// The order the builder works in (UX review of #294, design 4): main triangle,
-/// rear stays, dropouts, bridges, fitted tubes, drill wraps, gussets.
-fn pack_rank(joint: &str) -> u8 {
-    match joint {
-        "seat_bb" => 0,
-        "down_bb_seat" => 10,
-        "down_bb" => 11,
-        "top_seat" => 20,
-        "top_head" => 30,
-        "down_head" => 40,
-        "seat_left_seat" | "seat_drive_seat" => 50,
-        "chain_left_bb" | "chain_drive_bb" => 60,
-        _ if joint.ends_with("_dropout") => 70,
-        _ if is_bridge(joint) => 80,
-        _ if joint.starts_with("extra:") => 85,
-        _ if joint.starts_with("drill:") => 90,
-        _ if joint.starts_with("gusset:") => 100,
-        _ => 95,
-    }
+fn print_date() -> String {
+    crate::app::date(crate::app::unix_now())
 }
 
 /// Every joint the window offers, in build order.
 pub fn pack_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let mut joints = miter_joints(app);
-    joints.sort_by_key(|(id, _)| pack_rank(id));
+    let mut joints = scene_joints(pack_language(app), &app.doc().drawing.scene, &app.doc().document);
+    // Keep the two ends of each extra together in declaration order.
+    joints.sort_by_key(|(id, _)| match bikecraft_core::bench::order(id) {
+        (9, _) => (9, 0),
+        key => key,
+    });
     joints
 }
 
@@ -1749,8 +1744,16 @@ fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
     Ok(sel_of(app, "head_diameters").and_then(|d| serde_json::from_str(&d).ok()))
 }
 
+fn pack_language(app: &BikeCraftApp) -> Lang {
+    if app.lang() == Lang::It {
+        Lang::It
+    } else {
+        Lang::En
+    }
+}
+
 fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
-    let lang = app.lang();
+    let lang = pack_language(app);
     let head = pack_head(app)?;
     let joints = pack_joints(app);
     if joints.is_empty() {
@@ -1935,6 +1938,7 @@ fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
     }
     let mut data = json!({
         "project": document_name(&run.document),
+        "stamp": bikecraft_core::bench::stamp(&run.document, &print_date()),
         "paper": run.paper,
         "ink": miter_print_palette(app),
         "language": run.lang.code(),
@@ -1978,7 +1982,11 @@ fn miter_status_key(joint: &str, result: &Value) -> &'static str {
 
 /// The tube's name, section and the end the joint cuts, for the contents page.
 fn pack_tube(lang: Lang, joint: &str, result: Option<&Value>) -> (String, String, String) {
-    let end = pack_end(lang, joint);
+    let mut end = pack_end(lang, joint);
+    let (_, n) = bikecraft_core::bench::order(joint);
+    if n > 0 {
+        end = format!("{n} · {end}");
+    }
     let dash = || "—".to_string();
     if joint.starts_with("gusset:") {
         return (dash(), dash(), end);
@@ -2561,9 +2569,9 @@ mod tests {
         let members = &report["cutlist"]["members"];
         for (lang, code) in [(Lang::It, "it"), (Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Fr, "fr"), (Lang::Pt, "pt")] {
             let template = engine.query("frame.miter", json!({"document": doc, "joint": "top_head", "template_language": code})).unwrap();
-            // The template's first clock caption sits at its seam, wrap x = 0 (10 mm margin).
+            // The same TOP generator is labelled at both paper edges.
             let svg = template["template_svg"].as_str().unwrap();
-            let seam = svg.split(r#"<text x="10.000000" y="27">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
+            let seam = svg.split(r#"y="78" text-anchor="middle">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
             let word = lang.t("shop.labelSeam");
             assert_eq!(seam, format!("{word} 0°"), "{code}: the printed template marks the label's zero angle");
             let labels = tube_labels(lang, members);

@@ -924,9 +924,28 @@ pub fn resolved_miter_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> C
     )
 }
 
+/// Saw angles and offsets belong only to shop drawings. The resolved
+/// cutters also cross the CAD boundary, which has its own stable schema.
+#[cfg(feature = "shop-sheet-data")]
+pub fn bench_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
+    study_output(
+        spec,
+        frame,
+        joint,
+        None,
+        false,
+        Default::default(),
+        Output::Bench,
+    )
+}
+
 enum Output {
-    Study { render_svg: bool },
+    Study {
+        render_svg: bool,
+    },
     Availability,
+    #[cfg(feature = "shop-sheet-data")]
+    Bench,
     Drawing,
 }
 
@@ -1032,17 +1051,9 @@ fn study_output(
         "seat_drive_dropout" => ("seat_drive", "Fodero alto destro → forcellino", true),
         "chain_left_dropout" => ("chain_left", "Fodero basso sinistro → forcellino", true),
         "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
-        "seat_bridge_drive" => (
-            "seat_bridge",
-            "Ponticello alto → fodero lato trasmissione",
-            true,
-        ),
+        "seat_bridge_drive" => ("seat_bridge", "Ponticello alto → fodero destro", true),
         "seat_bridge_left" => ("seat_bridge", "Ponticello alto → fodero sinistro", true),
-        "chain_bridge_drive" => (
-            "chain_bridge",
-            "Ponticello basso → fodero lato trasmissione",
-            true,
-        ),
+        "chain_bridge_drive" => ("chain_bridge", "Ponticello basso → fodero destro", true),
         "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),
         _ if extra.is_some() => {
             extra_role = format!("extra_tube_{}", extra.unwrap().0["id"].as_str().unwrap());
@@ -1785,12 +1796,39 @@ fn study_output(
     } else {
         Vec::new()
     };
+    let depths: Option<Vec<_>> = samples[..STEPS]
+        .iter()
+        .map(|s| Some(s.outer.as_ref()?.axial_mm))
+        .collect();
+    let mut view = crate::bench::EndView::from_depths(
+        depths.as_deref().unwrap_or_default(),
+        dot(cross(axis, up), side) > 0.,
+    );
+    if template.is_some() && crate::bench::order(joint).1 == 2 {
+        let first = match joint {
+            "top_seat" => "top_head",
+            "down_bb" | "down_bb_seat" => "down_head",
+            "chain_left_dropout" => "chain_left_bb",
+            "chain_drive_dropout" => "chain_drive_bb",
+            "seat_left_seat" => "seat_left_dropout",
+            "seat_drive_seat" => "seat_drive_dropout",
+            "chain_bridge_left" => "chain_bridge_drive",
+            "seat_bridge_left" => "seat_bridge_drive",
+            _ => &joint.replace(":end", ":start"),
+        };
+        if let Ok(report) =
+            study_resolved(spec, frame, first, None, false, Options::default(), false)
+        {
+            view.first_deg = report["end_view"]["centre_deg"].as_f64();
+        }
+    }
     let template = template.map(|value| {
         value
             .localized(language, joint)
-            .with_guides(side, shape, bend, proxy)
-            .identified(&output)
             .with_holes(holes.clone())
+            .with_guides(side, shape, bend, proxy)
+            .identified(&output, joint, view)
+            .section(source.section.radii.map(|r| 2. * r))
     });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
@@ -1807,7 +1845,7 @@ fn study_output(
         "project"
     };
     let mut result = json!({
-        "joint": joint, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
+        "joint": joint, "end_view": view, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
         "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":(!oval && taper == 0.).then_some(width),
             "center_to_center_mm":length, "stock_length_mm":tube["stock"]["length"],
             "trim_start_mm":tube["trim_start"],"trim_end_mm":tube["trim_end"],
@@ -1835,7 +1873,23 @@ fn study_output(
                 _ if i == 0 => basis,
                 _ => "project",
             };
-            json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis})
+            let row =
+                json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis});
+            #[cfg(feature = "shop-sheet-data")]
+            if matches!(mode, Output::Bench) {
+                let mut row = row;
+                let target = &cutters[i];
+                let angle = dot(axis, target.axis).abs().min(1.).acos().to_degrees();
+                // The common normal is the shortest displacement to the cutter axis.
+                let offset = unit(cross(axis, target.axis))
+                    .map(|n| scale(n, dot(n, sub(*a, origin))))
+                    .unwrap_or([0.; 3]);
+                row["angle_deg"] = json!(angle);
+                row["offset_left_mm"] = json!(dot(offset, side));
+                row["offset_top_mm"] = json!(dot(offset, up));
+                return row;
+            }
+            row
         })
         .collect();
     result["cut_profile"] = json!({

@@ -223,6 +223,8 @@ struct Cut {
     outer_depth_mm: Option<[f64; 2]>,
     inner_depth_mm: Option<[f64; 2]>,
     max_entry_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    centre_deg: Option<f64>,
     /// #235: the joint method's cut (#233): method, `miter`/`square`/`partial`,
     /// gap and the socket depth or sleeve overlap that the cut length adds.
     #[serde(default)]
@@ -289,6 +291,7 @@ impl Cut {
             outer_depth_mm: decode("outer_depth_range_mm")?,
             inner_depth_mm: decode("inner_depth_range_mm")?,
             max_entry_mm,
+            centre_deg: report["end_view"]["centre_deg"].as_f64(),
             method: text("method"),
             kind: text("kind").unwrap_or_else(miter),
             gap_mm: profile["gap_mm"].as_f64().unwrap_or(0.),
@@ -320,6 +323,7 @@ impl Cut {
             outer_depth_mm: None,
             inner_depth_mm: None,
             max_entry_mm: None,
+            centre_deg: None,
             method: None,
             kind: miter(),
             gap_mm: 0.,
@@ -343,6 +347,10 @@ struct Lengths {
     cut_mm: f64,
     /// Per end, in the member's start/end order: socket depth or overlap (0 for a miter).
     end_depths_mm: [f64; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rough_cut_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    filing_allowance_mm: Option<f64>,
     /// #245: facing or reaming stock per end (head tube top/bottom, BB shell left/drive).
     #[serde(skip_serializing_if = "Option::is_none")]
     allowance_mm: Option<[f64; 2]>,
@@ -351,7 +359,10 @@ struct Lengths {
 fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
     let depth = |i: usize| cuts.get(i).and_then(|c| c.depth_mm).unwrap_or(0.);
     let end_depths_mm = [depth(0), depth(1)];
+    let allowance = cuts.iter().filter(|c| c.kind != "square").count() as f64 * 5.;
     Lengths {
+        rough_cut_mm: Some((finished.axial_envelope_mm + allowance).ceil()),
+        filing_allowance_mm: Some(allowance),
         center_to_center_mm: chord,
         finished_mm: finished.axial_envelope_mm - end_depths_mm[0] - end_depths_mm[1],
         cut_mm: finished.axial_envelope_mm,
@@ -370,7 +381,10 @@ fn coped(length: f64, chord: f64, cut: &Cut) -> Option<Lengths> {
     }
     let cut_mm = length - cut.outer_depth_mm?[0].min(cut.inner_depth_mm?[0]);
     let socket = cut.depth_mm.unwrap_or(0.);
+    let allowance = if cut.kind == "square" { 0. } else { 5. };
     (cut_mm - socket > EPS).then_some(Lengths {
+        rough_cut_mm: Some((cut_mm + allowance).ceil()),
+        filing_allowance_mm: Some(allowance),
         center_to_center_mm: chord,
         finished_mm: cut_mm - socket,
         cut_mm,
@@ -387,6 +401,8 @@ fn faced(length: f64, allowance: [f64; 2]) -> Lengths {
         finished_mm: length,
         cut_mm: length + allowance[0] + allowance[1],
         end_depths_mm: [0.; 2],
+        rough_cut_mm: None,
+        filing_allowance_mm: None,
         allowance_mm: Some(allowance),
     }
 }
@@ -396,15 +412,11 @@ fn faced(length: f64, allowance: [f64; 2]) -> Lengths {
 /// middle starts where the wall first reaches its minimum. The joint needs the
 /// butt up to its extent (deepest cut point, or the lug mouth / sleeve end).
 fn butt_short(member: &str, cut: &Cut, report: &Value) -> Option<Value> {
-    let profile: Vec<[f64; 2]> =
-        serde_json::from_value(report["source"]["wall_stations_from_joint_mm"].clone()).ok()?;
-    let thin = profile.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
-    let thick = profile.iter().map(|p| p[1]).fold(0., f64::max);
-    // A plain-gauge end (a single-butted tube's thin end) has no butt to fall short.
-    if thick - thin < 0.01 || profile.first()?[1] <= thin + 1e-9 {
+    let [_, start] = crate::bench::butt(report)?;
+    // The thin end of a single-butted tube has no butt to fall short.
+    if start == 0. {
         return None;
     }
-    let start = profile.iter().find(|p| p[1] <= thin + 1e-9)?[0];
     let extent = cut.extent()?;
     (extent > start + EPS).then(|| {
         let short = extent - start;
@@ -506,6 +518,10 @@ struct Member {
     developed_length_mm: f64,
     stock: Stock,
     cuts: Vec<Cut>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    phase_deg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outer_edges_mm: Option<[f64; 2]>,
     finished: Option<Finished>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lengths: Option<Lengths>,
@@ -522,6 +538,8 @@ impl Member {
             developed_length_mm: developed,
             stock: Stock::default(),
             cuts: Vec::new(),
+            phase_deg: None,
+            outer_edges_mm: None,
             finished: None,
             lengths: None,
             diagnostics: Vec::new(),
@@ -530,6 +548,21 @@ impl Member {
 
     /// Lengths and butting diagnostics from the member's cuts and their studies.
     fn conclude(&mut self, reports: &[Value]) {
+        if let [a, b] = self.cuts.as_slice() {
+            let (first, second) = if crate::bench::order(&a.joint).1 == 1 {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            self.phase_deg = first
+                .centre_deg
+                .zip(second.centre_deg)
+                .map(|(a, b)| crate::bench::delta(a, b));
+        }
+        self.outer_edges_mm = self
+            .finished
+            .as_ref()
+            .map(|f| [f.outer_top_span_mm, f.outer_bottom_span_mm]);
         self.lengths = self
             .finished
             .as_ref()
@@ -916,6 +949,16 @@ fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Memb
                     seat_row.center_to_center_mm,
                     seat_row.cuts.last().unwrap(),
                 );
+                if seat_row.lengths.is_some()
+                    && (seat_row.center_to_center_mm - seat_row.developed_length_mm).abs() < EPS
+                {
+                    if let Some(samples) = report["samples"].as_array() {
+                        seat_row.outer_edges_mm = Some([0, samples.len() / 2].map(|i| {
+                            seat_row.developed_length_mm
+                                - samples[i]["outer"]["axial_mm"].as_f64().unwrap()
+                        }));
+                    }
+                }
             }
             // The seat tube listed before #295 without this cope: a joint the
             // study refuses must not take the whole cut list down.
@@ -1165,7 +1208,7 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         "cut_end_status,cut_end_outer_min_mm,cut_end_outer_max_mm,cut_end_inner_min_mm,cut_end_inner_max_mm,",
         "span_min_mm,span_max_mm,axial_envelope_mm,outer_top_span_mm,outer_bottom_span_mm,",
         "finished_mm,cut_mm,cut_start_method,cut_start_kind,cut_start_depth_mm,",
-        "cut_end_method,cut_end_kind,cut_end_depth_mm,butt_short_mm\r\n"
+        "cut_end_method,cut_end_kind,cut_end_depth_mm,butt_short_mm,rough_cut_mm,filing_allowance_mm,phase_deg\r\n"
     ).to_owned();
     for m in members {
         let cut = |id: &str| {
@@ -1224,8 +1267,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[0])),
             maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[1])),
             maybe(m.finished.as_ref().map(|f| f.axial_envelope_mm)),
-            maybe(m.finished.as_ref().map(|f| f.outer_top_span_mm)),
-            maybe(m.finished.as_ref().map(|f| f.outer_bottom_span_mm)),
+            maybe(m.outer_edges_mm.map(|e| e[0])),
+            maybe(m.outer_edges_mm.map(|e| e[1])),
         ];
         let method = |id: &str| {
             let model = m.cuts.iter().find(|c| c.joint == id);
@@ -1248,7 +1291,12 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         .into_iter()
         .chain(method(start))
         .chain(method(end))
-        .chain([maybe(short)]);
+        .chain([
+            maybe(short),
+            maybe(lengths.and_then(|l| l.rough_cut_mm)),
+            maybe(lengths.and_then(|l| l.filing_allowance_mm)),
+            maybe(m.phase_deg),
+        ]);
         write_csv_row(
             &mut out,
             fields

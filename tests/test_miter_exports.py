@@ -76,7 +76,7 @@ def test_large_profile_tiles_without_changing_scale():
         assert size == pytest.approx((210,297),abs=.001)
     assert len(pdf_sizes(data)) == 2
     assert b'Foglio 1/2' in data and b'Foglio 2/2' in data
-    assert b'171.00' in data
+    assert b'171,0' in data
     assert study(document,'pdf',paper='a3')['template_export']['pages'] == 1
 
 
@@ -121,7 +121,7 @@ def test_oval_clock_and_perimeter_are_shared_by_svg_pdf_and_dxf():
     pdf = study(document,'pdf')
     dxf = study(document,'dxf')
     pdf_bytes = decode(pdf)
-    assert b'Sezione 26.00 x 34.00 mm' in pdf_bytes
+    assert '26,0 × 34,0 mm' in pdf['template_svg']
     assert pdf_sizes(pdf_bytes)[0] == pytest.approx((210,297),abs=.001)
     assert pdf['clock_wrap_mm'] == dxf['clock_wrap_mm']
     clock = dxf['clock_wrap_mm']
@@ -129,11 +129,14 @@ def test_oval_clock_and_perimeter_are_shared_by_svg_pdf_and_dxf():
     assert [line[0][0] for layer,line in lines if layer == 'CLOCK'] == pytest.approx(clock,abs=1e-6)
     assert lines[0][1][-1][0] == pytest.approx(clock[-1],abs=1e-6)
     svg_offsets = re.findall(r'<path d="M([0-9.]+),30 V', pdf['template_svg'])
-    assert [float(value)-10 for value in svg_offsets] == pytest.approx(clock,abs=1e-6)
+    # Looking in from the head, rider LEFT is on the right. With the
+    # printed face out and the tube body below the cut, paper x decreases.
+    printed = [(clock[-1] - x) * (1 + math.tau * .10 / clock[-1]) for x in clock]
+    assert [float(value)-10 for value in svg_offsets] == pytest.approx(printed,abs=1e-6)
     vertical = re.findall(rb'([0-9.]+) ([0-9.]+) m\s+\1 ([0-9.]+) l',pdf_bytes)
     x_values = [float(x)*MM_PER_POINT for x,top,bottom in vertical
                 if (float(top)-float(bottom))*MM_PER_POINT > 10]
-    assert x_values[:5] == pytest.approx([12+s for s in clock],abs=.001)
+    assert x_values[:5] == pytest.approx([12+s for s in printed],abs=.001)
 
 
 @pytest.mark.asyncio
@@ -165,7 +168,7 @@ def test_conical_source_preserves_sector_metric_and_shared_exports(reverse):
     assert source['kind'] == 'round_taper'
     assert dxf['source']['diameter_mm'] is None
     assert pdf['template_export']['pages'] == 1
-    assert b'Settore conico' in decode(pdf)
+    assert 'Sviluppo' in pdf['template_svg']
     svg_paths = re.findall(r'<polyline[^>]+points="([^"]+)"', dxf['template_svg'])
     pdf_paths = re.findall(rb'([0-9.]+ [0-9.]+ m\n(?:[0-9.]+ [0-9.]+ l\n){720})', decode(pdf))
     assert len(pdf_paths) == 2
@@ -186,10 +189,17 @@ def test_conical_source_preserves_sector_metric_and_shared_exports(reverse):
                       for line in pdf_paths[k].splitlines()]
         # Remove the page translation. PDF and DXF both use a Y-up plane.
         for i in (0,1,90,180,360,540,719,720):
-            x,y = svg_points[i]
-            assert (x-10,30-y) == pytest.approx(points[i],abs=2e-6)
+            # Offset every parallel by the paper thickness and reverse x
+            # for the printed-side-out layout. A translation cancels out.
+            def printed(n):
+                theta = sector*(n/720 - .5)
+                z = dxf['samples'][n][trace]['axial_mm']
+                radial = (radius + slope*z + .10)*slant/abs(slope)
+                return (-radial*math.sin(theta), math.copysign(1, slope)*radial*math.cos(theta))
+            expected = tuple(a-b for a,b in zip(printed(i), printed(0)))
+            assert tuple(svg_points[i][j]-svg_points[0][j] for j in range(2)) == pytest.approx(expected,abs=2e-6)
             assert tuple(pdf_points[i][j]-pdf_points[0][j] for j in range(2)) == pytest.approx(
-                tuple(points[i][j]-points[0][j] for j in range(2)), abs=.0002)
+                (expected[0], -expected[1]), abs=.0002)
         for i,j in ((0,1),(0,180),(1,719),(0,720),(180,540),(360,540)):
             z1,z2 = (dxf['samples'][n][trace]['axial_mm'] for n in (i,j))
             l1,l2 = ((radius+slope*z)*slant/abs(slope) for z in (z1,z2))
@@ -210,7 +220,7 @@ def test_template_language_preserves_geometry_and_canonical_dxf(tmp_path):
     assert decode(default) == decode(italian)
     assert b'Controllo stampa: 100 mm' in decode(default)
     assert b'Print check: 100 mm' in decode(english)
-    assert b'Solid outer / dashed inner. Print at 100%.' in decode(english)
+    assert b'File to whichever line is closer to the tube body at each point.' in decode(english)
     assert pdf_sizes(decode(default)) == pdf_sizes(decode(english))
     # Compare vector commands, including the 100 mm scale.
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
@@ -253,7 +263,7 @@ def test_german_miter_templates_keep_print_scale_and_machine_data(tmp_path):
     default = study(document, 'pdf')
     german = study(document, 'pdf', template_language='de')
     assert 'Oberrohr → Steuerrohr' in german['template_svg']
-    assert re.search(r'Außenabwicklung · \d+,\d{2} mm', german['template_svg'])
+    assert re.search(r'Abwicklung \d+,\d mm', german['template_svg'])
     assert 'Druckkontrolle · 100 mm' in german['template_svg']
     assert german['samples'] == default['samples']
     assert pdf_sizes(decode(default)) == pdf_sizes(decode(german))
@@ -266,7 +276,7 @@ def test_german_miter_templates_keep_print_scale_and_machine_data(tmp_path):
         output = tmp_path/'german.pdf'
         output.write_bytes(decode(german))
         extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
-        assert 'Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.' in extracted
+        assert 'Außen durchgezogen / innen gestrichelt.' in extracted
         assert 'Druckkontrolle: 100 mm' in extracted
 
 
@@ -277,7 +287,7 @@ def test_spanish_miter_print_copy_preserves_machine_geometry(tmp_path):
     spanish = study(document, 'pdf', template_language='es')
     assert 'Tubo superior → tubo de dirección' in spanish['template_svg']
     assert 'Control de impresión · 100 mm' in spanish['template_svg']
-    assert re.search(r'Desarrollo exterior · [0-9]+,[0-9]{2} mm', spanish['template_svg'])
+    assert re.search(r'Desarrollo [0-9]+,[0-9] mm', spanish['template_svg'])
     assert spanish['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(spanish))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
@@ -299,7 +309,7 @@ def test_french_miter_print_copy_preserves_scale_and_accents(tmp_path):
     french = study(document, 'pdf', template_language='fr')
     assert 'Tube supérieur → douille de direction' in french['template_svg']
     assert 'Contrôle d’impression · 100 mm' in french['template_svg']
-    assert re.search(r'Développé extérieur · [0-9]+,[0-9]{2} mm', french['template_svg'])
+    assert re.search(r'Développé [0-9]+,[0-9] mm', french['template_svg'])
     assert french['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(french))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
@@ -320,7 +330,7 @@ def test_portuguese_miter_print_copy_preserves_scale_and_accents(tmp_path):
     portuguese = study(document, 'pdf', template_language='pt')
     assert 'Tubo superior → tubo de direção' in portuguese['template_svg']
     assert 'Controlo de impressão · 100 mm' in portuguese['template_svg']
-    assert re.search(r'Desenvolvimento exterior · [0-9]+,[0-9]{2} mm', portuguese['template_svg'])
+    assert re.search(r'Desenvolvimento [0-9]+,[0-9] mm', portuguese['template_svg'])
     assert portuguese['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(portuguese))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'

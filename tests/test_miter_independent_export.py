@@ -80,6 +80,7 @@ def test_poppler_contours_match_independent_stock_perimeter(tmp_path, fixture, e
     assert result['template_export']['pages'] == 1
     pdf = tmp_path / 'miter.pdf'
     pdf.write_bytes(base64.b64decode(result['template_export']['content_base64'], validate=True))
+    expected += math.tau * 0.10  # Office paper, on both curve traces.
     assert poppler_curves_and_ruler(pdf, tmp_path) == pytest.approx([expected, expected], abs=.01)
 
 
@@ -116,6 +117,7 @@ def test_svg_physical_units_and_contour_perimeter(fixture, expected):
     assert height / view_height == pytest.approx(1)
     shapes = root.findall('.//{http://www.w3.org/2000/svg}polyline')
     assert len(shapes) == 2
+    expected += math.tau * 0.10
     for shape in shapes:
         points = [tuple(map(float, point.split(','))) for point in shape.attrib['points'].split()]
         assert (max(x for x, _ in points) - min(x for x, _ in points)) * width / view_width == pytest.approx(expected, abs=.01)

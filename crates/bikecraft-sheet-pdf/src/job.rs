@@ -64,6 +64,7 @@ pub enum Job {
     },
     /// Workshop drawings, with an SVG for the selected member or a PDF of all tubes.
     ShopSheets {
+        date: String,
         document: Value,
         catalog: Value,
         language: String,
@@ -161,6 +162,7 @@ impl Job {
             )),
             #[cfg(feature = "shop-sheets")]
             Self::ShopSheets {
+                date,
                 document,
                 catalog,
                 language,
@@ -174,6 +176,7 @@ impl Job {
                     &language,
                     [297., 210.],
                     preview.as_deref(),
+                    &date,
                 )?;
                 if sheets.is_empty() {
                     return Err(crate::shop::unavailable(&language).into());

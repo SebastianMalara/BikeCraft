@@ -10,9 +10,9 @@ publish.workspace = true
 bikecraft-core = { path = "../bikecraft-core" }
 serde_json.workspace = true
 serde.workspace = true
-sha2 = "0.10"
 roxmltree = "0.21"
 i_overlay = { version = "~4.5.2", default-features = false }
 
 [dev-dependencies]
+sha2 = "0.10"
 bikecraft-sheet-pdf = { path = "../bikecraft-sheet-pdf" }

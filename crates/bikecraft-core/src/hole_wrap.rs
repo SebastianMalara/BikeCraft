@@ -449,8 +449,15 @@ pub(crate) fn drill_study(
     };
     let template = Template::drill(&label, language, length, datum == "end")
         .with_guides(wrap.side, "", None, false)
-        .identified(output)
-        .with_holes(holes.clone());
+        .with_holes(holes.clone())
+        .identified(
+            output,
+            host,
+            crate::bench::EndView {
+                left_on_right: dot(cross(inward, seam), wrap.side) > 0.,
+                ..Default::default()
+            },
+        );
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",
