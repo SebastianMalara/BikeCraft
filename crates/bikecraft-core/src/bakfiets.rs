@@ -2,6 +2,7 @@
 use crate::{
     assembly, connectivity, documents,
     geometry::{self, add, dot, norm, scale, sub},
+    ground::GroundPose,
     interfaces::{cross, vector, Vector},
     models, CoreError, CoreResult, Resources,
 };
@@ -204,24 +205,20 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
 
     let rear = vector(&points["rear_axle"])?;
     let rear_radius = spec.rear_bsd / 2. + spec.rear_tire_height;
-    let [dx, _, dz] = sub(neutral_axle, rear);
-    let ratio = (config.front_tire_radius_mm - rear_radius) / dx.hypot(dz);
-    if dx <= 0. || ratio.abs() >= 1. {
-        return Err(CoreError::geometry(
-            "Cargo wheels cannot share a forward ground plane",
-        ));
-    }
-    let pitch = ratio.asin() - dz.atan2(dx);
-    let (ground_sin, ground_cos) = pitch.sin_cos();
-    let ground_z = rear[0] * ground_sin + rear[2] * ground_cos - rear_radius;
-    let wheelbase = dx * ground_cos - dz * ground_sin;
-    let front_axis_z = front_axis[0] * ground_sin + front_axis[2] * ground_cos;
-    let front_axis_x = front_axis[0] * ground_cos - front_axis[2] * ground_sin;
-    let front_ground_z = front[0] * ground_sin + front[2] * ground_cos;
-    let front_ground_x = front[0] * ground_cos - front[2] * ground_sin;
+    let ground = GroundPose::solve_forward(
+        neutral_axle,
+        rear,
+        config.front_tire_radius_mm,
+        rear_radius,
+        "Cargo wheels cannot share a forward ground plane",
+    )?;
+    let ground_z = ground.place(rear)[2] - rear_radius;
+    let wheelbase = ground.place(sub(neutral_axle, rear))[0];
+    let [front_axis_x, _, front_axis_z] = ground.place(front_axis);
+    let [front_ground_x, _, front_ground_z] = ground.place(front);
     let trail = (front_axis_z.abs() > 1e-12).then(|| {
         front_ground_x + front_axis_x * (ground_z - front_ground_z) / front_axis_z
-            - (neutral_axle[0] * ground_cos - neutral_axle[2] * ground_sin)
+            - ground.place(neutral_axle)[0]
     });
 
     let input_arm = [0., config.handlebar_arm_mm, 0.];
@@ -285,7 +282,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "input_pin_mm": add(middle, input_arm), "fork_pin_mm": add(front, output_arm),
             "bucket_min_mm": bucket_start,
             "bucket_max_mm": add(bucket_start, [config.bucket_length_mm, config.bucket_width_mm, config.bucket_height_mm]),
-            "ground_pitch_deg": pitch.to_degrees(), "ground_z_mm": ground_z,
+            "ground_pitch_deg": ground.pitch.to_degrees(), "ground_z_mm": ground_z,
             "wheelbase_ground_mm": wheelbase, "bb_height_mm": -ground_z, "trail_mm": trail,
         },
     }))
@@ -317,5 +314,35 @@ mod tests {
         let arm = [0., 75., 0.];
         let link = Linkage::new([0.; 3], [700., 0., 0.], arm, arm, [0., 0., 1.]).unwrap();
         assert!(link.pose([-200., 0., 0.]).is_none());
+    }
+
+    #[test]
+    fn study_matches_shared_ground_pose() {
+        let resources = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let document = documents::load_document(&json!({})).unwrap();
+        let solved = study(&json!({"document": document}), &resources).unwrap();
+        let neutral = &solved["neutral"];
+        let front = vector(&neutral["front_axle_mm"]).unwrap();
+        let rear = vector(&neutral["rear_axle_mm"]).unwrap();
+        let rear_radius = neutral["rear_tire_radius_mm"].as_f64().unwrap();
+        let front_radius = solved["configuration"]["front_tire_radius_mm"]
+            .as_f64()
+            .unwrap();
+        let pose = GroundPose::solve(front, rear, front_radius, rear_radius).unwrap();
+        let ground_z = pose.place(rear)[2] - rear_radius;
+        assert_eq!(
+            neutral["ground_pitch_deg"].as_f64().unwrap(),
+            pose.pitch.to_degrees()
+        );
+        assert_eq!(neutral["ground_z_mm"].as_f64().unwrap(), ground_z);
+        assert_eq!(
+            neutral["wheelbase_ground_mm"].as_f64().unwrap(),
+            pose.place(sub(front, rear))[0]
+        );
+        assert_eq!(neutral["bb_height_mm"].as_f64().unwrap(), -ground_z);
     }
 }

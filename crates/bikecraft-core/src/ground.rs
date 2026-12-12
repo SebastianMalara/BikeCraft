@@ -23,6 +23,19 @@ impl GroundPose {
         Ok(Self::from_pitch(ratio.asin() - dz.atan2(dx)))
     }
 
+    pub(crate) fn solve_forward(
+        front: [f64; 3],
+        rear: [f64; 3],
+        rf: f64,
+        rr: f64,
+        message: &str,
+    ) -> CoreResult<Self> {
+        if front[0] <= rear[0] {
+            return Err(CoreError::geometry(message));
+        }
+        Self::solve(front, rear, rf, rr).map_err(|_| CoreError::geometry(message))
+    }
+
     pub fn from_pitch(pitch: f64) -> Self {
         let (sin, cos) = pitch.sin_cos();
         Self { pitch, sin, cos }
@@ -370,6 +383,31 @@ mod lock_tests;
 mod tests {
     use super::*;
     use crate::{assembly, documents, geometry, models::frame_spec, Resources};
+
+    #[test]
+    fn solve_forward_enforces_forward_axle_and_shared_validation() {
+        let rear = [-420., 0., 70.];
+        let front = [640., 0., 55.];
+        let msg = "Family wheels cannot share a forward ground plane";
+        let forward = GroundPose::solve_forward(front, rear, 251., 340., msg).unwrap();
+        let shared = GroundPose::solve(front, rear, 251., 340.).unwrap();
+        assert_eq!(forward.pitch, shared.pitch);
+        assert_eq!(forward.place(rear), shared.place(rear));
+
+        for (bad_front, bad_rear, rf, rr) in [
+            ([rear[0], 0., 55.], rear, 251., 340.),
+            ([rear[0] - 10., 0., 55.], rear, 251., 340.),
+            ([rear[0] + 50., 0., 70.], rear, 250., 300.),
+            ([f64::NAN, 0., 55.], rear, 251., 340.),
+            (front, rear, f64::INFINITY, 340.),
+        ] {
+            let err = GroundPose::solve_forward(bad_front, bad_rear, rf, rr, msg)
+                .err()
+                .expect("invalid wheel pose must fail");
+            assert_eq!(err.code, "geometry_error");
+            assert_eq!(err.message, msg);
+        }
+    }
 
     #[test]
     fn ground_pose_rotates_feature_points_and_tool_directions_together() {
