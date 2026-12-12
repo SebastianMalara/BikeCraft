@@ -144,8 +144,9 @@ fn a_geometry_template_applies_as_one_undo_step() {
     let file = bikecraft_egui::templates::file_bytes(&template);
     app(&mut h).tx.send(Msg::Opened { purpose: Purpose::Template, label: "geometry.json".into(), path: None, bytes: file }).unwrap();
     settle(&mut h);
-    let status = app(&mut h).templates.as_ref().unwrap().status.clone();
-    assert!(status.starts_with("Frame geometry. Replaces the frame shape"), "{status}");
+    let summary = h.get_by_label("Frame geometry. Replaces the frame shape and dimensions. Keeps the name, locks and components.");
+    assert!(summary.rect().bottom() <= h.get_by_label("Apply template").rect().top());
+    assert!(app(&mut h).templates.as_ref().unwrap().status.is_empty());
     let steps = app(&mut h).doc().history.steps().len();
     assert!(app(&mut h).apply_template());
     settle(&mut h);

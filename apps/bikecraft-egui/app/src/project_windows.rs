@@ -387,17 +387,8 @@ impl BikeCraftApp {
         let lang = self.lang();
         match templates::parse(&bytes) {
             Ok(template) => {
-                let kind = template["kind"].as_str().unwrap_or("").to_string();
-                let description = if kind == "project" {
-                    lang.t("template_opens_new").to_string()
-                } else if kind == "rider" && template["data"].is_null() {
-                    lang.t("template.removeRider").to_string()
-                } else {
-                    lang.t(&format!("template.description.{kind}")).to_string()
-                };
                 let w = self.templates.get_or_insert_with(TemplatesWindow::default);
                 w.error = None;
-                w.status = format!("{}. {description}", template_kind_label(lang, &kind));
                 w.candidate = Some((label, template));
             }
             Err(e) => {
@@ -540,6 +531,18 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
                     }
                 });
+                if let Some((_, template)) = &w.candidate {
+                    let kind = template["kind"].as_str().unwrap_or("");
+                    let description = if kind == "project" {
+                        lang.t("template_opens_new")
+                    } else if kind == "rider" && template["data"].is_null() {
+                        lang.t("template.removeRider")
+                    } else {
+                        lang.t(&format!("template.description.{kind}"))
+                    };
+                    let summary = format!("{}. {description}", template_kind_label(lang, kind));
+                    ui.label(RichText::new(summary).size(size::FONT_SMALL).color(t.text));
+                }
                 if widgets::button(ui, lang.t("template.apply"), widgets::Kind::Secondary, w.candidate.is_some()).clicked() {
                     apply = true;
                 }
