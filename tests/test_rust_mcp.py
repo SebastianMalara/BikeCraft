@@ -204,6 +204,7 @@ async def golden_cases(python):
         ("frame_workshop", {**frame, "stock": {"kerf_mm": 1, "pieces": []},
                             "output": "stock_csv"}),
         ("frame_miter", {**frame, "joint": "top_head", "output": "pdf", "paper": "a3"}),
+        ("frame_miter", {**frame, "joint": "seat_bb", "output": "pdf", "paper": "a4"}),
         ("frame_bag_template_pdf", bag),
         ("project_connectivity", {"document": example("general-graph-study")}),
         ("geometry_import_bikegeocalc", {
