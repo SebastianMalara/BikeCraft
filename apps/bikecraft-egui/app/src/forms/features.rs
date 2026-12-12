@@ -44,6 +44,12 @@ const EQUIPMENT: &[(&str, &str)] = &[("bosses", "attachment.bosses"), ("cage", "
 /// The core's closed input ranges, shown as hints and checked before solving.
 fn bounds(key: &str) -> Option<(f64, f64)> {
     Some(match key {
+        "from_head" => (1., 2000.),
+        "pair_angle" => (1., 179.),
+        "pair.flat_deg" | "pair.start_deg" | "pair.end_deg" => (-180., 180.),
+        "pair.lever_length_mm" => (0., 150.),
+        "pair.lever_width_mm" => (0., 50.),
+        "pair.lock_deg" => (0., 110.),
         "offset_mm" | "perimeter_mm" => (-2000.0, 2000.0),
         "percent" => (0.0, 100.0),
         "angle_deg" => (-180.0, 180.0),
@@ -83,7 +89,8 @@ impl Item<'_> {
     /// and section restrictions. Guides and clips have no wall hole.
     fn cuts_wall(&self) -> bool {
         if self.mount {
-            matches!(self.tube(), "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell")
+            self.report["tube_hole_mm"].is_number()
+                && matches!(self.tube(), "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell")
                 && matches!(self.report["placement"]["section_kind"].as_str(), Some("round" | "oval"))
         } else {
             self.report["tool"]["cut_limits"].as_array().is_some_and(Vec::is_empty)
@@ -110,7 +117,9 @@ impl Item<'_> {
             };
         }
         let tube = self.tube();
-        if v["thread"] == "M5_rivnut" {
+        if v["trunnions"].is_object() {
+            "trunnions"
+        } else if v["thread"] == "M5_rivnut" {
             "rivnut"
         } else if v["equipment"].as_str().is_some_and(|e| e != "bosses") {
             "mount"
@@ -157,7 +166,7 @@ fn presets(app: &BikeCraftApp) -> &'static [Value] {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|p| matches!(p["family"].as_str(), Some("feature_boss" | "feature_port")))
+            .filter(|p| matches!(p["family"].as_str(), Some("feature_boss" | "feature_port" | "feature_trunnion")))
             .cloned()
             .collect()
     })
@@ -268,8 +277,115 @@ fn build(c: &Ctx) -> Form {
     f
 }
 
+fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
+    let m = item.report;
+    let v = item.value;
+    let p = &v["placement"];
+    let pair = &v["trunnions"];
+    let controls = |k: &str, u| number(c, &format!("pair.{k}"), &format!("pair.{k}"), u, pair[k].as_f64());
+    f.heading(&c.t("features.preset.down-tube-shifters"));
+    f.push(number(c, "from_head", "pair.from", Unit::Mm, p["offset_mm"].as_f64().map(|d| -d)));
+    f.push(number(c, "pair_angle", "pair.angle", Unit::Deg, p["angle_deg"].as_f64()));
+    let b = &m["bosses"];
+    if let Some(svg) = section::placement_view(c, &b[0]["placement"], Some(&b[1]["placement"])) {
+        f.push(Field::new("r.section", c.t("pair.view"), Kind::Diagram { svg, height: 175., marks: vec![] }, ""));
+    }
+    for i in 0..2 {
+        let side = if i == 0 { "right" } else { "left" };
+        f.info(
+            &format!("r.{side}"),
+            &c.t(&format!("pair.{side}")),
+            format!(
+                "{:+.1}° · {} {}",
+                b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(),
+                c.t("pair.edge"),
+                mm(c, &b[i]["edge_mm"])
+            ),
+        );
+    }
+    for (key, label) in [("coaxial", "pair.axes"), ("supported", "pair.support")] {
+        if m[key] == false {
+            f.info(key, "", c.t(label));
+        }
+    }
+    f.push(c.choice("pair.style", "pair.style", options(c, "pair.", &["flats", "square"]), pair["style"].as_str().unwrap_or("flats")));
+    f.push(controls("flat_deg", Unit::Deg));
+    let shape = if pair["style"] == "square" { "M-24 -24h48v48h-48Z" } else { "M-18 -24H18A30 30 0 0 1 18 24H-18A30 30 0 0 1 -18 -24Z" };
+    let angle = -pair["flat_deg"].as_f64().unwrap_or_default();
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="11" y="48">BB</text><text x="226" y="48">HT</text><text x="121" y="48">M5</text></svg>"#
+    );
+    f.push(Field::new("r.face", c.t("pair.outside"), Kind::Diagram { svg, height: 93., marks: vec![] }, ""));
+    for (key, label) in [("boss_diameter_mm", "attachment.bossDiameter"), ("boss_height_mm", "attachment.bossHeight")] {
+        f.push(number(c, key, label, Unit::Mm, v[key].as_f64()));
+    }
+    f.push(Field::new("pair.hardware", c.t("pair.hardware"), Kind::Text, pair["hardware"].as_str().unwrap_or_default()));
+    f.heading(&c.t("pair.route"));
+    f.push(
+        c.choice(
+            "pair.routing",
+            "pair.route",
+            options(c, "pair.", &["exposed", "stops", "adapters", "continuous"]),
+            pair["routing"].as_str().unwrap_or("exposed"),
+        )
+        .behaviour(Behaviour::Instant),
+    );
+    if pair["routing"] == "stops" {
+        for (side, sign) in [("right", -1.), ("left", 1.)] {
+            let key = format!("{side}_stop");
+            let mut list = vec![("".into(), c.t("pair.auto"))];
+            for g in c.scene()["cables"]["guides"].as_array().into_iter().flatten() {
+                if g["kind"] == "stop"
+                    && g["tube"] == "down_tube"
+                    && g["surface_mm"][1].as_f64().unwrap_or_default() * sign > 0.
+                    && g["station_mm"].as_f64() < m["placement"]["station_mm"].as_f64()
+                {
+                    let id = g["id"].as_str().unwrap_or_default();
+                    list.push((id.into(), id.into()));
+                }
+            }
+            f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
+        }
+        for run in m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number()) {
+            let id = run["fittings"][0].as_str().unwrap_or_default();
+            f.info(&format!("r.{id}"), &c.t("pair.entry"), format!("{id} · {:.1}° → BB", run["entry_deg"].as_f64().unwrap()));
+        }
+    }
+    if m["spacing_mm"].is_number() {
+        let label = if m["spacing_mm"].as_f64().unwrap_or_default() <= 0. { "pair.overlap" } else { "pair.gap" };
+        f.info("r.spacing", &c.t(label), mm(c, &m["spacing_mm"]));
+    }
+    f.push(c.check("pair.bar_shifters", "pair.bar", pair["bar_shifters"] == true));
+    if pair["bar_shifters"] == true && pair["routing"] != "adapters" {
+        f.info("r.bar", "", c.t("pair.tip"));
+    }
+    if pair["routing"] != "adapters" {
+        f.heading(&c.t("pair.check"));
+        for k in ["lever_length_mm", "lever_width_mm"] {
+            f.push(controls(k, Unit::Mm));
+        }
+        for k in ["start_deg", "end_deg", "lock_deg"] {
+            f.push(controls(k, Unit::Deg));
+        }
+        let check = &m["clearance"];
+        f.info("r.clearance", "", c.t(&format!("pair.{}", check["status"].as_str().unwrap_or("missing_lever"))));
+        if let Some(obstacle) = check["obstacle"].as_str() {
+            let side = c.t(&format!("pair.{}", check["side"].as_str().unwrap_or_default()));
+            let label = if check["contact"] == true { c.t("pair.contact") } else { c.t("pair.gap") };
+            f.info("r.limit", &label, format!("{side} · {obstacle} · {}", mm(c, &check["gap_mm"])));
+            for (key, label) in [("lever_deg", "pair.lever"), ("steering_deg", "pair.steer")] {
+                f.info(key, &c.t(label), format!("{:+.1}°", check[key].as_f64().unwrap_or_default()));
+            }
+        }
+    }
+    f.info("r.verify", "", c.t("pair.verify"));
+}
+
 fn editor(c: &Ctx, f: &mut Form, item: &Item) {
     let v = item.value;
+    if v["trunnions"].is_object() {
+        return shifters(c, f, item);
+    }
     let p = item.placement();
     let n = |key: &str| p[key].as_f64();
     f.heading(&c.t("features.placement"));
@@ -532,6 +648,9 @@ fn apply(d: &Draft) -> Outcome {
             }
         }
         match key {
+            "from_head" => placement["offset_mm"] = json!(-value.as_f64().unwrap_or_default()),
+            "pair_angle" => placement["angle_deg"] = value.clone(),
+            _ if key.starts_with("pair.") => record["trunnions"][&key[5..]] = value.clone(),
             // `reference` is the shell's frame reference toggle, so the field is `axial`.
             "axial" => placement["reference"] = value.clone(),
             "joint" | "percent" | "offset_mm" | "around" | "angle_deg" | "perimeter_mm" | "face" | "face_offset_mm" => {
@@ -588,7 +707,9 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let mut record = item.value.clone();
     let mut placement = item.placement();
     let before = placement["reference"].as_str().unwrap_or("start").to_owned();
-    if key == "axial" {
+    if key == "pair.routing" {
+        record["trunnions"]["routing"] = json!(value);
+    } else if key == "axial" {
         placement["reference"] = json!(value);
     } else if key == "around" {
         placement[key] = json!(value);
@@ -651,7 +772,7 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let all = presets(app);
             let wanted = sel.get("preset").cloned();
             let Some(preset) = all.iter().find(|p| wanted.as_deref().is_none_or(|w| p["id"] == w)) else { return Ok(None) };
-            let mount = preset["family"] == "feature_boss";
+            let mount = preset["family"] != "feature_port";
             let mut record = preset["parameters"].clone();
             record["preset"] = preset["id"].clone();
             (mount, fresh(app, mount)?, record)
@@ -880,6 +1001,26 @@ pub fn outlines(app: &BikeCraftApp) -> Vec<Vec<[f32; 3]>> {
 
 /// Draw the hole outlines over the model.
 pub fn paint_outlines(app: &BikeCraftApp, painter: &egui::Painter, project: impl Fn([f32; 3]) -> Pos2) {
+    let screen = |q: &Value| project([0, 1, 2].map(|i| q[i].as_f64().unwrap_or_default() as f32));
+    for m in app.doc().drawing.scene["accessories"]["mounts"].as_array().into_iter().flatten().filter(|m| m["trunnions"].is_object()) {
+        for run in m["routes"].as_array().into_iter().flatten() {
+            let width = if run["diameter_mm"] == 4. { 3. } else { 1.3 };
+            let Some(points) = run["points_mm"].as_array() else { continue };
+            for ab in points.windows(2) {
+                let (a, b) = (screen(&ab[0]), screen(&ab[1]));
+                let stroke = Stroke::new(width, app.tokens.accent);
+                painter.line_segment([a, b], stroke);
+                let arrow = (b - a).normalized() * (b - a).length().min(28.);
+                painter.arrow(b - arrow, arrow, stroke);
+            }
+        }
+        let check = &m["clearance"];
+        if check["pivot_mm"].is_array() {
+            let color = if check["contact"] == true { app.tokens.error } else { app.tokens.accent };
+            painter.line_segment([screen(&check["pivot_mm"]), screen(&check["tip_mm"])], Stroke::new(4., color));
+            painter.circle_stroke(screen(&check["point_mm"]), 7., Stroke::new(2., color));
+        }
+    }
     let stroke = Stroke::new(1.2, app.tokens.text);
     for ring in outlines(app) {
         let points: Vec<Pos2> = ring.iter().map(|p| project(*p)).collect();

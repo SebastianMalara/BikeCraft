@@ -966,5 +966,373 @@
     "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
     "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
     "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
+  },
+  "features.preset.down-tube-shifters": {
+    "it": "Perni cambio sul tubo obliquo · Coppia",
+    "en": "Down tube shifter bosses · Pair",
+    "de": "Schalthebelsockel am Unterrohr · Paar",
+    "es": "Pivotes de cambio del tubo diagonal · Par",
+    "fr": "Tasseaux de manettes sur tube diagonal · Paire",
+    "pt": "Pinos de mudança no tubo diagonal · Par"
+  },
+  "features.type.trunnions": {
+    "it": "Perni cambio",
+    "en": "Shifter bosses",
+    "de": "Schalthebelsockel",
+    "es": "Pivotes de cambio",
+    "fr": "Tasseaux de manettes",
+    "pt": "Pinos de mudança"
+  },
+  "pair.from": {
+    "it": "A · Dal nodo sterzo",
+    "en": "A · From head-tube joint",
+    "de": "A · Ab Steuerrohrknoten",
+    "es": "A · Desde la unión de dirección",
+    "fr": "A · Depuis le raccord de direction",
+    "pt": "A · Desde a junção da direção"
+  },
+  "pair.angle": {
+    "it": "B · Attorno al tubo ±",
+    "en": "B · Around tube ±",
+    "de": "B · Um das Rohr ±",
+    "es": "B · Alrededor del tubo ±",
+    "fr": "B · Autour du tube ±",
+    "pt": "B · À volta do tubo ±"
+  },
+  "pair.right": {
+    "it": "Destra",
+    "en": "Right",
+    "de": "Rechts",
+    "es": "Derecha",
+    "fr": "Droite",
+    "pt": "Direita"
+  },
+  "pair.left": {
+    "it": "Sinistra",
+    "en": "Left",
+    "de": "Links",
+    "es": "Izquierda",
+    "fr": "Gauche",
+    "pt": "Esquerda"
+  },
+  "pair.drive": {
+    "it": "Catena",
+    "en": "Drive",
+    "de": "Antrieb",
+    "es": "Cadena",
+    "fr": "Chaîne",
+    "pt": "Corrente"
+  },
+  "pair.view": {
+    "it": "Vista dal movimento centrale verso il tubo sterzo",
+    "en": "Viewed from the bottom bracket towards the head tube",
+    "de": "Vom Tretlager zum Steuerrohr gesehen",
+    "es": "Vista desde el pedalier hacia la dirección",
+    "fr": "Vue du pédalier vers la direction",
+    "pt": "Vista do movimento central para a direção"
+  },
+  "pair.edge": {
+    "it": "Dal bordo",
+    "en": "From edge",
+    "de": "Ab Kante",
+    "es": "Desde el borde",
+    "fr": "Du bord",
+    "pt": "Da borda"
+  },
+  "pair.axes": {
+    "it": "Gli assi dei perni non sono allineati. Verifica gli attacchi e la dima.",
+    "en": "Boss axes are not aligned. Check the fitting and jig.",
+    "de": "Achsen nicht ausgerichtet. Sockel und Lehre prüfen.",
+    "es": "Ejes desalineados. Comprueba los pivotes y la plantilla.",
+    "fr": "Axes non alignés. Vérifier les tasseaux et le gabarit.",
+    "pt": "Eixos desalinhados. Verifique os pinos e o gabarito."
+  },
+  "pair.support": {
+    "it": "Verifica appoggio e bordo di taglio sulla sezione reale.",
+    "en": "Verify saddle contact and cut edge on the actual section.",
+    "de": "Auflage und Schnittkante am Profil prüfen.",
+    "es": "Comprueba el apoyo y el borde de corte en la sección real.",
+    "fr": "Vérifier l’appui et le bord de coupe sur la section réelle.",
+    "pt": "Verifique o apoio e a borda de corte na secção real."
+  },
+  "pair.style": {
+    "it": "Tipo di perno",
+    "en": "Boss style",
+    "de": "Sockeltyp",
+    "es": "Tipo de pivote",
+    "fr": "Type de tasseau",
+    "pt": "Tipo de pino"
+  },
+  "pair.flats": {
+    "it": "Due facce piane",
+    "en": "Two flats",
+    "de": "Zwei Flächen",
+    "es": "Dos caras planas",
+    "fr": "Deux méplats",
+    "pt": "Duas faces planas"
+  },
+  "pair.square": {
+    "it": "Base quadrata",
+    "en": "Square base",
+    "de": "Quadratischer Fuß",
+    "es": "Base cuadrada",
+    "fr": "Base carrée",
+    "pt": "Base quadrada"
+  },
+  "pair.flat_deg": {
+    "it": "C · Facce rispetto al tubo",
+    "en": "C · Flats relative to tube",
+    "de": "C · Flächen zum Rohr",
+    "es": "C · Caras respecto al tubo",
+    "fr": "C · Méplats par rapport au tube",
+    "pt": "C · Faces em relação ao tubo"
+  },
+  "pair.outside": {
+    "it": "Vista esterna · 0° parallelo al tubo",
+    "en": "Outside view · 0° parallel to tube",
+    "de": "Außenansicht · 0° parallel zum Rohr",
+    "es": "Vista exterior · 0° paralelo al tubo",
+    "fr": "Vue extérieure · 0° parallèle au tube",
+    "pt": "Vista exterior · 0° paralelo ao tubo"
+  },
+  "pair.hardware": {
+    "it": "Riferimento attacco",
+    "en": "Hardware reference",
+    "de": "Bauteilreferenz",
+    "es": "Referencia del pivote",
+    "fr": "Référence du tasseau",
+    "pt": "Referência do pino"
+  },
+  "pair.route": {
+    "it": "Percorso cavo",
+    "en": "Cable routing",
+    "de": "Zugführung",
+    "es": "Guiado del cable",
+    "fr": "Passage du câble",
+    "pt": "Percurso do cabo"
+  },
+  "pair.exposed": {
+    "it": "Cavo scoperto fino al passacavi del movimento centrale",
+    "en": "Exposed cable to bottom-bracket guide",
+    "de": "Offener Zug bis zur Tretlagerführung",
+    "es": "Cable desnudo hasta la guía del pedalier",
+    "fr": "Câble nu jusqu’au guide du pédalier",
+    "pt": "Cabo exposto até à guia do movimento central"
+  },
+  "pair.stops": {
+    "it": "Guaina con fermaguaina",
+    "en": "Housing with cable stops",
+    "de": "Hülle mit Zuganschlägen",
+    "es": "Funda con topes",
+    "fr": "Gaine avec butées",
+    "pt": "Bicha com batentes"
+  },
+  "pair.adapters": {
+    "it": "Fermaguaina montati sui perni",
+    "en": "Cable-stop adapters on bosses",
+    "de": "Zuganschläge auf Sockeln",
+    "es": "Topes sobre los pivotes",
+    "fr": "Butées sur les tasseaux",
+    "pt": "Batentes nos pinos"
+  },
+  "pair.continuous": {
+    "it": "Guaina continua fino al movimento centrale",
+    "en": "Continuous housing to bottom bracket",
+    "de": "Durchgehende Hülle zum Tretlager",
+    "es": "Funda continua hasta el pedalier",
+    "fr": "Gaine continue jusqu’au pédalier",
+    "pt": "Bicha contínua até ao movimento central"
+  },
+  "pair.auto": {
+    "it": "Collegato · 45 mm sotto",
+    "en": "Linked · 45 mm below",
+    "de": "Verknüpft · 45 mm tiefer",
+    "es": "Vinculado · 45 mm por debajo",
+    "fr": "Liée · 45 mm plus bas",
+    "pt": "Ligado · 45 mm abaixo"
+  },
+  "pair.entry": {
+    "it": "Ingresso guaina",
+    "en": "Housing entry",
+    "de": "Hülleneingang",
+    "es": "Entrada de funda",
+    "fr": "Entrée de gaine",
+    "pt": "Entrada da bicha"
+  },
+  "pair.gap": {
+    "it": "Luce minima",
+    "en": "Minimum gap",
+    "de": "Mindestabstand",
+    "es": "Distancia mínima",
+    "fr": "Jeu minimal",
+    "pt": "Folga mínima"
+  },
+  "pair.bar": {
+    "it": "Comandi al manubrio",
+    "en": "Bar-mounted shifters",
+    "de": "Lenkerschalthebel",
+    "es": "Mandos en el manillar",
+    "fr": "Manettes au guidon",
+    "pt": "Comandos no guiador"
+  },
+  "pair.tip": {
+    "it": "Con i comandi al manubrio puoi scegliere i fermaguaina sui perni.",
+    "en": "For bar shifting, select cable-stop adapters on bosses.",
+    "de": "Bei Lenkerschaltung Zuganschläge auf Sockeln wählen.",
+    "es": "Con mandos en el manillar, elige topes sobre los pivotes.",
+    "fr": "Pour les manettes au guidon, choisir les butées sur les tasseaux.",
+    "pt": "Para comandos no guiador, escolha batentes nos pinos."
+  },
+  "pair.check": {
+    "it": "Ingombro delle leve",
+    "en": "Lever clearance",
+    "de": "Hebelfreiraum",
+    "es": "Espacio de las palancas",
+    "fr": "Dégagement des manettes",
+    "pt": "Folga das alavancas"
+  },
+  "pair.lever_length_mm": {
+    "it": "Lunghezza leva",
+    "en": "Lever length",
+    "de": "Hebellänge",
+    "es": "Longitud de palanca",
+    "fr": "Longueur du levier",
+    "pt": "Comprimento da alavanca"
+  },
+  "pair.lever_width_mm": {
+    "it": "Larghezza leva",
+    "en": "Lever width",
+    "de": "Hebelbreite",
+    "es": "Ancho de palanca",
+    "fr": "Largeur du levier",
+    "pt": "Largura da alavanca"
+  },
+  "pair.start_deg": {
+    "it": "Inizio corsa da direzione sterzo",
+    "en": "Start from headward axis",
+    "de": "Start ab Steuerrohrrichtung",
+    "es": "Inicio desde el eje hacia la dirección",
+    "fr": "Début depuis l’axe vers la direction",
+    "pt": "Início a partir do eixo para a direção"
+  },
+  "pair.end_deg": {
+    "it": "Fine corsa",
+    "en": "End of sweep",
+    "de": "Endwinkel",
+    "es": "Fin del recorrido",
+    "fr": "Fin de course",
+    "pt": "Fim do curso"
+  },
+  "pair.lock_deg": {
+    "it": "Sterzo massimo ±",
+    "en": "Steering lock ±",
+    "de": "Lenkeinschlag ±",
+    "es": "Giro máximo ±",
+    "fr": "Braquage maximal ±",
+    "pt": "Viragem máxima ±"
+  },
+  "pair.missing_lever": {
+    "it": "Ingombro non verificato. Mancano le dimensioni o la corsa della leva.",
+    "en": "Clearance not checked. Lever dimensions or travel are missing.",
+    "de": "Nicht geprüft. Hebelmaße oder Weg fehlen.",
+    "es": "Sin comprobar. Faltan medidas o recorrido.",
+    "fr": "Non vérifié. Dimensions ou course manquantes.",
+    "pt": "Não verificado. Faltam dimensões ou curso."
+  },
+  "pair.missing_lock": {
+    "it": "Controllo incompleto. Inserisci il limite di sterzata.",
+    "en": "Incomplete check. Enter steering lock.",
+    "de": "Unvollständig. Lenkeinschlag eingeben.",
+    "es": "Falta el límite de giro.",
+    "fr": "Vérification incomplète. Indiquer le braquage maximal.",
+    "pt": "Verificação incompleta. Indique o limite de viragem."
+  },
+  "pair.missing_fork": {
+    "it": "Controllo incompleto. Manca la forcella.",
+    "en": "Incomplete check. Fork missing.",
+    "de": "Unvollständig. Gabel fehlt.",
+    "es": "Falta la horquilla.",
+    "fr": "Vérification incomplète. Fourche absente.",
+    "pt": "Falta o garfo."
+  },
+  "pair.uncertain": {
+    "it": "Luce incerta tra i campioni. Verifica sul telaio.",
+    "en": "Gap uncertain between samples. Check on frame.",
+    "de": "Abstand unsicher. Am Rahmen prüfen.",
+    "es": "Distancia incierta. Comprueba en el cuadro.",
+    "fr": "Jeu incertain. Vérifier sur le cadre.",
+    "pt": "Folga incerta. Verifique no quadro."
+  },
+  "pair.contact": {
+    "it": "Contatto",
+    "en": "Contact",
+    "de": "Kontakt",
+    "es": "Contacto",
+    "fr": "Contact",
+    "pt": "Contacto"
+  },
+  "pair.clear": {
+    "it": "Nessun contatto nel modello",
+    "en": "No contact in model",
+    "de": "Kein Kontakt im Modell",
+    "es": "Sin contacto en el modelo",
+    "fr": "Pas de contact dans le modèle",
+    "pt": "Sem contacto no modelo"
+  },
+  "pair.lever": {
+    "it": "Leva",
+    "en": "Lever",
+    "de": "Hebel",
+    "es": "Palanca",
+    "fr": "Levier",
+    "pt": "Alavanca"
+  },
+  "pair.steer": {
+    "it": "Sterzo",
+    "en": "Steering",
+    "de": "Lenkung",
+    "es": "Dirección",
+    "fr": "Direction",
+    "pt": "Direção"
+  },
+  "pair.verify": {
+    "it": "Verifica la corsa delle leve reali prima della brasatura.",
+    "en": "Check the actual lever travel before brazing.",
+    "de": "Vor dem Löten den echten Hebelweg prüfen.",
+    "es": "Comprueba el recorrido real antes de soldar.",
+    "fr": "Vérifier la course réelle avant brasage.",
+    "pt": "Verifique o curso real antes de soldar."
+  },
+  "pair.noDrill": {
+    "it": "Solo posizione di brasatura. Non forare il tubo.",
+    "en": "Brazing position only. Do not drill the tube.",
+    "de": "Nur Lötposition. Rohr nicht bohren.",
+    "es": "Solo posición de soldadura. No taladrar el tubo.",
+    "fr": "Position de brasage uniquement. Ne pas percer le tube.",
+    "pt": "Apenas posição de brasagem. Não furar o tubo."
+  },
+  "pair.sequence": {
+    "it": "Traccia il riferimento. Prova entrambi i perni nella dima, verifica facce e corsa. Fissa e brasa secondo specifica. Ricontrolla allineamento e accoppiamento.",
+    "en": "Mark the tube datum. Dry-fit both bosses in the jig, check flats and lever travel. Secure and braze to specification. Recheck alignment and fit.",
+    "de": "Rohrbezug markieren. Beide Sockel in der Lehre anpassen, Flächen und Hebelweg prüfen. Nach Vorgabe fixieren und löten. Flucht und Sitz erneut prüfen.",
+    "es": "Marca la referencia. Presenta ambos pivotes en la plantilla, comprueba caras y recorrido. Fija y suelda según especificación. Revisa alineación y ajuste.",
+    "fr": "Tracer le repère. Présenter les deux tasseaux sur le gabarit, vérifier les méplats et la course. Fixer et braser selon les spécifications. Revérifier alignement et ajustement.",
+    "pt": "Marque a referência. Teste os dois pinos no gabarito, verifique faces e curso. Fixe e brase conforme especificado. Verifique novamente o alinhamento e o ajuste."
+  },
+  "pair.wrap": {
+    "it": "Dima di brasatura · Tubo obliquo",
+    "en": "Brazing wrap · Down tube",
+    "de": "Lötschablone · Unterrohr",
+    "es": "Plantilla de soldadura · Tubo diagonal",
+    "fr": "Gabarit de brasage · Tube diagonal",
+    "pt": "Molde de brasagem · Tubo diagonal"
+  },
+  "pair.overlap": {
+    "it": "Attacchi sovrapposti",
+    "en": "Fittings overlap",
+    "de": "Teile überlappen",
+    "es": "Herrajes superpuestos",
+    "fr": "Fixations superposées",
+    "pt": "Peças sobrepostas"
   }
 }
