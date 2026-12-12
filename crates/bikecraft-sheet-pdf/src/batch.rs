@@ -32,7 +32,7 @@ pub struct Archive {
     pub manifest: Value,
 }
 
-fn slug(label: &str) -> String {
+pub(crate) fn slug(label: &str) -> String {
     let clean: String = label
         .chars()
         .take(48)

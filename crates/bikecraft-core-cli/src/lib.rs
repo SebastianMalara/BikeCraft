@@ -430,7 +430,8 @@ pub fn execute_host(input: &[u8], resources: &Resources) -> Value {
     if !matches!(
         request["operation"].as_str(),
         Some(
-            "studio.preview"
+            "project.size_run"
+                | "studio.preview"
                 | "studio.sheet"
                 | "studio.pdf"
                 | "studio.frame_bag_pdf"
@@ -453,6 +454,7 @@ pub fn execute_host(input: &[u8], resources: &Resources) -> Value {
         return response;
     }
     let render = match request["operation"].as_str() {
+        Some("project.size_run") => bikecraft_core::size_run::run,
         Some("studio.pdf") => pdf_payload,
         Some("studio.frame_bag_pdf") => bag_pdf_payload,
         Some("studio.dxf") => dxf_payload,

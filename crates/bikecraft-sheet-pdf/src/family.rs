@@ -1,0 +1,251 @@
+//! A single ZIP with independent outputs for each solved member. Render and
+//! write one file at a time, keeping failures in the index next to its size.
+use super::{batch::Archive, table::Table, Sheet};
+use bikecraft_core::{json::revision, size_run};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeMap,
+    io::{Cursor, Write},
+};
+use zip::{write::SimpleFileOptions, ZipWriter};
+
+#[derive(Serialize, Deserialize)]
+pub struct Member {
+    pub id: i64,
+    pub files: Result<Files, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Files {
+    pub drawing: super::batch::Entry,
+    pub model: Result<String, String>,
+    pub tubes: String,
+    pub inventory: Option<String>,
+    pub joints: Table,
+    pub fixture_sheet: Table,
+    pub cut_sheet: Table,
+    pub fixture: String,
+    pub inspection: Table,
+    pub stock: Value,
+    pub names: BTreeMap<String, String>,
+    pub project: String,
+    pub drilling: String,
+    pub cuts: String,
+    pub labels: Vec<[String; 4]>,
+    pub templates: Vec<String>,
+    pub blocked: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Package {
+    pub document: Value,
+    pub members: Vec<Member>,
+    pub lang: String,
+    pub seam: String,
+    pub paper: String,
+    pub table: Table,
+    pub plan_columns: Vec<String>,
+    pub plan_title: String,
+    pub kerf_label: String,
+}
+
+struct Index {
+    zip: ZipWriter<Cursor<Vec<u8>>>,
+    files: Vec<Value>,
+    skipped: Vec<Value>,
+}
+
+impl Index {
+    fn write(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        self.zip
+            .start_file(name, options)
+            .map_err(|e| e.to_string())?;
+        self.zip.write_all(bytes).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    fn add(
+        &mut self,
+        member: &Value,
+        name: &str,
+        result: Result<Vec<u8>, String>,
+    ) -> Result<(), String> {
+        let mut entry = member.clone();
+        entry["file"] = json!(name);
+        match result {
+            Ok(bytes) if !bytes.is_empty() => {
+                self.write(name, &bytes)?;
+                self.files.push(entry);
+            }
+            result => {
+                entry["reason"] = json!(result.err().unwrap_or_else(|| "No data".into()));
+                self.skipped.push(entry);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn table(t: &Table) -> Result<Vec<u8>, String> {
+    super::encode(&super::table::pages(t))
+}
+
+pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archive, String> {
+    let Package {
+        document,
+        members,
+        lang,
+        seam,
+        paper,
+        table: summary,
+        plan_columns,
+        plan_title,
+        kerf_label,
+    } = package;
+    let mut index = Index {
+        zip: ZipWriter::new(Cursor::new(Vec::new())),
+        files: vec![],
+        skipped: vec![],
+    };
+    let mut csv = String::new();
+    for row in std::iter::once(&summary.columns).chain(&summary.rows) {
+        bikecraft_core::write_csv_row(&mut csv, row.iter().cloned());
+    }
+    let family = json!({"status":"review","revision":revision(&document)});
+    index.add(&family, "family.csv", Ok(csv.into_bytes()))?;
+    index.add(&family, "family.pdf", table(&summary))?;
+    let count = members.len();
+    let mut total = 0;
+    for (i, Member { id, files }) in members.into_iter().enumerate() {
+        let doc = size_run::activate(&document, id).map_err(|e| e.message)?;
+        let hash = revision(&size_run::single(&doc));
+        let size = &size_run::active(&doc).unwrap()["label"];
+        let mut identity = json!({"member_id":id,"size":size,"revision":hash,"status":"review"});
+        let files = match files {
+            Ok(files) => files,
+            Err(e) => {
+                identity["reason"] = json!(e);
+                index.skipped.push(identity);
+                continue;
+            }
+        };
+        let super::batch::Entry { svg, sheet, label } = files.drawing;
+        total += svg.len() + files.model.as_ref().map_or(0, String::len);
+        if total > super::MAX_EXPORT_INPUT_BYTES {
+            return Err("Size run exceeds the export limit. Select fewer sizes.".into());
+        }
+        if sheet["revision"] != hash || sheet["member_id"] != id || sheet["size"] != *size {
+            return Err("The member changed. Export the selection again.".into());
+        }
+        let stem = format!(
+            "{:02}-{}-r{}",
+            i + 1,
+            super::batch::slug(label.trim_end_matches(&format!("_r{}", &hash[..12]))),
+            &hash[..12]
+        );
+        let name = |suffix: &str| format!("{stem}_{suffix}");
+        if !files.blocked.is_empty() {
+            identity["status"] = json!("cutting_withheld");
+        }
+        let mut drawing = identity.clone();
+        drawing["sheet"] = sheet;
+        let view = drawing["sheet"]["view"].as_str().unwrap_or_default();
+        let page_mm = serde_json::from_value(drawing["sheet"]["page_mm"].clone())
+            .map_err(|e| e.to_string())?;
+        index.add(
+            &drawing,
+            &name("drawing.pdf"),
+            super::encode(&[Sheet { svg, page_mm }]),
+        )?;
+        index.add(
+            &identity,
+            &name("model.dxf"),
+            files
+                .model
+                .and_then(|svg| super::dxf::encode(&svg, view, &hash).map(String::into_bytes)),
+        )?;
+        index.add(
+            &identity,
+            &name("tube-bom.csv"),
+            Ok(files.tubes.into_bytes()),
+        )?;
+        if let Some(csv) = files.inventory {
+            index.add(&identity, &name("component-bom.csv"), Ok(csv.into_bytes()))?;
+        }
+        index.add(
+            &identity,
+            &name("fixture.csv"),
+            Ok(files.fixture.into_bytes()),
+        )?;
+        index.add(&identity, &name("fixture.pdf"), table(&files.fixture_sheet))?;
+        index.add(&identity, &name("joints.pdf"), table(&files.joints))?;
+        index.add(&identity, &name("inspection.pdf"), table(&files.inspection))?;
+        if !files.blocked.is_empty() {
+            identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels", "stock"]);
+            identity["reason"] = json!(files.blocked.join(", "));
+            index.skipped.push(identity);
+            continue;
+        }
+        index.add(&identity, &name("cut-list.pdf"), table(&files.cut_sheet))?;
+        index.add(
+            &identity,
+            &name("cut-list.csv"),
+            Ok(files.cuts.into_bytes()),
+        )?;
+        index.add(
+            &identity,
+            &name("drilling.csv"),
+            Ok(files.drilling.into_bytes()),
+        )?;
+        let stock = bikecraft_stock::plan(&files.project, &files.stock, &Value::Null);
+        let printed = stock.as_ref().map_err(Clone::clone).and_then(|(plan, _)| {
+            let number = |v: &Value| {
+                let text = format!("{:.2}", v.as_f64().unwrap_or_default());
+                if lang == "en" {
+                    text
+                } else {
+                    text.replace('.', ",")
+                }
+            };
+            let label = |id: &str| files.names.get(id).cloned().unwrap_or_else(|| id.into());
+            let rows = super::workshop::plan_rows(plan, number, label, label);
+            super::encode(&super::workshop::cut_plan_sheets(
+                &format!("{} · {plan_title}", files.project),
+                &format!("{kerf_label} {} mm", number(&plan["kerf_mm"])),
+                &plan_columns,
+                &rows,
+            ))
+        });
+        index.add(&identity, &name("stock.pdf"), printed)?;
+        index.add(
+            &identity,
+            &name("stock.csv"),
+            stock.map(|s| s.1.into_bytes()),
+        )?;
+        if !files.labels.is_empty() {
+            let sheets = super::workshop::label_sheets(&paper, &seam, &files.labels);
+            index.add(&identity, &name("labels.pdf"), super::encode(&sheets))?;
+        }
+        for (n, joint) in files.templates.iter().enumerate() {
+            let path = name(&format!("{:02}-{}.pdf", n + 1, super::batch::slug(joint)));
+            identity["joint"] = json!(joint);
+            index.add(
+                &identity,
+                &path,
+                size_run::template(&doc, &hash, joint, &lang, &paper, res),
+            )?;
+        }
+    }
+    let manifest =
+        json!({"version":2,"selected":count,"files":index.files,"skipped":index.skipped});
+    index.write(
+        "manifest.json",
+        &serde_json::to_vec_pretty(&manifest).unwrap(),
+    )?;
+    Ok(Archive {
+        bytes: index.zip.finish().map_err(|e| e.to_string())?.into_inner(),
+        manifest,
+    })
+}

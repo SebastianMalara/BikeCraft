@@ -219,6 +219,7 @@ pub(super) fn study(
         language,
         holes: _,
         geometry,
+        ..
     } = output;
     let render_svg = render_svg && !crate::STARTUP;
     let export = if crate::STARTUP { None } else { export };
@@ -369,6 +370,7 @@ pub(super) fn study(
         Template::new(label, false, clock, [outer, inner], None)
             .localized(language, name)
             .with_guides(side, "round", curved.then_some(0.), false)
+            .identified(&output)
     });
     let mut result = json!({
         "joint":name, "status":"lateral_contact",

@@ -231,6 +231,7 @@ pub(crate) enum Export {
 
 #[derive(Clone, Default)]
 pub(crate) struct Options {
+    pub(crate) member: Option<String>,
     pub(crate) format: Option<Export>,
     pub(crate) language: Language,
     /// #230: the project's drill rows (`bb_shell::drill_rows`); the holes on
@@ -321,6 +322,7 @@ pub(crate) struct FramePlane {
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Template<'a> {
+    member: Option<String>,
     label: &'a str,
     language: Language,
     touches_edge: bool,
@@ -366,6 +368,7 @@ impl<'a> Template<'a> {
             .fold(0., f64::max);
         Self {
             label,
+            member: None,
             language: Language::It,
             touches_edge,
             width: clock[4],
@@ -661,6 +664,7 @@ impl<'a> Template<'a> {
         }
         Self {
             label,
+            member: None,
             language: Language::It,
             touches_edge,
             width: hi[0] - lo[0],
@@ -706,6 +710,11 @@ impl<'a> Template<'a> {
             ),
             self.language.number(self.mark_depth, 1)
         )
+    }
+
+    pub(crate) fn identified(mut self, options: &Options) -> Self {
+        self.member.clone_from(&options.member);
+        self
     }
 
     pub(crate) fn localized(mut self, language: Language, joint: &str) -> Self {
@@ -842,6 +851,26 @@ impl<'a> Template<'a> {
         stock: &str,
         [width, height]: Point,
     ) -> Value {
+        let prefix: String = self
+            .member
+            .as_deref()
+            .unwrap_or_default()
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let name = |file: String| {
+            if prefix.is_empty() {
+                file
+            } else {
+                format!("{prefix}_{file}")
+            }
+        };
         let mut file = match format {
             Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
@@ -850,12 +879,12 @@ impl<'a> Template<'a> {
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
                     "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
-                    "filename":format!("sgolatura-{joint}-{}.pdf",paper.id()),
+                    "filename":name(format!("sgolatura-{joint}-{}.pdf",paper.id())),
                     "media_type":"application/pdf"
                 })
             }
             Export::Dxf => json!({
-                "format":"dxf", "units":"mm", "filename":format!("sgolatura-{joint}.dxf"),
+                "format":"dxf", "units":"mm", "filename":name(format!("sgolatura-{joint}.dxf")),
                 "media_type":"application/dxf"
             }),
         };
@@ -987,6 +1016,13 @@ impl<'a> Template<'a> {
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · {title}</text><text x="10" y="14">{legend}</text>"##
         );
+        if let Some(member) = &self.member {
+            let mark = member
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let _ = write!(svg, r#"<text x="10" y="3.5" font-size="2.5">{mark}</text>"#);
+        }
         if !self.flat {
             let _ = write!(
                 svg,
@@ -1221,6 +1257,9 @@ impl<'a> Template<'a> {
             "upper seam at X=0"
         };
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
+        if let Some(member) = &self.member {
+            let _ = writeln!(out, "999\n{member}");
+        }
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
         let frame = self.frame_plane.is_some();
@@ -1384,6 +1423,9 @@ impl<'a> Template<'a> {
             .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
             .take(24)
             .collect();
+        if let Some(member) = &self.member {
+            self.pdf_text(&mut content, MARGIN, height - 10., 9., member);
+        }
         self.pdf_text(&mut content, MARGIN, height - 17., 13., &label);
         self.pdf_text(
             &mut content,
@@ -1705,6 +1747,16 @@ impl<'a> Template<'a> {
         }
         outline(&mut content);
         content.set_line_width(pt(0.25));
+        // The second 100 mm axis fits outside the tile's clipping rectangle.
+        // Keep both checks on every family page, even on a short last tile.
+        if self.member.is_some() {
+            let x = width - 8.;
+            pdf_path(&mut content, [[x, 19.], [x, 119.]]);
+            for y in [19., 119.] {
+                pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
+            }
+            self.pdf_text(&mut content, width - MARGIN - 18., 18., 8., "100 mm");
+        }
         pdf_path(&mut content, [[MARGIN, 19.], [MARGIN + 100., 19.]]);
         for x in [MARGIN, MARGIN + 100.] {
             pdf_path(&mut content, [[x, 17.], [x, 21.]]);

@@ -75,6 +75,7 @@ class SpecDocument(StrictModel):
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    size_family: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     special_frame: AppliedSpecialFrame | None = Field(default=None, exclude_if=lambda value: value is None)
     appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
     dimension_layout: dict[DimensionId, DimensionStep] = Field(default_factory=dict, exclude_if=lambda layout: not layout)

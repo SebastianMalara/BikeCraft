@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -50,6 +50,11 @@ pub enum Job {
     /// #240: the cutting stock plan of the app's request ([`bikecraft_stock::run`]):
     /// JSON bytes the app shows, not a file.
     StockPlan { request: Value },
+    /// Size previews and atomic apply run in the same on-demand worker.
+    SizeRun { request: Value },
+    FamilyArchive {
+        package: Box<crate::family::Package>,
+    },
     /// #240: the plan's table on A4 pages ([`crate::workshop::cut_plan_sheets`]).
     CutPlan {
         title: String,
@@ -99,6 +104,12 @@ struct EnvelopeRef<'a> {
     job: &'a Job,
 }
 
+static RESOURCES: std::sync::LazyLock<bikecraft_core::Resources> = std::sync::LazyLock::new(|| {
+    let catalog =
+        serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+    bikecraft_core::Resources::from_catalog(&catalog).unwrap()
+});
+
 impl Job {
     /// Encode the file.
     pub fn run(self) -> Result<Vec<u8>, String> {
@@ -130,6 +141,14 @@ impl Job {
                 let options = serde_json::from_value(options)
                     .map_err(|_| "Opzioni GIF non valide.".to_string())?;
                 animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes)
+            }
+            Self::FamilyArchive { package } => {
+                crate::family::encode(*package, &RESOURCES).map(|a| a.bytes)
+            }
+            Self::SizeRun { request } => {
+                let result = bikecraft_core::size_run::run(&request, &RESOURCES)
+                    .map_err(|e| e.to_string())?;
+                serde_json::to_vec(&result).map_err(|e| e.to_string())
             }
             Self::StockPlan { request } => bikecraft_stock::run(&request),
             Self::CutPlan {

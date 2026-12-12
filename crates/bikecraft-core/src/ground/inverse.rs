@@ -295,7 +295,9 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
     // explicit length edit or lock, leaving the solve to reject conflicts.
     if mode == "reach_stack"
         && targets.contains_key("stack")
-        && goals.contains_key("bb_drop")
+        && ["bb_drop", "bb_height", "pedal_axle_height"]
+            .iter()
+            .any(|k| goals.contains_key(*k))
         && !head_length_locked
         && (trial["changes"].is_null() || trial["changes"].is_object())
         && trial["changes"].get("head_length").is_none()

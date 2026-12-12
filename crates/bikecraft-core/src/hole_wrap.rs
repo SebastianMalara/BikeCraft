@@ -449,6 +449,7 @@ pub(crate) fn drill_study(
     };
     let template = Template::drill(&label, language, length, datum == "end")
         .with_guides(wrap.side, "", None, false)
+        .identified(output)
         .with_holes(holes.clone());
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({

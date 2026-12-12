@@ -992,6 +992,7 @@ fn study_output(
         language,
         holes: ref drill_rows,
         geometry,
+        ..
     } = output;
     let export = if crate::STARTUP { None } else { export };
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
@@ -1788,6 +1789,7 @@ fn study_output(
         value
             .localized(language, joint)
             .with_guides(side, shape, bend, proxy)
+            .identified(&output)
             .with_holes(holes.clone())
     });
     let svg = template.as_ref().map(Template::svg);

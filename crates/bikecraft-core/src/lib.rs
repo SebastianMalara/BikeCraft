@@ -41,6 +41,7 @@ pub mod inspection;
 pub mod interfaces;
 pub mod joining;
 mod joint_sheet;
+pub mod json;
 pub mod kickstand_plate;
 pub mod kinematics;
 mod lean;
@@ -78,6 +79,7 @@ mod rider;
 pub mod seat_sleeve;
 pub mod seat_slot;
 mod seating;
+pub mod size_run;
 mod solidcraft_plan;
 pub mod special_frames;
 pub mod stay_deformation;
@@ -406,6 +408,26 @@ const STARTUP: bool = cfg!(all(
     not(feature = "shop-sheet-data")
 ));
 
+fn member_mark(document: &Value, name: &str) -> Option<String> {
+    // Workshop CSVs and every loose template must stay identifiable
+    // when separated from the family, even after a sibling is edited.
+    size_run::active(document).map(|row| {
+        let name = name
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(24)
+            .collect::<String>();
+        let label = row["label"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .take(18)
+            .collect::<String>();
+        let hash = json::revision(&size_run::single(document));
+        format!("{name} / {label} ({}) / r{}", row["id"], &hash[..12])
+    })
+}
+
 /// The web export worker links this operation independently of the shell.
 pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
     let document = object_member(p, "document")?;
@@ -455,6 +477,7 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
             .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
     };
     let mut output = miter_exports::Options {
+        member: member_mark(document, &spec.name),
         format: miter_exports::Export::parse(
             p.get("template_format"),
             p.get("paper"),
@@ -1028,7 +1051,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 documents::load_document(document)?["geometry"].clone()
             };
-            let spec = models::frame_spec(&geometry)?;
+            let mut spec = models::frame_spec(&geometry)?;
+            let member_mark = member_mark(document, &spec.name);
             if spec
                 .topology
                 .as_ref()
@@ -1041,6 +1065,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 ));
             }
             if operation == "frame.workshop" {
+                let family = member_mark.is_some();
+                if let Some(name) = member_mark {
+                    spec.name = name;
+                }
                 let setup = match p.get("setup") {
                     None => workshop::Setup::default(),
                     Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
@@ -1061,6 +1089,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 let stock = p.get("stock").unwrap_or(&Value::Null);
                 let mut report =
                     workshop::analyze(&spec, resources, setup, inspection.as_ref(), stock)?;
+                if family {
+                    size_run::cut_checks(&mut report, document, &spec, resources);
+                }
                 // #234: the filler of each fillet or bead, on request (about a
                 // second per frame, so not on every edit). Native only (Q170).
                 let fillers = match p.get("fillers") {

@@ -188,6 +188,7 @@ pub struct ParamPanel {
     pub workspace: usize,
     /// The drivetrain configurator's draft, when [`DRIVE_CONFIG`] is open.
     pub drive: Option<Box<DriveConfig>>,
+    pub sizes: Option<Box<crate::size_run::Editor>>,
 }
 
 impl ParamPanel {
@@ -395,6 +396,7 @@ pub struct Doc {
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
     pub views: [Option<ViewXf>; 2],
     pub panel: Option<ParamPanel>,
+    pub paused_run: Option<Box<crate::size_run::Editor>>,
     /// The selected tube (an `editable_parts` id), highlighted on the drawing.
     pub selected: Option<String>,
     /// The project-tree groups the user collapsed in this tab (keys from `tree.rs`);
@@ -412,10 +414,10 @@ impl Doc {
     }
 
     pub fn name(&self, lang: Lang) -> String {
-        if self.drawing.name.is_empty() {
-            lang.t("untitled").to_string()
-        } else {
-            self.drawing.name.clone()
+        let name = if self.drawing.name.is_empty() { lang.t("untitled").to_string() } else { self.drawing.name.clone() };
+        match crate::size_run::active(&self.document) {
+            Some(m) => format!("{} · {}", name, m["label"].as_str().unwrap_or_default()),
+            None => name,
         }
     }
 }
@@ -593,7 +595,7 @@ impl BikeCraftApp {
     /// A new app on the Start page with no project open. `native_menu` installs the
     /// macOS menu bar (not in tests).
     pub fn new(ctx: &egui::Context, mut settings: Settings, native_menu: bool) -> Self {
-        theme::install_fonts(ctx, Some(crate::engine::FONT));
+        theme::install_fonts(ctx, Some(crate::engine::drawing_font()));
         // The app has its own UI scale setting; ⌘+ / ⌘− zoom the drawing instead.
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
         match env("theme").as_deref() {
@@ -874,6 +876,7 @@ impl BikeCraftApp {
             drawing,
             views: [None; 2],
             panel: None,
+            paused_run: None,
             selected: None,
             tree_closed: BTreeSet::new(),
             sheet: Default::default(),

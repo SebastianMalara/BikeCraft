@@ -590,3 +590,30 @@ fn wrap_screenshots() {
         img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     }
 }
+
+#[test]
+fn size_run_cancel_and_one_step_creation_preserve_the_base() {
+    let mut h = project(Vec2::new(1280., 720.), "metal_endurance_road_m");
+    let base = app(&mut h).doc().document.clone();
+    let start = app(&mut h).doc().history.current();
+    run(&mut h, "size_run");
+    assert!(app(&mut h).probe.window.is_some());
+    h.get_by_role_and_label(egui::Role::Button, "Cancel").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().history.current(), start);
+    assert_eq!(app(&mut h).doc().document, base);
+    run(&mut h, "size_run");
+    h.get_by_role_and_label(egui::Role::Button, "Create 4 sizes").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    let saved = a.doc().document.clone();
+    assert_eq!(a.doc().history.current(), start + 1);
+    assert_eq!(bikecraft_core::size_run::active(&saved).unwrap()["label"], "M");
+    a.go_to(start);
+    assert_eq!(a.doc().document, base);
+    a.go_to(start + 1);
+    assert_eq!(a.doc().document, saved);
+    let bytes = bikecraft_host::project::save(&saved);
+    let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+    assert!(bikecraft_host::json::same(&saved, &reopened));
+}

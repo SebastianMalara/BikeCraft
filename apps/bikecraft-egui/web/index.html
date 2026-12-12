@@ -36,6 +36,11 @@
   // texts (the address's ?lang=, else the saved setting, else Italian).
   const text = url => fetch(url).then(r => r.ok ? r.text() : Promise.reject(new Error(`${url}: HTTP ${r.status}`)));
   window.bikecraftCatalog = text("./catalog.json");
+  // The subset is required for drawing text and UI symbols in the very first frame.
+  window.bikecraftDrawingFont = fetch("./fonts/DejaVuSans-subset.ttf").then(r => {
+    if (!r.ok) throw new Error(`Drawing font HTTP ${r.status}`);
+    return r.arrayBuffer();
+  });
   let code = new URLSearchParams(location.search).get("lang");
   try {
     code ??= localStorage.getItem("bikecraft-settings")?.match(/\blang:\s*"?(\w+)/)?.[1];
@@ -45,6 +50,7 @@
   // Italian is embedded in the module.
   if (code !== "it") window.bikecraftLang = text(`i18n/lang.${code}.json`);
   // Handled where they are awaited; this only keeps an early failure from being reported twice.
+  window.bikecraftDrawingFont.catch(() => {});
   window.bikecraftCatalog.catch(() => {});
   window.bikecraftLang?.catch(() => {});
   // The app removes the loader when its first frame is drawn (window.bikecraftFirstFrame).

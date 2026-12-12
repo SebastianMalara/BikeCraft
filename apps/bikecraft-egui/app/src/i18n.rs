@@ -74,6 +74,7 @@ shell_files!(
     "shell-import.json",
     // The bike wizard and size guide of the Start page (#188, #196).
     "shell-wizard.json",
+    "shell-sizes.json",
     // Project archive, encrypted sharing and templates (Start page, File commands).
     "shell-archivio.json",
     // Joining methods per joint (#232).

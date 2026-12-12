@@ -314,9 +314,19 @@ fn toe_shoes(solved: &Value) -> CoreResult<BTreeMap<&str, Prism>> {
 /// Find the first confirmed shoe–tyre overlap at the saved crank position,
 /// sampling steering every 15° through ±60°. For a full study use project.steering.
 pub fn first_toe_overlap(solved: &Value) -> CoreResult<Option<f64>> {
+    Ok(toe_samples(solved)?["angle_deg"].as_f64())
+}
+
+/// The absence of a confirmed hit alone is not evidence of clearance.
+pub(crate) fn toe_samples(solved: &Value) -> CoreResult<Value> {
     let shoes = toe_shoes(solved)?;
     if shoes.is_empty() {
-        return Ok(None);
+        let missing = if solved["drivetrain"].is_null() {
+            "drivetrain_and_shoes"
+        } else {
+            "shoes"
+        };
+        return Ok(json!({"status":"unchecked","missing":missing}));
     }
     let geometry = &solved["geometry"];
     let origin = vector(&geometry["points"]["head_top"])?;
@@ -325,19 +335,30 @@ pub fn first_toe_overlap(solved: &Value) -> CoreResult<Option<f64>> {
     let center = vector(&wheel["center_mm"])?;
     let profile: Vec<Point> = serde_json::from_value(wheel["profiles"]["tire"].clone())
         .map_err(|_| CoreError::geometry("Invalid tire section"))?;
-    Ok([0., 15., -15., 30., -30., 45., -45., 60., -60.]
-        .into_iter()
-        .find(|&angle| {
-            let inverse = rotation(origin, axis, -angle);
-            shoes.values().any(|shoe| {
-                prism_clearance(
-                    shoe,
-                    |point| tire_distance(inverse(point), center, &profile),
-                    1.,
-                )["status"]
-                    == "overlap"
-            })
-        }))
+    let mut result = json!({"status":"no_contact_in_samples","range_deg":[-60,60],
+        "step_deg":15,"parts":["front_tire"],"shoes":shoes.keys().collect::<Vec<_>>(),
+        "mudguard_tested":false});
+    for angle in [0., 15., -15., 30., -30., 45., -45., 60., -60.] {
+        let inverse = rotation(origin, axis, -angle);
+        for (side, shoe) in &shoes {
+            let clearance = prism_clearance(
+                shoe,
+                |point| tire_distance(inverse(point), center, &profile),
+                1.,
+            );
+            match clearance["status"].as_str() {
+                Some("overlap") => {
+                    result["status"] = json!("overlap");
+                    result["angle_deg"] = json!(angle);
+                    result["side"] = json!(side);
+                    return Ok(result);
+                }
+                Some("separated") => (),
+                _ => result["status"] = json!("indeterminate"),
+            }
+        }
+    }
+    Ok(result)
 }
 
 pub(crate) fn analyze(

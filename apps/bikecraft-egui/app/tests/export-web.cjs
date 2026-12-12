@@ -26,7 +26,7 @@ const out = process.argv[3] || 'export-web-out';
 const reference = process.argv[4];
 const hashes = reference?.endsWith('.json') ? JSON.parse(fs.readFileSync(reference)) : null;
 const runs = Number(process.env.STARTUP_RUNS || 3);
-const lazy = /export-worker\.js|\/export\/|\/fonts\//;
+const lazy = /export-worker\.js|\/export\/|\/fonts\/(?!DejaVuSans-subset\.ttf$)/;
 const throttle = Number(process.env.THROTTLE_MBPS || 0);
 const latency = Number(process.env.STARTUP_LATENCY_MS || 40);
 

@@ -198,6 +198,7 @@ pub const COMMANDS: &[Command] = &[
     app!("quit", "quit", "log-out", cmd(Key::Q), Always, Action::Quit),
     // Progetto (UI plan §3.1).
     rib!("primary", "bc-stack", Progetto, "telaio", "geometria", ""),
+    rib!("size_run", "layers", Progetto, "telaio", "geometria", ""),
     rib!("rear", "bc-rear-frame", Progetto, "telaio", "geometria", "U2"),
     rib!("references", "bc-reference-axes", Progetto, "telaio", "geometria", "U2"),
     rib!("topology", "bc-frame", Progetto, "telaio", "forma", "U2"),

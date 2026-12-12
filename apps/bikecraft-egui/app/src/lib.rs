@@ -10,6 +10,7 @@ pub mod engine;
 pub mod export_job;
 #[cfg(any(test, target_family = "wasm"))]
 mod export_smoke;
+mod family_files;
 pub mod form_ui;
 pub mod forms;
 pub mod home;
@@ -30,6 +31,7 @@ mod selfhost;
 pub mod settings;
 pub mod share;
 pub mod sheet;
+mod size_run;
 pub mod sizing;
 pub mod store;
 pub mod templates;

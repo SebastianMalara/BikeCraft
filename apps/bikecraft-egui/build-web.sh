@@ -36,7 +36,7 @@ cp web/index.html web/export-worker.js "$out/"
 # beside the module while the module downloads (app/src/engine.rs).
 cp ../../src/bikecraft/data/catalog.json "$out/"
 mkdir -p "$out/fonts"
-cp ../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf ../../crates/bikecraft-sheet-pdf/assets/DejaVuSansMono.ttf "$out/fonts/"
+cp app/assets/fonts/DejaVuSans-subset.ttf ../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf ../../crates/bikecraft-sheet-pdf/assets/DejaVuSansMono.ttf "$out/fonts/"
 # One file per language, i18n/lang.<code>.json (merged shell table and Studio's
 # table): the page fetches the active one at start, the others on demand. See
 # app/src/i18n.rs.

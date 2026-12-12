@@ -222,6 +222,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "dimension_layout",
                 "appearance",
                 "special_frame",
+                "size_family",
                 "inspection",
             ],
         )?;
@@ -393,6 +394,10 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
     }
     if let Some(value) = p.get("special_frame") {
         document["special_frame"] = crate::special_frames::marker(value)?;
+    }
+    if let Some(value) = p.get("size_family") {
+        crate::size_run::validate_family(value)?;
+        document["size_family"] = value.clone();
     }
     if let Some(value) = p.get("inspection") {
         let inspection = crate::inspection::read(value)?;

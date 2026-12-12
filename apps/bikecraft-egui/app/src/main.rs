@@ -38,6 +38,16 @@ fn main() {
                 return;
             }
         }
+        let font = page_resource("bikecraftDrawingFont").await.map(|b| js_sys::Uint8Array::new(&b).to_vec());
+        match font {
+            Ok(data) if data.starts_with(&[0, 1, 0, 0]) => {
+                let _ = bikecraft_egui::engine::DRAWING_FONT.set(data);
+            }
+            _ => {
+                fail("BikeCraft could not load the drawing font. Reload the page to try again.");
+                return;
+            }
+        }
         // Italian is embedded; without another active language's texts the app falls back
         // and fetches them again.
         let code = web_sys::window().and_then(|w| js_sys::Reflect::get(&w, &"bikecraftLangCode".into()).ok()).and_then(|c| c.as_string());
@@ -68,17 +78,21 @@ fn main() {
 /// The text that index.html's download `window[name]` (a promise) resolves to.
 #[cfg(target_family = "wasm")]
 async fn page_text(name: &str) -> Result<String, String> {
+    page_resource(name).await?.as_string().ok_or_else(|| format!("{name}: not text"))
+}
+
+#[cfg(target_family = "wasm")]
+async fn page_resource(name: &str) -> Result<wasm_bindgen::JsValue, String> {
     use eframe::wasm_bindgen::JsCast as _;
     let window = web_sys::window().ok_or("no window")?;
     let promise = js_sys::Reflect::get(&window, &name.into())
         .ok()
         .and_then(|value| value.dyn_into::<js_sys::Promise>().ok())
         .ok_or_else(|| format!("{name} was not started"))?;
-    let text = wasm_bindgen_futures::JsFuture::from(promise).await.map_err(|e| match e.dyn_ref::<js_sys::Error>() {
+    wasm_bindgen_futures::JsFuture::from(promise).await.map_err(|e| match e.dyn_ref::<js_sys::Error>() {
         Some(error) => String::from(error.message()),
         None => e.as_string().unwrap_or_else(|| format!("{e:?}")),
-    })?;
-    text.as_string().ok_or_else(|| format!("{name}: not text"))
+    })
 }
 
 /// Show `message` in place of the app (index.html's `bikecraftFailed`).

@@ -20,7 +20,20 @@ use usvg::tiny_skia_path::{PathSegment, Transform};
 /// DejaVu Sans: the drawing's text face, also the UI's fallback for symbols. A subset
 /// (`tools/subset-dejavu.sh`, 244 KB instead of 757 KB) of the PDF exporter's copy;
 /// a test checks it still covers every character the app's texts use.
+#[cfg(any(test, not(target_family = "wasm")))]
 pub const FONT: &[u8] = include_bytes!("../assets/fonts/DejaVuSans-subset.ttf");
+
+/// The page loads the same subset alongside the catalogue before the first frame.
+#[cfg(target_family = "wasm")]
+pub static DRAWING_FONT: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+
+pub fn drawing_font() -> &'static [u8] {
+    #[cfg(target_family = "wasm")]
+    return DRAWING_FONT.get().expect("drawing font loaded before startup");
+    #[cfg(not(target_family = "wasm"))]
+    FONT
+}
+
 /// The core's own dimensions group; the first one is the BB drop.
 const LEGACY_GROUP: &str = "<g data-view-part=\"dimensions\">";
 const LEGACY_ID: &str = "bikecraft-legacy-dimensions";
@@ -240,7 +253,7 @@ impl Engine {
         };
         RECORDS.get_or_init(|| CatalogRecords { components: take("components"), sources: take("sources") });
         let mut db = usvg::fontdb::Database::new();
-        db.load_font_data(FONT.to_vec());
+        db.load_font_data(drawing_font().to_vec());
         db.set_sans_serif_family("DejaVu Sans");
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
         Ok(Self { resources, tubes, options })
@@ -899,7 +912,7 @@ mod tests {
         // Like cable_drawing's route tags: a label inside the drawing's transformed group.
         let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><g transform="translate(100 50) scale(2)"><text x="10" y="20" font-size="10">HT-1</text></g></svg>"#;
         let mut db = usvg::fontdb::Database::new();
-        db.load_font_data(FONT.to_vec());
+        db.load_font_data(drawing_font().to_vec());
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
         let tree = usvg::Tree::from_str(svg, &options).unwrap();
         let mut prims = Vec::new();

@@ -148,6 +148,7 @@ async def golden_cases(python):
         "assembly_drivetrain": bike,
         "assembly_brakes": bike,
         "assembly_mass_properties": {**bike, "changes": {}},
+        "project_size_run": {**frame, "action": "preview", "rules": {"base": "L", "source": "endurance_road"}},
         "project_use_variant": {**bike, "target": "touring", "rear_rack": True},
         "project_new": {"preset": "gravel", "name": "Parity"},
         "project_geometry": {**frame, "mode": "reach_stack", "values": {"reach": 400, "stack": 585}},
@@ -375,3 +376,22 @@ def test_alternate_catalog_invalid_ids_and_provenance_rejected_by_both(label, mu
     )
     assert rust.returncode != 0, f"Rust accepted invalid alternate catalog ({label})"
     assert rust.stderr.strip(), f"Expected diagnostic error for {label}"
+
+
+def test_size_run_cli_replays_the_same_preview_and_apply(tmp_path, binaries):
+    request = tmp_path / "request.json"
+    payload = {"document": core_fixture("road"), "action": "preview",
+               "rules": {"base": "L", "source": "endurance_road", "height": 1756, "height_step": 50}}
+    for action in ("preview", "apply"):
+        payload["action"] = action
+        request.write_text(json.dumps(payload), encoding="utf-8")
+        results = []
+        for command in ([binaries[0]], [sys.executable, "-m", "bikecraft.cli"]):
+            result = subprocess.run([*command, "size-run", str(request)], capture_output=True,
+                                    cwd=ROOT, env=python_env(binaries), check=True)
+            results.append(json.loads(result.stdout))
+        assert_parity(*results)
+        assert [row["label"] for row in results[0]["rows"]] == ["S", "M", "L", "XL", "XXL"]
+        payload["expected"] = results[0]["expected"]
+        payload["selected"] = [-1]
+    assert len(results[0]["document"]["size_family"]["members"]) == 2

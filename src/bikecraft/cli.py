@@ -224,6 +224,8 @@ def _main():
     p=sub.add_parser('new',help='Create a generic project as JSON')
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
+    p=sub.add_parser('size-run', help='Preview or apply a size family from a project_size_run JSON request')
+    p.add_argument('request', type=Path)
     sub.add_parser('project-presets')
     p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON', description='Each mount takes reference/distance_mm/clock_deg or the shared placement object (docs/specs/feature-placement.md): reference start|end|percent|joint|miter_start|miter_end, offset_mm, around angle|perimeter|face. thread M5|M4|M5_rivnut|plain (plain needs bore_diameter_mm). For a brazed M5 shifter pair use the down-tube-shifters preset parameters with trunnions, joint down_head_joint, offset_mm -120 and angle_deg 90. No tube drilling.')
     p.add_argument('spec', type=Path)
@@ -924,6 +926,8 @@ def _main():
         result = native_runtime.run('project.geometry',payload)['document']
     elif args.command=='new':
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
+    elif args.command=='size-run':
+        result=native_runtime.run('project.size_run', json.loads(args.request.read_text()))
     elif args.command=='project-presets':
         result=native_runtime.run('project.presets',{})['presets']
     elif args.command=='accessories':

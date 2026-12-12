@@ -2,11 +2,63 @@
 //! only sends their text: the #240 cut plan on A4 pages and the #241 tube-end
 //! labels on label sheets, both at 1:1.
 use crate::Sheet;
+use serde_json::Value;
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+/// #240: one row per stock piece with its cuts and offcut (what the CSV and the
+/// printed plan list).
+pub fn plan_rows(
+    plan: &Value,
+    number: impl Fn(&Value) -> String,
+    member: impl Fn(&str) -> String,
+    source_label: impl Fn(&str) -> String,
+) -> Vec<Vec<String>> {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    let mm = |v: &Value| {
+        if v.is_null() {
+            String::new()
+        } else {
+            format!("{} mm", number(v))
+        }
+    };
+    // The pieces, then the members to order to length and those without stock, as the CSV.
+    let rows = [&plan["pieces"], &plan["buy"], &plan["unplanned"]];
+    rows.into_iter()
+        .filter_map(Value::as_array)
+        .flatten()
+        .map(|p| {
+            let cuts = p["cuts"].as_array().into_iter().flatten().map(|c| {
+                let turn = if c["reversed"] == true { " ↺" } else { "" };
+                let from = if c["from_mm"].is_null() {
+                    String::new()
+                } else {
+                    number(&c["from_mm"]) + "–"
+                };
+                format!(
+                    "{} {from}{}{turn}",
+                    member(c["member"].as_str().unwrap_or_default()),
+                    number(&c["to_mm"])
+                )
+            });
+            let mut source = source_label(&text(&p["source"]));
+            if let Some(at) = p["location"].as_str() {
+                source += &format!(" · {at}");
+            }
+            vec![
+                text(&p["id"]),
+                text(&p["spec"]),
+                source,
+                mm(&p["length_mm"]),
+                cuts.collect::<Vec<_>>().join("; "),
+                mm(&p["offcut_mm"]),
+            ]
+        })
+        .collect()
 }
 
 /// #240: the plan's table on A4 pages, one cut per line under its piece.

@@ -1452,6 +1452,24 @@ def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
 
 
 @mcp.tool()
+def project_size_run(document: dict, action: Literal["preview", "apply", "activate", "single"],
+                     rules: dict | None = None, selected: list[int] | None = None,
+                     expected: dict | None = None, id: int | None = None) -> dict:
+    """Preview or apply an editable size family without writing files.
+
+    Use rules.base, smaller and larger, a starter source or down and up
+    increments [stack, reach, seat length] in mm. Optional height, height_step,
+    group (male or female), clearance and rows keyed by signed size id control
+    checks and overrides. The base is 0. For apply, repeat the preview inputs
+    with its expected revisions and the selected non-base ids. Activate by id.
+    Single returns the active size without its family.
+    """
+    payload = {"document": document, "action": action, "rules": rules,
+               "selected": selected, "expected": expected, "id": id}
+    return native_runtime.run("project.size_run", {k: v for k, v in payload.items() if v is not None})
+
+
+@mcp.tool()
 def project_use_variant(document: dict, target: Literal['gravel', 'touring'],
                         gravel_tires: bool = False, front_fender: bool = False,
                         rear_fender: bool = False, rear_rack: bool = False) -> dict:

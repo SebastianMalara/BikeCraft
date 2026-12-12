@@ -32,7 +32,7 @@ const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 /// room: Fit view and the dimension labels use the whole work area). The height
 /// is the one measured on the last frame; the estimate only sizes the first one.
 pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
-    if app.panel().is_some_and(|p| p.study.is_some() || p.cmd == crate::app::DRIVE_CONFIG) {
+    if app.panel().is_some_and(|p| p.study.is_some() || matches!(p.cmd, crate::app::DRIVE_CONFIG | "size_run")) {
         return (0.0, true);
     }
     let measured = app.panel().and_then(|p| p.measured);
@@ -99,13 +99,17 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         kinematics_window(app, ui, title, icon);
         return;
     }
+    if cmd_id == "size_run" {
+        window(app, ui, title, icon, None);
+        return;
+    }
     if cmd_id == crate::app::DRIVE_CONFIG {
         crate::forms::trasmissione::configurator::window(app, ui, title, icon);
         return;
     }
     let form = app.form();
     if let Some(form) = form.as_ref().filter(|form| form.window) {
-        window(app, ui, title, icon, form);
+        window(app, ui, title, icon, Some(form));
         return;
     }
     widgets::paint_card(ui, rect, &t);
@@ -204,7 +208,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
 }
 
-fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate::forms::Form) {
+fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
     let ctx = ui.ctx();
     let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
     let area = egui::Modal::default_area(id).fade_in(false);
@@ -218,7 +222,8 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
     let screen = ctx.content_rect();
     let mut prefs = app.prefs();
     let wanted = app.panel().and_then(|p| p.measured);
-    let wanted = wanted.unwrap_or_else(|| panels::HEADER_HEIGHT + 22.0 + form_height(form) + panels::FOOTER_HEIGHT);
+    let wanted =
+        wanted.unwrap_or_else(|| form.map_or(screen.height(), |f| panels::HEADER_HEIGHT + 22.0 + form_height(f) + panels::FOOTER_HEIGHT));
     let placed = panels::window_rect(screen, &prefs, wanted);
     let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
     let size = placed.size();
@@ -260,6 +265,10 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: &crate
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
         body_scroll_style(&mut child);
         let opened = app.panel().map_or(0, |p| p.opened);
+        let Some(form) = form else {
+            crate::size_run::show(app, &mut child, ui, foot);
+            return;
+        };
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height());
         });
@@ -1234,7 +1243,7 @@ mod tests {
         let (title, mut ready) = (title.to_owned(), false);
         let mut h = egui_kittest::Harness::new_ui(move |ui| {
             if !ready {
-                theme::install_fonts(ui.ctx(), Some(crate::engine::FONT));
+                theme::install_fonts(ui.ctx(), Some(crate::engine::drawing_font()));
                 ready = true;
                 return;
             }
