@@ -219,7 +219,7 @@ fn words(language: &str) -> Words {
             contents: "Contenuti",
             page: "Pagina {page} di {total}",
             tile: "Riquadro riga {row} di {rows}, colonna {column} di {columns}",
-            print: "Stampa al 100% / Dimensioni reali. Misura entrambi gli assi prima di tagliare.",
+            print: "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
             print_check: "Controllo stampa: 100 mm",
             align: "Allinea le croci. Sovrapposizione del contenuto: {overlap} mm.",
             joint: "Giunzione",

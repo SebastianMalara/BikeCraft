@@ -1046,8 +1046,8 @@ impl TubeSheet<'_> {
             h - 19.,
             3.2,
             t(
-                "Stampa al 100% / Dimensioni effettive",
-                "Print at 100% / Actual size",
+                "Stampa al 100% / Dimensioni effettive · Non adattare",
+                "Print at 100% / Actual size · Turn off Fit to page",
             ),
         );
         lines(
@@ -1259,6 +1259,7 @@ mod tests {
             .svg
             .contains(&format!("Centre to centre  {chord:.1} mm")));
         assert!(page.svg.contains("In phase (0°)"));
+        assert!(page.svg.contains("Turn off Fit to page"));
         assert_eq!(page.svg.matches("data-cope").count(), 2);
         assert!(page.svg.find("Head tube").unwrap() < page.svg.find("Seat tube").unwrap());
         assert!(page.svg.contains("2026-12-12"));
