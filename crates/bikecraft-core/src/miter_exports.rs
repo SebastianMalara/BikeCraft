@@ -1044,12 +1044,7 @@ impl<'a> Template<'a> {
         pdf.document_info(info).title(TextStr(self.label));
         let mut font_definition = pdf.type1_font(font);
         font_definition.base_font(Name(b"Helvetica"));
-        if matches!(
-            self.language,
-            Language::De | Language::Es | Language::Fr | Language::Pt
-        ) {
-            font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
-        }
+        font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
         font_definition.finish();
         let page_refs = (0..tiles.count()).map(|i| Ref::new(5 + i as i32 * 2));
         pdf.pages(tree)
@@ -1336,32 +1331,23 @@ impl<'a> Template<'a> {
     }
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-        let win_ansi;
-        let bytes = if matches!(
-            self.language,
-            Language::De | Language::Es | Language::Fr | Language::Pt
-        ) {
-            win_ansi = text
-                .chars()
-                .map(|character| match character {
-                    '€' => 0x80,
-                    'Œ' => 0x8c,
-                    '’' => 0x92,
-                    'œ' => 0x9c,
-                    '–' => 0x96,
-                    '—' => 0x97,
-                    value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
-                })
-                .collect::<Vec<_>>();
-            win_ansi.as_slice()
-        } else {
-            text.as_bytes()
-        };
+        let bytes = text
+            .chars()
+            .map(|character| match character {
+                '€' => 0x80,
+                'Œ' => 0x8c,
+                '’' => 0x92,
+                'œ' => 0x9c,
+                '–' => 0x96,
+                '—' => 0x97,
+                value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
+            })
+            .collect::<Vec<_>>();
         content
             .begin_text()
             .set_font(Name(b"F1"), size)
             .next_line(pt(x), pt(y))
-            .show(Str(bytes))
+            .show(Str(&bytes))
             .end_text();
     }
 }
@@ -1474,6 +1460,20 @@ impl Tiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bench_symbols_use_winansi_in_both_languages() {
+        for language in [Language::It, Language::En] {
+            let template = Template::drill("Ø × ° estremità", language, 80.);
+            let pdf = template.pdf(Paper::A4, "", "", None);
+            assert!(String::from_utf8_lossy(&pdf).contains("/WinAnsiEncoding"));
+            let mut text = Content::new();
+            template.pdf_text(&mut text, 10., 10., 10., template.label);
+            let bytes = text.finish();
+            let text = String::from_utf8_lossy(&bytes).to_uppercase();
+            assert!(text.contains("D820D720B02065737472656D6974E0"), "{text}");
+        }
+    }
 
     #[test]
     fn single_template_worker_matches_direct_files_and_bounds_tiling() {
