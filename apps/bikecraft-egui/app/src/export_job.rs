@@ -198,7 +198,7 @@ function start() {
   };
   return w;
 }
-export function export_run(job) {
+export async function export_run(job) {
   const w = start(), id = ++next;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
@@ -225,7 +225,7 @@ export function fetch_fonts() {
 
     struct Pending {
         name: String,
-        cmd: Option<&'static str>,
+        panel: Option<u64>,
         then: Option<Then>,
     }
 
@@ -278,12 +278,12 @@ export function fetch_fonts() {
         if busy() {
             return Ok(());
         }
-        let cmd = app.panel().map(|p| p.cmd);
+        let panel = app.panel().map(|p| p.opened);
         let json = job.to_json();
         drop(job);
         let ctx = STATE.with_borrow_mut(|s| {
             s.error = None;
-            s.pending = Some(Pending { name: name.clone(), cmd, then });
+            s.pending = Some(Pending { name: name.clone(), panel, then });
             s.ctx.clone()
         });
         let promise = export_run(&json);
@@ -350,17 +350,22 @@ export function fetch_fonts() {
             s.finished.take()
         });
         if let Some((pending, outcome)) = finished {
+            // The form already painted this frame. Refresh its button and any
+            // error even when the pointer has not moved since Download.
+            ctx.request_repaint();
             match outcome {
                 Ok(()) => {
-                    if let Some(then) = pending.then {
-                        then(app);
+                    if pending.panel == app.panel().map(|p| p.opened) {
+                        if let Some(then) = pending.then {
+                            then(app);
+                        }
                     }
                 }
                 Err(error) if error.is_empty() => {}
                 Err(error) => {
                     let lang = app.lang();
                     let text = lang.f("export.worker.failed", &[("file", &pending.name), ("error", &error)]);
-                    if let Some(panel) = app.panel_mut().filter(|p| pending.cmd == Some(p.cmd)) {
+                    if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
                         panel.error = Some(text);
                     } else {
                         STATE.with_borrow_mut(|s| s.error = Some(text));

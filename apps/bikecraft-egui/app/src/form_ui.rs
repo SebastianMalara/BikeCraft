@@ -670,6 +670,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     events.push(FormEvent::Action(f.key.clone()));
                 }
                 ui.add_space(4.0);
+                if f.key == "download_pdf" {
+                    if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
+                        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+                    }
+                }
             }
         });
         if let Some(h) = &f.hint {
@@ -683,7 +688,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if let Some(pixel) = photo_point {
         crate::forms::confronta::pick_photo_point(app, pixel);
     }
-    if !form.window {
+    if !form.window && form.field("download_pdf").is_none() {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
         }

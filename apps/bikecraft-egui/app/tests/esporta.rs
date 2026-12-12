@@ -689,6 +689,9 @@ fn sheet_export_dimensions_follow_the_drawing_unless_overridden() {
         assert_eq!(app.form().unwrap().field("standards").unwrap().value, "true", "{command}");
         assert!(esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
         select(app, "standards", "false");
+        let plain = sheet::plain_page(app).unwrap();
+        let _canvas = sheet::current_page(app).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&plain, &sheet::plain_page(app).unwrap()));
         assert!(!esporta::preview_svg(app).unwrap().contains("data-annotation=\"standard-head-angle\""), "{command}");
         app.close_panel();
         app.settings.readings = false;

@@ -131,7 +131,7 @@ fn pdf_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     current_settings(c, &mut form);
     include_standards(c, &mut form);
-    form.push(button(c, "download_pdf", "sheet.downloadPdf", true));
+    form.push(button(c, "download_pdf", "sheet.downloadPdf", !export_job::busy()));
     let pages = c.app.doc().sheet.imported().len() + 1;
     if pages > 1 {
         form.heading(&c.lang.f("sheet.collection.other", &[("count", &pages.to_string())]));
@@ -676,7 +676,12 @@ fn preview_key(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) ->
     (options.show_components, &options.builder_readings).hash(&mut h);
     serde_json::to_string(&options).unwrap_or_default().hash(&mut h);
     super::quote::export_profile(app, options.grid).snapshot().to_string().hash(&mut h);
-    canvas_size(app).map(f64::to_bits).hash(&mut h);
+    // panel_content runs before the canvas gets its size. A paper PDF is
+    // independent of it: alternating between the fallback and actual size
+    // would solve the plain sheet twice per frame and stall input.
+    if cmd != "export_pdf" {
+        canvas_size(app).map(f64::to_bits).hash(&mut h);
+    }
     h.finish()
 }
 

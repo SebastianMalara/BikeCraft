@@ -181,6 +181,7 @@ pub struct State {
     options: RefCell<Option<Options>>,
     pub(crate) refresh_draft: Cell<bool>,
     rendered: RefCell<Option<Rendered>>,
+    plain: RefCell<Option<Rendered>>,
     raster: Option<Raster>,
     pub view: View,
     pub centerlines: bool,
@@ -196,6 +197,7 @@ impl Default for State {
             options: RefCell::default(),
             refresh_draft: Cell::default(),
             rendered: RefCell::default(),
+            plain: RefCell::default(),
             raster: None,
             view: View::default(),
             centerlines: true,
@@ -286,8 +288,8 @@ fn render(engine: &Engine, payload: &Value, lang: Lang, label: String) -> Result
     Ok(Page { label, svg: result["svg"].as_str().ok_or_else(missing)?.into(), page_mm, metadata: metadata.clone() })
 }
 
-fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String) -> Result<Arc<Page>, String> {
-    let mut rendered = doc.sheet.rendered.borrow_mut();
+fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String, cache: &RefCell<Option<Rendered>>) -> Result<Arc<Page>, String> {
+    let mut rendered = cache.borrow_mut();
     if let Some(cached) = rendered.as_ref().filter(|cached| cached.key == key) {
         return cached.page.clone();
     }
@@ -324,7 +326,7 @@ fn cache_key(doc: &Doc, options: Options, lang: Lang, look: Look) -> CacheKey {
 
 pub fn current_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
     let key = cache_key(app.doc(), Options::for_app(app), app.lang(), Look::for_doc(&app.settings, app.doc()));
-    cached_page(&app.engine, app.doc(), key, app.doc_name())
+    cached_page(&app.engine, app.doc(), key, app.doc_name(), &app.doc().sheet.rendered)
 }
 
 /// The current sheet without the standard readings, for exports that leave
@@ -337,7 +339,9 @@ pub fn plain_page(app: &BikeCraftApp) -> Result<Arc<Page>, String> {
     }
     options.builder_readings.clear();
     let key = cache_key(app.doc(), options, app.lang(), look.without_readings());
-    render_with_look(&app.engine, app.doc(), &key, key.options.page_label(app.doc_name())).map(Arc::new)
+    // Keep the export preview available for the download without evicting
+    // the dimensioned drawing on the canvas.
+    cached_page(&app.engine, app.doc(), key, app.doc_name(), &app.doc().sheet.plain)
 }
 
 /// The current sheet is first. Imported sheets keep their paper and view,
@@ -729,7 +733,7 @@ pub fn show_detached(app: &mut BikeCraftApp, ctx: &egui::Context) {
         let title = format!("{} · {}", doc.name(lang), lang.t("detached.title"));
         let options = Options::for_doc(&app.settings, doc);
         let look = Look::for_doc(&app.settings, doc);
-        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang, look), doc.name(lang));
+        let page = cached_page(&app.engine, doc, cache_key(doc, options, lang, look), doc.name(lang), &doc.sheet.rendered);
         let id = detached_id(doc);
         ctx.show_viewport_deferred(id, egui::ViewportBuilder::default().with_title(title).with_inner_size([900.0, 650.0]), move |ui, _| {
             if ui.input(|input| input.viewport().close_requested()) {

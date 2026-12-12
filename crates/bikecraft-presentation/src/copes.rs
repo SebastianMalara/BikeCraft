@@ -68,12 +68,33 @@ impl Copes {
                 );
             }
         }
-        if let Ok(report) = resolved_miter_profile(spec, frame, "seat_bb") {
-            if let Some(base) = End::read(&report, &Value::Null, false) {
-                ends.insert("seat_tube".into(), [Some(base), None]);
-            }
-        }
+        // The seat can still receive a top tube without a resolved BB cut.
+        let base = resolved_miter_profile(spec, frame, "seat_bb")
+            .ok()
+            .and_then(|report| End::read(&report, &Value::Null, false));
+        ends.insert("seat_tube".into(), [base, None]);
         Self { ends, pose }
+    }
+
+    // The projected rim can be concave and can stop just short of the host
+    // at its centre (fit gap). Mask through the first full section, so the
+    // host edge breaks once between the two outside generators.
+    pub(super) fn masks(&self, host: &str) -> Vec<Vec<super::IntPoint>> {
+        let joints: &[(&str, usize)] = match host {
+            "head_tube" => &[("top_tube", 1), ("down_tube", 1)],
+            "seat_tube" => &[("top_tube", 0), ("down_tube", 0), ("seat_drive", 0)],
+            _ => return Vec::new(),
+        };
+        joints
+            .iter()
+            .filter_map(|&(role, i)| {
+                let cut = self.ends.get(role)?[i].as_ref()?;
+                let points = cut.profile.iter().flat_map(|&(at, pt)| {
+                    [pt, cut.advance(pt, at, cut.depth)].map(|p| project(self.pose.place(p), true))
+                });
+                Some(super::outline_points(convex_hull(points.collect())))
+            })
+            .collect()
     }
 
     pub(super) fn round_outline(
@@ -175,7 +196,7 @@ impl Copes {
         );
         // The rim and the outside skin define the outline. In particular,
         // rounding slivers between projected strips cannot become weld lines.
-        Some(union_outline(strips.into_iter(), true))
+        Some(union_outline(strips.into_iter(), true, &self.masks(role)))
     }
 }
 
