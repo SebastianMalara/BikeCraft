@@ -516,6 +516,11 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     boss reports placement with station, surface point, tangent, radial,
     true normal, angle_deg and perimeter_mm; legacy mounts also report
     migrated_placement, the equivalent placement at the same point.
+    For a down tube shifter pair use equipment bosses, count 2, thread M5,
+    placement {reference: joint, joint: down_head_joint, offset_mm: -120, angle_deg: 90}
+    and trunnions {style: flats|square, flat_deg, hardware, routing: exposed|stops|adapters|continuous,
+    right_stop, left_stop, bar_shifters, lever_length_mm, lever_width_mm, start_deg, end_deg, lock_deg}.
+    Empty stop IDs create linked stops. The thread never drills the tube.
     """
     updated = native_runtime.run("assembly.accessories", {"document": document, "mounts": mounts})["document"]
     result = native_runtime.run("assembly.solve", {"document": updated})

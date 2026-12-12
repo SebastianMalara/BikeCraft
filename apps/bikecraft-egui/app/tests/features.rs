@@ -498,3 +498,36 @@ fn placement_follows_the_local_oval_and_names_a_flat_face() {
         }
     }
 }
+
+#[test]
+fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "down-tube-shifters");
+    let id = "attacco-1";
+    assert_eq!(features::markers(a).iter().filter(|(k, _)| k == "m:attacco-1").count(), 2);
+    assert!(features::outlines(a).is_empty());
+    assert!(a.form().unwrap().field("r.section").is_some());
+    set(a, "from_head", "135");
+    set(a, "pair.flat_deg", "20");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    assert_eq!(mount(a, id)["placement"]["offset_mm"], -135.);
+    assert_eq!(mount(a, id)["trunnions"]["flat_deg"], 20.);
+    for mode in ["stops", "adapters", "continuous", "stops"] {
+        a.form_instant("pair.routing", mode);
+        assert!(error(a).is_none(), "{:?}", error(a));
+        assert_eq!(mount(a, id)["trunnions"]["routing"], mode);
+        let m = solved(a, "mounts", id);
+        assert_eq!(m["routes"].as_array().unwrap().len(), if mode == "continuous" { 2 } else { 4 });
+        assert_eq!(
+            m["primitives"].as_array().unwrap().len(),
+            match mode {
+                "stops" => 8,
+                "adapters" => 4,
+                _ => 2,
+            }
+        );
+    }
+    a.go_to(a.doc().history.current() - 1);
+    assert_eq!(mount(a, id)["trunnions"]["routing"], "continuous");
+}

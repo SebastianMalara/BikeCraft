@@ -164,3 +164,31 @@ def test_feature_step_keeps_bodies_volumes_and_hole_positions(tmp_path):
             stock = 2 * math.pi * abs(moment)
         volume, _ = solids[names.index(host)]
         assert 0 < stock - volume < 0.01 * stock, host
+
+
+@pytest.mark.parametrize(('style', 'section'), [
+    ('flats', None), ('square', None), ('flats', 'oval'), ('square', 'rectangular'),
+])
+def test_shifter_step_keeps_bores_on_bosses_and_down_tube_intact(tmp_path, style, section):
+    pair = {'id': 'shift', 'equipment': 'bosses', 'thread': 'M5',
+            'placement': {'reference': 'joint', 'joint': 'down_head_joint', 'offset_mm': -120, 'angle_deg': 90},
+            'trunnions': {'style': style, 'routing': 'stops', 'flat_deg': 20}}
+    frame = run('project.new', {'preset': 'road'})['document']
+    if section:
+        frame['geometry']['tube_overrides'] = {'down_tube': {
+            'stock_length_mm': 1000, 'source': 'Test section',
+            'stations': [{'kind': section, 's_mm': station, 'width_mm': 40, 'height_mm': 28,
+                          'wall_mm': 1.2, 'corner_radius_mm': 3 if section == 'rectangular' else 0}
+                         for station in (0, 1000)],
+        }}
+    document = run('assembly.accessories', {'document': frame, 'mounts': [pair]})['document']
+    plan = run('project.cad_plan', {'document': document})
+    assert plan['features']['holes'] == []
+    solved = run('assembly.solve', {'document': document, 'space': 'ground'})
+    path = tmp_path / 'shifters.step'
+    path.write_text(run('project.cad_step', {'document': document})['step'])
+    solids = dict(zip([b['name'] for b in plan['bodies']], reopen(path), strict=True))
+    for boss in solved['accessories']['mounts'][0]['bosses']:
+        name = 'feature_' + boss['placement']['feature_id']
+        assert has_cylinder(solids[name][1], 2.5, boss['base_mm'], boss['axis'])
+        assert not has_cylinder(solids['down_tube'][1], 2.5, boss['base_mm'], boss['axis'])

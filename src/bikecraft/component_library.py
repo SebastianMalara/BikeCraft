@@ -156,7 +156,7 @@ def validate_preset(value, *, allow_unsupported=False):
     elif family in ('cable_guide','cable_port','cable_stop','cable_clip'):
         from .cables import CableGuide
         CableGuide.model_validate({'id':'preset','kind':family.removeprefix('cable_'),**params})
-    elif family=='feature_boss':
+    elif family in ('feature_boss', 'feature_trunnion'):
         from .accessories import AccessoryMount
         AccessoryMount.model_validate({'id':'preset', **params})
     elif family=='feature_port':

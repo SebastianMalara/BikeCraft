@@ -182,6 +182,23 @@ pub enum Shape {
         base: Box<Shape>,
         holes: Vec<WallHole>,
     },
+    /// One hollow braze-on. The preview uses the projected outer and bore
+    /// contours. STEP cuts the nominal M5 bore and the local tube seat.
+    Trunnion {
+        saddle_sections: Vec<Vec<Vector>>,
+        center_mm: Vector,
+        axis: Vector,
+        x_axis: Vector,
+        height_mm: f64,
+        radius_mm: f64,
+        square: bool,
+        origin_mm: Vector,
+        tangent: Vector,
+        tube_radius_mm: f64,
+        axis_u: Option<Vector>,
+        oval: Option<Point2>,
+        polygon: Vec<Point2>,
+    },
     /// A joint's nominal fillet or bead (#234): a closed ring through closed
     /// sections of equal size, smooth (periodic B-spline) in STEP and faceted
     /// in the preview. The STEP body matches the faceted ring's volume.
@@ -193,7 +210,6 @@ pub enum Shape {
 /// The volume of the faceted ring through closed `sections` of equal size,
 /// the last joined to the first: positive when the normal along a section,
 /// then on to the next section, points out of the ring.
-#[cfg(not(target_family = "wasm"))]
 pub fn ring_volume(sections: &[Vec<Vector>]) -> f64 {
     let size = sections.first().map_or(0, Vec::len);
     let point = |i: usize, j: usize| sections[i % sections.len()][j % size];

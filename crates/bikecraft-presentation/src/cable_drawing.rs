@@ -252,7 +252,13 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
 /// angle, under the drawing and any port schedule.
 pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bounds: &mut [f64; 4]) {
     let holes = bikecraft_core::drill_rows(resolved);
-    if holes.is_empty() {
+    let pairs: Vec<_> = resolved["accessories"]["mounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["trunnions"].is_object())
+        .collect();
+    if holes.is_empty() && pairs.is_empty() {
         return;
     }
     let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
@@ -284,6 +290,24 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
             raw(&h["thread"].as_str().unwrap_or("—").replace('_', " ")),
             raw(&number(&h["tool_angle_deg"], "°")),
         ]);
+    }
+    if !pairs.is_empty() {
+        rows[0][0] = label("feature");
+    }
+    for pair in pairs {
+        for b in pair["bosses"].as_array().into_iter().flatten() {
+            let at = &b["placement"];
+            rows.push(vec![
+                raw(at["feature_id"].as_str().unwrap_or_default()),
+                label("braze_only"),
+                label("down_tube"),
+                raw(&number(&at["station_mm"], "")),
+                raw(&number(&at["angle_deg"], "°")),
+                raw("—"),
+                raw("M5"),
+                raw("—"),
+            ]);
+        }
     }
     let y = bounds[1] + bounds[3] + font * 1.5;
     write!(

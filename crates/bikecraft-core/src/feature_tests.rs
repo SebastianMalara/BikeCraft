@@ -1636,3 +1636,222 @@ fn the_shell_drain_steers_clear_of_a_boss_under_the_bb() {
     assert!(shell["proposal"].is_object() && shell["blocked_by_hole"].is_null());
     assert_ne!(shell["proposal"]["placement"]["offset_mm"], 0.);
 }
+
+fn shifters() -> Value {
+    json!({"id":"pair","equipment":"bosses","thread":"M5",
+      "placement":{"reference":"joint","joint":"down_head_joint","offset_mm":-120,"angle_deg":90},
+      "trunnions":{}})
+}
+
+#[test]
+fn trunnions_are_one_mirrored_pair_without_any_tube_hole() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    let solved = assembly::solve(&doc, &r).unwrap();
+    let m = &solved["accessories"]["mounts"][0];
+    assert!(m["tube_hole_mm"].is_null());
+    assert!(crate::drill_rows(&solved).is_empty());
+    assert_eq!(m["coaxial"], true);
+    assert_eq!(m["clearance"]["status"], "missing_lever");
+    for (i, sign) in [(0, 1.), (1, -1.)] {
+        let b = &m["bosses"][i];
+        assert!(
+            (m["tube_length_mm"].as_f64().unwrap() - 120. - b["station_mm"].as_f64().unwrap())
+                .abs()
+                < 1e-6
+        );
+        assert!(v(&b["base_mm"])[1] * sign < 0.);
+        assert_eq!(b["placement"]["angle_deg"], 90. * sign);
+        assert!(b["edge_mm"].as_f64().unwrap() < 120.);
+    }
+}
+
+#[test]
+fn trunnion_routing_and_sweep_follow_the_pair() {
+    let r = resources();
+    let mut m = feature(&presets("feature_trunnion")[0], "shift");
+    component_library::validate(&presets("feature_trunnion")[0], false).unwrap();
+    let doc = assembly::add_front_end(&road(&r), &json!({}), &r).unwrap();
+    let solve = |m: &Value, bottle: bool| {
+        let mut mounts = vec![m.clone()];
+        if bottle {
+            mounts.push(
+                json!({"id":"water","placement":{"reference":"end","offset_mm":80,"angle_deg":0}}),
+            );
+        }
+        let doc = assembly::set_accessories(&doc, &mounts, &r).unwrap();
+        assembly::solve(&doc, &r).unwrap()["accessories"]["mounts"][0].clone()
+    };
+    let before = solve(&m, false);
+    assert_eq!(before["supported"], true);
+    assert_eq!(before["routes"].as_array().unwrap().len(), 2);
+    m["trunnions"]["flat_deg"] = json!(30);
+    m["trunnions"]["routing"] = json!("stops");
+    let after = solve(&m, false);
+    assert_eq!(
+        after["bosses"][0]["base_mm"],
+        before["bosses"][0]["base_mm"]
+    );
+    assert_ne!(
+        after["bosses"][0]["flat_axis"],
+        before["bosses"][0]["flat_axis"]
+    );
+    assert_eq!(after["routes"].as_array().unwrap().len(), 4);
+    m["trunnions"] = json!({"lever_length_mm":85,"lever_width_mm":12,"start_deg":0,"end_deg":160});
+    assert_eq!(solve(&m, false)["clearance"]["status"], "missing_lock");
+    m["trunnions"]["lock_deg"] = json!(50);
+    let check = &solve(&m, true)["clearance"];
+    assert_eq!(check["contact"], true, "{check}");
+    assert!(
+        check["obstacle"].as_str().unwrap().starts_with("water"),
+        "{check}"
+    );
+    m["placement"]["offset_mm"] = json!(-50);
+    m["trunnions"]["start_deg"] = json!(-130);
+    m["trunnions"]["end_deg"] = json!(10);
+    let fork = &solve(&m, false)["clearance"];
+    assert_eq!(fork["contact"], true, "{fork}");
+    assert!(matches!(
+        fork["obstacle"].as_str(),
+        Some("fork_crown" | "front_tyre")
+    ));
+    m["placement"]["angle_deg"] = json!(80);
+    m["trunnions"]["routing"] = json!("adapters");
+    let adapters = solve(&m, false);
+    assert_eq!(adapters["coaxial"], false);
+    assert_eq!(adapters["clearance"]["status"], "adapters");
+}
+
+#[test]
+fn trunnion_saddles_follow_both_tube_faces_and_leave_separate_ports_alone() {
+    let r = resources();
+    for (kind, width) in [("round", 32.), ("oval", 40.), ("rectangular", 30.)] {
+        let mut doc = road(&r);
+        let station = |s| json!({"kind":kind,"width_mm":width,"height_mm":if kind=="round"{width}else{28.},"wall_mm":1.2,"corner_radius_mm":if kind=="rectangular"{3.}else{0.},"s_mm":s});
+        doc["geometry"]["tube_overrides"] = json!({"down_tube":{"stock_length_mm":1000,"source":"Test section","stations":[station(0),station(1000)]}});
+        let doc = assembly::set_accessories(&doc, &[shifters()], &r).unwrap();
+        let solved = assembly::solve(&doc, &r).unwrap();
+        let m = &solved["accessories"]["mounts"][0];
+        for i in 0..2 {
+            let b = &m["bosses"][i];
+            assert!((v(&b["base_mm"])[1].abs() - width / 2.).abs() < 1e-6);
+            let wall = &m["primitives"][i]["saddle_sections"][12][0];
+            assert_eq!(b["developed_mm"].as_array().unwrap().len(), 48);
+            assert_eq!(v(wall)[1].abs() < width / 2. - 0.01, kind != "rectangular");
+        }
+    }
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    let solved = solve_ports(
+        &doc,
+        json!([port("port", json!({}), (6., 6.))]),
+        json!([]),
+        &r,
+    );
+    let rows = crate::drill_rows(&solved);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], "port");
+}
+
+#[test]
+fn trunnion_templates_are_registered_placements_not_drill_operations() {
+    let r = resources();
+    let mut m = shifters();
+    m["trunnions"] = json!({"routing":"stops","flat_deg":15});
+    let doc = assembly::set_accessories(&road(&r), &[m], &r).unwrap();
+    let report = workshop(&doc, &r);
+    let warning = "Brazing position only. Do not drill the tube.";
+    assert_eq!(report["trunnions"][0]["instruction"], warning);
+    assert_eq!(report["drilling"]["holes"], json!([]));
+    assert!(!report["drilling_csv"].as_str().unwrap().contains("pair"));
+    let spec = crate::models::frame_spec(&doc["frame"]["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &r).unwrap();
+    assert!(assembly::cnc_mounts(&doc, &frame, &spec, "down_tube")
+        .unwrap()
+        .is_empty());
+    let report = miter(
+        &doc,
+        "down_head",
+        json!({"template_revision":"decaf12345","template_format":"dxf"}),
+        &r,
+    );
+    let svg = report["template_svg"].as_str().unwrap();
+    assert!(svg.contains(warning) && svg.contains("decaf12345") && svg.contains("vertical-100mm"));
+    let dxf = decoded(&report["template_export"]);
+    assert!(dxf.contains("BRAZE") && !dxf.contains("HOLES"));
+    assert_eq!(report["holes"], json!([]));
+    let marks = report["placements"].as_array().unwrap();
+    assert_eq!(marks.len(), 2);
+    for mark in marks {
+        assert!((mark["wrap_mm"][1].as_f64().unwrap() - 120.).abs() < 1e-6);
+        assert!(mark["caption"].as_str().unwrap().contains("+15.0"));
+    }
+    for paper in ["a4", "a3", "letter"] {
+        let pdf = miter(
+            &doc,
+            "down_head",
+            json!({"template_format":"pdf","paper":paper}),
+            &r,
+        );
+        let text = decoded(&pdf["template_export"]);
+        assert!(
+            text.contains(warning) && text.contains("100 x 100 mm"),
+            "{paper}"
+        );
+        assert!(
+            text.contains("R +15.0 deg") && text.contains("L +15.0 deg"),
+            "{paper}"
+        );
+    }
+    let it = miter(&doc, "down_head", json!({"template_language":"it"}), &r);
+    assert!(it["template_svg"]
+        .as_str()
+        .unwrap()
+        .contains("Solo posizione di brasatura. Non forare il tubo."));
+}
+
+#[test]
+fn shifter_routes_reuse_stops_and_point_towards_the_installed_shell_guide() {
+    let r = resources();
+    let mut m = shifters();
+    m["trunnions"]["routing"] = json!("stops");
+    let wired = assembly::set_cables(
+        &road(&r),
+        &json!({"guides":[
+            {"id":"existing","kind":"stop","tube":"down_tube","placement":{
+                "reference":"joint","joint":"down_head_joint","offset_mm":-165,"angle_deg":90}},
+            {"id":"shell","kind":"guide","tube":"bb_shell","placement":{
+                "reference":"joint","joint":"bb","offset_mm":-10,"angle_deg":180}}
+        ]}),
+        &r,
+    )
+    .unwrap();
+    let solve = |m: &Value| {
+        let doc = assembly::set_accessories(&wired, std::slice::from_ref(m), &r).unwrap();
+        assembly::solve(&doc, &r).unwrap()
+    };
+    let auto = solve(&m);
+    let pair = &auto["accessories"]["mounts"][0];
+    assert_eq!(pair["routes"][0]["fittings"], json!(["existing"]));
+    assert_eq!(pair["routes"][1]["bb_guide"], "shell");
+    assert_eq!(
+        pair["routes"][1]["points_mm"][1],
+        auto["cables"]["guides"][1]["channels"][0]["center_mm"]
+    );
+    assert_eq!(pair["primitives"].as_array().unwrap().len(), 5);
+    assert!((pair["spacing_mm"].as_f64().unwrap() - 34.).abs() < 1e-6);
+    let shoulder = &pair["primitives"][3];
+    let sleeve = &pair["primitives"][2];
+    let direction = crate::geometry::sub(v(&shoulder["center_mm"]), v(&sleeve["center_mm"]));
+    assert!(crate::geometry::dot(direction, v(&sleeve["axis"])) < 0.);
+    m["trunnions"]["right_stop"] = json!("existing");
+    assert_eq!(
+        solve(&m)["accessories"]["mounts"][0]["routes"],
+        pair["routes"]
+    );
+    m["trunnions"]["routing"] = json!("continuous");
+    let continuous = solve(&m);
+    let pair = &continuous["accessories"]["mounts"][0];
+    assert_eq!(pair["primitives"].as_array().unwrap().len(), 2);
+    assert_eq!(pair["routes"].as_array().unwrap().len(), 2);
+    assert_eq!(pair["routes"][0]["diameter_mm"], 4.);
+}

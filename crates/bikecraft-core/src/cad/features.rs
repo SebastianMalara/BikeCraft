@@ -24,6 +24,37 @@ const HOSTS: [&str; 5] = [
 fn primitive(p: &Value) -> CoreResult<Shape> {
     let v = |key| vector(&p[key]);
     Ok(match text(p, "kind")? {
+        "trunnion" => {
+            let profile = &p["profile"];
+            let oval = if profile["kind"] == "oval" {
+                Some([
+                    number(profile, "width_mm")? / 2.,
+                    number(profile, "height_mm")? / 2.,
+                ])
+            } else {
+                None
+            };
+            let polygon = if !profile.is_null() && oval.is_none() && profile["kind"] != "round" {
+                super::read(&profile["outer"], "saddle profile")?
+            } else {
+                vec![]
+            };
+            Shape::Trunnion {
+                saddle_sections: super::read(&p["saddle_sections"], "saddle")?,
+                axis: v("axis")?,
+                x_axis: v("x_axis")?,
+                center_mm: v("center_mm")?,
+                height_mm: number(p, "height_mm")?,
+                radius_mm: number(p, "radius_mm")?,
+                square: p["square"] == true,
+                origin_mm: v("origin_mm")?,
+                tangent: v("tangent")?,
+                tube_radius_mm: number(p, "tube_radius_mm")?,
+                axis_u: v("axis_u").ok(),
+                oval,
+                polygon,
+            }
+        }
         "annulus" => {
             let (axis, t) = (v("axis")?, number(p, "thickness_mm")?);
             let center = v("center_mm")?;
@@ -118,7 +149,18 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> Core
     let mut names = Vec::new();
     let mut holes = Vec::new();
     for m in mounts {
-        let size = number(m, "tube_hole_mm")?;
+        if m["trunnions"].is_object()
+            && array(m, "bosses")?
+                .iter()
+                .any(|b| !b["developed_mm"].is_array())
+        {
+            return Err(crate::CoreError::geometry(
+                "Shifter saddle misses the tube wall",
+            ));
+        }
+        let Some(size) = m["tube_hole_mm"].as_f64() else {
+            continue;
+        };
         for boss in array(m, "bosses")? {
             let p = &boss["placement"];
             holes.push(hole(
@@ -170,7 +212,10 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> Core
     for p in primitives.into_iter().flatten().flatten() {
         let id = text(p, "id")?;
         // A mount's own primitives other than its bosses are study envelopes.
-        let boss = holes.iter().any(|(_, h)| h.id == id);
+        let boss = p["kind"] == "trunnion"
+            || p["guide_id"].is_string()
+            || id.ends_with("_adapter")
+            || holes.iter().any(|(_, h)| h.id == id);
         let name = if p["mount_id"].is_string() && !boss {
             format!("envelope_{id}")
         } else {

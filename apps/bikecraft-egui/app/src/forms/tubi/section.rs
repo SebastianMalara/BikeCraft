@@ -487,6 +487,10 @@ fn section_drag_snaps_in_millimetres() {
 /// Placement uses the projected top as zero and tangent × top as the
 /// positive quarter turn. Looking along the tube, that is clockwise.
 pub(crate) fn placement(c: &Ctx, r: &Value) -> Option<String> {
+    placement_view(c, r, None)
+}
+
+pub(crate) fn placement_view(c: &Ctx, r: &Value, opposite: Option<&Value>) -> Option<String> {
     let host = r["host"].as_str()?;
     let station = r["station_mm"].as_f64()?;
     let angle = r["angle_deg"].as_f64()?;
@@ -517,6 +521,17 @@ pub(crate) fn placement(c: &Ctx, r: &Value) -> Option<String> {
     let (mut svg, k) = outline(&s, &plane["section"], roll);
     let (sin, cos) = angle.to_radians().sin_cos();
     let (x, y) = (130. + k * radius * sin, 98. - k * radius * cos);
+    if let Some(other) = opposite {
+        let (sn, cs) = other["angle_deg"].as_f64()?.to_radians().sin_cos();
+        let other_r = if custom.is_object() {
+            (0..3).map(|i| Some((other["surface_mm"][i].as_f64()? - plane["origin_mm"][i].as_f64()?).powi(2))).sum::<Option<f64>>()?.sqrt()
+        } else {
+            radius
+        };
+        let (u, v) = (130. + k * other_r * sn, 98. - k * other_r * cs);
+        write!(svg,r#"</g><text x="130" y="18">TOP · 0°</text><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M{x} {y}L130 98L{u} {v}"/><circle cx="{x}" cy="{y}" r="5" data-theme="marker" stroke="white"/><circle cx="{u}" cy="{v}" r="5" data-theme="marker" stroke="white"/><text x="31" y="102">{}</text><text x="229" y="102">{}</text><text x="130" y="188">BB → HT · {}</text></svg>"#,c.t("pair.left"),c.t("pair.drive"),c.mm(Some(station))).unwrap();
+        return Some(svg);
+    }
     write!(svg,r#"</g><text x="130" y="20">0°</text><path d="M130 27 A71 71 0 0 1 201 98" fill="none" stroke="black"/><path d="M201 99l-5 -9h9z"/><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M130 98L{x:.2} {y:.2}"/><circle cx="{x:.2}" cy="{y:.2}" r="5" data-theme="marker" stroke="white" fill="black"/><text x="130" y="191">{angle:.1}° · {}</text></svg>"#, c.mm(Some(station))).unwrap();
     Some(svg)
 }

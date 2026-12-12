@@ -941,7 +941,7 @@ fn bottles(c: &Ctx) -> Form {
     let mut form = Form::default();
     let doc = &c.app.doc().document;
     let mut options = vec![(String::new(), c.t("attachment.new"))];
-    options.extend(mounts(doc).into_iter().filter_map(|row| {
+    options.extend(mounts(doc).into_iter().filter(|row| !row["trunnions"].is_object()).filter_map(|row| {
         let id = row["id"].as_str()?;
         let tube = row["tube"].as_str()?;
         Some((id.into(), format!("{id} · {}", super::features::tube_label(c, tube))))
