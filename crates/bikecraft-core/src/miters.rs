@@ -388,6 +388,30 @@ struct Sample {
     inner: Option<Cut>,
 }
 
+/// #295: is the developed cut trace mirror-symmetric about the front
+/// generator? A skewed seat tube makes the two frame-plane sides differ.
+fn symmetric_trace(samples: &[Sample]) -> bool {
+    let n = samples.len();
+    if n < 4 {
+        return true;
+    }
+    for (i, sample) in samples.iter().enumerate() {
+        // The developed trace includes both seam edges (0 and 360 degrees).
+        let mirror = &samples[n - 1 - i];
+        for (a, b) in [
+            (&sample.outer, &mirror.outer),
+            (&sample.inner, &mirror.inner),
+        ] {
+            match (a.as_ref(), b.as_ref()) {
+                (Some(a), Some(b)) if (a.axial_mm - b.axial_mm).abs() <= 1e-6 => {}
+                (None, None) => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
 #[derive(Serialize)]
 struct FlangeCheck {
     center_angle_deg: f64,
@@ -690,6 +714,103 @@ fn seat_envelope(
     ))
 }
 
+/// #295: the seat tube as a straight source along its tangent at the bottom
+/// bracket. The standard bent tube uses its lower straight (BB to the bend
+/// entry); a custom seat tube uses the end tangent of its first path segment.
+fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
+    let bb = decode_point(&frame["points"]["bb"]);
+    let custom = &frame["tubing"]["seat_tube"];
+    let (length, tangent, diameter, profile, code, source_id): (
+        f64,
+        Point,
+        f64,
+        Vec<Value>,
+        &str,
+        String,
+    ) = if custom.is_null() {
+        let curve = &frame["seat_curve"];
+        let samples = curve["samples"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat samples"))?;
+        let first = samples
+            .first()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat samples"))?;
+        let next = samples
+            .get(1)
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat samples"))?;
+        let tangent = unit(sub(decode_point(next), decode_point(first)))?;
+        let length = norm(sub(decode_point(&frame["points"]["seat_top"]), bb));
+        (
+            length,
+            tangent,
+            spec.seat_od,
+            vec![json!([0., spec.seat_wall]), json!([length, spec.seat_wall])],
+            "DECLARED",
+            "resolved seat tube".into(),
+        )
+    } else {
+        let stations = custom["stations"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat stations"))?;
+        let first = stations
+            .first()
+            .and_then(|station| station["section"]["width_mm"].as_f64())
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat diameter"))?;
+        if stations.iter().any(|station| {
+            let section = &station["section"];
+            section["kind"] != "round"
+                || (section["width_mm"].as_f64().expect("resolved width") - first).abs() > EPS
+        }) {
+            return Err(CoreError::geometry(
+                "Miter development requires a round seat target of constant outer diameter",
+            ));
+        }
+        let segments = custom["path"]["segments"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat segments"))?;
+        let segment = segments
+            .first()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat segments"))?;
+        let start = decode_point(&segment["start_mm"]);
+        let tangent = if segment["kind"] == "arc" {
+            let centre = decode_point(&segment["center_mm"]);
+            unit(cross(decode_point(&segment["normal"]), sub(start, centre)))?
+        } else {
+            unit(sub(decode_point(&segment["end_mm"]), start))?
+        };
+        let length = custom["path"]["length_mm"]
+            .as_f64()
+            .ok_or_else(|| CoreError::geometry("Missing resolved seat length"))?;
+        let profile = stations
+            .iter()
+            .map(|station| {
+                json!([
+                    station["s_mm"].as_f64(),
+                    station["section"]["wall_mm"].as_f64()
+                ])
+            })
+            .collect();
+        (
+            length,
+            tangent,
+            first,
+            profile,
+            "CUSTOM",
+            custom["source"]
+                .as_str()
+                .unwrap_or("project seat tube")
+                .into(),
+        )
+    };
+    let start = bb;
+    let end = add(start, scale(tangent, length));
+    Ok(
+        json!({"start":start,"end":end,"length":length,"profile":profile,
+        "stock":{"code":code, "source_id":source_id, "od":diameter, "length":length},
+        "trim_start":0., "trim_end":0.}),
+    )
+}
+
 /// The same finite mating surfaces drive snapping, developments and CAD cutters.
 pub fn extra_host_envelope(
     spec: &FrameSpec,
@@ -815,6 +936,7 @@ pub(crate) fn study_resolved(
     };
     let extra_role;
     let (role, label, rear) = match joint {
+        "seat_bb" => ("seat_tube", "Piantone → movimento", false),
         "top_head" => ("top_tube", "Orizzontale → sterzo", false),
         "top_seat" => ("top_tube", "Orizzontale → piantone", false),
         "down_head" => ("down_tube", "Obliquo → sterzo", false),
@@ -915,6 +1037,7 @@ pub(crate) fn study_resolved(
         }
     }
     let rear_tube;
+    let seat_tube;
     let tube = if let Some((t, _)) = extra {
         rear_tube = json!({"start":t["start"], "end":t["end"],"profile":[[0.,t["wall_mm"]],[t["length_mm"],t["wall_mm"]]],
             "stock":{"code":t["material"],"source_id":"declared","od":t["diameter_mm"]}});
@@ -955,6 +1078,11 @@ pub(crate) fn study_resolved(
             "profile":[[0.,wall],[length,wall]],
             "stock":{"code":"DECLARED", "source_id":source_id, "od":stay["diameter_mm"]}});
         &rear_tube
+    } else if joint == "seat_bb" {
+        // #295: the seat tube's own BB cope, developed from the tangent at the
+        // bottom-bracket end (a bent or curved tube does not follow its chord).
+        seat_tube = seat_source(spec, frame)?;
+        &seat_tube
     } else {
         &frame["tubes"][role]
     };
@@ -1047,7 +1175,9 @@ pub(crate) fn study_resolved(
         };
     }
     let mut taper = 0.;
-    if let Some(stock) = spec.tube_overrides.get(role) {
+    // #295: the seat-tube cope is developed from a synthetic straight source
+    // along the end tangent, so a custom curved tube needs no taper check.
+    if let Some(stock) = spec.tube_overrides.get(role).filter(|_| joint != "seat_bb") {
         let stations = frame["tubing"][role]["stations"]
             .as_array()
             .expect("resolved stock stations");
@@ -1296,6 +1426,21 @@ pub(crate) fn study_resolved(
         let max = cuts.map(|c| c.axial_mm).reduce(f64::max);
         min.zip(max).map(|(min, max)| [min, max])
     };
+    // #295: the seat-tube cope marks the frame-plane generators. A trace that
+    // is not mirror-symmetric about them needs its front side called out.
+    let frame_plane = (joint == "seat_bb").then(|| {
+        // A bent or custom seat tube does not follow its chord, so its sides
+        // are not interchangeable even when the sampled cope mirrors cleanly.
+        let custom = &frame["tubing"]["seat_tube"];
+        let curved = !custom.is_null()
+            && custom["path"]["segments"]
+                .as_array()
+                .is_some_and(|segments| segments.len() > 1 || segments[0]["kind"] == "arc");
+        let offset = spec.seat_bend_offset.abs() > 1e-9
+            || frame["seat_curve"]["radius"].is_number()
+            || curved;
+        (0., circumference / 2., offset || !symmetric_trace(&samples))
+    });
     let template = (status != "incomplete" && (render_svg || export.is_some())).then(|| {
         let outer = samples
             .iter()
@@ -1322,13 +1467,17 @@ pub(crate) fn study_resolved(
                 mark,
             );
         }
-        Template::new(
+        let template = Template::new(
             label,
             status == "target_end_contact",
             clock,
             [outer, inner],
             mark,
-        )
+        );
+        match frame_plane {
+            Some((front, back, asymmetric)) => template.with_frame_plane(front, back, asymmetric),
+            None => template,
+        }
     });
     // #230: the member's holes on this end's half, on a round cylindrical
     // wrap of the same length (an oval or tapered host has a drill wrap).
@@ -1413,6 +1562,19 @@ pub(crate) fn study_resolved(
         "partial_without_internal_target": socket.is_some_and(|r| r.partial) && !partial,
         "cutters": cutter_rows,
     });
+    if joint == "seat_bb" {
+        // #295: the workshop cuts this end to the long point of its cope.
+        let depths = range(false);
+        let kind = result["cut_profile"]["kind"].as_str().unwrap_or("miter");
+        result["cut_profile"]["cope"] = json!(matches!(kind, "miter" | "partial"));
+        result["cut_profile"]["long_point_mm"] = json!(depths.map(|d| d[0]));
+        result["cut_profile"]["short_point_mm"] = json!(depths.map(|d| d[1]));
+        if let Some((front, back, asymmetric)) = frame_plane {
+            result["template_frame_plane"] = json!({
+                "front_wrap_mm":front, "back_wrap_mm":back, "asymmetric":asymmetric
+            });
+        }
+    }
     if !holes.is_empty() {
         result["holes"] = crate::hole_wrap::report(&holes);
     }

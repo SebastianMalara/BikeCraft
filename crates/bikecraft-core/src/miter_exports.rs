@@ -88,6 +88,14 @@ impl Language {
                 "Tube diagonal → douille de direction",
                 "Tubo diagonal → tubo de direção",
             ),
+            "seat_bb" => self.choose(
+                original,
+                "Seat tube → bottom bracket",
+                "Sitzrohr → Tretlagergehäuse",
+                "Tubo del sillín → caja del pedalier",
+                "Tube de selle → boîtier de pédalier",
+                "Tubo do selim → caixa do movimento pedaleiro",
+            ),
             "down_bb" => self.choose(
                 original,
                 "Down tube → bottom bracket only",
@@ -295,6 +303,15 @@ impl Paper {
     }
 }
 
+/// #295: the frame plane on a seat-tube wrap. Front is the forward generator,
+/// back is its opposite; a skewed cope is not symmetric about them.
+#[derive(Clone, Copy)]
+pub(crate) struct FramePlane {
+    pub(crate) front: f64,
+    pub(crate) back: f64,
+    pub(crate) asymmetric: bool,
+}
+
 pub(crate) struct Template<'a> {
     label: &'a str,
     language: Language,
@@ -308,6 +325,8 @@ pub(crate) struct Template<'a> {
     /// #233: the lug socket or sleeve overlap line and its depth past the cut.
     mark: Vec<Point>,
     mark_depth: f64,
+    /// #295: the frame-plane generators on a seat-tube wrap.
+    frame_plane: Option<FramePlane>,
     /// #230: feature holes in the wrap's coordinates.
     holes: Vec<WrapHole>,
     /// A drill-only wrap: a datum line in place of the cut.
@@ -346,6 +365,7 @@ impl<'a> Template<'a> {
             inner,
             mark,
             mark_depth,
+            frame_plane: None,
             holes: Vec::new(),
             drill: false,
             flat: false,
@@ -437,7 +457,26 @@ impl<'a> Template<'a> {
     }
 
     fn legend(&self) -> &'static str {
-        if self.flat {
+        if self.frame_plane.is_some_and(|plane| plane.asymmetric) {
+            self.language.choose(
+                "Esterno continuo - interno tratteggiato - cope asimmetrica - Front sul piano del telaio - stampa al 100%",
+                "Solid outer - dashed inner - asymmetric cope - Front on the frame plane - print at 100%",
+                "Außen durchgezogen - innen gestrichelt - asymmetrische Ausklinkung - Front in der Rahmenebene - bei 100 % drucken",
+                "Exterior continuo - interior discontinuo - entallado asimétrico - Front en el plano del cuadro - imprimir al 100 %",
+                "Extérieur plein - intérieur pointillé - grugeage asymétrique - Front dans le plan du cadre - imprimer à 100 %",
+                "Exterior contínuo - interior tracejado - cope assimétrico - Front no plano do quadro - imprimir a 100 %",
+            )
+        } else if self.frame_plane.is_some() {
+            self.language.choose(
+                // ASCII only: the PDF header stays a literal string, not a hex escape.
+                "Esterno continuo - interno tratteggiato - piano del telaio: anteriore / posteriore - stampa al 100%",
+                "Solid outer - dashed inner - frame plane: Front / Back - print at 100%",
+                "Außen durchgezogen - innen gestrichelt - Rahmenebene: vorn / hinten - bei 100 % drucken",
+                "Exterior continuo - interior discontinuo - plano del cuadro: delantero / trasero - imprimir al 100 %",
+                "Extérieur plein - intérieur pointillé - plan du cadre : avant / arrière - imprimer à 100 %",
+                "Exterior contínuo - interior tracejado - plano do quadro: frente / trás - imprimir a 100 %",
+            )
+        } else if self.flat {
             self.language.choose(
                 "Sagoma piana 1:1 · stampa al 100%",
                 "Flat pattern 1:1 · print at 100%",
@@ -542,10 +581,22 @@ impl<'a> Template<'a> {
             inner,
             mark,
             mark_depth,
+            frame_plane: None,
             holes: Vec::new(),
             drill: false,
             flat: false,
         }
+    }
+
+    /// #295: mark the frame-plane generators and whether the cope is
+    /// asymmetric about them, for a seat-tube bottom-bracket wrap.
+    pub(crate) fn with_frame_plane(mut self, front: f64, back: f64, asymmetric: bool) -> Self {
+        self.frame_plane = Some(FramePlane {
+            front,
+            back,
+            asymmetric,
+        });
+        self
     }
 
     /// The socket mark's caption, e.g. "Socket depth mark · 20 mm".
@@ -691,9 +742,18 @@ impl<'a> Template<'a> {
         if self.flat {
             svg.push_str(r#"</g><g fill="none" stroke-width="0.25">"#);
         } else {
+            let (first_label, middle_label, last_label) = if self.frame_plane.is_some() {
+                let front =
+                    language.choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE");
+                let back =
+                    language.choose("POSTERIORE", "BACK", "HINTEN", "TRASERO", "ARRIÈRE", "TRÁS");
+                (front, back, front)
+            } else {
+                (top, bottom_label, top)
+            };
             let _ = write!(
                 svg,
-                r#"<text x="{:.6}" y="27">{top}</text><text x="{:.6}" y="27" text-anchor="middle">{bottom_label}</text><text x="{:.6}" y="27" text-anchor="end">{top}</text></g><g fill="none" stroke-width="0.25">"#,
+                r#"<text x="{:.6}" y="27">{first_label}</text><text x="{:.6}" y="27" text-anchor="middle">{middle_label}</text><text x="{:.6}" y="27" text-anchor="end">{last_label}</text></g><g fill="none" stroke-width="0.25">"#,
                 10. + self.clock[0][0][0],
                 10. + self.clock[2][0][0],
                 10. + self.clock[4][0][0]
@@ -767,6 +827,21 @@ impl<'a> Template<'a> {
                 );
             }
         }
+        if let Some(plane) = self.frame_plane {
+            let _ = write!(
+                svg,
+                r##"<g id="frame-plane" data-frame-plane="true" data-asymmetric="{}">"##,
+                plane.asymmetric
+            );
+            for (id, x) in [("front", plane.front), ("back", plane.back)] {
+                let _ = write!(
+                    svg,
+                    r##"<path id="frame-plane-{id}" data-frame-plane="{id}" d="M{:.6},30 V{bottom:.6}" stroke="#1d4f91" stroke-width="0.4"/>"##,
+                    10. + x
+                );
+            }
+            svg.push_str("</g>");
+        }
         let caption = self.extent_caption();
         let _ = write!(
             svg,
@@ -818,6 +893,8 @@ impl<'a> Template<'a> {
             "flat pattern"
         } else if self.cone_diameters.is_some() {
             "conical sector"
+        } else if self.frame_plane.is_some() {
+            "upper seam at X=0; frame plane FRONT/BACK"
         } else {
             "upper seam at X=0"
         };
@@ -825,7 +902,8 @@ impl<'a> Template<'a> {
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
         let holes = !self.holes.is_empty();
-        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket) + usize::from(holes));
+        let frame = self.frame_plane.is_some();
+        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket) + usize::from(holes) + usize::from(frame));
         let layers = [
             ("0", 7),
             ("OUTER", 7),
@@ -834,11 +912,13 @@ impl<'a> Template<'a> {
             ("SCALE", 3),
             ("SOCKET", 1),
             ("HOLES", 5),
+            ("FRAME", 1),
         ];
         let used = layers[..5]
             .iter()
             .chain(socket.then_some(&layers[5]))
-            .chain(holes.then_some(&layers[6]));
+            .chain(holes.then_some(&layers[6]))
+            .chain(frame.then_some(&layers[7]));
         for (layer, color) in used {
             let _ = write!(out, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
         }
@@ -866,6 +946,17 @@ impl<'a> Template<'a> {
         }
         for line in self.clock.iter().filter(|_| !self.flat) {
             dxf_path(&mut out, "CLOCK", line);
+        }
+        if let Some(plane) = self.frame_plane {
+            for (x, label) in [(plane.front, "FRONT"), (plane.back, "BACK")] {
+                dxf_path(&mut out, "FRAME", &[[x, 0.], [x, self.depth]]);
+                let _ = write!(
+                    out,
+                    "0\nTEXT\n100\nAcDbEntity\n8\nFRAME\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n2.5\n1\n{label}\n100\nAcDbText\n",
+                    x + 1.,
+                    -(self.depth + 2.)
+                );
+            }
         }
         let scale_y = self.depth + 14.;
         dxf_path(&mut out, "SCALE", &[[0., scale_y], [100., scale_y]]);
@@ -1002,7 +1093,7 @@ impl<'a> Template<'a> {
             MARGIN,
             height - 30.,
             9.,
-            if self.drill || self.flat {
+            if self.drill || self.flat || self.frame_plane.is_some() {
                 self.legend()
             } else {
                 self.language.choose(
@@ -1070,6 +1161,15 @@ impl<'a> Template<'a> {
         for line in self.clock {
             pdf_path(&mut content, line.map(project));
         }
+        if let Some(plane) = self.frame_plane {
+            content
+                .set_line_width(pt(0.4))
+                .set_dash_pattern([], 0.)
+                .set_stroke_rgb(0.11, 0.31, 0.57);
+            for x in [plane.front, plane.back] {
+                pdf_path(&mut content, [[x, 0.], [x, self.depth]].map(project));
+            }
+        }
         let outline = |content: &mut Content| {
             if let Some([[r, g, b], ..]) = ink {
                 content.set_stroke_rgb(r, g, b);
@@ -1108,23 +1208,25 @@ impl<'a> Template<'a> {
                 self.pdf_text(&mut content, MARGIN + 2., at + 1., 7., &self.mark_caption());
             }
         }
-        for (index, label) in [
-            (
-                0,
+        let plane_labels = self.frame_plane.map(|_| {
+            [
                 self.language
-                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
-            ),
-            (
-                2,
+                    .choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE"),
                 self.language
-                    .choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
-            ),
-            (
-                4,
+                    .choose("POSTERIORE", "BACK", "HINTEN", "TRASERO", "ARRIÈRE", "TRÁS"),
                 self.language
-                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
-            ),
-        ] {
+                    .choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE"),
+            ]
+        });
+        let labels = plane_labels.unwrap_or([
+            self.language
+                .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
+            self.language
+                .choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
+            self.language
+                .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
+        ]);
+        for (index, label) in [(0, labels[0]), (2, labels[1]), (4, labels[2])] {
             let x = self.clock[index][0][0];
             if row == 0 && !self.flat && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);

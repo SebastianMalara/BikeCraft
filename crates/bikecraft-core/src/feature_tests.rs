@@ -1043,6 +1043,116 @@ fn norm_len(report: &Value) -> f64 {
     report["source"]["center_to_center_mm"].as_f64().unwrap()
 }
 
+/// #295: the seat tube's own bottom-bracket cope is a first-class wrap. A
+/// standard (straight) seat tube gives a saddle symmetric about the frame
+/// plane, marked FRONT/BACK on every export.
+#[test]
+fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
+    let r = resources();
+    let doc = road(&r);
+    let report = miter(&doc, "seat_bb", json!({}), &r);
+    assert_eq!(report["joint"], "seat_bb");
+    assert_eq!(report["status"], "lateral_contact", "{report}");
+    let plane = &report["template_frame_plane"];
+    let wrap = report["wrap_mm"].as_f64().unwrap();
+    assert_eq!(plane["front_wrap_mm"].as_f64().unwrap(), 0.);
+    assert!((plane["back_wrap_mm"].as_f64().unwrap() - wrap / 2.).abs() < 1e-9);
+    assert_eq!(
+        plane["asymmetric"], false,
+        "a straight seat tube is symmetric"
+    );
+    // The sampled cope mirrors about the front generator.
+    let samples = report["samples"].as_array().unwrap();
+    let n = samples.len();
+    let axial = |i: usize| samples[i]["outer"]["axial_mm"].as_f64().unwrap();
+    assert!((axial(0) - axial(n / 2)).abs() < 1e-6);
+    assert!((axial(n / 4) - axial(3 * n / 4)).abs() < 1e-6);
+    let svg = report["template_svg"].as_str().unwrap();
+    assert!(svg.contains(r#"data-frame-plane="front""#), "{svg}");
+    assert!(svg.contains(r#"data-asymmetric="false""#), "{svg}");
+    assert!(svg.contains("FRONT") && svg.contains("BACK"), "{svg}");
+    assert!(svg.contains("frame plane: Front / Back"), "{svg}");
+
+    let pdf = miter(
+        &doc,
+        "seat_bb",
+        json!({"template_format":"pdf","paper":"a4"}),
+        &r,
+    );
+    let text = decoded(&pdf["template_export"]);
+    assert!(text.contains("frame plane: Front / Back"), "{text}");
+    assert!(text.contains("Print check: 100 mm"));
+    let dxf = miter(&doc, "seat_bb", json!({"template_format":"dxf"}), &r);
+    let dxf = decoded(&dxf["template_export"]);
+    assert!(
+        dxf.contains("FRAME") && dxf.contains("FRONT") && dxf.contains("BACK"),
+        "{dxf}"
+    );
+}
+
+/// #295: an offset (bent) seat tube is developed from the tangent at the BB,
+/// not the BB-to-top chord; its sides are not interchangeable, so FRONT is
+/// called out on the asymmetric wrap.
+#[test]
+fn an_offset_seat_tube_wrap_uses_its_end_tangent_and_marks_front() {
+    let r = resources();
+    let mut doc = road(&r);
+    doc["geometry"]["seat_bend_offset"] = json!(35);
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &r).unwrap();
+    let samples = frame["seat_curve"]["samples"].as_array().unwrap();
+    let start = v(&samples[0]);
+    let end = v(&samples[1]);
+    let tangent = crate::geometry::unit(crate::geometry::sub(end, start)).unwrap();
+    let report = miter(&doc, "seat_bb", json!({}), &r);
+    let axis = v(&report["source"]["inward_axis"]);
+    assert!(
+        distance(axis, tangent) < 1e-9,
+        "the lower tangent drives the cut"
+    );
+    let chord = crate::geometry::unit(crate::geometry::sub(v(&frame["points"]["seat_top"]), start))
+        .unwrap();
+    assert!(
+        distance(axis, chord) > 0.01,
+        "the chord and the end tangent differ"
+    );
+    assert_eq!(report["template_frame_plane"]["asymmetric"], true);
+    let svg = report["template_svg"].as_str().unwrap();
+    assert!(svg.contains(r#"data-asymmetric="true""#), "{svg}");
+    assert!(
+        svg.contains("FRONT") && svg.contains(r#"data-frame-plane="front""#),
+        "{svg}"
+    );
+}
+
+/// #295: a custom curved seat tube is developed from its terminal tangent at
+/// the BB; the curve itself does not reject the wrap.
+#[test]
+fn a_curved_seat_tube_wrap_follows_its_terminal_tangent() {
+    let r = resources();
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../crates/bikecraft-host/tests/fixtures/cad/rect-bend.json"
+    ))
+    .unwrap();
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &r).unwrap();
+    let segment = &frame["tubing"]["seat_tube"]["path"]["segments"][0];
+    assert_eq!(segment["kind"], "line");
+    let tangent = crate::geometry::unit(crate::geometry::sub(
+        v(&segment["end_mm"]),
+        v(&segment["start_mm"]),
+    ))
+    .unwrap();
+    let report = miter(&doc, "seat_bb", json!({}), &r);
+    assert_eq!(report["status"], "lateral_contact", "{report}");
+    assert!(distance(v(&report["source"]["inward_axis"]), tangent) < 1e-9);
+    assert_eq!(report["template_frame_plane"]["asymmetric"], true);
+    assert!(report["template_svg"]
+        .as_str()
+        .unwrap()
+        .contains("asymmetric cope"));
+}
+
 /// PDF output keeps the 100 mm print check and tiles the taller wrap; the
 /// registration marks still repeat on every sheet.
 #[test]

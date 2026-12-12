@@ -290,7 +290,13 @@ impl Cut {
             inner_depth_mm: decode("inner_depth_range_mm")?,
             max_entry_mm,
             method: text("method"),
-            kind: text("kind").unwrap_or_else(miter),
+            // #295: a seat-tube bottom-bracket miter is a cope in the cut list.
+            kind: match text("kind") {
+                Some(kind) if joint == "seat_bb" && kind == "miter" => "cope".into(),
+                Some(kind) => kind,
+                None if joint == "seat_bb" => "cope".into(),
+                None => miter(),
+            },
             gap_mm: profile["gap_mm"].as_f64().unwrap_or(0.),
             depth_mm: profile["depth_mm"].as_f64(),
             depth_kind: text("depth_kind"),
@@ -358,6 +364,24 @@ fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
         end_depths_mm,
         allowance_mm: None,
     }
+}
+
+/// #295: a seat-tube bottom-bracket cope, measured from the top of the tube to
+/// the cope's long point (the shallowest cut). The long point is where the tube
+/// stays longest, so it is the stock length the builder cuts to.
+fn coped(length: f64, chord: f64, cut: &Cut) -> Option<Lengths> {
+    if cut.status == "incomplete" || cut.max_entry_mm.unwrap_or(f64::INFINITY) > EPS {
+        return None;
+    }
+    let long = cut.outer_depth_mm?[0].min(cut.inner_depth_mm?[0]);
+    let finished_mm = length - long;
+    (finished_mm > EPS).then_some(Lengths {
+        center_to_center_mm: chord,
+        finished_mm,
+        cut_mm: finished_mm,
+        end_depths_mm: [0.; 2],
+        allowance_mm: None,
+    })
 }
 
 /// #245: a faced head tube or BB shell, cut long by its allowance at each end;
@@ -856,7 +880,7 @@ fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Memb
         rows.push(row);
     }
     let seat = &frame["tubing"]["seat_tube"];
-    let seat_row = if spec.tube_overrides.contains_key("seat_tube") {
+    let mut seat_row = if spec.tube_overrides.contains_key("seat_tube") {
         let length = seat["path"]["length_mm"]
             .as_f64()
             .ok_or_else(|| CoreError::geometry("Missing custom seat tube length"))?;
@@ -867,6 +891,37 @@ fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Memb
         let (chord, length) = rounded_length(&frame["seat_curve"], 0)?;
         Member::new("seat_tube", "study_geometry", chord, length)
     };
+    // #295: the BB end is a cope; the cut list measures to its long point.
+    if !spec
+        .topology
+        .as_ref()
+        .is_some_and(|topology| topology.omit_seat_tube)
+    {
+        match miters::study_resolved(
+            spec,
+            frame,
+            "seat_bb",
+            None,
+            false,
+            Default::default(),
+            false,
+        ) {
+            Ok(report) => {
+                let cut = Cut::modeled("seat_bb", &report)?;
+                seat_row.cuts.push(cut);
+                seat_row.conclude(std::slice::from_ref(&report));
+                seat_row.lengths = coped(
+                    seat_row.developed_length_mm,
+                    seat_row.center_to_center_mm,
+                    seat_row.cuts.last().unwrap(),
+                );
+            }
+            Err(e) if e.message.starts_with("Miter development requires") => {
+                seat_row.cuts.push(Cut::unsupported("seat_bb"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
     rows.push(seat_row);
     for (id, length, allowance) in [
         (
@@ -1142,6 +1197,7 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         };
         let start = match m.id.as_str() {
             "top_tube" => "top_seat",
+            "seat_tube" => "seat_bb",
             "down_tube" => "down_bb_seat",
             "chainstay_left" => "chain_left_bb",
             "chainstay_drive" => "chain_drive_bb",
@@ -1599,6 +1655,31 @@ mod tests {
             "{csv}"
         );
         assert!(csv.contains(" reversed"), "{csv}");
+    }
+
+    /// #295: the seat tube's BB end is a cope; its cut length runs to the long
+    /// point (the shallowest sampled cut), and the CSV names the joint.
+    #[test]
+    fn the_seat_tube_bb_end_is_a_cope_measured_to_its_long_point() {
+        let sheet = report(&road(|_| {}));
+        let seat = member(&sheet, "seat_tube");
+        let cut = &seat["cuts"][0];
+        assert_eq!(cut["joint"], "seat_bb");
+        assert_eq!(cut["kind"], "cope");
+        let long = number(&cut["outer_depth_mm"][0]);
+        assert!(long > 0.5, "{cut}");
+        let lengths = &seat["lengths"];
+        let expected = number(&seat["developed_length_mm"]) - long;
+        assert!(
+            (number(&lengths["cut_mm"]) - expected).abs() < 1e-9,
+            "{lengths}"
+        );
+        assert_eq!(lengths["finished_mm"], lengths["cut_mm"]);
+        let csv = sheet["cutlist_csv"].as_str().unwrap();
+        assert!(
+            csv.contains("\"seat_tube\"") && csv.contains("\"cope\""),
+            "{csv}"
+        );
     }
 
     #[test]

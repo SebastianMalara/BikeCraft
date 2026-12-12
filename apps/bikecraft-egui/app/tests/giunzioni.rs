@@ -53,7 +53,7 @@ fn an_old_project_lists_every_joint_as_method_not_set() {
     let expected = a.engine.query("project.joining", json!({"document": document})).unwrap()["joining"]["joints"].as_array().unwrap().len();
     assert_eq!(rows.len(), expected);
     assert!(rows.len() >= 8, "main triangle and stay joints: {rows:?}");
-    assert_eq!(rows[0][0], "Top tube → head tube");
+    assert_eq!(rows[0][0], "Seat tube → bottom bracket");
     assert!(rows.iter().all(|r| r[1] == "Method not set" && r[2].is_empty()), "{rows:?}");
     assert!(joining(&a).is_null());
     assert_eq!(steps(&a), 1, "opening the panel edits nothing (the one step is the load)");
@@ -68,6 +68,10 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     a.form_instant("frame_method", "tig");
     assert_eq!(steps(&a), s0 + 1, "{:?}", error(&a));
     assert_eq!(joining(&a)["default"], json!({"method": "tig"}));
+    // The frame default reads the filler of a real frame joint, not the
+    // material-less seat-tube cope that now leads the table.
+    let filler = a.form().unwrap().field("d.filler_alloy").expect("frame filler").value.clone();
+    assert_eq!(filler, "er70s_2");
     set(&mut a, "d.gap_mm", "0.15");
     assert!(a.apply_panel(), "{:?}", error(&a));
     assert_eq!(steps(&a), s0 + 2);

@@ -124,7 +124,9 @@ fn build(c: &Ctx) -> Form {
     f.push(c.choice("frame_method", "joints.method", methods(c.t("joints.unset")), default_method).behaviour(Behaviour::Instant));
     if !default_method.is_empty() {
         let mut values = default_values(stored, default_method);
-        if let Some(row) = r["joints"].as_array().and_then(|j| j.iter().find(|j| j["source"] == "frame")) {
+        if let Some(row) = r["joints"].as_array().and_then(|j| {
+            j.iter().find(|j| j["source"] == "frame" && j["materials"].as_array().is_some_and(|materials| !materials.is_empty()))
+        }) {
             // The resolved filler of an inheriting joint follows its tube material.
             for key in ["filler_alloy", "lug_material", "socket_cut"] {
                 values.entry(key).or_insert_with(|| row["parameters"][key].clone());

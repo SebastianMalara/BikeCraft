@@ -3240,6 +3240,7 @@ mod tests {
             texts.chunks(5).collect::<Vec<_>>(),
             [
                 ["Joints", "Method", "Gap", "r", "Socket"],
+                ["seat_bb", "TIG", "0.10", "2.00", "—"],
                 ["top_head", "Fillet brazing", "0.00", "8.00", "—"],
                 ["top_seat", "TIG", "0.10", "2.00", "—"],
                 ["down_head", "Lugged brazing", "0.05", "—", "22.00"],

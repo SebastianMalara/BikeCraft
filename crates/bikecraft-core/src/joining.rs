@@ -126,6 +126,7 @@ fn socketed(method: Method) -> bool {
 
 /// The stable ids of the main-triangle and rear joints.
 pub const JOINTS: &[&str] = &[
+    "seat_bb",
     "top_head",
     "top_seat",
     "down_head",
@@ -302,6 +303,10 @@ pub fn joints(spec: &FrameSpec) -> Vec<(String, Vec<String>)> {
         out.push((id.into(), members.iter().map(|m| m.to_string()).collect()))
     };
     let seat = !spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube);
+    // #295: the seat tube's own bottom-bracket cope, first in the list.
+    if seat {
+        add("seat_bb", &["seat_tube", "bb_shell"]);
+    }
     if spec.has_top_tube() {
         add("top_head", &["top_tube", "head_tube"]);
         if seat {
@@ -805,7 +810,16 @@ mod tests {
         assert!(legacy.joining.is_none());
         let rows = resolve(&legacy, &r);
         let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids, ["top_head", "top_seat", "down_head", "down_bb_seat"]);
+        assert_eq!(
+            ids,
+            [
+                "seat_bb",
+                "top_head",
+                "top_seat",
+                "down_head",
+                "down_bb_seat"
+            ]
+        );
         assert!(rows
             .iter()
             .all(|r| r.source == Source::Unset && r.method.is_none() && r.parameters.is_empty()));
@@ -967,7 +981,12 @@ mod tests {
         );
         // TIG with the matching wire is fine…
         let tig = apply(&doc, Some(&json!({"default": {"method": "tig"}})), &r).unwrap();
-        let top = &tig["joining"]["joints"][0];
+        let top = tig["joining"]["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == "top_head")
+            .unwrap();
         assert_eq!(top["parameters"]["filler_alloy"]["value"], "erti_2");
         // …but a steel wire on the titanium tube is a mismatch.
         let wire = json!({"joints": {"top_head": {"filler_alloy": "er70s_2"}}});
