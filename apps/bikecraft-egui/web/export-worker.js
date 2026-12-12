@@ -39,11 +39,7 @@ self.onmessage = async ({ data: { id, job } }) => {
     const out = run(job);
     self.postMessage({ id, ok: true, bytes: out.buffer }, [out.buffer]);
   } catch (error) {
-    const fatal = isFatal(error);
-    if (fatal) {
-      ready = null;
-      loaded = false;
-    }
-    self.postMessage({ id, ok: false, fatal, error: String(error?.message ?? error) });
+    // A fatal error makes the page terminate this worker and start a new one.
+    self.postMessage({ id, ok: false, fatal: isFatal(error), error: String(error?.message ?? error) });
   }
 };
