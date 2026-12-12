@@ -1,5 +1,9 @@
 # BikeCraft changelog
 
+## Unreleased
+
+- Every printed wrap (PDF and SVG) now includes fixed 0.10 mm paper compensation. Align the TOP lines with the printed side out and reprint at 100% if the gap or overlap exceeds 1 mm. DXF and CNC retain nominal dimensions.
+
 ## 1.6.1
 
 - Expanded the official drivetrain catalog to 355 cassettes and 824 chainring sets. The picker groups chainrings by their published speed lists. Saved projects retain their gearing when the SRAM XG-1099 11–32T entry is retired due to conflicting specifications.

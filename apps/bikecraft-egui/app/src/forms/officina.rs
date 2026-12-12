@@ -2311,9 +2311,9 @@ mod tests {
         let members = &report["cutlist"]["members"];
         for (lang, code) in [(Lang::It, "it"), (Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Fr, "fr"), (Lang::Pt, "pt")] {
             let template = engine.query("frame.miter", json!({"document": doc, "joint": "top_head", "template_language": code})).unwrap();
-            // The template's first clock caption sits at its seam, wrap x = 0 (10 mm margin).
+            // The same TOP generator is labelled at both paper edges.
             let svg = template["template_svg"].as_str().unwrap();
-            let seam = svg.split(r#"<text x="10.000000" y="27">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
+            let seam = svg.split(r#"y="73" text-anchor="middle">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
             let word = lang.t("shop.labelSeam");
             assert_eq!(seam.to_uppercase(), word, "{code}: the printed template writes the seam word in capitals");
             let labels = tube_labels(lang, members);

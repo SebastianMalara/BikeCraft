@@ -1009,17 +1009,9 @@ fn study_output(
         "seat_drive_dropout" => ("seat_drive", "Fodero alto destro → forcellino", true),
         "chain_left_dropout" => ("chain_left", "Fodero basso sinistro → forcellino", true),
         "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
-        "seat_bridge_drive" => (
-            "seat_bridge",
-            "Ponticello alto → fodero destro",
-            true,
-        ),
+        "seat_bridge_drive" => ("seat_bridge", "Ponticello alto → fodero destro", true),
         "seat_bridge_left" => ("seat_bridge", "Ponticello alto → fodero sinistro", true),
-        "chain_bridge_drive" => (
-            "chain_bridge",
-            "Ponticello basso → fodero destro",
-            true,
-        ),
+        "chain_bridge_drive" => ("chain_bridge", "Ponticello basso → fodero destro", true),
         "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),
         _ if extra.is_some() => {
             extra_role = format!("extra_tube_{}", extra.unwrap().0["id"].as_str().unwrap());
@@ -1641,6 +1633,7 @@ fn study_output(
             .localized(language, joint)
             .with_holes(holes.clone())
             .identified(project, joint, view)
+            .section(source.section.radii.map(|r| 2. * r))
     });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
