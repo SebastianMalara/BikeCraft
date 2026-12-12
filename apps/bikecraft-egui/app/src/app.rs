@@ -1401,7 +1401,7 @@ impl BikeCraftApp {
             }
             return;
         }
-        if key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension") {
+        if key == "diagram_view" || (key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension")) {
             crate::forms::tubi::restructure(
                 self,
                 |s| {

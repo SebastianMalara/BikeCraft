@@ -22,7 +22,7 @@ pub mod sheet;
 pub mod side_dimensions;
 mod special;
 pub mod standard_dimensions;
-mod stay_plane;
+pub mod stay_plane;
 pub mod steering_animation;
 mod svg_tree;
 pub mod tube_bend;
@@ -574,7 +574,11 @@ fn implicit_stay_projection(
     };
     let mut ends = Vec::new();
     for family in families {
-        let context = if plane.is_some_and(|active| active != family) {
+        let projected = plane.is_some_and(|active| active != family);
+        if projected && style.selected_stay.is_some() {
+            continue;
+        }
+        let context = if projected {
             r#" data-projected-stay="true" opacity=".42""#
         } else {
             ""
@@ -597,12 +601,17 @@ fn implicit_stay_projection(
                 r#"<g data-proxy-stay="{family}stay_{suffix}"{context}>"#
             )
             .unwrap();
+            let selected = style.selected_stay == Some(suffix);
             round_tube(
                 markup,
                 &points,
                 side,
-                look.color(&format!("{family}_stays"), color),
-                diameter,
+                if selected {
+                    "#20756c"
+                } else {
+                    look.color(&format!("{family}_stays"), color)
+                },
+                if selected { diameter + 5. } else { diameter },
                 style,
             );
             centerline(markup, points.iter().copied(), side, style);
@@ -851,9 +860,11 @@ fn rear_projection(
         members[..4].rotate_left(2);
     }
     for (role, bucket, color) in members {
-        let projected = bucket == "stays"
-            && stay_plane::family(view).is_some_and(|family| !role.starts_with(family));
-        let context = if projected {
+        let projected = stay_plane::family(view).is_some_and(|family| !role.starts_with(family));
+        if style.selected_stay.is_some() && projected {
+            continue;
+        }
+        let context = if projected && bucket == "stays" {
             r#" data-projected-stay="true" opacity=".42""#
         } else {
             ""
@@ -911,7 +922,12 @@ fn rear_projection(
                     .collect()
             })
             .collect();
-        write!(markup, "<g data-rear-part=\"{role}\"{context}>").unwrap();
+        let accent = if style.selected_stay.is_some_and(|s| role.ends_with(s)) {
+            r##" stroke="#20756c" stroke-width="5" stroke-linejoin="round""##
+        } else {
+            ""
+        };
+        write!(markup, "<g data-rear-part=\"{role}\"{context}{accent}>").unwrap();
         member_path(markup, &rings, sections, color, style, (role, copes));
         deformation_marks(markup, role, stay, side, style);
         centerline(
@@ -1028,6 +1044,10 @@ fn rear_projection(
             extents.extend([(xmin, y), (xmax, y + thickness)]);
         }
         markup.push_str("</g>");
+    }
+    // The small inspector supplies its own readable dimensions.
+    if style.selected_stay.is_some() {
+        return extents;
     }
     extents.extend(kickstand_projection(
         markup,

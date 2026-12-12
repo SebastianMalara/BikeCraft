@@ -262,5 +262,133 @@
   "es": "Opuesto",
   "fr": "Opposé",
   "pt": "Oposto"
+ },
+ "plan.view": {
+  "it": "Vista",
+  "en": "View",
+  "de": "Ansicht",
+  "es": "Vista",
+  "fr": "Vue",
+  "pt": "Vista"
+ },
+ "plan.side": {
+  "it": "Laterale",
+  "en": "Side",
+  "de": "Seite",
+  "es": "Lateral",
+  "fr": "Côté",
+  "pt": "Lateral"
+ },
+ "plan.plan": {
+  "it": "In pianta",
+  "en": "Plan",
+  "de": "Draufsicht",
+  "es": "Planta",
+  "fr": "Plan",
+  "pt": "Planta"
+ },
+ "plan.drive": {
+  "it": "Lato trasmissione",
+  "en": "Drive side",
+  "de": "Antriebsseite",
+  "es": "Lado de transmisión",
+  "fr": "Côté transmission",
+  "pt": "Lado da transmissão"
+ },
+ "plan.left": {
+  "it": "Lato opposto",
+  "en": "Non-drive side",
+  "de": "Nichtantriebsseite",
+  "es": "Lado opuesto",
+  "fr": "Côté opposé",
+  "pt": "Lado oposto"
+ },
+ "plan.yoke": {
+  "it": "Vista in pianta non disponibile per il carro a forcella",
+  "en": "Plan view not available for the yoke layout",
+  "de": "Keine Draufsicht für die Yoke-Bauweise",
+  "es": "Vista en planta no disponible para la horquilla de vainas",
+  "fr": "Vue en plan indisponible pour le montage à empiècement",
+  "pt": "Vista em planta indisponível para a forquilha das escoras"
+ },
+ "plan.noRing": {
+  "it": "Nessuna corona selezionata",
+  "en": "No chainring chosen",
+  "de": "Kein Kettenblatt gewählt",
+  "es": "Ningún plato seleccionado",
+  "fr": "Aucun plateau sélectionné",
+  "pt": "Nenhuma coroa selecionada"
+ },
+ "plan.worst": {
+  "it": "Gioco minimo",
+  "en": "Worst clearance",
+  "de": "Kleinster Abstand",
+  "es": "Holgura mínima",
+  "fr": "Dégagement minimal",
+  "pt": "Folga mínima"
+ },
+ "plan.na": {
+  "it": "Non disponibile",
+  "en": "Not available",
+  "de": "Nicht verfügbar",
+  "es": "No disponible",
+  "fr": "Indisponible",
+  "pt": "Indisponível"
+ },
+ "plan.ring": {
+  "it": "Corona",
+  "en": "Chainring",
+  "de": "Kettenblatt",
+  "es": "Plato",
+  "fr": "Plateau",
+  "pt": "Coroa"
+ },
+ "plate.preview": {
+  "it": "Anteprima piastra",
+  "en": "Plate preview",
+  "de": "Plattenvorschau",
+  "es": "Vista previa de placa",
+  "fr": "Aperçu de la plaque",
+  "pt": "Pré-visualização da placa"
+ },
+ "plate.left": {
+  "it": "Sinistra",
+  "en": "Left",
+  "de": "Links",
+  "es": "Izquierda",
+  "fr": "Gauche",
+  "pt": "Esquerda"
+ },
+ "plate.dxf": {
+  "it": "Corrisponde al DXF in scala 1:1",
+  "en": "Matches the DXF at 1:1",
+  "de": "Entspricht dem DXF im Maßstab 1:1",
+  "es": "Coincide con el DXF a escala 1:1",
+  "fr": "Correspond au DXF à l’échelle 1:1",
+  "pt": "Corresponde ao DXF em escala 1:1"
+ },
+ "plate.hubSeat": {
+  "it": "Profilo DXF non disponibile con sede del mozzo",
+  "en": "DXF profile unavailable with a hub seat",
+  "de": "Kein DXF-Profil bei Nabensitz",
+  "es": "Perfil DXF no disponible con asiento de buje",
+  "fr": "Profil DXF indisponible avec portée de moyeu",
+  "pt": "Perfil DXF indisponível com assento de cubo"
+ },
+ "plate.missing": {
+  "it": "Dati del profilo piastra incompleti",
+  "en": "Plate profile data incomplete",
+  "de": "Unvollständige Profildaten",
+  "es": "Datos de perfil incompletos",
+  "fr": "Données du profil incomplètes",
+  "pt": "Dados do perfil incompletos"
+ },
+ "plate.fromEdge": {
+  "it": "Fori dal bordo anteriore",
+  "en": "Holes from front edge",
+  "de": "Bohrungen ab Vorderkante",
+  "es": "Orificios desde el borde delantero",
+  "fr": "Perçages depuis le bord avant",
+  "pt": "Furos a partir da borda dianteira"
  }
 }

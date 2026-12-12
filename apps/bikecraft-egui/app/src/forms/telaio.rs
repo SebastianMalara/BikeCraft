@@ -95,6 +95,7 @@ fn bb_shell(c: &Ctx, f: &mut Form) {
     options.push(("custom".into(), c.t("features.bb.custom")));
     f.push(c.choice("bb_standard", "features.bb.standard", options, id).behaviour(Behaviour::Instant));
     let standard = table.iter().find(|s| s["id"] == id);
+    f.push(super::giunzioni::section(c, "bb_shell", None, ['D', 'E']));
     if let Some(s) = standard {
         for key in ["bb_width", "bb_bore"] {
             let field = c.geo(key, Unit::Mm);
@@ -105,9 +106,9 @@ fn bb_shell(c: &Ctx, f: &mut Form) {
             .map_or_else(|| c.t(&format!("features.bb.kind.{}", s["kind"].as_str().unwrap_or(""))), str::to_string);
         f.info("bb_thread", &c.t("features.bb.thread"), thread);
     } else {
-        f.push(c.geo("bb_width", Unit::Mm).at(Anchor::Point("bb")));
+        f.push(c.geo("bb_width", Unit::Mm).letter('D'));
     }
-    f.push(c.geo("bb_od", Unit::Mm));
+    f.push(c.geo("bb_od", Unit::Mm).letter('E'));
     if standard.is_none() && geo["bb_bore"].is_number() {
         f.push(c.geo("bb_bore", Unit::Mm));
     }

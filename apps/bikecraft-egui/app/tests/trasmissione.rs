@@ -1092,3 +1092,68 @@ fn the_lab_switch_hides_it_from_the_ribbon_and_search_but_it_still_opens() {
     a.open_command("drive_lab");
     assert!(a.form().unwrap().window, "the switch hides the entry, not the panel");
 }
+
+#[test]
+fn chainline_view_separates_selection_average_and_signed_offset_in_both_units() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("chainline");
+    let check = |a: &BikeCraftApp| {
+        let f = a.form().unwrap();
+        let Kind::Diagram { svg, marks, .. } = &f.field("chainline_view").unwrap().kind else { panic!() };
+        usvg::roxmltree::Document::parse(svg).unwrap();
+        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), ['A', 'B']);
+        assert_eq!(f.field("chainrings").unwrap().letter, Some('A'));
+        assert_eq!(f.field("cassette").unwrap().letter, Some('B'));
+        let metrics = &a.doc().drawing.scene["drivetrain"]["metrics"];
+        let units = a.settings.units;
+        for key in ["front_chainline_selected_mm", "rear_chainline_selected_mm", "front_chainline_mean_mm", "rear_chainline_mean_mm"] {
+            let value = metrics[key].as_f64().unwrap();
+            assert!(svg.contains(&format!("+{} {}", units.format(value), units.suffix())));
+        }
+        let negative = metrics["chainline_offset_mm"].as_f64().unwrap() < 0.;
+        let offset = &f.field("offset").unwrap().value;
+        assert!(offset.starts_with(if negative { '−' } else { '+' }));
+        assert!(svg.contains(&format!("Q {}", f.field("q_factor").unwrap().value)));
+        svg.clone()
+    };
+    let mut negative: Value = serde_json::from_str(GRAVEL).unwrap();
+    negative["drivetrain"]["selected_cog"] = 0.into();
+    assert!(a.load(negative, None, "opened", true));
+    a.open_command("chainline");
+    check(a);
+    assert!(a.form().unwrap().field("offset").unwrap().value.contains(a.lang().t("plan.left")));
+    load(a);
+    a.open_command("chainline");
+    let before = check(a);
+    set(a, "chainrings", "48");
+    assert!(a.apply_panel());
+    assert_ne!(before, check(a));
+    a.settings.units = bikecraft_egui::settings::Units::Inches;
+    assert!(!check(a).contains(" mm"));
+    a.new_from_starter("road");
+    a.open_command("chainline");
+    let f = a.form().unwrap();
+    assert!(f.fields.iter().any(|field| field.label == a.lang().t("line.none")));
+    assert!(f.field("attach").is_some());
+}
+
+#[test]
+fn narrow_chainline_badges_focus_selected_sprockets_in_order() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let mut prefs = a.prefs();
+    prefs.params_width = bikecraft_ui_kit::panels::PARAMS.min;
+    a.set_prefs(prefs);
+    a.open_command("chainline");
+    h.run();
+    for letter in ["B", "A"] {
+        h.get_by_role_and_label(egui::Role::Button, letter).click();
+        h.run();
+        let key = if letter == "A" { "chainrings" } else { "cassette" };
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))));
+    }
+    h.key_press(Key::Tab);
+    h.run();
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "cassette")))));
+}

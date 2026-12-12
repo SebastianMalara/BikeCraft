@@ -462,5 +462,53 @@
     "es": "{joint}: pared de {value} mm en la unión, delgada para soldar o soldar con filete; controlar el calor (nota de fabricación).",
     "fr": "{joint} : paroi de {value} mm à l’assemblage, mince pour souder ou braser en congé ; maîtriser la chaleur (note de fabrication).",
     "pt": "{joint}: parede de {value} mm na união, fina para soldar ou brasar com filete; controlar o calor (nota de fabrico)."
+  },
+  "joints.illustration": {
+    "it": "Illustrazione non in scala",
+    "en": "Illustration, not to scale",
+    "de": "Illustration, nicht maßstäblich",
+    "es": "Ilustración sin escala",
+    "fr": "Illustration non à l’échelle",
+    "pt": "Ilustração sem escala"
+  },
+  "joints.override": {
+    "it": "Questo giunto (personalizzato)",
+    "en": "This joint (override)",
+    "de": "Diese Verbindung (überschrieben)",
+    "es": "Esta unión (personalizada)",
+    "fr": "Cet assemblage (dérogation)",
+    "pt": "Esta união (personalizada)"
+  },
+  "joints.reset": {
+    "it": "Ripristina predefinito del telaio",
+    "en": "Reset to frame default",
+    "de": "Rahmenvorgabe wiederherstellen",
+    "es": "Restablecer valor del cuadro",
+    "fr": "Rétablir la valeur du cadre",
+    "pt": "Restaurar padrão do quadro"
+  },
+  "joints.missing": {
+    "it": "Geometria del giunto non ancora risolta",
+    "en": "Joint geometry not resolved yet",
+    "de": "Verbindungsgeometrie noch nicht berechnet",
+    "es": "Geometría de la unión sin resolver",
+    "fr": "Géométrie de l’assemblage non résolue",
+    "pt": "Geometria da união ainda não resolvida"
+  },
+  "joints.noCut": {
+    "it": "Angolo di taglio non disponibile in officina",
+    "en": "No cut angle in the workshop report",
+    "de": "Kein Schnittwinkel im Werkstattbericht",
+    "es": "Falta el ángulo de corte en el informe de taller",
+    "fr": "Angle de coupe absent du rapport d’atelier",
+    "pt": "Sem ângulo de corte no relatório de oficina"
+  },
+  "joints.weld": {
+    "it": "Raggio del cordone TIG",
+    "en": "TIG bead radius",
+    "de": "WIG-Nahtradius",
+    "es": "Radio del cordón TIG",
+    "fr": "Rayon du cordon TIG",
+    "pt": "Raio do cordão TIG"
   }
 }

@@ -134,3 +134,43 @@ fn a_lugged_default_chooses_its_socket_cut() {
     a.form_instant("frame_method", "tig");
     assert!(a.form().unwrap().field("d.socket_cut").is_none());
 }
+
+#[test]
+fn diagrams_follow_the_method_and_reset_in_one_step() {
+    let mut a = open(rear_frame());
+    let diagram = |a: &BikeCraftApp, key: &str| {
+        let form = a.form().unwrap();
+        let field = form.field(key).unwrap();
+        assert_eq!(field.label, "Illustration, not to scale");
+        let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
+        usvg::roxmltree::Document::parse(svg).unwrap();
+        for (letter, _) in marks {
+            assert_eq!(form.fields.iter().filter(|f| f.letter == Some(*letter)).count(), 1);
+        }
+        svg.clone()
+    };
+    a.form_instant("frame_method", "tig");
+    let tig = diagram(&a, "d.section");
+    assert_eq!(a.form().unwrap().field("d.fillet_radius_mm").unwrap().label, "TIG bead radius");
+    a.form_instant("joint_method", "fillet_brazed");
+    let f = a.form().unwrap();
+    assert_eq!(f.field("joint_heading").unwrap().label, "This joint (override)");
+    assert_ne!(diagram(&a, "j.section"), tig);
+    assert_eq!(f.field("j.fillet_radius_mm").unwrap().label, "Fillet radius");
+    assert!(f.fields.iter().any(|field| field.label.contains('°')));
+    let count = steps(&a);
+    a.form_action("reset_joint");
+    assert_eq!(steps(&a), count + 1);
+    assert!(a.form().unwrap().field("reset_joint").is_none());
+    assert_eq!(diagram(&a, "j.section"), tig);
+    for (method, key) in [("lugged_brazed", "socket_depth_mm"), ("bonded", "socket_depth_mm"), ("sleeved", "overlap_mm")] {
+        a.form_instant("frame_method", method);
+        assert_ne!(diagram(&a, "d.section"), tig);
+        assert_eq!(a.form().unwrap().field(&format!("d.{key}")).unwrap().letter, Some('B'));
+    }
+    a.open_command("sleeves");
+    diagram(&a, "seat_sleeve.section");
+    diagram(&a, "seat_sleeve_lower.section");
+    a.open_command("rear");
+    diagram(&a, "bb_shell");
+}

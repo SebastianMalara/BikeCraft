@@ -191,6 +191,7 @@ fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
 pub(crate) struct Style {
     pub scale: Option<u16>,
     pub overlay: bool,
+    pub selected_stay: Option<&'static str>,
     pub chainline: Option<super::PlanChainline>,
     pub language: Language,
     pub switchable_labels: bool,
@@ -432,6 +433,7 @@ pub(crate) fn compose(
         let style = Style {
             scale: Some(scale),
             overlay: false,
+            selected_stay: None,
             chainline: None,
             language,
             switchable_labels: false,

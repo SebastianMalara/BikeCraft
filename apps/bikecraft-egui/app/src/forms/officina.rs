@@ -727,6 +727,11 @@ fn joint_findings(lang: Lang, report: &Value) -> Notes {
     out
 }
 
+pub(super) fn joint_angle(app: &BikeCraftApp, id: &str) -> Result<Option<f64>, String> {
+    let report = cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()}))?;
+    Ok(array(&report["joints"]["joints"]).iter().find(|row| row["id"] == id).and_then(|row| row["angle_deg"].as_f64()))
+}
+
 /// Project checks: the joint findings at the default fixture setup, when the
 /// project sets joining methods.
 pub fn joint_checks(app: &BikeCraftApp) -> Notes {
