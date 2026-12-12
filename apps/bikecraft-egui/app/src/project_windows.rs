@@ -114,6 +114,10 @@ pub fn change_summary(lang: Lang, changes: Option<&Value>) -> String {
 impl BikeCraftApp {
     /// Open the archive window (Start rail **Revisions**, command `archive`).
     pub fn open_archive(&mut self) {
+        #[cfg(target_family = "wasm")]
+        if crate::selfhost::open_tools() {
+            return;
+        }
         self.archive = Some(ArchiveWindow::default());
         self.archive_refresh(None);
     }

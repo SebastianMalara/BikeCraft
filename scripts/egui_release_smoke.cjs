@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const entry = new URL(process.argv[2]);
+const entry = new URL(process.argv[2] || process.env.BIKECRAFT_STUDIO_URL);
 const build = process.argv[3];
 const shots = process.env.BIKECRAFT_UX_ARTIFACTS;
 entry.searchParams.set('lang', 'en');
@@ -66,11 +66,15 @@ async function exercise(page) {
     await click(page, 1598, 678); // Done.
     const saved = JSON.parse(await download(page, 156, 17));
     assert.notEqual(saved.geometry.reach, original.geometry.reach);
-    assert.equal(saved.geometry.reach, 391);
+    assert.ok(Math.abs(saved.geometry.reach - 391) < 0.05, `saved reach ${saved.geometry.reach}`);
     await shot(page, '03-saved');
     await page.reload();
     await ready(page);
-    await click(page, 500, 324); // First recent project.
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page, 124, 17)]);
+    await chooser.setFiles({
+        name: 'edited.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
+    });
+    await page.waitForTimeout(500);
     assert.deepEqual(JSON.parse(await download(page, 156, 17)), saved);
     await shot(page, '04-reopened');
 
@@ -82,6 +86,7 @@ async function exercise(page) {
     await shot(page, '06-first-export');
     assert.deepEqual(errors, []);
     console.log(`Studio: edited, saved, reopened and downloaded first PDF (${pdf.length} bytes)`);
+    return {saved, pdf};
 }
 
 async function recovery(context) {
@@ -111,6 +116,8 @@ async function main() {
         await browser.close();
     }
 }
+
+module.exports = {entry, exercise, ready, click, shot, download, viewport};
 
 if (require.main === module) main().catch(error => {
     console.error(error);

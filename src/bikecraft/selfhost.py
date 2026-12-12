@@ -173,7 +173,7 @@ def main():
         finally:
             connection.close()
     from . import native_runtime
-    from .studio import make_server
+    from .studio import make_server, packaged_egui
     document = None if args.multi_user else native_runtime.run('project.new', {})['document']
     stopping = False
 
@@ -192,7 +192,9 @@ def main():
                 file_lock.acquire(lock, blocking=False)
             except BlockingIOError:
                 parser.error('This data folder already has a running Studio server.')
-        server = stack.enter_context(make_server(document, args.port, access=access, starter_preset='blank'))
+        server = stack.enter_context(make_server(
+            document, args.port, access=access, starter_preset='blank', egui_assets=packaged_egui(),
+        ))
         if args.multi_user:
             print(f'BikeCraft · {access.origin} · multi-user', flush=True)
         else:

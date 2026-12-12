@@ -1,0 +1,49 @@
+//! Hand the packaged host's tools the active document, or open a server revision.
+//! The static edition has no host tools and makes no service requests.
+
+use js_sys::{Function, Reflect};
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+
+use crate::BikeCraftApp;
+
+fn tools() -> Option<JsValue> {
+    let window = web_sys::window()?;
+    let value = Reflect::get(&window, &"bikecraftServerTools".into()).ok()?;
+    (!value.is_undefined()).then_some(value)
+}
+
+fn call(tools: &JsValue, name: &str, value: &JsValue) -> Option<JsValue> {
+    Reflect::get(tools, &name.into()).ok()?.dyn_into::<Function>().ok()?.call1(tools, value).ok()
+}
+
+pub fn named_account() -> bool {
+    tools().and_then(|tools| Reflect::get(&tools, &"named".into()).ok()).and_then(|named| named.as_bool()).unwrap_or(false)
+}
+
+pub fn open_tools() -> bool {
+    tools().is_some_and(|tools| call(&tools, "open", &JsValue::UNDEFINED).is_some())
+}
+
+pub fn connect(ctx: &egui::Context) -> Option<Closure<dyn FnMut()>> {
+    let tools = tools()?;
+    let ctx = ctx.clone();
+    let wake = Closure::<dyn FnMut()>::new(move || ctx.request_repaint());
+    call(&tools, "connect", wake.as_ref())?;
+    Some(wake)
+}
+
+pub fn frame(app: &mut BikeCraftApp) {
+    let Some(tools) = tools() else { return };
+    let Some(request) = call(&tools, "take", &JsValue::UNDEFINED).and_then(|value| value.as_string()) else { return };
+    let result = if request.is_empty() {
+        if app.has_doc() && !app.panel_pending() {
+            JsValue::from_str(&app.doc().document.to_string())
+        } else {
+            JsValue::NULL
+        }
+    } else {
+        let opened = serde_json::from_str(&request).is_ok_and(|document| app.load(document, None, "archived", true));
+        JsValue::from_bool(opened)
+    };
+    call(&tools, "finish", &result);
+}

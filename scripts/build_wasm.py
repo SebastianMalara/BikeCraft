@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.2.106"
 
 
-def build_wasm(output, *, target_dir=None, source_root=None):
+def build_wasm(output, *, target_dir=None, source_root=None, env=None):
     candidate = os.environ.get("BIKECRAFT_WASM_BINDGEN")
     if not candidate:
         local = ROOT / "build" / "tools" / "bin" / "wasm-bindgen"
@@ -24,12 +24,12 @@ def build_wasm(output, *, target_dir=None, source_root=None):
     target = ROOT / (target_dir if target_dir is not None else Path(os.environ.get("CARGO_TARGET_DIR", "target")))
     if target_dir is not None:
         command.extend(["--target-dir", str(target)])
-    subprocess.run(command, cwd=source_root or ROOT, check=True)
+    subprocess.run(command, cwd=source_root or ROOT, check=True, env=env)
     output.mkdir(parents=True, exist_ok=True)
     for name in ("bikecraft_wasm", "bikecraft_sheet_pdf"):
         binary = target / "wasm32-unknown-unknown" / "release" / f"{name}.wasm"
         subprocess.run([candidate, "--target", "web", "--out-dir", str(output),
-                        "--out-name", name, str(binary)], cwd=ROOT, check=True)
+                        "--out-name", name, str(binary)], cwd=ROOT, check=True, env=env)
 
 
 if __name__ == "__main__":
