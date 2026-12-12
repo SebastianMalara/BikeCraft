@@ -3,6 +3,7 @@ use crate::{
     assembly, connectivity, documents,
     drivetrain::{open_loop_length, pitch_radius},
     geometry::{self, add, scale, sub, unit},
+    ground::GroundPose,
     interfaces::{vector, Vector},
     models, CoreError, CoreResult, Resources,
 };
@@ -329,17 +330,15 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
 
     let rear_radius = spec.rear_bsd / 2. + spec.rear_tire_height;
     let front_radius = spec.front_bsd / 2. + spec.front_tire_height;
-    let [dx, _, dz] = sub(front, rear);
-    let ratio = (front_radius - rear_radius) / dx.hypot(dz);
-    if dx <= 0. || ratio.abs() >= 1. {
-        return Err(CoreError::geometry(
-            "Tandem wheels cannot share a forward ground plane",
-        ));
-    }
-    let pitch = ratio.asin() - dz.atan2(dx);
-    let (sin, cos) = pitch.sin_cos();
-    let ground_z = rear[0] * sin + rear[2] * cos - rear_radius;
-    let height = |point: Vector| point[0] * sin + point[2] * cos - ground_z;
+    let ground = GroundPose::solve_forward(
+        front,
+        rear,
+        front_radius,
+        rear_radius,
+        "Tandem wheels cannot share a forward ground plane",
+    )?;
+    let ground_z = ground.place(rear)[2] - rear_radius;
+    let height = |point: Vector| ground.place(point)[2] - ground_z;
     let timing = circuit(
         add(captain_bb, [0., config.timing_captain_line_mm, 0.]),
         add(stoker_bb, [0., config.timing_stoker_line_mm, 0.]),
@@ -758,7 +757,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         "frame_connectivity":frame_connectivity,
         "resolved_extra_tubes":resolved_extras,"generated_tubes":generated,
         "configuration":config,"members":paths,"timing":timing,"final_drive":drive,
-        "ground":{"pitch_deg":pitch.to_degrees(),"z_mm":ground_z,"wheelbase_mm":dx*cos-dz*sin},
+        "ground":{"pitch_deg":ground.pitch.to_degrees(),"z_mm":ground_z,"wheelbase_mm":ground.place(sub(front, rear))[0]},
         "captain":{"bb_mm":captain_bb,"seat_top_mm":captain_top,"saddle_mm":captain_saddle,
             "bb_height_mm":height(captain_bb),"handlebar_mm":captain_bar},
         "stoker":{"bb_mm":stoker_bb,"seat_top_mm":stoker_top,"saddle_mm":stoker_saddle,
@@ -831,5 +830,41 @@ mod mechanical_checks {
         assert!(distinct_members(&axes));
         axes.insert("zero".into(), [[10., 0., 0.], [10., 0., 0.]]);
         assert!(!distinct_members(&axes));
+    }
+
+    #[test]
+    fn study_matches_shared_ground_pose() {
+        let resources = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let document = documents::load_document(&json!({})).unwrap();
+        let solved = study(&json!({"document": document}), &resources).unwrap();
+        let front = vector(&solved["wheels"]["front"]["center_mm"]).unwrap();
+        let rear = vector(&solved["wheels"]["rear"]["center_mm"]).unwrap();
+        let front_radius = solved["wheels"]["front"]["radius_mm"].as_f64().unwrap();
+        let rear_radius = solved["wheels"]["rear"]["radius_mm"].as_f64().unwrap();
+        let pose = GroundPose::solve(front, rear, front_radius, rear_radius).unwrap();
+        let ground_z = pose.place(rear)[2] - rear_radius;
+        assert_eq!(
+            solved["ground"]["pitch_deg"].as_f64().unwrap(),
+            pose.pitch.to_degrees()
+        );
+        assert_eq!(solved["ground"]["z_mm"].as_f64().unwrap(), ground_z);
+        assert_eq!(
+            solved["ground"]["wheelbase_mm"].as_f64().unwrap(),
+            pose.place(sub(front, rear))[0]
+        );
+        let captain_bb = vector(&solved["captain"]["bb_mm"]).unwrap();
+        let stoker_bb = vector(&solved["stoker"]["bb_mm"]).unwrap();
+        assert_eq!(
+            solved["captain"]["bb_height_mm"].as_f64().unwrap(),
+            pose.place(captain_bb)[2] - ground_z
+        );
+        assert_eq!(
+            solved["stoker"]["bb_height_mm"].as_f64().unwrap(),
+            pose.place(stoker_bb)[2] - ground_z
+        );
     }
 }
