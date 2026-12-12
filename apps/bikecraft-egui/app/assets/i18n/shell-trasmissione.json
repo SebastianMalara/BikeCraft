@@ -2086,5 +2086,37 @@
     "es": "El cambio trasero figura para {speeds} velocidades y el cassette tiene {count}. Que indexe bien depende del tiro de cable del mando y de la relación del cambio: compruébalo antes de construir.",
     "fr": "Le dérailleur arrière est prévu pour {speeds} vitesses et la cassette en a {count}. Son indexation dépend de la traction de câble de la commande et du rapport du dérailleur : vérifiez-la avant de construire.",
     "pt": "O desviador traseiro está indicado para {speeds} velocidades e a cassete tem {count}. Se indexa bem depende do curso de cabo do comando e da relação do desviador: verifique antes de construir."
+  },
+  "line.none": {
+    "it": "Nessuna trasmissione selezionata",
+    "en": "No drivetrain chosen",
+    "de": "Kein Antrieb gewählt",
+    "es": "Sin transmisión seleccionada",
+    "fr": "Aucune transmission sélectionnée",
+    "pt": "Nenhuma transmissão selecionada"
+  },
+  "line.gear": {
+    "it": "Rapporto selezionato",
+    "en": "Selected gear",
+    "de": "Gewählter Gang",
+    "es": "Marcha seleccionada",
+    "fr": "Rapport sélectionné",
+    "pt": "Relação selecionada"
+  },
+  "line.mean": {
+    "it": "Media",
+    "en": "Average",
+    "de": "Mittelwert",
+    "es": "Media",
+    "fr": "Moyenne",
+    "pt": "Média"
+  },
+  "line.rear": {
+    "it": "Vista posteriore",
+    "en": "Rear view",
+    "de": "Rückansicht",
+    "es": "Vista trasera",
+    "fr": "Vue arrière",
+    "pt": "Vista traseira"
   }
 }

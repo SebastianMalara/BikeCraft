@@ -631,17 +631,65 @@ fn grid_edit(app: &mut BikeCraftApp, p: GearPart, edit: Edit) -> Outcome {
 }
 
 fn chainline(c: &Ctx) -> Form {
-    let mut f = schematic();
+    use std::fmt::Write;
+    let mut f = Form::default();
     if !installed(c, &mut f) {
+        f.heading(&c.t("line.none"));
         return f;
     }
     let metrics = &c.scene()["drivetrain"]["metrics"];
-    for (p, key, point) in [(RINGS, "front_chainline_selected_mm", "bb"), (COGS, "rear_chainline_selected_mm", "rear_axle")] {
-        f.push(c.num(p.key, &format!("mounted.{}", p.key), Unit::Mm, metrics[key].as_f64()).at(Anchor::Point(point)));
+    let q = drive(c)["q_factor_mm"].as_f64().unwrap_or_default();
+    let n = |key: &str| metrics[key].as_f64().unwrap_or_default();
+    let front = [n("front_chainline_selected_mm"), n("front_chainline_mean_mm")];
+    let rear = [n("rear_chainline_selected_mm"), n("rear_chainline_mean_mm")];
+    let scale = 116. / front.into_iter().chain(rear).map(f64::abs).fold(q / 2., f64::max).max(1.);
+    let signed = |v: f64| format!("{}{}", if v < 0. { "−" } else { "+" }, c.mm(Some(v.abs())));
+    let face = scale * q / 2.;
+    let mut svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" font-size="14" fill="#24392d">
+<path d="M150 5V154" stroke="#324539" stroke-dasharray="8 3 2 3"/>
+<path d="M{} 125h{}v19H{}ZM{} 116v37m{} 0v-37" fill="#c6d9cd" stroke="#324539" stroke-width="2"/>
+<path d="M{} 153h{}" stroke="#324539"/><text x="150" y="173" text-anchor="middle">Q {}</text>"##,
+        150. - face,
+        2. * face,
+        150. - face,
+        150. - face,
+        2. * face,
+        150. - face,
+        2. * face,
+        c.mm(Some(q))
+    );
+    // Two tracks per sprocket keep a coincident selection and mean legible.
+    for (i, pair) in [front, rear].into_iter().enumerate() {
+        for (j, v) in pair.into_iter().enumerate() {
+            let y = 16 + i * 58 + j * 23;
+            let x = 150. + v * scale;
+            let stroke = if j == 0 {
+                r##"stroke="#20756c" stroke-width="3""##
+            } else {
+                r##"stroke="#88562f" stroke-dasharray="4 3" stroke-width="2""##
+            };
+            write!(svg, r#"<path d="M150 {y}H{x}m0-8v16" {stroke}/><text x="45" y="{}">{}</text>"#, y + 5, signed(v)).unwrap();
+        }
     }
-    f.info("offset", &c.t("p3.chainline_offset"), c.mm(metrics["chainline_offset_mm"].as_f64()));
-    f.info("front_mean", &c.t("p3.front_mean"), c.mm(metrics["front_chainline_mean_mm"].as_f64()));
-    f.info("rear_mean", &c.t("p3.rear_mean"), c.mm(metrics["rear_chainline_mean_mm"].as_f64()));
+    svg.push_str("</svg>");
+    let title = format!("{} · + {}", c.t("line.rear"), c.t("plan.drive"));
+    let legend = format!("━━ {}   ┄┄ {}", c.t("line.gear"), c.t("line.mean"));
+    let marks = vec![('A', [0.07, 0.15]), ('B', [0.07, 0.47])];
+    f.push(Field::new("chainline_view", title, Kind::Diagram { svg, height: 188., marks }, "").hint(legend));
+    for (p, value, letter) in [(RINGS, front[0], 'A'), (COGS, rear[0], 'B')] {
+        f.push(c.num(p.key, &format!("mounted.{}", p.key), Unit::Mm, Some(value)).letter(letter));
+    }
+    let offset = n("chainline_offset_mm");
+    let side = if offset < 0. { "plan.left" } else { "plan.drive" };
+    let mut shown = signed(offset);
+    if offset != 0. {
+        write!(shown, " · {}", c.t(side)).unwrap();
+    }
+    f.info("offset", &c.t("p3.chainline_offset"), shown);
+    f.info("front_mean", &c.t("p3.front_mean"), signed(front[1]));
+    f.info("rear_mean", &c.t("p3.rear_mean"), signed(rear[1]));
+    f.info("q_factor", &c.t("library.field.q_factor_mm"), c.mm(Some(q)));
     f.notes.push(c.t("drive.chainlineHelp"));
     f
 }
