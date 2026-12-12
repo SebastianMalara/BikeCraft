@@ -265,7 +265,7 @@ struct Template {
 struct Geometry {
     width: f64,
     depth: f64,
-    clock: Vec<[[f64; 2]; 2]>,
+    clock: [[[f64; 2]; 2]; 5],
     outer: Vec<[f64; 2]>,
     inner: Vec<[f64; 2]>,
     #[serde(default)]
@@ -974,10 +974,7 @@ fn template_sheet(
     };
     if plan.line == 0 && !geometry.flat {
         for (index, label) in [(0, first), (2, middle), (4, first)] {
-            let Some(line) = geometry.clock.get(index) else {
-                continue;
-            };
-            let x = MARGIN + line[0][0] - plan.origin[0];
+            let x = MARGIN + geometry.clock[index][0][0] - plan.origin[0];
             if (MARGIN..MARGIN + viewport[0]).contains(&x) {
                 svg.push_str(&format!(
                     r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
@@ -1169,10 +1166,10 @@ mod tests {
         Geometry {
             width,
             depth,
-            clock: vec![
-                [[0., 0.], [0., depth]],
-                [[width / 4., 0.], [width / 4., depth]],
-            ],
+            clock: std::array::from_fn(|i| {
+                let x = width * i as f64 / 4.;
+                [[x, 0.], [x, depth]]
+            }),
             outer: vec![[0., 0.], [width, 0.], [width, depth]],
             inner: vec![[0., 2.], [width, 2.]],
             mark: Vec::new(),
