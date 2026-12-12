@@ -1,8 +1,8 @@
 //! Intersect the generators of a straight circular or elliptical tube with a finite mating envelope.
-use std::{
-    f64::consts::{PI, TAU},
-    ops::Range,
-};
+use std::f64::consts::{PI, TAU};
+
+use std::ops::Range;
+use bikecraft_cad::cutter::{self, merge_intervals};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -25,26 +25,25 @@ type Point = [f64; 3];
 const STEPS: usize = 720;
 const EPS: f64 = 1e-8;
 
+// Wraps may use a sampled host instead of the CAD envelope.
 struct Target {
-    origin: Point,
-    axis: Point,
-    length: f64,
-    radius: f64,
-    taper: f64,
+    envelope: cutter::Target,
     surface: Option<(std::rc::Rc<[wrap::Plane]>, f64)>,
+}
+
+impl std::ops::Deref for Target {
+    type Target = cutter::Target;
+
+    fn deref(&self) -> &Self::Target {
+        &self.envelope
+    }
 }
 
 impl Target {
     fn new(start: Point, end: Point, diameters: [f64; 2]) -> CoreResult<Self> {
-        let axis = unit(sub(end, start))?;
-        let length = norm(sub(end, start));
         Ok(Self {
-            origin: start,
-            axis,
-            length,
+            envelope: cutter::Target::new(start, end, diameters).map_err(CoreError::geometry)?,
             surface: None,
-            radius: diameters[0] / 2.,
-            taper: (diameters[1] - diameters[0]) / (2. * length),
         })
     }
 
@@ -56,91 +55,18 @@ impl Target {
         hits: &mut Vec<Range<f64>>,
     ) {
         if let Some((planes, gap)) = &self.surface {
-            return wrap::Plane::intersect(planes, *gap, point, direction, range, hits);
-        }
-        let relative = sub(point, self.origin);
-        let station = dot(relative, self.axis);
-        let speed = dot(direction, self.axis);
-        let mut span = range;
-        if speed.abs() < EPS {
-            if station < -EPS || station > self.length + EPS {
-                return;
-            }
+            wrap::Plane::intersect(planes, *gap, point, direction, range, hits);
         } else {
-            let first = -station / speed;
-            let last = (self.length - station) / speed;
-            span.start = span.start.max(first.min(last));
-            span.end = span.end.min(first.max(last));
-        }
-        if span.end - span.start <= EPS {
-            return;
-        }
-
-        let p = sub(relative, scale(self.axis, station));
-        let v = sub(direction, scale(self.axis, speed));
-        let r = self.radius + self.taper * station;
-        let dr = self.taper * speed;
-        let a = dot(v, v) - dr * dr;
-        let b = dot(p, v) - r * dr;
-        let c = dot(p, p) - r * r;
-        let mut bounds = vec![span.start, span.end];
-        let mut insert = |root: f64| {
-            if span.contains(&root) {
-                bounds.push(root);
-            }
-        };
-        if a.abs() < 1e-12 {
-            if b.abs() >= 1e-12 {
-                insert(-c / (2. * b));
-            }
-        } else {
-            let discriminant = b * b - a * c;
-            if discriminant > 0. {
-                let q = -b - discriminant.sqrt().copysign(b);
-                insert(q / a);
-                insert(c / q);
-            }
-        }
-        bounds.sort_by(f64::total_cmp);
-        let first_hit = hits.len();
-        for pair in bounds.windows(2) {
-            let [start, end] = [pair[0], pair[1]];
-            let mid = (start + end) / 2.;
-            if end - start > EPS && (a * mid + 2. * b) * mid + c <= 0. {
-                if let Some(last) = hits
-                    .get_mut(first_hit..)
-                    .and_then(|current| current.last_mut())
-                    .filter(|last| start <= last.end + EPS)
-                {
-                    last.end = end;
-                } else {
-                    hits.push(start..end);
-                }
-            }
+            self.envelope.intersection(point, direction, range, hits);
         }
     }
 
     fn on_end(&self, point: Point) -> bool {
-        if let Some((planes, _)) = &self.surface {
-            return wrap::Plane::on_end(planes, point);
-        }
-        let station = dot(sub(point, self.origin), self.axis);
-        station.abs() <= EPS || (station - self.length).abs() <= EPS
-    }
-}
-
-fn merge_intervals(hits: &mut Vec<Range<f64>>) {
-    hits.sort_by(|a, b| a.start.total_cmp(&b.start));
-    let mut count = 0;
-    for i in 0..hits.len() {
-        if count > 0 && hits[i].start <= hits[count - 1].end + EPS {
-            hits[count - 1].end = hits[count - 1].end.max(hits[i].end);
-        } else {
-            hits[count] = hits[i].clone();
-            count += 1;
+        match &self.surface {
+            Some((planes, _)) => wrap::Plane::on_end(planes, point),
+            None => self.envelope.on_end(point),
         }
     }
-    hits.truncate(count);
 }
 
 #[derive(Serialize)]
@@ -345,7 +271,6 @@ impl Source {
         volume * step / (3. * f64::from(depths))
     }
 
-    #[cfg(test)]
     fn cut(&self, ray: &Generator, targets: &[Target], inner: bool) -> Option<Cut> {
         self.cut_generator(ray, targets, inner, false)
     }
@@ -439,6 +364,57 @@ fn front_back_symmetric(samples: &[Sample]) -> bool {
             (a, b) => a.is_none() && b.is_none(),
         })
     })
+}
+
+/// Bounds of a round CAD end. At the intersection of two cutters (BB and
+/// seat tube), a sharp extremum can lie between the half-degree wrap samples.
+/// Refine only around the sampled extrema, keeping the printed wrap unchanged.
+fn end_bounds(source: &Source, cutters: &[Target], samples: &[Sample], plain: bool) -> [Point; 2] {
+    let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    if plain {
+        for (i, axis) in source.axis.into_iter().enumerate() {
+            let extent = source.section.radii[0] * (1. - axis.powi(2)).max(0.).sqrt();
+            bounds[0][i] = source.origin[i] - extent;
+            bounds[1][i] = source.origin[i] + extent;
+        }
+        return bounds;
+    }
+    let mut extrema = [[0; 3]; 2];
+    let mut include = |index, point: Point| {
+        for (i, p) in point.into_iter().enumerate() {
+            if p < bounds[0][i] {
+                bounds[0][i] = p;
+                extrema[0][i] = index;
+            }
+            if p > bounds[1][i] {
+                bounds[1][i] = p;
+                extrema[1][i] = index;
+            }
+        }
+    };
+    for (i, sample) in samples.iter().enumerate() {
+        for cut in [&sample.outer, &sample.inner].into_iter().flatten() {
+            include(i, cut.point_mm);
+        }
+    }
+    if cutters.len() > 1 {
+        for i in extrema.into_iter().flatten() {
+            for j in -15..=15 {
+                let ray = source
+                    .section
+                    .generator((i as f64 + f64::from(j) / 16.) * TAU / STEPS as f64);
+                for inner in [false, true] {
+                    if let Some(cut) = source.cut(&ray, cutters, inner) {
+                        for (k, p) in cut.point_mm.into_iter().enumerate() {
+                            bounds[0][k] = bounds[0][k].min(p);
+                            bounds[1][k] = bounds[1][k].max(p);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    bounds
 }
 
 #[derive(Serialize)]
@@ -1998,6 +1974,10 @@ fn study_output(
             "refinement_delta_mm3":(volume - coarse).abs(),
             "source_axis_interval_mm":interval,
         });
+        if !render_svg && !oval {
+            result[overlap_key]["end_bounds_mm"] =
+                json!(end_bounds(&source, &cutters, &samples, incomplete));
+        }
         if cutters.len() > 1 && square.is_none() {
             // A wholly contained target leaves no distinct face for CAD to verify.
             let bb = source.overlap_volume(&cutters[..1], 1440, 8);

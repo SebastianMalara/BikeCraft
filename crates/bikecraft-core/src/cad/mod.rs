@@ -128,6 +128,18 @@ fn datum(origin_mm: Vector, x_axis: Vector, z_axis: Vector) -> Datum {
 /// Resolve the nominal bodies from Python's `make_freecad_plan` and Studio's
 /// legacy yoke study envelope, with optional paint from the frame appearance.
 pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
+    plan_with(document, space, false, resources)
+}
+
+/// [plan], with `cope_tube_ends` (#265): the top and down tubes' ends cut at
+/// their joints with the joint method's cutters, as the workshop's miter
+/// templates. The 3D view and the exports share the switch; off by default.
+pub fn plan_with(
+    document: &Value,
+    space: Space,
+    cope_tube_ends: bool,
+    resources: &Resources,
+) -> CoreResult<Plan> {
     if !document.is_object() {
         return Err(rejected("Expected a project document"));
     }
@@ -145,7 +157,7 @@ pub fn plan(document: &Value, space: Space, resources: &Resources) -> CoreResult
         _ if document["geometry"]["topology"]["omit_seat_tube"] == true => {
             studies::seatless(document, resources)
         }
-        _ => frame_plan(document, space, resources),
+        _ => frame_plan(document, space, cope_tube_ends, resources),
     }?;
     let look = document
         .get("appearance")
@@ -170,8 +182,23 @@ pub fn preview_mesh(
     space: Space,
     resources: &Resources,
 ) -> CoreResult<PreviewMesh> {
+    preview_mesh_with(document, space, false, resources)
+}
+
+/// [preview_mesh] with [plan_with]'s `cope_tube_ends`.
+pub fn preview_mesh_with(
+    document: &Value,
+    space: Space,
+    cope_tube_ends: bool,
+    resources: &Resources,
+) -> CoreResult<PreviewMesh> {
     let (scoped, omitted) = preview_scope(document)?;
-    let plan = plan(scoped.as_ref().unwrap_or(document), space, resources)?;
+    let plan = plan_with(
+        scoped.as_ref().unwrap_or(document),
+        space,
+        cope_tube_ends,
+        resources,
+    )?;
     let mut mesh = bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)?;
     mesh.omitted.extend(omitted);
     if let Some(markers) = plan.study.get("features").map(|f| &f["markers"]) {
@@ -213,7 +240,19 @@ pub fn export_step(
     body_name: Option<&str>,
     resources: &Resources,
 ) -> CoreResult<StepExport> {
-    let plan = plan(document, space, resources)?;
+    export_step_with(document, space, body_name, false, resources)
+}
+
+/// [export_step] with [plan_with]'s `cope_tube_ends`.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub fn export_step_with(
+    document: &Value,
+    space: Space,
+    body_name: Option<&str>,
+    cope_tube_ends: bool,
+    resources: &Resources,
+) -> CoreResult<StepExport> {
+    let plan = plan_with(document, space, cope_tube_ends, resources)?;
     if let Some(name) = body_name {
         if !plan.bodies.iter().any(|body| body.name == name) {
             return Err(CoreError::new(
@@ -488,68 +527,90 @@ fn custom_tube(name: &str, tube: &Value, stock: &Value) -> CoreResult<Body> {
     .map_err(|error| rejected(format!("{name}: {error}")))
 }
 
+/// Use the same joint method and finite cutters as the 1:1 wraps. The frame
+/// has already been solved in the requested space, including ground pitch.
 fn fitted_ends(
-    body: Body,
-    document: &Value,
+    body: &mut Body,
+    spec: &crate::models::FrameSpec,
+    resolved: &Value,
     tube: &Value,
-    space: Space,
-    resources: &Resources,
-) -> CoreResult<Body> {
-    let id = text(tube, "id")?;
-    let mut cuts = Vec::new();
-    let mut volume_mm3 = number(tube, "volume_mm3")?;
-    let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
-    for end in ["start", "end"] {
-        let report = dispatch(
-            "frame.miter",
-            &json!({
-                "document": document, "space": space.name(),
-                "joint": format!("extra:{id}:{end}"), "measure_volume":true,
-            }),
-            resources,
-        )?;
-        let overlap = &report["solid_overlap"];
-        let removed = number(overlap, "volume_mm3")?;
-        if report["status"] == "incomplete"
-            || removed <= 0.
-            || number(overlap, "refinement_delta_mm3")? > 0.2_f64.max(removed * 0.001)
-        {
-            return Err(rejected(format!("{id}: incomplete end cut")));
-        }
-        // #233: the method's cutters (gap-offset host, square socket cut).
-        for cutter in array(&report["cut_profile"], "cutters")? {
-            cuts.push(read(cutter, "end cut")?);
-        }
-        volume_mm3 -= removed;
-        for row in array(&report, "samples")? {
-            for skin in ["outer", "inner"] {
-                for (i, p) in vector(&row[skin]["point_mm"])?.into_iter().enumerate() {
-                    bounds[0][i] = bounds[0][i].min(p);
-                    bounds[1][i] = bounds[1][i].max(p);
-                }
-            }
-        }
-    }
+    joints: [&str; 2],
+    limitations: &mut Vec<String>,
+) -> CoreResult<()> {
     let Shape::Revolution {
         start,
         end: Some(end),
         profile,
         ..
-    } = body.shape
+    } = &mut body.shape
     else {
-        return Err(CoreError::geometry("A fitted tube requires straight stock"));
+        limitations.push(format!(
+            "{}: ends not coped (wall holes or a custom section).",
+            body.name
+        ));
+        return Ok(());
     };
-    Ok(Body::new(
-        body.name,
-        Shape::FittedTube {
-            start,
-            end,
-            profile,
+    let mut cuts = Vec::new();
+    let mut volume_mm3 = number(tube, "volume_mm3")?;
+    let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    for joint in joints {
+        let study = crate::miters::study_resolved(
+            spec,
+            resolved,
+            joint,
+            None,
+            true,
+            Default::default(),
+            false,
+        );
+        let report = match study {
+            Err(error) if !joint.starts_with("extra:") && error.code == "geometry_error" => {
+                limitations.push(format!(
+                    "{}: ends not coped ({}).",
+                    body.name, error.message
+                ));
+                return Ok(());
+            }
+            result => result?,
+        };
+        let overlap = &report["solid_overlap"];
+        let [lo, hi]: [Vector; 2] = read(&overlap["end_bounds_mm"], "end bounds")?;
+        for i in 0..3 {
+            bounds[0][i] = bounds[0][i].min(lo[i]);
+            bounds[1][i] = bounds[1][i].max(hi[i]);
+        }
+        if report["status"] == "incomplete" {
+            // Extra members require both fits. A main tube may have one
+            // printable wrap (e.g. Albarda's top_head) and one plain end.
+            if joint.starts_with("extra:") {
+                return Err(rejected(format!("{joint}: incomplete end cut")));
+            }
+            limitations.push(format!(
+                "{joint}: no complete miter template, end left plain."
+            ));
+            continue;
+        }
+        let removed = number(overlap, "volume_mm3")?;
+        if removed <= 0. || number(overlap, "refinement_delta_mm3")? > 0.2_f64.max(removed * 0.001)
+        {
+            return Err(rejected(format!("{joint}: unresolved cut volume")));
+        }
+        for cutter in array(&report["cut_profile"], "cutters")? {
+            cuts.push(read(cutter, "end cut")?);
+        }
+        volume_mm3 -= removed;
+    }
+    if !cuts.is_empty() {
+        body.shape = Shape::FittedTube {
+            start: *start,
+            end: *end,
+            profile: std::mem::take(profile),
             cuts,
             volume_mm3,
             bbox_mm: bounds,
-        },
-    ))
+        };
+    }
+    Ok(())
 }
 
 /// Reasons for a CAD refusal that the editor can explain and link to a setting.
@@ -608,7 +669,12 @@ fn frame_causes(geometry: &Value, rear_refused: bool) -> Vec<ScopeCause> {
     causes
 }
 
-fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
+fn frame_plan(
+    document: &Value,
+    space: Space,
+    cope: bool,
+    resources: &Resources,
+) -> CoreResult<Plan> {
     let assembly = document.get("assembly_version").is_some();
     let normalized = if assembly {
         crate::assembly::normalize(document)?
@@ -676,11 +742,22 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     for (name, tube) in custom.as_object().into_iter().flatten() {
         bodies.push(custom_tube(name, tube, &geometry["tube_overrides"][name])?);
     }
+    let mut limitations = Vec::new();
     for tube in resolved["extra_tubes"].as_array().into_iter().flatten() {
         let name = format!("extra_{}", text(tube, "id")?);
         let mut body = extra_tube(&name, tube)?;
         if present(&tube["material"]) {
-            body = fitted_ends(body, document, tube, space, resources)?;
+            let id = text(tube, "id")?;
+            let joints = ["start", "end"].map(|end| format!("extra:{id}:{end}"));
+            let spec = crate::models::frame_spec(&geometry)?;
+            fitted_ends(
+                &mut body,
+                &spec,
+                resolved,
+                tube,
+                joints.each_ref().map(String::as_str),
+                &mut limitations,
+            )?;
         }
         bodies.push(body);
     }
@@ -761,6 +838,24 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     } else {
         None
     };
+    if cope {
+        let spec = crate::models::frame_spec(&geometry)?;
+        for (name, joints) in [
+            ("top_tube", ["top_seat", "top_head"]),
+            ("down_tube", ["down_bb_seat", "down_head"]),
+        ] {
+            if let Some(body) = bodies.iter_mut().find(|b| b.name == name) {
+                fitted_ends(
+                    body,
+                    &spec,
+                    resolved,
+                    &resolved["tubes"][name],
+                    joints,
+                    &mut limitations,
+                )?;
+            }
+        }
+    }
     // #234: fillet bodies in native builds (Q170: not in the web preview).
     #[cfg(not(target_family = "wasm"))]
     let fillets = fillets::add(&mut bodies, &geometry, resolved, resources)?;
@@ -809,6 +904,7 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         }
     }
     plan.omitted = omitted;
+    plan.limitations.extend(limitations);
     if let Some(features) = features {
         plan.study.insert("features".into(), features);
     }

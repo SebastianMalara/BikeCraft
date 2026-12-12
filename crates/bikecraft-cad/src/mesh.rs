@@ -1,5 +1,5 @@
 //! Indexed preview geometry in millimetres. Each body is tessellated independently.
-//! Fitted stock is shown before its mating cuts, and bodies may overlap.
+//! Fitted stock shows its mating end cuts (#265), and bodies may overlap.
 
 mod loft;
 mod primitives;
@@ -73,13 +73,6 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
         return Err("The preview requires a version 1 body plan in millimetres".into());
     }
     let mut limitations = plan.limitations.clone();
-    if plan
-        .bodies
-        .iter()
-        .any(|body| matches!(body.shape, crate::Shape::FittedTube { .. }))
-    {
-        limitations.push("Fitted tubes are shown before their mating cuts.".into());
-    }
     if plan
         .bodies
         .iter()
@@ -283,15 +276,15 @@ fn add(a: Vector, b: Vector) -> Vector {
     std::array::from_fn(|i| a[i] + b[i])
 }
 
-fn sub(a: Vector, b: Vector) -> Vector {
+pub(crate) fn sub(a: Vector, b: Vector) -> Vector {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
-fn scale(a: Vector, s: f64) -> Vector {
+pub(crate) fn scale(a: Vector, s: f64) -> Vector {
     a.map(|x| x * s)
 }
 
-fn dot(a: Vector, b: Vector) -> f64 {
+pub(crate) fn dot(a: Vector, b: Vector) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 

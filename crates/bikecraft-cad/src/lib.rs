@@ -5,6 +5,7 @@
 //! the left, and z up in the frame or ground space selected by the
 //! producer. Lengths are in millimetres and vectors used as axes are unit length.
 
+pub mod cutter;
 mod loft;
 pub mod mesh;
 #[cfg(all(feature = "step", not(target_family = "wasm")))]

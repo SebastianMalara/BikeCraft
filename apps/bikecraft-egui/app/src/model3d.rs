@@ -33,7 +33,6 @@ use std::sync::Arc;
 use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::widgets;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2};
-use serde_json::json;
 
 pub use mesh::{Body, Model};
 
@@ -457,11 +456,13 @@ pub fn load(app: &mut BikeCraftApp) {
     if !app.has_doc() {
         return;
     }
-    let key = app.doc().history.revision().to_string();
+    // The cope switch (#265) is part of the key: toggling it rebuilds the mesh.
+    let key = crate::forms::genera::revision(app);
     if app.doc().model.mesh_key.as_deref() == Some(key.as_str()) {
         return;
     }
-    let result = app.engine.query("project.cad_mesh", json!({"document": app.doc().document})).and_then(Model::from_preview);
+    let payload = crate::forms::genera::cad_payload(app);
+    let result = app.engine.query("project.cad_mesh", payload).and_then(Model::from_preview);
     let causes = result.as_ref().err().map(|e| bikecraft_core::cad::scope_causes(&app.doc().document, e)).unwrap_or_default();
     let pad = crate::app::env("orbit_tris").and_then(|v| v.parse::<usize>().ok());
     let st = &mut app.doc_mut().model;

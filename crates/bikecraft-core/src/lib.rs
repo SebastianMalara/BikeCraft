@@ -349,6 +349,20 @@ fn ground_space(payload: &Value) -> CoreResult<bool> {
     }
 }
 
+/// The CAD operations' `cope_tube_ends` switch (#265), off when absent.
+fn cope_tube_ends(payload: &Value) -> CoreResult<bool> {
+    match payload.get("cope_tube_ends") {
+        None => Ok(false),
+        Some(value) => value.as_bool().ok_or_else(|| {
+            CoreError::new(
+                "validation_error",
+                "/payload/cope_tube_ends",
+                "Expected true or false",
+            )
+        }),
+    }
+}
+
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
     payload.get(name).ok_or_else(|| {
         CoreError::new(
@@ -545,9 +559,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
         "project.joining" => &["document", "changes"],
-        "project.cad_plan" | "project.cad_mesh" => &["document", "space"],
+        "project.cad_plan" | "project.cad_mesh" => &["document", "space", "cope_tube_ends"],
         #[cfg(all(feature = "step", not(target_family = "wasm")))]
-        "project.cad_step" => &["document", "space", "body_name"],
+        "project.cad_step" => &["document", "space", "body_name", "cope_tube_ends"],
         "project.evidence" => &["document", "changes"],
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
@@ -925,10 +939,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 cad::Space::Frame
             };
             let document = object_member(p, "document")?;
+            let cope = cope_tube_ends(p)?;
             if operation == "project.cad_mesh" {
-                serde_json::to_value(cad::preview_mesh(document, space, resources)?)
+                serde_json::to_value(cad::preview_mesh_with(document, space, cope, resources)?)
             } else {
-                serde_json::to_value(cad::plan(document, space, resources)?)
+                serde_json::to_value(cad::plan_with(document, space, cope, resources)?)
             }
             .map_err(|e| CoreError::geometry(e.to_string()))
         }
@@ -953,8 +968,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         })
                 })
                 .transpose()?;
-            let output =
-                cad::export_step(object_member(p, "document")?, space, body_name, resources)?;
+            let document = object_member(p, "document")?;
+            let cope = cope_tube_ends(p)?;
+            let output = cad::export_step_with(document, space, body_name, cope, resources)?;
             serde_json::to_value(output).map_err(|e| CoreError::geometry(e.to_string()))
         }
         "frame.solve" | "frame.interfaces" => {

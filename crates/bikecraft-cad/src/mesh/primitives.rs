@@ -1,5 +1,6 @@
 use super::*;
-use crate::{Curve, PlateHole, Section, SectionKind, Shape, Station, SweepSegment};
+use crate::cutter::{merge_intervals, Target};
+use crate::{Curve, EndCut, PlateHole, Section, SectionKind, Shape, Station, SweepSegment};
 
 pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
     match shape {
@@ -18,8 +19,9 @@ pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
             start,
             end,
             profile,
+            cuts,
             ..
-        } => revolution(mesh, *start, sub(*end, *start), profile),
+        } => fitted_tube(mesh, *start, *end, profile, cuts),
         Shape::BbShell {
             width,
             diameter,
@@ -191,6 +193,144 @@ fn revolution(mesh: &mut Builder, origin: Vector, axis: Vector, profile: &[Point
         mesh.strip(&a, &b, false);
     }
     Ok(())
+}
+
+/// Fitted stock (#265): the revolved profile with each generator trimmed
+/// where it enters an end cutter, with the miter wraps' envelope math, so the
+/// preview's coped ends follow the STEP cuts and the printed templates.
+fn fitted_tube(
+    mesh: &mut Builder,
+    start: Vector,
+    end: Vector,
+    profile: &[Point2],
+    cuts: &[EndCut],
+) -> MeshResult {
+    let length = length(sub(end, start));
+    let axis = unit(sub(end, start))?;
+    let basis = radial_axes(axis)?;
+    let targets = cuts
+        .iter()
+        .map(|cut| Target::new(cut.start_mm, cut.end_mm, cut.outside_diameters_mm))
+        .collect::<Result<Vec<_>, _>>()?;
+    let radius = profile.iter().map(|p| p[1]).fold(0., f64::max);
+    // Stock profiles run out along the outside and back down the bore.
+    // Split at the end face so a tapered tube keeps both of its skins.
+    let split = profile
+        .windows(2)
+        .position(|p| p[0][0] >= p[1][0])
+        .ok_or("Invalid fitted tube profile")?
+        + 1;
+    let (outer, bore) = profile.split_at(split);
+    if outer.len() < 2 || bore.len() < 2 {
+        return Err("Invalid fitted tube profile");
+    }
+    let bore: Vec<_> = bore.iter().rev().copied().collect();
+    let skins = [outer, bore.as_slice()];
+    // A compound cope has a sharp seam between the BB and seat cutters.
+    let steps = if cuts.len() > 2 {
+        360
+    } else {
+        arc_steps(radius, TAU)
+    };
+    let mut rings: Vec<Vec<_>> = profile.iter().map(|_| Vec::with_capacity(steps)).collect();
+    for i in 0..steps {
+        let [c, s] = circle(1., 1., TAU * i as f64 / steps as f64);
+        let out = basis_point([0.; 3], basis, [c, s]);
+        let kept = skins.map(|skin| kept_span(start, axis, out, skin, length, &targets));
+        for (j, (ring, &[z, r])) in rings.iter_mut().zip(profile).enumerate() {
+            let skin = usize::from(j >= split);
+            let [lo, hi] = kept[skin];
+            // A point a cut moves along the axis takes its skin's radius there.
+            let cut = z.clamp(lo, hi);
+            let (z, r) = if cut == z {
+                (z, r)
+            } else {
+                (cut, radius_at(skins[skin], cut))
+            };
+            ring.push(add(add(start, scale(axis, z)), scale(out, r)));
+        }
+    }
+    // Reuse a vertex when the cut passes a wall station on just part
+    // of the circumference. An extra coincident vertex has no normal.
+    for skin in [&rings[..split], &rings[split..]] {
+        let mut previous = mesh.ring(&skin[0]);
+        for pair in skin.windows(2) {
+            let next: Vec<_> = pair[1]
+                .iter()
+                .enumerate()
+                .map(|(i, &point)| {
+                    if point == pair[0][i] {
+                        previous[i]
+                    } else {
+                        mesh.vertex(point)
+                    }
+                })
+                .collect();
+            mesh.strip(&previous, &next, false);
+            previous = next;
+        }
+    }
+    for (a, b) in [(split - 1, split), (profile.len() - 1, 0)] {
+        let a = mesh.ring(&rings[a]);
+        let b = mesh.ring(&rings[b]);
+        mesh.strip(&a, &b, false);
+    }
+    Ok(())
+}
+
+fn radius_at(skin: &[Point2], z: f64) -> f64 {
+    let pair = skin
+        .windows(2)
+        .find(|pair| z <= pair[1][0])
+        .unwrap_or(&skin[skin.len() - 2..]);
+    let [[z0, r0], [z1, r1]] = [pair[0], pair[1]];
+    if z1 > z0 {
+        r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    } else {
+        r1
+    }
+}
+
+/// The axial span of one generator left after the end cutters: the spans
+/// inside a cutter that touch either end are removed.
+fn kept_span(
+    start: Vector,
+    axis: Vector,
+    out: Vector,
+    skin: &[Point2],
+    length: f64,
+    targets: &[Target],
+) -> [f64; 2] {
+    let mut hits = Vec::new();
+    for pair in skin.windows(2) {
+        let [[z0, r0], [z1, r1]] = [pair[0], pair[1]];
+        if z1 <= z0 {
+            continue;
+        }
+        let slope = (r1 - r0) / (z1 - z0);
+        let point = add(start, scale(out, r0 - slope * z0));
+        let direction = add(axis, scale(out, slope));
+        for target in targets {
+            target.intersection(point, direction, z0..z1, &mut hits);
+        }
+    }
+    merge_intervals(&mut hits);
+    const TOUCH: f64 = 1e-6;
+    let lo = hits
+        .first()
+        .filter(|span| span.start <= TOUCH)
+        .map_or(0., |span| span.end);
+    let hi = hits
+        .last()
+        .filter(|span| span.end >= length - TOUCH)
+        .map_or(length, |span| span.start);
+    if lo < hi {
+        [lo, hi]
+    } else {
+        // Cut through: collapse the generator where the cuts meet.
+        let mid = (lo + hi) / 2.;
+        [mid, mid]
+    }
 }
 
 pub(super) type SectionRings = [Vec<Vector>; 2];
