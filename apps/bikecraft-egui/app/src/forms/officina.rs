@@ -253,6 +253,20 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 
 pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
     let member = member_label(lang, d["member"].as_str().unwrap_or_default());
+    match d["code"].as_str() {
+        Some("tube_intersection") => {
+            return format!(
+                "{} · {member} / {}",
+                lang.t("run.tube_intersection"),
+                member_label(lang, d["other"].as_str().unwrap_or_default())
+            )
+        }
+        Some("intersections_unchecked") => return lang.t("run.intersections_unchecked").into(),
+        Some("cut_incomplete") => {
+            return format!("{} · {member} · {}", lang.t("run.cut_incomplete"), d["joint"].as_str().unwrap_or_default())
+        }
+        _ => (),
+    }
     if d["code"] == "sockets_overlap" {
         return lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))]);
     }
@@ -316,6 +330,20 @@ fn workshop_error(lang: Lang, e: &str) -> String {
     lang.t(key).into()
 }
 
+pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>) {
+    let rows = array(&report["fixture"]["points"])
+        .iter()
+        .map(|p| {
+            let id = p["id"].as_str().unwrap_or_default();
+            let mut row = vec![label_or(lang, &format!("shop.pointLabels.{id}"), id)];
+            row.extend(array(&p["point_mm"]).iter().map(|v| number(lang, v)));
+            row
+        })
+        .collect();
+    let columns = vec![lang.t("shop.reference").to_owned(), "X".into(), "Y".into(), "Z".into()];
+    (columns, rows)
+}
+
 fn workshop(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
     let mut form = Form { window: true, ..Default::default() };
@@ -362,16 +390,7 @@ fn workshop(ctx: &Ctx) -> Form {
     }
     if view == "fixture" {
         form.push(line("fixture.title", ctx.t("shop.fixtureTitle"), ctx.t("shop.coordinates")));
-        let rows = array(&report["fixture"]["points"])
-            .iter()
-            .map(|p| {
-                let id = p["id"].as_str().unwrap_or_default();
-                let mut row = vec![label_or(lang, &format!("shop.pointLabels.{id}"), id)];
-                row.extend(array(&p["point_mm"]).iter().map(|v| number(lang, v)));
-                row
-            })
-            .collect();
-        let columns = vec![ctx.t("shop.reference"), "X".into(), "Y".into(), "Z".into()];
+        let (columns, rows) = fixture_rows(lang, &report);
         form.push(Field::new("fixture.points", ctx.t("shop.table"), Kind::Table { columns, rows }, ""));
         form.heading(&ctx.t("shop.angles"));
         for (i, s) in array(&report["fixture"]["settings"]).iter().enumerate() {
@@ -568,7 +587,7 @@ fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
 }
 
 /// #241: one label per cut tube end: tube, end (its joint), side and cut length.
-fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
+pub(crate) fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
     let mut out = Vec::new();
     for m in array(members) {
         let id = m["id"].as_str().unwrap_or_default();
@@ -619,7 +638,7 @@ type Notes = Vec<(bool, String)>;
 /// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
 /// show it: columns, one row per joint, then notes (`true` for a material
 /// diagnostic, `false` for a fabrication note, jig note or the guidance line).
-fn joint_sheet(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+pub(crate) fn joint_sheet(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>, Notes) {
     let t = |k: &str| lang.t(k).to_string();
     let joints = array(&report["joints"]["joints"]);
     let rows = joints
@@ -917,8 +936,10 @@ const PAPERS: &[&str] = &["a4", "a3", "letter"];
 /// Studio's `miterEntry` click: the joints the project offers, in the select's
 /// order, with their labels (extra tubes with a material last).
 pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let lang = app.lang();
-    let scene = &app.doc().drawing.scene;
+    scene_joints(app.lang(), &app.doc().drawing.scene)
+}
+
+pub(crate) fn scene_joints(lang: Lang, scene: &Value) -> Vec<(String, String)> {
     let topology = &scene["effective_geometry"]["topology"];
     let mut out: Vec<(String, String)> = MAIN_JOINTS
         .iter()

@@ -855,6 +855,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 ));
             }
             if operation == "frame.workshop" {
+                let family = member_mark.is_some();
                 if let Some(name) = member_mark {
                     spec.name = name;
                 }
@@ -878,6 +879,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 let stock = p.get("stock").unwrap_or(&Value::Null);
                 let mut report =
                     workshop::analyze(&spec, resources, setup, inspection.as_ref(), stock)?;
+                if family {
+                    size_run::cut_checks(&mut report, &spec, resources);
+                }
                 // #234: the filler of each fillet or bead, on request (about a
                 // second per frame, so not on every edit). Native only (Q170).
                 let fillers = match p.get("fillers") {

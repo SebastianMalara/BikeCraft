@@ -654,5 +654,13 @@
     "es": "Revisar límites de altura.",
     "fr": "Vérifier les limites de taille.",
     "pt": "Verificar limites de altura."
+  },
+  "run.archive": {
+    "it": "Tabella, disegni, DXF, distinte, tagli, dime e schede officina. Controlla gli elementi esclusi in manifest.json.",
+    "en": "Table, drawings, DXF, bills of materials, cuts, templates and shop sheets. Check manifest.json for skipped files.",
+    "de": "Tabelle, Zeichnungen, DXF, Stücklisten, Zuschnitte, Schablonen und Werkstattblätter. Auslassungen siehe manifest.json.",
+    "es": "Tabla, planos, DXF, listas de materiales, cortes, plantillas y hojas de taller. Consulta las omisiones en manifest.json.",
+    "fr": "Tableau, plans, DXF, nomenclatures, débits, gabarits et fiches d’atelier. Vérifier les omissions dans manifest.json.",
+    "pt": "Tabela, desenhos, DXF, listas de materiais, cortes, moldes e folhas de oficina. Consulte as omissões em manifest.json."
   }
 }

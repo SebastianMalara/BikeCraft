@@ -4,13 +4,14 @@ use crate::{
     app::BikeCraftApp,
     engine::frame,
     export_job::{self, Export},
+    forms::{esporta, officina},
     io, sheet,
 };
 use bikecraft_core::{
     json::revision,
     size_run::{activate, active, single},
 };
-use bikecraft_sheet_pdf::{batch, job::Job, table::Table};
+use bikecraft_sheet_pdf::{batch, family, job::Job, table::Table};
 use serde_json::{json, Value};
 
 fn prefix(doc: &Value) -> Option<String> {
@@ -46,17 +47,25 @@ pub fn identify(doc: &Value, mut export: Export) -> Export {
     export
 }
 
-fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
+fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> Table {
     let doc = &app.doc().document;
     let lang = app.lang();
     let mut rows = Vec::new();
     for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
+        if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
+            continue;
+        }
         let d = if m["id"] == frame(doc)["size_family"]["active"] { single(doc) } else { m["document"].clone() };
         let mut row = vec![m["label"].as_str().unwrap().to_string()];
         let hash = revision(&d);
         let assembly = d.get("assembly_version").is_some();
         let op = if assembly { "assembly.solve" } else { "frame.solve" };
-        let solved = app.engine.query(op, json!({"document":d,"space":"ground"})).map_err(|e| format!("{} · {e}", row[0]))?;
+        let Ok(solved) = app.engine.query(op, json!({"document":d,"space":"ground"})) else {
+            row.resize(6, "—".into());
+            row.extend([hash[..12].into(), lang.t("run.failed").into()]);
+            rows.push(row);
+            continue;
+        };
         let metrics = &solved.get("geometry").unwrap_or(&solved)["ground_metrics"];
         for v in [
             &metrics["stack_mm"],
@@ -90,41 +99,118 @@ fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
     for title in &mut columns[3..6] {
         title.push_str(" mm");
     }
+    Table {
+        title: format!("{} · mm", lang.t("run.table")),
+        columns,
+        widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
+        rows,
+        notes: vec![],
+    }
+}
+
+fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
+    let table = family_table(app, None);
     if pdf {
-        let table = Table {
-            title: format!("{} · mm", lang.t("run.table")),
-            columns,
-            widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
-            rows,
-            notes: vec![],
-        };
         Ok(Export::encode("family.pdf", Job::Table { table }))
     } else {
         let mut csv = String::new();
-        for row in std::iter::once(columns).chain(rows) {
+        for row in std::iter::once(table.columns).chain(table.rows) {
             bikecraft_core::write_csv_row(&mut csv, row);
         }
         Ok(Export::ready("family.csv", csv))
     }
 }
 
+fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
+    let lang = app.lang();
+    let doc = app.doc();
+    let d = activate(&doc.document, id).map_err(|e| e.message)?;
+    let size = active(&d).unwrap()["label"].as_str().unwrap();
+    let hash = revision(&single(&d));
+    let label = prefix(&d).ok_or_else(|| lang.t("run.failed").to_owned())?;
+    let label = label.trim_end_matches(&format!("_r{}", &hash[..12])).to_owned();
+    let view = doc.sheet.view;
+    let mut page = sheet::render_project(&app.engine, &d, options, view, lang, doc.sheet.centerlines, label.clone())?;
+    page.metadata["member_id"] = json!(id);
+    page.metadata["size"] = json!(size);
+    page.metadata["status"] = json!("review");
+    let drawing = batch::Entry { label, svg: page.svg, sheet: page.metadata };
+    let model = bikecraft_presentation::technical_dxf_source(
+        &json!({"document":d,"view":view.id(),"language":lang.code(),"revision":hash,"builder_readings":options.builder_readings}),
+        app.engine.resources(),
+        doc.sheet.centerlines,
+    )
+    .map_err(|e| e.message)
+    .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
+    let scene = app.engine.side(&d, lang.code())?.scene;
+    let shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    let members = &shop["cutlist"]["members"];
+    let blocked = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, d)).collect();
+    let templates = officina::scene_joints(lang, &scene).into_iter().map(|j| j.0).collect();
+    let mut labels = officina::tube_labels(lang, members);
+    for row in &mut labels {
+        row[2] = format!("{size} ({id}) · r{} · {}", &hash[..12], row[2]);
+    }
+    let tubes = esporta::tube_purchase_csv(&shop, &scene["tube_details"], &d, esporta::DEFAULT_ALLOWANCE_MM, lang);
+    // Keep component inventory and its sources. Never include rider loads,
+    // free-form inspection records or the saved rider profile in shop files.
+    let inventory = scene["mass_properties"]["inventory"].as_array().filter(|a| !a.is_empty()).map(|items| {
+        let mut inventory = items.clone();
+        for r in &mut inventory {
+            r["record"] = Value::Null;
+        }
+        esporta::mass_csv(&json!({"inventory":inventory}), &esporta::catalog_evidence(&scene, lang))
+    });
+    let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
+    let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
+    let (columns, rows, notes) = officina::joint_sheet(lang, &shop);
+    let joints = Table { title: title("joints.sheet"), columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    let (columns, rows) = officina::fixture_rows(lang, &shop);
+    let fixture_sheet = Table {
+        title: title("shop.fixture"),
+        columns,
+        widths: vec![78., 34., 34., 34.],
+        rows,
+        notes: vec![(false, lang.t("shop.coordinates").into())],
+    };
+    Ok(family::Files {
+        drawing,
+        model,
+        tubes,
+        inventory,
+        joints,
+        fixture_sheet,
+        fixture: text("fixture_csv"),
+        drilling: text("drilling_csv"),
+        cuts: text("cutlist_csv"),
+        labels,
+        templates,
+        blocked,
+        stock: members.clone(),
+        project: text("project"),
+    })
+}
+
 fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let mut options = sheet::Options::for_app(app);
+    let lang = app.lang();
     options.title.clear();
-    options.subtitle = app.lang().t("run.review").to_owned();
-    let doc = app.doc();
-    let mut entries = Vec::new();
-    for &id in &doc.sheet.selected_sizes {
-        let d = activate(&doc.document, id).map_err(|e| e.message)?;
-        let label = prefix(&d).ok_or_else(|| app.lang().t("run.failed").to_string())?;
-        let mut page = sheet::render_project(&app.engine, &d, &options, doc.sheet.view, app.lang(), doc.sheet.centerlines, label.clone())
-            .map_err(|e| format!("{label} · {e}"))?;
-        page.metadata["member_id"] = json!(id);
-        page.metadata["size"] = active(&d).unwrap()["label"].clone();
-        page.metadata["status"] = json!("review");
-        entries.push(batch::Entry { label, svg: page.svg, sheet: page.metadata });
-    }
-    Ok(Export::encode("sizes.zip", Job::Archive { entries, format: batch::Format::Pdf }))
+    options.subtitle = lang.t("run.review").into();
+    let ids = &app.doc().sheet.selected_sizes;
+    let members = ids.iter().map(|&id| family::Member { id, files: member_files(app, &options, id) }).collect();
+    let paper = match options.paper.as_str() {
+        "a3" | "letter" => options.paper,
+        _ => "a4".into(),
+    };
+    let package = family::Package {
+        document: app.doc().document.clone(),
+        members,
+        lang: lang.code().into(),
+        seam: format!("0° {}", lang.t("shop.labelSeam")),
+        paper,
+        table: family_table(app, Some(ids)),
+    };
+    Ok(Export::encode("sizes.zip", Job::FamilyArchive { package: Box::new(package) }))
 }
 
 pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
@@ -159,7 +245,9 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
                 }
             }
         });
-        if !ids.is_empty() && ui.button(format!("PDF · ZIP ({})", ids.len())).clicked() {
+        if !ids.is_empty()
+            && ui.button(format!("{} · ZIP ({})", lang.t("run.files"), ids.len())).on_hover_text(lang.t("run.archive")).clicked()
+        {
             file = Some(archive(app))
         }
         if let Some(Err(e)) = file.map(|r| r.and_then(|out| export_job::save(app, out, None))) {
@@ -192,9 +280,10 @@ mod tests {
         let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
         app.commit(result["document"].take(), "size_run", "");
         app.doc_mut().sheet.selected_sizes = vec![-2, 2];
-        let Export::Encode { job: Job::Archive { entries, format }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
-        assert_eq!(entries.len(), 2);
-        for (page, id, label) in [(&entries[0], -2, "XS"), (&entries[1], 2, "XL")] {
+        let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+        assert_eq!(package.members.len(), 2);
+        for (entry, id, label) in [(&package.members[0], -2, "XS"), (&package.members[1], 2, "XL")] {
+            let page = &entry.files.as_ref().unwrap().drawing;
             let member = activate(&app.doc().document, id).unwrap();
             let hash = revision(&single(&member));
             assert_eq!(page.sheet["revision"], hash);
@@ -202,8 +291,32 @@ mod tests {
             assert!(page.label.contains(&hash[..12]));
             assert!(page.svg.contains(&format!("<title>{label} · ")));
         }
-        let manifest = batch::encode(entries, format).unwrap().manifest;
-        assert_ne!(manifest["files"][0]["file"], manifest["files"][1]["file"]);
+        let manifest = family::encode(*package, app.engine.resources()).unwrap().manifest;
+        assert_eq!(manifest["selected"], 2);
+        for id in [-2, 2] {
+            let doc = activate(&app.doc().document, id).unwrap();
+            let hash = revision(&single(&doc));
+            let files: Vec<_> = manifest["files"].as_array().unwrap().iter().filter(|f| f["member_id"] == id).collect();
+            for suffix in [
+                "drawing.pdf",
+                "model.dxf",
+                "tube-bom.csv",
+                "fixture.csv",
+                "fixture.pdf",
+                "joints.pdf",
+                "cut-list.csv",
+                "labels.pdf",
+                "top-head.pdf",
+                "stock.csv",
+            ] {
+                assert!(
+                    files.iter().any(|f| f["file"].as_str().unwrap().ends_with(suffix)),
+                    "missing {suffix} for {id} · {}",
+                    manifest["skipped"]
+                );
+            }
+            assert!(files.iter().all(|f| f["revision"] == hash && f["file"].as_str().unwrap().contains(&hash[..12])));
+        }
         let (_, csv) = table(&app, false).unwrap().into_bytes().unwrap();
         let csv = String::from_utf8(csv).unwrap().replace('"', "");
         for row in ["XS,529.0,357.0", "M,581.0,385.0", "XL,635.0,413.0"] {
@@ -211,5 +324,31 @@ mod tests {
         }
         let (_, pdf) = table(&app, true).unwrap().into_bytes().unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn one_blocked_member_does_not_cancel_its_neighbour_or_publish_its_cuts() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        app.new_from_starter("metal_endurance_road_m");
+        let mut p = json!({"action":"preview","document":app.doc().document,"selected":[-2,2],"rules":{"rows":{"-2":{"stack":502.}}}});
+        p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
+        p["action"] = json!("apply");
+        let mut result = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+        app.commit(result["document"].take(), "size_run", "");
+        app.doc_mut().sheet.selected_sizes = vec![-2, 2];
+        let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+        let report = family::encode(*package, app.engine.resources()).unwrap().manifest;
+        assert!(
+            report["skipped"].as_array().unwrap().iter().any(|f| f["member_id"] == -2 && f["withheld"].is_array()),
+            "{:?}",
+            report["skipped"]
+        );
+        let files = report["files"].as_array().unwrap();
+        let has = |id: i64, suffix: &str| files.iter().any(|f| f["member_id"] == id && f["file"].as_str().unwrap().ends_with(suffix));
+        assert!(has(-2, "drawing.pdf"));
+        for suffix in ["labels.pdf", "cut-list.csv", "top-head.pdf", "drilling.csv", "stock.csv"] {
+            assert!(!has(-2, suffix));
+            assert!(has(2, suffix));
+        }
     }
 }

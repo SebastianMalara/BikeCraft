@@ -703,3 +703,54 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
     }
     Ok(reply)
 }
+
+/// Check current geometry even when a family member has been edited since
+/// the last generation. Both the single workshop and batch use this gate.
+pub(crate) fn cut_checks(report: &mut Value, spec: &crate::models::FrameSpec, res: &Resources) {
+    let extra =
+        report["cutlist"]["members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|m| {
+                m["cuts"].as_array().into_iter().flatten().filter(|cut|cut["status"]=="incomplete")
+        .map(|cut|json!({"code":"cut_incomplete","member":m["id"],"joint":cut["joint"]}))
+            })
+            .collect::<Vec<_>>();
+    let diagnostics = report["cutlist"]["diagnostics"].as_array_mut().unwrap();
+    diagnostics.extend(extra);
+    let mut witnesses = Vec::new();
+    if let Err(e) = crate::geometry::solve(spec, res)
+        .and_then(|g| engineering::intersections(spec, &g, &mut witnesses))
+    {
+        diagnostics.push(json!({"code":"intersections_unchecked","message":e.message}));
+    }
+    diagnostics.extend(witnesses.into_iter().map(|w| {
+        let mut d = w["detail"].clone();
+        d["code"] = w["code"].clone();
+        d
+    }));
+}
+
+/// Use the ordinary resolved miter, drill wrap or gusset exporter including
+/// its member stamp, hole locations, calibration axes and tile numbering.
+pub fn template(
+    document: &Value,
+    joint: &str,
+    lang: &str,
+    paper: &str,
+    res: &Resources,
+) -> Result<Vec<u8>, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let report=crate::dispatch("frame.miter",&json!({"document":document,"joint":joint,"template_format":"pdf","template_language":lang,"paper":paper}),res)
+        .map_err(|e|e.message)?;
+    let content = report["template_export"]["content_base64"]
+        .as_str()
+        .ok_or_else(|| {
+            report["status"]
+                .as_str()
+                .unwrap_or("No template available")
+                .to_string()
+        })?;
+    STANDARD.decode(content).map_err(|e| e.to_string())
+}
