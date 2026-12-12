@@ -21,6 +21,7 @@ pub struct Files {
     pub inventory: Option<String>,
     pub joints: Table,
     pub fixture_sheet: Table,
+    pub cut_sheet: Table,
     pub fixture: String,
     pub stock: Value,
     pub project: String,
@@ -130,10 +131,13 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         let stem = format!(
             "{:02}-{}-r{}",
             i + 1,
-            super::batch::slug(&label),
+            super::batch::slug(label.trim_end_matches(&format!("_r{}", &hash[..12]))),
             &hash[..12]
         );
         let name = |suffix: &str| format!("{stem}_{suffix}");
+        if !files.blocked.is_empty() {
+            identity["status"] = json!("cutting_withheld");
+        }
         let mut drawing = identity.clone();
         drawing["sheet"] = sheet;
         let view = drawing["sheet"]["view"].as_str().unwrap_or_default();
@@ -167,11 +171,12 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         index.add(&identity, &name("fixture.pdf"), table(&files.fixture_sheet))?;
         index.add(&identity, &name("joints.pdf"), table(&files.joints))?;
         if !files.blocked.is_empty() {
-            identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels"]);
+            identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels", "stock"]);
             identity["reason"] = json!(files.blocked.join(", "));
             index.skipped.push(identity);
             continue;
         }
+        index.add(&identity, &name("cut-list.pdf"), table(&files.cut_sheet))?;
         index.add(
             &identity,
             &name("cut-list.csv"),

@@ -78,7 +78,12 @@ fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> Table {
         }
         row.push(hash[..12].into());
         row.push(if m["revision"] == hash {
-            m["checks"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
+            let checks = m["checks"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+            if checks.is_empty() {
+                lang.t("run.review").into()
+            } else {
+                checks.join(", ")
+            }
         } else {
             lang.t("run.unchecked").into()
         });
@@ -124,13 +129,22 @@ fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
 fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
     let lang = app.lang();
     let doc = app.doc();
-    let d = activate(&doc.document, id).map_err(|e| e.message)?;
-    let size = active(&d).unwrap()["label"].as_str().unwrap();
+    let mut d = activate(&doc.document, id).map_err(|e| e.message)?;
+    let size = active(&d).unwrap()["label"].as_str().unwrap().to_string();
     let hash = revision(&single(&d));
     let label = prefix(&d).ok_or_else(|| lang.t("run.failed").to_owned())?;
-    let label = label.trim_end_matches(&format!("_r{}", &hash[..12])).to_owned();
     let view = doc.sheet.view;
-    let mut page = sheet::render_project(&app.engine, &d, options, view, lang, doc.sheet.centerlines, label.clone())?;
+    let shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    // Private references and free notes stay in the document. Stamp the
+    // drawing with the revision of the actual member, before redaction.
+    d.as_object_mut().unwrap().remove("rider");
+    let f = if d.get("frame").is_some() { &mut d["frame"] } else { &mut d };
+    if let Some(items) = f.get_mut("drawing_annotations").and_then(Value::as_array_mut) {
+        items.retain(|a| a["kind"] != "note");
+    }
+    let mut payload = sheet::payload(&d, options, view, lang, doc.sheet.centerlines);
+    payload["revision"] = json!(hash);
+    let mut page = sheet::render(&app.engine, &payload, lang, label.clone())?;
     page.metadata["member_id"] = json!(id);
     page.metadata["size"] = json!(size);
     page.metadata["status"] = json!("review");
@@ -143,7 +157,6 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
     .map_err(|e| e.message)
     .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
     let scene = app.engine.side(&d, lang.code())?.scene;
-    let shop = app.engine.query("frame.workshop", json!({"document":d}))?;
     let members = &shop["cutlist"]["members"];
     let blocked = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, d)).collect();
     let templates = officina::scene_joints(lang, &scene).into_iter().map(|j| j.0).collect();
@@ -165,6 +178,47 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
     let (columns, rows, notes) = officina::joint_sheet(lang, &shop);
     let joints = Table { title: title("joints.sheet"), columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    let cut_sheet = Table {
+        title: title("shop.cutlist"),
+        columns: vec![
+            lang.t("shop.member").into(),
+            lang.t("shop.stock").into(),
+            lang.t("shop.developed").into(),
+            lang.t("shop.cutLength").into(),
+            lang.t("joints.joint").into(),
+        ],
+        widths: vec![36., 34., 25., 27., 58.],
+        rows: members
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|m| {
+                let ends = m["cuts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c["joint"].as_str())
+                    .map(|id| {
+                        let key = format!("shop.jointLabels.{id}");
+                        if lang.has(&key) {
+                            lang.t(&key)
+                        } else {
+                            id
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" / ");
+                vec![
+                    crate::workspace::part_label(lang, m["id"].as_str().unwrap_or_default()),
+                    m["stock"]["code"].as_str().unwrap_or("—").into(),
+                    officina::number(lang, &m["developed_length_mm"]),
+                    officina::number(lang, &m["lengths"]["cut_mm"]),
+                    ends,
+                ]
+            })
+            .collect(),
+        notes: vec![(false, format!("mm · {}", lang.t("run.review")))],
+    };
     let (columns, rows) = officina::fixture_rows(lang, &shop);
     let fixture_sheet = Table {
         title: title("shop.fixture"),
@@ -180,6 +234,7 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
         inventory,
         joints,
         fixture_sheet,
+        cut_sheet,
         fixture: text("fixture_csv"),
         drilling: text("drilling_csv"),
         cuts: text("cutlist_csv"),
@@ -238,6 +293,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
                 let id = m["id"].as_i64().unwrap();
                 let mut selected = ids.contains(&id);
                 if ui.checkbox(&mut selected, m["label"].as_str().unwrap()).changed() {
+                    doc.sheet.export_notes.1.clear();
                     ids.retain(|n| *n != id);
                     if selected {
                         ids.push(id)
@@ -248,7 +304,31 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
         if !ids.is_empty()
             && ui.button(format!("{} · ZIP ({})", lang.t("run.files"), ids.len())).on_hover_text(lang.t("run.archive")).clicked()
         {
-            file = Some(archive(app))
+            let archive = archive(app);
+            if let Ok(Export::Encode { job: Job::FamilyArchive { package }, .. }) = &archive {
+                let mut notes = Vec::new();
+                for m in &package.members {
+                    let error = match &m.files {
+                        Ok(f) if !f.blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), f.blocked.join(", ")),
+                        Ok(f) => match &f.model {
+                            Err(e) => format!("DXF · {e}"),
+                            Ok(_) => continue,
+                        },
+                        Err(e) => format!("{} · {e}", lang.t("run.skip")),
+                    };
+                    let member =
+                        frame(&package.document)["size_family"]["members"].as_array().unwrap().iter().find(|r| r["id"] == m.id).unwrap();
+                    notes.push(format!("{} · {error}", member["label"].as_str().unwrap()));
+                }
+                app.doc_mut().sheet.export_notes = (app.doc().history.revision().to_owned(), notes);
+            }
+            file = Some(archive)
+        }
+        let doc = app.doc();
+        if doc.sheet.export_notes.0 == doc.history.revision() {
+            for note in &doc.sheet.export_notes.1 {
+                ui.label(note);
+            }
         }
         if let Some(Err(e)) = file.map(|r| r.and_then(|out| export_job::save(app, out, None))) {
             app.toast(e, true)
@@ -305,6 +385,7 @@ mod tests {
                 "fixture.pdf",
                 "joints.pdf",
                 "cut-list.csv",
+                "cut-list.pdf",
                 "labels.pdf",
                 "top-head.pdf",
                 "stock.csv",
@@ -346,7 +427,7 @@ mod tests {
         let files = report["files"].as_array().unwrap();
         let has = |id: i64, suffix: &str| files.iter().any(|f| f["member_id"] == id && f["file"].as_str().unwrap().ends_with(suffix));
         assert!(has(-2, "drawing.pdf"));
-        for suffix in ["labels.pdf", "cut-list.csv", "top-head.pdf", "drilling.csv", "stock.csv"] {
+        for suffix in ["labels.pdf", "cut-list.csv", "cut-list.pdf", "top-head.pdf", "drilling.csv", "stock.csv"] {
             assert!(!has(-2, suffix));
             assert!(has(2, suffix));
         }

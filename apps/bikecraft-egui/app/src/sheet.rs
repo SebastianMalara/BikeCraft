@@ -186,6 +186,7 @@ pub struct State {
     pub centerlines: bool,
     pub overlay: Option<Overlay>,
     pub(crate) selected_sizes: Vec<i64>,
+    pub(crate) export_notes: (String, Vec<String>),
     imported: Vec<Arc<Page>>,
     #[cfg(not(target_family = "wasm"))]
     detached: Option<Arc<std::sync::atomic::AtomicBool>>,
@@ -202,6 +203,7 @@ impl Default for State {
             centerlines: true,
             overlay: None,
             selected_sizes: Vec::new(),
+            export_notes: Default::default(),
             imported: Vec::new(),
             #[cfg(not(target_family = "wasm"))]
             detached: None,
@@ -279,7 +281,7 @@ pub fn render_project(
     render(engine, &payload(document, options, view, lang, centerlines), lang, label)
 }
 
-fn render(engine: &Engine, payload: &Value, lang: Lang, label: String) -> Result<Page, String> {
+pub(crate) fn render(engine: &Engine, payload: &Value, lang: Lang, label: String) -> Result<Page, String> {
     let result = bikecraft_presentation::sheet::from_payload(payload, engine.resources()).map_err(|error| error.message)?;
     let metadata = &result["sheet"];
     let missing = || lang.t("tavola.renderError").to_owned();
