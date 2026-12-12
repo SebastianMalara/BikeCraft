@@ -3369,6 +3369,7 @@
       <h2 id="template-title" data-l10n="template.title">Template riutilizzabili</h2>
       <p data-l10n="template.help">Riusa i filtri del disegno, la tavola o una parte del progetto.</p>
       <fieldset id="template-controls" class="template-controls">
+        <button id="template-browse-archive" type="button" data-l10n="template.browseArchive">Scegli dall’archivio</button>
         <label data-l10n="template.open">Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
         <p id="template-summary" role="status"></p>
         <details id="template-export-details" class="advanced-controls">
@@ -3387,7 +3388,9 @@
             </select>
           </label>
           <p id="template-description"></p>
+          <button type="button" id="template-save-archive" data-l10n="template.saveArchive">Salva come template in archivio</button>
           <button type="button" id="template-save" data-l10n="template.download">Scarica template</button>
+          <p id="template-archive-status" role="status" hidden></p>
         </details>
       </fieldset>
       <p id="template-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>

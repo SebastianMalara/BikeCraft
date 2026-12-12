@@ -95,6 +95,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
     actions.className = "actions";
     for (const [label, action] of [
       ["archive.open", () => openRevision(entry.revision, error)],
+      ["template.useArchive", () => openRevision(entry.revision, error, true)],
       ["archive.compare", async button => {
         const {document} = await request("get", {revision:entry.revision});
         clearOwner(); dialog.close();

@@ -74,6 +74,17 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         }
         x += b + 2.0;
     }
+    if app.screen == Screen::Work && app.has_doc() {
+        let menu =
+            widgets::icon_button_at(ui, cell(x), "chevron-down", lang.t("template_project_menu"), t.app_bar_text, t.bar_highlight(22));
+        egui::Popup::menu(&menu).show(|ui| {
+            if ui.button(lang.t("template_save_menu")).clicked() {
+                ui.close();
+                app.open_templates();
+            }
+        });
+        x += b + 2.0;
+    }
     ui.painter().vline(x + 4.0, cy - 9.0..=cy + 9.0, Stroke::new(1.0, t.app_bar_line));
     let tabs_left = x + 10.0;
 
@@ -746,14 +757,16 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
 /// Toasts at the bottom right, above the bottom bar: four seconds, errors eight.
 pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let now = now_ms();
-    let life = |k: ToastKind| if k == ToastKind::Error { 8000.0 } else { 4000.0 };
-    app.toasts.retain(|t| now - t.at < life(t.kind));
+    let life = |t: &crate::app::Toast| if t.kind == ToastKind::Error || t.undo.is_some() { 8000.0 } else { 4000.0 };
+    app.toasts.retain(|t| now - t.at < life(t));
     if app.toasts.is_empty() {
         return;
     }
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     let screen = ui.ctx().content_rect();
     let free = Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - 48.0));
+    let active = app.docs.get(app.active).map(|d| d.id);
+    let undo = app.lang().t("undo");
     let items: Vec<toast::Item> = app
         .toasts
         .iter()
@@ -764,11 +777,14 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ToastKind::Success => Lead::Done,
                 ToastKind::Error => Lead::Error,
             },
-            left: (1.0 - (now - t.at) / life(t.kind)) as f32,
+            left: (1.0 - (now - t.at) / life(t)) as f32,
+            action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| undo),
         })
         .collect();
-    let (closed, _) = toast::column(ui, free, &items);
-    if let Some(i) = closed {
+    if let Some((i, action)) = toast::column(ui, free, &items) {
         app.toasts.remove(i);
+        if action {
+            app.run(Action::Undo, ui.ctx());
+        }
     }
 }

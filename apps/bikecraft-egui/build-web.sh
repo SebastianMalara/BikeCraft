@@ -45,14 +45,19 @@ cp "$gen"/web-i18n/lang.*.json "$out/i18n/"
 wasm="$out/bikecraft_bg.wasm"
 export_wasm="$out/export/bikecraft_export_bg.wasm"
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
-  for w in "$wasm" "$export_wasm"; do
+  optimize() {
+    module="$1"
+    shift
     # The features rustc enables by default for wasm32-unknown-unknown.
-    wasm-opt -Oz --strip-debug --strip-producers \
+    wasm-opt -Oz "$@" --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
-      -o "$out/opt.wasm" "$w"
-    mv "$out/opt.wasm" "$w"
-  done
+      -o "$out/opt.wasm" "$module"
+    mv "$out/opt.wasm" "$module"
+  }
+  # Iterate the size passes on the module downloaded at startup.
+  optimize "$wasm" --converge
+  optimize "$export_wasm"
 fi
 for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" \
   "$out/export-worker.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do

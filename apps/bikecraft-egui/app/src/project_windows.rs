@@ -146,14 +146,8 @@ impl BikeCraftApp {
     /// Returns the stored row and whether it is new.
     pub fn archive_current(&mut self) -> Result<(archive::Row, bool), String> {
         let lang = self.lang();
-        if !self.has_doc() {
-            return Err(lang.t("archive_no_project").to_string());
-        }
         let note = self.archive.as_ref().map(|w| w.note.clone()).unwrap_or_default();
-        // As Studio did, the archive keeps the document the core normalises.
-        let document = self.engine.normalize(self.doc().history.document()).map_err(|e| self.host_error(&e))?;
-        let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(crate::app::unix_now_ms()));
-        match result {
+        match self.save_current_revision(&note) {
             Ok((row, created)) => {
                 let key = if created {
                     "archive.saved"
@@ -172,8 +166,7 @@ impl BikeCraftApp {
                 self.archive_refresh(Some(lang.t(key).to_string()));
                 Ok((row, created))
             }
-            Err(e) => {
-                let msg = lang.t(e.key()).to_string();
+            Err(msg) => {
                 if let Some(w) = self.archive.as_mut() {
                     w.error = Some(msg.clone());
                 }
@@ -182,14 +175,29 @@ impl BikeCraftApp {
         }
     }
 
+    fn save_current_revision(&mut self, note: &str) -> Result<(archive::Row, bool), String> {
+        let lang = self.lang();
+        if !self.has_doc() {
+            return Err(lang.t("archive_no_project").to_string());
+        }
+        let document = self.engine.normalize(self.doc().history.document()).map_err(|e| self.host_error(&e))?;
+        archive::save(self.store.as_mut(), &document, note, archive::iso_time(crate::app::unix_now_ms()))
+            .map_err(|e| lang.t(e.key()).to_string())
+    }
+
     /// **Open**: the archived revision in a new tab, as a saved project.
     pub fn open_archived(&mut self, revision: &str) -> bool {
+        self.load_archived(revision, false)
+    }
+
+    fn load_archived(&mut self, revision: &str, as_template: bool) -> bool {
         let lang = self.lang();
         match archive::get(self.store.as_ref(), revision) {
             Ok((_, document)) => {
-                if self.load(document, None, "archived", true) {
+                let kind = if as_template { "template_new" } else { "archived" };
+                if self.load(document, None, kind, !as_template) {
                     self.archive = None;
-                    self.toast(lang.t("archive.opened"), false);
+                    self.toast(lang.t(if as_template { "created" } else { "archive.opened" }), false);
                     return true;
                 }
                 false
@@ -342,13 +350,28 @@ impl BikeCraftApp {
         }
     }
 
+    fn archive_template(&mut self) {
+        let lang = self.lang();
+        match self.save_current_revision("") {
+            Ok((_, created)) => {
+                if let Some(w) = self.templates.as_mut() {
+                    w.error = None;
+                    w.status = lang.t(if created { "archive.saved" } else { "archive.alreadySaved" }).to_string();
+                }
+            }
+            Err(error) => self.template_error(error),
+        }
+    }
+
     /// A template file chosen for **Apply template**: checked, then summarised.
     pub fn template_file(&mut self, label: String, bytes: Vec<u8>) {
         let lang = self.lang();
         match templates::parse(&bytes) {
             Ok(template) => {
                 let kind = template["kind"].as_str().unwrap_or("").to_string();
-                let description = if kind == "rider" && template["data"].is_null() {
+                let description = if kind == "project" {
+                    lang.t("template_opens_new").to_string()
+                } else if kind == "rider" && template["data"].is_null() {
                     lang.t("template.removeRider").to_string()
                 } else {
                     lang.t(&format!("template.description.{kind}")).to_string()
@@ -367,25 +390,31 @@ impl BikeCraftApp {
         }
     }
 
-    /// **Apply template** to the open project: one undo step; a refusal changes nothing.
+    /// Open an entire-project template in a new tab or apply a part as one undo step.
     pub fn apply_template(&mut self) -> bool {
         let lang = self.lang();
-        let Some((_, template)) = self.templates.as_ref().and_then(|w| w.candidate.clone()) else { return false };
+        let Some((_, template)) = self.templates.as_mut().and_then(|w| w.candidate.take()) else { return false };
         if !self.has_doc() {
             return false;
         }
+        let kind = template["kind"].as_str().unwrap_or("");
         match templates::apply(&self.engine, self.doc().history.document(), &template) {
             Ok(document) => {
-                let kind = template_kind_label(lang, template["kind"].as_str().unwrap_or(""));
-                self.commit(document, "template", &kind);
+                if kind == "project" {
+                    if !self.load(document, None, "template_new", false) {
+                        return false;
+                    }
+                    self.toast(lang.t("created"), false);
+                } else {
+                    let changed = self.commit_step(document, "template", &template_kind_label(lang, kind));
+                    let undo = changed.then(|| self.doc().id);
+                    self.toast(lang.t("template.applied"), false);
+                    self.toasts.last_mut().expect("template toast").undo = undo;
+                }
                 self.templates = None;
-                self.toast(lang.t("template.applied"), false);
                 true
             }
             Err(e) => {
-                if let Some(w) = self.templates.as_mut() {
-                    w.candidate = None;
-                }
                 self.template_error(e.message(lang));
                 false
             }
@@ -457,58 +486,79 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut pick = false;
     let mut apply = false;
     let mut save = false;
+    let mut archive = false;
+    let mut browse = false;
     let mut close = false;
-    let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 560.0);
+    let viewport = ctx.content_rect();
+    let width = (viewport.width() - 40.0).clamp(160.0, 560.0);
     egui::Modal::new(Id::NULL.with("project-templates")).show(&ctx, |ui| {
         ui.set_width(width);
         ui.label(RichText::new(lang.t("template.title")).font(theme::font_semibold(size::FONT_HEADING)));
-        ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
-        ui.add_space(8.0);
-        ui.label(RichText::new(lang.t("template_start_heading")).font(theme::font_semibold(size::FONT_BODY)));
-        ui.label(RichText::new(lang.t("template_start_help")).size(size::FONT_SMALL).color(t.text_dim));
-        if widgets::button(ui, lang.t("template_start"), widgets::Kind::Primary, true).clicked() {
-            start = true;
-        }
-        if has_doc {
-            ui.add_space(10.0);
-            ui.separator();
-            ui.label(RichText::new(lang.f("template_apply_heading", &[("name", &doc_name)])).font(theme::font_semibold(size::FONT_BODY)));
-            ui.horizontal(|ui| {
-                if widgets::button(ui, lang.t("template.open"), widgets::Kind::Secondary, true).clicked() {
-                    pick = true;
+        egui::ScrollArea::vertical().max_height((viewport.height() - 120.0).max(80.0)).auto_shrink([false, true]).show(ui, |ui| {
+            ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(8.0);
+            ui.label(RichText::new(lang.t("template_start_heading")).font(theme::font_semibold(size::FONT_BODY)));
+            ui.label(RichText::new(lang.t("template_start_help")).size(size::FONT_SMALL).color(t.text_dim));
+            ui.horizontal_wrapped(|ui| {
+                if widgets::button(ui, lang.t("template_browse_archive"), widgets::Kind::Primary, true).clicked() {
+                    browse = true;
                 }
-                if let Some((name, _)) = &w.candidate {
-                    ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
+                if widgets::button(ui, lang.t("template_start"), widgets::Kind::Secondary, true).clicked() {
+                    start = true;
                 }
             });
-            if widgets::button(ui, lang.t("template.apply"), widgets::Kind::Secondary, w.candidate.is_some()).clicked() {
-                apply = true;
-            }
-            ui.add_space(10.0);
-            ui.separator();
-            ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
-            ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
-            egui::ComboBox::from_id_salt("template-kind").width(260.0).selected_text(template_kind_label(lang, w.kind)).show_ui(ui, |ui| {
-                for kind in templates::KINDS {
-                    let enabled = assembly || !templates::needs_assembly(kind);
-                    ui.add_enabled_ui(enabled, |ui| {
-                        if ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind)).clicked() {
-                            w.kind = *kind;
+            if has_doc {
+                ui.add_space(10.0);
+                ui.separator();
+                ui.label(
+                    RichText::new(lang.f("template_apply_heading", &[("name", &doc_name)])).font(theme::font_semibold(size::FONT_BODY)),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    if widgets::button(ui, lang.t("template.open"), widgets::Kind::Secondary, true).clicked() {
+                        pick = true;
+                    }
+                    if let Some((name, _)) = &w.candidate {
+                        ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
+                    }
+                });
+                if widgets::button(ui, lang.t("template.apply"), widgets::Kind::Secondary, w.candidate.is_some()).clicked() {
+                    apply = true;
+                }
+                ui.add_space(10.0);
+                ui.separator();
+                ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
+                ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
+                egui::ComboBox::from_id_salt("template-kind")
+                    .width((width - 20.0).min(260.0))
+                    .selected_text(template_kind_label(lang, w.kind))
+                    .show_ui(ui, |ui| {
+                        for kind in templates::KINDS {
+                            let enabled = assembly || !templates::needs_assembly(kind);
+                            ui.add_enabled_ui(enabled, |ui| {
+                                if ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind)).clicked() {
+                                    w.kind = *kind;
+                                }
+                            });
                         }
                     });
-                }
-            });
-            ui.label(RichText::new(lang.t(&format!("template.description.{}", w.kind))).size(size::FONT_SMALL).color(t.text_dim));
-            if widgets::button(ui, lang.t("template.download"), widgets::Kind::Secondary, true).clicked() {
-                save = true;
+                let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
+                ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));
+                ui.horizontal_wrapped(|ui| {
+                    if w.kind == "project" && widgets::button(ui, lang.t("template_save_archive"), widgets::Kind::Primary, true).clicked() {
+                        archive = true;
+                    }
+                    if widgets::button(ui, lang.t("template.download"), widgets::Kind::Secondary, true).clicked() {
+                        save = true;
+                    }
+                });
             }
-        }
-        if let Some(e) = &w.error {
-            ui.label(RichText::new(e).color(t.error));
-        }
-        if !w.status.is_empty() {
-            ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
-        }
+            if let Some(e) = &w.error {
+                ui.label(RichText::new(e).color(t.error));
+            }
+            if !w.status.is_empty() {
+                ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
+            }
+        });
         ui.add_space(8.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
@@ -517,6 +567,10 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         });
     });
     if close {
+        return;
+    }
+    if browse {
+        app.open_archive();
         return;
     }
     app.templates = Some(w);
@@ -528,6 +582,8 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         app.apply_template();
     } else if save {
         let _ = app.save_template();
+    } else if archive {
+        app.archive_template();
     }
 }
 
@@ -638,6 +694,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut search = false;
     let mut close = false;
     let mut open: Option<String> = None;
+    let mut start: Option<String> = None;
     let mut download: Option<String> = None;
     let mut share_row: Option<String> = None;
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
@@ -707,9 +764,12 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                             .color(t.text_dim),
                     );
                     ui.label(RichText::new(change_summary(lang, row.changes.as_ref())).size(size::FONT_SMALL));
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if widgets::button(ui, lang.t("archive.open"), widgets::Kind::Secondary, true).clicked() {
                             open = Some(row.revision.clone());
+                        }
+                        if widgets::button(ui, lang.t("template_use_archive"), widgets::Kind::Secondary, true).clicked() {
+                            start = Some(row.revision.clone());
                         }
                         if widgets::button(ui, lang.t("archive.download"), widgets::Kind::Quiet, true).clicked() {
                             download = Some(row.revision.clone());
@@ -743,6 +803,8 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
     if let Some(rev) = open {
         app.open_archived(&rev);
+    } else if let Some(rev) = start {
+        app.load_archived(&rev, true);
     } else if let Some(rev) = download {
         app.download_archived(&rev);
     } else if let Some(rev) = share_row {

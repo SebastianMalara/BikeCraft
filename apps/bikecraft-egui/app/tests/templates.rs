@@ -4,6 +4,7 @@
 //! format (`template_version: 1`, `kind`, `data`) are read with Studio's checks.
 
 use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::archive;
 use bikecraft_egui::commands::{self, Hit};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::{Action, Msg, Purpose};
@@ -44,7 +45,8 @@ fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
 }
 
 fn reach(a: &BikeCraftApp) -> f64 {
-    a.doc().history.document()["geometry"]["reach"].as_f64().unwrap()
+    let document = a.doc().history.document();
+    document.get("frame").unwrap_or(document)["geometry"]["reach"].as_f64().unwrap()
 }
 
 #[test]
@@ -87,16 +89,53 @@ fn a_saved_project_template_starts_a_new_project_in_another_session() {
 }
 
 #[test]
-fn a_geometry_template_applies_as_one_undo_step() {
+fn an_archived_template_starts_an_independent_project_after_reload() {
     let mut h = session();
     app(&mut h).open_sample();
     settle(&mut h);
+    {
+        let a = app(&mut h);
+        let edited = a.engine.set_geometry(a.doc().history.document(), &[("reach", reach(a) + 11.0)]).unwrap();
+        a.commit(edited, "params", "");
+        a.open_templates();
+    }
+    settle(&mut h);
+    h.get_by_label("Save as template in archive").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    let saved_reach = reach(a);
+    assert!(a.doc().dirty(), "snapshotting does not mark the working project saved");
+    let record = a.store.get(archive::KEY).unwrap().unwrap();
+
+    let mut fresh = session();
+    app(&mut fresh).store.set(archive::KEY, &record).unwrap();
+    fresh.get_by_label("Reusable templates").click();
+    settle(&mut fresh);
+    fresh.get_by_label("Browse archive").click();
+    settle(&mut fresh);
+    fresh.get_by_label("Start from template").click();
+    settle(&mut fresh);
+    let a = app(&mut fresh);
+    assert_eq!(reach(a), saved_reach);
+    assert!(a.doc().dirty(), "the new copy has no save destination");
+    assert_eq!(a.doc().history.steps()[0].kind, "template_new");
+    let changed = a.engine.set_geometry(a.doc().history.document(), &[("reach", saved_reach + 5.0)]).unwrap();
+    a.commit(changed, "params", "");
+    assert_eq!(a.store.get(archive::KEY).unwrap().unwrap(), record, "the archived template can be reused again");
+}
+
+#[test]
+fn a_geometry_template_applies_as_one_undo_step() {
+    let mut h = session();
+    let assembly: Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-assembly.json")).unwrap();
+    assert!(app(&mut h).load(assembly, None, "opened", true));
+    settle(&mut h);
     let ctx = h.ctx.clone();
-    let before = reach(app(&mut h));
+    let before = app(&mut h).doc().history.document().clone();
     // A geometry template from a longer frame.
     let source = {
         let a = app(&mut h);
-        a.engine.set_geometry(a.doc().history.document(), &[("reach", before + 25.0)]).unwrap()
+        a.engine.set_geometry(&before, &[("reach", reach(a) + 10.0)]).unwrap()
     };
     let template = bikecraft_egui::templates::extract(&app(&mut h).engine, &source, "geometry").unwrap();
     assert_eq!(template["kind"], "geometry");
@@ -111,12 +150,24 @@ fn a_geometry_template_applies_as_one_undo_step() {
     assert!(app(&mut h).apply_template());
     settle(&mut h);
     let a = app(&mut h);
-    assert_eq!(reach(a), before + 25.0);
+    assert_eq!(reach(a), source["frame"]["geometry"]["reach"].as_f64().unwrap());
     assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert_eq!(a.doc().history.steps().last().unwrap().kind, "template");
-    assert_eq!(a.doc_name(), "Albarda 3 M - reference", "a geometry template keeps the project's name");
-    a.go_to(steps - 1);
-    assert_eq!(reach(a), before, "one undo restores the project");
+    let after = a.doc().history.document();
+    assert_eq!(after["frame"]["geometry"]["name"], before["frame"]["geometry"]["name"]);
+    assert_eq!(after["wheels"], before["wheels"], "a geometry template keeps the mounted wheels");
+    h.get_by_label("Undo").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().history.document(), &before, "Undo in the toast restores the project");
+
+    let a = app(&mut h);
+    a.open_templates();
+    a.template_file("geometry.json".into(), serde_json::to_vec(&template).unwrap());
+    assert!(a.apply_template());
+    assert!(a.toasts.iter().any(|toast| toast.undo == Some(a.doc().id)));
+    let next = a.engine.set_geometry(a.doc().history.document(), &[("reach", reach(a) + 1.0)]).unwrap();
+    a.commit(next, "params", "");
+    assert!(a.toasts.iter().all(|toast| toast.undo.is_none()), "a later edit clears the template's Undo");
 }
 
 #[test]
@@ -129,7 +180,6 @@ fn template_files_are_checked_as_studio_did() {
     for (bytes, message) in [
         (b"{".to_vec(), "The file is not valid JSON."),
         (br#"{"template_version":1,"kind":"wheels","data":{}}"#.to_vec(), "Invalid BikeCraft template file."),
-        (serde_json::to_vec(&json!({"template_version": 1, "kind": "visibility", "data": {"shared": {}}})).unwrap(), "drawing settings"),
     ] {
         app(&mut h).template_file("t.json".into(), bytes);
         let w = app(&mut h).templates.as_ref().unwrap();
@@ -142,6 +192,66 @@ fn template_files_are_checked_as_studio_did() {
     let bad = serde_json::to_vec(&json!({"template_version": 1, "kind": "project", "data": {"name": "x"}})).unwrap();
     assert!(!app(&mut h).start_from_template("bad.json", &bad));
     assert_eq!(app(&mut h).docs.len(), docs);
+}
+
+#[test]
+fn the_save_menu_selects_the_entire_project_and_offers_only_project_kinds() {
+    let mut h = session();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h.get_by_label("Project menu").click();
+    settle(&mut h);
+    h.get_by_label("Save as template…").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).templates.as_ref().unwrap().kind, "project");
+    let bytes = app(&mut h).save_template().unwrap().unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap()["kind"], "project");
+    assert!(!bikecraft_egui::templates::KINDS.iter().any(|kind| matches!(*kind, "sheet" | "visibility")));
+}
+
+#[test]
+fn applying_an_entire_project_keeps_the_original_tab_and_recent_entry() {
+    let mut h = session();
+    let source = bikecraft_egui::engine::Engine::sample_document();
+    let bytes = serde_json::to_vec(&source).unwrap();
+    app(&mut h)
+        .tx
+        .send(Msg::Opened { purpose: Purpose::Project, label: "original.json".into(), path: Some("original.json".into()), bytes })
+        .unwrap();
+    settle(&mut h);
+    let a = app(&mut h);
+    let before = a.doc().history.document().clone();
+    let prior = reach(a);
+    let edited = a.engine.set_geometry(&before, &[("reach", prior + 15.0)]).unwrap();
+    let template = bikecraft_egui::templates::extract(&a.engine, &edited, "project").unwrap();
+    a.open_templates();
+    a.template_file("entire.json".into(), serde_json::to_vec(&template).unwrap());
+    assert!(a.apply_template());
+    assert_eq!(a.docs.len(), 2);
+    assert!(a.doc().dirty());
+    assert_eq!(reach(a), prior + 15.0);
+    assert_eq!(a.docs[0].history.document(), &before);
+    assert_eq!(a.docs[0].history.steps().len(), 1);
+    assert_eq!(a.recent_projects().next().unwrap().path, "original.json");
+}
+
+#[test]
+fn drawing_template_files_explain_the_refusal_and_keep_the_project() {
+    let mut h = session();
+    let a = app(&mut h);
+    a.open_sample();
+    let project = a.doc().history.document().clone();
+    a.open_templates();
+    for kind in ["visibility", "sheet"] {
+        let template = json!({"template_version": 1, "kind": kind, "data": {}});
+        a.template_file("old.json".into(), serde_json::to_vec(&template).unwrap());
+        let w = a.templates.as_ref().unwrap();
+        assert!(w.candidate.is_none());
+        assert!(w.error.as_deref().unwrap().contains("drawing settings"));
+        assert!(!a.apply_template());
+        assert_eq!(a.doc().history.document(), &project);
+        assert_eq!(a.doc().history.steps().len(), 1);
+    }
 }
 
 #[test]

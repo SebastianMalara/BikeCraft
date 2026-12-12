@@ -801,10 +801,11 @@ const reviewProjectChecks = $("#review-project-checks");
 reviewProjectChecks.addEventListener("click", () => revealControl(projectChecksTitle, true));
 projectPanel.append($("label[for='field-name']"), nameInput, projectChecks, $("#component-library-entry"));
 projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#project-use-variant-entry"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
+const archiveRequest = (action, payload) => api("/api/archive/" + action, payload);
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState, fieldLabel,
-  request: (action, payload) => api("/api/archive/" + action, payload),
+  request: archiveRequest,
   workspace: multiUser ? {
     local: key => workspace?.local(key),
     sharing: (entry, button) => workspace.sharing(entry, button),
@@ -832,15 +833,16 @@ const projectArchive = bindProjectArchive({
   },
   compareRevision: (document, revision, restore) => drawingComparison.openArchive(document, revision, restore),
   shareRevision: (document, entry, restore) => openArchiveShare(document, entry, restore),
-  openRevision: async (revision, reportError) => {
+  openRevision: async (revision, reportError, asTemplate = false) => {
     if (dirty && !window.confirm(text("archive.discard"))) return;
     let archived;
     const opened = await replaceProject(async (view, ticket) => {
-      archived = await api("/api/archive/get", {revision});
+      archived = await archiveRequest("get", {revision});
       const {document} = archived;
       return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
-    }, {unsaved: false, message: {id:"archive.opened"}, dialog: projectArchive.dialog, reportError, opened: true});
-    if (opened && multiUser) activeArchive = archived.entry;
+    }, {unsaved: asTemplate, message: {id:asTemplate ? "project.created" : "archive.opened"},
+      dialog: projectArchive.dialog, reportError, opened: !asTemplate});
+    if (opened && multiUser && !asTemplate) activeArchive = archived.entry;
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
   download,
@@ -848,6 +850,8 @@ const projectArchive = bindProjectArchive({
 const projectTemplates = bindProjectTemplates({
   entry: $("#open-project-templates"), dialog: $("#project-templates-dialog"),
   isAssembly: () => Boolean(documentState?.assembly_version),
+  browseArchive: () => $("#open-project-archive").click(),
+  saveArchive: () => archiveRequest("save", {document:documentState}),
   extract: async (kind) => {
     if (kind === "visibility" || kind === "sheet") {
       const settings = kind === "visibility" ? drawingParts : drawingSheet;

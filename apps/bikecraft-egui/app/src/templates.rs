@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::engine::Engine;
 
-/// The kinds the core extracts and applies to the project, in Studio's menu order.
+/// The template kinds, in Studio's menu order.
 pub const KINDS: &[&str] = &["project", "geometry", "components", "dimensions", "notes", "appearance", "rider"];
 /// Studio's drawing kinds: they change Studio's drawing settings, not the project.
 pub const DRAWING_KINDS: &[&str] = &["visibility", "sheet"];
@@ -49,17 +49,19 @@ pub fn file_name(kind: &str) -> String {
 }
 
 /// Read a template file with Studio's checks (size, JSON, version, kind, `data`,
-/// exactly three members for a sheet template). Drawing kinds are recognised and
-/// refused with their own message.
+/// exactly three members for a sheet template).
 pub fn parse(bytes: &[u8]) -> Result<Value, Error> {
     if bytes.len() > MAX_BYTES {
         return Err(Error::TooLarge);
     }
     let value: Value = serde_json::from_slice(bytes).map_err(|_| Error::Json)?;
     let kind = value["kind"].as_str().unwrap_or("");
-    let known = KINDS.contains(&kind) || DRAWING_KINDS.contains(&kind);
     let object = value.as_object().ok_or(Error::Invalid)?;
-    if value["template_version"] != 1 || !known || !object.contains_key("data") || (kind == "sheet" && object.len() != 3) {
+    if value["template_version"] != 1
+        || !(KINDS.contains(&kind) || DRAWING_KINDS.contains(&kind))
+        || !object.contains_key("data")
+        || (kind == "sheet" && object.len() != 3)
+    {
         return Err(Error::Invalid);
     }
     if DRAWING_KINDS.contains(&kind) {
@@ -98,7 +100,6 @@ mod tests {
         assert_eq!(parse(br#"{"template_version":1,"kind":"wheels","data":{}}"#), Err(Error::Invalid));
         assert_eq!(parse(br#"{"template_version":1,"kind":"project"}"#), Err(Error::Invalid));
         assert_eq!(parse(br#"{"template_version":1,"kind":"sheet","data":{},"x":1}"#), Err(Error::Invalid));
-        assert_eq!(parse(br#"{"template_version":1,"kind":"visibility","data":{}}"#), Err(Error::DrawingOnly));
         assert!(parse(br#"{"template_version":1,"kind":"rider","data":null}"#).is_ok());
         assert_eq!(parse(&vec![b' '; MAX_BYTES + 1]), Err(Error::TooLarge));
         assert_eq!(file_name("geometry"), "bikecraft-geometry.template.json");
