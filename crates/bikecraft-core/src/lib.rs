@@ -414,20 +414,13 @@ const STARTUP: bool = cfg!(all(
 fn member_mark(document: &Value, name: &str) -> Option<String> {
     // Workshop CSVs and every loose template must stay identifiable
     // when separated from the family, even after a sibling is edited.
-    size_run::active(document).map(|row| {
+    bench::member_stamp(document).map(|stamp| {
         let name = name
             .chars()
             .filter(|c| !c.is_control())
             .take(24)
             .collect::<String>();
-        let label = row["label"]
-            .as_str()
-            .unwrap_or_default()
-            .chars()
-            .take(18)
-            .collect::<String>();
-        let hash = json::revision(&size_run::single(document));
-        format!("{name} / {label} ({}) / r{}", row["id"], &hash[..12])
+        format!("{name} / {stamp}")
     })
 }
 
@@ -479,13 +472,16 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
             .as_bool()
             .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
     };
+    let member = member_mark(document, &spec.name);
+    let date = p["print_date"].as_str().unwrap_or_default();
+    let project = match &member {
+        Some(mark) if date.is_empty() => mark.clone(),
+        Some(mark) => format!("{mark}\n{date}"),
+        None => format!("{}\n{}", spec.name, bench::stamp(document, date)),
+    };
     let mut output = miter_exports::Options {
-        member: member_mark(document, &spec.name),
-        project: format!(
-            "{}\n{}",
-            spec.name,
-            bench::stamp(document, p["print_date"].as_str().unwrap_or_default())
-        ),
+        member,
+        project,
         format: miter_exports::Export::parse(
             p.get("template_format"),
             p.get("paper"),

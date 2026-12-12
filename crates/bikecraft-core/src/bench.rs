@@ -112,9 +112,25 @@ pub fn butt(report: &Value) -> Option<[f64; 2]> {
     Some([profile.first()?[1], start])
 }
 
+// Workshop pages and loose wraps must refer to the same size, even
+// after another size in the project has been edited.
+pub(crate) fn member_stamp(document: &Value) -> Option<String> {
+    use crate::{json, size_run};
+    size_run::active(document).map(|row| {
+        let label = row["label"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .take(18)
+            .collect::<String>();
+        let hash = json::revision(&size_run::single(document));
+        format!("{label} ({}) / r{}", row["id"], &hash[..12])
+    })
+}
+
 pub fn stamp(document: &Value, date: &str) -> String {
-    let revision = crate::json::revision(document);
-    let mut stamp = format!("rev {}", &revision[..8]);
+    let mut stamp = member_stamp(document)
+        .unwrap_or_else(|| format!("rev {}", &crate::json::revision(document)[..8]));
     if !date.is_empty() {
         stamp.push_str(" · ");
         stamp.push_str(date);
@@ -125,6 +141,20 @@ pub fn stamp(document: &Value, date: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workshop_stamp_identifies_only_the_printed_size() {
+        let mut doc = serde_json::json!({"size_family":{"active":1, "members":[
+            {"id":0, "label":"S"}, {"id":1, "label":"M"}
+        ]}});
+        let stamp_m = stamp(&doc, "2026-01-01");
+        assert!(stamp_m.starts_with("M (1) / r") && stamp_m.ends_with("2026-01-01"));
+        doc["size_family"]["members"][0]["label"] = serde_json::json!("XS");
+        assert_eq!(stamp_m, stamp(&doc, "2026-01-01"));
+        doc["geometry"] = serde_json::json!({"stack":566});
+        assert_ne!(stamp_m, stamp(&doc, "2026-01-01"));
+    }
+
     #[test]
     fn saddle_phase_is_signed_and_wraps_at_a_half_turn() {
         for phase in [-12_f64, 12.] {

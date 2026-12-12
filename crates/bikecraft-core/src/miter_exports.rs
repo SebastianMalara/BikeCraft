@@ -751,10 +751,7 @@ impl<'a> Template<'a> {
         view: crate::bench::EndView,
     ) -> Self {
         self.member.clone_from(&options.member);
-        self.project = options
-            .member
-            .clone()
-            .unwrap_or_else(|| options.project.clone());
+        self.project.clone_from(&options.project);
         self.joint = joint.to_owned();
         self.view = view;
         self
