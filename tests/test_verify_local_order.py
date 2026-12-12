@@ -29,6 +29,10 @@ case "$name" in
  py311|py312)
    if [[ "$1" == -c ]]; then [[ "$name" == py311 ]] && echo 3.11 || echo 3.12
    elif [[ "$1" == --version ]]; then echo "$name"
+   elif [[ "$1" == scripts/release_online.py ]]; then
+     [[ "$2 $3 $4" == '--no-deploy --expect-commit abc123' ]] || exit 1
+     echo "$1" >> "$TRACE"
+     [[ "${FAIL:-}" != "$1" ]] || exit 1
    elif [[ "$1" == pilot/leptos/serve.py ]]; then
      [[ "${FAIL:-}" != "$1" ]] || exit 1
      echo 'BikeCraft Leptos ready'
@@ -54,13 +58,7 @@ esac
     fake.chmod(0o755)
     for name in ('git', 'rustc', 'cargo', 'curl', 'py311', 'py312', 'node'):
         (commands / name).symlink_to(fake)
-    # The egui workspace's web build and startup budget (#253), recorded apart.
-    egui = repo / 'apps/bikecraft-egui'
-    (egui / 'tools').mkdir(parents=True)
-    for script in ('build-web.sh', 'tools/check-startup-size.sh'):
-        (egui / script).write_text(f'#!/usr/bin/env bash\necho {script} >> "$TRACE.egui"\n'
-                                   f'[[ "${{FAIL:-}}" != {script} ]]\n')
-        (egui / script).chmod(0o755)
+    (repo / 'apps/bikecraft-egui').mkdir(parents=True)
     env = {**os.environ, 'PATH': f'{commands}:{os.environ["PATH"]}',
            'BIKECRAFT_PY311': str(commands/'py311'), 'BIKECRAFT_PY312': str(commands/'py312'),
            'BIKECRAFT_SOLIDCRAFT_CLI': str(fake),
@@ -124,10 +122,11 @@ esac
             'pilot/leptos/host-experiment/both-sleeves.cjs',
             'pilot/leptos/host-experiment/studio-fallback.cjs',
         ]
-    assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)
-    assert (tmp_path/'trace.egui').read_text().splitlines() == ['build-web.sh', 'tools/check-startup-size.sh']
+    assert trace == ['scripts/release_online.py'] + (
+        browser_steps + python_steps if browser_first else python_steps + browser_steps
+    )
     shutil.rmtree(repo/'build')
-    result = run({'FAIL': 'tools/check-startup-size.sh'})
+    result = run({'FAIL': 'scripts/release_online.py'})
     assert result.returncode != 0
     assert not list((repo/'build').rglob('PASSED'))
     shutil.rmtree(repo/'build')

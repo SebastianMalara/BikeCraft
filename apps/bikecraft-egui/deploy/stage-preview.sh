@@ -21,6 +21,8 @@ cd "$(dirname "$0")/.."
 src="${1:-${CARGO_TARGET_DIR:-target}/web-dist}"
 dst="${2:-target/preview-dist}"
 keep="${KEEP:-3}"
+mode="${BIKECRAFT_STAGE:-preview}"
+case "$mode" in preview|production) ;; *) echo "Invalid stage: $mode" >&2; exit 1 ;; esac
 for f in bikecraft.js bikecraft_bg.wasm catalog.json export-worker.js export/bikecraft_export.js \
   export/bikecraft_export_bg.wasm fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html; do
   [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
@@ -57,12 +59,21 @@ rm -rf "$dst/i18n" && mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"
 sed -e "s#\"./bikecraft.js\"#\"./a/$hash/bikecraft.js\"#" \
     -e "s#\"./catalog.json\"#\"./c/$catalog.json\"#" \
     -e 's#</head>#<link rel="icon" href="data:,"></head>#' \
-    -e 's#<canvas id="bikecraft_canvas"></canvas>#<div style="height:20px;display:flex;align-items:center;justify-content:center;background:rgb(34,43,53);color:white;font:600 11px system-ui">Anteprima / Preview</div><canvas id="bikecraft_canvas" style="height:calc(100% - 20px)"></canvas>#' \
     "$src/index.html" > "$dst/index.html"
+if [ "$mode" = preview ]; then
+  sed -e 's#<canvas id="bikecraft_canvas"></canvas>#<div style="height:20px;display:flex;align-items:center;justify-content:center;background:rgb(34,43,53);color:white;font:600 11px system-ui">Anteprima / Preview</div><canvas id="bikecraft_canvas" style="height:calc(100% - 20px)"></canvas>#' \
+    "$dst/index.html" > "$tmp/preview.html"
+  mv "$tmp/preview.html" "$dst/index.html"
+  grep -q "Anteprima / Preview" "$dst/index.html" || { echo "stage-preview.sh: missing preview band" >&2; exit 1; }
+fi
 grep -q "./a/$hash/bikecraft.js" "$dst/index.html" || { echo "stage-preview.sh: index.html does not import ./bikecraft.js" >&2; exit 1; }
 grep -q "./c/$catalog.json" "$dst/index.html" || { echo "stage-preview.sh: index.html does not fetch ./catalog.json" >&2; exit 1; }
-grep -q "Anteprima / Preview" "$dst/index.html" || { echo "stage-preview.sh: index.html has no bikecraft_canvas for the preview band" >&2; exit 1; }
-printf '/*\n  X-Robots-Tag: noindex\n/a/*\n  Cache-Control: public, max-age=31536000, immutable\n/c/*\n  Cache-Control: public, max-age=31536000, immutable\n' > "$dst/_headers"
+{
+  if [ "$mode" = preview ]; then
+    printf '/*\n  X-Robots-Tag: noindex\n'
+  fi
+  printf '/a/*\n  Cache-Control: public, max-age=31536000, immutable\n/c/*\n  Cache-Control: public, max-age=31536000, immutable\n'
+} > "$dst/_headers"
 printf '/ /index.html 200\n' > "$dst/_redirects"
 printf '<!doctype html><meta charset="utf-8"><title>404</title><p>Pagina non trovata / Page not found. <a href="/">BikeCraft</a></p>\n' > "$dst/404.html"
 echo "staged $dst (assets in a/$hash)"

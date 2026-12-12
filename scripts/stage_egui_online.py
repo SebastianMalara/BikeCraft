@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Stage the built egui Studio for the production Online Worker."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+
+from build_static_bundle import RUNTIME_CACHE, build_id, git, load_privacy_config, scan_bundle, sha256_file
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE = ROOT / "dist/bikecraft-online"
+
+
+def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
+    if git(ROOT, "rev-parse", "HEAD") != commit or git(ROOT, "status", "--porcelain"):
+        raise ValueError("The production stage requires the clean candidate checkout.")
+    privacy, privacy_meta = load_privacy_config(ROOT, privacy_path)
+    BUNDLE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=BUNDLE.parent, prefix=".online-") as directory:
+        out = Path(directory) / "stage"
+        subprocess.run([ROOT / "apps/bikecraft-egui/deploy/stage-preview.sh", web_dist.resolve(), out],
+                       env={**os.environ, "BIKECRAFT_STAGE": "production"}, check=True)
+        assets = ROOT / "src/bikecraft/studio_assets"
+        for pattern in ("privacy.*", "guide.*", "guide-*.html"):
+            for path in assets.glob(pattern):
+                shutil.copyfile(path, out / path.name)
+        shutil.copytree(assets / "guide-figures", out / "guide-figures")
+        for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE"):
+            shutil.copyfile(ROOT / name, out / name)
+        for name in ("THIRD-PARTY-NOTICES.txt", "licenses.md", "selfhost-sources.tsv"):
+            shutil.copyfile(ROOT / "docs/deploy" / name, out / name)
+        shutil.copyfile(ROOT / "src/bikecraft/data/licenses/DejaVuSans.txt", out / "DejaVuSans.txt")
+        (out / "privacy-config.json").write_text(json.dumps(privacy, ensure_ascii=False), encoding="utf-8")
+        with (out / "_redirects").open("a", encoding="utf-8") as redirects:
+            for page in ("privacy", "guide", "guide-en", "guide-de", "guide-es", "guide-fr", "guide-pt"):
+                redirects.write(f"/{page} /{page}.html 200\n")
+        build = build_id(out, commit)
+        index = out / "index.html"
+        html = index.read_text(encoding="utf-8")
+        index.write_text(html.replace("</head>", f'<meta name="bikecraft-build" content="{build}"></head>'),
+                         encoding="utf-8")
+        cargo = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        version = {"version": cargo["workspace"]["package"]["version"], "edition": "online", "studio": "egui", "build_id": build, "commit": commit,
+                   "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        (out / "version.json").write_text(json.dumps(version) + "\n", encoding="utf-8")
+        files = [{"path": p.relative_to(out).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)}
+                 for p in sorted(out.rglob("*")) if p.is_file()]
+        compiled = [row for row in files if row["path"].endswith(".wasm")]
+        manifest = {**version, "source": {"commit": commit, "tracked_worktree_clean": True},
+                    "privacy": privacy_meta, "compiled_assets": compiled, "files": files,
+                    "headers": {"values": {}, "runtime_cache": RUNTIME_CACHE}}
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        scan_bundle(out)
+        if BUNDLE.exists():
+            shutil.rmtree(BUNDLE)
+        out.rename(BUNDLE)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--web-dist", type=Path, required=True)
+    parser.add_argument("--expect-commit", required=True)
+    parser.add_argument("--privacy-config")
+    args = parser.parse_args()
+    stage(args.web_dist, args.expect_commit, args.privacy_config)

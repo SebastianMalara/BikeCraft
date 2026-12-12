@@ -338,16 +338,18 @@ def test_studio_capability_rules_name_real_controls():
 def test_cloudflare_configuration_publishes_the_bundle_only():
     text = (ROOT / "wrangler.jsonc").read_text(encoding="utf-8")
     config = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
-    assert config["assets"]["directory"] == "./dist/bikecraft-static"
+    assert config["assets"]["directory"] == "./dist/bikecraft-online"
+    assert config["assets"]["html_handling"] == "none"
     assert config["assets"]["not_found_handling"] == "404-page"
     assert "main" not in config, "the online edition has no server code"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", config["compatibility_date"])
     for forbidden in ("account_id", "api_token", "vars", "kv_namespaces", "d1_databases", "r2_buckets", "services"):
         assert forbidden not in config
     workflow = (ROOT / ".github" / "workflows" / "web.yml").read_text(encoding="utf-8")
-    assert "scripts/build_static_bundle.py --build-core --build-wasm" in workflow
-    assert "scripts/static_bundle_smoke.cjs" in workflow and "scripts/online_host_parity.cjs" in workflow
-    assert "wasm-bindgen-cli --version 0.2.106" in workflow
+    assert "scripts/release_online.py --no-deploy --expect-commit" in workflow
+    assert "wasm-bindgen-0.2.130-" in workflow
+    assert workflow.count("path: dist/bikecraft-online") == 2
+    assert "dist/bikecraft-static" not in workflow
     # GitHub Actions is not used (paid, no budget): the workflow is dormant and
     # can only be started by hand. Nothing may start, or fail, by itself.
     triggers = workflow[workflow.index("\non:\n") + 5:workflow.index("\npermissions:")]

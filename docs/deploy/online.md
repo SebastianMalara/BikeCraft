@@ -12,148 +12,29 @@ e pubblicare l’edizione online su Cloudflare.
 L'edizione online è una cartella di file: non ha Python, MCP o catene CAD a
 runtime, non ha account e non ha un'API. L’edizione self-hosted offre anche MCP e la generazione CAD tramite il servizio locale.
 
-## Confine con l'host
+## Build and verification
 
-Studio parla con l'host solo attraverso `/api/…`. Nell'edizione online
-`static-demo-adapter.js` risponde a quelle richieste dentro la pagina: nessuna
-raggiunge la rete. L'inventario completo:
-
-| Richiesta di Studio | Self-hosted | Online |
-| --- | --- | --- |
-| `GET /api/project` (catalogo, preset, documento iniziale, identità del motore) | Servizio Python | `static-demo-config.json`, generato alla build dal core nativo |
-| `/api/new`, `/api/preview`, `/api/front-end` | Core nativo | Core WebAssembly |
-| `/api/project-wizard` (procedura classica e wizard bici) | `project_wizard.py` | Stesso contratto nella pagina, calcolo nel core |
-| `/api/archive/save`, `list`, `get` | Archivio su disco | `localStorage` del browser: 24 revisioni, 4 MB |
-| `/api/import-csv` | `presets.py` | `host-imports.js`: lettura CSV nella pagina, documento dal core |
-| `/api/import-bcad` | `bcad.py` | `host-imports.js`: lettura XML nella pagina, quote dal core |
-| `/api/tandem-document` | `tandem_document.py` | `host-studies.js` con `project.tandem` |
-| `/api/bakfiets-document` | `bakfiets_document.py` | `host-studies.js` con `project.bakfiets` |
-| `/api/power-unit-document` | `power_unit_document.py` | `host-studies.js` con `project.power_unit` |
-| `/api/beam-document` (apertura e verifica dello studio beam) | `beam_study.py` | `host-studies.js` con `assembly.solve` |
-| `/api/build`, `/api/build/*`, `/api/freecad-build`, `/api/step-build`, `/api/beam-build`, anteprima 3D | SolidCraft, FreeCAD, OCP | **Non incluso**: controlli assenti |
-| `/api/shared-archive/*`, `/api/public-archive/*` | Servizio relay esterno, solo se configurato all'avvio | **Non disponibile**: nessun relay; controlli assenti come in uno Studio locale senza relay |
-
-L'esclusione riguarda MCP e integrazione 3D/CAD, non le funzioni 2D. Ogni
-studio resta utilizzabile; di ciascuno manca solo il comando che genera CAD.
-L'archivio dei progetti e la copia cifrata funzionano in locale nel browser;
-ricerca, apertura e pubblicazione su archivi condivisi o pubblici passano da
-un servizio relay in rete, che questa edizione non possiede. Non è una
-funzione ridotta: è un servizio assente, e l'interfaccia non lo propone.
-
-Il resto di Studio (modifica, viste, disegni, export SVG/PDF/DXF/immagini,
-libreria parti, template, copia cifrata locale, studio longtail, UCI, sterzo,
-sgolature e dime) usa già il Worker WebAssembly in tutte le edizioni.
-
-Una rotta non inclusa risponde comunque `501` con codice `static_unavailable`:
-serve a far fallire in modo esplicito un chiamante rimasto indietro, non è il
-comportamento che l'utente incontra.
-
-### Capacità dichiarate
-
-Il bootstrap dell'edizione online contiene:
-
-```json
-"edition": "online",
-"capabilities": {"cad": false, "study_documents": true}
-```
-
-`studio.js` legge `capabilities` all'avvio. Una chiave assente vale `true`, quindi
-l’host self-hosted offre tutte le capacità quando omette questa chiave. Per ogni
-capacità mancante Studio imposta `data-host-…="unavailable"` su `<html>` e
-`studio.css` non disegna i punti di ingresso: **Genera 3D**, stato e risultati
-3D, anteprima CAD, **Applica sgolature al modello 3D**, **Genera CAD di studio**
-ed **Esporta FreeCAD** negli studi tandem e long john, **Genera CAD dello
-studio** nello studio beam. `study_documents` dice che l'host convalida e salva
-i documenti di studio; un host che non lo fa mostra Tandem e Long John
-disattivati con il motivo scritto.
-L'`index.html` generato porta gli stessi attributi, così i controlli non
-compaiono nemmeno durante il caricamento.
-
-### Parità con l'host di riferimento
-
-Importazioni e documenti di studio sono port nel browser del codice Python.
-`scripts/online_host_parity.cjs` avvia il servizio self-hosted e il bundle,
-esegue 141 confronti tra i due host: bootstrap, wizard,
-nuovo/anteprima/avantreno, CSV tabellare e verticale, file `.bcad`, documenti tandem,
-long john, motore/batteria e beam, rifiuti compresi. I numeri sono confrontati entro
-una parte su 10⁹ (motore nativo e WebAssembly differiscono negli ultimi bit di
-alcune funzioni); disegni, documenti, riferimenti delle evidenze e messaggi
-tradotti da Studio devono essere identici.
-
-## Build
-
-Prerequisiti: Python 3.11+, Node.js 18+, Rust 1.93.0 con target
-`wasm32-unknown-unknown`, `wasm-bindgen` 0.2.106 (in `build/tools/bin`, nel
-`PATH` o indicato con `--wasm-bindgen`).
+Run the release driver from a clean checkout with Python 3.11+ and pytest,
+Node.js with Playwright, the pinned egui Rust toolchain, wasm-bindgen 0.2.130
+on PATH, wasm-opt and Brotli.
 
 ```sh
-python3 scripts/build_static_bundle.py --build-core --build-wasm
+python3 scripts/release_online.py --no-deploy --expect-commit HEAD_COMMIT
 ```
 
-L'artefatto è `dist/bikecraft-static/`. Contiene gli asset di Studio dichiarati
-in `bikecraft.studio.ASSETS`, i due moduli WebAssembly, l'host nella pagina
-(`static-demo-adapter.js`, `host-imports.js`, `host-studies.js`), guida e pagina
-privacy, più i file che descrivono la build:
+The driver builds the egui Studio into `dist/bikecraft-online/`. The entry,
+`version.json` and `manifest.json` carry one build ID. The manifest checks each
+file by size and SHA-256. The main and export WASM modules, JavaScript and
+fonts live under `a/<hash>/`. The catalog has its own fingerprint under
+`c/<hash>.json`. The Online Studio runs in the browser and stores revisions
+locally. The Self-hosted service provides account, server archive and CAD
+endpoints.
 
-| File | Contenuto |
-| --- | --- |
-| `static-demo-config.json` | Bootstrap: catalogo dei tubi, riferimenti, preset, documento iniziale, identità del motore, capacità |
-| `version.json` | Edizione, id della build, commit, versioni del motore, impronta del catalogo |
-| `manifest.json` | Commit, strumenti, SHA-256 e dimensione di ogni file, header, limiti |
-| `_headers` | Header di risposta per ogni file |
-| `serve-static.mjs` | Server statico Node senza dipendenze, per provare la cartella in locale |
-
-**Coerenza.** L'id della build è calcolato dagli input (commit, file, bootstrap)
-ed è lo stesso in `index.html` (`<meta name="bikecraft-build">`),
-`static-demo-config.json`, `version.json` e `manifest.json`. All'avvio il
-Worker verifica inoltre che il motore WebAssembly caricato abbia versione del
-contratto, versioni dei generatori e impronta del catalogo scritte nel
-bootstrap, e si ferma se non coincidono.
-
-The entry page, bootstrap and other stable URLs revalidate. Studio loads
-its CSS, JavaScript modules and WebAssembly under the content
-fingerprint recorded as `runtime_path` in the manifest. `_headers` lets the
-browser reuse these immutable assets for one year. A change anywhere in the
-runtime graph gives it a new path.
-
-Il bundle non contiene percorsi locali né segreti: la build fallisce se ne trova.
-
-## Verifica
-
-Il modo previsto di verificare (e di pubblicare) è il comando locale
-`scripts/release_online.py`, descritto in [Rilascio](#rilascio). Le prove che
-esegue si lanciano anche una per una, con il bundle costruito e Playwright
-risolvibile da Node:
-
-```sh
-python3 -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py tests/test_guide_bundle.py -q
-NODE_PATH=/percorso/node_modules node scripts/static_bundle_smoke.cjs
-NODE_PATH=/percorso/node_modules BIKECRAFT_PYTHON=python3 node scripts/online_host_parity.cjs
-```
-
-`static_bundle_smoke.cjs` avvia solo il server statico incluso, con il registro
-delle richieste, e usa l'interfaccia reale in Chromium:
-
-- crea una bici con il wizard, salva e riapre il JSON, archivia una revisione,
-  riusa il profilo del ciclista;
-- esporta il disegno in SVG e DXF;
-- importa un file `.bcad` e lo applica; rivede un CSV con il suo preset;
-- modifica una quota, salva, la cambia ancora e riapre il file salvato;
-- calcola lo studio tandem, ne salva il documento, lo riapre e ne rifiuta uno
-  non valido; apre e verifica un documento beam;
-- controlla che i comandi 3D/CAD non siano disegnati (gli studi sì), che l'id
-  della build coincida nei quattro file e che una richiesta CAD sia rifiutata;
-- verifica sul registro del server che siano arrivate solo richieste `GET` di
-  file, nessuna sotto `/api/` e nessuna verso altri domini.
-
-Con `--url <indirizzo> --expect-build <id>` la stessa prova gira contro il
-sito pubblicato. Lì non c'è il registro del server: la prova di rete si basa su
-ciò che il browser invia (niente sotto `/api/`, niente verso altri domini).
-
-Le prove esistenti per lingua, privacy, guida e studio longtail
-(`static_language_smoke.cjs`, `static_privacy_smoke.cjs`,
-`static_guide_smoke.cjs`, `studio_longtail_smoke.cjs --static`) restano valide
-sul bundle.
+The driver serves the actual production folder with local Wrangler. Chromium
+opens the editor, edits a dimension, saves and reopens the project, downloads
+a PDF from the cold export worker and recovers from a failed startup. HTTP
+checks cover the build stamp, WASM MIME type, bytes and cache policy, and the
+privacy route. Only then does the driver run Wrangler's dry run.
 
 ## Cloudflare
 
@@ -165,7 +46,11 @@ del repository:
 {
   "name": "bikecraft-online",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./dist/bikecraft-static" }
+  "assets": {
+    "directory": "./dist/bikecraft-online",
+    "html_handling": "none",
+    "not_found_handling": "404-page"
+  }
 }
 ```
 
@@ -197,7 +82,7 @@ non si ferma. Campi e regole: [privacy.md](privacy.md).
 | Valore | Dove sta | Nel repository |
 | --- | --- | --- |
 | Nome del Worker `bikecraft-online` | `wrangler.jsonc` | Sì |
-| Cartella pubblicata `dist/bikecraft-static` | `wrangler.jsonc` | Sì (la cartella è prodotta dalla build) |
+| Cartella pubblicata `dist/bikecraft-online` | `wrangler.jsonc` | Sì (la cartella è prodotta dalla build) |
 | Versione di Wrangler `4.168.0` | `scripts/release_online.py` | Sì |
 | Token API | File privato o `CLOUDFLARE_API_TOKEN` sulla macchina che pubblica | No |
 | ID dell'account | `--account-id` o `CLOUDFLARE_ACCOUNT_ID` | No |
@@ -217,34 +102,18 @@ build e a Playwright risolvibile da Node. La versione fissata include workerd
 [Pacchetto Wrangler](https://registry.npmjs.org/wrangler/4.168.0) ·
 [Date di compatibilità Workers](https://developers.cloudflare.com/workers/configuration/compatibility-dates/)
 
-1. Albero pulito, inclusi i file non tracciati (esclusi quelli ignorati), e
-   `HEAD` registrato (`--expect-commit` lo vincola).
-2. Build del core nativo, del WebAssembly e del bundle da quel commit.
-3. Test del bundle (manifest, header, identità della build, configurazione)
-   e regressioni del comando di rilascio.
-4. Prove browser sul server statico incluso: smoke principale, lingua,
-   privacy, guida.
-5. Parità dell'host nella pagina con il servizio self-hosted.
-6. Controllo di pubblicazione: commit, albero pulito, SHA-256 di ogni file
-   contro il manifest, un solo id di build ovunque, bundle non cambiato
-   durante le prove.
-7. `wrangler deploy --dry-run` senza credenziali; nuovo controllo di albero e bundle.
-8. Lettura della versione attiva per il rollback e ultimo controllo di albero
-   e bundle, poi `wrangler deploy` (non con `--no-deploy`).
-9. Indirizzo pubblicato: pagina di Studio, header di `_headers`, `.wasm` come
-   `application/wasm` e identico al bundle, `version.json` con la stessa
-   build, reindirizzamento di `/privacy.html?lang=` che conserva la lingua,
-   smoke browser contro il sito.
-10. Risultato della verifica. Id della versione pubblicata e comando di rollback
-    sono stampati subito dopo il deploy, anche se la verifica live fallisce.
+The deployment flow snapshots the active Worker version for rollback,
+publishes the verified folder, and repeats the HTTP and Chromium checks
+against the live address. It prints the Worker version and rollback command
+immediately after deployment.
 
 ```sh
 # Tutte le verifiche locali: nessuna pubblicazione o richiesta al sito live
-NODE_PATH=/percorso/node_modules BIKECRAFT_WASM_BINDGEN=/percorso/wasm-bindgen \
+NODE_PATH=/percorso/node_modules PATH=/percorso/wasm-bindgen-bin:$PATH \
   python3 scripts/release_online.py --no-deploy
 
 # Rilascio
-NODE_PATH=… BIKECRAFT_WASM_BINDGEN=… python3 scripts/release_online.py \
+NODE_PATH=… python3 scripts/release_online.py \
   --token-file /percorso/privato/token --account-id <id dell'account>
 
 # Solo il controllo del sito pubblicato
@@ -278,15 +147,14 @@ Il comando ricostruisce sempre il bundle; non offre un'opzione per riusare una
 build precedente. Ricontrolla `HEAD` e albero prima della pubblicazione, e
 confronta l'impronta del bundle dopo le prove e dopo il dry run di wrangler.
 Le prove scelgono porte locali libere. Il Python indicato viene anteposto al
-`PATH` anche per i sottoprocessi degli smoke; `PYTHONPATH` e il core nativo
-sono vincolati a questo checkout.
+`PATH` anche per i sottoprocessi degli smoke; `PYTHONPATH` è vincolato a questo checkout.
 
 Il token arriva da `--token-file` o da `CLOUDFLARE_API_TOKEN`. Il comando lo
 passa a wrangler solo nell'ambiente di quel processo, non lo stampa e non lo
 salva nel repository; i log diagnostici di wrangler stanno in una cartella
 temporanea privata, rimossa alla fine. Build e test non ricevono le credenziali.
 Se l'uscita di wrangler lo contenesse, il rilascio si fermerebbe senza
-mostrarla. `--python` indica un Python che importa `bikecraft` (serve 3.11 o
+mostrarla. `--python` indica un Python con pytest (serve 3.11 o
 successivo; predefinito: quello che esegue il comando).
 
 **Tornare indietro.** `npx wrangler@4.168.0 rollback <id della versione
@@ -351,7 +219,7 @@ finanziato:
   finché `privacy-config.json` non è compilato ([privacy.md](privacy.md)).
 - **Nomi interni.** File e chiavi nati con la demo statica (`static_demo/`,
   `static-demo-*.js`, `bikecraft-static-demo-archive-v1`,
-  `dist/bikecraft-static`) restano invariati per non rompere archivi locali e
+  `dist/bikecraft-online`) restano invariati per non rompere archivi locali e
   prove esistenti.
 - **Rilascio da una macchina sola.** Senza CI, la verifica dipende dagli
   strumenti della macchina che pubblica (Node, Playwright, Rust, wasm-bindgen);
