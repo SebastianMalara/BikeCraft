@@ -89,6 +89,27 @@ def test_step_route_logs_verification_details_locally(studio, monkeypatch, caplo
 
 
 @requires_native
+@requires_ocp
+@pytest.mark.parametrize('fields', [('seat_slot',), ('gussets',), ('seat_slot', 'gussets')])
+def test_step_route_refuses_wave3_features_it_cannot_export(studio, output, fields):
+    features = {
+        'seat_slot': {'length_mm': 30, 'width_mm': 2, 'relief_diameter_mm': 5},
+        'gussets': [{'id': 'head', 'joint': 'top_head', 'length_mm': 60,
+                     'height_mm': 40, 'thickness_mm': 1.5}],
+    }
+    document = tubular_frame()
+    document['geometry'].update({field: features[field] for field in fields})
+    solved = native_runtime.run('frame.solve', {'document': document})
+    assert all(solved[field]['primitives'] for field in fields)
+    _, initial = request(studio, 'GET', '/api/project')
+    code, reply = request(studio, 'POST', '/api/step-build',
+                          {'document': document, 'core': initial['core']}, initial['token'])
+    assert code == 422 and reply['code'] == 'step_unsupported'
+    assert all(f'geometry.{field}' in reply['error'] for field in fields)
+    assert not output.exists()
+
+
+@requires_native
 def test_step_route_refuses_unsupported_geometry_with_the_field_to_change(studio, output):
     _, initial = request(studio, 'GET', '/api/project')
     assert initial['document']['geometry']['chainstay_layout'] == 'legacy_yoke'
