@@ -645,3 +645,48 @@ fn stays_show_the_side_switch_only_per_side() {
         a.close_panel();
     }
 }
+
+#[test]
+fn stay_plans_keep_drafts_and_use_sheet_clearances() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    doc["wheels"]["rear"]["tire_width_mm"] = 50.into();
+    assert!(a.load(doc, None, "test", false));
+    for (cmd, role) in [("chainstays", "chain_drive"), ("seatstays", "seat_drive")] {
+        a.open_command(cmd);
+        assert!(a.form().unwrap().schematic);
+        set(a, "wall_mm", "1.23");
+        a.form_select("diagram_view", "plan".into());
+        let form = a.form().unwrap();
+        assert!(!form.schematic);
+        assert_eq!(a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "wall_mm").unwrap()], "1.23");
+        let field = form.field("stay_plan").unwrap();
+        let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
+        assert_eq!(marks.len(), 2);
+        assert!(svg.contains(&format!("data-rear-part=\"{role}\"")));
+        assert_eq!(svg.contains("data-chainring-envelope"), cmd == "chainstays");
+        let rows = a.doc().drawing.scene["rear_triangle"]["clearance"]["rows"].as_array().unwrap();
+        let gap = rows.iter().find(|r| r["stay_id"] == role && r["target_id"] == "rear_tire").unwrap();
+        assert!(svg.contains(&format!("{:.2} mm", gap["lower_mm"].as_f64().unwrap())));
+        a.close_panel();
+    }
+}
+
+#[test]
+fn stay_plan_explains_absent_ring_and_yoke() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("chainstays");
+    a.form_select("diagram_view", "plan".into());
+    let form = a.form().unwrap();
+    let plan = form.field("stay_plan").unwrap();
+    assert!(plan.hint.as_ref().unwrap().contains(a.lang().t("plan.noRing")));
+    assert!(matches!(&plan.kind, Kind::Diagram { svg,.. } if !svg.contains("data-chainring-envelope")));
+    set(a, "chainstay_layout", "legacy_yoke");
+    apply_one(a);
+    let form = a.form().unwrap();
+    assert!(form.field("stay_plan").is_none());
+    assert!(form.fields.iter().any(|f| f.label == a.lang().t("plan.yoke")));
+}

@@ -483,6 +483,42 @@ pub(super) fn side(
     }
 }
 
+pub(super) fn stay_gap<'a>(g: &'a Value, role: &str, ring: bool) -> Option<&'a Value> {
+    let rows = [
+        &g["rear_triangle"]["clearance"]["rows"],
+        &g["proxy_seat_stays"]["clearance"]["rows"],
+    ];
+
+    let candidates = || {
+        rows.into_iter()
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter(|r| {
+                r["stay_id"] == role
+                    && r["lower_mm"].is_number()
+                    && r["witness_center_mm"].is_array()
+            })
+    };
+    let outer = |r: &&Value| {
+        r["target_kind"] == "sprocket_outer_envelope"
+            && r["target_id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("chainring_"))
+    };
+    let use_outer = ring && candidates().any(|r| outer(&r));
+    candidates()
+        .filter(|r| {
+            if !ring {
+                r["target_id"] == "rear_tire"
+            } else if use_outer {
+                outer(r)
+            } else {
+                r["target_kind"] == "chainring_pitch_proxy"
+            }
+        })
+        .min_by(|a, b| crate::n(&a["lower_mm"]).total_cmp(&crate::n(&b["lower_mm"])))
+}
+
 pub(super) fn clearances(
     layer: &mut Layer,
     g: &Value,
@@ -496,11 +532,6 @@ pub(super) fn clearances(
         "seatstay_tire_gap"
     };
     let selected = style.builder_readings;
-    let rows = [
-        &g["rear_triangle"]["clearance"]["rows"],
-        &g["proxy_seat_stays"]["clearance"]["rows"],
-    ];
-
     for side in ["left", "drive"] {
         let role = format!("{family}_{side}");
         for id in [tire_id, "chainring_gap"]
@@ -510,34 +541,7 @@ pub(super) fn clearances(
             if id == "chainring_gap" && family != "chain" {
                 continue;
             }
-            let candidates = || {
-                rows.into_iter()
-                    .filter_map(Value::as_array)
-                    .flatten()
-                    .filter(|r| {
-                        r["stay_id"] == role
-                            && r["lower_mm"].is_number()
-                            && r["witness_center_mm"].is_array()
-                    })
-            };
-            let outer = |r: &&Value| {
-                r["target_kind"] == "sprocket_outer_envelope"
-                    && r["target_id"]
-                        .as_str()
-                        .is_some_and(|id| id.starts_with("chainring_"))
-            };
-            let use_outer = id == "chainring_gap" && candidates().any(|r| outer(&r));
-            let reading = candidates()
-                .filter(|r| {
-                    if id == tire_id {
-                        r["target_id"] == "rear_tire"
-                    } else if use_outer {
-                        outer(r)
-                    } else {
-                        r["target_kind"] == "chainring_pitch_proxy"
-                    }
-                })
-                .min_by(|a, b| crate::n(&a["lower_mm"]).total_cmp(&crate::n(&b["lower_mm"])));
+            let reading = stay_gap(g, &role, id == "chainring_gap");
             let side_name = if side == "left" { "L" } else { "D" };
             let Some(r) = reading else {
                 let axle = &g["points"]["rear_axle"];
@@ -555,7 +559,7 @@ pub(super) fn clearances(
             let (x, y) = project(pose.place(p(&r["witness_center_mm"])), false);
             let lower = style.length(crate::n(&r["lower_mm"]), 2);
             let upper = style.length(crate::n(&r["upper_mm"]), 2);
-            let basis = if id == "chainring_gap" && !use_outer {
+            let basis = if id == "chainring_gap" && r["target_kind"] == "chainring_pitch_proxy" {
                 localized(
                     style.language,
                     [
@@ -593,10 +597,11 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        let doc = serde_json::from_str(include_str!(
+        let mut doc: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/rear_clearance_assumed_29.json"
         ))
         .unwrap();
+        doc["wheels"]["rear"]["tire_width_mm"] = json!(50.);
         for (view, id) in [
             ("top", "chainstay_tire_gap"),
             ("seat_plan", "seatstay_tire_gap"),
@@ -614,6 +619,24 @@ mod tests {
                 assert!(svg.contains(&format!("data-builder-reading=\"{id}_{side}\"")));
             }
             let xml = roxmltree::Document::parse(svg).unwrap();
+            let plan = crate::stay_plane::plan(&doc, &resources, view == "top", true).unwrap();
+            assert_eq!(plan.gaps.len(), if view == "top" { 4 } else { 2 });
+            for gap in plan.gaps {
+                let key = if gap.ring { "chainring_gap" } else { id };
+                let side = if gap.drive { "drive" } else { "left" };
+                let reading = format!("{key}_{side}");
+                let group = xml
+                    .descendants()
+                    .find(|n| n.attribute("data-builder-reading") == Some(reading.as_str()))
+                    .unwrap();
+                let bounds = format!("{:.2} mm … {:.2} mm", gap.lower, gap.upper);
+                assert!(
+                    group
+                        .descendants()
+                        .any(|n| n.text().is_some_and(|s| s.contains(&bounds))),
+                    "{reading}: {bounds}"
+                );
+            }
             let axle_label = |id| {
                 xml.descendants()
                     .find(|n| n.attribute("data-rear-measure") == Some(id))

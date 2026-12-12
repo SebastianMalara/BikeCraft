@@ -1349,6 +1349,17 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        // Changing only the drawing must not discard pending measurements.
+        if key == "diagram_view" {
+            crate::forms::tubi::restructure(
+                self,
+                |sel| {
+                    sel.insert(key.into(), value);
+                },
+                &[],
+            );
+            return;
+        }
         if let Some(p) = self.panel_mut() {
             p.sel.insert(key.to_owned(), value);
         }

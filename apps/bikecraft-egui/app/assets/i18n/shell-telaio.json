@@ -262,5 +262,85 @@
   "es": "Opuesto",
   "fr": "Opposé",
   "pt": "Oposto"
+ },
+ "plan.view": {
+  "it": "Vista",
+  "en": "View",
+  "de": "Ansicht",
+  "es": "Vista",
+  "fr": "Vue",
+  "pt": "Vista"
+ },
+ "plan.side": {
+  "it": "Laterale",
+  "en": "Side",
+  "de": "Seite",
+  "es": "Lateral",
+  "fr": "Côté",
+  "pt": "Lateral"
+ },
+ "plan.plan": {
+  "it": "In pianta",
+  "en": "Plan",
+  "de": "Draufsicht",
+  "es": "Planta",
+  "fr": "Plan",
+  "pt": "Planta"
+ },
+ "plan.drive": {
+  "it": "Lato trasmissione",
+  "en": "Drive side",
+  "de": "Antriebsseite",
+  "es": "Lado de transmisión",
+  "fr": "Côté transmission",
+  "pt": "Lado da transmissão"
+ },
+ "plan.left": {
+  "it": "Lato opposto",
+  "en": "Non-drive side",
+  "de": "Nichtantriebsseite",
+  "es": "Lado opuesto",
+  "fr": "Côté opposé",
+  "pt": "Lado oposto"
+ },
+ "plan.yoke": {
+  "it": "Vista in pianta non disponibile per il carro a forcella",
+  "en": "Plan view not available for the yoke layout",
+  "de": "Keine Draufsicht für die Yoke-Bauweise",
+  "es": "Vista en planta no disponible para la horquilla de vainas",
+  "fr": "Vue en plan indisponible pour le montage à empiècement",
+  "pt": "Vista em planta indisponível para a forquilha das escoras"
+ },
+ "plan.noRing": {
+  "it": "Nessuna corona selezionata",
+  "en": "No chainring chosen",
+  "de": "Kein Kettenblatt gewählt",
+  "es": "Ningún plato seleccionado",
+  "fr": "Aucun plateau sélectionné",
+  "pt": "Nenhuma coroa selecionada"
+ },
+ "plan.worst": {
+  "it": "Gioco minimo",
+  "en": "Worst clearance",
+  "de": "Kleinster Abstand",
+  "es": "Holgura mínima",
+  "fr": "Dégagement minimal",
+  "pt": "Folga mínima"
+ },
+ "plan.na": {
+  "it": "Non disponibile",
+  "en": "Not available",
+  "de": "Nicht verfügbar",
+  "es": "No disponible",
+  "fr": "Indisponible",
+  "pt": "Indisponível"
+ },
+ "plan.ring": {
+  "it": "Corona",
+  "en": "Chainring",
+  "de": "Kettenblatt",
+  "es": "Plato",
+  "fr": "Plateau",
+  "pt": "Coroa"
  }
 }

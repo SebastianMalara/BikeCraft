@@ -1,7 +1,8 @@
 //! Auxiliary view along the stay attachment chord, retaining the transverse Y axis.
-use super::{p, scaled, sum};
+use super::{n, p, scaled, sum};
 use bikecraft_core::ground::GroundPose;
 use serde_json::Value;
+use std::fmt::Write;
 
 pub(super) fn family(view: &str) -> Option<&'static str> {
     match view {
@@ -75,9 +76,8 @@ pub(super) fn out_of_plane(g: &Value, family: &str) -> bool {
         .any(|pt| (p(pt)[2] - z).abs() > 1e-6)
 }
 
-pub(super) fn chainring_envelopes(m: &mut String, drive: &Value) {
-    use std::fmt::Write;
-    for ring in drive["primitives"]
+fn envelopes(drive: &Value) -> impl Iterator<Item = (&Value, f64, bool)> {
+    drive["primitives"]
         .as_array()
         .into_iter()
         .flatten()
@@ -87,22 +87,168 @@ pub(super) fn chainring_envelopes(m: &mut String, drive: &Value) {
                     .as_str()
                     .is_some_and(|id| id.starts_with("chainring_"))
         })
-    {
-        let outer_id = format!("{}_outer", ring["id"].as_str().unwrap());
-        let outer = drive["sprocket_outer_envelopes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|e| e["id"] == outer_id);
-        let radius = outer.map_or_else(
-            || super::n(&ring["outer_radius_mm"]),
-            |e| super::n(&e["radius_mm"]),
-        );
-        let [x, y, _] = p(&ring["center_mm"]);
-        let width = super::n(&ring["thickness_mm"]);
-        let basis = if outer.is_some() { "outer" } else { "pitch" };
-        write!(m, r##"<rect data-chainring-envelope="{basis}" x="{:.3}" y="{:.3}" width="{:.3}" height="{width:.3}" fill="#ac7141" fill-opacity=".45" stroke="#88562f" stroke-width=".7"/>"##, x-radius, -y-width/2., 2.*radius).unwrap();
+        .map(|ring| {
+            let outer_id = format!("{}_outer", ring["id"].as_str().unwrap());
+            let outer = drive["sprocket_outer_envelopes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|e| e["id"] == outer_id);
+            let radius = outer.map_or_else(
+                || super::n(&ring["outer_radius_mm"]),
+                |e| super::n(&e["radius_mm"]),
+            );
+            (ring, radius, outer.is_some())
+        })
+}
+
+pub(super) fn chainring_envelopes(m: &mut String, drive: &Value) {
+    for (ring, radius, outer) in envelopes(drive) {
+        envelope(m, ring, radius, outer);
     }
+}
+
+fn envelope(m: &mut String, ring: &Value, radius: f64, outer: bool) {
+    let [x, y, _] = p(&ring["center_mm"]);
+    let width = super::n(&ring["thickness_mm"]);
+    let basis = if outer { "outer" } else { "pitch" };
+    write!(m, r##"<rect data-chainring-envelope="{basis}" x="{:.3}" y="{:.3}" width="{:.3}" height="{width:.3}" fill="#ac7141" fill-opacity=".45" stroke="#88562f" stroke-width=".7"/>"##, x-radius, -y-width/2., 2.*radius).unwrap();
+}
+
+/// A cropped sheet projection, in millimetres. Keep UI labels and units out of
+/// the geometry so the inspector can lay them out at a readable size.
+pub struct Plan {
+    pub markup: String,
+    pub axle_x: f64,
+    pub end_x: f64,
+    pub half_width: f64,
+    pub old: f64,
+    pub bb_width: f64,
+    pub ring: Option<(usize, bool)>,
+    pub gaps: Vec<Gap>,
+}
+
+pub struct Gap {
+    pub drive: bool,
+    pub ring: bool,
+    pub at: [f64; 2],
+    pub lower: f64,
+    pub upper: f64,
+}
+
+pub fn plan(
+    document: &Value,
+    resources: &super::Resources,
+    chain: bool,
+    drive: bool,
+) -> super::CoreResult<Plan> {
+    let super::SolvedDrawing {
+        geometry,
+        spec,
+        mut resolved,
+        ..
+    } = super::solve_drawing(document, resources)?;
+    let family = if chain { "chain" } else { "seat" };
+    let view = if chain { "top" } else { "seat_plan" };
+    if spec.chainstay_layout == "legacy_yoke" {
+        return Err(super::CoreError::validation(
+            "The yoke layout has no stay plane",
+        ));
+    }
+    let plane = pose(&geometry, family);
+    let mut gaps = Vec::new();
+    for side in ["left", "drive"] {
+        let role = format!("{family}_{side}");
+        for ring in [false, true] {
+            if ring && !chain {
+                continue;
+            }
+            if let Some(row) = super::builder_readings::stay_gap(&geometry, &role, ring) {
+                let [x, y, _] = plane.place(p(&row["witness_center_mm"]));
+                gaps.push(Gap {
+                    drive: side == "drive",
+                    ring,
+                    at: [x, -y],
+                    lower: n(&row["lower_mm"]),
+                    upper: n(&row["upper_mm"]),
+                });
+            }
+        }
+    }
+    let g = plane.geometry_in_axes(geometry);
+    if let Some(assembly) = &mut resolved {
+        plane.components(assembly);
+    }
+    let axle_x = n(&g["points"]["rear_axle"][0]);
+    let mut markup = String::new();
+    if let Some(w) = &resolved {
+        super::wheel(&mut markup, &w["wheels"]["rear"], false);
+    } else if let Some(width) = spec.rear_tire_width {
+        let r = spec.rear_bsd / 2. + spec.rear_tire_height;
+        write!(markup,r##"<rect x="{}" y="{}" width="{}" height="{width}" rx="{}" fill="#e0e9e0" stroke="#a4b9a9"/>"##,axle_x-r,-width/2.,2.*r,width/2.).unwrap();
+    }
+    let rear = &g["rear_triangle"];
+    let mut style = super::Style::overlay();
+    style.selected_stay = Some(if drive { "drive" } else { "left" });
+    let look = super::Appearance::default();
+    let ends = if rear.is_null() {
+        super::implicit_stay_projection(&mut markup, &g, view, &look, style)
+    } else {
+        super::rear_projection(&mut markup, rear, view, style, &look)
+    };
+    let half_width = ends
+        .iter()
+        .map(|(_, y)| y.abs())
+        .fold(spec.rear_old / 2., f64::max);
+    let mut end_x = 0.;
+    let mut ring = None;
+    if chain {
+        write!(
+            markup,
+            r##"<rect x="{}" y="{}" width="{}" height="{}" fill="#24392d"/>"##,
+            -spec.bb_od / 2.,
+            -spec.bb_width / 2.,
+            spec.bb_od,
+            spec.bb_width
+        )
+        .unwrap();
+        if let Some((r, radius, outer)) = resolved
+            .as_ref()
+            .and_then(|a| envelopes(&a["drivetrain"]).max_by(|a, b| a.1.total_cmp(&b.1)))
+        {
+            envelope(&mut markup, r, radius, outer);
+            ring = r["id"]
+                .as_str()
+                .and_then(|id| id.strip_prefix("chainring_"))
+                .and_then(|id| id.parse().ok())
+                .map(|i| (i, outer));
+            end_x = radius;
+        }
+    } else {
+        end_x = if rear.is_null() {
+            n(&g["study_proxies"]["seatstays"]["Left"]["start"][0])
+        } else {
+            (n(&rear["stays"]["seat_left"]["start_mm"][0])
+                + n(&rear["stays"]["seat_drive"]["start_mm"][0]))
+                / 2.
+        };
+        write!(
+            markup,
+            r##"<circle cx="{end_x}" cy="0" r="{}" fill="#24392d"/>"##,
+            spec.seat_od / 2.
+        )
+        .unwrap();
+    }
+    Ok(Plan {
+        markup,
+        axle_x,
+        end_x,
+        half_width,
+        old: spec.rear_old,
+        bb_width: spec.bb_width,
+        ring,
+        gaps,
+    })
 }
 
 #[cfg(test)]
@@ -188,6 +334,20 @@ mod tests {
         drag["link_stays"] = json!(false);
         let solo = direct_edit::preview(&drag, &res).unwrap();
         assert_eq!(solo[&matched], false);
+        let outline = |drawing: &Value, id: &str| {
+            let plan = plan(&drawing["document"], &res, family == "chain", true).unwrap();
+            let start = format!("data-rear-part=\"{id}\"");
+            plan.markup
+                .split_once(&start)
+                .unwrap()
+                .1
+                .split_once("</g>")
+                .unwrap()
+                .0
+                .to_string()
+        };
+        assert_eq!(outline(&curved, &left), outline(&solo, &left));
+        assert_ne!(outline(&curved, &drive), outline(&solo, &drive));
         assert_eq!(solo["rear_triangle"]["stays"][&left], *opposite);
         drag["document"]["frame"]["constraints"]["locked_fields"] = json!(["rear_triangle"]);
         assert!(direct_edit::preview(&drag, &res).is_err());

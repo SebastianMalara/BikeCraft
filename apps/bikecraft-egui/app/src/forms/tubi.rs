@@ -2,6 +2,8 @@
 //! Sezioni, Manicotti, Foderi verticali e orizzontali, Carro (U2c); Materiale and
 //! Instradamento cavi (U3 P1).
 
+mod plan;
+
 use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
@@ -40,25 +42,27 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
 /// Change the panel's selector state (rows added to the draft, a study's last
 /// result) without losing what was typed: the new form keeps every typed text
 /// whose field still exists, and `extra` fills the new fields.
-pub(super) fn restructure(app: &mut BikeCraftApp, change: impl FnOnce(&mut BTreeMap<String, String>), extra: &[(String, String)]) {
-    let (Some(old), Some(p)) = (app.form(), app.panel()) else { return };
-    let typed: BTreeMap<String, String> =
-        old.fields.iter().zip(&p.draft).filter(|(f, t)| t.trim() != f.value.trim()).map(|(f, t)| (f.key.clone(), t.clone())).collect();
+pub(crate) fn restructure(app: &mut BikeCraftApp, change: impl FnOnce(&mut BTreeMap<String, String>), extra: &[(String, String)]) {
+    let Some(typed) = pending_edits(app) else { return };
     if let Some(p) = app.panel_mut() {
         change(&mut p.sel);
     }
+    restore_edits(app, typed, extra);
+}
+
+// Keep the draft handling outside the generic selector callback so the
+// WebAssembly build can share it across all selectors, including the view.
+fn pending_edits(app: &BikeCraftApp) -> Option<BTreeMap<String, String>> {
+    let (old, p) = (app.form()?, app.panel()?);
+    Some(old.fields.into_iter().zip(&p.draft).filter(|(f, t)| t.trim() != f.value.trim()).map(|(f, t)| (f.key, t.clone())).collect())
+}
+
+fn restore_edits(app: &mut BikeCraftApp, typed: BTreeMap<String, String>, extra: &[(String, String)]) {
     let Some(new) = app.form() else { return };
     let draft: Vec<String> = new
         .fields
-        .iter()
-        .map(|f| {
-            extra
-                .iter()
-                .find(|(k, _)| *k == f.key)
-                .map(|(_, v)| v.clone())
-                .or_else(|| typed.get(&f.key).cloned())
-                .unwrap_or_else(|| f.value.clone())
-        })
+        .into_iter()
+        .map(|f| extra.iter().find(|(k, _)| *k == f.key).map(|(_, v)| v.clone()).or_else(|| typed.get(&f.key).cloned()).unwrap_or(f.value))
         .collect();
     if let Some(p) = app.panel_mut() {
         p.draft = draft;
@@ -300,6 +304,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         let sides = [("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
         f.push(Field::new("side", c.t("rear.editSide"), Kind::Switch(sides), &side).behaviour(Behaviour::Selector));
     }
+    plan::view(c, &mut f, chain, &side);
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
     f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
