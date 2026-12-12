@@ -241,3 +241,121 @@ def test_prefill_provenance_and_manual_overrides_round_trip_native_and_python():
         run('assembly.rider', {'document': road(), 'configuration': {'body_measurements': bad}})
     with pytest.raises(ValidationError):
         RiderConfiguration.model_validate({'body_measurements': bad})
+
+
+# Synthetic landmarks, never a rider's personal data.
+V2 = {'protocol': 'bikecraft-body-v2', 'provenance': 'self_measured'}
+PAIR = {**V2, 'thigh_mm': 426, 'shank_mm': 402, 'leg_provenance': 'assisted'}
+SHOULDERS = {**V2, 'shoulder_width_mm': 390, 'shoulder_provenance': 'fitter'}
+
+
+@requires_core
+def test_measured_pair_changes_both_knees_and_clears_to_inseam():
+    bike = run('assembly.drivetrain', {
+        'document': json.loads((ROOT / 'examples/gravel-seating.json').read_text(encoding='utf-8'))
+    })['document']
+    original = json.loads(json.dumps(bike))
+
+    def study(body, basis='example'):
+        config = {'avatar_basis': basis, 'body_measurements': body, 'posture_preference': 'sport', 'torso_deg': 32}
+        saved = run('assembly.rider', {'document': bike, 'configuration': config})['document']
+        assert {k: v for k, v in saved.items() if k != 'rider'} == original
+        assert saved['rider']['body_measurements'] == body
+        assert saved['rider']['torso_deg'] == 32
+        assert RiderConfiguration.model_validate(saved['rider']).model_dump(mode='json') == saved['rider']
+        return run('project.rider', {'document': saved, 'include_frames': True})
+
+    measured = study({**PAIR, 'inseam_mm': 840})
+    assert measured['avatar_source']['basis'] == 'profile_estimated'
+    assert measured['configuration']['thigh_mm'] == 426
+    assert measured['configuration']['shank_mm'] == 402
+    assert measured['avatar_source']['derived_fields']['thigh_mm'] == 'thigh_mm'
+    assert measured['avatar_source']['derived_fields']['shank_mm'] == 'shank_mm'
+    cleared = study({**V2, 'inseam_mm': 840}, 'profile_estimated')
+    assert cleared['configuration']['thigh_mm'] == 406
+    assert cleared['configuration']['shank_mm'] == 422
+    for side in ('left', 'right'):
+        assert any(a[side]['knee']['joint_xz_mm'] != b[side]['knee']['joint_xz_mm']
+                   for a, b in zip(measured['cycle']['frames'], cleared['cycle']['frames']))
+    short = study({**PAIR, 'thigh_mm': 150, 'shank_mm': 150})
+    assert short['cycle']['left']['unreachable_samples'] > 0
+
+
+@requires_core
+@pytest.mark.parametrize('body', [
+    {**BODY, 'thigh_mm': 450, 'shank_mm': 410}, {**BODY, 'shoulder_width_mm': None},
+    {**PAIR, 'thigh_mm': 149.99}, {**PAIR, 'shank_mm': 700.01}, {**PAIR, 'shank_mm': '42 cm'},
+    {**SHOULDERS, 'shoulder_width_mm': 199}, {**SHOULDERS, 'shoulder_width_mm': 601},
+    {**V2, 'thigh_mm': 420}, {**V2, 'shank_mm': 420}, {**PAIR, 'shoulder_provenance': 'assisted'},
+    {**SHOULDERS, 'leg_provenance': 'fitter'}, {**PAIR, 'estimated_fields': ['shank_mm']},
+    {**PAIR, 'leg_provenance': 'guess'}, {**SHOULDERS, 'units': 'in'},
+])
+def test_v2_rejects_bad_values_and_metadata(body):
+    with pytest.raises(NativeCoreError):
+        run('assembly.rider', {'document': road(), 'configuration': {'body_measurements': body}})
+    with pytest.raises(ValidationError):
+        RiderConfiguration(body_measurements=body)
+
+
+@pytest.mark.parametrize('value', [float('nan'), float('inf'), -float('inf')])
+def test_non_finite_profile(value):
+    with pytest.raises(ValidationError):
+        RiderConfiguration(body_measurements={**PAIR, 'thigh_mm': value})
+
+
+@requires_core
+@pytest.mark.parametrize('body', [PAIR, SHOULDERS,
+    {**V2, 'thigh_mm': 150, 'shank_mm': 700, 'shoulder_width_mm': 200},
+    {**V2, 'thigh_mm': 700, 'shank_mm': 150, 'shoulder_width_mm': 600}])
+def test_v2_limits_and_avatar_protection(body):
+    for basis in ({}, {'avatar_basis': 'entered'}, {'avatar_basis': 'example'}):
+        config = {**basis, 'thigh_mm': 461, 'body_measurements': body}
+        saved = run('assembly.rider', {'document': road(), 'configuration': config})
+        rider = saved['document']['rider']
+        assert RiderConfiguration.model_validate(config).model_dump(mode='json') == rider
+        assert run('document.normalize', {'document': saved['document']})['document'] == saved['document']
+        assert saved['warnings'] == []
+        if 'thigh_mm' in body:
+            assert saved['leg_provenance'] == body.get('leg_provenance', body['provenance'])
+        if basis.get('avatar_basis') != 'example' or body == SHOULDERS:
+            assert rider['thigh_mm'] == 461
+            assert 'direct_fields' not in saved['avatar_source']
+
+
+@requires_core
+@pytest.mark.parametrize('thigh,shank,fields', [
+    (451, 422, []), (361, 422, []), (406, 452, []), (406, 392, []), (426, 447, []),
+    (426, 448, ['leg_sum_mm']), (386, 396, ['leg_sum_mm']),
+    (452, 376, ['thigh_mm', 'shank_mm']), (360, 468, ['thigh_mm', 'shank_mm']),
+    (460, 422, ['thigh_mm', 'leg_sum_mm']), (406, 453, ['shank_mm']),
+])
+def test_advisories_are_independent_and_do_not_block_save(thigh, shank, fields):
+    body = {**PAIR, 'inseam_mm': 840, 'thigh_mm': thigh, 'shank_mm': shank}
+    saved = run('assembly.rider', {'document': road(), 'configuration': {'body_measurements': body}})
+    report = run('project.rider', {'document': saved['document']})
+    assert report['warnings'] == saved['warnings']
+    assert [w['field'] for w in report['warnings']] == fields
+    assert report['configuration']['body_measurements'] == body
+    for warning in report['warnings']:
+        assert warning['expected_mm'] == {'thigh_mm': 406, 'shank_mm': 422, 'leg_sum_mm': 828}[warning['field']]
+
+
+@requires_core
+def test_estimated_inseam_skips_comparison_and_hood_spacing_ignores_flare():
+    from bikecraft.rider import PREFILL_METHOD
+    bike = run('assembly.drivetrain', {'document': json.loads((ROOT / 'examples/gravel-seating.json').read_text())})['document']
+    body = {**PAIR, **SHOULDERS, 'height_mm': 1756, 'inseam_mm': 845, 'thigh_mm': 490,
+            'reference_group': 'male', 'prefill_method': PREFILL_METHOD, 'estimated_fields': ['inseam_mm']}
+    config = {'avatar_basis': 'example', 'body_measurements': body}
+    report = run('project.rider', {'document': bike, 'configuration': config})
+    assert report['warnings'] == []
+    assert bike['front_end']['drop_flare_deg'] > 0
+    assert report['hood_spacing'] == {'current_mm': 420, 'shoulder_width_mm': 390, 'try_mm': [380, 400]}
+    assert report['shoulder_provenance'] == 'fitter'
+    no_width = {k: v for k, v in body.items() if not k.startswith('shoulder')}
+    other = run('project.rider', {'document': bike, 'configuration': {**config, 'body_measurements': no_width}})
+    assert 'hood_spacing' not in other
+    for key in ('pose', 'cycle', 'contacts', 'bicycle'):
+        assert report[key] == other[key]
+    bike['front_end']['handlebar_kind'] = 'flat'
+    assert 'hood_spacing' not in run('project.rider', {'document': bike, 'configuration': config})

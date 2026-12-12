@@ -206,3 +206,12 @@ replaced preset slots. Pass `document` and `options` for the core operation.
 The options are `target` (`gravel` or `touring`) and optional booleans
 `gravel_tires`, `front_fender`, `rear_fender`, `rear_rack`. Save the candidate
 to a separate file to keep both versions outside Studio.
+
+### Optional assisted measurements in the bike wizard
+
+The existing wizard accepts `body_thigh_mm` and `body_shank_mm` together,
+and `body_shoulder_width_mm` independently. Either group selects
+[`bikecraft-body-v2`](rider-study.md#optional-assisted-measurements).
+Use `body_leg_provenance` or `body_shoulder_provenance` to override
+`body_provenance` for a supplied group. Neither group is prefilled.
+The unprefixed avatar fields retain their existing all-or-none rule.

@@ -192,6 +192,11 @@ pub struct BodyInputs {
 ///    observed ANSUR II stature range.
 /// 3. Otherwise left `None` (caller retains mannequin example values and labels them as such).
 pub fn estimate_avatar_from_body(inputs: BodyInputs) -> AvatarEstimate {
+    estimate_with_legs(inputs, None)
+}
+
+/// The measured pair is atomic. Never infer one link from the other.
+pub fn estimate_with_legs(inputs: BodyInputs, legs: Option<(f64, f64)>) -> AvatarEstimate {
     let g = group_data(inputs.reference_group);
     let valid_height = inputs
         .height_mm
@@ -205,8 +210,13 @@ pub fn estimate_avatar_from_body(inputs: BodyInputs) -> AvatarEstimate {
         ..AvatarEstimate::default()
     };
 
-    // Thigh and shank: prefer inseam_mm, fallback to height_mm.
-    if let Some(inseam) = inputs.inseam_mm {
+    if let Some((thigh, shank)) = legs {
+        est.thigh_mm = Some(thigh);
+        est.shank_mm = Some(shank);
+        for key in ["thigh_mm", "shank_mm"] {
+            est.derived_fields.insert(key.into(), key.into());
+        }
+    } else if let Some(inseam) = inputs.inseam_mm {
         est.thigh_mm = Some(eval_body_model(&g.avatar_from_body["thigh_mm"], inseam));
         est.shank_mm = Some(eval_body_model(&g.avatar_from_body["shank_mm"], inseam));
         est.derived_fields
@@ -299,6 +309,63 @@ pub fn estimate_avatar_from_body(inputs: BodyInputs) -> AvatarEstimate {
     }
 
     est
+}
+
+/// Only pass a measured inseam. Thresholds are advisory and independent.
+#[derive(Debug, Serialize)]
+pub struct LegWarning {
+    pub field: &'static str,
+    pub entered_mm: f64,
+    pub expected_mm: f64,
+}
+
+pub fn leg_warnings(
+    group: Option<ReferenceGroup>,
+    measured_inseam: Option<f64>,
+    legs: Option<(f64, f64)>,
+) -> Vec<LegWarning> {
+    let mut warnings = Vec::new();
+    if let (Some(inseam), Some((thigh, shank))) = (measured_inseam, legs) {
+        let models = &group_data(group).avatar_from_body;
+        let t = eval_body_model(&models["thigh_mm"], inseam);
+        let s = eval_body_model(&models["shank_mm"], inseam);
+        for (field, entered_mm, expected_mm, limit) in [
+            ("thigh_mm", thigh, t, 45.),
+            ("shank_mm", shank, s, 30.),
+            ("leg_sum_mm", thigh + shank, t + s, 45.),
+        ] {
+            if (entered_mm - expected_mm).abs() > limit {
+                warnings.push(LegWarning {
+                    field,
+                    entered_mm,
+                    expected_mm,
+                });
+            }
+        }
+    }
+    warnings
+}
+
+/// Nominal 20 mm steps at the hood centres, before flare.
+#[derive(Serialize)]
+pub struct HoodSpacing {
+    pub shoulder_width_mm: f64,
+    pub current_mm: f64,
+    pub try_mm: Vec<f64>,
+}
+
+pub fn hood_spacing(front: &serde_json::Value, shoulders: Option<f64>) -> Option<HoodSpacing> {
+    if front["handlebar_kind"] != "drop" {
+        return None;
+    }
+    let width = shoulders?;
+    let mut sizes = vec![(width / 20.).floor() * 20., (width / 20.).ceil() * 20.];
+    sizes.dedup();
+    Some(HoodSpacing {
+        shoulder_width_mm: width,
+        current_mm: front["drop_width_mm"].as_f64()?,
+        try_mm: sizes,
+    })
 }
 
 #[cfg(test)]

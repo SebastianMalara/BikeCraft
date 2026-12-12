@@ -107,3 +107,55 @@ verificare.
 - **Studio.** In **Ciclista → Profilo del ciclista** i campi si precompilano dal progetto. Le modifiche restano locali fino a **Salva profilo**, una sola transazione annullabile; **Annulla modifiche** rilegge i valori salvati. Il salvataggio conserva ogni altro campo del ciclista e aggiorna insieme il disegno laterale e lo studio di postura. Su un progetto solo telaio il salvataggio lo trasforma in un assieme con ruote generiche (comportamento esistente di `assembly.rider`), senza sella, cockpit o trasmissione. Lo studio di postura e il rilievo articolare conservano profilo e preferenza; rimuovere l'avatar con un profilo corporeo salvato ripristina le stime dal profilo (o i valori di esempio se è salvata solo la preferenza).
 - **Nuovo progetto.** Il wizard parte senza profilo. **Usa profilo ciclista corrente** copia, solo su richiesta, misure, preferenza e (solo se inserite direttamente) lunghezze avatar del progetto aperto nei campi del nuovo progetto.
 - **Canali.** Lo stesso schema vale per core nativo, WASM, CLI (`bikecraft rider … --configuration … --save-configuration`) e MCP (`assembly_rider`, `project_rider`).
+
+## Optional assisted measurements
+
+Keep the five-field quick path and its strict `bikecraft-body-v1` schema.
+Use `bikecraft-body-v2` in `configuration.body_measurements` to add either
+or both groups below. Old strict readers cannot open v2. The existing mm
+limits, profile provenance and prefill metadata still apply. A synthetic
+configuration with measured legs and shoulders follows.
+
+```json
+{
+  "avatar_basis": "example",
+  "body_measurements": {
+    "protocol": "bikecraft-body-v2", "provenance": "self_measured",
+    "inseam_mm": 840, "thigh_mm": 426, "shank_mm": 402,
+    "leg_provenance": "assisted",
+    "shoulder_width_mm": 390, "shoulder_provenance": "fitter"
+  }
+}
+```
+
+- Enter both leg segments together (150–700 mm each). Standing barefoot
+  with heels together and weight even, mark the top of the right greater
+  trochanter, the outer knee prominence above the joint line and the outer
+  ankle bone. Use vertical heights above a level floor. For example, 900,
+  474 and 72 mm give 426 and 402 mm. Only the differences are saved.
+- For shoulder width (200–600 mm), sit upright with relaxed shoulders,
+  upper arms hanging and forearms forward. Measure straight between the
+  outer acromion tips using a rigid rule and squares or a sliding caliper.
+  Exclude soft tissue and the curve of the back.
+- Repeat with the same helper and locate the marks afresh. A difference
+  over 10 mm suggests checking again or leaving the fields blank. This is
+  provisional guidance. Seated thigh length, joint line, knee-to-floor,
+  over-skin measurements, shoe sizes and outside shoulder breadth use
+  different landmarks.
+- Omit absent fields. All new values must be finite JSON numbers in mm.
+  Neither group is prefilled or eligible for `estimated_fields`. Optional
+  `leg_provenance` and `shoulder_provenance` require their measurements and
+  default to profile provenance (self_measured, assisted or fitter).
+- Both legs use the right-side pair verbatim. Clear both segments to return
+  to inseam, then supported height, then example links. The unspecified
+  model gives 406 and 422 mm for an inseam of 840 mm. Entered and unknown
+  avatars stay unchanged until explicitly applying the profile.
+- Compare only against measured inseam. Absolute differences **over** 45,
+  30 or 45 mm for thigh, shank or sum respectively trigger independent
+  advisories. Check landmarks and units. These checks never block saving.
+  The knee path and cycle range describe a model, including unreachable
+  samples. Verify motion on the bicycle.
+- On drop bars the shoulder hint compares hood centres with `drop_width_mm`.
+  Flare widens the drops below the hoods. Check the manufacturer's width
+  convention, rotation, wrists, brake reach and control. Try narrower for
+  aerodynamics or wider for leverage. The suggestion never changes the bike.

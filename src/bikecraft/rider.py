@@ -78,7 +78,11 @@ def estimate_avatar_from_body(body: dict | None) -> dict:
         return _round_mm(model['intercept_mm'] + model['slope'] * x)
 
     inseam = body.get('inseam_mm')
-    if inseam is not None:
+    if body.get('thigh_mm') is not None and body.get('shank_mm') is not None:
+        for key in ('thigh_mm', 'shank_mm'):
+            values[key] = body[key]
+            derived_fields[key] = key
+    elif inseam is not None:
         values['thigh_mm'] = eval_m(ab['thigh_mm'], float(inseam))
         values['shank_mm'] = eval_m(ab['shank_mm'], float(inseam))
         derived_fields['thigh_mm'] = 'inseam_mm'
@@ -160,6 +164,10 @@ class FootMotion(StrictModel):
 
 
 BODY_PROTOCOL = 'bikecraft-body-v1'
+BODY_V2 = 'bikecraft-body-v2'
+MEASURED_FIELDS = ('thigh_mm', 'shank_mm', 'shoulder_width_mm')
+Provenance = Literal['self_measured', 'assisted', 'fitter']
+
 # Method of each body measurement under BODY_PROTOCOL. BikeCraft's own wording, not yet validated
 # against a published fitting protocol; kept with the profile so the origin of each value stays known.
 BODY_METHODS = {
@@ -176,8 +184,13 @@ EstimatedBodyField = Literal['inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm']
 
 class BodyMeasurements(StrictModel):
     """Optional body measurements of the person, in mm, with optional ANSUR II prefill provenance."""
-    protocol: Literal['bikecraft-body-v1']
-    provenance: Literal['self_measured', 'assisted', 'fitter']
+    protocol: Literal['bikecraft-body-v1', 'bikecraft-body-v2']
+    provenance: Provenance
+    thigh_mm: float | None = Field(default=None, strict=True, ge=150, le=700, exclude_if=lambda value: value is None)
+    shank_mm: float | None = Field(default=None, strict=True, ge=150, le=700, exclude_if=lambda value: value is None)
+    shoulder_width_mm: float | None = Field(default=None, strict=True, ge=200, le=600, exclude_if=lambda value: value is None)
+    leg_provenance: Provenance | None = Field(default=None, exclude_if=lambda value: value is None)
+    shoulder_provenance: Provenance | None = Field(default=None, exclude_if=lambda value: value is None)
     height_mm: float | None = Field(default=None, strict=True, ge=900, le=2300, exclude_if=lambda value: value is None)
     inseam_mm: float | None = Field(default=None, strict=True, ge=450, le=1100, exclude_if=lambda value: value is None)
     torso_mm: float | None = Field(default=None, strict=True, ge=350, le=850, exclude_if=lambda value: value is None)
@@ -189,7 +202,16 @@ class BodyMeasurements(StrictModel):
 
     @model_validator(mode='after')
     def some_value(self):
-        if all(getattr(self, key) is None for key in BODY_METHODS):
+        for field in (*MEASURED_FIELDS, 'leg_provenance', 'shoulder_provenance'):
+            if field in self.model_fields_set and (self.protocol != BODY_V2 or getattr(self, field) is None):
+                raise ValueError(f'Use {BODY_V2} and a non-null value for {field}')
+        if (self.thigh_mm is None) != (self.shank_mm is None):
+            raise ValueError('Enter both thigh_mm and shank_mm or clear both.')
+        if self.leg_provenance and self.thigh_mm is None:
+            raise ValueError('leg_provenance requires both leg segments')
+        if self.shoulder_provenance and self.shoulder_width_mm is None:
+            raise ValueError('shoulder_provenance requires shoulder_width_mm')
+        if all(getattr(self, key) is None for key in (*BODY_METHODS, *MEASURED_FIELDS)):
             raise ValueError('Enter at least one body measurement or remove the profile')
         if self.estimated_fields is not None:
             if len(set(self.estimated_fields)) != len(self.estimated_fields):
@@ -228,6 +250,13 @@ class RiderConfiguration(StrictModel):
 
     @model_validator(mode='after')
     def foot_landmarks(self):
+        body = self.body_measurements
+        if body and body.protocol == BODY_V2 and self.avatar_basis in ('example', 'profile_estimated'):
+            values = estimate_avatar_from_body(body.model_dump())['values']
+            if values or self.avatar_basis == 'profile_estimated':
+                for key, default in AVATAR_DEFAULTS.items():
+                    setattr(self, key, values.get(key, default))
+                self.avatar_basis = 'profile_estimated' if values else 'example'
         if (self.nominal_heel_to_pedal_mm > self.nominal_foot_mm - 1
                 or self.ankle_from_heel_mm > self.nominal_foot_mm):
             raise ValueError('Foot landmarks must lie within the nominal foot')

@@ -319,6 +319,9 @@ impl Assembly {
             mass_properties::coerce_numbers(&mut value["mass_properties"])?;
         }
         let mut assembly: Self = parse(value)?;
+        if let Some(rider) = &mut assembly.rider {
+            rider.resolve_profile();
+        }
         assembly.frame = documents::load_document(&assembly.frame)?;
         assembly.settle_placements()?;
         assembly.validate()?;
@@ -918,19 +921,29 @@ pub fn add_drivetrain(
 }
 
 pub fn set_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
+    Ok(save_rider(document, configuration)?["document"].take())
+}
+
+pub(crate) fn save_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
     let mut assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
     } else {
         let frame = documents::load_document(document)?;
         if configuration.is_null() {
-            return Ok(frame);
+            return Ok(json!({"document":frame}));
         }
         Assembly::promote(frame)?
     };
     assembly.rider = (!configuration.is_null())
         .then(|| crate::rider::Configuration::read(configuration))
         .transpose()?;
-    Ok(json!(assembly))
+    let mut result = json!({"document":assembly});
+    if let Some(rider) = &assembly.rider {
+        if result["document"]["rider"]["body_measurements"]["protocol"] == "bikecraft-body-v2" {
+            rider.describe(&result["document"]["front_end"].clone(), &mut result);
+        }
+    }
+    Ok(result)
 }
 
 pub(crate) fn set_kinematics(document: &Value, study: &Value) -> CoreResult<Value> {

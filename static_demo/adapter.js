@@ -76,6 +76,8 @@
     foot: ["Piede", "Foot", "Fuß", "Pie", "Pied", "Pé"],
     thigh: ["Anca-ginocchio", "Hip to knee", "Hüfte bis Knie", "Cadera a rodilla", "Hanche-genou", "Anca ao joelho"],
     shank: ["Ginocchio-caviglia", "Knee to ankle", "Knie bis Knöchel", "Rodilla a tobillo", "Genou-cheville", "Joelho ao tornozelo"],
+    shoulderWidth: ["Larghezza spalle", "Shoulder width", "Schulterbreite", "Anchura de hombros", "Largeur des épaules", "Largura dos ombros"],
+    legPair: ["Inserisci entrambi i segmenti oppure cancellali entrambi.", "Enter both leg segments or clear both.", "Beide Beinsegmente eingeben oder beide löschen.", "Introduce ambos segmentos o borra los dos.", "Saisissez les deux segments ou effacez-les ensemble.", "Insira os dois segmentos ou apague ambos."],
     avatarTorso: ["Anca-spalla", "Hip to shoulder", "Hüfte bis Schulter", "Cadera a hombro", "Hanche-épaule", "Anca ao ombro"],
     upperArm: ["Spalla-gomito", "Shoulder to elbow", "Schulter bis Ellbogen", "Hombro a codo", "Épaule-coude", "Ombro ao cotovelo"],
     forearm: ["Gomito-presa", "Elbow to grip", "Ellbogen bis Griff", "Codo a agarre", "Coude-poignée", "Cotovelo à pega"],
@@ -318,7 +320,7 @@
   const PREFILL_METHOD = "ansur2-height-quantile-p50-v1";
   const REFERENCE_GROUPS = ["male", "female"];
   const ESTIMATABLE_BODY_FIELDS = ["inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
-  const BODY_FIELDS = ["height_mm", "inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
+  const BODY_FIELDS = ["height_mm", ...ESTIMATABLE_BODY_FIELDS, "thigh_mm", "shank_mm", "shoulder_width_mm"];
   const BODY_ANSWERS = BODY_FIELDS.map((key) => "body_" + key);
   const BODY_PREFILL_ANSWERS = ["body_reference_group", "body_prefill_method", "body_estimated_fields"];
   const BODY_LIMITS = {
@@ -327,9 +329,12 @@
     torso_mm: [350, 850, "torso"],
     arm_mm: [450, 950, "arm"],
     foot_mm: [150, 350, "foot"],
+    thigh_mm: [150, 700, "thigh"],
+    shank_mm: [150, 700, "shank"],
+    shoulder_width_mm: [200, 600, "shoulderWidth"],
   };
   const AVATAR_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
-  const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", ...BODY_PREFILL_ANSWERS, ...AVATAR_FIELDS, "posture"];
+  const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", "body_leg_provenance", "body_shoulder_provenance", ...BODY_PREFILL_ANSWERS, ...AVATAR_FIELDS, "posture"];
   // Starting preset and proposed topology; posture is a declared preference, not a default.
   const USE_DEFAULTS = {
     road: ["road", "diamond", null],
@@ -477,6 +482,8 @@
       longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
+      body_leg_provenance: value.body_leg_provenance ?? null,
+      body_shoulder_provenance: value.body_shoulder_provenance ?? null,
       body_reference_group: value.body_reference_group ?? null,
       body_prefill_method: value.body_prefill_method ?? null,
       body_estimated_fields: value.body_estimated_fields ?? null,
@@ -492,6 +499,10 @@
     if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid(diagnostic("wizardPosture"));
     if (answers.body_provenance !== null && !PROVENANCES.includes(answers.body_provenance)) {
       invalid(diagnostic("wizardBodySource"));
+    }
+    if ((answers.body_thigh_mm === null) !== (answers.body_shank_mm === null)) invalid(diagnostic("legPair"));
+    for (const [source, field] of [["body_leg_provenance", "body_thigh_mm"], ["body_shoulder_provenance", "body_shoulder_width_mm"]]) {
+      if (answers[source] !== null && (!PROVENANCES.includes(answers[source]) || answers[field] === null)) invalid(diagnostic("wizardBodySource"));
     }
     const bodyGiven = BODY_FIELDS.map((key) => answers["body_" + key] !== null);
     if (bodyGiven.some(Boolean) && answers.body_provenance === null) {
@@ -570,6 +581,9 @@
     }
     if (!Object.keys(measurements).length) return null;
     const profile = { protocol: BODY_PROTOCOL, provenance: values.body_provenance, ...measurements };
+    if (measurements.thigh_mm != null || measurements.shoulder_width_mm != null) profile.protocol = "bikecraft-body-v2";
+    if (values.body_leg_provenance) profile.leg_provenance = values.body_leg_provenance;
+    if (values.body_shoulder_provenance) profile.shoulder_provenance = values.body_shoulder_provenance;
     if (values.body_reference_group !== null) profile.reference_group = values.body_reference_group;
     if (values.body_prefill_method !== null) profile.prefill_method = values.body_prefill_method;
     if (values.body_estimated_fields?.length) profile.estimated_fields = [...values.body_estimated_fields];
@@ -681,7 +695,7 @@
       topology,
       topology_default: topologyDefault,
       body_measurements: body,
-      body_protocol: BODY_PROTOCOL,
+      body_protocol: body?.protocol ?? BODY_PROTOCOL,
       posture_preference: values.posture,
       avatar_basis: rider ? (rider.avatar_basis ?? null) : null,
       avatar: rider ? Object.fromEntries(AVATAR_FIELDS.map((key) => [key, rider[key] ?? null])) : null,

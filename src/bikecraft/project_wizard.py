@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator,
 from .diagnostics import PublicInputError
 from . import native_runtime
 from .projects import STARTER_LANGUAGES
-from .rider import BODY_PROTOCOL, PREFILL_METHOD, estimate_avatar_from_body
+from .rider import BODY_PROTOCOL, BODY_V2, MEASURED_FIELDS, PREFILL_METHOD, Provenance, estimate_avatar_from_body
 from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
 
 
@@ -135,10 +135,10 @@ BIKE_STEPS = ('use', 'topology', 'rider', 'posture', 'review')
 # Avatar joint-centre lengths of the rider study (rider-direct fit scheme). Not body measurements.
 AVATAR_FIELDS = ('thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm')
 # Body measurements of the person, stored in rider.body_measurements under BODY_PROTOCOL.
-BODY_FIELDS = ('height_mm', 'inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm')
+BODY_FIELDS = ('height_mm', 'inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm', *MEASURED_FIELDS)
 BODY_ANSWERS = tuple('body_' + key for key in BODY_FIELDS)
 BODY_PREFILL_ANSWERS = ('body_reference_group', 'body_prefill_method', 'body_estimated_fields')
-RIDER_ANSWERS = (*BODY_ANSWERS, 'body_provenance', *BODY_PREFILL_ANSWERS, *AVATAR_FIELDS, 'posture')
+RIDER_ANSWERS = (*BODY_ANSWERS, 'body_provenance', 'body_leg_provenance', 'body_shoulder_provenance', *BODY_PREFILL_ANSWERS, *AVATAR_FIELDS, 'posture')
 # Ordinary presets remain here; special families and variants come from the shared catalog.
 USE_DEFAULTS = {
     'road': ('road', 'diamond', None),
@@ -175,13 +175,18 @@ class BikeWizardAnswers(BaseModel):
     tandem: dict[str, StrictFloat] | None = None
     front_cargo: dict[str, StrictFloat] | None = None
     longtail: dict[str, StrictFloat] | None = None
-    # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
+    # Body measurements (mm), each optional; the method is BikeCraft's body protocol.
     body_height_mm: StrictFloat | None = Field(default=None, ge=900, le=2300)
     body_inseam_mm: StrictFloat | None = Field(default=None, ge=450, le=1100)
     body_torso_mm: StrictFloat | None = Field(default=None, ge=350, le=850)
     body_arm_mm: StrictFloat | None = Field(default=None, ge=450, le=950)
     body_foot_mm: StrictFloat | None = Field(default=None, ge=150, le=350)
-    body_provenance: Literal['self_measured', 'assisted', 'fitter'] | None = None
+    body_thigh_mm: StrictFloat | None = Field(default=None, ge=150, le=700)
+    body_shank_mm: StrictFloat | None = Field(default=None, ge=150, le=700)
+    body_shoulder_width_mm: StrictFloat | None = Field(default=None, ge=200, le=600)
+    body_leg_provenance: Provenance | None = None
+    body_shoulder_provenance: Provenance | None = None
+    body_provenance: Provenance | None = None
     body_reference_group: Literal['male', 'female'] | None = None
     body_prefill_method: Literal['ansur2-height-quantile-p50-v1'] | None = None
     body_estimated_fields: list[Literal['inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm']] | None = None
@@ -205,6 +210,12 @@ class BikeWizardAnswers(BaseModel):
         if any(avatar) and not all(avatar):
             raise PublicInputError('Enter all five avatar lengths or leave them all blank.')
         body = any(getattr(self, key) is not None for key in BODY_ANSWERS)
+        if (self.body_thigh_mm is None) != (self.body_shank_mm is None):
+            raise PublicInputError('Enter both leg segments or clear both.')
+        if self.body_leg_provenance and self.body_thigh_mm is None:
+            raise PublicInputError('Leg provenance requires leg measurements.')
+        if self.body_shoulder_provenance and self.body_shoulder_width_mm is None:
+            raise PublicInputError('Shoulder provenance requires shoulder width.')
         if body and self.body_provenance is None:
             raise PublicInputError('Say who took the body measurements.')
         if self.body_estimated_fields is not None:
@@ -261,6 +272,12 @@ def body_profile(answers):
         return None
     profile = {'protocol': BODY_PROTOCOL, 'provenance': answers.body_provenance,
                **{key: value for key, value in values.items() if value is not None}}
+    if any(key in profile for key in MEASURED_FIELDS):
+        profile['protocol'] = BODY_V2
+    if answers.body_leg_provenance:
+        profile['leg_provenance'] = answers.body_leg_provenance
+    if answers.body_shoulder_provenance:
+        profile['shoulder_provenance'] = answers.body_shoulder_provenance
     if answers.body_reference_group is not None:
         profile['reference_group'] = answers.body_reference_group
     if answers.body_prefill_method is not None:
@@ -348,7 +365,7 @@ def _resolve_bike(answers, language=None):
     summary = {
         'use': use, 'preset': preset, 'wheel_format': wheel, 'name': geometry['name'], 'topology': topology,
         'topology_default': topology_default,
-        'body_measurements': body, 'body_protocol': BODY_PROTOCOL,
+        'body_measurements': body, 'body_protocol': body['protocol'] if body else BODY_PROTOCOL,
         'posture_preference': answers.posture,
         'avatar_basis': rider.get('avatar_basis') if rider else None,
         'avatar': {key: rider[key] for key in AVATAR_FIELDS} if rider else None,

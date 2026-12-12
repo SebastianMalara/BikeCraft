@@ -1,7 +1,7 @@
 import {bindMessage, number, text} from './i18n.js';
 import {bindFrontCargo} from './front-cargo.js';
 import {bindStationLaunch} from './station-launch.js';
-import {AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './rider-profile.js';
+import {ASSISTED_FIELDS, AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './rider-profile.js';
 
 // Studio bike wizard: use, topology, rider profile, declared posture, review. Every step is resolved by the
 // portable wizard contract (version 2) on the local service; the open project is replaced only
@@ -192,7 +192,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       name: text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology_default)[1] + '.label')});
     for (const key of RIDER) get(key).value = answers[key] ?? '';
     body.write({
-      ...Object.fromEntries(BODY_FIELDS.map(([key]) => [key, answers['body_' + key]])),
+      ...Object.fromEntries([...BODY_FIELDS.map(([key]) => key), ...ASSISTED_FIELDS].map(key => [key, answers['body_' + key]])),
       reference_group: answers.body_reference_group ?? null,
       prefill_method: answers.body_prefill_method ?? null,
       estimated_fields: answers.body_estimated_fields ?? null,

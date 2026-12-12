@@ -655,7 +655,12 @@ export function estimateAvatarFromBody(body) {
   const derivedFields = {};
   const exampleFields = [];
 
-  if (typeof body?.inseam_mm === "number" && Number.isFinite(body.inseam_mm)) {
+  if (Number.isFinite(body?.thigh_mm) && Number.isFinite(body.shank_mm)) {
+    for (const key of ["thigh_mm", "shank_mm"]) {
+      values[key] = body[key];
+      derivedFields[key] = key;
+    }
+  } else if (typeof body?.inseam_mm === "number" && Number.isFinite(body.inseam_mm)) {
     values.thigh_mm = evalLinear(g.avatar_from_body.thigh_mm, body.inseam_mm);
     values.shank_mm = evalLinear(g.avatar_from_body.shank_mm, body.inseam_mm);
     derivedFields.thigh_mm = "inseam_mm";
