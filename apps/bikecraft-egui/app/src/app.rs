@@ -432,6 +432,7 @@ pub struct Toast {
     pub text: String,
     pub kind: ToastKind,
     pub at: f64,
+    pub undo: Option<u64>,
 }
 
 /// A question waiting in a modal.
@@ -812,7 +813,7 @@ impl BikeCraftApp {
         let text = text.into();
         // The same message again restarts its timer instead of stacking.
         self.toasts.retain(|t| t.text != text);
-        self.toasts.push(Toast { text, kind, at: now_ms() });
+        self.toasts.push(Toast { text, kind, at: now_ms(), undo: None });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
@@ -983,11 +984,20 @@ impl BikeCraftApp {
     /// Record a change as a new undo step (dropping any redo steps). `kind` and
     /// `detail` name it in the history ([`step_label`]).
     pub fn commit(&mut self, document: Value, kind: &str, detail: &str) {
+        self.commit_step(document, kind, detail);
+    }
+
+    pub(crate) fn commit_step(&mut self, document: Value, kind: &str, detail: &str) -> bool {
         let d = self.doc_mut();
-        d.history.commit(document, kind, detail);
+        let changed = d.history.commit(document, kind, detail);
         d.document = d.history.document().clone();
+        if changed {
+            let id = d.id;
+            self.toasts.retain(|toast| toast.undo != Some(id));
+        }
         self.redraw();
         self.reset_draft();
+        changed
     }
 
     /// Undo or redo to history step `index`.
@@ -995,6 +1005,8 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         if d.history.go_to(index) {
             d.document = d.history.document().clone();
+            let id = d.id;
+            self.toasts.retain(|toast| toast.undo != Some(id));
             self.redraw();
             self.reset_draft();
         }

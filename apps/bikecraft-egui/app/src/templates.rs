@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::engine::Engine;
 
 /// The template kinds, in Studio's menu order.
-pub const KINDS: &[&str] = &["project", "geometry", "components", "dimensions", "notes", "appearance", "rider", "visibility", "sheet"];
+pub const KINDS: &[&str] = &["project", "geometry", "components", "dimensions", "notes", "appearance", "rider"];
 /// Studio's drawing kinds: they change Studio's drawing settings, not the project.
 pub const DRAWING_KINDS: &[&str] = &["visibility", "sheet"];
 /// Studio refuses larger template files.
@@ -32,7 +32,7 @@ impl Error {
             Self::TooLarge => lang.t("template.tooLarge").to_string(),
             Self::Json => lang.t("template.invalidJson").to_string(),
             Self::Invalid => lang.t("template.invalid").to_string(),
-            Self::DrawingOnly => lang.t("template_drawing_apply").to_string(),
+            Self::DrawingOnly => lang.t("template_drawing_only").to_string(),
             Self::Core(m) => m.clone(),
         }
     }
@@ -57,8 +57,15 @@ pub fn parse(bytes: &[u8]) -> Result<Value, Error> {
     let value: Value = serde_json::from_slice(bytes).map_err(|_| Error::Json)?;
     let kind = value["kind"].as_str().unwrap_or("");
     let object = value.as_object().ok_or(Error::Invalid)?;
-    if value["template_version"] != 1 || !KINDS.contains(&kind) || !object.contains_key("data") || (kind == "sheet" && object.len() != 3) {
+    if value["template_version"] != 1
+        || !(KINDS.contains(&kind) || DRAWING_KINDS.contains(&kind))
+        || !object.contains_key("data")
+        || (kind == "sheet" && object.len() != 3)
+    {
         return Err(Error::Invalid);
+    }
+    if DRAWING_KINDS.contains(&kind) {
+        return Err(Error::DrawingOnly);
     }
     Ok(value)
 }

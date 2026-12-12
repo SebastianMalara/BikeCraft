@@ -9,7 +9,7 @@ use std::{
 use bikecraft_sheet_pdf::raster::{self, Size};
 use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Align2, CornerRadius, Painter, Pos2, Rect, TextureHandle, Ui};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::app::{BikeCraftApp, Doc, Pick, ViewXf};
@@ -62,8 +62,7 @@ impl View {
 }
 
 /// Studio's drawing-sheet.js settings, independent of the project document.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Options {
     pub paper: String,
     pub orientation: String,
@@ -78,17 +77,6 @@ pub struct Options {
     pub show_components: bool,
     #[serde(skip)]
     pub builder_readings: Vec<String>,
-}
-
-pub fn apply_template(app: &BikeCraftApp, data: &Value) -> Result<(), String> {
-    let invalid = || app.lang().t("sheet.invalidTemplate").to_owned();
-    if data.as_object().is_none_or(|fields| fields.len() != 9) {
-        return Err(invalid());
-    }
-    let options: Options = serde_json::from_value(data.clone()).map_err(|_| invalid())?;
-    apply_options(app, options)?;
-    app.doc().sheet.refresh_draft.set(true);
-    Ok(())
 }
 
 impl Default for Options {

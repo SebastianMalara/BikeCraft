@@ -333,16 +333,6 @@ fn with_profiles<R>(doc: u64, settings: &Settings, f: impl FnOnce(&mut Profiles)
     })
 }
 
-pub fn visibility_template(app: &BikeCraftApp) -> Value {
-    with_profiles(app.doc().id, &app.settings, |profiles| profiles.template())
-}
-
-pub fn apply_visibility_template(app: &BikeCraftApp, template: &Value) -> Result<(), String> {
-    let profiles = Profiles::read_template(template).map_err(|_| app.lang().t("template.invalid").to_owned())?;
-    with_profiles(app.doc().id, &app.settings, |current| *current = profiles);
-    Ok(())
-}
-
 /// The parts profile of the sheet's view for drawing exports
 /// (`export_variant::Options::parts`), its grid following the sheet's grid.
 pub fn export_profile(app: &BikeCraftApp, grid: bool) -> Profile {

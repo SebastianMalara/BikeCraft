@@ -5,7 +5,7 @@
 //!
 //! Layout and the countdown ring follow SolidCraft's `crates/ui-kit/src/toast.rs`
 //! (commit 2d0d3d4b, MIT OR Apache-2.0, Copyright (c) 2026 SolidCraft contributors).
-//! Changed: no action buttons, no spinner, no centre placement; painted with egui 0.38.
+//! Changed: no spinner or centre placement. Painted with egui 0.38.
 
 use crate::theme::{self, size, Tokens};
 use egui::{pos2, vec2, CornerRadius, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -22,6 +22,7 @@ pub enum Lead {
 
 pub struct Item<'a> {
     pub text: &'a str,
+    pub action: Option<&'a str>,
     pub lead: Lead,
     /// Share of the toast's time still left, 1 → 0.
     pub left: f32,
@@ -48,27 +49,41 @@ fn lead_colour(t: &Tokens, lead: Lead) -> egui::Color32 {
 }
 
 /// Paint the column in `free` (bottom-right anchored) on the tooltip layer; returns the
-/// index of a toast whose × was clicked, and the cards' rectangles.
-pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> (Option<usize>, Vec<Rect>) {
+/// index of the clicked toast and whether its action was clicked.
+pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> Option<(usize, bool)> {
     let t = theme::tokens(ui.ctx());
     let layer = egui::LayerId::new(egui::Order::Tooltip, Id::NULL.with("toasts"));
     let painter = ui.ctx().layer_painter(layer);
     let width = WIDTH.min(free.width() - 16.0).max(160.0);
     let mut bottom = free.bottom();
     let mut closed = None;
-    let mut rects = vec![Rect::NOTHING; items.len()];
     for (i, item) in items.iter().enumerate().rev() {
-        let galley = painter.layout(item.text.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, width - 28.0 - 34.0);
+        let font = theme::font_medium(size::FONT_LABEL);
+        let action = item.action.map(|label| painter.layout_no_wrap(label.to_owned(), font.clone(), t.accent));
+        let action_w = action.as_ref().map_or(0.0, |g| g.size().x + 16.0);
+        let galley = painter.layout(item.text.to_owned(), font, t.text, width - 62.0 - action_w);
         let h = (galley.size().y + 18.0).max(38.0);
         let r = Rect::from_min_max(pos2(free.right() - width, bottom - h), pos2(free.right(), bottom));
         bottom = r.top() - GAP;
-        rects[i] = r;
         painter.add(theme::card_shadow(&t).as_shape(r, CornerRadius::same(size::RADIUS_LG)));
         let border = if item.lead == Lead::Error { t.error } else { t.border };
         painter.rect(r, CornerRadius::same(size::RADIUS_LG), t.panel, Stroke::new(1.0, border), StrokeKind::Inside);
         let dot = pos2(r.left() + 14.0, r.top() + 9.0 + galley.size().y.min(18.0) / 2.0);
         painter.circle_filled(dot, 3.5, lead_colour(&t, item.lead));
         painter.galley(pos2(r.left() + 28.0, r.top() + 9.0), galley, t.text);
+        if let Some((label, action)) = item.action.zip(action) {
+            let rect = Rect::from_min_size(pos2(r.right() - 34.0 - action_w, r.top() + 4.0), vec2(action_w, 30.0));
+            let response = ui.interact(rect, Id::NULL.with(("toast-action", i, item.text)), Sense::click());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+            if response.hovered() || response.has_focus() {
+                painter.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.hover);
+            }
+            let at = rect.center() - action.size() / 2.0;
+            painter.galley(at, action, t.accent);
+            if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                closed = Some((i, true));
+            }
+        }
         // × with the countdown ring.
         let c = pos2(r.right() - 18.0, r.top() + 19.0);
         let close = Rect::from_center_size(c, vec2(22.0, 22.0));
@@ -84,13 +99,13 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> (Option<usize>, Vec<Rect>)
         painter.line_segment([c + vec2(-s, -s), c + vec2(s, s)], Stroke::new(1.4, t.text_dim));
         painter.line_segment([c + vec2(s, -s), c + vec2(-s, s)], Stroke::new(1.4, t.text_dim));
         if resp.clicked() {
-            closed = Some(i);
+            closed = Some((i, false));
         }
         if bottom < free.top() {
             break;
         }
     }
-    (closed, rects)
+    closed
 }
 
 #[cfg(test)]

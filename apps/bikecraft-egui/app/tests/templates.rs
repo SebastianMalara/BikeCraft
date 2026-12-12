@@ -6,11 +6,9 @@
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::archive;
 use bikecraft_egui::commands::{self, Hit};
-use bikecraft_egui::forms::quote;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
-use bikecraft_egui::sheet;
 use bikecraft_egui::store::Memory;
 use egui::Vec2;
 use egui_kittest::kittest::Queryable;
@@ -47,7 +45,8 @@ fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
 }
 
 fn reach(a: &BikeCraftApp) -> f64 {
-    a.doc().history.document()["geometry"]["reach"].as_f64().unwrap()
+    let document = a.doc().history.document();
+    document.get("frame").unwrap_or(document)["geometry"]["reach"].as_f64().unwrap()
 }
 
 #[test]
@@ -128,14 +127,15 @@ fn an_archived_template_starts_an_independent_project_after_reload() {
 #[test]
 fn a_geometry_template_applies_as_one_undo_step() {
     let mut h = session();
-    app(&mut h).open_sample();
+    let assembly: Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-assembly.json")).unwrap();
+    assert!(app(&mut h).load(assembly, None, "opened", true));
     settle(&mut h);
     let ctx = h.ctx.clone();
-    let before = reach(app(&mut h));
+    let before = app(&mut h).doc().history.document().clone();
     // A geometry template from a longer frame.
     let source = {
         let a = app(&mut h);
-        a.engine.set_geometry(a.doc().history.document(), &[("reach", before + 25.0)]).unwrap()
+        a.engine.set_geometry(&before, &[("reach", reach(a) + 10.0)]).unwrap()
     };
     let template = bikecraft_egui::templates::extract(&app(&mut h).engine, &source, "geometry").unwrap();
     assert_eq!(template["kind"], "geometry");
@@ -150,12 +150,24 @@ fn a_geometry_template_applies_as_one_undo_step() {
     assert!(app(&mut h).apply_template());
     settle(&mut h);
     let a = app(&mut h);
-    assert_eq!(reach(a), before + 25.0);
+    assert_eq!(reach(a), source["frame"]["geometry"]["reach"].as_f64().unwrap());
     assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert_eq!(a.doc().history.steps().last().unwrap().kind, "template");
-    assert_eq!(a.doc_name(), "Albarda 3 M - reference", "a geometry template keeps the project's name");
-    a.go_to(steps - 1);
-    assert_eq!(reach(a), before, "one undo restores the project");
+    let after = a.doc().history.document();
+    assert_eq!(after["frame"]["geometry"]["name"], before["frame"]["geometry"]["name"]);
+    assert_eq!(after["wheels"], before["wheels"], "a geometry template keeps the mounted wheels");
+    h.get_by_label("Undo").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().history.document(), &before, "Undo in the toast restores the project");
+
+    let a = app(&mut h);
+    a.open_templates();
+    a.template_file("geometry.json".into(), serde_json::to_vec(&template).unwrap());
+    assert!(a.apply_template());
+    assert!(a.toasts.iter().any(|toast| toast.undo == Some(a.doc().id)));
+    let next = a.engine.set_geometry(a.doc().history.document(), &[("reach", reach(a) + 1.0)]).unwrap();
+    a.commit(next, "params", "");
+    assert!(a.toasts.iter().all(|toast| toast.undo.is_none()), "a later edit clears the template's Undo");
 }
 
 #[test]
@@ -183,48 +195,63 @@ fn template_files_are_checked_as_studio_did() {
 }
 
 #[test]
-fn studio_drawing_templates_round_trip_without_editing_the_document() {
+fn the_save_menu_selects_the_entire_project_and_offers_only_project_kinds() {
+    let mut h = session();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h.get_by_label("Project menu").click();
+    settle(&mut h);
+    h.get_by_label("Save as template…").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).templates.as_ref().unwrap().kind, "project");
+    let bytes = app(&mut h).save_template().unwrap().unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap()["kind"], "project");
+    assert!(!bikecraft_egui::templates::KINDS.iter().any(|kind| matches!(*kind, "sheet" | "visibility")));
+}
+
+#[test]
+fn applying_an_entire_project_keeps_the_original_tab_and_recent_entry() {
+    let mut h = session();
+    let source = bikecraft_egui::engine::Engine::sample_document();
+    let bytes = serde_json::to_vec(&source).unwrap();
+    app(&mut h)
+        .tx
+        .send(Msg::Opened { purpose: Purpose::Project, label: "original.json".into(), path: Some("original.json".into()), bytes })
+        .unwrap();
+    settle(&mut h);
+    let a = app(&mut h);
+    let before = a.doc().history.document().clone();
+    let prior = reach(a);
+    let edited = a.engine.set_geometry(&before, &[("reach", prior + 15.0)]).unwrap();
+    let template = bikecraft_egui::templates::extract(&a.engine, &edited, "project").unwrap();
+    a.open_templates();
+    a.template_file("entire.json".into(), serde_json::to_vec(&template).unwrap());
+    assert!(a.apply_template());
+    assert_eq!(a.docs.len(), 2);
+    assert!(a.doc().dirty());
+    assert_eq!(reach(a), prior + 15.0);
+    assert_eq!(a.docs[0].history.document(), &before);
+    assert_eq!(a.docs[0].history.steps().len(), 1);
+    assert_eq!(a.recent_projects().next().unwrap().path, "original.json");
+}
+
+#[test]
+fn drawing_template_files_explain_the_refusal_and_keep_the_project() {
     let mut h = session();
     let a = app(&mut h);
     a.open_sample();
     let project = a.doc().history.document().clone();
-    let visibility = json!({
-        "template_version": 1, "kind": "visibility", "data": {
-            "shared": {"hidden": ["front-wheel"], "wheels": {"rear": "rim"}},
-            "top": {"enabled": false, "hidden": ["rear-wheel"], "wheels": {"front": "tire"}}
-        }
-    });
-    let sheet = json!({
-        "template_version": 1, "kind": "sheet", "data": {
-            "paper": "a3", "orientation": "portrait", "scale": null, "units": "mm",
-            "grid": true, "language": "en", "font": "mono", "title": "Workshop", "subtitle": "Prototype"
-        }
-    });
-    for template in [visibility, sheet] {
-        let bytes = serde_json::to_vec(&template).unwrap();
-        assert!(!a.start_from_template("drawing.json", &bytes));
-        assert_eq!(a.docs.len(), 1);
-        a.template_file("drawing.json".into(), bytes);
-        assert!(a.apply_template());
+    a.open_templates();
+    for kind in ["visibility", "sheet"] {
+        let template = json!({"template_version": 1, "kind": kind, "data": {}});
+        a.template_file("old.json".into(), serde_json::to_vec(&template).unwrap());
+        let w = a.templates.as_ref().unwrap();
+        assert!(w.candidate.is_none());
+        assert!(w.error.as_deref().unwrap().contains("drawing settings"));
+        assert!(!a.apply_template());
         assert_eq!(a.doc().history.document(), &project);
         assert_eq!(a.doc().history.steps().len(), 1);
-        let kind = if template["kind"] == "visibility" { "visibility" } else { "sheet" };
-        a.open_templates();
-        a.templates.as_mut().unwrap().kind = kind;
-        let exported = a.save_template().unwrap().unwrap();
-        assert_eq!(serde_json::from_slice::<Value>(&exported).unwrap(), template);
-
-        let mut invalid = template.clone();
-        if kind == "visibility" {
-            invalid["data"]["top"]["wheels"]["front"] = json!("invalid");
-        } else {
-            invalid["data"]["scale"] = json!(0);
-        }
-        a.template_file("invalid.json".into(), serde_json::to_vec(&invalid).unwrap());
-        assert!(!a.apply_template());
     }
-    assert_eq!(quote::visibility_template(a)["data"]["top"]["wheels"]["front"], "tire");
-    assert_eq!(sheet::Options::for_app(a).title, "Workshop");
 }
 
 #[test]

@@ -6,14 +6,12 @@
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::widgets;
 use egui::{Id, RichText, Ui};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::app::BikeCraftApp;
 use crate::archive;
-use crate::forms::quote;
 use crate::i18n::Lang;
 use crate::share;
-use crate::sheet;
 use crate::templates;
 
 /// The open archive window.
@@ -333,12 +331,7 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return Err(lang.t("template_no_project").to_string());
         }
-        let template = match kind {
-            "visibility" => Ok(quote::visibility_template(self)),
-            "sheet" => Ok(json!({"template_version": 1, "kind": "sheet", "data": sheet::Options::for_app(self)})),
-            _ => templates::extract(&self.engine, self.doc().history.document(), kind).map_err(|e| e.message(lang)),
-        };
-        let result = template.and_then(|t| {
+        let result = templates::extract(&self.engine, self.doc().history.document(), kind).map_err(|e| e.message(lang)).and_then(|t| {
             let bytes = templates::file_bytes(&t);
             crate::io::save_file(&templates::file_name(kind), &bytes).map(|saved| saved.then_some(bytes))
         });
@@ -376,7 +369,9 @@ impl BikeCraftApp {
         match templates::parse(&bytes) {
             Ok(template) => {
                 let kind = template["kind"].as_str().unwrap_or("").to_string();
-                let description = if kind == "rider" && template["data"].is_null() {
+                let description = if kind == "project" {
+                    lang.t("template_opens_new").to_string()
+                } else if kind == "rider" && template["data"].is_null() {
                     lang.t("template.removeRider").to_string()
                 } else {
                     lang.t(&format!("template.description.{kind}")).to_string()
@@ -395,37 +390,32 @@ impl BikeCraftApp {
         }
     }
 
-    /// Apply to the project's drawing settings or record one document history step.
+    /// Open an entire-project template in a new tab or apply a part as one undo step.
     pub fn apply_template(&mut self) -> bool {
         let lang = self.lang();
-        let Some((_, template)) = self.templates.as_ref().and_then(|w| w.candidate.clone()) else { return false };
+        let Some((_, template)) = self.templates.as_mut().and_then(|w| w.candidate.take()) else { return false };
         if !self.has_doc() {
             return false;
         }
         let kind = template["kind"].as_str().unwrap_or("");
-        let result = match kind {
-            "visibility" => quote::apply_visibility_template(self, &template),
-            "sheet" => sheet::apply_template(self, &template["data"]),
-            _ => templates::apply(&self.engine, self.doc().history.document(), &template)
-                .map(|document| self.commit(document, "template", &template_kind_label(lang, kind)))
-                .map_err(|e| e.message(lang)),
-        };
-        match result {
-            Ok(()) => {
+        match templates::apply(&self.engine, self.doc().history.document(), &template) {
+            Ok(document) => {
+                if kind == "project" {
+                    if !self.load(document, None, "template_new", false) {
+                        return false;
+                    }
+                    self.toast(lang.t("created"), false);
+                } else {
+                    let changed = self.commit_step(document, "template", &template_kind_label(lang, kind));
+                    let undo = changed.then(|| self.doc().id);
+                    self.toast(lang.t("template.applied"), false);
+                    self.toasts.last_mut().expect("template toast").undo = undo;
+                }
                 self.templates = None;
-                let message = match kind {
-                    "visibility" => "template.visibilityApplied",
-                    "sheet" => "template.sheetApplied",
-                    _ => "template.applied",
-                };
-                self.toast(lang.t(message), false);
                 true
             }
             Err(e) => {
-                if let Some(w) = self.templates.as_mut() {
-                    w.candidate = None;
-                }
-                self.template_error(e);
+                self.template_error(e.message(lang));
                 false
             }
         }
@@ -436,9 +426,6 @@ impl BikeCraftApp {
     pub fn start_from_template(&mut self, label: &str, bytes: &[u8]) -> bool {
         let lang = self.lang();
         let started = templates::parse(bytes).and_then(|template| {
-            if templates::DRAWING_KINDS.contains(&template["kind"].as_str().unwrap_or("")) {
-                return Err(templates::Error::DrawingOnly);
-            }
             let blank = self.engine.new_project("blank", lang.code()).map_err(templates::Error::Core)?;
             templates::apply(&self.engine, &blank, &template)
         });
@@ -554,7 +541,8 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                             });
                         }
                     });
-                ui.label(RichText::new(lang.t(&format!("template.description.{}", w.kind))).size(size::FONT_SMALL).color(t.text_dim));
+                let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
+                ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));
                 ui.horizontal_wrapped(|ui| {
                     if w.kind == "project" && widgets::button(ui, lang.t("template_save_archive"), widgets::Kind::Primary, true).clicked() {
                         archive = true;
