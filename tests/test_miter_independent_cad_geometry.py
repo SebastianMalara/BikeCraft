@@ -139,12 +139,14 @@ def test_poppler_reads_same_analytic_joint_contours_from_actual_pdf(stock_docume
     for points,dashed,_ in paths:
         radius=16.5 if dashed else 17.5
         start=points[0][0]; end=points[-1][0]
-        assert (end-start)*scale == pytest.approx(math.pi*35,abs=.01)
+        # Paper is 0.10 mm thick. Looking in from the head with the
+        # printed face out, increasing quarter turns run to the left.
+        assert (start-end)*scale == pytest.approx(math.pi*(35+2*.10),abs=.01)
         measured=[]
         for fraction in (0,.25,.5,.75,1):
             x=start+(end-start)*fraction
             for left,right in zip(points,points[1:]):
-                if left[0]-1e-6 <= x <= right[0]+1e-6 and right[0]>left[0]:
+                if right[0]-1e-6 <= x <= left[0]+1e-6 and right[0]<left[0]:
                     t=(x-left[0])/(right[0]-left[0]); measured.append((left[1]+t*(right[1]-left[1])-points[0][1])*scale);break
             else: raise AssertionError('Missing monotone contour interval')
         assert measured==pytest.approx(expected_offsets(geometry,radius),abs=.02)

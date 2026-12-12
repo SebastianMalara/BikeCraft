@@ -171,7 +171,7 @@ def test_miter_finite_head_and_physical_svg_scale():
     assert float(root.attrib['height'].removesuffix('mm')) == float(root.attrib['viewBox'].split()[3])
     outer, inner = root.findall('.//' + SVG + 'polyline')
     outer_x = [float(p.split(',')[0]) for p in outer.attrib['points'].split()]
-    assert outer_x[-1]-outer_x[0] == pytest.approx(pi*result['source']['diameter_mm'],abs=1e-6)
+    assert outer_x[0]-outer_x[-1] == pytest.approx(pi*(result['source']['diameter_mm']+2*.10),abs=1e-6)
     assert len(outer_x) == 721
     assert 'stroke-dasharray' in inner.attrib
     ruler = root.find(f".//{SVG}path[@id='scale-100mm']")
