@@ -3,11 +3,12 @@ use std::fmt::Write;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{hole_wrap::WrapHole, CoreError, CoreResult};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub(crate) enum Language {
     #[default]
     It,
@@ -219,7 +220,7 @@ const MARGIN: f64 = 12.;
 const TOP: f64 = 50.;
 const FOOTER: f64 = 33.;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
     Pdf(Paper, Option<PrintInk>),
     Dxf,
@@ -281,7 +282,7 @@ impl Export {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Paper {
     A4,
     A3,
@@ -308,13 +309,14 @@ impl Paper {
 
 /// #295: the frame plane on a seat-tube wrap. Front is the forward generator,
 /// back is its opposite; a skewed cope is not symmetric about them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct FramePlane {
     pub(crate) front: f64,
     pub(crate) back: f64,
     pub(crate) asymmetric: bool,
 }
 
+#[derive(Serialize, Deserialize)]
 pub(crate) struct Template<'a> {
     label: &'a str,
     language: Language,
@@ -669,7 +671,37 @@ impl<'a> Template<'a> {
         stock: &str,
         [width, height]: Point,
     ) -> Value {
+        let mut file = match format {
+            Export::Pdf(paper, _) => {
+                let tiles = Tiles::new(paper, self.width, self.depth + 5.);
+                json!({
+                    "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
+                    "tile_columns":tiles.columns, "tile_rows":tiles.rows,
+                    "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
+                    "filename":format!("sgolatura-{joint}-{}.pdf",paper.id()),
+                    "media_type":"application/pdf"
+                })
+            }
+            Export::Dxf => json!({
+                "format":"dxf", "units":"mm", "filename":format!("sgolatura-{joint}.dxf"),
+                "media_type":"application/dxf"
+            }),
+        };
+        if cfg!(all(
+            target_family = "wasm",
+            feature = "defer-template-files"
+        )) {
+            file["job"] = json!([self, format, joint, stock, [width, height]]);
+        } else {
+            file["content_base64"] =
+                Value::String(STANDARD.encode(self.encode(format, joint, stock, [width, height])));
+        }
+        file
+    }
+
+    fn encode(&self, format: Export, joint: &str, stock: &str, [width, height]: Point) -> Vec<u8> {
         match format {
+            Export::Dxf => self.dxf(joint, stock).into_bytes(),
             Export::Pdf(paper, ink) => {
                 let section = if self.flat {
                     format!(
@@ -721,19 +753,8 @@ impl<'a> Template<'a> {
                         self.language.number(height, 2)
                     )
                 };
-                let (bytes, tiles) = self.pdf(paper, stock, &section, ink);
-                json!({
-                    "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
-                    "tile_columns":tiles.columns, "tile_rows":tiles.rows,
-                    "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
-                    "filename":format!("sgolatura-{joint}-{}.pdf",paper.id()),
-                    "media_type":"application/pdf", "content_base64":STANDARD.encode(bytes)
-                })
+                self.pdf(paper, stock, &section, ink)
             }
-            Export::Dxf => json!({
-                "format":"dxf", "units":"mm", "filename":format!("sgolatura-{joint}.dxf"),
-                "media_type":"application/dxf", "content_base64":STANDARD.encode(self.dxf(joint, stock))
-            }),
         }
     }
 
@@ -1008,13 +1029,7 @@ impl<'a> Template<'a> {
         out
     }
 
-    fn pdf(
-        &self,
-        paper: Paper,
-        stock: &str,
-        section: &str,
-        ink: Option<PrintInk>,
-    ) -> (Vec<u8>, Tiles) {
+    fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
         let tiles = Tiles::new(paper, self.width, self.depth + 5.);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
@@ -1052,7 +1067,7 @@ impl<'a> Template<'a> {
             let content = self.pdf_page(&tiles, index, stock, section, ink);
             pdf.stream(stream_ref, &content);
         }
-        (pdf.finish(), tiles)
+        pdf.finish()
     }
 
     fn pdf_page(
@@ -1351,6 +1366,20 @@ impl<'a> Template<'a> {
     }
 }
 
+/// Render one developed wrap without solving the project again in the worker.
+#[cfg(any(test, feature = "shop-sheet-data"))]
+pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
+    let (template, format, joint, stock, section): (Template<'_>, Export, &str, &str, Point) =
+        Deserialize::deserialize(job).map_err(|e| e.to_string())?;
+    if let Export::Pdf(paper, _) = format {
+        let tiles = Tiles::new(paper, template.width, template.depth + 5.);
+        if tiles.columns.saturating_mul(tiles.rows) > 120 {
+            return Err("Too many template pages".into());
+        }
+    }
+    Ok(template.encode(format, joint, stock, section))
+}
+
 fn dxf_path(out: &mut String, layer: &str, points: &[Point]) {
     let _ = write!(
         out,
@@ -1389,7 +1418,7 @@ impl Tiles {
         let [w, h] = paper.size();
         let viewport = [w - 2. * MARGIN, h - TOP - FOOTER];
         let count = |span: f64, space: f64| {
-            1 + ((span - space).max(0.) / (space - OVERLAP)).ceil() as usize
+            (((span - space).max(0.) / (space - OVERLAP)).ceil() as usize).saturating_add(1)
         };
         Self {
             paper,
@@ -1445,6 +1474,20 @@ impl Tiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn single_template_worker_matches_direct_files_and_bounds_tiling() {
+        let template = Template::drill("Drill", Language::En, 500.);
+        for format in [Export::Pdf(Paper::Letter, None), Export::Dxf] {
+            let job = json!([template, format, "drill:bb_shell", "", [50., 50.]]);
+            let direct = template.export(format, "drill:bb_shell", "", [50., 50.]);
+            let encoded = encode_template_file(&job).unwrap();
+            assert_eq!(STANDARD.encode(encoded), direct["content_base64"]);
+        }
+        let huge = Template::drill("Drill", Language::En, 1e30);
+        let job = json!([huge, Export::Pdf(Paper::A4, None), "drill", "", [50., 50.]]);
+        assert!(encode_template_file(&job).is_err());
+    }
 
     #[test]
     fn tiles_cover_both_axes_and_share_registration_coordinates() {

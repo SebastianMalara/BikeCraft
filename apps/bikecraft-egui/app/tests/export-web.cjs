@@ -2,7 +2,7 @@
 // with `?export_smoke=1` (app/src/export_smoke.rs), which runs one export of each
 // kind through the panels' actions: sheet PDF (cold, then warm at the end),
 // multi-page PDF, zip of PDFs and of SVGs, PNG, JPG, BMP, DXF, SVG, the
-// all-templates PDF, the tube shop sheets, frame-bag PDF full size and on A4,
+// all-templates PDF, seat wrap PDF and DXF, tube shop sheets, frame-bag PDFs,
 // and the morph GIF. It saves every download as
 // <nn>-<file name> and, given a reference folder or SHA-256 manifest, checks
 // the bytes of every file. It also checks startup for lazy asset requests and

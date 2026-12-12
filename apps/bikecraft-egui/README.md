@@ -365,14 +365,13 @@ exports the BOM of the picked parts, Bill of materials the whole bike's mass BOM
 and the tube purchasing list; 3D › Reports offers the whole-bike BOM again as
 `BOM.csv` next to the mass report.
 
-**Worker status (U5, shipped in the build, `docs/u5-export-worker.md`):** on
-Online the PDF (single, multi-page and zip), bag template PDF, PNG/JPG/BMP,
-sheet DXF, zip and GIF encoders run in a lazy module worker (`export-worker.js`
-with the `export/` module and the DejaVu faces). It starts on the first such
-export, shows a progress card with Cancel and is not requested at startup.
-SVG, CSV, JSON, OBJ, the plate DXF and the core's miter PDF are written on the
-main thread; native calls every encoder directly. The Self-hosted package does
-not ship the egui web build yet.
+**Export worker** (U5, `docs/u5-export-worker.md`). Online and packaged
+Self-hosted Studio load the PDF, PNG/JPG/BMP, sheet DXF, zip and GIF encoders
+in `export-worker.js` with the `export/` module and DejaVu faces. This includes
+single wrap PDFs and DXFs, all-templates PDFs, tube shop sheets and bag PDFs.
+The worker starts on demand and shows a progress card with Cancel. SVG, CSV,
+JSON, OBJ and the plate DXF run on the main thread. Native tests call the
+encoders directly.
 
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 

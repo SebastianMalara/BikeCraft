@@ -49,6 +49,8 @@ mod longtail_project;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
+#[cfg(feature = "shop-sheet-data")]
+pub use miter_exports::encode_template_file;
 mod miters;
 pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;

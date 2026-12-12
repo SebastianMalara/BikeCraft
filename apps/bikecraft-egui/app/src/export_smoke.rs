@@ -49,6 +49,12 @@ const STEPS: &[Step] = &[
     // the tube shop sheets.
     Open("miter_templates"),
     Export("miter-pack", "pack"),
+    Select("joint", "seat_bb"),
+    Press("compute"),
+    Select("format", "pdf"),
+    Export("seat-pdf", "download"),
+    Select("format", "dxf"),
+    Export("seat-dxf", "download"),
     Open("cut_list"),
     Select("view", "tube_sheets"),
     Export("tube-sheets", "tube_sheets"),
@@ -206,12 +212,12 @@ fn native_export_references() {
                     let (name, bytes) = confronta::file(&app, key).unwrap();
                     (name.to_owned(), bytes)
                 }
-                "pack" | "tube_sheets" | "pdf" => officina::export_bytes(&mut app, key).unwrap().unwrap(),
+                "pack" | "tube_sheets" | "download" | "pdf" => officina::export_bytes(&mut app, key).unwrap().unwrap(),
                 _ => esporta::export(&app, key).unwrap().into_bytes().unwrap(),
             };
             index += 1;
             fs::write(out.join(format!("{index:02}-{name}")), bytes).unwrap();
         }
-        assert_eq!(index, 15);
+        assert_eq!(index, 17);
     }
 }

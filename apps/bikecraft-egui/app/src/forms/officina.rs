@@ -258,7 +258,7 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
         "cut_list" => workshop_file(app, key),
         #[cfg(not(target_family = "wasm"))]
         "miter_templates" | "miters" | "export_miter_pack" if key == "pack" => pack_export_now(app).map(Some),
-        "miter_templates" | "miters" | "export_miter_pack" => miter_file(app, key).map(ready),
+        "miter_templates" | "miters" | "export_miter_pack" => miter_file(app, key),
         "cnc" => cnc_file(app, key).map(ready),
         "frame_bag" => bag_file(app, key),
         _ => Ok(None),
@@ -1372,43 +1372,17 @@ fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         app.reset_draft();
         return Ok(None);
     }
-    if key == "download" {
-        let tag = app.panel().map(|p| export_tag(&p.sel)).unwrap_or_default();
-        let saved = save(app, key)?;
-        if saved {
-            if let Some(status) = sel_of(app, "export_meta") {
-                store(app, "export_status", format!("{tag}{status}"));
-            }
-        }
+    if let Some(file) = miter_file(app, key)? {
+        crate::export_job::save(app, file, Some(miter_saved))?;
     }
     app.reset_draft();
     Ok(None)
 }
 
-/// The JavaScript `atob` the miter export goes through.
-fn base64(text: &str) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(text.len() / 4 * 3);
-    let (mut buffer, mut bits) = (0u32, 0u32);
-    for b in text.bytes() {
-        let v = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' => break,
-            b'\n' | b'\r' | b' ' => continue,
-            _ => return Err("invalid base64".into()),
-        };
-        buffer = (buffer << 6) | u32::from(v);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buffer >> bits) as u8);
-            buffer &= (1 << bits) - 1;
-        }
+fn miter_saved(app: &mut BikeCraftApp) {
+    if let Some(status) = sel_of(app, "export_meta") {
+        store(app, "export_status", status);
     }
-    Ok(out)
 }
 
 /// Studio's `miterFileName(joint, extension, paper)`: the joint's label (and
@@ -1428,7 +1402,7 @@ pub fn miter_print_palette(app: &BikeCraftApp) -> [[u8; 3]; 3] {
     [light.drawing.frame, light.drawing.dimension, light.accent].map(|color| [color.r(), color.g(), color.b()])
 }
 
-fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     if key != "download" {
         return Ok(None);
     }
@@ -1442,7 +1416,7 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u
     let format = sel.get("format").cloned().unwrap_or_else(|| "svg".into());
     if format == "svg" {
         forget(app, &["export_meta"]);
-        return Ok(Some((miter_file_name(app, &joint, "svg", None), crate::preview::paper_svg(app, svg)?.into_bytes())));
+        return Ok(Some(Export::ready(miter_file_name(app, &joint, "svg", None), crate::preview::paper_svg(app, svg)?.into_bytes())));
     }
     // `miterDownload`: the same request with the template format (and paper).
     let mut payload = request;
@@ -1452,10 +1426,8 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u
         payload["paper"] = json!(sel.get("paper").cloned().unwrap_or_else(|| "a4".into()));
     }
     payload["document"] = app.doc().document.clone();
-    let result = app.engine.query("frame.miter", payload)?;
-    let file = &result["template_export"];
-    let content = file["content_base64"].as_str().ok_or_else(unavailable)?;
-    let bytes = base64(content).map_err(|_| unavailable())?;
+    let mut result = app.engine.query("frame.miter", payload)?;
+    let file = result.get_mut("template_export").ok_or_else(unavailable)?;
     let name = miter_file_name(app, &joint, file["format"].as_str().unwrap_or(&format), file["paper"].as_str());
     let pages = file["pages"].as_f64().unwrap_or(1.0);
     let status = if pages > 1.0 {
@@ -1463,8 +1435,18 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String, Vec<u
     } else {
         lang.f("miter.export.ready", &[("format", &format.to_uppercase())])
     };
-    store(app, "export_meta", status);
-    Ok(Some((name, bytes)))
+    store(app, "export_meta", format!("{}{status}", export_tag(&sel)));
+    #[cfg(target_family = "wasm")]
+    {
+        let data = file.get_mut("job").ok_or_else(unavailable)?.take();
+        Ok(Some(Export::encode(name, Job::MiterTemplate { data })))
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        let content = file["content_base64"].as_str().ok_or_else(unavailable)?;
+        Ok(Some(Export::ready(name, STANDARD.decode(content).map_err(|_| unavailable())?)))
+    }
 }
 
 // ----- all templates in one PDF (UX review of #294) ----------------------------------------------
@@ -2362,12 +2344,5 @@ mod tests {
         assert_eq!(miter_status_key("chain_bridge_drive", &report), "miter.status.curved");
         let incomplete = json!({"target":{"flange_sector":{"status":"outside_sector"}}, "template_svg": null});
         assert_eq!(miter_status_key("chain_bridge_drive", &incomplete), "miter.status.outsideSector");
-    }
-
-    #[test]
-    fn base64_decodes_like_atob() {
-        assert_eq!(base64("SGVsbG8sIHdvcmxkIQ==").unwrap(), b"Hello, world!");
-        assert_eq!(base64("YQ==").unwrap(), b"a");
-        assert!(base64("*").is_err());
     }
 }

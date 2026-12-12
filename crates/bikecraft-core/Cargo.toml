@@ -9,6 +9,8 @@ description = "Pure bicycle geometry, documents and parametric components"
 
 [features]
 shop-sheet-data = []
+# The egui startup module requests a worker job instead of encoded wrap files.
+defer-template-files = []
 step = ["bikecraft-cad/step"]
 step-source = ["step", "bikecraft-cad/step-source"]
 # #240: `frame.workshop` returns the cutting stock plan for a `stock` request.

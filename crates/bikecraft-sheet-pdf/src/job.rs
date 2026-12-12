@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -73,6 +73,8 @@ pub enum Job {
     /// #294: every miter template in one PDF ([`crate::miter_pack`]), laid out and
     /// drawn in the worker so the startup module keeps no page code.
     MiterPack { data: Value },
+    /// A single developed wrap, with the PDF or DXF settings chosen in Studio.
+    MiterTemplate { data: Value },
 }
 
 /// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
@@ -158,6 +160,10 @@ impl Job {
             }
             #[cfg(not(feature = "shop-sheets"))]
             Self::ShopSheets { .. } => Err("Tube shop sheets require the export worker.".into()),
+            #[cfg(feature = "shop-sheets")]
+            Self::MiterTemplate { data } => bikecraft_core::encode_template_file(&data),
+            #[cfg(not(feature = "shop-sheets"))]
+            Self::MiterTemplate { .. } => Err("Template files require the export worker.".into()),
             Self::Labels {
                 paper,
                 seam,

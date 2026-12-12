@@ -15,7 +15,7 @@ use std::f64::consts::TAU;
 type Point = [f64; 2];
 
 /// A hole drawn on a wrap.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct WrapHole {
     pub(crate) id: String,
     pub(crate) center: Point,
