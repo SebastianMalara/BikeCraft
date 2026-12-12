@@ -1,8 +1,9 @@
 // Browser smoke for the U5 export worker: headless Chromium opens the web build
 // with `?export_smoke=1` (app/src/export_smoke.rs), which runs one export of each
 // kind through the panels' actions: sheet PDF (cold, then warm at the end),
-// multi-page PDF, zip of PDFs and of SVGs, PNG, JPG, BMP, DXF, SVG, frame-bag PDF
-// full size and on A4, and the morph GIF. It saves every download as
+// multi-page PDF, zip of PDFs and of SVGs, PNG, JPG, BMP, DXF, SVG, the
+// all-templates PDF, the tube shop sheets, frame-bag PDF full size and on A4,
+// and the morph GIF. It saves every download as
 // <nn>-<file name> and, given a reference folder or SHA-256 manifest, checks
 // the bytes of every file. It also checks startup for lazy asset requests and
 // reports the time to first frame.
@@ -121,7 +122,7 @@ function watch(page) {
   const failed = Object.values(report.exports).flat().filter(e => e.error);
   const lazyAtStart = report.startup.filter(s => s.lazy_requests.length);
   const ok = !report.mismatches.length && !report.errors.length && !failed.length
-    && Object.values(report.files).every(f => f.length === 13);
+    && Object.values(report.files).every(f => f.length === 15);
   if (!ok) {
     console.error('FAIL', { mismatches: report.mismatches, errors: report.errors, failed, lazyAtStart: lazyAtStart.length });
     process.exit(1);

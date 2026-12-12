@@ -41,6 +41,13 @@ const STEPS: &[Step] = &[
     Export("dxf", "download_dxf"),
     Open("export_svg"),
     Export("svg", "download_svg"),
+    // #294 and #293: the all-templates PDF (prepared over several frames) and
+    // the tube shop sheets.
+    Open("miter_templates"),
+    Export("miter-pack", "pack"),
+    Open("cut_list"),
+    Select("view", "tube_sheets"),
+    Export("tube-sheets", "tube_sheets"),
     Setup(frame_bag),
     Open("frame_bag"),
     Export("bag-pdf", "pdf"),
@@ -118,7 +125,7 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             return;
         }
         if let Some((label, start, returned)) = run.waiting {
-            if crate::export_job::busy() {
+            if crate::export_job::busy() || crate::forms::officina::pack_progress(app).is_some() {
                 return;
             }
             let end = crate::export_job::finished_at().filter(|&at| at > returned).unwrap_or(returned);

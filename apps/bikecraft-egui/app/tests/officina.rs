@@ -1001,3 +1001,21 @@ fn project_checks_list_the_joint_notes() {
         assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
     }
 }
+
+/// #293/#294 parity: with `BIKECRAFT_EXPORT_PARITY_DIR` set, write the native
+/// all-templates PDF and tube shop sheets of the sample, in the state the
+/// browser export smoke (`?export_smoke=1`) downloads them, for a byte compare.
+#[test]
+fn native_pack_and_tube_sheets_for_the_browser_parity_check() {
+    let Some(dir) = std::env::var_os("BIKECRAFT_EXPORT_PARITY_DIR") else { return };
+    let mut a = app(Lang::En);
+    a.open_sample();
+    a.workspace = 1;
+    a.open_command("miter_templates");
+    let (name, bytes) = file(&mut a, "pack");
+    fs::write(Path::new(&dir).join(name), bytes).unwrap();
+    a.open_command("cut_list");
+    a.form_select("view", "tube_sheets".into());
+    let (name, bytes) = file(&mut a, "tube_sheets");
+    fs::write(Path::new(&dir).join(name), bytes).unwrap();
+}
