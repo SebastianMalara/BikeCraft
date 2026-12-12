@@ -979,10 +979,11 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
         "placement":{"reference":"start","offset_mm":80,"around":"angle","angle_deg":65}});
     let doc = bikecraft_core::assembly::set_accessories(&doc, &[mount], a.engine.resources()).unwrap();
     open(&mut a, doc);
-    let label = "Drill wrap · Drive-side chainstay";
+    let label = "Drill wrap · Right chainstay";
     assert!(officina::miter_joints(&a).contains(&("drill:chain_drive".into(), label.into())));
     compute_miter(&mut a, "miter_templates", "drill:chain_drive");
     let svg = preview_field(&a).unwrap();
+    assert!(svg.contains(&label.to_uppercase()));
     assert!(svg.contains("rack_boss_1") && svg.contains("Ø5") && svg.contains("65.0°"));
     assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();

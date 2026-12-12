@@ -333,7 +333,7 @@ fn host_name(language: Language, host: &str) -> &str {
         ),
         "chain_drive" => language.choose(
             "Fodero basso destro",
-            "Drive chainstay",
+            "Right chainstay",
             "Rechte Kettenstrebe",
             "Vaina derecha",
             "Base droite",
@@ -349,7 +349,7 @@ fn host_name(language: Language, host: &str) -> &str {
         ),
         "seat_drive" => language.choose(
             "Fodero alto destro",
-            "Drive seatstay",
+            "Right seatstay",
             "Rechte Sitzstrebe",
             "Tirante derecho",
             "Hauban droit",
