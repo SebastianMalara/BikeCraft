@@ -116,23 +116,26 @@ def test_stay_cnc_uses_the_local_terminal_datum(joint):
     document = load(ROAD.with_name('dropout_miters.json'))
     machine = {**load(PROFILE),'tool_diameter_mm':0,'leave_stock_mm':0}
     request = {'document':document,'joint':joint}
-    source = native_runtime.run('frame.miter',request)
+    source = native_runtime.run('frame.miter',{**request,'include_template_geometry':True})
     result = native_runtime.run('frame.miter_cnc',{**request,'machine':machine})
-    # CNC always turns towards the bicycle's left. With the printed face
-    # outside, a wrap turns the other way at the front end of the stay.
-    direction = 1 if joint.endswith('_dropout') else -1
-    paper = dict(source['source'])
-    assert paper.pop('proxy') is False
-    assert paper.pop('bend_start_mm') == (paper['straight_span_mm'] if joint.startswith('seat') else None)
-    assert paper.pop('seam_direction') == pytest.approx(result['source']['seam_direction'])
-    assert paper.pop('quarter_turn_direction') == pytest.approx(
-        [direction * x for x in result['source']['quarter_turn_direction']])
-    assert paper == {k:v for k,v in result['source'].items() if k not in ('seam_direction','quarter_turn_direction')}
+    # The study and CNC share the same nominal generators. Only the paper
+    # reverses at the front end of the stay and includes the paper allowance.
+    paper = source['template_geometry']
+    sign = 1 if joint.endswith('_dropout') else -1
+    assert paper['width'] == pytest.approx(source['wrap_mm'] + math.tau*.10, abs=1e-6)
+    first, quarter = (line[0][0] for line in paper['clock'][:2])
+    assert quarter - first == pytest.approx(sign*paper['width']/4, abs=1e-6)
+    nominal = dict(source['source'])
+    assert nominal.pop('proxy') is False
+    assert nominal.pop('bend_start_mm') == (nominal['straight_span_mm'] if joint.startswith('seat') else None)
+    for key in ('seam_direction','quarter_turn_direction'):
+        assert nominal.pop(key) == pytest.approx(result['source'][key])
+    assert nominal == {k:v for k,v in result['source'].items() if k not in ('seam_direction','quarter_turn_direction')}
     assert result['source']['study_scope'] == ('end_segment' if joint.endswith('_dropout') else 'start_segment')
     assert f'Joint {joint}' in result['gcode']
     if joint.startswith('seat'):
         assert result['source']['straight_span_mm'] < result['source']['declared_stay_length_mm']
-    for sample, point in zip(source['samples'][::direction],result['points'],strict=True):
+    for sample, point in zip(source['samples'],result['points'],strict=True):
         assert point['cut_axial_mm'] == pytest.approx(max(sample[trace]['axial_mm'] for trace in ('outer','inner')),abs=1e-8)
 
 
