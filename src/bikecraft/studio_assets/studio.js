@@ -4302,6 +4302,13 @@ function syncControls() {
   for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial || Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
   const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
+  // Keep the warning with its download even while another export is pending.
+  const omitted = file?.result.omitted ?? [];
+  const notice = $("#freecad-omitted");
+  notice.hidden = !omitted.length;
+  bindMessage(notice, omitted.length ? "cad.omitted" : "", () => ({
+    sections:omitted.map(id => text(id.startsWith("seat_sleeve") ? "library.field." + id : "cad." + id)).join(", "),
+  }));
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
   bindMessage($("#freecad-status"), (documentState?.frame??documentState)?.geometry?.front_cargo ? "cargo.cad" : freecadBusy ? exportStatus(outputFormat, "pending")
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),

@@ -35,6 +35,8 @@ pub struct ValidationReport {
     pub total_reopened_volume_mm3: f64,
     pub bodies: Vec<BodyValidation>,
     pub limitations: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -133,7 +135,16 @@ pub fn export(plan: &Plan, body_name: Option<&str>) -> Result<StepExport> {
         let mut bytes = Vec::new();
         Solid::write_step(&solids, &mut bytes, options).map_err(kernel_error("write STEP"))?;
         let text = String::from_utf8(bytes).map_err(kernel_error("decode STEP"))?;
-        let step = names::name_solids(&text, bodies.iter().map(|body| body.name.as_str()))?;
+        let mut step = names::name_solids(&text, bodies.iter().map(|body| body.name.as_str()))?;
+        // Keep the warning in the exchange file even when separated from the report.
+        if !plan.omitted.is_empty() {
+            let at = step.find("HEADER;").ok_or("Missing STEP header")? + "HEADER;".len();
+            let ids = plan.omitted.join(", ").replace(
+                |c: char| !c.is_ascii_alphanumeric() && !matches!(c, ',' | '_'),
+                " ",
+            );
+            step.insert_str(at, &format!("\n/* Partial model. Omitted: {ids} */"));
+        }
         let reopened =
             Solid::read_step(&mut step.as_bytes(), options).map_err(kernel_error("reopen STEP"))?;
         (step, reopened)
@@ -170,6 +181,7 @@ pub fn export(plan: &Plan, body_name: Option<&str>) -> Result<StepExport> {
         total_reopened_volume_mm3: rows.iter().map(|row| row.reopened_volume_mm3).sum(),
         bodies: rows,
         limitations: plan.limitations.clone(),
+        omitted: plan.omitted.clone(),
     };
     Ok(StepExport { step, report })
 }

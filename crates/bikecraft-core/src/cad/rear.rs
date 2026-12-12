@@ -15,12 +15,11 @@ use std::f64::consts::PI;
 
 pub(super) const PLATE_SCOPE: &str = "CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses.";
 
-pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
+pub(super) fn bodies(rear: &Value, omitted: Option<&mut Vec<String>>) -> CoreResult<Vec<Body>> {
     let dropouts = &rear["dropouts"];
     let stays = &rear["stays"];
     let roles = ["chain_drive", "chain_left", "seat_drive", "seat_left"];
-    if !fixed_plates(dropouts)
-        || stays.as_object().is_none_or(|o| o.len() != 4)
+    if stays.as_object().is_none_or(|o| o.len() != 4)
         || roles.iter().any(|role| stays.get(role).is_none())
     {
         return Err(rejected(PLATE_SCOPE));
@@ -36,7 +35,19 @@ pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
             bodies.push(bridge_body(&format!("rear_{role}"), bridge)?);
         }
     }
-    bodies.extend(plates(dropouts, false)?);
+    if fixed_plates(dropouts) {
+        bodies.extend(plates(dropouts, false)?);
+    } else if let Some(omitted) = omitted {
+        omitted.push(if dropouts["mode"] == "slider" {
+            "sliding_dropouts".into()
+        } else {
+            "dropout_plates".into()
+        });
+    } else {
+        return Err(rejected(
+            "CAD planning requires fixed dropout plates without hub seat recesses.",
+        ));
+    }
     if present(&rear["kickstand_plate"]) {
         bodies.push(kickstand_plate(&rear["kickstand_plate"])?);
     }

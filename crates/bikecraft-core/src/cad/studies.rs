@@ -258,7 +258,7 @@ pub(super) fn seatless(document: &Value, resources: &Resources) -> CoreResult<Pl
     }
     let rear = present(&solved["rear_triangle"]);
     let profile = if rear {
-        bodies.extend(rear::bodies(&solved["rear_triangle"])?);
+        bodies.extend(rear::bodies(&solved["rear_triangle"], None)?);
         "seat-tube-less-frame-explicit-rear-v1"
     } else {
         "seat-tube-less-frame-members-v1"

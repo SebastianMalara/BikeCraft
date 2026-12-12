@@ -1108,6 +1108,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         artifacts[url] = {'freecad':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'],
                                          'document_sha256':result['document_sha256'], 'profile':result['profile'],
+                                         **({'omitted':result['omitted']} if result.get('omitted') else {}),
                                          'freecad_version':result['freecad_version']})
                     return
                 if self.path == "/api/step-build":
@@ -1164,6 +1165,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         self.reply(200, {'download':url, 'sha256':result['sha256'], 'document_sha256':result['document_sha256'],
                                          'profile':result['profile'], 'backend':'ocp', 'ocp_version':result['ocp_version'],
                                          'solid_count':result['solid_count'], 'body_kinds':result['body_kinds'],
+                                         **({'omitted':result['omitted']} if result.get('omitted') else {}),
                                          'limitations':result['limitations']})
                     return
                 if self.path == "/api/build/start":

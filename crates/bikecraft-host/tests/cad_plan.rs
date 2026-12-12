@@ -773,3 +773,69 @@ fn joint_fillets_round_trip_through_step() {
         );
     }
 }
+
+#[test]
+fn explicit_stays_survive_partial_assemblies_without_layout_proxies() {
+    let resources = resources();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/core_contract/v1/assembly_flat.json"
+    ))
+    .unwrap();
+    let rear: Value =
+        serde_json::from_str(include_str!("../../../examples/mixte-rear-stay-study.json")).unwrap();
+    let g = &mut doc["frame"]["geometry"];
+    g["rear_triangle"] = rear["rear_triangle"].clone();
+    g["chainstay_layout"] = json!("legacy_yoke");
+    let complete = cad::plan(&doc, cad::Space::Ground, &resources).unwrap();
+    assert!(complete.omitted.is_empty());
+    assert_eq!(
+        complete
+            .bodies
+            .iter()
+            .filter(|b| b.name.starts_with("rear_dropout_"))
+            .count(),
+        2
+    );
+
+    let g = &mut doc["frame"]["geometry"];
+    g["rear_triangle"]["dropouts"]["mode"] = json!("slider");
+    for key in ["seat_sleeve", "seat_sleeve_lower"] {
+        g[key] = json!({"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
+    }
+    let before = doc.clone();
+    let plan = cad::plan(&doc, cad::Space::Ground, &resources).unwrap();
+    assert_eq!(
+        plan.omitted,
+        ["sliding_dropouts", "seat_sleeve", "seat_sleeve_lower"]
+    );
+    let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources).unwrap();
+    assert_eq!(mesh.omitted, plan.omitted);
+    let ids: Vec<_> = mesh.bodies.iter().map(|b| b.id.as_str()).collect();
+    for id in [
+        "rear_chain_drive",
+        "rear_chain_left",
+        "rear_seat_drive",
+        "rear_seat_left",
+        "seat_tube",
+    ] {
+        assert!(ids.contains(&id));
+    }
+    assert!(ids.iter().any(|id| id.starts_with("rear_wheel_")));
+    assert!(!ids
+        .iter()
+        .any(|id| id.starts_with("rear_dropout_") || id.contains("yoke")));
+    assert_eq!(mesh.bodies.len() + 2, complete.bodies.len());
+    assert_eq!(doc, before);
+    doc["cargo"] = json!({"frame_bag": {"width_mm":64,"gap_mm":12}});
+    let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources).unwrap();
+    assert_eq!(
+        mesh.omitted,
+        [
+            "sliding_dropouts",
+            "seat_sleeve",
+            "seat_sleeve_lower",
+            "cargo"
+        ]
+    );
+    assert!(cad::plan(&doc, cad::Space::Ground, &resources).is_err());
+}

@@ -430,13 +430,13 @@ def _explicit_rear_stay(name, stay):
             'volume_mm3': math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm']) * stay['length_mm']}
 
 
-def _explicit_rear_bodies(rear):
+def _explicit_rear_bodies(rear, omitted=None):
     """Fixed plates and declared straight or line/arc/line stays."""
     dropouts = rear['dropouts']
     stays = rear['stays']
-    if (dropouts['mode'] != 'fixed'
-            or dropouts['slider_min_mm'] != dropouts['slider_max_mm']
-            or dropouts['hub_seat_diameter_mm'] is not None
+    fixed = (dropouts['mode'] == 'fixed' and dropouts['slider_min_mm'] == dropouts['slider_max_mm']
+             and dropouts['hub_seat_diameter_mm'] is None)
+    if ((not fixed and omitted is None)
             or set(stays) != {'chain_drive', 'chain_left', 'seat_drive', 'seat_left'}):
         raise PublicInputError('FreeCAD explicit rear triangle requires four stays and fixed dropout plates without flanges or hub seat recesses.')
     bodies = []
@@ -444,6 +444,17 @@ def _explicit_rear_bodies(rear):
         bodies.append(_explicit_rear_stay('rear_' + role, stay))
     for role, bridge in sorted((rear.get('bridges') or {}).items()):
         bodies.append(_rear_bridge('rear_' + role, bridge))
+    if fixed:
+        bodies.extend(_dropout_plates(dropouts))
+    else:
+        omitted.append('sliding_dropouts' if dropouts['mode'] == 'slider' else 'dropout_plates')
+    if plate := rear.get('kickstand_plate'):
+        bodies.append(kickstand_plate_body(plate))
+    return bodies
+
+
+def _dropout_plates(dropouts):
+    bodies = []
     carrier = dropouts['carrier_origin_mm']
     for side, sign in (('left', 1), ('drive', -1)):
         origin = [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]]
@@ -469,8 +480,6 @@ def _explicit_rear_bodies(rear):
             'thickness': dropouts['plate_thickness_mm'],
             'hole_diameter': dropouts['axle_diameter_mm'],
         })
-    if plate := rear.get('kickstand_plate'):
-        bodies.append(kickstand_plate_body(plate))
     return bodies
 
 
@@ -697,10 +706,9 @@ def make_freecad_plan(document, *, space="ground"):
         raise PublicInputError('FreeCAD currently supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy.')
     solved_assembly = native_runtime.run('assembly.solve', {'document': assembly, 'space':space}) if assembly else None
     geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
-    if (geometry['chainstay_layout'] != 'tubular' or
-            (assembly and geometry.get('rear_triangle')) or
-            any(geometry.get(key) for key in ('seat_sleeve', 'seat_sleeve_lower'))):
-        raise PublicInputError(_FRAME_SCOPE)
+    if geometry['chainstay_layout'] != 'tubular' and not geometry.get('rear_triangle'):
+        raise PublicInputError('FreeCAD requires tubular chainstays or an explicit rear triangle.')
+    omitted = []
     resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame, 'space':space})
     points, proxies = resolved['points'], resolved['study_proxies']
     datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}, 'space':space})['datums']
@@ -730,13 +738,14 @@ def make_freecad_plan(document, *, space="ground"):
     if 'seat_tube' not in custom:
         bodies.append(_constant_tube('seat_tube', resolved['seat_curve'], geometry['seat_od'], geometry['seat_wall']))
     if resolved.get('rear_triangle'):
-        bodies.extend(_explicit_rear_bodies(resolved['rear_triangle']))
+        bodies.extend(_explicit_rear_bodies(resolved['rear_triangle'], omitted))
     else:
         for side, path in resolved['chainstay_paths'].items():
             chainstay, seatstay = proxies['chainstay'], proxies['seatstays'][side]
             bodies.append(_constant_tube('chainstay_' + side.lower(), path, chainstay['od'], chainstay['wall']))
             seat_path = {'radius': None, 'points': [seatstay['start'], seatstay['end']]}
             bodies.append(_constant_tube('seatstay_' + side.lower(), seat_path, seatstay['od'], seatstay['wall']))
+    omitted.extend(key for key in ('seat_sleeve', 'seat_sleeve_lower') if geometry.get(key))
     profile_name = 'frame'
     if solved_assembly:
         profile_name = 'frame_and_wheels'
@@ -756,4 +765,5 @@ def make_freecad_plan(document, *, space="ground"):
                 bodies.append(_revolution('front_end_' + primitive['id'], start, end,
                                           [[0, 0], [0, radius], [length, radius], [length, 0]]))
     return {'version': 1, 'units': 'mm', 'label': geometry['name'],
-            'profile': profile_name, 'datums': datums, 'bodies': bodies}
+            'profile': profile_name, 'datums': datums, 'bodies': bodies,
+            **({'omitted': omitted} if omitted else {})}

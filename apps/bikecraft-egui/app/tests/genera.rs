@@ -734,3 +734,24 @@ fn a_finished_build_survives_more_edits_than_the_history_keeps() {
     assert!(matches!(genera::state(&app), State::Complete { current: false, .. }), "{:?}", genera::state(&app));
     assert!(genera::built(&app).is_some());
 }
+
+#[test]
+fn partial_step_warns_about_the_built_revision_even_after_an_edit() {
+    let mut app = app();
+    let mut frame = example("albarda-custom-m");
+    frame["geometry"]["seat_sleeve_lower"] = json!({"length_mm":40,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
+    assert!(app.load(frame, None, "opened", true));
+    app.settings.lang = Lang::En;
+    app.open_command("export_step");
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    let built = genera::built(&app).unwrap();
+    assert_eq!(built.output.report.as_ref().unwrap()["omitted"], json!(["seat_sleeve_lower"]));
+    assert!(built.output.body_steps.iter().all(|(_, step)| step.contains("Omitted: seat_sleeve_lower")));
+    app.commit(example("albarda-custom-m"), "edit", "");
+    assert!(genera::current_mesh(&app).unwrap().omitted.is_empty());
+    let form = app.form().unwrap();
+    assert_eq!(form.field("genera.revisionRow").unwrap().hint.as_deref(), Some("Not in this model: Lower sleeve."));
+    let file = genera::encode(&app, genera::DOWNLOAD_STEP).unwrap();
+    assert!(String::from_utf8(file.bytes).unwrap().contains("Partial model. Omitted: seat_sleeve_lower"));
+}

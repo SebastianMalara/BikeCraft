@@ -58,6 +58,7 @@ fn body_options(lang: Lang, m: &Model) -> Vec<(String, String)> {
 /// An assembly section's name (`cargo`, `rack`, …) as the component library names it.
 pub(crate) fn section_label(lang: Lang, section: &str) -> String {
     match section {
+        "sliding_dropouts" | "dropout_plates" => lang.t(&format!("cad.{section}")).to_string(),
         "cables" => lang.t("m3d_cables").to_string(),
         _ => lang.t(&format!("library.field.{section}")).to_string(),
     }
@@ -68,7 +69,8 @@ pub(crate) fn section_label(lang: Lang, section: &str) -> String {
 pub(crate) fn omitted_note(lang: Lang, omitted: &[String]) -> Option<String> {
     (!omitted.is_empty()).then(|| {
         let names: Vec<String> = omitted.iter().map(|s| section_label(lang, s)).collect();
-        lang.f("m3d_omitted", &[("sections", &names.join(", "))])
+        let attached_only = omitted.iter().all(|id| bikecraft_core::cad::ATTACHED_SECTIONS.contains(&id.as_str()));
+        lang.f(if attached_only { "m3d_omitted" } else { "cad.omitted" }, &[("sections", &names.join(", "))])
     })
 }
 

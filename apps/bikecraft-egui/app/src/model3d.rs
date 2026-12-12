@@ -679,9 +679,18 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             st.set_position(p);
         }
     }
-    let overlay = Overlay::layout(fit_area, app.doc().model.section.on);
+    let note = crate::forms::modello::omitted_note(lang, &model.omitted);
+    let mut room = fit_area;
+    if note.is_some() {
+        room.min.y += (room.height() / 3.0).min(76.0);
+    }
+    let overlay = Overlay::layout(room, app.doc().model.section.on);
     let mut blocked = covered.to_vec();
     blocked.extend(overlay.rects());
+    let banner = Rect::from_min_max(fit_area.min, room.right_top());
+    if note.is_some() {
+        blocked.push(banner);
+    }
 
     // Fit: the first time, on Fit view, a standard view or a framed body.
     {
@@ -694,7 +703,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
                 Fit::All => None,
             };
             let bounds = bounds.or_else(|| st.visible_bounds(&model)).unwrap_or_else(|| model.bounds());
-            st.camera = Some(Camera::fit(yaw, pitch, bounds.0, bounds.1, overlay.fit_room(fit_area), work));
+            st.camera = Some(Camera::fit(yaw, pitch, bounds.0, bounds.1, overlay.fit_room(room), work));
         }
     }
 
@@ -734,6 +743,14 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     crate::forms::features::paint_outlines(app, &painter, |p| view.project(p).0);
     let markers = crate::forms::features::markers(app);
     crate::forms::features::paint(app, &painter, &markers, |p| view.project(p).0);
+    if let Some(note) = note {
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(banner.shrink(6.0)));
+        egui::Frame::new().fill(t.panel).inner_margin(6).corner_radius(size::RADIUS_MD).show(&mut child, |ui| {
+            egui::ScrollArea::vertical().id_salt("cad-omissions").auto_shrink([false, true]).show(ui, |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(note).color(t.text)).wrap());
+            });
+        });
+    }
     if let Some(r) = overlay.compass {
         compass(app, ui, r, &view);
     }

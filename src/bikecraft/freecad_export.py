@@ -120,7 +120,8 @@ def build_freecad(document, destination):
         digest = sha256(output_path.read_bytes()).hexdigest()
         os.link(output_path, destination)
     return {**report, 'path': str(destination), 'sha256': digest, 'profile': plan['profile'],
-            'document_sha256': source_digest, **({'limitations': plan['limitations']} if 'limitations' in plan else {})}
+            'document_sha256': source_digest, **({'omitted': plan['omitted']} if plan.get('omitted') else {}),
+            **({'limitations': plan['limitations']} if 'limitations' in plan else {})}
 
 
 def build_new_freecad(document, root):
@@ -169,6 +170,7 @@ def build_freecad_step(document, destination):
         'profile': source['profile'],
         'document_sha256': source['document_sha256'],
         'scope': 'solid_geometry_only',
+        **({'omitted': source['omitted']} if source.get('omitted') else {}),
         **({'limitations': source['limitations']} if 'limitations' in source else {}),
     }
 

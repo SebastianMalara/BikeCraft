@@ -347,3 +347,17 @@ def test_step_copy_is_current_in_every_locale():
     ready = json.loads(re.search(r'"step\.ready": (\{.*\}),', italian).group(1))
     for value in ready.values():
         assert {'{scope}', '{solids}', '{version}', '{revision}'} <= set(re.findall(r'\{\w+\}', value))
+
+
+@requires_ocp
+@requires_native
+def test_partial_download_discloses_the_built_omissions(studio, output):
+    _, initial = request(studio, 'GET', '/api/project')
+    document = tubular_frame()
+    document['geometry']['seat_sleeve'] = dict(length_mm=60, wall_mm=1.5, setback_mm=8, radial_gap_mm=.2)
+    code, reply = request(studio, 'POST', '/api/step-build',
+                          {'document': document, 'core': initial['core']}, initial['token'])
+    assert code == 200 and reply['omitted'] == ['seat_sleeve']
+    code, _, data = request(studio, 'GET', reply['download'], raw_response=True)
+    assert code == 200 and b'Partial model. Omitted: seat_sleeve' in data
+    assert hashlib.sha256(data).hexdigest() == reply['sha256']

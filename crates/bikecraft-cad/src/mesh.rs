@@ -24,8 +24,7 @@ pub struct PreviewMesh {
     pub bodies: Vec<BodyMesh>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub limitations: Vec<String>,
-    /// Attached geometry the preview leaves out (assembly section names such as
-    /// `cargo`), so viewers and OBJ files can say what is missing.
+    /// Frame omissions and attached assembly sections left out of the preview and OBJ.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub omitted: Vec<String>,
     /// Frame features shown only as a marker (#231), with the reason:
@@ -97,7 +96,7 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
             .map(tessellate_body)
             .collect::<Result<_, _>>()?,
         limitations,
-        omitted: Vec::new(),
+        omitted: plan.omitted.clone(),
         markers: Vec::new(),
     })
 }

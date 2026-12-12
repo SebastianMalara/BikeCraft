@@ -31,6 +31,11 @@ Profili accettati: `frame`, `frame_and_wheels`, `frame_wheels_and_front_end`,
 
 Nel profilo telaio, i foderi orizzontali tondi con più pieghe usano la stessa
 sequenza di rette e archi tangenti del disegno e della distinta.
+Per un carro esplicito i foderi risolti sostituiscono anche lo yoke schematico.
+Se mancano le piastre scorrevoli o con incasso per il mozzo oppure i manicotti
+del piantone, Studio elenca le esclusioni prima del download. Il piano e il
+rapporto le registrano in `omitted` e un commento nell’intestazione STEP le
+conserva nel file. La verifica riguarda solo i solidi presenti.
 
 Ogni corpo deve essere di uno di questi tipi, con dati coerenti; per ognuno il
 backend calcola un'attesa indipendente dai dati del piano.
@@ -55,7 +60,7 @@ piastra o sovrapposti, pareti senza cavità, volumi dichiarati incoerenti.
 
 Quando l'adattatore rifiuta un documento, il messaggio indica il campo da
 cambiare quando è determinabile, senza nominare FreeCAD: per esempio un
-progetto con `chainstay_layout: "legacy_yoke"` (default del modello storico
+progetto senza carro esplicito con `chainstay_layout: "legacy_yoke"` (default del modello storico
 `FrameSpec()`, usato per esempio da `examples/albarda-m.json`; il nuovo
 progetto di `bikecraft studio` è invece `tubular` ed è esportabile) riceve
 "set geometry.chainstay_layout to "tubular""; un profilo personalizzato non
