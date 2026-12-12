@@ -320,10 +320,170 @@ fn preview_covers_supplemental_cad_profiles() {
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(mesh.bodies.len(), plan.bodies.len(), "{name}");
         if name == "fitted-frame" {
-            assert!(mesh
-                .limitations
+            // #265: the preview cuts fitted tubes like STEP.
+            assert_cut_like_plan(&plan, &mesh, name);
+        }
+    }
+}
+
+/// Every fitted tube of `plan` is cut in `mesh`: the mesh body fills the cut
+/// body's bounds (from the miter samples, the wraps' curves) to within the
+/// preview's chords, not the uncut stock's.
+fn assert_cut_like_plan(plan: &cad::Plan, mesh: &cad::PreviewMesh, name: &str) -> usize {
+    let mut fitted = 0;
+    for (body, mesh) in plan.bodies.iter().zip(&mesh.bodies) {
+        if let cad::Shape::FittedTube { bbox_mm, .. } = &body.shape {
+            for (corner, expected) in mesh.bbox_mm.iter().zip(bbox_mm) {
+                for (a, b) in corner.iter().zip(expected) {
+                    assert!((a - b).abs() < 0.3, "{name} {}: {a} vs {b}", body.name);
+                }
+            }
+            fitted += 1;
+        }
+    }
+    assert!(fitted > 0, "{name}: no fitted tube");
+    fitted
+}
+
+/// Compare actual mesh vertices against the workshop wrap at each quarter
+/// turn. Check the bore as well as the outside, for both gap and socket cuts.
+#[test]
+fn coped_mesh_follows_the_wraps_at_the_bb_and_head() {
+    let resources = resources();
+    let mut doc =
+        parse_file(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/albarda-m.json"));
+    for rule in [
+        json!({"method":"tig","gap_mm":0.2}),
+        json!({"method":"lugged_brazed"}),
+    ] {
+        doc["joining"] = json!({"default":rule});
+        let mesh = cad::preview_mesh_with(&doc, cad::Space::Frame, true, &resources).unwrap();
+        for joint in ["top_head", "down_head", "down_bb_seat"] {
+            let report = bikecraft_host::run(
+                "frame.miter",
+                json!({"document":doc,"joint":joint,"space":"frame"}),
+                &resources,
+            )
+            .unwrap();
+            let tube = mesh
+                .bodies
                 .iter()
-                .any(|message| message.contains("mating cuts")));
+                .find(|b| report["source"]["role"] == b.id)
+                .unwrap();
+            for sample in report["samples"].as_array().unwrap().iter().step_by(180) {
+                for skin in ["outer", "inner"] {
+                    let p: [f64; 3] =
+                        serde_json::from_value(sample[skin]["point_mm"].clone()).unwrap();
+                    assert!(
+                        tube.vertices
+                            .iter()
+                            .any(|v| (0..3).all(|i| (f64::from(v[i]) - p[i]).abs() < 0.001)),
+                        "{rule} {joint} {skin} {p:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The BB/seat intersection has a sharp corner between two wrap samples.
+/// Its bounds must pass the same STEP validation as every other fitted tube.
+#[test]
+fn compound_cope_on_reference_frame() {
+    let resources = resources();
+    let doc =
+        parse_file(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/albarda-m.json"));
+    let plan = cad::plan_with(&doc, cad::Space::Ground, true, &resources).unwrap();
+    let mesh = cad::preview_mesh_with(&doc, cad::Space::Ground, true, &resources).unwrap();
+    assert_eq!(assert_cut_like_plan(&plan, &mesh, "albarda-m"), 2);
+    #[cfg(all(feature = "step", not(target_family = "wasm")))]
+    cad::export_step_with(
+        &doc,
+        cad::Space::Ground,
+        Some("down_tube"),
+        true,
+        &resources,
+    )
+    .unwrap();
+}
+
+/// #265: `cope_tube_ends` cuts the top and down tubes at their joints in the
+/// plan, the preview and STEP; without it they stay plain stock.
+#[test]
+fn cope_tube_ends_cuts_top_and_down_tubes() {
+    let resources = resources();
+    let document = parse_file(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/albarda-custom-m.json"),
+    );
+    let shape = |plan: &cad::Plan, name: &str| {
+        let body = plan.bodies.iter().find(|b| b.name == name).unwrap();
+        matches!(body.shape, cad::Shape::FittedTube { .. })
+    };
+    let plain = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(!shape(&plain, "top_tube") && !shape(&plain, "down_tube"));
+    let coped = bikecraft_host::run(
+        "project.cad_plan",
+        json!({"document": document, "cope_tube_ends": true}),
+        &resources,
+    )
+    .unwrap();
+    let coped: cad::Plan = serde_json::from_value(coped).unwrap();
+    assert!(shape(&coped, "top_tube") && shape(&coped, "down_tube"));
+    assert!(!shape(&coped, "seat_tube"));
+    assert!(coped.limitations.iter().any(|l| l.contains("top_seat")));
+    let mesh = bikecraft_host::run(
+        "project.cad_mesh",
+        json!({"document": document, "cope_tube_ends": true}),
+        &resources,
+    )
+    .unwrap();
+    let mesh: cad::PreviewMesh = serde_json::from_value(mesh).unwrap();
+    assert_eq!(assert_cut_like_plan(&coped, &mesh, "albarda"), 2);
+    let plain_mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+    let top = |mesh: &cad::PreviewMesh| {
+        let body = mesh.bodies.iter().find(|b| b.id == "top_tube").unwrap();
+        body.bbox_mm
+    };
+    let span = |b: [[f64; 3]; 2]| b[1][0] - b[0][0];
+    assert!(span(top(&mesh)) < span(top(&plain_mesh)) - 1.);
+    let error = bikecraft_host::run(
+        "project.cad_mesh",
+        json!({"document": document, "cope_tube_ends": "yes"}),
+        &resources,
+    )
+    .unwrap_err();
+    assert_eq!(error.key, "validation_error");
+
+    #[cfg(all(feature = "step", not(target_family = "wasm")))]
+    {
+        let measure = |cope: bool, body: &str| {
+            let step = bikecraft_host::run(
+                "project.cad_step",
+                json!({"document": document, "body_name": body, "cope_tube_ends": cope}),
+                &resources,
+            )
+            .unwrap();
+            let report = &step["report"]["bodies"][0];
+            let volume = report["reopened_volume_mm3"].as_f64().unwrap();
+            let faces = step["step"]
+                .as_str()
+                .unwrap()
+                .matches("CYLINDRICAL_SURFACE(")
+                .count();
+            (volume, faces)
+        };
+        for body in ["top_tube", "down_tube"] {
+            let (plain, plain_faces) = measure(false, body);
+            let (coped, coped_faces) = measure(true, body);
+            // Each coped end gains a cylindrical mating surface. The seat
+            // end of this top tube has no complete wrap.
+            let ends = if body == "top_tube" { 1 } else { 2 };
+            assert!(
+                coped_faces >= plain_faces + ends,
+                "{body}: {coped_faces} vs {plain_faces}"
+            );
+            eprintln!("{body}: reopened {plain:.2} mm³ plain, {coped:.2} mm³ coped");
+            assert!(coped < plain - 100., "{body}: {coped} vs {plain}");
         }
     }
 }

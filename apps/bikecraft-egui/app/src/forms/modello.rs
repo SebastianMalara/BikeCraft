@@ -99,6 +99,8 @@ fn mm(v: f32) -> String {
 
 fn build_view(c: &Ctx) -> Form {
     let mut form = Form::default();
+    // First, so it can be turned off again when the coped mesh fails.
+    form.push(super::genera::cope_field(c));
     let Some(m) = model_or_note(c, &mut form) else { return form };
     let st = state(c);
     let mut views = vec![(String::new(), "—".to_string())];
@@ -122,11 +124,29 @@ fn build_view(c: &Ctx) -> Form {
     // What the preview leaves out comes first, where a short panel still shows it.
     form.notes.extend(omitted_note(c.lang, &m.omitted));
     form.notes.push(c.t("m3d_orbit_help"));
-    form.notes.extend(m.limitations.iter().cloned());
+    form.notes.extend(m.limitations.iter().map(|note| limitation(c.lang, note)));
     form
 }
 
+fn limitation(lang: Lang, note: &str) -> String {
+    if let Some((id, reason)) = note.split_once(": ") {
+        if reason.starts_with("no complete miter template") {
+            return lang.f("genera.copeIncomplete", &[("joint", lang.t(&format!("miter.joint.{id}")))]);
+        }
+        if reason.starts_with("ends not coped") {
+            return lang.f("genera.copeUnsupported", &[("tube", &body_label(lang, id))]);
+        }
+    }
+    note.to_owned()
+}
+
 fn view_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    if key == super::genera::COPE {
+        super::genera::output_instant(app, key, value)?;
+        // Refresh size and triangle readings before the panel resets its draft.
+        crate::model3d::load(app);
+        return Ok(None);
+    }
     let body = app.panel().and_then(|p| p.sel.get("body").cloned()).unwrap_or_default();
     let st = &mut app.doc_mut().model;
     match key {

@@ -734,3 +734,70 @@ fn a_finished_build_survives_more_edits_than_the_history_keeps() {
     assert!(matches!(genera::state(&app), State::Complete { current: false, .. }), "{:?}", genera::state(&app));
     assert!(genera::built(&app).is_some());
 }
+
+/// #265: one Cope tube ends switch, off by default, in the View panel and every
+/// 3D export panel. It re-meshes the view, marks a build stale, and a new build
+/// cuts the top and down tubes in STEP; off again, both are plain.
+#[test]
+fn cope_tube_ends_switch_drives_the_view_and_the_exports() {
+    use bikecraft_egui::model3d;
+    let mut app = loaded("albarda-custom-m");
+    for cmd in ["orbit", "generate_step", "export_step", "export_bodies", "export_mesh"] {
+        app.open_command(cmd);
+        let form = app.form().unwrap();
+        let field = form.field(genera::COPE).unwrap_or_else(|| panic!("{cmd}: no switch"));
+        assert_eq!(field.value, "false", "{cmd}");
+    }
+    let view_span = |app: &mut BikeCraftApp| {
+        model3d::load(app);
+        let model = app.doc().model.model.as_ref().unwrap();
+        let top = model.bodies.iter().find(|b| b.id == "top_tube").unwrap();
+        top.max[0] - top.min[0]
+    };
+    let export_span = |app: &BikeCraftApp| {
+        let mesh = genera::current_mesh(app).unwrap();
+        let top = mesh.bodies.iter().find(|b| b.id == "top_tube").unwrap();
+        top.bbox_mm[1][0] - top.bbox_mm[0][0]
+    };
+    let volumes = |app: &mut BikeCraftApp| {
+        app.open_command("generate_step");
+        app.form_action("genera.generate");
+        genera::wait(app);
+        let built = genera::built(app).unwrap();
+        let report = built.output.report.as_ref().unwrap();
+        ["top_tube", "down_tube"].map(|name| {
+            let body = report["bodies"].as_array().unwrap().iter().find(|b| b["name"] == name).unwrap();
+            body["reopened_volume_mm3"].as_f64().unwrap()
+        })
+    };
+    let (plain_view, plain_export) = (view_span(&mut app), export_span(&app));
+    let plain = volumes(&mut app);
+
+    app.open_command("orbit");
+    assert_eq!(app.panel().unwrap().cmd, "orbit");
+    app.form_instant(genera::COPE, "true");
+    assert!(!app.panel_pending());
+    assert!(genera::cope(&app));
+    assert_eq!(genera::state(&app), State::Complete { current: false, bodies: 9 });
+    for key in [genera::DOWNLOAD_STEP, genera::DOWNLOAD_BODY_STEP] {
+        assert!(genera::encode(&app, key).is_err(), "stale {key}");
+    }
+    let coped_view = view_span(&mut app);
+    assert!(coped_view < plain_view - 1., "{coped_view} vs {plain_view}");
+    assert!((f64::from(coped_view) - export_span(&app)).abs() < 1e-3, "the view and the OBJ disagree");
+    let coped = volumes(&mut app);
+    for (c, p) in coped.iter().zip(plain) {
+        assert!(*c < p - 100., "{c} vs {p}");
+    }
+
+    // Off again, from an export panel: the view and the exports are plain.
+    app.open_command("export_mesh");
+    assert_eq!(app.panel().unwrap().cmd, "export_mesh");
+    assert_eq!(app.form().unwrap().field(genera::COPE).unwrap().value, "true");
+    app.form_instant(genera::COPE, "false");
+    assert_eq!(genera::state(&app), State::Complete { current: false, bodies: 9 });
+    assert_eq!(view_span(&mut app), plain_view);
+    assert_eq!(export_span(&app), plain_export);
+    assert_eq!(volumes(&mut app), plain);
+    assert_eq!(app.doc().history.steps().len(), 1, "the switch is not an edit");
+}

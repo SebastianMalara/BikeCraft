@@ -121,6 +121,33 @@ catches a turned or broken solid, not the fillet model. Native builds only
 (Q170); the Python OCP backend does not build these bodies.
 [Rust tests](../../crates/bikecraft-host/tests/cad_plan.rs)
 
+## Coped tube ends (#265)
+
+`project.cad_plan`, `project.cad_mesh` and the native `project.cad_step`
+take `cope_tube_ends` (default `false`: the plain export stays the default,
+as agreed for #265 and its duplicate #292). When `true`, the top tube (`top_seat`, `top_head`) and
+the down tube (`down_head`, `down_bb_seat`) become `fitted_tube` bodies cut
+by their joints' `cut_profile.cutters` from `frame.miter`, as extra tubes
+with a material already are. An end with an incomplete
+wrap stays plain (for example, the seat end of the Albarda top tube). The plan
+lists these ends and any tubes it leaves plain because of wall holes or
+unsupported sections. The option applies to the main triangle of standard
+frames and assemblies. Stays and separate study models keep their existing shapes.
+
+| Output | Off (default) | On |
+| --- | --- | --- |
+| 3D view, OBJ (Online and native) | plain stock | the cuts, meshed |
+| STEP, single-body STEP (native) | plain stock | cut with OCCT booleans |
+| Python SolidCraft build | cut only at the joints listed in `miter_joints` | unchanged |
+
+The preview also shows the existing cuts on fitted extra tubes with either
+setting. For each `fitted_tube`, each generator of the
+revolved stock is trimmed where it enters a cutter, with the envelope math
+the miter templates use (`bikecraft_cad::cutter`), so the view, the STEP and
+the printed wraps agree. The egui app keeps the switch in its settings flags
+(`cope_tube_ends`) and shows it in 3D › View and in every 3D export panel.
+[Rust tests](../../crates/bikecraft-host/tests/cad_plan.rs)
+
 ## API Python
 
 ```python

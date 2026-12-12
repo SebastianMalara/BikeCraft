@@ -270,5 +270,37 @@
     "es": "Vacío: color del tema {colour}.",
     "fr": "Vide : couleur du thème {colour}.",
     "pt": "Vazio: cor do tema {colour}."
+  },
+  "genera.copeEnds": {
+    "it": "Intesta le estremità dei tubi",
+    "en": "Cope tube ends",
+    "de": "Rohrenden ausklinken",
+    "es": "Entallar los extremos de los tubos",
+    "fr": "Gruger les extrémités des tubes",
+    "pt": "Entalhar as pontas dos tubos"
+  },
+  "genera.copeHint": {
+    "it": "Taglia le estremità dell’orizzontale e dell’obliquo alle giunzioni come le dime intestature. Vale per la vista 3D e per tutti gli export 3D.",
+    "en": "Cuts the top and down tube ends at their joints like the miter templates. Applies to the 3D view and every 3D export.",
+    "de": "Schneidet die Enden von Ober- und Unterrohr an ihren Verbindungen wie die Ausklinkschablonen. Gilt für die 3D-Ansicht und alle 3D-Exporte.",
+    "es": "Corta los extremos del tubo superior y del diagonal en sus uniones como las plantillas de entallado. Se aplica a la vista 3D y a todas las exportaciones 3D.",
+    "fr": "Coupe les extrémités du tube supérieur et du tube diagonal à leurs jonctions comme les gabarits de grugeage. S’applique à la vue 3D et à tous les exports 3D.",
+    "pt": "Corta as pontas do tubo superior e do tubo diagonal nas juntas como os moldes de entalhe. Aplica-se à vista 3D e a todas as exportações 3D."
+  },
+  "genera.copeIncomplete": {
+    "it": "{joint} · Estremità non intestata perché la dima è incompleta.",
+    "en": "{joint} · End left plain because the template is incomplete.",
+    "de": "{joint} · Rohrende bleibt wegen unvollständiger Schablone ungeschnitten.",
+    "es": "{joint} · Extremo sin entallar porque la plantilla está incompleta.",
+    "fr": "{joint} · Extrémité non grugée car le gabarit est incomplet.",
+    "pt": "{joint} · Ponta sem entalhe porque o molde está incompleto."
+  },
+  "genera.copeUnsupported": {
+    "it": "{tube} · Intestatura non disponibile per questo profilo o per tubi forati.",
+    "en": "{tube} · Coping is unavailable for this profile or for drilled tubes.",
+    "de": "{tube} · Ausklinken ist bei diesem Profil oder bei gebohrten Rohren nicht verfügbar.",
+    "es": "{tube} · El entallado no está disponible para este perfil o para tubos perforados.",
+    "fr": "{tube} · Grugage indisponible pour ce profil ou les tubes percés.",
+    "pt": "{tube} · O entalhe não está disponível para este perfil ou para tubos perfurados."
   }
 }

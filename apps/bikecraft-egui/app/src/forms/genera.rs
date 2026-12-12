@@ -355,9 +355,32 @@ pub const DOWNLOAD_BOM: &str = "download_bom";
 
 /// STEP needs cadrum and OCCT, which only the native build links.
 const STEP: bool = cfg!(not(target_family = "wasm"));
+/// The settings flag (#265) the 3D view and every 3D export share: the core's
+/// `cope_tube_ends`. Off unless set, as the plain export default (#292).
+pub const COPE: &str = "cope_tube_ends";
+
+pub fn cope(app: &BikeCraftApp) -> bool {
+    app.settings.flags.get(COPE) == Some(&true)
+}
+
+pub(crate) fn cad_payload(app: &BikeCraftApp) -> Value {
+    json!({"document": app.doc().document, "cope_tube_ends": cope(app)})
+}
+
+/// The Cope tube ends switch, in the View panel and the 3D export panels.
+pub fn cope_field(c: &Ctx) -> Field {
+    c.check(COPE, "genera.copeEnds", cope(c.app)).hint(c.t("genera.copeHint")).behaviour(Behaviour::Instant)
+}
+
+pub(super) fn output_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    if key == COPE {
+        app.settings.flags.insert(COPE.into(), value == "true");
+    }
+    Ok(None)
+}
 
 const fn output_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
-    Panel { cmd, frame_lock: false, build, apply: no_apply, instant: no_instant, action: output_action }
+    Panel { cmd, frame_lock: false, build, apply: no_apply, instant: output_instant, action: output_action }
 }
 
 fn no_apply(_: &Draft) -> Outcome {
@@ -589,8 +612,14 @@ fn with_entry<R>(app: &BikeCraftApp, f: impl FnOnce(&mut Entry) -> R) -> R {
     })
 }
 
-fn revision(app: &BikeCraftApp) -> String {
-    app.doc().history.revision().to_string()
+/// Toggling the switch invalidates both the rendered mesh and generated files.
+pub(crate) fn revision(app: &BikeCraftApp) -> String {
+    let revision = app.doc().history.revision();
+    if cope(app) {
+        format!("{revision}+coped")
+    } else {
+        revision.to_string()
+    }
 }
 
 fn digest(document: &Value) -> String {
@@ -700,15 +729,15 @@ pub fn start(app: &mut BikeCraftApp, open: Option<Opener>) {
         }
         return;
     }
-    let document = app.doc().document.clone();
-    let digest = digest(&document);
+    let payload = cad_payload(app);
+    let digest = digest(&app.doc().document);
     let stem = stem(app, &digest);
     let shared = Arc::new(Shared { open: Mutex::new(open), ..Shared::default() });
     let job = Job { revision: revision(app), digest, shared: shared.clone(), ended: None };
     with_entry(app, |entry| entry.job = Some(job));
     let resources = app.engine.resources().clone();
     let run = move || {
-        let result = work(&document, &resources, &shared);
+        let result = work(&payload, &resources, &shared);
         let open = shared.open.lock().unwrap().take();
         let opened = match (&result, open) {
             (Ok(Output { step: Some(step), .. }), Some(opener)) => Some((opener.program, opener.open(&stem, step))),
@@ -753,7 +782,7 @@ fn operation(resources: &bikecraft_core::Resources, op: &str, payload: Value) ->
     Ok((result, metadata))
 }
 
-fn work(document: &Value, resources: &bikecraft_core::Resources, shared: &Shared) -> Result<Output, Failure> {
+fn work(payload: &Value, resources: &bikecraft_core::Resources, shared: &Shared) -> Result<Output, Failure> {
     let step = |stage: Stage, done: usize, total: usize, body: &str| {
         if shared.cancel.load(Ordering::SeqCst) {
             return Err(Failure::Cancelled);
@@ -765,23 +794,24 @@ fn work(document: &Value, resources: &bikecraft_core::Resources, shared: &Shared
         Ok(())
     };
     step(Stage::Plan, 0, 2, "")?;
-    let (plan, metadata) = operation(resources, "project.cad_plan", json!({"document": document}))?;
+    let (plan, metadata) = operation(resources, "project.cad_plan", payload.clone())?;
     let bodies: Vec<String> =
         plan["bodies"].as_array().into_iter().flatten().filter_map(|b| b["name"].as_str().map(str::to_owned)).collect();
     let total = if STEP { 3 + bodies.len() } else { 2 };
     step(Stage::Mesh, 1, total, "")?;
-    let (mesh, _) = operation(resources, "project.cad_mesh", json!({"document": document}))?;
+    let (mesh, _) = operation(resources, "project.cad_mesh", payload.clone())?;
     let mesh = Arc::new(serde_json::from_value(mesh).map_err(|e| Failure::Failed(e.to_string()))?);
     let mut output = Output { bodies, mesh, step: None, report: None, body_steps: Vec::new(), metadata };
     if STEP {
         step(Stage::Step, 2, total, "")?;
-        let (mut export, _) = operation(resources, "project.cad_step", json!({"document": document})).map_err(step_failure)?;
+        let (mut export, _) = operation(resources, "project.cad_step", payload.clone()).map_err(step_failure)?;
         output.step = export["step"].as_str().map(str::to_owned);
         output.report = Some(export["report"].take());
         for (i, name) in output.bodies.clone().iter().enumerate() {
             step(Stage::Bodies, 3 + i, total, name)?;
-            let (one, _) =
-                operation(resources, "project.cad_step", json!({"document": document, "body_name": name})).map_err(step_failure)?;
+            let mut body = payload.clone();
+            body["body_name"] = json!(name);
+            let (one, _) = operation(resources, "project.cad_step", body).map_err(step_failure)?;
             output.body_steps.push((name.clone(), one["step"].as_str().unwrap_or_default().to_owned()));
         }
     }
@@ -811,7 +841,7 @@ pub fn current_mesh(app: &BikeCraftApp) -> Result<Arc<bikecraft_core::cad::Previ
     if let Some(mesh) = with_entry(app, |entry| entry.mesh.as_ref().filter(|(r, _)| *r == current).map(|(_, m)| m.clone())) {
         return Ok(mesh);
     }
-    let value = app.engine.query("project.cad_mesh", json!({"document": app.doc().document}))?;
+    let value = app.engine.query("project.cad_mesh", cad_payload(app))?;
     let mesh: Arc<bikecraft_core::cad::PreviewMesh> = Arc::new(serde_json::from_value(value).map_err(|e| e.to_string())?);
     with_entry(app, |entry| entry.mesh = Some((current, mesh.clone())));
     Ok(mesh)
@@ -872,6 +902,8 @@ fn build_controls(c: &Ctx, form: &mut Form, state: &State) {
 
 fn generate_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    // Keep the switch before the rows that appear when a build finishes.
+    form.push(cope_field(c));
     let state = status_fields(c, &mut form);
     build_controls(c, &mut form, &state);
     if let Some(b) = built(c.app) {
@@ -949,8 +981,9 @@ fn open_freecad_form(c: &Ctx) -> Form {
 
 fn step_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    form.push(cope_field(c));
     let state = status_fields(c, &mut form);
-    let ready = built(c.app).is_some_and(|b| b.output.step.is_some());
+    let ready = built(c.app).is_some_and(|b| b.current && b.output.step.is_some());
     form.push(button(c, DOWNLOAD_STEP, "freecad.downloadStep", ready));
     build_controls(c, &mut form, &state);
     form.notes.push(c.t("genera.scope"));
@@ -964,6 +997,7 @@ fn selected_body(app: &BikeCraftApp, sel: &BTreeMap<String, String>, mesh: &bike
 
 fn bodies_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    form.push(cope_field(c));
     let mesh = match current_mesh(c.app) {
         Ok(mesh) => mesh,
         Err(error) => {
@@ -977,7 +1011,7 @@ fn bodies_form(c: &Ctx) -> Form {
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
         let state = status_fields(c, &mut form);
-        let ready = built(c.app).is_some_and(|b| b.output.body_steps.iter().any(|(name, _)| *name == body));
+        let ready = built(c.app).is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
         form.push(button(c, DOWNLOAD_BODY_STEP, "componentExport.step", ready));
         build_controls(c, &mut form, &state);
     } else {
@@ -988,6 +1022,7 @@ fn bodies_form(c: &Ctx) -> Form {
 
 fn mesh_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    form.push(cope_field(c));
     match current_mesh(c.app) {
         Ok(mesh) => {
             let triangles: usize = mesh.bodies.iter().map(|b| b.indices.len() / 3).sum();
@@ -1086,7 +1121,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
     let not_built = || lang.t("genera.idle").to_owned();
     match key {
         DOWNLOAD_STEP => {
-            let b = built(app).ok_or_else(not_built)?;
+            let b = built(app).filter(|b| b.current).ok_or_else(not_built)?;
             file("frame.step", b.output.step.clone().ok_or_else(not_built)?.into_bytes())
         }
         DOWNLOAD_VALIDATION => {
@@ -1099,7 +1134,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
             let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
             let body = selected_body(app, &sel, &mesh).ok_or_else(not_built)?;
             if key == DOWNLOAD_BODY_STEP {
-                let b = built(app).ok_or_else(not_built)?;
+                let b = built(app).filter(|b| b.current).ok_or_else(not_built)?;
                 let (_, step) = b.output.body_steps.iter().find(|(name, _)| *name == body).ok_or_else(not_built)?;
                 return file(&body_file_name(&body, "step"), step.clone().into_bytes());
             }

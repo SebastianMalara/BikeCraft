@@ -337,7 +337,7 @@ pub(super) fn bakfiets(document: &Value, resources: &Resources) -> CoreResult<Pl
     let neutral = &report["neutral"];
     let input_pin = vector(&report["input_pin_mm"])?;
     let output_pin = vector(&pose["fork_pin_mm"])?;
-    let mut plan = frame_plan(&frame, Space::Frame, resources)?;
+    let mut plan = frame_plan(&frame, Space::Frame, false, resources)?;
     for (role, diameter, wall) in [
         ("bakfiets_front_head", 44., 2.),
         ("bakfiets_upper_boom", 38., 1.2),
@@ -483,7 +483,7 @@ pub(super) fn tandem(document: &Value, resources: &Resources) -> CoreResult<Plan
     if graph.is_null() {
         return Err(rejected("Tandem CAD requires a spatially connected straight front without custom tubes, sleeves or rear triangle."));
     }
-    let mut plan = frame_plan(&frame, Space::Frame, resources)?;
+    let mut plan = frame_plan(&frame, Space::Frame, false, resources)?;
     plan.bodies.retain(|b| {
         !matches!(
             b.name.as_str(),

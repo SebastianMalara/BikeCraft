@@ -218,3 +218,54 @@ fn preview_tube_timing() {
         times.last().unwrap()
     );
 }
+
+/// #265: the preview cuts a fitted tube's end where each generator enters the
+/// cutter. A Ø20 × 2 tube along x butts a Ø40 cylinder along z at the origin:
+/// the side generators (y = ±10) start at √300 mm, and the solid stays closed
+/// with the stock's volume less the part inside the cylinder.
+#[test]
+fn fitted_tube_preview_shows_the_end_cut() {
+    use bikecraft_cad::{Body, EndCut, Shape};
+    let mut body = Body::new(
+        "tube",
+        Shape::FittedTube {
+            start: [0., 0., 0.],
+            end: [100., 0., 0.],
+            profile: vec![[0., 10.], [100., 10.], [100., 8.], [0., 8.]],
+            cuts: vec![EndCut {
+                start_mm: [0., 0., -40.],
+                end_mm: [0., 0., 40.],
+                outside_diameters_mm: [40., 40.],
+                evidence: Default::default(),
+            }],
+            volume_mm3: 0.,
+            bbox_mm: [[0.; 3]; 2],
+        },
+    );
+    let (bounds, volume) = check_mesh(&tessellate_body(&body).unwrap()).unwrap();
+    assert!((bounds[0][0] - 300_f64.sqrt()).abs() < 1e-4, "{bounds:?}");
+    assert!((bounds[1][0] - 100.).abs() < 1e-4, "{bounds:?}");
+    // Inside the cylinder: x < √(400 − y²) over the annulus 8 ≤ r ≤ 10.
+    let (rings, turns) = (200, 2000);
+    let mut removed = 0.;
+    for i in 0..rings {
+        let r = 8. + 2. * (i as f64 + 0.5) / rings as f64;
+        for j in 0..turns {
+            let y = r * (std::f64::consts::TAU * (j as f64 + 0.5) / turns as f64).cos();
+            removed += (400. - y * y).sqrt() * r;
+        }
+    }
+    removed *= 2. / rings as f64 * std::f64::consts::TAU / turns as f64;
+    let expected = std::f64::consts::PI * (100. - 64.) * 100. - removed;
+    assert!(
+        (volume / expected - 1.).abs() < 0.005,
+        "{volume} vs {expected}"
+    );
+
+    // A cut crosses the first wall transition of a tapered tube.
+    if let Shape::FittedTube { profile, .. } = &mut body.shape {
+        *profile = vec![[0., 10.], [100., 12.], [100., 10.], [19., 8.5], [0., 8.]];
+    }
+    let (bounds, _) = check_mesh(&tessellate_body(&body).unwrap()).unwrap();
+    assert_eq!(bounds[1], [100., 12., 12.]);
+}

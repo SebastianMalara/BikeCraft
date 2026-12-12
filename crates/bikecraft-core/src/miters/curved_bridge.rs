@@ -1,5 +1,7 @@
 //! Cope between a rear bridge and a curved stay, or between a curved bridge and a cylinder.
-use super::{bridge_target, decode_point, Options, Point, Section, Target, Template, EPS, STEPS};
+use super::{
+    bridge_target, decode_point, target, Options, Point, Section, Target, Template, EPS, STEPS,
+};
 
 mod arc_target;
 mod blend_target;
@@ -280,7 +282,7 @@ pub(super) fn study(
         (Mating::Arc(arc), report, limit)
     } else {
         let (start, end, diameters, index) = bridge_target(frame, host, origin)?;
-        let target = Target::new(start, end, diameters)?;
+        let target = target(start, end, diameters)?;
         let limit = stock.contact_limit(&target)?;
         let report = json!({
             "start_mm":start, "end_mm":end, "outside_diameters_mm":diameters,
