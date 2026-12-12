@@ -1667,6 +1667,10 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 // ----- all templates in one PDF (UX review of #294) ----------------------------------------------
 
 fn print_date() -> String {
+    // The byte-for-byte export fixtures must survive a change of day.
+    if cfg!(test) || crate::app::env("export_smoke").is_some() {
+        return "2026-01-01".into();
+    }
     crate::app::date(crate::app::unix_now())
 }
 

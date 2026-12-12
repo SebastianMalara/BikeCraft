@@ -613,7 +613,7 @@ fn stay_wraps_match_the_cut_order_and_printed_seam() {
         open(&mut a, doc.clone());
         a.open_command("miter_templates");
         let data = officina::pack_preview(&a).unwrap();
-        let revision = bikecraft_core::project_json::revision(&a.doc().document);
+        let revision = bikecraft_core::json::revision(&a.doc().document);
         assert!(data["stamp"].as_str().unwrap().contains(&revision[..8]));
         let templates = data["templates"].as_array().unwrap();
         let find = |joint: &str| templates.iter().position(|t| t["joint"] == lang.t(&format!("miter.joint.{joint}"))).unwrap();

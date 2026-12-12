@@ -1087,12 +1087,16 @@ impl<'a> Template<'a> {
             )
             .into();
         notes.quarters = self.quarters().map(str::to_owned);
-        notes.quarters[0].push_str(" 0°");
         if !self.sides[0].is_empty() {
             notes.quarters[1] = self.sides[0].into();
             notes.quarters[3] = self.sides[1].into();
         }
-        label(12., 72., 9., self.header.clone());
+        label(
+            12.,
+            71.,
+            9.,
+            format!("{} · {} 0° · {}", self.header, top, self.direction()),
+        );
         if let Some(h) = self.braze() {
             label(
                 12.,
@@ -1100,8 +1104,8 @@ impl<'a> Template<'a> {
                 9.,
                 format!("{} / {}", h.braze.as_deref().unwrap(), h.direction()),
             );
-            label(12., 55., 10., self.instructions()[0].into());
-            label(139., 55., 9., "100 x 100 mm".into());
+            label(106., 55., 10., self.instructions()[0].into());
+            label(171., 61., 9., "100 x 100 mm".into());
         }
         notes.legend=if self.drill {self.legend()} else {l.choose(
             "Lima fino alla linea più vicina al corpo del tubo, punto per punto. Continua = parete esterna, tratteggiata = interna.",
@@ -1117,8 +1121,6 @@ impl<'a> Template<'a> {
             "Imprima al 100 %. Mida ambos ejes antes de cortar.",
             "Imprimez à 100 %. Mesurez les deux axes avant la coupe.",
             "Imprima a 100 %. Meça os dois eixos antes de cortar.").into();
-        notes.print.push(' ');
-        notes.print.push_str(self.direction());
         notes
     }
 
@@ -2279,7 +2281,7 @@ mod tests {
     #[test]
     fn bench_symbols_use_winansi_in_both_languages() {
         for language in [Language::It, Language::En] {
-            let template = Template::drill("Ø × ° estremità", language, 80.);
+            let template = Template::drill("Ø × ° estremità", language, 80., false);
             let pdf = template.pdf(Paper::A4, "", "", None);
             assert!(String::from_utf8_lossy(&pdf).contains("/WinAnsiEncoding"));
             let mut text = Content::new();
@@ -2307,7 +2309,7 @@ mod tests {
     #[test]
     fn paper_width_is_compensated_once_and_dxf_keeps_the_nominal_seam() {
         let w = std::f64::consts::PI * 28.6;
-        let raw = Template::drill("Drill", Language::En, w);
+        let raw = Template::drill("Drill", Language::En, w, false);
         let print = raw.paper();
         assert!((print.width - 90.4778684).abs() < 0.00001);
         assert_eq!(print.clock[4][0][0], print.width);
