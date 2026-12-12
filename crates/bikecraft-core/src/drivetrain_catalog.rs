@@ -167,15 +167,18 @@ pub(super) fn derailleur(
     let mounts = || list(&specs["mounts"]).filter_map(Value::as_str);
     let mut checks = Map::new();
     checks.insert("mount".into(), fit_member(mount, mounts()));
-    checks.insert(
-        "rear_speeds".into(),
-        fit_member(
-            Some(drive.cog_count as u64),
-            list(&specs["rear_speed_options"])
-                .chain(std::iter::once(&specs["rear_speeds"]))
-                .filter_map(Value::as_u64),
-        ),
+    let mut speeds = fit_member(
+        Some(drive.cog_count as u64),
+        list(&specs["rear_speed_options"])
+            .chain(std::iter::once(&specs["rear_speeds"]))
+            .filter_map(Value::as_u64),
     );
+    // The listed speed count alone cannot rule out rear indexing.
+    if !front && speeds["status"] == "incompatible" {
+        speeds["status"] = json!("warning");
+        speeds["reason"] = json!("check_cable_pull");
+    }
+    checks.insert("rear_speeds".into(), speeds);
     let front_difference = f64::from(drive.largest_ring - drive.smallest_ring);
     if let Some(cassette) = cassette {
         let cassette_system = interface(cassette, "shift_ecosystem");
@@ -755,7 +758,7 @@ mod tests {
         .unwrap();
         let problems = &result["problems"];
         assert_eq!(problems[0], json!({}));
-        assert_eq!(problems[1]["rear_speeds"]["status"], "incompatible");
+        assert_eq!(problems[1]["rear_speeds"]["status"], "warning");
         assert_eq!(problems[1]["rear_speeds"]["required"], 10);
         assert_eq!(problems[1]["rear_speeds"]["component"], json!([12]));
         assert_eq!(problems[2]["largest_cog"]["status"], "incompatible");
@@ -779,8 +782,11 @@ mod tests {
         )
         .unwrap();
         let problems = &result["problems"][0];
-        assert!(problems.get("smallest_cog").is_none(), "{problems}");
-        assert!(problems.get("largest_cog").is_none(), "{problems}");
+        assert_eq!(
+            problems,
+            &json!({"rear_speeds": {"status": "warning", "reason": "check_cable_pull",
+                                     "required": 11, "component": [12]}})
+        );
     }
 
     #[test]
@@ -853,6 +859,10 @@ mod tests {
             "incompatible"
         );
         assert_eq!(result["problems"][0]["chainline"]["status"], "incompatible");
+        assert_eq!(
+            result["problems"][0]["rear_speeds"]["status"],
+            "incompatible"
+        );
         let result = picker(
             &json!({
                 "slot":"rear_derailleur", "selection":selected,

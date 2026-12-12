@@ -1180,6 +1180,13 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
             };
             let copy = check_label(key);
             let label = if copy.is_empty() { key.replace('_', " ") } else { c.t(copy) };
+            if check["reason"] == "check_cable_pull" {
+                let what = c
+                    .lang
+                    .f("driveCompat.cablePull", &[("speeds", &fit_value(&check["component"])), ("count", &fit_value(&check["required"]))]);
+                result.push((1, vec![label, c.t("driveCompat.toVerify"), format!("{part}\n{what}")]));
+                continue;
+            }
             let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
             let what = match verdict {
                 "unknown" => match (missing(&check["required"]), missing(&check["component"])) {

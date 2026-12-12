@@ -371,9 +371,7 @@ fn compatibility_displays_known_catalog_mismatches() {
     app.open_command("drive_compat");
     let error = app.lang().t("driveWizard.verdict.error");
     let table = observed_table(app);
-    for label in ["driveWizard.mount", "driveWizard.rearSpeeds"] {
-        assert!(table.iter().any(|r| r[0] == app.lang().t(label) && r[1] == error), "{table:?}");
-    }
+    assert!(table.iter().any(|r| r[0] == app.lang().t("driveWizard.mount") && r[1] == error), "{table:?}");
 }
 
 fn incompatible(app: &BikeCraftApp) -> Value {
@@ -1008,11 +1006,9 @@ fn compatibility_lists_each_open_requirement_and_where_to_fill_it() {
     assert!(mount[2].contains("RD-RX822-SGS"), "the part by name: {mount:?}");
     assert!(mount[2].contains(lang.t("cmd.derailleurs")), "where to fill it: {mount:?}");
     assert!(mount[2].contains(lang.t("driveParts.mount.udh_with_hanger")), "the mount by name: {mount:?}");
-    // The 12-speed derailleur on 10 cogs is listed with both counts, failures first.
+    // The cable pull advisory comes before the unknown mount.
     let speeds = table.iter().position(|r| r[0] == lang.t("driveWizard.rearSpeeds")).expect("speed row");
-    assert_eq!(table[speeds][1], lang.t("driveWizard.verdict.error"));
-    let both = format!("{}: 10 · {}: 12", lang.t("driveCompat.project"), lang.t("driveCompat.catalog"));
-    assert!(table[speeds][2].contains(&both), "{:?}", table[speeds]);
+    assert_eq!(table[speeds][1], lang.t("driveCompat.toVerify"));
     assert!(speeds < table.iter().position(|r| r[0] == lang.t("driveWizard.mount")).unwrap());
     let form = app.form().unwrap();
     assert!(form.read_only);
@@ -1047,6 +1043,12 @@ fn configurator_keeps_a_12_speed_derailleur_on_11_speeds_with_a_warning() {
     let drive = &app.doc().document["drivetrain"];
     assert_eq!(drive["catalog"]["rear_derailleur_id"], RX822);
     assert_eq!(drive["cassette"].as_array().unwrap().len(), 11);
+    app.settings.lang = bikecraft_egui::i18n::Lang::En;
+    app.open_command("drive_compat");
+    let table = observed_table(app);
+    let speeds = table.iter().find(|r| r[0] == app.lang().t("driveWizard.rearSpeeds")).expect("speed row");
+    assert_eq!(speeds[1], "To verify");
+    assert!(speeds[2].contains("12 vs 11") && speeds[2].contains("cable pull"), "{speeds:?}");
 }
 
 #[test]

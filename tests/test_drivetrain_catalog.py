@@ -73,7 +73,7 @@ def test_derailleur_selection_and_fit_round_trip():
     document['drivetrain']['catalog']['rear_derailleur_mount'] = 'full_mount_udh'
     solved = native_runtime.run('assembly.solve', {'document': document})['drivetrain']['catalog']
     assert solved['rear_derailleur']['checks']['mount']['status'] == 'incompatible'
-    assert solved['rear_derailleur']['checks']['rear_speeds']['status'] == 'incompatible'
+    assert solved['rear_derailleur']['checks']['rear_speeds']['status'] == 'warning'
     reopened = load_project(json.loads(json.dumps(document)))
     assert reopened.drivetrain.catalog.rear_derailleur_id == 'shimano-rd-r9250'
     assert resolve_assembly(reopened)['drivetrain']['catalog'] == solved
@@ -87,15 +87,19 @@ def test_smallest_cog_is_a_minimum_in_python_and_rust(smallest, status):
     teeth = [smallest, 13, 15, 18, 21, 24, 28, 33, 39, 45, 51]
     rings = [SimpleNamespace(teeth=40, chainline_mm=45.)]
     cogs = [SimpleNamespace(teeth=t, chainline_mm=42.) for t in teeth]
-    python = derailleur(record, None, None, rings, cogs)['checks']['smallest_cog']
-    assert python['status'] == status
-    assert python['component'] == {'min': 10, 'max': None}
+    python = derailleur(record, None, None, rings, cogs)['checks']
+    assert python['smallest_cog']['status'] == status
+    assert python['smallest_cog']['component'] == {'min': 10, 'max': None}
+    assert python['rear_speeds'] == {
+        'status': 'warning', 'reason': 'check_cable_pull', 'required': 11, 'component': [12],
+    }
     rust = native_runtime.run('drivetrain.picker', {
         'slot': 'rear_derailleur', 'candidates': [{'id': record['id']}],
         'selection': {'chainrings': [{'teeth': 40, 'chainline_mm': 45.}],
                       'cassette': [{'teeth': t, 'chainline_mm': 42.} for t in teeth]},
-    })['problems'][0].get('smallest_cog')
-    assert rust == (None if status == 'compatible' else python)
+    })['problems'][0]
+    assert rust.get('smallest_cog') == (None if status == 'compatible' else python['smallest_cog'])
+    assert rust['rear_speeds'] == python['rear_speeds']
 
 
 def test_saved_retired_cassette_keeps_the_project_gearing():
