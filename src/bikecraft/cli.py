@@ -225,7 +225,7 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
-    p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON', description='Each mount takes reference/distance_mm/clock_deg or the shared placement object (docs/specs/feature-placement.md): reference start|end|percent|joint|miter_start|miter_end, offset_mm, around angle|perimeter|face. thread M5|M4|M5_rivnut|plain (plain needs bore_diameter_mm).')
+    p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON', description='Each mount takes reference/distance_mm/clock_deg or the shared placement object (docs/specs/feature-placement.md): reference start|end|percent|joint|miter_start|miter_end, offset_mm, around angle|perimeter|face. thread M5|M4|M5_rivnut|plain (plain needs bore_diameter_mm). For a brazed M5 shifter pair use the down-tube-shifters preset parameters with trunnions, joint down_head_joint, offset_mm -120 and angle_deg 90. No tube drilling.')
     p.add_argument('spec', type=Path)
     p.add_argument('mounts', type=Path)
     p=sub.add_parser('rider', help='Study rider position or save its settings in the project')

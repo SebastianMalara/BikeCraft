@@ -150,3 +150,20 @@ def test_inventory_operations_fixtures_and_proofs_remain_linked():
         assert row['tests'] and set(row['tests']) <= proofs
         for fixture in row['fixtures']:
             assert (Path(matrix['fixture_root']) / fixture).is_file(), fixture
+
+
+def test_accessories_cli_preserves_brazed_shifter_pair(tmp_path):
+    from bikecraft import component_library, native_runtime
+    from bikecraft.accessories import AccessoryMount
+
+    preset = next(p for p in component_library.library()['presets'] if p['id'] == 'down-tube-shifters')
+    component_library.validate_preset(preset)
+    spec, mounts = tmp_path / 'frame.json', tmp_path / 'pair.json'
+    spec.write_text(json.dumps(native_runtime.run('project.new', {'preset': 'road'})['document']))
+    mounts.write_text(json.dumps([{'id': 'pair', **preset['parameters']}]))
+    result = invoke('accessories', str(spec), str(mounts))
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert AccessoryMount.model_validate(doc['accessories'][0]).trunnions.routing == 'exposed'
+    report = native_runtime.run('frame.workshop', {'document': doc})
+    assert report['drilling']['holes'] == [] and 'pair' not in report['drilling_csv']

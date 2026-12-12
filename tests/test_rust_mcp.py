@@ -105,7 +105,9 @@ async def golden_cases(python):
         "frame_bag_template_pdf": {**bag, "paper": "a4"},
         "assembly_cargo": {**bike, "changes": {"frame_bag": {}}},
         "assembly_cables": {**bike, "changes": None},
-        "assembly_accessories": {**bike, "mounts": [{"id": "test", "tube": "seat_tube"}]},
+        "assembly_accessories": {**bike, "mounts": [{"id": "test", "tube": "seat_tube"}, {
+            "id": "shifters", "equipment": "bosses", "trunnions": {"routing": "stops"},
+            "placement": {"reference": "joint", "joint": "down_head_joint", "offset_mm": -120, "angle_deg": 90}}]},
         "project_rider": {"document": equipped["document"], "phase_deg": 15, "include_frames": True},
         "assembly_rider": {**bike, "configuration": None},
         "project_fit": {**bike, "measurements": {"saddle_height": 720}},

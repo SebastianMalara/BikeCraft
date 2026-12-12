@@ -10,6 +10,21 @@ from .tubing import _at, sample_section
 from .geometry import add, cross, norm, scale, sub, unit
 
 
+class ShifterPair(StrictModel):
+    style: Literal['flats', 'square'] = 'flats'
+    flat_deg: float = Field(default=0, ge=-180, le=180, strict=True)
+    hardware: str = Field(default='', max_length=64, pattern=r'^[^\x00-\x1f\x7f]*$')
+    routing: Literal['exposed', 'stops', 'adapters', 'continuous'] = 'exposed'
+    right_stop: str = Field(default='', max_length=32)
+    left_stop: str = Field(default='', max_length=32)
+    bar_shifters: bool = Field(default=False, strict=True)
+    lever_length_mm: float = Field(default=0, ge=0, le=150, strict=True)
+    lever_width_mm: float = Field(default=0, ge=0, le=50, strict=True)
+    start_deg: float = Field(default=0, ge=-180, le=180, strict=True)
+    end_deg: float = Field(default=0, ge=-180, le=180, strict=True)
+    lock_deg: float = Field(default=0, ge=0, le=110, strict=True)
+
+
 class AccessoryMount(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,31}$')
     tube: Literal['down_tube', 'top_tube', 'seat_tube', 'head_tube', 'fork_left', 'fork_right',
@@ -25,6 +40,7 @@ class AccessoryMount(StrictModel):
     thread: Literal['M4', 'M5', 'M5_rivnut', 'plain'] | None = Field(default=None, exclude_if=lambda v: v is None)
     bore_diameter_mm: float | None = Field(default=None, ge=3, le=12, strict=True, exclude_if=lambda v: v is None)
     preset: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,64}$', exclude_if=lambda v: v is None)
+    trunnions: ShifterPair | None = Field(default=None, exclude_if=lambda v: v is None)
     equipment: Literal['bosses', 'cage', 'bottle'] = 'bottle'
     bottle_diameter_mm: float = Field(default=74, ge=35, le=150, strict=True)
     bottle_height_mm: float = Field(default=190, ge=60, le=400, strict=True)
@@ -32,6 +48,14 @@ class AccessoryMount(StrictModel):
 
     @model_validator(mode='after')
     def check_bore(self):
+        p = self.placement
+        if self.preset == 'down-tube-shifters' and self.trunnions is None:
+            raise ValueError('Missing shifter pair parameters')
+        if self.trunnions is not None and not (
+                self.tube == 'down_tube' and self.count == 2 and self.equipment == 'bosses'
+                and self.thread in (None, 'M5') and p and p.joint == 'down_head_joint'
+                and p.offset_mm < 0 and p.angle_deg is not None and 1 <= p.angle_deg <= 179):
+            raise ValueError('Invalid down tube shifter pair or placement')
         if ((self.thread == 'plain') != (self.bore_diameter_mm is not None)
                 or (self.bore_diameter_mm or 0) >= self.boss_diameter_mm):
             raise ValueError('Invalid accessory mount parameters')
