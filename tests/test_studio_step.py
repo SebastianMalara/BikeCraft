@@ -6,8 +6,11 @@ optional OCP backend and the local native core only.
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import threading
+import time
 
 import pytest
 
@@ -15,6 +18,8 @@ from bikecraft import native_runtime, step_ocp
 from test_studio import request, studio  # noqa: F401  (pytest fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
+# bikecraft.studio keeps the newest 50 direct exports per directory.
+DIRECT_EXPORTS_KEPT = 50
 ASSETS = ROOT / 'src/bikecraft/studio_assets'
 LOCALES = ('messages.js', 'messages-de.js', 'messages-es.js', 'messages-fr.js', 'messages-pt.js')
 HAS_OCP = importlib.util.find_spec('OCP') is not None
@@ -175,6 +180,95 @@ def test_step_route_builds_verified_step_and_serves_hash_checked_download(studio
     assert request(studio, 'GET', second['download'], raw_response=True)[0] == 200
     # The route never changes the editor's project.
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def direct_step_build(created):
+    def build(snapshot, root):
+        folder = Path(root) / f'step-ocp-export-{len(created)}'
+        folder.mkdir(parents=True)
+        file = folder / 'model.step'
+        file.write_bytes(b'ISO-10303-21; export ' + str(len(created)).encode())
+        created.append(file)
+        return {'path': str(file), 'sha256': hashlib.sha256(file.read_bytes()).hexdigest(),
+                'document_sha256': canonical_sha(snapshot), 'backend': 'ocp', 'profile': 'frame',
+                'ocp_version': '8.0.1.1', 'solid_count': 9, 'validated_bodies': 9,
+                'body_kinds': {}, 'limitations': []}
+    return build
+
+
+@requires_native
+def test_direct_step_exports_expire_by_age_and_count(studio, output, monkeypatch, tmp_path):
+    _, initial = request(studio, 'GET', '/api/project')
+    payload = {'document': tubular_frame(), 'core': initial['core']}
+    created = []
+    monkeypatch.setattr(step_ocp, 'build_new_step', direct_step_build(created))
+    code, old = request(studio, 'POST', '/api/step-build', payload, initial['token'])
+    assert code == 200, old
+    ancient = time.time() - 40 * 86400
+    os.utime(created[0].parent, (ancient, ancient))
+    # A CLI output saved next to the Studio directory is not a Studio download.
+    saved = tmp_path / 'step-ocp-saved'
+    saved.mkdir()
+    (saved / 'model.step').write_bytes(b'CLI output')
+    fillers = []
+    for index in range(DIRECT_EXPORTS_KEPT + 5):
+        folder = output / f'step-ocp-filler-{index:02d}'
+        folder.mkdir()
+        (folder / 'model.step').write_bytes(b'filler')
+        stamp = time.time() - 3600 + index
+        os.utime(folder, (stamp, stamp))
+        fillers.append(folder)
+    code, recent = request(studio, 'POST', '/api/step-build', payload, initial['token'])
+    assert code == 200, recent
+    assert not created[0].parent.exists()
+    assert request(studio, 'GET', old['download'])[0] == 404
+    # The age limit deletes the old export; the count limit keeps the newest.
+    assert all(folder.exists() for folder in fillers[5:])
+    assert all(not folder.exists() for folder in fillers[:5])
+    assert saved.is_dir() and (saved / 'model.step').read_bytes() == b'CLI output'
+    assert created[-1].parent.exists()
+    assert request(studio, 'GET', recent['download'], raw_response=True)[0] == 200
+    assert len(list(output.iterdir())) == DIRECT_EXPORTS_KEPT + 1
+
+
+@requires_native
+def test_direct_step_download_racing_cleanup_serves_the_opened_file(studio, output, monkeypatch):
+    _, initial = request(studio, 'GET', '/api/project')
+    payload = {'document': tubular_frame(), 'core': initial['core']}
+    created = []
+    monkeypatch.setattr(step_ocp, 'build_new_step', direct_step_build(created))
+    code, first = request(studio, 'POST', '/api/step-build', payload, initial['token'])
+    assert code == 200, first
+    bytes_served = created[0].read_bytes()
+    ancient = time.time() - 40 * 86400
+    os.utime(created[0].parent, (ancient, ancient))
+    opened, proceed = threading.Event(), threading.Event()
+    real_open = Path.open
+
+    def hold_open(self, *args, **kwargs):
+        stream = real_open(self, *args, **kwargs)
+        if self == created[0]:
+            opened.set()
+            assert proceed.wait(10)
+        return stream
+
+    monkeypatch.setattr(Path, 'open', hold_open)
+    response = {}
+    thread = threading.Thread(target=lambda: response.update(
+        answer=request(studio, 'GET', first['download'], raw_response=True)))
+    thread.start()
+    assert opened.wait(10)
+    try:
+        code, second = request(studio, 'POST', '/api/step-build', payload, initial['token'])
+        assert code == 200, second
+        assert not created[0].parent.exists()  # cleanup ran while the download held the file open
+    finally:
+        proceed.set()
+        thread.join(10)
+    assert not thread.is_alive()
+    code, headers, data = response['answer']
+    assert code == 200 and data == bytes_served
+    assert request(studio, 'GET', first['download'])[0] == 404
 
 
 def test_generate_3d_dialog_uses_the_direct_step_route():
