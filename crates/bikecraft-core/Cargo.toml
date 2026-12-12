@@ -20,6 +20,7 @@ bikecraft-cad = { path = "../bikecraft-cad" }
 bikecraft-stock = { path = "../bikecraft-stock", optional = true }
 base64 = "0.22.1"
 pdf-writer = "0.14.0"
+sha2 = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 

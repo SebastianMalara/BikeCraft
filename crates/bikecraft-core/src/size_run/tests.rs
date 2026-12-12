@@ -1,0 +1,198 @@
+use super::*;
+use crate::documents;
+
+fn resources() -> Resources {
+    Resources::from_catalog(
+        &serde_json::from_str(include_str!("../../../../src/bikecraft/data/catalog.json")).unwrap(),
+    )
+    .unwrap()
+}
+fn preview(size: &str, res: &Resources) -> Value {
+    let doc = projects::new(&format!("metal_endurance_road_{size}"), Some("Ridge"), res).unwrap();
+    json!({"document":doc,"action":"preview","rules":{"height":1756,"height_step":50,"group":"male","clearance":50}})
+}
+fn apply(mut p: Value, res: &Resources) -> Value {
+    let before = run(&p, res).unwrap();
+    for row in before["rows"].as_array().unwrap() {
+        if row["selected"] == true {
+            assert!(row["error"].is_null(), "{} {}", row["label"], row["error"])
+        }
+    }
+    p["action"] = json!("apply");
+    p["expected"] = before["expected"].clone();
+    run(&p, res).unwrap()["document"].take()
+}
+
+#[test]
+fn endurance_run_checks_ground_and_independent_rider_measurements() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    let result = run(&p, &res).unwrap();
+    assert!(result.get("document").is_none());
+    let rows = &result["rows"];
+    for (i, (name, head, stand)) in [
+        ("XS", 108.6, 726.8),
+        ("S", 135.9, 755.7),
+        ("M", 163.1, 784.6),
+        ("L", 191.4, 815.5),
+        ("XL", 219.6, 846.3),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = &rows[i];
+        assert_eq!(r["label"], name);
+        assert!(r["error"].is_null(), "{}", r["error"]);
+        assert_eq!(r["repeated"], i == 0 || i == 4);
+        for (k, v) in [
+            ("head_length", head),
+            ("head_angle", 72.75),
+            ("seat_angle", 73.5),
+            ("standover", stand),
+            ("chainstay", 421.),
+            ("bb_drop", 76.),
+        ] {
+            let actual = r["solved"][k].as_f64().unwrap();
+            assert!((actual - v).abs() < 0.1, "{name} {k} {actual} expected {v}");
+        }
+        assert_eq!(r["toe"]["status"], "unchecked");
+    }
+    for (k, n) in [
+        ("inseam", 845.),
+        ("arm", 660.),
+        ("torso", 593.),
+        ("foot", 271.),
+    ] {
+        assert_eq!(rows[2]["rider"][k].as_f64(), Some(n));
+    }
+    p["rules"]["rows"] = json!({"-2":{"inseam":770}});
+    let amended = run(&p, &res).unwrap();
+    assert_eq!(amended["rows"][0]["solved"], rows[0]["solved"]);
+    assert!((amended["rows"][0]["rider"]["shortfall"].as_f64().unwrap() - 6.8).abs() < 0.1);
+    p["rules"]["group"] = json!("female");
+    p["rules"]["height"] = json!(1829);
+    p["rules"]["height_step"] = json!(1);
+    let female = run(&p, &res).unwrap();
+    assert!(female["rows"][2]["rider"]["estimate"].is_object());
+    assert!(female["rows"][3]["rider"]["estimate"].is_null());
+    assert_eq!(female["rows"][0]["rider"]["inseam"], 770.);
+}
+
+#[test]
+fn any_base_numeric_one_sided_duplicates_and_locks() {
+    let res = resources();
+    let mut p = preview("l", &res);
+    let result = run(&p, &res).unwrap();
+    let rows = result["rows"].as_array().unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|r| r["label"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["S", "M", "L", "XL", "XXL"]
+    );
+    assert_eq!(rows[0]["repeated"], false);
+    assert_eq!(rows[3]["repeated"], true);
+    assert!((number(&rows[0]["targets"], "stack").unwrap() - 555.).abs() < 0.01);
+    p["rules"] = json!({"base":"54","larger":0,"rows":{"-1":{"label":"54"}}});
+    assert!(run(&p, &res).unwrap_err().path.ends_with("/-1/label"));
+    p["rules"]["rows"] = json!({});
+    assert_eq!(run(&p, &res).unwrap()["rows"][0]["label"], "52");
+    p["document"]["constraints"]["locked_fields"] = json!(["head_length"]);
+    let locked = run(&p, &res).unwrap();
+    assert_eq!(locked["failed"], 2);
+    assert!(locked["rows"][0]["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("head_length"));
+    p["action"] = json!("apply");
+    p["expected"] = locked["expected"].clone();
+    assert!(run(&p, &res).is_err());
+}
+
+#[test]
+fn family_reopens_rejects_stale_and_protects_manual_changes() {
+    let res = resources();
+    let p = preview("m", &res);
+    let first = apply(p.clone(), &res);
+    assert_eq!(single(&first), p["document"]);
+    let parsed: Value = serde_json::from_str(&crate::json::pretty(&first)).unwrap();
+    let doc = documents::load_document(&parsed).unwrap();
+    assert_eq!(revision(&first), revision(&doc));
+    let mut edit = activate(&doc, -1).unwrap();
+    edit["geometry"]["reach"] = json!(374.);
+    let mut base = activate(&edit, 0).unwrap();
+    let old = run(&json!({"document":base,"action":"preview"}), &res).unwrap();
+    base["geometry"]["reach"] = json!(388.);
+    assert_eq!(
+        run(
+            &json!({"document":base,"action":"apply","expected":old["expected"]}),
+            &res
+        )
+        .unwrap_err()
+        .code,
+        "stale_revision"
+    );
+    let updated = apply(
+        json!({"document":base,"action":"preview","rules":{"rows":{"-1":{"label":"Small"}}}}),
+        &res,
+    );
+    let again = apply(json!({"document":updated,"action":"preview"}), &res);
+    assert_eq!(again["size_family"]["members"].as_array().unwrap().len(), 5);
+    assert_eq!(again["size_family"]["members"][1]["label"], "Small");
+    assert!(
+        (activate(&again, -1).unwrap()["geometry"]["reach"]
+            .as_f64()
+            .unwrap()
+            - 374.)
+            .abs()
+            < 0.01
+    );
+    assert_eq!(revision(&updated), revision(&again));
+}
+
+#[test]
+fn assembly_wheel_override_and_explicit_exclusion() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    p["document"] = assembly::promote_document(&p["document"]).unwrap();
+    p["rules"]["rows"] = json!({"-2":{"wheel_bsd":584},"2":{"stack":-10}});
+    let preview = run(&p, &res).unwrap();
+    assert_eq!(preview["failed"], 1);
+    assert_eq!(preview["rows"][0]["toe"]["status"], "unchecked");
+    p["selected"] = json!([-2, -1, 1]);
+    let family = apply(p, &res);
+    assert_eq!(
+        family["frame"]["size_family"]["members"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let xs = activate(&family, -2).unwrap();
+    assert_eq!(xs["wheels"]["front"]["rim_bsd_mm"], 584.);
+    assert_eq!(family["wheels"]["front"]["rim_bsd_mm"], 622.);
+    assert_eq!(assembly::normalize(&xs).unwrap(), xs);
+}
+
+#[test]
+fn toe_samples_distinguish_missing_contact_and_clear_samples() {
+    let angle = 15_f64.to_radians();
+    let mut solved = json!({"geometry":{"points":{"head_top":[0.,0.,0.]},"steering_axis":[0.,0.,1.]},
+        "wheels":{"front":{"center_mm":[0.,0.,0.],"profiles":{"tire":[[-5.,95.],[5.,95.],[5.,105.],[-5.,105.]]}}},
+        "drivetrain":{"primitives":[{"id":"shoe_left","origin_mm":[100.*angle.cos(),100.*angle.sin(),0.],
+        "x_axis":[1.,0.,0.],"y_axis":[0.,1.,0.],"z_axis":[0.,0.,1.],
+        "outline_mm":[[-1.,-1.],[1.,-1.],[1.,1.],[-1.,1.]],"height_mm":2.}]}});
+    let sample = crate::steering::toe_samples(&solved).unwrap();
+    assert_eq!(sample["side"], "left");
+    assert_eq!(sample["angle_deg"], 15.);
+    solved["drivetrain"]["primitives"][0]["origin_mm"] = json!([200., 0., 0.]);
+    assert_eq!(
+        crate::steering::toe_samples(&solved).unwrap()["status"],
+        "no_contact_in_samples"
+    );
+    solved["drivetrain"]["primitives"] = json!([]);
+    assert_eq!(
+        crate::steering::toe_samples(&solved).unwrap()["missing"],
+        "shoes"
+    );
+}

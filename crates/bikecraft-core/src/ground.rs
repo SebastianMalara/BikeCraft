@@ -284,7 +284,7 @@ pub fn controls(
     controls
 }
 
-fn measure(document: &Value, res: &crate::Resources) -> CoreResult<Value> {
+pub(crate) fn measure(document: &Value, res: &crate::Resources) -> CoreResult<Value> {
     let effective = if document["assembly_version"].is_number() {
         crate::assembly::effective_geometry(document)?
     } else {

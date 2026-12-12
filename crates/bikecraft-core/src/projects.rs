@@ -43,6 +43,18 @@ fn metal_starters() -> impl Iterator<Item = (&'static MetalFamily, &'static Meta
         .flat_map(|family| family.sizes.iter().map(move |size| (family, size)))
 }
 
+/// S→M and M→L increments. The rider's actual frame remains the origin.
+pub fn size_steps(id: &str) -> Option<(&'static str, &'static str, [[f64; 3]; 2])> {
+    let (family, size) = metal_starters().find(|(f, s)| s.id == id || f.id == id)?;
+    let delta = |i: usize| {
+        ["stack", "reach", "seat_length"].map(|k| {
+            family.sizes[i + 1].geometry[k].as_f64().unwrap()
+                - family.sizes[i].geometry[k].as_f64().unwrap()
+        })
+    };
+    Some((&family.id, &size.size, [delta(0), delta(1)]))
+}
+
 fn err(s: &str) -> CoreError {
     CoreError::geometry(s)
 }
