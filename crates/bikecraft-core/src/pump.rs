@@ -157,6 +157,7 @@ impl TubeStudy {
             .collect::<CoreResult<Vec<_>>>()?;
         let radius_bound = match host {
             Host::Standard(_, radius) => *radius,
+            Host::ProfiledStay(_, profile, _) => profile.envelope() / 2.,
             Host::TaperedHead(_, [lower, upper]) => lower.max(*upper),
             Host::Custom(..) => {
                 let sections = geometry["tubing"][tube]["sections"]

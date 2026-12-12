@@ -499,7 +499,9 @@ def test_curved_bridge_profiles_intersect_the_real_finite_cutter():
         assert result['source']['path_kind'] == 'arc'
         assert result['source']['study_scope'] == scope
         assert result['target']['mating_stay_role'] == host
-        assert result['template_svg'] is result['template_export'] is None
+        assert 'bend-datum' in result['template_svg']
+        assert result['source']['bend_start_mm'] == 0
+        assert result['template_export']['format'] == 'dxf'
         target = result['target']
         axis = unit(sub(target['end_mm'], target['start_mm']))
         radius = target['outside_diameters_mm'][0] / 2
@@ -558,7 +560,7 @@ def test_bridge_miters_on_a_finite_stay_arc(rise):
             'measure_volume': True, 'template_format': 'dxf',
         })
         assert result['status'] == 'lateral_contact'
-        assert bool(result['template_export']) == (rise == 0)
+        assert result['template_export']['format'] == 'dxf'
         target = result['target']
         assert target['path_kind'] == 'arc'
         assert target['mating_stay_role'] == 'seat_' + side
@@ -627,7 +629,7 @@ def test_bridge_miter_crosses_the_tangent_stay_join(rise, offset):
     report = native_runtime.run('frame.miter', {'document':raw, 'joint':'seat_bridge_left',
                                                'template_format':'dxf', 'measure_volume':True})
     assert report['status'] == 'lateral_contact'
-    assert bool(report['template_export']) == (rise == 0)
+    assert report['template_export']['format'] == 'dxf'
     target = report['target']
     assert target['path_kind'] == 'blend'
     first, second = target['segments']

@@ -224,6 +224,9 @@ const FOOTER: f64 = 33.;
 pub(crate) enum Export {
     Pdf(Paper, Option<PrintInk>),
     Dxf,
+    /// Keep a preview's development for a later PDF or DXF job.
+    #[serde(skip)]
+    Prepared,
 }
 
 #[derive(Clone, Default)]
@@ -338,6 +341,9 @@ pub(crate) struct Template<'a> {
     drill: bool,
     /// #244: a flat 1:1 pattern without clock lines.
     flat: bool,
+    sides: [&'a str; 2],
+    header: String,
+    bend: Option<f64>,
 }
 
 /// A socket mark: the developed line and its depth past the square cut.
@@ -374,11 +380,14 @@ impl<'a> Template<'a> {
             holes: Vec::new(),
             drill: false,
             flat: false,
+            sides: [""; 2],
+            header: String::new(),
+            bend: None,
         }
     }
 
     /// A 1:1 drill-only wrap: the datum line at y = 0 and the quarter lines.
-    pub(crate) fn drill(label: &'a str, language: Language, wrap: f64) -> Self {
+    pub(crate) fn drill(label: &'a str, language: Language, wrap: f64, from_top: bool) -> Self {
         let clock = std::array::from_fn(|i| wrap * i as f64 / 4.);
         let mut template = Self::new(
             label,
@@ -389,6 +398,26 @@ impl<'a> Template<'a> {
         );
         template.language = language;
         template.drill = true;
+        template.header = if from_top {
+            language.choose(
+                "Dal lato sella",
+                "From the saddle end",
+                "Ab Sattelende",
+                "Desde el sillín",
+                "Depuis la selle",
+                "A partir do selim",
+            )
+        } else {
+            language.choose(
+                "Dall’inizio del tubo",
+                "From the tube start",
+                "Ab Rohranfang",
+                "Desde el inicio del tubo",
+                "Depuis le début du tube",
+                "A partir do início do tubo",
+            )
+        }
+        .to_owned();
         template
     }
 
@@ -590,6 +619,9 @@ impl<'a> Template<'a> {
             holes: Vec::new(),
             drill: false,
             flat: false,
+            sides: [""; 2],
+            header: String::new(),
+            bend: None,
         }
     }
 
@@ -626,6 +658,90 @@ impl<'a> Template<'a> {
         self
     }
 
+    pub(crate) fn with_guides(
+        mut self,
+        side: [f64; 3],
+        shape: &str,
+        bend: Option<f64>,
+        proxy: bool,
+    ) -> Self {
+        let l = self.language;
+        let (mut sides, positive) = if side[1].abs() >= side[0].abs() {
+            (
+                [
+                    l.choose("SX", "LEFT", "LINKS", "IZQ", "GAUCHE", "ESQ"),
+                    l.choose("DX", "RIGHT", "RECHTS", "DER", "DROITE", "DIR"),
+                ],
+                side[1],
+            )
+        } else {
+            (
+                [
+                    l.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"),
+                    l.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS"),
+                ],
+                side[0],
+            )
+        };
+        if positive < 0. {
+            sides.reverse();
+        }
+        self.sides = sides;
+        let kind = match shape {
+            "oval" => l.choose("ovale", "oval", "oval", "oval", "ovale", "oval"),
+            "tapered" => l.choose(
+                "conico", "tapered", "konisch", "cónico", "conique", "cónico",
+            ),
+            _ => l.choose("tondo", "round", "rund", "redondo", "rond", "redondo"),
+        };
+        if !self.drill {
+            self.header = format!(
+                "{} {kind}",
+                l.choose("Incontro", "Host", "Anschluss", "Unión", "Raccord", "União")
+            );
+        }
+        if proxy {
+            self.header += l.choose(
+                " · Stima, verificare",
+                " · Proxy, verify stock",
+                " · Annahme prüfen",
+                " · Estimación, verificar",
+                " · Estimation à vérifier",
+                " · Estimativa, conferir",
+            );
+        }
+        if let Some(at) = bend {
+            let text = l
+                .choose(
+                    "Inizio curva a {} mm da questo lato",
+                    "Bend starts {} mm from this end",
+                    "Biegung ab {} mm vom Ende",
+                    "Curva a {} mm del extremo",
+                    "Courbe à {} mm de ce bout",
+                    "Curva a {} mm desta ponta",
+                )
+                .replace("{}", &l.number(at, 1));
+            self.header += &format!(" · {text}");
+            self.depth = self.depth.max(at);
+            self.bend = bend;
+            for line in &mut self.clock {
+                line[1][1] = self.depth + 5.;
+            }
+        }
+        self
+    }
+
+    fn direction(&self) -> &'static str {
+        self.language.choose(
+            "Stampa fuori. Traccia un solo riferimento lungo tutto il tubo.",
+            "Printed side out. Scribe one seam along the whole tube.",
+            "Druck außen. Eine Bezugslinie über die volle Rohrlänge anreißen.",
+            "Impresión fuera. Marca una línea a lo largo de todo el tubo.",
+            "Impression dehors. Tracer un seul repère sur toute la longueur.",
+            "Impressão fora. Trace uma linha em todo o tubo.",
+        )
+    }
+
     /// #294: the 1:1 geometry the export worker tiles onto paper.
     pub(crate) fn geometry(&self) -> Value {
         let hole_paths: Vec<Value> = self
@@ -637,15 +753,13 @@ impl<'a> Template<'a> {
             .holes
             .iter()
             .map(|hole| {
-                json!({
-                    "text": hole.caption[1],
-                    "x": hole.center[0] + hole.radius + 2.,
-                    "y": hole.center[1] - hole.radius - 1.,
-                })
+                let [x, y] = hole.label(self.width);
+                json!({"text":hole.caption[1], "x":x, "y":y})
             })
             .collect();
         json!({
             "width": self.width,
+            "sides":self.sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
             "depth": self.depth,
             "clock": self.clock,
             "outer": self.outer,
@@ -672,6 +786,7 @@ impl<'a> Template<'a> {
         [width, height]: Point,
     ) -> Value {
         let mut file = match format {
+            Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
                 let tiles = Tiles::new(paper, self.width, self.depth + 5.);
                 json!({
@@ -701,6 +816,7 @@ impl<'a> Template<'a> {
 
     fn encode(&self, format: Export, joint: &str, stock: &str, [width, height]: Point) -> Vec<u8> {
         match format {
+            Export::Prepared => unreachable!("Only file formats are encoded"),
             Export::Dxf => self.dxf(joint, stock).into_bytes(),
             Export::Pdf(paper, ink) => {
                 let section = if self.flat {
@@ -783,7 +899,14 @@ impl<'a> Template<'a> {
             "Le profil atteint un bord du tube à assembler.",
             "O perfil atinge um bordo do tubo a unir.",
         );
-        let top = language.choose("Alto", "Top", "Oben", "Arriba", "Haut", "Topo");
+        let top = language.choose(
+            "ALTO 0°",
+            "TOP 0°",
+            "OBEN 0°",
+            "ARRIBA 0°",
+            "HAUT 0°",
+            "TOPO 0°",
+        );
         let bottom_label = language.choose("Basso", "Bottom", "Unten", "Abajo", "Bas", "Fundo");
         let ruler_label = language.choose(
             "Controllo stampa · 100 mm",
@@ -793,17 +916,37 @@ impl<'a> Template<'a> {
             "Contrôle d’impression · 100 mm",
             "Controlo de impressão · 100 mm",
         );
-        let paper_width = width.max(115.) + 20.;
-        let paper_height = depth + 66.;
+        let paper_width = width.max(170.) + 20.;
+        let paper_height = depth + 76.;
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · {title}</text><text x="10" y="14">{legend}</text>"##
         );
+        if !self.flat {
+            let _ = write!(
+                svg,
+                r#"<text x="10" y="20">{}</text><text x="10" y="{:.6}">↓ {}</text>"#,
+                self.header,
+                depth + 63.,
+                self.direction()
+            );
+        }
         if self.touches_edge {
-            let _ = write!(svg, r##"<text x="10" y="20" fill="#963a00">{edge}</text>"##);
+            let _ = write!(
+                svg,
+                r##"<text x="10" y="{:.6}" fill="#963a00">{edge}</text>"##,
+                depth + 69.
+            );
         }
         if self.flat {
             svg.push_str(r#"</g><g fill="none" stroke-width="0.25">"#);
         } else {
+            for (i, label) in [(1, self.sides[0]), (3, self.sides[1])] {
+                let _ = write!(
+                    svg,
+                    r#"<text x="{:.6}" y="24" text-anchor="middle">{label}</text>"#,
+                    10. + self.clock[i][0][0]
+                );
+            }
             let (first_label, middle_label, last_label) = if self.frame_plane.is_some() {
                 let front =
                     language.choose("ANTERIORE", "FRONT", "VORN", "DELANTERO", "AVANT", "FRENTE");
@@ -857,13 +1000,13 @@ impl<'a> Template<'a> {
                 svg.push_str(r#""/>"#);
             }
             for hole in &self.holes {
-                let [x, y] = hole.center;
+                let [x, y] = hole.label(self.width);
                 let _ = write!(
                     svg,
-                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="2.6">{}</text>"##,
+                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="3.2">{}</text>"##,
                     hole.id,
-                    12. + x + hole.radius,
-                    28. + y - hole.radius,
+                    10. + x,
+                    30. + y,
                     hole.caption[0]
                 );
             }
@@ -871,11 +1014,23 @@ impl<'a> Template<'a> {
         }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
-        for [[x, y], [end_x, end_y]] in self.clock {
+        if let Some(at) = self.bend {
+            let _ = write!(
+                svg,
+                r##"<path id="bend-datum" d="M10,{:.6} h{width:.6}" stroke="#963a00" stroke-dasharray="3 1"/>"##,
+                30. + at
+            );
+        }
+        for (i, [[x, y], [end_x, end_y]]) in self.clock.into_iter().enumerate() {
+            let stroke = if i == 0 || i == 4 {
+                r##"stroke="#172d26" stroke-width="0.5""##
+            } else {
+                r##"stroke="#56645d" stroke-dasharray="1 1""##
+            };
             if self.cone_diameters.is_some() {
                 let _ = write!(
                     svg,
-                    r##"<path d="M{:.6},{:.6} L{:.6},{:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##,
+                    r##"<path d="M{:.6},{:.6} L{:.6},{:.6}" {stroke}/>"##,
                     10. + x,
                     30. + y,
                     10. + end_x,
@@ -883,10 +1038,7 @@ impl<'a> Template<'a> {
                 );
             } else {
                 let x = 10. + x;
-                let _ = write!(
-                    svg,
-                    r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
-                );
+                let _ = write!(svg, r##"<path d="M{x:.6},30 V{bottom:.6}" {stroke}/>"##);
             }
         }
         if let Some(plane) = self.frame_plane {
@@ -927,7 +1079,7 @@ impl<'a> Template<'a> {
                     "Secteur conique · Largeur",
                     "Setor cónico · Largura"
                 ),
-                self.language.number(self.width, 3)
+                self.language.number(self.width, 2)
             )
         } else {
             format!(
@@ -940,7 +1092,7 @@ impl<'a> Template<'a> {
                     "Développé extérieur ·",
                     "Desenvolvimento exterior ·"
                 ),
-                self.language.number(self.width, 3)
+                self.language.number(self.width, 2)
             )
         }
     }
@@ -994,7 +1146,7 @@ impl<'a> Template<'a> {
             dxf_path(&mut out, "HOLES", &path);
         }
         for hole in &self.holes {
-            let [x, y] = hole.center;
+            let [x, y] = hole.label(self.width);
             let text: String = hole.caption[1]
                 .chars()
                 .filter(|c| c.is_ascii_graphic() || *c == ' ')
@@ -1002,9 +1154,11 @@ impl<'a> Template<'a> {
             let _ = write!(
                 out,
                 "0\nTEXT\n100\nAcDbEntity\n8\nHOLES\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n2.5\n1\n{text}\n100\nAcDbText\n",
-                x + hole.radius + 2.,
-                -(y - hole.radius - 2.)
+                x, -y
             );
+        }
+        if let Some(at) = self.bend {
+            dxf_path(&mut out, "CLOCK", &[[0., at], [self.width, at]]);
         }
         for line in self.clock.iter().filter(|_| !self.flat) {
             dxf_path(&mut out, "CLOCK", line);
@@ -1044,12 +1198,7 @@ impl<'a> Template<'a> {
         pdf.document_info(info).title(TextStr(self.label));
         let mut font_definition = pdf.type1_font(font);
         font_definition.base_font(Name(b"Helvetica"));
-        if matches!(
-            self.language,
-            Language::De | Language::Es | Language::Fr | Language::Pt
-        ) {
-            font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
-        }
+        font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
         font_definition.finish();
         let page_refs = (0..tiles.count()).map(|i| Ref::new(5 + i as i32 * 2));
         pdf.pages(tree)
@@ -1126,7 +1275,7 @@ impl<'a> Template<'a> {
                             "Secteur conique - Largeur",
                             "Setor cónico - Largura"
                         ),
-                        self.language.number(self.width, 3)
+                        self.language.number(self.width, 2)
                     )
                 } else {
                     format!(
@@ -1139,7 +1288,7 @@ impl<'a> Template<'a> {
                             "Développé",
                             "Desenvolvimento"
                         ),
-                        self.language.number(self.width, 3)
+                        self.language.number(self.width, 2)
                     )
                 },
             ),
@@ -1162,11 +1311,28 @@ impl<'a> Template<'a> {
                 )
             },
         );
+        if !self.flat {
+            self.pdf_text(&mut content, MARGIN, height - 36., 9., &self.header);
+            self.pdf_text(&mut content, MARGIN, 7.5, 9., self.direction());
+            content.set_line_width(pt(0.35));
+            pdf_path(
+                &mut content,
+                [[width - 18., height - 31.], [width - 18., height - 41.]],
+            );
+            pdf_path(
+                &mut content,
+                [
+                    [width - 20., height - 38.],
+                    [width - 18., height - 41.],
+                    [width - 16., height - 38.],
+                ],
+            );
+        }
         if self.touches_edge {
             self.pdf_text(
                 &mut content,
                 MARGIN,
-                height - 36.,
+                31.,
                 9.,
                 self.language.choose(
                     "Il profilo raggiunge un bordo del tubo bersaglio.",
@@ -1203,7 +1369,13 @@ impl<'a> Template<'a> {
         let project = |[x, y]: Point| [MARGIN + x - x0, top - y + y0];
         content
             .save_state()
-            .rect(pt(MARGIN), pt(top - view_h), pt(view_w), pt(view_h))
+            // Leave room for both halves of a 0.6 mm seam stroke.
+            .rect(
+                pt(MARGIN - 0.3),
+                pt(top - view_h),
+                pt(view_w + 0.6),
+                pt(view_h),
+            )
             .clip_nonzero()
             .end_path();
         if let Some([_, [r, g, b], _]) = ink {
@@ -1214,8 +1386,25 @@ impl<'a> Template<'a> {
         content
             .set_line_width(pt(0.18))
             .set_dash_pattern([pt(1.), pt(1.)], 0.);
-        for line in self.clock {
+        for (i, line) in self.clock.iter().enumerate() {
+            if i == 0 || i == 4 {
+                content
+                    .set_stroke_gray(0.05)
+                    .set_line_width(pt(0.6))
+                    .set_dash_pattern([], 0.);
+            } else {
+                content
+                    .set_stroke_gray(0.35)
+                    .set_line_width(pt(0.25))
+                    .set_dash_pattern([pt(1.), pt(1.)], 0.);
+            }
             pdf_path(&mut content, line.map(project));
+        }
+        if let Some(at) = self.bend {
+            content
+                .set_line_width(pt(0.3))
+                .set_dash_pattern([pt(3.), pt(1.)], 0.);
+            pdf_path(&mut content, [[0., at], [self.width, at]].map(project));
         }
         if let Some(plane) = self.frame_plane {
             content
@@ -1250,12 +1439,9 @@ impl<'a> Template<'a> {
         }
         content.restore_state();
         for hole in &self.holes {
-            let [x, y] = project([
-                hole.center[0] + hole.radius + 2.,
-                hole.center[1] - hole.radius - 1.,
-            ]);
-            if x >= MARGIN && x < MARGIN + view_w - 20. && y > top - view_h && y < top {
-                self.pdf_text(&mut content, x, y, 6., &hole.caption[1]);
+            let [x, y] = project(hole.label(self.width));
+            if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
+                self.pdf_text(&mut content, x, y, 9., &hole.caption[1]);
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
@@ -1282,11 +1468,28 @@ impl<'a> Template<'a> {
             self.language
                 .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
         ]);
-        for (index, label) in [(0, labels[0]), (2, labels[1]), (4, labels[2])] {
+        for (index, label) in [
+            (0, labels[0]),
+            (1, self.sides[0]),
+            (2, labels[1]),
+            (3, self.sides[1]),
+            (4, labels[2]),
+        ] {
             let x = self.clock[index][0][0];
-            if row == 0 && !self.flat && x >= x0 && x <= x0 + view_w {
+            if !self.flat && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
-                self.pdf_text(&mut content, place, top + 2., 7., label);
+                let text = if index == 0 {
+                    format!("{label} 0°")
+                } else {
+                    label.into()
+                };
+                self.pdf_text(
+                    &mut content,
+                    place,
+                    top + if index % 2 == 0 { 1. } else { 4.5 },
+                    9.,
+                    &text,
+                );
             }
         }
         if tiles.count() > 1 {
@@ -1336,27 +1539,19 @@ impl<'a> Template<'a> {
     }
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-        let win_ansi;
-        let bytes = if matches!(
-            self.language,
-            Language::De | Language::Es | Language::Fr | Language::Pt
-        ) {
-            win_ansi = text
-                .chars()
-                .map(|character| match character {
-                    '€' => 0x80,
-                    'Œ' => 0x8c,
-                    '’' => 0x92,
-                    'œ' => 0x9c,
-                    '–' => 0x96,
-                    '—' => 0x97,
-                    value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
-                })
-                .collect::<Vec<_>>();
-            win_ansi.as_slice()
-        } else {
-            text.as_bytes()
-        };
+        let win_ansi = text
+            .chars()
+            .map(|character| match character {
+                '€' => 0x80,
+                'Œ' => 0x8c,
+                '’' => 0x92,
+                'œ' => 0x9c,
+                '–' => 0x96,
+                '—' => 0x97,
+                value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
+            })
+            .collect::<Vec<_>>();
+        let bytes = win_ansi.as_slice();
         content
             .begin_text()
             .set_font(Name(b"F1"), size)
@@ -1364,6 +1559,33 @@ impl<'a> Template<'a> {
             .show(Str(bytes))
             .end_text();
     }
+}
+
+/// Attach the current paper and palette to the preview's development.
+/// The worker encodes this same geometry, even if the user changes format.
+pub fn prepared_template_file(
+    preview: &Value,
+    settings: &Value,
+) -> CoreResult<(Value, usize, f64)> {
+    let mut job = preview["template_export"].clone();
+    if job.as_array().is_none_or(|a| a.len() != 5) {
+        return Err(CoreError::validation("Missing template preview"));
+    }
+    let format = Export::parse(
+        settings.get("template_format"),
+        settings.get("paper"),
+        settings.get("template_palette"),
+    )?
+    .ok_or_else(|| CoreError::validation("Missing template format"))?;
+    let pages = if let Export::Pdf(paper, _) = format {
+        let width = job[0]["width"].as_f64().unwrap_or_default();
+        let depth = job[0]["depth"].as_f64().unwrap_or_default();
+        Tiles::new(paper, width, depth + 5.).count()
+    } else {
+        1
+    };
+    job[1] = json!(format);
+    Ok((job, pages, OVERLAP))
 }
 
 /// Render one developed wrap without solving the project again in the worker.
@@ -1477,14 +1699,14 @@ mod tests {
 
     #[test]
     fn single_template_worker_matches_direct_files_and_bounds_tiling() {
-        let template = Template::drill("Drill", Language::En, 500.);
+        let template = Template::drill("Drill", Language::En, 500., false);
         for format in [Export::Pdf(Paper::Letter, None), Export::Dxf] {
             let job = json!([template, format, "drill:bb_shell", "", [50., 50.]]);
             let direct = template.export(format, "drill:bb_shell", "", [50., 50.]);
             let encoded = encode_template_file(&job).unwrap();
             assert_eq!(STANDARD.encode(encoded), direct["content_base64"]);
         }
-        let huge = Template::drill("Drill", Language::En, 1e30);
+        let huge = Template::drill("Drill", Language::En, 1e30, false);
         let job = json!([huge, Export::Pdf(Paper::A4, None), "drill", "", [50., 50.]]);
         assert!(encode_template_file(&job).is_err());
     }

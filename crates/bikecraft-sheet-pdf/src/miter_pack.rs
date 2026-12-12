@@ -283,6 +283,14 @@ struct Geometry {
     /// #295: the seat tube's FRONT and BACK generators, in wrap millimetres.
     #[serde(default)]
     frame_plane: Option<FramePlane>,
+    #[serde(default)]
+    sides: [String; 2],
+    #[serde(default)]
+    header: String,
+    #[serde(default)]
+    direction: String,
+    #[serde(default)]
+    bend: Option<f64>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy)]
@@ -881,15 +889,28 @@ fn template_sheet(
     let geometry = &template.geometry;
     let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
     svg.push_str(&format!(
-        r#"<defs><clipPath id="sheet"><rect x="{MARGIN}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
-        viewport[0], viewport[1]
+        r#"<defs><clipPath id="sheet"><rect x="{}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
+        MARGIN - 0.3, viewport[0] + 0.6, viewport[1]
     ));
     let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], TOP + y - plan.origin[1]];
     svg.push_str(r#"<g clip-path="url(#sheet)" fill="none">"#);
     // The development's clock lines, the socket mark, the cut and the hole wraps.
     if !geometry.flat {
-        for line in &geometry.clock {
-            path(&mut svg, &line.map(map), &ink.dim, 0.18, "1 1");
+        for (i, line) in geometry.clock.iter().enumerate() {
+            if i == 0 || i == 4 {
+                path(&mut svg, &line.map(map), &ink.text, 0.6, "");
+            } else {
+                path(&mut svg, &line.map(map), &ink.dim, 0.25, "1 1");
+            }
+        }
+        if let Some(at) = geometry.bend {
+            path(
+                &mut svg,
+                &[[0., at], [geometry.width, at]].map(map),
+                &ink.mark,
+                0.35,
+                "3 1",
+            );
         }
     }
     path(
@@ -928,7 +949,7 @@ fn template_sheet(
         let [x, y] = map([label.x, label.y]);
         if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
             svg.push_str(&format!(
-                r#"<text x="{x:.3}" y="{y:.3}" font-size="2.8" fill="{}">{}</text>"#,
+                r#"<text x="{x:.3}" y="{y:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 ink.mark,
                 esc(&label.text)
             ));
@@ -966,20 +987,28 @@ fn template_sheet(
             esc(words.asymmetric)
         ));
     }
-    // Orientation labels, on the first tile only: FRONT/BACK on a seat tube.
+    // Orientation labels, on each tile: FRONT/BACK on a seat tube.
     let [first, middle] = if geometry.frame_plane.is_some() {
         [words.front, words.back]
     } else {
         [words.top, words.bottom]
     };
-    if plan.line == 0 && !geometry.flat {
-        for (index, label) in [(0, first), (2, middle), (4, first)] {
+    if !geometry.flat {
+        svg.push_str(&format!(r#"<text x="{MARGIN}" y="37" font-size="3.2" fill="{}">{}</text><text x="{MARGIN}" y="{}" font-size="3.2" fill="{}">↓ {}</text>"#,ink.text,esc(&geometry.header),paper[1]-7.,ink.text,esc(&geometry.direction)));
+        let zero = format!("{first} 0°");
+        for (index, label) in [
+            (0, zero.as_str()),
+            (1, &geometry.sides[0]),
+            (2, middle),
+            (3, &geometry.sides[1]),
+            (4, first),
+        ] {
             let x = MARGIN + geometry.clock[index][0][0] - plan.origin[0];
             if (MARGIN..MARGIN + viewport[0]).contains(&x) {
                 svg.push_str(&format!(
                     r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
                     x.clamp(MARGIN, paper[0] - MARGIN - 14.),
-                    TOP - 2.,
+                    TOP - if index % 2 == 0 { 1. } else { 5. },
                     ink.dim,
                     esc(label)
                 ));
@@ -1179,6 +1208,10 @@ mod tests {
             hole_labels: Vec::new(),
             flat: false,
             frame_plane: None,
+            sides: Default::default(),
+            header: String::new(),
+            direction: String::new(),
+            bend: None,
         }
     }
 

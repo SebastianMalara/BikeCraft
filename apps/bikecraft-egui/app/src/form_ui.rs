@@ -635,7 +635,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         }
                         let filter = filter.to_lowercase();
                         for (v, l) in options.iter().filter(|(v, l)| v.is_empty() || l.to_lowercase().contains(&filter)) {
-                            ui.selectable_value(&mut chosen, v.clone(), l);
+                            if let Some(reason) = f.unavailable.get(v) {
+                                ui.add_enabled(false, egui::Label::new(format!("{l} — {reason}")).wrap());
+                            } else {
+                                ui.selectable_value(&mut chosen, v.clone(), l);
+                            }
                         }
                     });
                 });

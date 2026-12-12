@@ -253,7 +253,7 @@ def test_german_miter_templates_keep_print_scale_and_machine_data(tmp_path):
     default = study(document, 'pdf')
     german = study(document, 'pdf', template_language='de')
     assert 'Oberrohr → Steuerrohr' in german['template_svg']
-    assert re.search(r'Außenabwicklung · \d+,\d{3} mm', german['template_svg'])
+    assert re.search(r'Außenabwicklung · \d+,\d{2} mm', german['template_svg'])
     assert 'Druckkontrolle · 100 mm' in german['template_svg']
     assert german['samples'] == default['samples']
     assert pdf_sizes(decode(default)) == pdf_sizes(decode(german))
@@ -277,7 +277,7 @@ def test_spanish_miter_print_copy_preserves_machine_geometry(tmp_path):
     spanish = study(document, 'pdf', template_language='es')
     assert 'Tubo superior → tubo de dirección' in spanish['template_svg']
     assert 'Control de impresión · 100 mm' in spanish['template_svg']
-    assert re.search(r'Desarrollo exterior · [0-9]+,[0-9]{3} mm', spanish['template_svg'])
+    assert re.search(r'Desarrollo exterior · [0-9]+,[0-9]{2} mm', spanish['template_svg'])
     assert spanish['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(spanish))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
@@ -299,7 +299,7 @@ def test_french_miter_print_copy_preserves_scale_and_accents(tmp_path):
     french = study(document, 'pdf', template_language='fr')
     assert 'Tube supérieur → douille de direction' in french['template_svg']
     assert 'Contrôle d’impression · 100 mm' in french['template_svg']
-    assert re.search(r'Développé extérieur · [0-9]+,[0-9]{3} mm', french['template_svg'])
+    assert re.search(r'Développé extérieur · [0-9]+,[0-9]{2} mm', french['template_svg'])
     assert french['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(french))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
@@ -320,7 +320,7 @@ def test_portuguese_miter_print_copy_preserves_scale_and_accents(tmp_path):
     portuguese = study(document, 'pdf', template_language='pt')
     assert 'Tubo superior → tubo de direção' in portuguese['template_svg']
     assert 'Controlo de impressão · 100 mm' in portuguese['template_svg']
-    assert re.search(r'Desenvolvimento exterior · [0-9]+,[0-9]{3} mm', portuguese['template_svg'])
+    assert re.search(r'Desenvolvimento exterior · [0-9]+,[0-9]{2} mm', portuguese['template_svg'])
     assert portuguese['samples'] == italian['samples']
     assert pdf_sizes(decode(italian)) == pdf_sizes(decode(portuguese))
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'

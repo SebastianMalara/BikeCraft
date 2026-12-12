@@ -814,7 +814,7 @@ fn ray_slope(host: &Host, station: f64, p: P2) -> CoreResult<f64> {
     match host {
         Host::Standard(..) => Ok(0.),
         Host::TaperedHead(piece, [lower, upper]) => Ok((upper - lower) / piece.length()),
-        Host::Custom(..) => {
+        Host::Custom(..) | Host::ProfiledStay(..) => {
             let length = host.length();
             let h = (length / 4.).min(0.5);
             let (a, b) = ((station - h).max(0.), (station + h).min(length));

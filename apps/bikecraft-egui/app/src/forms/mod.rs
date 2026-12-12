@@ -141,6 +141,8 @@ pub struct Field {
     pub error: Option<String>,
     /// A decorative icon before a heading's text.
     pub icon: Option<&'static str>,
+    /// Visible but unavailable choices and the reason to show beside each.
+    pub unavailable: std::collections::BTreeMap<String, String>,
 }
 
 impl Field {
@@ -157,6 +159,7 @@ impl Field {
             hint: None,
             error: None,
             icon: None,
+            unavailable: Default::default(),
         }
     }
     pub fn at(mut self, a: Anchor) -> Self {

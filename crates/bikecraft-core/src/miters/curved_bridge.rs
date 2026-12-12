@@ -95,7 +95,7 @@ impl BridgeStock {
             max_axial = at_start.hypot(slope);
         }
         let min_speed = 1. - max_radius / self.radius;
-        let acceleration = (self.radius + max_radius) / self.radius.powi(2);
+        let acceleration = (1. + max_radius / self.radius) / self.radius;
         if min_speed.powi(2) * (1. - max_axial.powi(2))
             <= (limit + max_radius + 1e-6) * acceleration
         {
@@ -220,6 +220,8 @@ pub(super) fn study(
         holes: _,
         geometry,
     } = output;
+    let render_svg = render_svg && !crate::STARTUP;
+    let export = if crate::STARTUP { None } else { export };
     let Joint {
         name,
         label,
@@ -299,12 +301,35 @@ pub(super) fn study(
         radii: stock.semiaxes,
         oval,
     };
-    let stations = if curved {
+    // Keep the 3D study on the arc. On paper use the stock's end
+    // tangent and the same finite mating surface, from the TOP seam.
+    let up = crate::placement::top(tangent)?;
+    let side = cross(up, tangent);
+    let tangent_stock = BridgeStock {
+        radius: f64::INFINITY,
+        ..stock
+    };
+    let stations = if render_svg {
+        Section {
+            oval: true,
+            ..section
+        }
+        .developed_generators(up, side)
+    } else if curved {
         (0..=STEPS)
             .map(|i| (TAU * i as f64 / STEPS as f64, 0.))
             .collect()
     } else {
         section.developed_generators(up, side)
+    };
+    let flat_limit = if curved && render_svg {
+        match &target {
+            Mating::Line(t) => tangent_stock.contact_limit(t)?,
+            Mating::Arc(t) => t.contact_limit(&tangent_stock)?,
+            Mating::Blend(t) => t.contact_limit(&tangent_stock)?,
+        }
+    } else {
+        limit
     };
     let clock = std::array::from_fn(|i| stations[i * (STEPS / 4)].1);
     let mut ranges = [[f64::INFINITY, 0.0_f64]; 2];
@@ -316,8 +341,17 @@ pub(super) fn study(
             let station = cut(u, v);
             ranges[skin][0] = ranges[skin][0].min(station);
             ranges[skin][1] = ranges[skin][1].max(station);
-            if !curved && (render_svg || export.is_some()) {
-                profiles[skin].push([wrap, station]);
+            if render_svg || export.is_some() {
+                let depth = if curved {
+                    match &target {
+                        Mating::Line(t) => tangent_stock.cut_station(t, flat_limit, u, v),
+                        Mating::Arc(t) => t.cut_station(&tangent_stock, flat_limit, u, v),
+                        Mating::Blend(t) => t.cut_station(&tangent_stock, flat_limit, u, v),
+                    }
+                } else {
+                    station
+                };
+                profiles[skin].push([wrap, depth]);
             }
             json!({
                 "axial_mm":station, "point_mm":add(origin, stock.offset(station, u, v)),
@@ -331,8 +365,10 @@ pub(super) fn study(
         });
     }
     let [outer, inner] = profiles;
-    let template = (!curved && (render_svg || export.is_some())).then(|| {
-        Template::new(label, false, clock, [outer, inner], None).localized(language, name)
+    let template = (render_svg || export.is_some()).then(|| {
+        Template::new(label, false, clock, [outer, inner], None)
+            .localized(language, name)
+            .with_guides(side, "round", curved.then_some(0.), false)
     });
     let mut result = json!({
         "joint":name, "status":"lateral_contact",
@@ -352,10 +388,13 @@ pub(super) fn study(
     if curved {
         result["source"]["bend_radius_mm"] = json!(stock.radius);
         result["limitations"].as_array_mut().unwrap().push(json!(
-            "Depths follow the arc centerline from the selected end. No flat 1:1 development for curved stock."
+            "3D depths follow the arc. The paper wrap projects the local tangent at the end."
         ));
-    } else {
-        result["source"]["straight_span_mm"] = json!(stock.length);
+        result["source"]["bend_start_mm"] = json!(0.);
+    }
+    if !curved || render_svg {
+        result["target"]["shape"] = json!("round");
+        result["source"]["straight_span_mm"] = json!(if curved { 0. } else { stock.length });
         result["source"]["seam_direction"] = json!(up);
         result["source"]["quarter_turn_direction"] = json!(side);
         result["source"]["diameter_mm"] = json!((!oval).then_some(diameter));

@@ -114,20 +114,8 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
         if m.id.len() > 32
             || !bytes.next().is_some_and(|b| b.is_ascii_lowercase())
             || bytes.any(|b| !(b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
-            || !matches!(
-                m.tube.as_str(),
-                "down_tube"
-                    | "top_tube"
-                    | "seat_tube"
-                    | "head_tube"
-                    | "fork_left"
-                    | "fork_right"
-                    | "chain_left"
-                    | "chain_drive"
-                    | "seat_left"
-                    | "seat_drive"
-                    | "bb_shell"
-            )
+            || !(matches!(m.tube.as_str(), "fork_left" | "fork_right")
+                || crate::hole_wrap::valid_host(&m.tube))
             || !matches!(
                 (m.thread.as_deref(), m.bore_diameter_mm),
                 (None | Some("M4" | "M5" | "M5_rivnut"), None) | (Some("plain"), Some(3.0..=12.))
@@ -246,6 +234,7 @@ impl Piece {
 
 pub(crate) enum Host<'a> {
     Standard(Vec<Piece>, f64),
+    ProfiledStay(Vec<Piece>, &'a crate::stay_section::StaySection, f64),
     TaperedHead(Piece, [f64; 2]),
     Custom(&'a TubeOverride, Vector, Vector, f64),
 }
@@ -368,6 +357,20 @@ impl<'a> Host<'a> {
         spec: &'a FrameSpec,
         frontend: &Value,
     ) -> CoreResult<Self> {
+        let id = tube.strip_prefix("extra_tube_").unwrap_or(tube);
+        if crate::topology::valid_member_id(id) {
+            let stock = geometry["extra_tubes"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+                .ok_or_else(|| CoreError::validation("Unknown extra tube for feature placement"))?;
+            return Ok(Self::Standard(
+                vec![Piece::Line(
+                    vector(&stock["start"])?,
+                    vector(&stock["end"])?,
+                )],
+                number(&stock["diameter_mm"])? / 2.,
+            ));
+        }
         if !matches!(
             tube,
             "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
@@ -395,12 +398,26 @@ impl<'a> Host<'a> {
                 }
             })
             .collect::<CoreResult<_>>()?;
+        if let Some(section) = spec
+            .rear_triangle
+            .as_ref()
+            .and_then(|r| r.stays.get(tube))
+            .and_then(|s| s.section.as_ref())
+        {
+            return Ok(Self::ProfiledStay(
+                pieces,
+                section,
+                number(&stay["section_profile"]["tip_cut_mm"])?,
+            ));
+        }
         Ok(Self::Standard(pieces, number(&stay["diameter_mm"])? / 2.))
     }
 
     pub(crate) fn length(&self) -> f64 {
         match self {
-            Self::Standard(pieces, _) => pieces.iter().map(Piece::length).sum(),
+            Self::Standard(pieces, _) | Self::ProfiledStay(pieces, ..) => {
+                pieces.iter().map(Piece::length).sum()
+            }
             Self::Custom(_, _, _, length) => *length,
             Self::TaperedHead(piece, _) => piece.length(),
         }
@@ -431,7 +448,8 @@ impl<'a> Host<'a> {
                     lower + (upper - lower) * station / length,
                 )
             }
-            Self::Standard(pieces, radius) => {
+            Self::Standard(pieces, radius) | Self::ProfiledStay(pieces, _, radius) => {
+                let station = s;
                 let piece = pieces
                     .iter()
                     .find(|piece| {
@@ -444,7 +462,14 @@ impl<'a> Host<'a> {
                     })
                     .ok_or_else(|| CoreError::geometry("Accessory station exceeds tube"))?;
                 let (origin, tangent) = piece.at(s.clamp(0., piece.length()))?;
-                (origin, tangent, None, *radius)
+                if let Self::ProfiledStay(_, profile, tip_cut) = self {
+                    let (u, v) = crate::stay_section::frame(tangent, profile.clock_deg)?;
+                    let (w, h) = profile.dims(self.length() - station + tip_cut);
+                    let section = json!({"axis_u":u,"axis_v":v,"section":{"kind":profile.kind(),"width_mm":w,"height_mm":h}});
+                    (origin, tangent, Some(section), 0.)
+                } else {
+                    (origin, tangent, None, *radius)
+                }
             }
         };
         Ok(TubeSample {
