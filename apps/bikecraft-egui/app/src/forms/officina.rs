@@ -933,7 +933,7 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
 
 // ----- miter templates (`studio.js`, the miter dialog) ------------------------------------------
 
-const MAIN_JOINTS: &[&str] = &["top_head", "top_seat", "down_head", "down_bb", "down_bb_seat"];
+const MAIN_JOINTS: &[&str] = &["seat_bb", "top_head", "top_seat", "down_head", "down_bb", "down_bb_seat"];
 const STAY_JOINTS: &[&str] = &["seat_left_seat", "seat_drive_seat", "chain_left_bb", "chain_drive_bb"];
 const DROPOUT_JOINTS: &[&str] = &["seat_left_dropout", "seat_drive_dropout", "chain_left_dropout", "chain_drive_dropout"];
 const BRIDGE_JOINTS: &[(&str, &str)] = &[
@@ -955,6 +955,7 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
         .iter()
         .filter(|id| !(id.starts_with("top_") && truthy(&topology["omit_top_tube"])))
         .filter(|id| !(id.starts_with("down_") && truthy(&topology["omit_down_tube"])))
+        .filter(|id| !(**id == "seat_bb" && truthy(&topology["omit_seat_tube"])))
         .map(|id| (id.to_string(), lang.t(&format!("miter.joint.{id}")).to_string()))
         .collect();
     let rear = &scene["rear_triangle"];
@@ -1123,6 +1124,10 @@ fn miter_body(ctx: &Ctx) -> Form {
     };
     let rear = &scene["rear_triangle"];
     form.push(selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t("miter.help")));
+    if joint == "down_bb_seat" {
+        // #295: the down tube clears the seat tube, so fit the seat tube first.
+        form.notes.push(ctx.t("miter.hint.down_bb_seat"));
+    }
     if !truthy(rear) {
         form.notes.push(ctx.t("miter.rearHint"));
     } else if !is_bridge(&joint) && DROPOUT_JOINTS.iter().any(|id| !dropout_offered(rear, id)) {

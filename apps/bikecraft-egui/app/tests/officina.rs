@@ -243,6 +243,23 @@ fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
     assert_eq!(snapshot(&a), before);
 }
 
+/// #295: the seat tube's own bottom-bracket cope is the first entry, and the
+/// down tube's combined BB joint tells the builder to fit the seat tube first.
+#[test]
+fn seat_bb_is_first_and_the_combined_bb_joint_hints_to_fit_the_seat_tube() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    let joints = officina::miter_joints(&a);
+    assert_eq!(joints[0], ("seat_bb".to_string(), "Seat tube → bottom bracket".to_string()), "{joints:?}");
+    a.form_select("joint", "down_bb_seat".into());
+    assert!(texts(&a).iter().any(|t| t == "Cut after the seat tube is fitted."), "{:?}", texts(&a));
+    let mut it = app(Lang::It);
+    open(&mut it, example("albarda-m"));
+    it.open_command("miter_templates");
+    assert_eq!(officina::miter_joints(&it)[0].1, "Piantone → movimento");
+}
+
 #[test]
 fn miter_core_errors_show_in_the_window() {
     // A rear joint without a configured rear triangle is not offered; a refused joint

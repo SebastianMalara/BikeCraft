@@ -34,6 +34,16 @@ In **Tubi → Piantone**, il **Risalto del piantone** è la distanza dalla sommi
 
 `bikecraft miter progetto.json top_seat --format pdf` sviluppa il taglio sul piantone. Se il diametro dell’orizzontale o la vicinanza alla sommità impedisce un profilo continuo, Studio mostra il motivo e sospende il download. Per il piantone personalizzato si usa un profilo circolare a diametro esterno costante e il bersaglio termina alla piega più alta. In MCP si può impostare il campo con `project_geometry` e calcolare la dima con `frame_miter(joint="top_seat")`.
 
+## Sgolatura del piantone al movimento (#295)
+
+In **Tubi e costruzione → Sgolature → Studia una giunzione**, la voce **Piantone → movimento** è la prima dell’elenco. La dima sviluppa l’estremità inferiore del piantone sul cilindro finito della scatola del movimento. Per un piantone piegato o personalizzato il calcolo usa la tangente all’estremità inferiore, non la corda fra movimento e sommità: la dima resta corretta anche quando il tratto inferiore non è parallelo al tratto superiore.
+
+La dima segna la linea del piano del telaio, con **FRONT** e **BACK** sui due generatori. Con un piantone diritto il profilo è simmetrico rispetto a questa linea; con un piantone sfalsato o curvo la dima è asimmetrica e **FRONT** indica il lato anteriore da riportare sul tubo. La stessa linea compare in SVG, PDF 1:1 e DXF, accanto al riferimento di stampa da 100 mm e alle croci di allineamento.
+
+La distinta di taglio riporta il taglio `seat_bb` come **cope** e misura la lunghezza del piantone fino al **punto lungo** del taglio, cioè al punto in cui il tubo resta più lungo. La giunzione composta **Obliquo → movimento e piantone** mostra l’avviso **Taglia dopo aver montato il piantone**: l’obliquo viene adattato al piantone già montato, non viceversa.
+
+In CLI: `bikecraft miter progetto.json seat_bb --format pdf`; in MCP: `frame_miter(joint="seat_bb")`. I test coprono il telaio diritto, un piantone sfalsato con tangente diversa dalla corda, il PDF 1:1 con la marcatura del piano e la distinta con la lunghezza al punto lungo.
+
 ## Sgolatura composta al movimento e al piantone
 
 Per l’estremità inferiore dell’obliquo, **Movimento e piantone** usa la scatola e il tratto rettilineo inferiore del piantone come bersagli finiti. La dima segue il contorno dell’unione dei due tagli. Se gli intervalli su una generatrice sono separati, il profilo risulta incompleto. Nel calcolo del volume la zona comune si conta una sola volta. Il piantone deve avere sezione circolare a diametro esterno costante. Se è curvo, il bersaglio si ferma prima della prima curva.

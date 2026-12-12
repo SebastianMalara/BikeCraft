@@ -116,8 +116,17 @@ mod tests {
             .contains("not a structural"));
         let rows = sheet["joints"].as_array().unwrap();
         let ids: Vec<&str> = rows.iter().map(|r| r["id"].as_str().unwrap()).collect();
-        assert_eq!(ids, ["top_head", "top_seat", "down_head", "down_bb_seat"]);
-        let top = &rows[0];
+        assert_eq!(
+            ids,
+            [
+                "seat_bb",
+                "top_head",
+                "top_seat",
+                "down_head",
+                "down_bb_seat"
+            ]
+        );
+        let top = rows.iter().find(|row| row["id"] == "top_head").unwrap();
         assert_eq!(top["method"], "fillet_brazed");
         assert_eq!(top["parameters"]["fillet_radius_mm"]["value"], 8.);
         assert_eq!(top["parameters"]["filler_alloy"]["value"], "brass");
