@@ -384,10 +384,20 @@ mod tests {
         assert_ne!(prefix(&doc).unwrap(), stem);
     }
 
-    #[test]
-    fn selected_drawings_use_their_own_geometry_and_revision() {
+    fn bench_frame() -> BikeCraftApp {
         let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
         app.new_from_starter("metal_endurance_road_m");
+        // The stock road starter's 35 mm top tube overhangs its 34.9 mm
+        // seat tube. Use a host that admits a complete top_seat template.
+        let mut doc = app.doc().document.clone();
+        doc["geometry"]["seat_od"] = json!(36.);
+        app.commit(doc, "seat_od", "");
+        app
+    }
+
+    #[test]
+    fn selected_drawings_use_their_own_geometry_and_revision() {
+        let mut app = bench_frame();
         let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
         let preview = run(json!({"action":"preview","document":app.doc().document}));
         let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
@@ -423,6 +433,11 @@ mod tests {
                 "cut-list.pdf",
                 "labels.pdf",
                 "top-head.pdf",
+                "top-seat.pdf",
+                "down-head.pdf",
+                "down-bb.pdf",
+                "down-bb-seat.pdf",
+                "drilling.csv",
                 "stock.csv",
             ] {
                 assert!(
@@ -444,8 +459,7 @@ mod tests {
 
     #[test]
     fn one_blocked_member_does_not_cancel_its_neighbour_or_publish_its_cuts() {
-        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
-        app.new_from_starter("metal_endurance_road_m");
+        let mut app = bench_frame();
         let mut p = json!({"action":"preview","document":app.doc().document,"selected":[-2,2],"rules":{"rows":{"-2":{"stack":502.}}}});
         p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
         p["action"] = json!("apply");

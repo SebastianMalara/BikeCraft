@@ -208,6 +208,13 @@ fn loose_templates_and_cut_lists_identify_the_selected_member() {
     let mark = format!("Ridge / S (-1) / r{}", &hash[..12]);
     let shop = crate::dispatch("frame.workshop", &json!({"document":doc}), &res).unwrap();
     assert!(shop["cutlist_csv"].as_str().unwrap().contains(&mark));
+    assert!(shop["cutlist"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["code"] == "cut_incomplete"
+            && d["member"] == "top_tube"
+            && d["joint"] == "top_seat"));
     for fmt in ["pdf", "dxf"] {
         let payload = json!({"document":doc,"joint":"top_head","template_format":fmt});
         let miter = crate::dispatch("frame.miter", &payload, &res).unwrap();
