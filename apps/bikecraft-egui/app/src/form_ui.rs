@@ -90,6 +90,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let Some((cmd_id, target, opened)) = app.panel().map(|p| (p.cmd, p.target, p.opened)) else { return };
     let cmd = commands::find(cmd_id);
     let (title, icon) = match target {
+        None if cmd_id == "dimension" => (lang.t("tube.section"), "pencil-ruler"),
         Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
         None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
     };
@@ -158,10 +159,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
-        } else if let Some(id) = target {
-            reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else if let Some(form) = &form {
             form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height());
+        } else if let Some(id) = target {
+            reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
             let phase = cmd.map_or("", |c| c.phase());
             ui.add_space(6.0);
@@ -591,6 +592,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
                 ui.add_space(4.0);
             }
+            Kind::Chips(options) => {
+                ui.horizontal_wrapped(|ui| {
+                    for (value, label) in options {
+                        if ui.selectable_label(text == value, label).clicked() && text != value {
+                            events.push(FormEvent::Select(f.key.clone(), value.clone()));
+                        }
+                    }
+                });
+            }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
                 form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
@@ -678,7 +688,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Button => {
                 ui.add_space(4.0);
-                if widgets::wide_button(ui, &f.label, f.enabled).clicked() {
+                if widgets::wide_button(ui, &f.label, f.enabled && (f.key != "edit_profile" || !app.panel_pending())).clicked() {
                     events.push(FormEvent::Action(f.key.clone()));
                 }
                 ui.add_space(4.0);

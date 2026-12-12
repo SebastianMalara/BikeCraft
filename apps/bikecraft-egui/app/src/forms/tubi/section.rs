@@ -1,0 +1,214 @@
+//! The selected tube, in developed millimetres. Use the same trimmed stock,
+//! section planes and workshop cut list as the drawing.
+use super::*;
+use crate::{engine::Engine, workspace::part_label};
+use std::fmt::Write as _;
+
+pub(crate) fn station_label(c: &Ctx, at: f64) -> String {
+    for (pos, key) in [(0., "section.start"), (0.5, "section.middle"), (1., "section.end")] {
+        if (at - pos).abs() < 1e-8 {
+            return c.t(key);
+        }
+    }
+    format!("{}%", format(c.units, Unit::Plain, at * 100.))
+}
+
+fn samples(c: &Ctx, id: &str, length: f64) -> Vec<(f64, Section)> {
+    let custom = &c.scene()["tubing"][id];
+    let mut rows = Vec::new();
+    if let Some(planes) = custom["stations"].as_array() {
+        for s in planes.iter().chain(
+            custom["sections"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|s| (s["s_mm"].as_f64().unwrap_or_default() - length / 2.).abs() < 1e-8),
+        ) {
+            if let Some(mm) = s["s_mm"].as_f64() {
+                rows.push((mm / length, Section::of(&s["section"])));
+            }
+        }
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    } else {
+        let d = &c.scene()["tube_details"][id];
+        let Some(w) = d["diameters"][0].as_f64() else { return rows };
+        let round = |width, wall| Section { width, height: width, wall, corner: 0., preset: "round".into() };
+        for s in d["profile"].as_array().into_iter().flatten() {
+            if let (Some(mm), Some(t)) = (s[0].as_f64(), s[1].as_f64()) {
+                rows.push((mm / length, round(w, t)));
+            }
+        }
+        if rows.is_empty() {
+            let end = if id == "head_tube" { d["diameters"][1].as_f64().unwrap_or(w) } else { w };
+            for (at, width) in [(0., w), (1., end)] {
+                let t = d["wall"].as_f64().or_else(|| Some((width - d["bore"].as_f64()?) / 2.));
+                if let Some(t) = t {
+                    rows.push((at, round(width, t)));
+                }
+            }
+        }
+        if let Some(i) = rows.windows(2).position(|p| p[0].0 < 0.5 && p[1].0 > 0.5) {
+            let ((a, x), (b, y)) = (&rows[i], &rows[i + 1]);
+            let lerp = |u: f64, v: f64| u + (v - u) * (0.5 - a) / (b - a);
+            rows.insert(i + 1, (0.5, round(lerp(x.width, y.width), lerp(x.wall, y.wall))));
+        }
+    }
+    rows.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-8);
+    rows
+}
+
+/// Dimensions are in local axes. Both outlines use the same isotropic scale.
+/// The separate wall detail is always labelled with its magnification.
+fn drawing(c: &Ctx, s: &Section, plane: &Value, roll: f64) -> String {
+    let k = 112. / s.width.hypot(s.height);
+    let (a, b, t) = (s.width * k / 2., s.height * k / 2., s.wall * k);
+    let mut svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 210" font-family="DejaVu Sans" font-size="12" text-anchor="middle"><g transform="translate(130 98) rotate({roll})"><path d="M-65 0H65 M0 -65V65" stroke="black" opacity=".45" stroke-dasharray="9 3 2 3"/>"#
+    );
+    for (name, fill, d) in [("outer", "black", 0.), ("inner", "white", t)] {
+        if let Some(points) = plane[name].as_array().filter(|_| !matches!(s.preset.as_str(), "round" | "oval")) {
+            write!(svg, r#"<polygon fill="{fill}" points=""#).unwrap();
+            for p in points {
+                write!(svg, "{:.2},{:.2} ", -k * p[0].as_f64().unwrap_or_default(), -k * p[1].as_f64().unwrap_or_default()).unwrap();
+            }
+            svg.push_str("\"/>");
+        } else {
+            write!(svg, r#"<ellipse rx="{}" ry="{}" fill="{fill}"/>"#, a - d, b - d).unwrap();
+        }
+    }
+    for (rotation, x, y, v) in [(0, a, b, s.width), (-90, b, a, s.height)] {
+        let edge = y + 14.;
+        let label = c.units.format(v);
+        write!(svg,r#"<g transform="rotate({rotation})"><path fill="none" stroke="black" stroke-width=".8" d="M-{x} -{y}V-{} M{x} -{y}V-{} M-{x} -{edge}H{x}"/><path d="M-{x} -{edge}l6 -2v4z M{x} -{edge}l-6 -2v4z"/><text y="-{}">{label}</text></g>"#,edge+4.,edge+4.,edge+4.).unwrap();
+    }
+    if t >= 8. {
+        svg.push_str("</g></svg>");
+        return svg;
+    }
+    let zoom = (8. / t).ceil();
+    write!(
+        svg,
+        r#"</g><rect x="14" y="188" width="32" height="{}" fill="black"/><text x="146" y="197">{} ×{zoom} · {}</text></svg>"#,
+        zoom * t,
+        c.t("section.wall"),
+        c.mm(Some(s.wall))
+    )
+    .unwrap();
+    svg
+}
+
+fn longitudinal(rows: &[(f64, Section)], selected: usize) -> String {
+    let k = 36. / rows.iter().map(|(_, s)| s.height).fold(1., f64::max);
+    let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 60"><g stroke="black" fill="none">"#);
+    for (inset, style) in [(0., r#"stroke-width="1.5""#), (1., r#"stroke-dasharray="4 2" stroke-width=".8""#)] {
+        for sign in [-1., 1.] {
+            write!(svg, "<polyline {style} points=\"").unwrap();
+            for (at, s) in rows {
+                write!(svg, "{:.2},{:.2} ", 10. + 240. * at, 30. + sign * k * (s.height / 2. - inset * s.wall)).unwrap();
+            }
+            svg.push_str("\"/>");
+        }
+    }
+    for (i, (at, _)) in rows.iter().enumerate() {
+        let style = if i == selected { r#"data-drawing-annotations="" stroke-width="3""# } else { r#"opacity=".45""# };
+        write!(svg, r#"<path {style} d="M{} 4v52"/>"#, 10. + 240. * at).unwrap();
+    }
+    svg.push_str("</g></svg>");
+    svg
+}
+
+pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
+    let report = crate::forms::ciclista::cached(c, "inspection", "frame.workshop", json!({})).ok();
+    let m = report.as_ref().and_then(|r| r["cutlist"]["members"].as_array()?.iter().find(|m| m["id"] == id)).unwrap_or(&Value::Null);
+    let custom = &c.scene()["tubing"][id];
+    let stock = &c.scene()["effective_geometry"][id];
+    let code = stock["code"].as_str().filter(|_| custom.is_null());
+    let cc = m["center_to_center_mm"].as_f64().or_else(|| c.app.doc().drawing.parts.iter().find(|p| p.id == id)?.length);
+    let length = custom["path"]["length_mm"].as_f64().or(m["developed_length_mm"].as_f64()).or(cc);
+    let mut f = Form { read_only: true, ..Default::default() };
+    let missing = || c.t("section.missing");
+    let mm = |v: Option<f64>| v.map_or_else(missing, |v| c.mm(Some(v)));
+    if let Some(target) = c.app.panel().and_then(|p| p.target).filter(|target| Engine::editable(c.scene(), &c.app.doc().document, target)) {
+        f.read_only = false;
+        f.push(c.num(target, bikecraft_presentation::standard_dimensions::message(target), Unit::Mm, c.app.reading_value(target)));
+    }
+    if f.read_only || c.app.panel().and_then(|p| p.target) != Some("top_tube") {
+        f.info("cc", &c.t("shop.cc"), mm(cc));
+    }
+    let source = code.map_or_else(|| c.t("section.custom"), |s| format!("{} · {s}", c.t("section.catalog")));
+    f.heading(&format!("{} · {source}", part_label(c.lang, id)));
+    let rows = length.filter(|v| *v > 0.).map(|l| samples(c, id, l)).unwrap_or_default();
+    let pick = c.sel("station", "0");
+    let selected = pick.parse::<usize>().ok().filter(|&i| i < rows.len()).unwrap_or_default();
+    if let Some((at, s)) = rows.get(selected) {
+        let options = rows.iter().enumerate().map(|(i, (at, _))| (i.to_string(), station_label(c, *at))).collect();
+        f.push(Field::new("station", "", Kind::Chips(options), selected.to_string()).behaviour(Behaviour::Selector));
+        let plane = custom["sections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|p| (p["s_mm"].as_f64().unwrap_or_default() - at * length.unwrap_or_default()).abs() < 1e-7);
+        let roll = c.scene()["effective_geometry"]["tube_overrides"][id]["roll_deg"].as_f64().unwrap_or_default();
+        let svg = drawing(c, s, &plane.unwrap_or(&Value::Null)["section"], roll);
+        f.push(Field::new("section", "", Kind::Diagram { svg, height: 218., marks: vec![] }, ""));
+        f.push(Field::new("longitudinal", "", Kind::Diagram { svg: longitudinal(&rows, selected), height: 68., marks: vec![] }, ""));
+        f.info("s", &c.t("tube.sectionPosition"), mm(length.map(|v| at * v)));
+        f.info("outside", &c.t("tube.section"), format!("{} × {}", c.units.format(s.width), mm(Some(s.height))));
+        f.info("wall", &c.t("section.wall"), mm(Some(s.wall)));
+        if custom.is_object() {
+            f.info("roll", &c.t("tube.roll"), format!("{roll:.1}°"));
+        }
+        if PROFILE_MEMBERS.contains(&id) {
+            f.push(Field::new("edit_profile", c.t("section.edit"), Kind::Button, at.to_string()));
+        }
+    } else {
+        for (key, label) in [("outside", "tube.section"), ("wall", "section.wall")] {
+            f.info(key, &c.t(label), missing());
+        }
+    }
+    for (key, label) in [("finished_mm", "shop.finishedLength"), ("cut_mm", "section.cut")] {
+        f.info(key, &c.t(label), mm(m["lengths"][key].as_f64()));
+    }
+    let mut walls = rows.iter().map(|(_, s)| c.units.format(s.wall)).collect::<Vec<_>>();
+    walls.dedup();
+    let butting = if !rows.is_empty() && (code.is_some() || custom.is_object()) {
+        format!("{} {}", walls.join(" · "), c.units.suffix())
+    } else {
+        c.t("section.unknown")
+    };
+    f.info("butting", &c.t("section.butting"), butting);
+    let mass = custom["estimated_mass_g"]
+        .as_f64()
+        .or_else(|| c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64())
+        .or_else(|| {
+            let code = code?;
+            let tube = c.app.engine.resources().tubes.iter().find(|t| t.code == code)?;
+            let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
+            let volume = bikecraft_core::catalog::tube_volume(tube, &profile).ok()?;
+            (volume > 0.).then(|| volume * bikecraft_core::tubing::TubeMaterial::Steel.density_g_cm3() / 1000.)
+        });
+    let mut estimate = mass.map_or_else(missing, |v| c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]));
+    if code.is_some() && mass.is_some() {
+        estimate.push_str(&format!(" · {}", c.t("section.steel")));
+    }
+    f.info("mass", &c.t("strip.loads"), estimate);
+    for (i, key) in ["section.jointStart", "section.jointEnd"].iter().enumerate() {
+        let joint = match id {
+            "top_tube" => Some(["top_seat", "top_head"][i]),
+            "down_tube" => Some(["down_bb_seat", "down_head"][i]),
+            "seat_tube" => Some(["down_bb_seat", "top_seat"][i]),
+            "head_tube" => Some(["down_head", "top_head"][i]),
+            _ => m["cuts"][i]["joint"].as_str(),
+        };
+        let joining = &c.geometry()["joining"];
+        let method = joint.map_or_else(missing, |j| {
+            joining["joints"][j]["method"]
+                .as_str()
+                .or(joining["default"]["method"].as_str())
+                .or(m["cuts"][i]["method"].as_str())
+                .map_or_else(|| c.t("joints.unset"), |method| c.t(&format!("joints.method.{method}")))
+        });
+        f.info(key, &c.t(key), method);
+    }
+    f
+}

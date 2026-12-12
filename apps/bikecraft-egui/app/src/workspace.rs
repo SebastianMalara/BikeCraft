@@ -574,8 +574,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(_, id)| id);
             app.doc_mut().selected = hit.clone();
-            if let Some(reading) = hit.as_deref().and_then(part_reading) {
-                app.open_reading(reading);
+            if let Some(id) = hit {
+                app.open_tube(&id);
             }
         }
     }

@@ -95,7 +95,7 @@ pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> 
     })
 }
 
-pub(super) fn context(app: &BikeCraftApp) -> Ctx<'_> {
+pub(crate) fn context(app: &BikeCraftApp) -> Ctx<'_> {
     Ctx { lang: app.lang(), units: app.settings.units, app, sel: &app.panel().expect("active form").sel }
 }
 

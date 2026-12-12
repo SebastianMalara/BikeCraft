@@ -11,7 +11,7 @@ use egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Ui};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands::WORKSPACES;
-use crate::workspace::{header_drag, panel_header, part_label, part_reading, resize_handle, Moving};
+use crate::workspace::{header_drag, panel_header, part_label, resize_handle, Moving};
 
 pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMode, forced: bool) {
     let t = app.tokens;
@@ -169,8 +169,8 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
             let again = selected.as_deref() == Some(id.as_str());
             app.doc_mut().selected = (!again).then(|| id.clone());
-            if let (false, Some(reading)) = (again, part_reading(&id)) {
-                app.open_reading(reading);
+            if !again {
+                app.open_tube(&id);
             }
         }
     }

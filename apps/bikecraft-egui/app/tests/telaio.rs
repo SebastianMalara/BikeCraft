@@ -619,3 +619,41 @@ fn p1_panels_are_registered() {
     }
     let _ = Engine::sample_document();
 }
+
+#[test]
+fn tube_inspector_follows_trimmed_stock_and_keeps_the_reading_edit() {
+    use bikecraft_egui::forms::Kind;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.settings.lang = bikecraft_egui::i18n::Lang::En;
+    a.open_tube("down_tube");
+    let d = &a.doc().drawing.scene["tube_details"]["down_tube"];
+    let profile = d["profile"].as_array().unwrap().clone();
+    let mm = |v: &Value| format!("{:.1} mm", v.as_f64().unwrap());
+    assert_eq!(shown(a, "wall"), mm(&profile[0][1]));
+    let start = a.form().unwrap();
+    let Kind::Chips(opts) = &start.field("station").unwrap().kind else { panic!() };
+    assert!(opts.iter().any(|(_, label)| label == "Middle"));
+    assert!(shown(a, "mass").contains("estimate"));
+    assert!(shown(a, "finished_mm").ends_with(" mm"));
+    a.form_select("station", opts.last().unwrap().0.clone());
+    assert_eq!(shown(a, "wall"), mm(&profile.last().unwrap()[1]));
+    assert_ne!(a.form().unwrap().field("longitudinal").unwrap().kind, start.field("longitudinal").unwrap().kind);
+    assert!(!a.panel_pending());
+    a.settings.units = bikecraft_egui::settings::Units::Inches;
+    a.reset_draft();
+    for key in ["s", "outside", "wall", "cc", "finished_mm", "cut_mm", "butting"] {
+        assert!(shown(a, key).ends_with(" in"), "{key} {}", shown(a, key));
+    }
+    a.form_action("edit_profile");
+    assert_eq!(shown(a, "member"), "down_tube");
+    assert_eq!(a.panel().unwrap().sel["at"], "1");
+    a.close_panel();
+    a.settings.units = bikecraft_egui::settings::Units::Millimetres;
+    a.open_tube("head_tube");
+    assert!(shown(a, "mass").starts_with("Not available"));
+    set(a, "head_length", "150");
+    a.form_select("station", "1".into());
+    assert_eq!(a.panel().unwrap().draft[0], "150");
+    apply_one(a);
+}

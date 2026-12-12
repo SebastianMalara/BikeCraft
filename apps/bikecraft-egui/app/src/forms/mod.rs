@@ -64,6 +64,8 @@ pub enum Kind {
     },
     /// (value, label) pairs.
     Choice(Vec<(String, String)>),
+    /// Wrapping buttons for short options (stations and presets).
+    Chips(Vec<(String, String)>),
     /// A pair of short selectors, both visible.
     Switch([(&'static str, String); 2]),
     Check,

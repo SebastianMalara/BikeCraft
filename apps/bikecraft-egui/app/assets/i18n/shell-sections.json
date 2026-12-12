@@ -1,0 +1,122 @@
+{
+  "section.start": {
+    "it": "Inizio",
+    "en": "Start",
+    "de": "Anfang",
+    "es": "Inicio",
+    "fr": "Début",
+    "pt": "Início"
+  },
+  "section.middle": {
+    "it": "Centro",
+    "en": "Middle",
+    "de": "Mitte",
+    "es": "Centro",
+    "fr": "Milieu",
+    "pt": "Meio"
+  },
+  "section.end": {
+    "it": "Fine",
+    "en": "End",
+    "de": "Ende",
+    "es": "Fin",
+    "fr": "Fin",
+    "pt": "Fim"
+  },
+  "section.custom": {
+    "it": "Su misura",
+    "en": "Custom",
+    "de": "Individuell",
+    "es": "Personalizado",
+    "fr": "Sur mesure",
+    "pt": "Personalizado"
+  },
+  "section.catalog": {
+    "it": "Catalogo",
+    "en": "Catalogue",
+    "de": "Katalog",
+    "es": "Catálogo",
+    "fr": "Catalogue",
+    "pt": "Catálogo"
+  },
+  "section.missing": {
+    "it": "Non disponibile, dati del grezzo assenti",
+    "en": "Not available: no stock data",
+    "de": "Nicht verfügbar, keine Rohdaten",
+    "es": "No disponible, sin datos del tubo en bruto",
+    "fr": "Indisponible, données du brut absentes",
+    "pt": "Indisponível, sem dados do tubo em bruto"
+  },
+  "section.butting": {
+    "it": "Spessori",
+    "en": "Butting",
+    "de": "Wandstärken",
+    "es": "Espesores",
+    "fr": "Épaisseurs",
+    "pt": "Espessuras"
+  },
+  "section.unknown": {
+    "it": "Non documentato",
+    "en": "Not documented",
+    "de": "Nicht dokumentiert",
+    "es": "Sin documentar",
+    "fr": "Non documenté",
+    "pt": "Não documentado"
+  },
+  "section.mass": {
+    "it": "≈ {mass} g (stima)",
+    "en": "≈ {mass} g (estimate)",
+    "de": "≈ {mass} g (Schätzung)",
+    "es": "≈ {mass} g (estimación)",
+    "fr": "≈ {mass} g (estimation)",
+    "pt": "≈ {mass} g (estimativa)"
+  },
+  "section.edit": {
+    "it": "Modifica profilo…",
+    "en": "Edit profile…",
+    "de": "Profil bearbeiten…",
+    "es": "Editar perfil…",
+    "fr": "Modifier le profil…",
+    "pt": "Editar perfil…"
+  },
+  "section.cut": {
+    "it": "Taglio grezzo",
+    "en": "Raw cut",
+    "de": "Rohzuschnitt",
+    "es": "Corte bruto",
+    "fr": "Débit brut",
+    "pt": "Corte bruto"
+  },
+  "section.jointStart": {
+    "it": "Giunzione iniziale",
+    "en": "Start joint",
+    "de": "Verbindung am Anfang",
+    "es": "Unión inicial",
+    "fr": "Jonction initiale",
+    "pt": "Junta inicial"
+  },
+  "section.jointEnd": {
+    "it": "Giunzione finale",
+    "en": "End joint",
+    "de": "Verbindung am Ende",
+    "es": "Unión final",
+    "fr": "Jonction finale",
+    "pt": "Junta final"
+  },
+  "section.wall": {
+    "it": "Parete",
+    "en": "Wall",
+    "de": "Wand",
+    "es": "Pared",
+    "fr": "Paroi",
+    "pt": "Parede"
+  },
+  "section.steel": {
+    "it": "Acciaio ipotizzato",
+    "en": "Assuming steel",
+    "de": "Stahl angenommen",
+    "es": "Acero supuesto",
+    "fr": "Hypothèse acier",
+    "pt": "Aço presumido"
+  }
+}

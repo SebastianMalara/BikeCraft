@@ -1,6 +1,7 @@
 //! Tubi tab: Tubi da catalogo, Profilo e curve (the station-by-station editor),
 //! Sezioni, Manicotti, Foderi verticali e orizzontali, Carro (U2c); Materiale and
 //! Instradamento cavi (U3 P1).
+pub(crate) mod section;
 
 use std::collections::BTreeMap;
 
@@ -40,7 +41,7 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
 /// Change the panel's selector state (rows added to the draft, a study's last
 /// result) without losing what was typed: the new form keeps every typed text
 /// whose field still exists, and `extra` fills the new fields.
-pub(super) fn restructure(app: &mut BikeCraftApp, change: impl FnOnce(&mut BTreeMap<String, String>), extra: &[(String, String)]) {
+pub(crate) fn restructure(app: &mut BikeCraftApp, change: impl FnOnce(&mut BTreeMap<String, String>), extra: &[(String, String)]) {
     let (Some(old), Some(p)) = (app.form(), app.panel()) else { return };
     let typed: BTreeMap<String, String> =
         old.fields.iter().zip(&p.draft).filter(|(f, t)| t.trim() != f.value.trim()).map(|(f, t)| (f.key.clone(), t.clone())).collect();

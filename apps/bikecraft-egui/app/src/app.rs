@@ -1022,7 +1022,13 @@ impl BikeCraftApp {
 
     /// The form of a [`crate::forms`] panel as it stands.
     pub fn form(&self) -> Option<crate::forms::Form> {
-        let p = self.panel().filter(|p| crate::forms::has_form(p.cmd))?;
+        let p = self.panel()?;
+        if p.cmd == "dimension" {
+            return Some(crate::forms::tubi::section::inspector(&crate::forms::ciclista::context(self), p.sel.get("member")?));
+        }
+        if !crate::forms::has_form(p.cmd) {
+            return None;
+        }
         Some(crate::forms::build(self, p.cmd, &p.sel))
     }
 
@@ -1034,7 +1040,7 @@ impl BikeCraftApp {
     fn panel_texts(&self) -> Vec<String> {
         match self.panel() {
             Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| self.field_text(f)).collect(),
-            Some(ParamPanel { cmd: "dimension", target: Some(id), .. }) => {
+            Some(ParamPanel { cmd: "dimension", target: Some(id), sel, .. }) if !sel.contains_key("member") => {
                 vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
             }
             Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| f.value).collect()).unwrap_or_default(),
@@ -1086,6 +1092,21 @@ impl BikeCraftApp {
                 p.drive = Some(Box::new(config));
             }
         }
+    }
+
+    /// Keep a tube's existing reading and its stock summary in the same panel.
+    pub fn open_tube(&mut self, member: &str) {
+        if self.panel_pending() {
+            self.pending_cmd = Some("tube_inspector");
+            return;
+        }
+        self.cancel_pick();
+        let target = crate::workspace::part_reading(member);
+        let mut p = ParamPanel::new("dimension", target, self.workspace);
+        p.sel.insert("member".into(), member.into());
+        self.doc_mut().panel = Some(p);
+        self.reset_draft();
+        self.set_params_collapsed(false);
     }
 
     /// Clicking a reading on the drawing or in the tree: the primary-dimensions
@@ -1157,6 +1178,11 @@ impl BikeCraftApp {
         match (next, self.pending_reading.take()) {
             (DISMISS, _) => {}
             ("dimension", Some(id)) => self.open_reading(id),
+            ("tube_inspector", _) => {
+                if let Some(id) = self.doc().selected.clone() {
+                    self.open_tube(&id);
+                }
+            }
             _ => self.open_command(next),
         }
     }
@@ -1185,6 +1211,9 @@ impl BikeCraftApp {
     pub fn apply_panel(&mut self) -> bool {
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
+            if !self.panel_pending() {
+                return true;
+            }
             return self.apply_reading(id);
         }
         if p.study.is_some() {
@@ -1349,6 +1378,16 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        if key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension") {
+            crate::forms::tubi::restructure(
+                self,
+                |s| {
+                    s.insert(key.into(), value);
+                },
+                &[],
+            );
+            return;
+        }
         if let Some(p) = self.panel_mut() {
             p.sel.insert(key.to_owned(), value);
         }
@@ -1423,6 +1462,17 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
+        if key == "edit_profile" {
+            if self.panel_pending() {
+                return;
+            }
+            let Some(member) = self.panel().and_then(|p| p.sel.get("member")).cloned() else { return };
+            let Some(at) = self.form().and_then(|f| f.field(key).map(|field| field.value.clone())) else { return };
+            self.open_command("profile");
+            self.form_select("member", member);
+            self.form_select("at", at);
+            return;
+        }
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => self.commit(next, cmd, ""),

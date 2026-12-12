@@ -85,6 +85,7 @@ shell_files!(
     "shell-ispezione.json",
     // Workshop stock: facing allowance (#245), cut plan (#240), tube labels (#241).
     "shell-stock.json",
+    "shell-sections.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
