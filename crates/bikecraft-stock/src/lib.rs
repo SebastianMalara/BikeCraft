@@ -127,7 +127,7 @@ fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
         } else {
             piece.cuts.last().map_or(0., |c| c.to_mm + kerf)
         };
-        let fits = piece.spec == part.spec && from + part.cut_mm <= length + EPS;
+        let fits = piece.spec == part.spec && from + part.cut_mm + kerf <= length + EPS;
         if fits {
             piece.cuts.push(Cut {
                 member: &part.member,
@@ -580,5 +580,56 @@ mod tests {
         assert_eq!(pieces.len(), 2, "{out}");
         assert_eq!(pieces[0]["source"], json!("hand"));
         assert_eq!(pieces[1]["source"], json!("buy"));
+    }
+
+    #[test]
+    fn near_end_cut_reserves_the_trailing_saw_kerf() {
+        let plain = |member: &str, cut_mm: f64| Part {
+            member: member.into(),
+            spec: "PLAIN".into(),
+            cut_mm,
+            lead_mm: [0.; 2],
+            reversed: false,
+            fixed: false,
+            stock_mm: Some(1000.),
+            separate: false,
+        };
+        let fixed = |member: &str, cut_mm: f64| Part {
+            member: member.into(),
+            spec: "BUTTED".into(),
+            cut_mm,
+            lead_mm: [10., 0.],
+            reversed: false,
+            fixed: true,
+            stock_mm: Some(1000.),
+            separate: false,
+        };
+        let hand = json!({
+            "kerf_mm": 2.5,
+            "pieces": [
+                {"spec": "PLAIN", "length_mm": 1000.},
+                {"spec": "BUTTED", "length_mm": 1000.}
+            ]
+        });
+        // 999 + 2.5 > 1000 and 10 + 989 + 2.5 > 1000: neither fits.
+        let (out, _) = plan_parts(
+            "p",
+            &[plain("p_over", 999.), fixed("f_over", 989.)],
+            &[],
+            &hand,
+        )
+        .unwrap();
+        assert_eq!(out["buy"].as_array().unwrap().len(), 2, "{out}");
+        // 997.5 + 2.5 == 1000 and 10 + 987.5 + 2.5 == 1000: both fit with zero offcut.
+        let (out, _) = plan_parts(
+            "p",
+            &[plain("p_exact", 997.5), fixed("f_exact", 987.5)],
+            &[],
+            &hand,
+        )
+        .unwrap();
+        assert_eq!(out["buy"], json!([]), "{out}");
+        assert_eq!(out["pieces"][0]["offcut_mm"], json!(0.));
+        assert_eq!(out["pieces"][1]["offcut_mm"], json!(0.));
     }
 }
