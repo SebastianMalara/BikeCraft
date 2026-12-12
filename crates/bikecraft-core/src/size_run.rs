@@ -14,6 +14,21 @@ mod engineering;
 mod tests;
 
 const DIMENSIONS: [&str; 3] = ["stack", "reach", "seat_length"];
+const INHERITED: [&str; 6] = [
+    "head_angle",
+    "seat_angle",
+    "front_bsd",
+    "rear_bsd",
+    "front_tire_height",
+    "rear_tire_height",
+];
+fn rule_key(field: &str) -> &str {
+    if matches!(field, "front_bsd" | "rear_bsd") {
+        "wheel_bsd"
+    } else {
+        field
+    }
+}
 type Dimensions = [f64; 3];
 const LIMIT: i32 = 12;
 
@@ -216,6 +231,15 @@ pub fn activate(document: &Value, id: i64) -> CoreResult<Value> {
 fn controls(doc: &Value, res: &Resources) -> CoreResult<Value> {
     let mut controls = ground::measure(doc, res)?;
     controls["seat_length"] = frame(doc)["geometry"]["seat_length"].clone();
+    for side in ["front", "rear"] {
+        for (field, key) in [("bsd", "rim_bsd_mm"), ("tire_height", "tire_height_mm")] {
+            let k = format!("{side}_{field}");
+            controls[&k] = doc["wheels"][side]
+                .get(key)
+                .unwrap_or(&frame(doc)["geometry"][&k])
+                .clone();
+        }
+    }
     Ok(controls)
 }
 
@@ -225,13 +249,7 @@ fn number(v: &Value, key: &str) -> CoreResult<f64> {
         .ok_or_else(|| error("document", format!("Missing {key} reading")))
 }
 
-fn solve(
-    doc: &Value,
-    before: &Value,
-    target: &Value,
-    row: &Row,
-    res: &Resources,
-) -> CoreResult<Value> {
+fn solve(doc: &Value, before: &Value, target: &Value, res: &Resources) -> CoreResult<Value> {
     let f = frame(doc);
     let g = &f["geometry"];
     let c = &f["constraints"];
@@ -246,27 +264,22 @@ fn solve(
     let mut edit = json!({"mode":"reach_stack","values":{"reach":g["reach"],"stack":g["stack"],(bb):if bb=="bb_drop"{&g[bb]}else{&before[bb]}},
         "changes":{"seat_length":target["seat_length"],"head_angle":g["head_angle"],"seat_angle":g["seat_angle"]},
         "ground_targets":{"reach":target["reach"],"stack":target["stack"],(bb):before[bb],
-            "head_angle":row.head_angle.unwrap_or(number(before,"head_angle")?),
-            "seat_angle":row.seat_angle.unwrap_or(number(before,"seat_angle")?)}});
-    for (side, height) in [
-        ("front", row.front_tire_height),
-        ("rear", row.rear_tire_height),
-    ] {
-        if doc["assembly_version"].is_number() {
-            if let Some(bsd) = row.wheel_bsd {
-                for key in ["rim_bsd_mm", "tire_bsd_mm"] {
-                    edit["wheel_changes"][side][key] = json!(bsd)
+            "head_angle":target["head_angle"],"seat_angle":target["seat_angle"]}});
+    for side in ["front", "rear"] {
+        for (field, keys) in [
+            ("bsd", &["rim_bsd_mm", "tire_bsd_mm"][..]),
+            ("tire_height", &["tire_height_mm"][..]),
+        ] {
+            let k = format!("{side}_{field}");
+            if target[&k].as_f64() == before[&k].as_f64() {
+                continue;
+            }
+            if doc["assembly_version"].is_number() {
+                for key in keys {
+                    edit["wheel_changes"][side][*key] = target[&k].clone();
                 }
-            }
-            if let Some(h) = height {
-                edit["wheel_changes"][side]["tire_height_mm"] = json!(h)
-            }
-        } else {
-            if let Some(bsd) = row.wheel_bsd {
-                edit["changes"][format!("{side}_bsd")] = json!(bsd)
-            }
-            if let Some(h) = height {
-                edit["changes"][format!("{side}_tire_height")] = json!(h)
+            } else {
+                edit["changes"][&k] = target[&k].clone();
             }
         }
     }
@@ -314,7 +327,13 @@ fn parse_rules(p: &Value, base: &Value, f: &Value) -> CoreResult<Rules> {
                     return Err(error("rules/rows", "Expected row overrides"));
                 };
                 for (field, val) in fields {
-                    v["rows"][id][field] = val.clone();
+                    if field == "fit" && val.is_object() {
+                        for (key, value) in val.as_object().unwrap() {
+                            v["rows"][id][field][key] = value.clone();
+                        }
+                    } else {
+                        v["rows"][id][field] = val.clone();
+                    }
                 }
             }
         }
@@ -348,7 +367,9 @@ fn parse_rules(p: &Value, base: &Value, f: &Value) -> CoreResult<Rules> {
     }
     for (id, row) in &rules.rows {
         if !(-LIMIT..=LIMIT).contains(id)
-            || row.reset.iter().any(|k| !DIMENSIONS.contains(&k.as_str()))
+            || row.reset.iter().any(|k| {
+                !DIMENSIONS.contains(&k.as_str()) && !INHERITED.iter().any(|f| rule_key(f) == k)
+            })
         {
             return Err(error(
                 &format!("rules/rows/{id}"),
@@ -566,13 +587,13 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
             docs.get(&id).map(|d| controls(d, res)).transpose()?
         };
         out["current"] = json!(current);
-        for (i, key) in DIMENSIONS.iter().enumerate() {
-            let explicit = if rule.reset.iter().any(|k| k == key) {
-                None
-            } else {
-                [rule.stack, rule.reach, rule.seat_length][i]
-            };
-            let mut value = explicit.unwrap_or(number(&root, key)? + delta[i]);
+        let fields = json!(rule);
+        for (i, key) in DIMENSIONS.into_iter().chain(INHERITED).enumerate() {
+            let input = rule_key(key);
+            let reset = rule.reset.iter().any(|k| k == input);
+            let explicit = fields[input].as_f64().filter(|_| !reset);
+            let mut value =
+                explicit.unwrap_or(number(&root, key)? + delta.get(i).copied().unwrap_or_default());
             let mut origin = if explicit.is_some() {
                 "override"
             } else {
@@ -586,9 +607,9 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
                     .as_f64()
                     .is_some_and(|v| (now - v).abs() > 1e-5);
                 if (edited || prev["origins"][key] == "manual")
-                    && !rule.reset.iter().any(|k| k == key)
+                    && !reset
                     && (explicit.is_none()
-                        || family["rules"]["rows"][id.to_string()][key].as_f64() == explicit)
+                        || family["rules"]["rows"][id.to_string()][input].as_f64() == explicit)
                 {
                     value = now;
                     origin = "manual";
@@ -604,9 +625,9 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
         let result = if id == 0 {
             Ok(base.clone())
         } else if keep {
-            solve(&docs[&id], &out["current"], &target, rule, res)
+            solve(&docs[&id], &out["current"], &target, res)
         } else {
-            solve(&template, &root, &target, rule, res)
+            solve(&template, &root, &target, res)
         }
         .and_then(|next| {
             let checked = checks::inspect(&next, &json!(rule.fit), res)?;
@@ -662,18 +683,20 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
                 "Fix or exclude unsolved sizes before applying",
             ));
         }
-        for row in rules.rows.values_mut() {
-            for key in row.reset.drain(..) {
-                match key.as_str() {
-                    "stack" => row.stack = None,
-                    "reach" => row.reach = None,
-                    "seat_length" => row.seat_length = None,
-                    _ => unreachable!(),
-                }
+        let mut saved = json!(rules);
+        for (id, row) in &rules.rows {
+            let key = id.to_string();
+            if *id != 0 && !selected.contains(id) && family["rules"]["rows"][&key].is_object() {
+                saved["rows"][&key] = family["rules"]["rows"][&key].clone();
+                continue;
             }
+            for field in &row.reset {
+                saved["rows"][&key][field] = Value::Null;
+            }
+            saved["rows"][&key]["reset"] = json!([]);
         }
         let mut output = base.clone();
-        frame_mut(&mut output)["size_family"] = json!({"version":1,"base":0,"active":0,"rules":rules,
+        frame_mut(&mut output)["size_family"] = json!({"version":1,"base":0,"active":0,"rules":saved,
             "members":members.into_values().collect::<Vec<_>>()});
         validate_family(&frame(&output)["size_family"])?;
         reply["document"] = output;

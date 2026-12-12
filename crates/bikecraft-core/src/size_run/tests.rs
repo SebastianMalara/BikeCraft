@@ -282,3 +282,27 @@ fn post_and_contact_limits_are_rechecked_without_applying_a_fit() {
         p["document"]["seating"]
     );
 }
+
+#[test]
+fn reset_one_field_preserves_another_edit_and_unselected_members() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    p["rules"]["rows"] =
+        json!({"-1":{"stack":552.,"reach":367.,"wheel_bsd":584.},"1":{"stack":603.}});
+    let family = apply(p, &res);
+    let mut edited = activate(&family, -1).unwrap();
+    edited["geometry"]["reach"] = json!(375.);
+    let request = json!({"document":edited,"action":"preview","selected":[-1],"rules":{"rows":{"-1":{"reset":["stack","wheel_bsd"]},"1":{"reset":["stack"]}}}});
+    let updated = apply(request, &res);
+    let s = activate(&updated, -1).unwrap();
+    assert_eq!(s["geometry"]["front_bsd"], 622.);
+    assert_eq!(s["geometry"]["rear_bsd"], 622.);
+    assert!((number(&s["geometry"], "stack").unwrap() - 555.).abs() < 0.01);
+    assert!((number(&s["geometry"], "reach").unwrap() - 375.).abs() < 0.01);
+    let rows = &s["size_family"]["rules"]["rows"];
+    assert_eq!(rows["1"]["stack"], 603.);
+    assert!(rows["-1"]["stack"].is_null());
+    let again = run(&json!({"document":s,"action":"preview"}), &res).unwrap();
+    assert_eq!(again["rows"][1]["origins"]["reach"], "manual");
+    assert_eq!(again["rows"][1]["origins"]["stack"], "rule");
+}

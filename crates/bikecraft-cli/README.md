@@ -106,7 +106,10 @@ existing document. A selected unsolved member prevents the whole apply.
   `{"-2":{"label":"50","wheel_bsd":584,"inseam":770,"upper":1700}}`.
   Row overrides include stack, reach, seat_length, head_angle, seat_angle,
   front_tire_height, rear_tire_height, lower, upper, torso, arm and foot.
-  Send `reset:["reach"]` without a reach override to restore its rule.
+  Send `reset:["reach"]` to restore one rule while retaining other manual
+  edits. Stack, reach, seat length, either angle, wheel BSD and individual
+  tyre heights can reset separately. Resetting BSD restores the base pair,
+  including different front and rear sizes. Use null to clear a rider value.
 - Optional rider estimates require an explicit male or female reference
   group. Clearance and toe results describe model checks only. Inspect
   missing data, provisional steps, sample limits and workshop warnings

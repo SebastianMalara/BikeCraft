@@ -399,14 +399,8 @@ impl Editor {
                         if cell["label"] == "" {
                             cell["label"] = Value::Null;
                         }
-                        if ui.button(l.t("run.reset")).clicked() {
-                            for k in ["reach", "stack", "seat_length"] {
-                                cell[k] = Value::Null;
-                            }
-                            cell["reset"] = json!(["reach", "stack", "seat_length"]);
-                        }
                     });
-                    ui.horizontal_wrapped(|ui| {
+                    egui::Grid::new("member-overrides").show(ui, |ui| {
                         for (key, name) in [
                             ("stack", "Stack"),
                             ("reach", "Reach"),
@@ -417,22 +411,32 @@ impl Editor {
                             ("front_tire_height", l.t("geometry.field.front_tire_height")),
                             ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
                         ] {
-                            input(
-                                ui,
-                                name,
-                                &mut cell[key],
-                                match key {
-                                    "wheel_bsd" => 584.,
-                                    "front_tire_height" | "rear_tire_height" => 32.,
-                                    _ => row["solved"][key].as_f64().unwrap_or(0.),
-                                },
-                            );
+                            let initial = match key {
+                                "wheel_bsd" => 584.,
+                                "front_tire_height" | "rear_tire_height" => row["solved"][key].as_f64().unwrap_or(32.),
+                                _ => row["solved"][key].as_f64().unwrap_or(0.),
+                            };
+                            let manual = if key == "wheel_bsd" {
+                                row["origins"]["front_bsd"] == "manual" || row["origins"]["rear_bsd"] == "manual"
+                            } else {
+                                row["origins"][key] == "manual"
+                            };
+                            let was = cell[key].is_number();
+                            ui.horizontal(|ui| input(ui, name, &mut cell[key], initial));
+                            if cell[key].is_number() {
+                                if let Some(keys) = cell["reset"].as_array_mut() {
+                                    keys.retain(|k| k != key);
+                                }
+                            }
+                            if (was && cell[key].is_null())
+                                || ((manual || cell[key].is_number())
+                                    && ui.button(l.t("run.reset")).on_hover_text(format!("{name} · {}", l.t("run.reset"))).clicked())
+                            {
+                                reset_field(cell, key);
+                            }
+                            ui.end_row();
                         }
                     });
-                    if let Some(keys) = cell["reset"].as_array() {
-                        let keys: Vec<_> = keys.iter().filter(|key| cell[key.as_str().unwrap_or_default()].is_null()).cloned().collect();
-                        cell["reset"] = json!(keys);
-                    }
                     for key in ["previous", "current", "targets"] {
                         ui.label(format!(
                             "{} · {} / {} / {}",
@@ -476,6 +480,17 @@ impl Editor {
         });
     }
 }
+fn reset_field(cell: &mut Value, key: &str) {
+    cell[key] = Value::Null;
+    if let Some(keys) = cell["reset"].as_array_mut() {
+        if !keys.iter().any(|k| k == key) {
+            keys.push(json!(key));
+        }
+    } else {
+        cell["reset"] = json!([key]);
+    }
+}
+
 fn mm(value: &Value) -> String {
     value.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}"))
 }
