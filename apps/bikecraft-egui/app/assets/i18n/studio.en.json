@@ -4648,6 +4648,7 @@
   "tube.bend": "Bend {index}",
   "tube.bendError": "Increase the bend radius to fit the cross-section.",
   "tube.bendReference": "Position follows the chord {endpoints}. In the side view, positive offset is to the right when looking from start to end.",
+  "tube.bendSeatHint": "The lower end stays centred on the BB.",
   "tube.bends": "Path and bends",
   "tube.catalogueRestored": "Catalogue profile restored.",
   "tube.chord": "Chord (mm)",

@@ -619,3 +619,13 @@ fn p1_panels_are_registered() {
     }
     let _ = Engine::sample_document();
 }
+
+#[test]
+fn bend_hint_applies_only_to_the_seat_tube() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    assert!(a.form().unwrap().field("add_bend").unwrap().hint.is_none());
+    a.form_select("member", "seat_tube".into());
+    assert_eq!(a.form().unwrap().field("add_bend").unwrap().hint.as_deref(), Some(a.lang().t("tube.bendSeatHint")));
+}

@@ -1561,7 +1561,18 @@ impl<'a> Template<'a> {
             self.pdf_text(&mut content, MARGIN, height - 31., 10., extent);
             self.pdf_text(&mut content, MARGIN + 36., height - 31., 14., section);
         }
-        let stock = if stock == "DECLARED" { "" } else { stock };
+        let stock = if stock == "DECLARED" {
+            self.language.choose(
+                "Tubo da progetto",
+                "Project tube",
+                "Rohr laut Entwurf",
+                "Tubo del proyecto",
+                "Tube du projet",
+                "Tubo do projeto",
+            )
+        } else {
+            stock
+        };
         for (i, line) in self.folio().iter().enumerate() {
             self.pdf_text(&mut content, 115., 20. - 4. * i as f64, 9., line);
         }

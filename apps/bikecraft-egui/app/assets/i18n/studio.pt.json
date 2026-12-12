@@ -4648,6 +4648,7 @@
   "tube.bend": "Curva {index}",
   "tube.bendError": "Aumente o raio da curva para acomodar a secção.",
   "tube.bendReference": "A posição segue a corda {endpoints}. Na vista lateral, o desvio positivo aponta para a direita ao olhar do início para o fim.",
+  "tube.bendSeatHint": "A extremidade inferior permanece centrada no movimento central.",
   "tube.bends": "Trajeto e curvas",
   "tube.catalogueRestored": "Perfil de catálogo reposto.",
   "tube.chord": "Corda (mm)",

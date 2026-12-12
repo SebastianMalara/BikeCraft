@@ -4648,6 +4648,7 @@
   "tube.bend": "Cintrage {index}",
   "tube.bendError": "Augmentez le rayon de cintrage pour accueillir la section.",
   "tube.bendReference": "La position suit la corde {endpoints}. En vue latérale, le décalage positif est à droite lorsqu'on regarde du début vers la fin.",
+  "tube.bendSeatHint": "L’extrémité inférieure reste centrée sur le boîtier de pédalier.",
   "tube.bends": "Parcours et cintrages",
   "tube.catalogueRestored": "Profil du catalogue rétabli.",
   "tube.chord": "Corde (mm)",

@@ -1007,7 +1007,8 @@ fn profile(c: &Ctx) -> Form {
         f.push(number_field(c, &format!("{k}.radius_mm"), &c.t("tube.radius"), Unit::Mm, shown(b.radius)));
         f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
     }
-    f.push(Field::new("add_bend", c.t("tube.addBend"), Kind::Button, "").enabled(p.bends.len() < MAX_BENDS));
+    let add = Field::new("add_bend", c.t("tube.addBend"), Kind::Button, "").enabled(p.bends.len() < MAX_BENDS);
+    f.push(if p.member == "seat_tube" { add.hint(c.t("tube.bendSeatHint")) } else { add });
     if p.current.is_object() {
         let reset = if p.member == "seat_tube" { "tube.resetStandard" } else { "tube.resetCatalogue" };
         f.push(Field::new("reset", c.t(reset), Kind::Button, ""));
