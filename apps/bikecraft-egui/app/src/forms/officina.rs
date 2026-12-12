@@ -957,7 +957,10 @@ const PAPERS: &[&str] = &["a4", "a3", "letter"];
 /// Studio's `miterEntry` click: the joints the project offers, in the select's
 /// order, with their labels (extra tubes with a material last).
 pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let lang = app.lang();
+    joint_labels(app, app.lang())
+}
+
+fn joint_labels(app: &BikeCraftApp, lang: Lang) -> Vec<(String, String)> {
     let scene = &app.doc().drawing.scene;
     let topology = &scene["effective_geometry"]["topology"];
     let mut out: Vec<(String, String)> = MAIN_JOINTS
@@ -1465,7 +1468,7 @@ fn print_date() -> String {
 
 /// Every joint the window offers, in build order.
 pub fn pack_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let mut joints = miter_joints(app);
+    let mut joints = joint_labels(app, pack_language(app));
     // Keep the two ends of each extra together in declaration order.
     joints.sort_by_key(|(id, _)| match bikecraft_core::bench::order(id) {
         (9, _) => (9, 0),
@@ -1534,16 +1537,18 @@ fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
     Ok(sel_of(app, "head_diameters").and_then(|d| serde_json::from_str(&d).ok()))
 }
 
-fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
-    // Shop copy is available as a complete pack in Italian and English.
-    let lang = if app.lang() == Lang::It { Lang::It } else { Lang::En };
-    let head = pack_head(app)?;
-    let mut joints = pack_joints(app);
-    for (id, label) in &mut joints {
-        if lang != app.lang() {
-            *label = label_or(lang, &format!("miter.joint.{id}"), id);
-        }
+fn pack_language(app: &BikeCraftApp) -> Lang {
+    if app.lang() == Lang::It {
+        Lang::It
+    } else {
+        Lang::En
     }
+}
+
+fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
+    let lang = pack_language(app);
+    let head = pack_head(app)?;
+    let joints = pack_joints(app);
     if joints.is_empty() {
         return Err(lang.t("miter.pack.none").to_string());
     }

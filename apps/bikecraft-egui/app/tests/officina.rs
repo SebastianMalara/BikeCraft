@@ -675,6 +675,11 @@ fn letter_pack_includes_drilling_and_flat_gussets_after_the_copes() {
     a.open_command("export_miter_pack");
     a.form_select("paper", "letter".into());
     let data = officina::pack_preview(&a).unwrap();
+    // The fallback also localises dynamic rows (drill, gusset), not just fixed joints.
+    a.settings.lang = Lang::De;
+    let fallback = officina::pack_preview(&a).unwrap();
+    assert_eq!(fallback["language"], "en");
+    assert_eq!(fallback["rows"], data["rows"]);
     let templates = data["templates"].as_array().unwrap();
     let (earlier, gussets) = templates.split_at(templates.len() - 3);
     assert!(gussets.iter().all(|t| t["geometry"]["flat"] == true));

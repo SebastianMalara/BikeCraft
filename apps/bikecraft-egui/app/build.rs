@@ -59,6 +59,15 @@ fn main() {
                 }
             }
         }
+        // The shop pack falls back to English even when the browser has
+        // fetched only the active language. Keep its index with the shell.
+        if name == "shell-officina.json" {
+            for (key, text) in read(&source.join("studio.en.json")) {
+                if ["miter.", "shop.memberLabels.", "cables.guide.", "file.miterPackName"].iter().any(|prefix| key.starts_with(prefix)) {
+                    kept.entry(key).or_insert_with(|| serde_json::json!({"en": text}));
+                }
+            }
+        }
         fs::write(embedded.join(name), serde_json::to_string(&kept).expect("serialise")).expect("write embedded shell table");
     }
 
