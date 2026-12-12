@@ -483,6 +483,7 @@ pub struct BikeCraftApp {
     pub import_review: Option<ImportReview>,
     /// The Settings window's search text.
     pub settings_query: String,
+    dialog_focus: DialogFocus,
     pub about_open: bool,
     /// The bike wizard's draft while its window is open (Start page, #188).
     pub wizard: Option<crate::wizard::Wizard>,
@@ -643,6 +644,7 @@ impl BikeCraftApp {
             store: crate::store::default_store(),
             import_review: None,
             settings_query: String::new(),
+            dialog_focus: DialogFocus::default(),
             about_open: false,
             wizard: None,
             toasts: Vec::new(),
@@ -2151,6 +2153,12 @@ impl BikeCraftApp {
         }
     }
 
+    // A popup row disappears as soon as it opens the dialog. Return to the
+    // persistent control that owned the popup instead.
+    pub(crate) fn dialog_opener(&mut self, id: egui::Id) {
+        self.dialog_focus.opener = Some(id);
+    }
+
     // ----- shortcuts ----------------------------------------------------------------------------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -2227,7 +2235,7 @@ impl BikeCraftApp {
                 }
             }
         }
-        if !typing && ctx.input(|i| i.key_pressed(Key::S) && i.modifiers.is_none()) {
+        if !typing && ctx.memory(|m| m.top_modal_layer().is_none()) && ctx.input(|i| i.key_pressed(Key::S) && i.modifiers.is_none()) {
             ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with("command-search")));
             self.search_key_text = 3;
         }
@@ -2268,6 +2276,7 @@ impl BikeCraftApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.prompt = Some(Prompt::Quit);
         }
+        self.dialog_focus.begin(&ctx);
         self.pump(&ctx);
         #[cfg(target_os = "macos")]
         if let Some(m) = &self.menu {
@@ -2350,7 +2359,59 @@ impl BikeCraftApp {
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]
         io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
+        focus_ring(&ctx);
         self.frames += 1;
+    }
+}
+
+/// egui confines Tab to the top modal layer. Remember the activating widget
+/// before it loses focus (notably Enter in command search), including for
+/// dialogs opened on top of another dialog.
+#[derive(Default)]
+struct DialogFocus {
+    stack: Vec<(egui::LayerId, Option<egui::Id>)>,
+    opener: Option<egui::Id>,
+}
+
+impl DialogFocus {
+    fn begin(&mut self, ctx: &egui::Context) {
+        let (modal, focus) = ctx.memory(|m| (m.top_modal_layer(), m.focused()));
+        if self.stack.last().map(|s| s.0) != modal {
+            if let Some(layer) = modal.filter(|layer| !self.stack.iter().any(|s| s.0 == *layer)) {
+                self.stack.push((layer, self.opener.take()));
+                if focus.and_then(|id| ctx.read_response(id)).is_none_or(|r| r.layer_id != layer) {
+                    ctx.memory_mut(|m| {
+                        if let Some(id) = focus {
+                            m.surrender_focus(id);
+                        }
+                        m.move_focus(egui::FocusDirection::Next);
+                    });
+                }
+            } else {
+                while self.stack.last().map(|s| s.0) != modal {
+                    if let Some((_, Some(id))) = self.stack.pop() {
+                        ctx.memory_mut(|m| m.request_focus(id));
+                    }
+                }
+            }
+        }
+        if let Some(id) = ctx.interaction_snapshot(|s| s.clicked).or(focus) {
+            self.opener = Some(id);
+        }
+    }
+}
+
+/// Draw last, above custom controls and toasts as well as native egui widgets.
+/// Two contrasting strokes remain visible over both filled and quiet actions.
+fn focus_ring(ctx: &egui::Context) {
+    let Some(response) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { return };
+    let rect = response.interact_rect;
+    if !rect.is_positive() || !response.enabled() {
+        return;
+    }
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::TOP, egui::Id::NULL.with("focus-ring")));
+    for (width, color) in [(3.0, egui::Color32::WHITE), (1.5, egui::Color32::BLACK)] {
+        painter.rect_stroke(rect.expand(1.0), 5, egui::Stroke::new(width, color), egui::StrokeKind::Middle);
     }
 }
 

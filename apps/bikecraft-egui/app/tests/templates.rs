@@ -157,7 +157,10 @@ fn a_geometry_template_applies_as_one_undo_step() {
     let after = a.doc().history.document();
     assert_eq!(after["frame"]["geometry"]["name"], before["frame"]["geometry"]["name"]);
     assert_eq!(after["wheels"], before["wheels"], "a geometry template keeps the mounted wheels");
-    h.get_by_label("Undo").click();
+    h.get_by_label("Undo").focus();
+    settle(&mut h);
+    assert!(h.get_by_label("Undo").is_focused());
+    h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert_eq!(app(&mut h).doc().history.document(), &before, "Undo in the toast restores the project");
 
@@ -269,4 +272,29 @@ fn search_and_the_start_rail_reach_the_templates() {
     h.get_by_label("Reusable templates").click();
     settle(&mut h);
     assert!(app(&mut h).templates.is_some());
+}
+
+#[test]
+fn keyboard_focus_cycles_in_the_dialog_and_returns_to_search() {
+    let mut h = session();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let search = egui::Id::NULL.with("command-search");
+    for dialog in ["templates", "miter_templates"] {
+        h.ctx.memory_mut(|m| m.request_focus(search));
+        settle(&mut h);
+        let ctx = h.ctx.clone();
+        app(&mut h).run_command(dialog, &ctx);
+        settle(&mut h);
+        let layer = h.ctx.memory(|m| m.top_modal_layer()).unwrap();
+        for _ in 0..18 {
+            h.key_press(egui::Key::Tab);
+            settle(&mut h);
+            let id = h.ctx.memory(|m| m.focused()).expect("focus stays in the dialog");
+            assert_eq!(h.ctx.read_response(id).unwrap().layer_id, layer);
+        }
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(h.ctx.memory(|m| m.has_focus(search)), "{dialog}");
+    }
 }

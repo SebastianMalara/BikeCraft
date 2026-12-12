@@ -80,6 +80,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         egui::Popup::menu(&menu).show(|ui| {
             if ui.button(lang.t("template_save_menu")).clicked() {
                 ui.close();
+                app.dialog_opener(menu.id);
                 app.open_templates();
             }
         });
@@ -347,6 +348,7 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         chosen = chosen.or(results.get(selected).copied());
     }
     if let Some(hit) = chosen {
+        app.dialog_opener(id);
         app.search.clear();
         ui.memory_mut(|m| m.surrender_focus(id));
         let ctx = ui.ctx().clone();

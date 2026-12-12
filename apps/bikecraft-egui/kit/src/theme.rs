@@ -48,7 +48,7 @@ impl Accent {
     /// follow SolidCraft's workspace accents (sheet, sketch, surface, form).
     fn colors(self, dark: bool) -> (Color32, Color32) {
         match (self, dark) {
-            (Accent::Blue, false) => (rgb(38, 120, 218), rgb(214, 230, 250)),
+            (Accent::Blue, false) => (rgb(28, 109, 200), rgb(214, 230, 250)),
             (Accent::Blue, true) => (rgb(58, 136, 238), rgb(42, 70, 110)),
             (Accent::Teal, false) => (rgb(30, 111, 150), rgb(225, 240, 247)),
             (Accent::Teal, true) => (rgb(79, 179, 217), rgb(31, 58, 71)),
@@ -302,7 +302,7 @@ impl Tokens {
             text,
             text_dim: rgb(110, 116, 128),
             icon: rgb(70, 78, 92),
-            accent: rgb(38, 120, 218),
+            accent: rgb(28, 109, 200),
             accent_soft: rgb(214, 230, 250),
             on_accent: Color32::WHITE,
             hover: rgb(226, 234, 246),
@@ -323,7 +323,7 @@ impl Tokens {
             file_primary_ink: rgb(26, 80, 127),
             file_primary_border: rgb(50, 139, 211),
             file_dim: rgb(58, 70, 86),
-            ws_project: TabAccent { color: rgb(38, 120, 218), soft: rgb(214, 230, 250), ink: rgb(38, 120, 218) },
+            ws_project: TabAccent { color: rgb(28, 109, 200), soft: rgb(214, 230, 250), ink: rgb(28, 109, 200) },
             ws_drawing: TabAccent { color: rgb(30, 111, 150), soft: rgb(225, 240, 247), ink: rgb(30, 111, 150) },
             ws_model: TabAccent { color: rgb(115, 73, 205), soft: rgb(238, 232, 250), ink: rgb(115, 73, 205) },
             drawing: DrawingTokens {
@@ -334,9 +334,9 @@ impl Tokens {
                 wheel: rgb(150, 158, 171),
                 guide: rgb(178, 185, 196),
                 dimension: rgb(88, 97, 112),
-                handle: rgb(38, 120, 218),
+                handle: rgb(28, 109, 200),
                 handle_ink: Color32::WHITE,
-                selection: rgb(38, 120, 218),
+                selection: rgb(28, 109, 200),
                 centerline: rgb(252, 252, 253),
             },
         }
@@ -511,6 +511,18 @@ pub fn card_shadow(t: &Tokens) -> Shadow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn primary_light_blue_meets_text_contrast_on_both_surfaces() {
+        let t = Tokens::new(false, Accent::Blue);
+        let luminance = |c: Color32| {
+            let rgba = egui::Rgba::from(c);
+            0.2126 * rgba.r() + 0.7152 * rgba.g() + 0.0722 * rgba.b()
+        };
+        for lighter in [t.on_accent, rgb(250, 251, 252)] {
+            assert!((luminance(lighter) + 0.05) / (luminance(t.accent) + 0.05) >= 4.5);
+        }
+    }
 
     #[test]
     fn accents_change_only_accent_tokens() {
