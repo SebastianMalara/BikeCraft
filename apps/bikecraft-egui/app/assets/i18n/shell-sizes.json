@@ -1,4 +1,12 @@
 {
+  "run.setup": {
+    "it": "Inserisci la taglia base e scegli una famiglia o indica le variazioni in mm.",
+    "en": "Enter the base size and choose a family or enter the steps in mm.",
+    "de": "Grundgröße eingeben und eine Familie wählen oder die Schritte in mm eingeben.",
+    "es": "Introduce la talla base y elige una familia o indica los incrementos en mm.",
+    "fr": "Indiquez la taille de base et choisissez une famille ou saisissez les écarts en mm.",
+    "pt": "Indique o tamanho base e escolha uma família ou introduza os incrementos em mm."
+  },
   "cmd.size_run": {
     "it": "Crea serie di taglie…",
     "en": "Create size run…",

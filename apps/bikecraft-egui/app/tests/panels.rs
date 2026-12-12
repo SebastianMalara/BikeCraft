@@ -641,3 +641,12 @@ fn size_run_accepts_the_first_override_and_resets_it_on_reopen() {
         assert_eq!(row["reset"], serde_json::json!([]));
     }
 }
+
+#[test]
+fn size_run_asks_for_missing_custom_frame_inputs() {
+    let mut h = harness(Vec2::new(1650., 962.));
+    app(&mut h).open_sample();
+    settle(&mut h);
+    run(&mut h, "size_run");
+    h.get_by_label("Enter the base size and choose a family or enter the steps in mm.");
+}

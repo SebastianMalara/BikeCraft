@@ -202,6 +202,19 @@ impl Editor {
         if self.key == key {
             return None;
         }
+        // A custom frame has no catalogue label or increments to preview.
+        if self.rules["base"].as_str().is_none_or(|s| s.trim().is_empty())
+            || (self.rules["source"].is_null()
+                && [("smaller", "down"), ("larger", "up")]
+                    .iter()
+                    .any(|&(count, step)| self.rules[count].as_i64().is_some_and(|n| n > 0) && self.rules[step].is_null()))
+        {
+            self.reply = Value::Null;
+            self.oversized.clear();
+            self.error.clear();
+            self.key = key;
+            return None;
+        }
         let result = export_job::computed(&key, || {
             let mut request = json!({"document":app.doc().document,"rules":self.rules,"action":"preview","selected":selected});
             if self.apply {
@@ -625,6 +638,8 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         state.setup(ui, lang);
         if !state.error.is_empty() {
             ui.colored_label(app.tokens.error, &state.error);
+        } else if state.reply.is_null() && state.key == state.request_key(app) {
+            ui.label(lang.t("run.setup"));
         }
         if !state.oversized.is_empty() && ui.button(lang.t("run.download")).clicked() {
             if let Err(e) = io::export_file("family.json", &state.oversized) {
