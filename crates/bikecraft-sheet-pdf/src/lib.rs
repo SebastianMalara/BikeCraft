@@ -12,7 +12,7 @@ pub mod workshop;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 const FAMILY: &str = "DejaVu Sans";
 const MONO_FAMILY: &str = "DejaVu Sans Mono";
@@ -25,6 +25,7 @@ const EMBEDDED: (&[u8], &[u8]) = (
     include_bytes!("../assets/DejaVuSansMono.ttf"),
 );
 static FONTS: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
+static FONT_DB: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
 
 /// Install the sans and mono faces fetched at run time (browser builds). The first
 /// call wins; returns whether these bytes were taken.
@@ -57,21 +58,31 @@ pub struct Sheet {
     pub page_mm: [f32; 2],
 }
 
-fn svg_options() -> Result<usvg::Options<'static>, String> {
+fn fontdb() -> Result<Arc<usvg::fontdb::Database>, String> {
     let (sans, mono) = fonts()?;
-    let mut options = usvg::Options {
+    Ok(FONT_DB
+        .get_or_init(|| {
+            let mut db = usvg::fontdb::Database::new();
+            db.load_font_data(sans.to_vec());
+            db.set_sans_serif_family(FAMILY);
+            db.load_font_data(mono.to_vec());
+            db.set_monospace_family(MONO_FAMILY);
+            Arc::new(db)
+        })
+        .clone())
+}
+
+fn svg_options() -> Result<usvg::Options<'static>, String> {
+    let fontdb = fontdb()?;
+    Ok(usvg::Options {
         font_family: FAMILY.into(),
+        fontdb,
         image_href_resolver: usvg::ImageHrefResolver {
             resolve_data: Box::new(|_, _, _| None),
             resolve_string: Box::new(|_, _| None),
         },
         ..usvg::Options::default()
-    };
-    options.fontdb_mut().load_font_data(sans.to_vec());
-    options.fontdb_mut().set_sans_serif_family(FAMILY);
-    options.fontdb_mut().load_font_data(mono.to_vec());
-    options.fontdb_mut().set_monospace_family(MONO_FAMILY);
-    Ok(options)
+    })
 }
 
 fn missing_glyph(xml: &roxmltree::Document<'_>) -> Result<Option<char>, String> {
@@ -195,5 +206,29 @@ mod bag_bounds_tests {
         assert!(encode(&[page(501.)]).is_err());
         assert!(encode_bag_template(page(501.)).is_ok());
         assert!(encode_bag_template(page(2001.)).is_err());
+    }
+
+    #[cfg(feature = "embedded-fonts")]
+    #[test]
+    fn svg_options_shares_prepared_fontdb() {
+        let first = svg_options().expect("embedded fonts ready");
+        let second = svg_options().expect("shared fontdb");
+        assert!(Arc::ptr_eq(&first.fontdb, &second.fontdb));
+        assert_eq!(first.fontdb.faces().count(), 2);
+    }
+
+    #[cfg(not(feature = "embedded-fonts"))]
+    #[test]
+    fn svg_options_retries_after_initial_missing_fonts() {
+        assert!(!fonts_ready());
+        assert!(svg_options().is_err());
+        let sans = include_bytes!("../assets/DejaVuSans.ttf").to_vec();
+        let mono = include_bytes!("../assets/DejaVuSansMono.ttf").to_vec();
+        assert!(set_fonts(sans, mono));
+        assert!(fonts_ready());
+        let first = svg_options().expect("fonts ready after set_fonts");
+        let second = svg_options().expect("shared fontdb");
+        assert!(Arc::ptr_eq(&first.fontdb, &second.fontdb));
+        assert_eq!(first.fontdb.faces().count(), 2);
     }
 }
