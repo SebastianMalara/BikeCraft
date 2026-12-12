@@ -75,3 +75,39 @@ over stdio. It compares discovery metadata and invokes every registered tool
 with identical JSON arguments. It checks JSON scalars with the tolerances in
 `tests/test_rust_core.py` and compares strings, including encoded exports,
 exactly. CLI witnesses also exercise the binary with its embedded catalog.
+
+## Size families
+
+Both CLIs accept `bikecraft size-run request.json`. The MCP tool
+`project_size_run` accepts the same JSON object. The native host operation
+is `project.size_run`. Neither command writes files.
+
+```sh
+bikecraft new --preset metal_endurance_road_l > base.json
+jq '{document:.,action:"preview",rules:{height:1756,height_step:50,group:"male",clearance:50}}' base.json > request.json
+bikecraft size-run request.json > preview.json
+jq --slurpfile preview preview.json '. + {action:"apply",expected:$preview[0].expected,selected:[-2,-1,1,2]}' request.json > apply.json
+bikecraft size-run apply.json | jq .document > family.json
+```
+
+The example keeps L active with S, M, XL and XXL. Signed member IDs stay
+fixed when labels change. Send `action:"activate"` with `document` and
+`id` to switch, or `action:"single"` for a standalone active document.
+Preview again after editing. Apply checks the project and member revisions
+and recomputes from the current base. Excluding a member preserves its
+existing document. A selected unsolved member prevents the whole apply.
+
+- Use `rules.base` for the label, and `smaller` and `larger` for counts
+  (0–12 each, default 2). A metal starter supplies its family and label.
+  Other drawings need a label and `source` such as `endurance_road`, or
+  `down` and `up` increments in [stack, reach, seat length] order. A positive
+  down increment is subtracted. All lengths are in mm and angles in degrees.
+- Use `rules.rows` keyed by signed ID, e.g.
+  `{"-2":{"label":"50","wheel_bsd":584,"inseam":770,"upper":1700}}`.
+  Row overrides include stack, reach, seat_length, head_angle, seat_angle,
+  front_tire_height, rear_tire_height, lower, upper, torso, arm and foot.
+  Send `reset:["reach"]` without a reach override to restore its rule.
+- Optional rider estimates require an explicit male or female reference
+  group. Clearance and toe results describe model checks only. Inspect
+  missing data, provisional steps, sample limits and workshop warnings
+  before releasing drawings or cutting stock.

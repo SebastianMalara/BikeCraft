@@ -70,6 +70,8 @@ enum Command {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Preview or apply a size family from a project_size_run JSON request.
+    SizeRun { request: PathBuf },
     /// List generic project presets.
     ProjectPresets,
     /// Write a drawing as SVG, DXF, PNG, JPG or BMP.
@@ -283,6 +285,7 @@ fn run(cli: Cli) -> Result<i32, String> {
         Command::New { preset, name } => {
             engine.run("project.new", json!({"preset":preset,"name":name}))?["document"].take()
         }
+        Command::SizeRun { request } => call("project_size_run", read_json(&request)?)?,
         Command::ProjectPresets => call("project_presets", json!({}))?["presets"].take(),
         Command::Draw(args) => return draw(&engine, &registry, args).map(|()| 0),
         Command::ComponentBom { spec, component } => {
