@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import secrets
 import threading
+import time
 from datetime import timezone
 from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,7 +36,7 @@ from .solidcraft import BuildValidationError, build_assembly, build_frame, outpu
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime, wheel_integrity
-from .build_jobs import build_body_names, BuildJobs, JobConflict, JobNotFound, SourceUnavailable
+from .build_jobs import build_body_names, BuildJobs, JobConflict, JobNotFound, SourceUnavailable, retention_days
 from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
@@ -321,6 +322,10 @@ def preview(document, view="side"):
 # The mesh is a transient visualization, never a verified CAD artifact.
 MAX_MESH_BYTES = 32 * 1024 * 1024
 MESH_TIMEOUT_SECONDS = 30
+# Direct FreeCAD and STEP exports are downloads, not jobs. Studio keeps the
+# newest DIRECT_EXPORT_KEEP per directory and ages the rest like finished jobs.
+DIRECT_EXPORT_KEEP = 50
+DIRECT_EXPORT_PREFIXES = ('freecad-', 'step-ocp-')
 
 
 class MeshUnavailable(Exception):
@@ -487,6 +492,34 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 del artifacts[url]
             for key in [key for key in job_downloads if key[0] in removed]:
                 del job_downloads[key]
+
+    def prune_direct_exports(root, artifacts):
+        """Delete expired or surplus direct exports and their download links."""
+        cutoff = time.time() - retention_days() * 86400
+        try:
+            folders = []
+            for folder in Path(root).iterdir():
+                if not folder.name.startswith(DIRECT_EXPORT_PREFIXES) or folder.is_symlink() or not folder.is_dir():
+                    continue
+                try: folders.append((folder.stat().st_mtime, folder))
+                except OSError: continue
+        except OSError:
+            return
+        removed = []
+        for index, (stamp, folder) in enumerate(sorted(folders, key=lambda item: item[0], reverse=True)):
+            if index < DIRECT_EXPORT_KEEP and stamp >= cutoff: continue
+            try:
+                resolved = folder.resolve()
+                shutil.rmtree(folder)
+            except OSError:
+                continue
+            removed.append(resolved)
+        if not removed: return
+        with download_lock:
+            for url in [url for url, target in artifacts.items()
+                        if isinstance(target, dict) and (target.get('freecad') or target.get('step'))
+                        and any(Path(target['path']).resolve().is_relative_to(folder) for folder in removed)]:
+                del artifacts[url]
 
     def public_job(job, artifacts=artifacts, job_downloads=job_downloads):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
@@ -753,11 +786,11 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     self.reply(404, {"error": "Job non trovato."})
             elif self.path.startswith('/download/'):
                 jobs, artifacts, _ = self.cad_state()
-                if self.path not in artifacts:
+                target = artifacts.get(self.path)
+                if target is None:
                     self.reply(404, {"error":"Artefatto non disponibile."})
                     return
                 try:
-                    target = artifacts[self.path]
                     if isinstance(target, tuple):
                         if isinstance(target[1], tuple):
                             with self.cad_slot(mesh_lock) as admitted:
@@ -1042,6 +1075,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         from .freecad_runtime import FreeCADRuntimeError, FreeCADUnavailableError
                         _, artifacts, _ = self.cad_state()
                         root = self.cad_root() / 'freecad-studio'
+                        prune_direct_exports(root, artifacts)
                         try:
                             build = build_new_freecad_step if step else build_new_freecad
                             result = build(document, root)
@@ -1092,6 +1126,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                             return
                         _, artifacts, _ = self.cad_state()
                         root = self.cad_root() / 'step-studio'
+                        prune_direct_exports(root, artifacts)
                         try:
                             result = step_ocp.build_new_step(document, root)
                         except step_ocp.StepBackendUnavailable:
