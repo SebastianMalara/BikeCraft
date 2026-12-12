@@ -1676,10 +1676,9 @@ mod tests {
         );
         assert_eq!(lengths["finished_mm"], lengths["cut_mm"]);
         let csv = sheet["cutlist_csv"].as_str().unwrap();
-        assert!(
-            csv.contains("\"seat_tube\"") && csv.contains("seat_bb"),
-            "{csv}"
-        );
+        let row = csv.lines().find(|l| l.contains("\"seat_tube\"")).unwrap();
+        let cut = format!("\"{:.6}\"", number(&lengths["cut_mm"]));
+        assert!(row.contains(&cut) && row.contains("\"miter\""), "{row}");
     }
 
     /// #295: in a lugged bottom bracket the seat tube's end is a square cut at
