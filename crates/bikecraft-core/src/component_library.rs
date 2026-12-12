@@ -5,16 +5,22 @@ use crate::{
 };
 use serde::de::DeserializeOwned;
 use serde_json::{json, Map, Value};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::OnceLock};
 
 fn error<T>(message: &str) -> CoreResult<T> {
     Err(CoreError::geometry(message))
 }
+fn cached_library() -> &'static Value {
+    static LIBRARY: OnceLock<Value> = OnceLock::new();
+    LIBRARY.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../src/bikecraft/data/component_library.json"
+        ))
+        .expect("valid component registry")
+    })
+}
 pub fn library() -> Value {
-    serde_json::from_str(include_str!(
-        "../../../src/bikecraft/data/component_library.json"
-    ))
-    .expect("valid component registry")
+    cached_library().clone()
 }
 fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
     registry["families"]
@@ -211,11 +217,11 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             return error("Invalid component identity");
         }
     }
-    let reg = library();
+    let reg = cached_library();
     let name = value["family"]
         .as_str()
         .ok_or_else(|| CoreError::geometry("Unsupported component family or geometry level"))?;
-    let row = family(&reg, name)
+    let row = family(reg, name)
         .ok_or_else(|| CoreError::geometry("Unsupported component family or geometry level"))?;
     if value["geometry_level"] != "envelope" {
         return error("Unsupported component family or geometry level");
@@ -600,9 +606,9 @@ fn equal(a: &Value, b: &Value) -> bool {
     }
 }
 fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
-    let reg = library();
+    let reg = cached_library();
     let row =
-        family_for_slot(&reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
+        family_for_slot(reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
     if document.get("assembly_version").is_none() {
         return error("Component slot is not present");
     }
@@ -740,15 +746,15 @@ pub fn extract(
     name: &str,
     revision: u64,
 ) -> CoreResult<Value> {
-    let reg = library();
+    let reg = cached_library();
     let row =
-        family_for_slot(&reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
+        family_for_slot(reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
     let doc = normalized_document(document)?;
     let params = parameters(&doc, slot)?;
     let previous: Vec<Value> = std::iter::once(slot)
         .chain(overlapping_wheel_slots(slot).iter().copied())
         .filter_map(|candidate| {
-            let family = family_for_slot(&reg, candidate)?;
+            let family = family_for_slot(reg, candidate)?;
             let preset = validate(doc["component_presets"].get(candidate)?, false).ok()?;
             (preset["family"] == family["family"]).then_some(preset)
         })
@@ -829,7 +835,7 @@ pub fn extract(
 }
 pub fn inspect(document: &Value) -> CoreResult<Value> {
     let doc = normalized_document(document)?;
-    let reg = library();
+    let reg = cached_library();
     let mut rows = vec![];
     if let Some(bindings) = doc["component_presets"].as_object() {
         for (slot, preset) in bindings {
@@ -837,7 +843,7 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                 continue;
             }
             let status = if let Ok(p) = validate(preset, true) {
-                if let Some(row) = family_for_slot(&reg, slot) {
+                if let Some(row) = family_for_slot(reg, slot) {
                     if p["family"] != row["family"]
                         || p["generator_version"] != row["generator_version"]
                     {
@@ -891,8 +897,8 @@ pub fn apply(
     resources: &Resources,
 ) -> CoreResult<Value> {
     let preset = validate(preset, false)?;
-    let reg = library();
-    let row = family_for_slot(&reg, slot)
+    let reg = cached_library();
+    let row = family_for_slot(reg, slot)
         .ok_or_else(|| CoreError::geometry("Component family does not match slot"))?;
     if row["family"] != preset["family"] {
         return error("Component family does not match slot");
@@ -1431,4 +1437,15 @@ pub fn apply(
     let mut changes = vec![];
     diff(&original, &doc, "", &mut changes);
     Ok(json!({"document":doc,"changes":changes,"warnings":warnings}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_library_reuses_parsed_value() {
+        assert!(std::ptr::eq(cached_library(), cached_library()));
+        assert_eq!(library(), *cached_library());
+    }
 }
