@@ -151,14 +151,14 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
-@pytest.mark.parametrize('asset_available', [True, False])
-def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, asset_available):
+@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header'])
+def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
     wasm = b'\x00asm'
     cache = 'public, max-age=31536000, immutable'
     manifest['compiled_assets'] = [{'path': path, 'sha256': hashlib.sha256(wasm).hexdigest()}]
-    manifest['headers'] = {'values': {}, 'runtime_cache': cache}
+    manifest['headers'] = {'values': {'X-Frame-Options': 'DENY'}, 'runtime_cache': cache}
     (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
     browser_calls, requests, delays = [], [], []
 
@@ -166,13 +166,14 @@ def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, a
         suffix = url.removeprefix('https://release.example/')
         if suffix == path:
             requests.append(suffix)
-            if asset_available and len(requests) == 2:
+            if fault != 'missing_wasm' and len(requests) == 2:
                 return 200, {'content-type': 'application/wasm', 'cache-control': cache}, wasm
             return 404, {'content-type': 'text/html'}, b'<html>Missing</html>'
         if suffix == 'version.json':
             return 200, {}, (release.BUNDLE / suffix).read_bytes()
         if suffix == '':
-            return 200, {}, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
+            headers = {} if fault == 'missing_security_header' else {'x-frame-options': 'DENY'}
+            return 200, headers, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
         if suffix in ('privacy.html?lang=de', 'privacy?lang=de'):
             return 200, {}, b'<html>'
         assert suffix in ('_headers', 'api/project')
@@ -181,7 +182,12 @@ def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, a
     monkeypatch.setattr(release, 'fetch', fetch)
     monkeypatch.setattr(release.time, 'sleep', delays.append)
     monkeypatch.setattr(release, 'run', lambda command, **kwargs: browser_calls.append(command))
-    if asset_available:
+    if fault == 'missing_security_header':
+        with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls and not requests
+        return
+    if fault is None:
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
     else:

@@ -68,12 +68,7 @@ if [ "$mode" = preview ]; then
 fi
 grep -q "./a/$hash/bikecraft.js" "$dst/index.html" || { echo "stage-preview.sh: index.html does not import ./bikecraft.js" >&2; exit 1; }
 grep -q "./c/$catalog.json" "$dst/index.html" || { echo "stage-preview.sh: index.html does not fetch ./catalog.json" >&2; exit 1; }
-{
-  if [ "$mode" = preview ]; then
-    printf '/*\n  X-Robots-Tag: noindex\n'
-  fi
-  printf '/a/*\n  Cache-Control: public, max-age=31536000, immutable\n/c/*\n  Cache-Control: public, max-age=31536000, immutable\n'
-} > "$dst/_headers"
+python3 ../../scripts/egui_stage_headers.py "$dst/index.html" "$mode" > "$dst/_headers"
 printf '/ /index.html 200\n' > "$dst/_redirects"
 printf '<!doctype html><meta charset="utf-8"><title>404</title><p>Pagina non trovata / Page not found. <a href="/">BikeCraft</a></p>\n' > "$dst/404.html"
 echo "staged $dst (assets in a/$hash)"

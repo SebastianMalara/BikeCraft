@@ -425,6 +425,7 @@ def main() -> int:
 
         step("3. Release gate tests")
         run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
+             "tests/test_egui_stage_headers.py",
              "-q", "-p", "no:cacheprovider"], env=python_env)
         step("4. Browser and HTTP proof from the production stage")
         check_staged(manifest["build_id"], python_env)

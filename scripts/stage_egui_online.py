@@ -12,6 +12,8 @@ import tomllib
 
 from build_static_bundle import RUNTIME_CACHE, build_id, git, load_privacy_config, scan_bundle, sha256_file
 
+from egui_stage_headers import response_headers
+
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "dist/bikecraft-online"
 
@@ -53,7 +55,7 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         compiled = [row for row in files if row["path"].endswith(".wasm")]
         manifest = {**version, "source": {"commit": commit, "tracked_worktree_clean": True},
                     "privacy": privacy_meta, "compiled_assets": compiled, "files": files,
-                    "headers": {"values": {}, "runtime_cache": RUNTIME_CACHE}}
+                    "headers": {"values": response_headers(html), "runtime_cache": RUNTIME_CACHE}}
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         scan_bundle(out)
         if BUNDLE.exists():
