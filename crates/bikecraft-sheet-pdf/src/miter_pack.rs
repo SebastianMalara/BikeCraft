@@ -1317,8 +1317,9 @@ mod tests {
         assert!(crate::encode_pages(&sheets, MAX_PAGES)
             .unwrap()
             .starts_with(b"%PDF-"));
-        // A project the shop sheets cannot draw still gets its templates.
-        pack.shop_sheets.as_mut().unwrap().document = serde_json::json!({});
+        // An empty legacy specification is a valid default frame. Use an unsupported
+        // document version to exercise the fallback to template pages alone.
+        pack.shop_sheets.as_mut().unwrap().document["schema_version"] = serde_json::json!(0);
         assert_eq!(pages(&pack).unwrap().len(), 1 + 6);
     }
 

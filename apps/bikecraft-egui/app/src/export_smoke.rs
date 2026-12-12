@@ -66,6 +66,8 @@ const STEPS: &[Step] = &[
     Setup(history_step),
     Open("vs_revision"),
     Press("use_history"),
+    // History adds the morph controls. Native runs without a UI frame between steps.
+    Setup(BikeCraftApp::reset_draft),
     Edit("frames", "3"),
     Edit("width", "160"),
     Export("gif", "gif"),
@@ -197,10 +199,12 @@ fn native_export_references() {
     };
     use std::{fs, path::Path};
 
-    let Some(dir) = std::env::var_os("BIKECRAFT_EXPORT_PARITY_DIR") else { return };
+    let dir = std::env::var_os("BIKECRAFT_EXPORT_PARITY_DIR");
     for (folder, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-        let out = Path::new(&dir).join(folder);
-        fs::create_dir_all(&out).unwrap();
+        let out = dir.as_ref().map(|root| Path::new(root).join(folder));
+        if let Some(path) = &out {
+            fs::create_dir_all(path).unwrap();
+        }
         let settings = Settings { lang: Lang::En, theme, ..Default::default() };
         let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
         app.open_sample();
@@ -216,7 +220,10 @@ fn native_export_references() {
                 _ => esporta::export(&app, key).unwrap().into_bytes().unwrap(),
             };
             index += 1;
-            fs::write(out.join(format!("{index:02}-{name}")), bytes).unwrap();
+            assert!(!bytes.is_empty(), "{folder}/{name}");
+            if let Some(path) = &out {
+                fs::write(path.join(format!("{index:02}-{name}")), bytes).unwrap();
+            }
         }
         assert_eq!(index, 17);
     }
