@@ -1608,12 +1608,12 @@
     "pt": "Textos da interface e dos desenhos"
   },
   "language_load_failed": {
-    "it": "Impossibile caricare {language}: uso l’inglese.",
-    "en": "Could not load {language}: using English.",
-    "de": "{language} konnte nicht geladen werden. Ich verwende Englisch.",
-    "es": "No se pudo cargar {language}: uso el inglés.",
-    "fr": "Impossible de charger {language} : j’utilise l’anglais.",
-    "pt": "Não foi possível carregar {language}: uso o inglês."
+    "it": "Impossibile caricare {language}: uso {fallback}.",
+    "en": "Could not load {language}: using {fallback}.",
+    "de": "{language} konnte nicht geladen werden. Ich verwende {fallback}.",
+    "es": "No se pudo cargar {language}: uso {fallback}.",
+    "fr": "Impossible de charger {language} : j’utilise {fallback}.",
+    "pt": "Não foi possível carregar {language}: uso {fallback}."
   },
   "language_menu": {
     "it": "Lingua dell'interfaccia",

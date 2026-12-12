@@ -134,15 +134,14 @@ from `crates/bikecraft-host` (root workspace, written so Online can adopt it).
   Settings › General and View › Language. Studio's tables (4 780 keys each) are
   ported unchanged; the shell's own keys (333 in U2) are in `shell.json`, checked in tests
   for every language and placeholder. Starter projects take their localised names
-  (Road, Straße, Route…). The web build embeds the shell tables in Italian and English
-  and Studio's table in Italian only; `build.rs` writes one `lang.<code>.json` for
+  (Road, Straße, Route…). The web build embeds only the Italian tables. `build.rs` writes one `lang.<code>.json` for
   each other language (every shell table merged plus Studio's table, about 78 KB
   brotli), which `build-web.sh` puts in `i18n/` next to the page. When the active
   language (the address's `?lang=`, else the saved setting, else Italian) is not
   Italian, the page fetches its file while the module downloads and the app installs
   it before the first frame. Picking another language fetches its file (one request,
-  parsed in 1–3 ms), with the embedded English and Italian text shown until it
-  arrives and a toast plus English if the download fails. Native embeds all six.
+  parsed in 1–3 ms), with English when loaded or Italian until it arrives.
+  Failed downloads show a toast and fall back to English, then Italian. Native embeds all six.
 - **Canvas navigation**: the wheel zooms around the pointer (or pans, Settings ›
   Navigation); trackpad two-finger scroll pans and pinch zooms around the pointer;
   middle-button drag and Space + drag pan; ⌘+ / ⌘− zoom around the centre of the

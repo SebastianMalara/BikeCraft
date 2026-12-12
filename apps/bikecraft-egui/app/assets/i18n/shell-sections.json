@@ -1,0 +1,210 @@
+{
+  "section.start": {
+    "it": "Inizio",
+    "en": "Start",
+    "de": "Anfang",
+    "es": "Inicio",
+    "fr": "Début",
+    "pt": "Início"
+  },
+  "section.middle": {
+    "it": "Centro",
+    "en": "Middle",
+    "de": "Mitte",
+    "es": "Centro",
+    "fr": "Milieu",
+    "pt": "Meio"
+  },
+  "section.end": {
+    "it": "Fine",
+    "en": "End",
+    "de": "Ende",
+    "es": "Fin",
+    "fr": "Fin",
+    "pt": "Fim"
+  },
+  "section.custom": {
+    "it": "Su misura",
+    "en": "Custom",
+    "de": "Individuell",
+    "es": "Personalizado",
+    "fr": "Sur mesure",
+    "pt": "Personalizado"
+  },
+  "section.catalog": {
+    "it": "Catalogo",
+    "en": "Catalogue",
+    "de": "Katalog",
+    "es": "Catálogo",
+    "fr": "Catalogue",
+    "pt": "Catálogo"
+  },
+  "section.missing": {
+    "it": "Non disponibile, dati del grezzo assenti",
+    "en": "Not available: no stock data",
+    "de": "Nicht verfügbar, keine Rohdaten",
+    "es": "No disponible, sin datos del tubo en bruto",
+    "fr": "Indisponible, données du brut absentes",
+    "pt": "Indisponível, sem dados do tubo em bruto"
+  },
+  "section.butting": {
+    "it": "Spessori",
+    "en": "Butting",
+    "de": "Wandstärken",
+    "es": "Espesores",
+    "fr": "Épaisseurs",
+    "pt": "Espessuras"
+  },
+  "section.unknown": {
+    "it": "Non documentato",
+    "en": "Not documented",
+    "de": "Nicht dokumentiert",
+    "es": "Sin documentar",
+    "fr": "Non documenté",
+    "pt": "Não documentado"
+  },
+  "section.mass": {
+    "it": "≈ {mass} g (stima)",
+    "en": "≈ {mass} g (estimate)",
+    "de": "≈ {mass} g (Schätzung)",
+    "es": "≈ {mass} g (estimación)",
+    "fr": "≈ {mass} g (estimation)",
+    "pt": "≈ {mass} g (estimativa)"
+  },
+  "section.edit": {
+    "it": "Modifica profilo…",
+    "en": "Edit profile…",
+    "de": "Profil bearbeiten…",
+    "es": "Editar perfil…",
+    "fr": "Modifier le profil…",
+    "pt": "Editar perfil…"
+  },
+  "section.cut": {
+    "it": "Taglio grezzo",
+    "en": "Raw cut",
+    "de": "Rohzuschnitt",
+    "es": "Corte bruto",
+    "fr": "Débit brut",
+    "pt": "Corte bruto"
+  },
+  "section.jointStart": {
+    "it": "Giunzione iniziale",
+    "en": "Start joint",
+    "de": "Verbindung am Anfang",
+    "es": "Unión inicial",
+    "fr": "Jonction initiale",
+    "pt": "Junta inicial"
+  },
+  "section.jointEnd": {
+    "it": "Giunzione finale",
+    "en": "End joint",
+    "de": "Verbindung am Ende",
+    "es": "Unión final",
+    "fr": "Jonction finale",
+    "pt": "Junta final"
+  },
+  "section.wall": {
+    "it": "Parete",
+    "en": "Wall",
+    "de": "Wand",
+    "es": "Pared",
+    "fr": "Paroi",
+    "pt": "Parede"
+  },
+  "section.steel": {
+    "it": "Acciaio ipotizzato",
+    "en": "Assuming steel",
+    "de": "Stahl angenommen",
+    "es": "Acero supuesto",
+    "fr": "Hypothèse acier",
+    "pt": "Aço presumido"
+  },
+  "section.last": {
+    "it": "Ultima forma valida mostrata",
+    "en": "Showing the last valid shape",
+    "de": "Letzte gültige Form angezeigt",
+    "es": "Se muestra la última forma válida",
+    "fr": "Dernière forme valide affichée",
+    "pt": "Última forma válida apresentada"
+  },
+  "section.bore": {
+    "it": "La parete deve essere inferiore alla metà del lato minore.",
+    "en": "Wall must be less than half the smaller dimension.",
+    "de": "Die Wand muss dünner als das halbe kleinere Maß sein.",
+    "es": "La pared debe medir menos de la mitad del lado menor.",
+    "fr": "La paroi doit être inférieure à la moitié du petit côté.",
+    "pt": "A parede deve medir menos de metade do lado menor."
+  },
+  "section.corner": {
+    "it": "Il raggio deve essere zero o maggiore della parete e inferiore a metà del lato minore.",
+    "en": "Radius must be zero or larger than the wall and less than half the smaller dimension.",
+    "de": "Radius muss null oder größer als die Wand und kleiner als das halbe kleinere Maß sein.",
+    "es": "El radio debe ser cero o mayor que la pared y menor que la mitad del lado menor.",
+    "fr": "Le rayon doit être nul ou supérieur à la paroi et inférieur à la moitié du petit côté.",
+    "pt": "O raio deve ser zero ou maior que a parede e menor que metade do lado menor."
+  },
+  "section.chord": {
+    "it": "La corda deve superare il diametro di oltre {gap}.",
+    "en": "Chord must exceed diameter by more than {gap}.",
+    "de": "Sehnenlänge muss den Durchmesser um mehr als {gap} übersteigen.",
+    "es": "La cuerda debe superar el diámetro en más de {gap}.",
+    "fr": "La corde doit dépasser le diamètre de plus de {gap}.",
+    "pt": "A corda deve exceder o diâmetro em mais de {gap}."
+  },
+  "section.resize": {
+    "it": "Trascina W o H a scatti di 0,5 mm. Maiusc per 0,1 mm.",
+    "en": "Drag W or H in 0.5 mm steps. Hold Shift for 0.1 mm.",
+    "de": "W oder H in 0,5-mm-Schritten ziehen. Umschalt für 0,1 mm.",
+    "es": "Arrastra W o H en pasos de 0,5 mm. Mayús para 0,1 mm.",
+    "fr": "Déplacer W ou H par pas de 0,5 mm. Maj pour 0,1 mm.",
+    "pt": "Arraste W ou H em passos de 0,5 mm. Shift para 0,1 mm."
+  },
+  "section.add": {
+    "it": "+ Aggiungi",
+    "en": "+ Add",
+    "de": "+ Hinzufügen",
+    "es": "+ Añadir",
+    "fr": "+ Ajouter",
+    "pt": "+ Adicionar"
+  },
+  "section.view": {
+    "it": "Vista dall’inizio verso la fine",
+    "en": "Viewed from start towards end",
+    "de": "Blick vom Anfang zum Ende",
+    "es": "Vista desde el inicio hacia el final",
+    "fr": "Vue du début vers la fin",
+    "pt": "Vista do início para o fim"
+  },
+  "section.real": {
+    "it": "Foro reale",
+    "en": "Real hole",
+    "de": "Echte Bohrung",
+    "es": "Orificio real",
+    "fr": "Perçage réel",
+    "pt": "Furo real"
+  },
+  "section.marker": {
+    "it": "Solo indicatore, senza taglio in 3D",
+    "en": "Marker only: not cut in 3D",
+    "de": "Nur Markierung, kein Schnitt in 3D",
+    "es": "Solo marcador, sin corte en 3D",
+    "fr": "Repère seul, sans découpe en 3D",
+    "pt": "Apenas marcador, sem corte em 3D"
+  },
+  "section.normal": {
+    "it": "Normale",
+    "en": "Normal",
+    "de": "Normale",
+    "es": "Normal",
+    "fr": "Normale",
+    "pt": "Normal"
+  },
+  "section.axis": {
+    "it": "Asse utensile",
+    "en": "Tool axis",
+    "de": "Werkzeugachse",
+    "es": "Eje de herramienta",
+    "fr": "Axe de l’outil",
+    "pt": "Eixo da ferramenta"
+  }
+}
