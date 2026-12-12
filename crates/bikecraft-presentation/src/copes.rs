@@ -68,6 +68,11 @@ impl Copes {
                 );
             }
         }
+        if let Ok(report) = resolved_miter_profile(spec, frame, "seat_bb") {
+            if let Some(base) = End::read(&report, &Value::Null, false) {
+                ends.insert("seat_tube".into(), [Some(base), None]);
+            }
+        }
         Self { ends, pose }
     }
 
@@ -78,26 +83,36 @@ impl Copes {
         radius: f64,
     ) -> Option<String> {
         self.ends.get(role)?;
-        let [start, end] = *points else { return None };
-        let direction = sum(end, scaled(start, -1.));
-        let axis = normalized(direction);
-        let length = direction[0].hypot(direction[1]).hypot(direction[2]);
-        let u = if axis[0].abs() < 0.9 {
-            [1., 0., 0.]
-        } else {
-            [0., 1., 0.]
-        };
-        let u = scaled(normalized(cross_product(axis, u)), radius);
-        let v = cross_product(axis, u);
-        let rings = [start, end].map(|center| {
-            (0..32)
-                .map(|i| {
-                    let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos();
-                    project(sum(center, sum(scaled(u, cos), scaled(v, sin))), true)
-                })
-                .collect()
-        });
-        self.outline(role, [0., length].into_iter(), &rings)
+        // A bent seat tube has several stations. Use the local tangent at
+        // each one so the body meets the BB cut without straightening the bend.
+        let mut sections = vec![0.];
+        for pair in points.windows(2) {
+            let [x, y, z] = sum(pair[1], scaled(pair[0], -1.));
+            sections.push(sections.last()? + x.hypot(y).hypot(z));
+        }
+        let rings: Vec<_> = points
+            .iter()
+            .enumerate()
+            .map(|(i, &center)| {
+                let before = points[i.saturating_sub(1)];
+                let after = points[(i + 1).min(points.len() - 1)];
+                let axis = normalized(sum(after, scaled(before, -1.)));
+                let u = if axis[0].abs() < 0.9 {
+                    [1., 0., 0.]
+                } else {
+                    [0., 1., 0.]
+                };
+                let u = scaled(normalized(cross_product(axis, u)), radius);
+                let v = cross_product(axis, u);
+                (0..32)
+                    .map(|i| {
+                        let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos();
+                        project(sum(center, sum(scaled(u, cos), scaled(v, sin))), true)
+                    })
+                    .collect()
+            })
+            .collect();
+        self.outline(role, sections.into_iter(), &rings)
     }
 
     pub(super) fn outline(

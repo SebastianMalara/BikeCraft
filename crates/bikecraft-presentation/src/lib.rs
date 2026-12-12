@@ -3358,10 +3358,10 @@ mod tests {
         let mut document = bikecraft_core::projects::new("road", None, &resources).unwrap();
         let svg_text = |result: Value| result["svg"].as_str().unwrap().to_owned();
         let drawing = |doc: &Value| svg_text(technical_preview(doc, "side", &resources).unwrap());
-        let outline = |svg: &str| {
+        let outline = |svg: &str, role: &str| {
             let svg = roxmltree::Document::parse(svg).unwrap();
             svg.descendants()
-                .find(|node| node.attribute("data-tube") == Some("top_tube"))
+                .find(|node| node.attribute("data-tube") == Some(role))
                 .unwrap()
                 .children()
                 .find(roxmltree::Node::is_element)
@@ -3372,17 +3372,25 @@ mod tests {
                 .value()
                 .to_owned()
         };
-        let artistic = outline(&svg_text(preview(&document, "side", &resources).unwrap()));
-        let plain = outline(&drawing(&document));
+        let top = |svg: &str| outline(svg, "top_tube");
+        let seat = |svg: &str| outline(svg, "seat_tube");
+        let seat_plain = seat(&drawing(&document));
+        let artistic = top(&svg_text(preview(&document, "side", &resources).unwrap()));
+        let plain = top(&drawing(&document));
         document["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.4}});
-        let gapped = outline(&drawing(&document));
+        assert_ne!(
+            seat_plain,
+            seat(&drawing(&document)),
+            "the BB cope follows the seat tube gap"
+        );
+        let gapped = top(&drawing(&document));
         assert_ne!(
             plain, gapped,
             "a wider fit-up gap must retreat from the mating tubes"
         );
         assert_eq!(
             artistic,
-            outline(&svg_text(preview(&document, "side", &resources).unwrap()))
+            top(&svg_text(preview(&document, "side", &resources).unwrap()))
         );
 
         let solved = solve_drawing(&document, &resources).unwrap();
@@ -3417,7 +3425,7 @@ mod tests {
         }
         let sheet =
             sheet::from_payload(&json!({"document":document,"view":"side"}), &resources).unwrap();
-        assert_eq!(outline(sheet["svg"].as_str().unwrap()), gapped);
+        assert_eq!(top(sheet["svg"].as_str().unwrap()), gapped);
         let pdf = bikecraft_sheet_pdf::encode(&[bikecraft_sheet_pdf::Sheet {
             svg: sheet["svg"].as_str().unwrap().to_owned(),
             page_mm: [0, 1].map(|i| n(&sheet["sheet"]["page_mm"][i]) as f32),

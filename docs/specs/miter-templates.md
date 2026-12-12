@@ -34,15 +34,13 @@ In **Tubi → Piantone**, il **Risalto del piantone** è la distanza dalla sommi
 
 `bikecraft miter progetto.json top_seat --format pdf` sviluppa il taglio sul piantone. Se il diametro dell’orizzontale o la vicinanza alla sommità impedisce un profilo continuo, Studio mostra il motivo e sospende il download. Per il piantone personalizzato si usa un profilo circolare a diametro esterno costante e il bersaglio termina alla piega più alta. In MCP si può impostare il campo con `project_geometry` e calcolare la dima con `frame_miter(joint="top_seat")`.
 
-## Sgolatura del piantone al movimento (#295)
+## Seat tube to bottom bracket
 
-In **Tubi e costruzione → Sgolature → Studia una giunzione**, la voce **Piantone → movimento** è la prima dell’elenco. La dima sviluppa l’estremità inferiore del piantone sul cilindro finito della scatola del movimento. Per un piantone piegato o personalizzato il calcolo usa la tangente all’estremità inferiore, non la corda fra movimento e sommità: la dima resta corretta anche quando il tratto inferiore non è parallelo al tratto superiore.
+**Seat tube → bottom bracket** is the first joint in **Miter templates**. Use the front and back marks on the SVG, full-size PDF or DXF to align the tube with the frame plane. The front mark faces the front wheel. A bent tube uses its tangent at the bottom bracket. A bend above the joint can still leave the cut symmetric. The template flags asymmetry only when the front and back profiles differ.
 
-La dima segna la linea del piano del telaio, con **FRONT** e **BACK** sui due generatori. Con un piantone diritto il profilo è simmetrico rispetto a questa linea; con un piantone sfalsato o curvo la dima è asimmetrica e **FRONT** indica il lato anteriore da riportare sul tubo. La stessa linea compare in SVG, PDF 1:1 e DXF, accanto al riferimento di stampa da 100 mm e alle croci di allineamento.
+The cut list measures the seat tube along its path to the longest point left after the cut. For a lugged joint, the finished length excludes the part inside the socket. Fit the seat tube before cutting the down tube against both the bottom bracket shell and the seat tube.
 
-La distinta di taglio riporta il taglio `seat_bb` come **cope** e misura la lunghezza del piantone fino al **punto lungo** del taglio, cioè al punto in cui il tubo resta più lungo. La giunzione composta **Obliquo → movimento e piantone** mostra l’avviso **Taglia dopo aver montato il piantone**: l’obliquo viene adattato al piantone già montato, non viceversa.
-
-In CLI: `bikecraft miter progetto.json seat_bb --format pdf`; in MCP: `frame_miter(joint="seat_bb")`. I test coprono il telaio diritto, un piantone sfalsato con tangente diversa dalla corda, il PDF 1:1 con la marcatura del piano e la distinta con la lunghezza al punto lungo.
+Use `bikecraft miter project.json seat_bb --format pdf` from the command line or `frame_miter(joint="seat_bb")` in MCP.
 
 ## Sgolatura composta al movimento e al piantone
 
