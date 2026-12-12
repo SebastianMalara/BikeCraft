@@ -748,12 +748,14 @@ fn partial_step_warns_about_the_built_revision_even_after_an_edit() {
     let built = genera::built(&app).unwrap();
     assert_eq!(built.output.report.as_ref().unwrap()["omitted"], json!(["seat_sleeve_lower"]));
     assert!(built.output.body_steps.iter().all(|(_, step)| step.contains("Omitted: seat_sleeve_lower")));
+    let file = genera::encode(&app, genera::DOWNLOAD_STEP).unwrap();
+    assert!(String::from_utf8(file.bytes).unwrap().contains("Partial model. Omitted: seat_sleeve_lower"));
     app.commit(example("albarda-custom-m"), "edit", "");
     assert!(genera::current_mesh(&app).unwrap().omitted.is_empty());
     let form = app.form().unwrap();
     assert_eq!(form.field("genera.revisionRow").unwrap().hint.as_deref(), Some("Not in this model: Lower sleeve."));
-    let file = genera::encode(&app, genera::DOWNLOAD_STEP).unwrap();
-    assert!(String::from_utf8(file.bytes).unwrap().contains("Partial model. Omitted: seat_sleeve_lower"));
+    assert!(!form.field(genera::DOWNLOAD_STEP).unwrap().enabled);
+    assert!(genera::encode(&app, genera::DOWNLOAD_STEP).is_err());
 }
 
 /// #265: one Cope tube ends switch, off by default, in the View panel and every
