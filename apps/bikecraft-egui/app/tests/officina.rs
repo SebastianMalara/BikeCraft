@@ -562,7 +562,7 @@ fn pack_rows_list_every_joint_in_build_order() {
     open(&mut a, example("albarda-m"));
     a.open_command("miter_templates");
     let joints: Vec<String> = officina::pack_joints(&a).into_iter().map(|(id, _)| id).collect();
-    assert_eq!(&joints[..2], ["seat_bb", "down_bb_seat"]);
+    assert_eq!(&joints[..2], ["seat_bb", "down_head"]);
     let data = officina::pack_preview(&a).expect("a full road frame has templates");
     let rows = data["rows"].as_array().unwrap();
     assert_eq!(rows.len(), joints.len(), "every joint the window offers is a row");
@@ -572,14 +572,13 @@ fn pack_rows_list_every_joint_in_build_order() {
     let label = |joint: &str| officina::miter_joints(&a).into_iter().find(|(id, _)| id == joint).unwrap().1;
     let position = |joint: &str| rows.iter().position(|row| row["joint"] == json!(label(joint))).unwrap();
     assert_eq!(position("seat_bb"), 0);
-    assert_eq!(position("down_bb_seat"), 1);
+    assert!(position("down_head") < position("down_bb_seat"));
     assert!(position("down_bb_seat") < position("top_seat"));
-    assert!(position("top_seat") < position("top_head"));
-    assert!(position("top_head") < position("down_head"));
+    assert!(position("top_head") < position("top_seat"));
     // Tube section and the cut end are on each row.
     let row = &rows[position("down_bb_seat")];
     assert!(row["spec"].as_str().unwrap().contains("mm"), "{row}");
-    assert_eq!(row["end"], json!(a.lang().t("miter.pack.end.bb")));
+    assert_eq!(row["end"], json!(format!("2 · {}", a.lang().t("miter.pack.end.bb"))));
     assert_eq!(row["status"], json!(a.lang().t("miter.pack.ready")));
 }
 

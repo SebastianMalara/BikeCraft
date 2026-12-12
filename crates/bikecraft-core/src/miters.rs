@@ -1011,13 +1011,13 @@ fn study_output(
         "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
         "seat_bridge_drive" => (
             "seat_bridge",
-            "Ponticello alto → fodero lato trasmissione",
+            "Ponticello alto → fodero destro",
             true,
         ),
         "seat_bridge_left" => ("seat_bridge", "Ponticello alto → fodero sinistro", true),
         "chain_bridge_drive" => (
             "chain_bridge",
-            "Ponticello basso → fodero lato trasmissione",
+            "Ponticello basso → fodero destro",
             true,
         ),
         "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),

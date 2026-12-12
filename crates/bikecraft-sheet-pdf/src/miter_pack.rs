@@ -48,6 +48,8 @@ pub fn encode(data: Value) -> Result<Vec<u8>, String> {
 #[derive(Deserialize, Serialize)]
 struct Pack {
     project: String,
+    #[serde(default)]
+    stamp: String,
     paper: String,
     #[serde(default)]
     ink: Option<[[u8; 3]; 3]>,
@@ -405,21 +407,22 @@ fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
     }
     // #293: the tube shop sheets keep their own layout; they gain the pack's
     // page number in the top right corner.
+    let shop_count = shop.len();
     for mut sheet in shop {
         let number = words
             .page
             .replace("{page}", &(sheets.len() + 1).to_string())
             .replace("{total}", &total.to_string());
-        let end = sheet.svg.rfind("</svg>").unwrap_or(sheet.svg.len());
-        sheet.svg.insert_str(
-            end,
-            &format!(
-                r#"<text x="{}" y="8" font-size="3.2" font-family="DejaVu Sans" fill="{}" text-anchor="end">{}</text>"#,
-                paper[0] - MARGIN,
-                ink.dim,
-                esc(&number)
-            ),
-        );
+        let old = words
+            .page
+            .replace(
+                "{page}",
+                &(sheets.len() - contents_pages.len() + 1).to_string(),
+            )
+            .replace("{total}", &shop_count.to_string());
+        sheet.svg = sheet
+            .svg
+            .replace(&format!(">{old}<"), &format!(">{number}<"));
         sheets.push(sheet);
     }
     for plan in &plans {
@@ -445,6 +448,7 @@ fn shop_sheets(pack: &Pack, paper: [f64; 2]) -> Vec<Sheet> {
                 &pack.language,
                 paper.map(|mm| mm as f32),
                 None,
+                pack.stamp.split(" · ").nth(1).unwrap_or_default(),
             )
         })
         .unwrap_or_default()
@@ -555,7 +559,7 @@ fn fit(text: &str, width: f64, size: f64) -> String {
 }
 
 /// Split `text` into lines of at most `width` millimetres.
-fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
@@ -1093,7 +1097,7 @@ fn draw_text(svg: &mut String, line: &Line, y: f64, color: &str) {
 }
 
 /// A polyline in page millimetres.
-fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &str) {
+pub(crate) fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &str) {
     if points.len() < 2 {
         return;
     }
@@ -1111,7 +1115,7 @@ fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &s
         format!(r#" stroke-dasharray="{dash}""#)
     };
     svg.push_str(&format!(
-        r#"<path d="{d}" stroke="{color}" stroke-width="{width}"{dash}/>"#
+        r#"<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"{dash}/>"#
     ));
 }
 
@@ -1143,7 +1147,7 @@ fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
     ));
 }
 
-fn esc(text: &str) -> String {
+pub(crate) fn esc(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -1214,6 +1218,7 @@ mod tests {
             .collect();
         Pack {
             project: "Albarda M".into(),
+            stamp: String::new(),
             paper: paper.into(),
             ink: None,
             notes: Vec::new(),

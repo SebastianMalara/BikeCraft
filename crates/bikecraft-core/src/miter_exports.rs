@@ -179,7 +179,7 @@ impl Language {
             ),
             "chain_bridge_drive" => self.choose(
                 original,
-                "Chainstay bridge → drive-side stay",
+                "Chainstay bridge → right stay",
                 "Kettenstrebenbrücke → rechte Strebe",
                 "Puente de vainas → vaina del lado de la transmisión",
                 "Pontet de bases → base côté transmission",
@@ -195,7 +195,7 @@ impl Language {
             ),
             "seat_bridge_drive" => self.choose(
                 original,
-                "Seatstay bridge → drive-side stay",
+                "Seatstay bridge → right stay",
                 "Sitzstrebenbrücke → rechte Strebe",
                 "Puente de tirantes → tirante del lado de la transmisión",
                 "Pontet de haubans → hauban côté transmission",

@@ -319,6 +319,22 @@
     "fr": "Fini",
     "pt": "Acabado"
   },
+  "shop.roughCut": {
+    "it": "Taglio grezzo",
+    "en": "Rough cut",
+    "de": "Rohzuschnitt",
+    "es": "Corte en bruto",
+    "fr": "Débit brut",
+    "pt": "Corte em bruto"
+  },
+  "shop.tipToTip": {
+    "it": "Da punta a punta",
+    "en": "Tip to tip",
+    "de": "Spitze zu Spitze",
+    "es": "De punta a punta",
+    "fr": "De pointe à pointe",
+    "pt": "De ponta a ponta"
+  },
   "shop.cutLength": {
     "it": "Taglio",
     "en": "Cut",

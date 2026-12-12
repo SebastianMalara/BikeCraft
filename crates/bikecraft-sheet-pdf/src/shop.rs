@@ -2,38 +2,28 @@
 use std::fmt::Write;
 
 use bikecraft_core::{
-    assembly, documents, geometry, joining, models::frame_spec, resolved_miter_profile,
+    assembly,
+    bench::{self, EndView},
+    bench_profile, documents, geometry, joining,
+    models::frame_spec,
     resolved_workshop_members, Resources,
 };
 use serde_json::Value;
 
-use crate::Sheet;
+use crate::{
+    miter_pack::{esc, wrap},
+    Sheet,
+};
 
 struct End {
     joint: String,
     /// Depth, height in the end's profile view and angle around its axis.
     profile: Vec<[f64; 3]>,
-    long_point: Option<f64>,
+    report: Value,
+    view: EndView,
 }
 
 impl End {
-    fn phase(&self) -> Option<f64> {
-        if self.profile.is_empty() {
-            return None;
-        }
-        // The second harmonic finds the plane of a saddle, independent of the
-        // first harmonic introduced by a sloping cut. Its axis repeats at 180°.
-        let mean = self.profile.iter().map(|p| p[0]).sum::<f64>() / self.profile.len() as f64;
-        let (x, y) = self
-            .profile
-            .iter()
-            .fold((0., 0.), |(x, y), &[depth, _, angle]| {
-                let (sin, cos) = (2. * angle).sin_cos();
-                (x + (depth - mean) * cos, y + (depth - mean) * sin)
-            });
-        (x.hypot(y) > 1e-6).then(|| y.atan2(x).to_degrees() / 2.)
-    }
-
     fn trace(&self, svg: &mut String, x: f64, y: f64, direction: f64, scale: f64) {
         let half = &self.profile[..=self.profile.len() / 2];
         let deepest = self.profile.iter().map(|p| p[0]).fold(0., f64::max);
@@ -193,7 +183,7 @@ fn member_label(id: &str, language: usize) -> &str {
 fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> Option<[End; 2]> {
     let rear = &frame["rear_triangle"];
     let profile = |id: &str, name: String| {
-        let report = resolved_miter_profile(spec, frame, id).unwrap_or(Value::Null);
+        let report = bench_profile(spec, frame, id).unwrap_or(Value::Null);
         let source = &report["source"];
         let point = |v: &Value| [0, 1, 2].map(|i| v[i].as_f64().unwrap_or(0.));
         let origin = point(&source["origin_mm"]);
@@ -206,11 +196,8 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
             let height = dot(seam);
             [depth, height, dot(quarter).atan2(height)]
         };
-        let profile = if let Some(samples) = report["drawing_outer"].as_array() {
-            samples
-                .iter()
-                .map(|s| sample(s[0].as_f64().unwrap(), point(&s[1])))
-                .collect()
+        let profile = if report["status"] == "incomplete" {
+            Vec::new()
         } else {
             // The core's curved bridge study already supplies a closed rim.
             // A circular arc transports the radial section around its centre.
@@ -235,7 +222,8 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         End {
             joint: name,
             profile,
-            long_point: report["outer_depth_range_mm"][0].as_f64(),
+            view: serde_json::from_value(report["end_view"].clone()).unwrap_or_default(),
+            report,
         }
     };
     if let Some(id) = role.strip_prefix("extra_tube_") {
@@ -249,8 +237,8 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         }));
     }
     let ids = match role {
-        "top_tube" if frame["tubes"][role].is_object() => ["top_seat", "top_head"],
-        "down_tube" if frame["tubes"][role].is_object() => ["down_bb_seat", "down_head"],
+        "top_tube" if frame["tubes"][role].is_object() => ["top_head", "top_seat"],
+        "down_tube" if frame["tubes"][role].is_object() => ["down_head", "down_bb_seat"],
         "seat_tube" => {
             let base = profile("seat_bb", "bb".into());
             if base.profile.is_empty() {
@@ -261,7 +249,8 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
                 End {
                     joint: String::new(),
                     profile: Vec::new(),
-                    long_point: None,
+                    report: Value::Null,
+                    view: EndView::default(),
                 },
             ]);
         }
@@ -269,9 +258,9 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         "chain_drive" if rear["stays"][role].is_object() => {
             ["chain_drive_bb", "chain_drive_dropout"]
         }
-        "seat_left" if rear["stays"][role].is_object() => ["seat_left_seat", "seat_left_dropout"],
+        "seat_left" if rear["stays"][role].is_object() => ["seat_left_dropout", "seat_left_seat"],
         "seat_drive" if rear["stays"][role].is_object() => {
-            ["seat_drive_seat", "seat_drive_dropout"]
+            ["seat_drive_dropout", "seat_drive_seat"]
         }
         "chain_bridge" => ["chain_bridge_drive", "chain_bridge_left"],
         "seat_bridge" => ["seat_bridge_drive", "seat_bridge_left"],
@@ -370,26 +359,149 @@ fn section_spec(
 }
 
 fn decimal(n: f64, lang: usize) -> String {
-    let value = format!("{n:.2}");
-    if lang == 1 {
-        value
+    let v = format!("{n:.1}");
+    if lang == 0 {
+        v.replace('.', ",")
     } else {
-        value.replace('.', ",")
+        v
     }
 }
 
-fn text(svg: &mut String, x: f64, y: f64, size: f64, width: f64, value: &str) {
-    // Limit a long identifier to the box, using the same fitted font for SVG and PDF.
-    let size = size.min(width / (0.72 * value.chars().count().max(1) as f64));
-    let value = value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
+fn half(n: f64) -> f64 {
+    (n * 2.).round() / 2.
+}
+
+#[derive(Clone, Copy)]
+struct CopyText(usize);
+impl CopyText {
+    fn t<'a>(self, it: &'a str, en: &'a str) -> &'a str {
+        if self.0 == 0 {
+            it
+        } else {
+            en
+        }
+    }
+    fn mm(self, n: f64) -> String {
+        format!("{} mm", decimal(n, self.0))
+    }
+    fn angle(self, n: f64) -> String {
+        let v = decimal(half(n.abs()), self.0);
+        format!("{}°", v.trim_end_matches('0').trim_end_matches([',', '.']))
+    }
+    fn side(self, value: f64) -> &'static str {
+        if value > 0. {
+            self.t("SINISTRA", "LEFT")
+        } else {
+            self.t("DESTRA", "RIGHT")
+        }
+    }
+    fn phase(self, n: f64, wrap: f64, relative: bool) -> String {
+        let t = |a, b| self.t(a, b);
+        let angle = self.angle(n);
+        if n.abs() < 0.25 {
+            return if relative {
+                t("In fase (0°)", "In phase (0°)")
+            } else {
+                t(
+                    "Taglio centrato sulla linea ALTO",
+                    "Cut centred on the TOP line",
+                )
+            }
+            .into();
+        }
+        let reference = if relative {
+            t("rispetto alla 1", "of End 1")
+        } else {
+            t("da ALTO", "of TOP")
+        };
+        let direction = if half(n.abs()) == 90. {
+            t("(indifferente)", "(either side)").into()
+        } else {
+            format!("{} {}", t("verso", "toward"), self.side(n))
+        };
+        format!(
+            "{angle} {direction} {reference} · {}",
+            self.mm(half(wrap * n.abs() / 360.))
+        )
+    }
+    fn joining(self, end: &End) -> String {
+        let t = |a, b| self.t(a, b);
+        let cut = &end.report["cut_profile"];
+        let method = match cut["method"].as_str() {
+            Some("tig") => "TIG",
+            Some("fillet_brazed") => t("Saldobrasatura", "Fillet brazed"),
+            Some("lugged_brazed") => t("Congiunzione brasata", "Brazed lug"),
+            Some("bonded") => t("Incollaggio", "Bonded"),
+            Some("sleeved") => t("Manicotto", "Sleeved"),
+            _ => t("Metodo non specificato", "Method unspecified"),
+        };
+        let gap = cut["gap_mm"].as_f64().unwrap_or_default();
+        let value = if gap == 0. {
+            t("stretto (gioco 0 mm)", "tight fit (gap 0 mm)").to_string()
+        } else {
+            let n = format!("{gap:.3}");
+            let n = n.trim_end_matches('0');
+            format!(
+                "{} {} mm",
+                t("gioco", "gap"),
+                if self.0 == 0 {
+                    n.replace('.', ",")
+                } else {
+                    n.to_string()
+                }
+            )
+        };
+        format!("{method} · {value}")
+    }
+}
+
+fn text(svg: &mut String, x: f64, y: f64, size: f64, value: &str) {
+    // DejaVu Sans is distributed as a single face. Stroke key figures too,
+    // so the PDF keeps the weight when the renderer lacks a bold face.
+    let bold = if size >= 5. {
+        r##" font-weight="bold" stroke="#18282b" stroke-width=".14" stroke-linejoin="round""##
+    } else {
+        ""
+    };
     write!(
         svg,
-        r#"<text x="{x}" y="{y}" font-size="{size:.2}">{value}</text>"#
+        r#"<text x="{x:.2}" y="{y:.2}" font-size="{size}"{bold}>{}</text>"#,
+        esc(value)
     )
     .unwrap();
+}
+
+fn lines(svg: &mut String, x: f64, y: f64, width: f64, size: f64, value: &str) -> f64 {
+    let mut next = y;
+    for line in wrap(value, width, size) {
+        text(svg, x, next, size, &line);
+        next += size * 1.3;
+    }
+    next
+}
+
+pub(crate) fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, it: bool) {
+    for (points, ghost) in view.lines(x, y) {
+        crate::miter_pack::path(
+            svg,
+            &points,
+            "#18282b",
+            if ghost { 0.35 } else { 0.52 },
+            if ghost { "1.5 1" } else { "" },
+        );
+    }
+    text(svg, x - 4.5, y - 11.5, 3.2, if it { "ALTO" } else { "TOP" });
+    text(
+        svg,
+        if view.left_on_right {
+            x + 11.5
+        } else {
+            x - if it { 28. } else { 20. }
+        },
+        y + 1.,
+        3.2,
+        if it { "SINISTRA" } else { "LEFT" },
+    );
 }
 
 struct TubeSheet<'a> {
@@ -401,159 +513,487 @@ struct TubeSheet<'a> {
 }
 
 impl TubeSheet<'_> {
-    fn page(self, lang: usize, page_mm: [f32; 2]) -> Sheet {
-        let [w, h] = page_mm.map(f64::from);
-        let mut svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="white"/><g fill="#1c292f" font-family="DejaVu Sans">"##
-        );
-        let t = |svg: &mut String, y, size, value: &str| text(svg, 12., y, size, w - 24., value);
-        let words = |terms: [&str; 6]| terms[lang].to_owned();
-        let unavailable = words([
-            "Non disponibile",
-            "Unavailable",
-            "Nicht verfügbar",
-            "No disponible",
-            "Indisponible",
-            "Indisponível",
-        ]);
-        t(&mut svg, 17., 4., self.project);
-        t(&mut svg, 28., 7., member_label(self.member, lang));
-        t(&mut svg, 38., 4., &self.specification);
-        let format_length = |value: Option<f64>| {
-            value.map_or_else(
-                || unavailable.clone(),
-                |n| format!("{} mm", decimal(n, lang)),
+    fn end_block(&self, svg: &mut String, copy: CopyText, index: usize, x: f64, width: f64) {
+        let end = &self.ends[index];
+        let t = |a, b| copy.t(a, b);
+        let heading = if index == 0 {
+            t(
+                "3   ESTREMITÀ 1 · TAGLIA PER PRIMA",
+                "3   END 1 · CUT FIRST",
+            )
+        } else {
+            t(
+                "5   ESTREMITÀ 2 · TAGLIA IN FASE CON LA 1",
+                "5   END 2 · CUT SECOND, PHASE TO END 1",
             )
         };
-        let approved = self.row["lengths"]["cut_mm"].as_f64();
-        let derived = self.ends[0]
-            .long_point
-            .zip(self.ends[1].long_point)
-            .zip(self.row["developed_length_mm"].as_f64())
-            .map(|((start, end), span)| span - start - end)
-            .filter(|length| *length > 0.);
-        let cut = words([
-            "Taglio da punta a punta",
-            "Cut length (long point to long point)",
-            "Schnittlänge (längste Spitze zu längster Spitze)",
-            "Longitud de corte (de punta larga a punta larga)",
-            "Longueur de coupe (de pointe longue à pointe longue)",
-            "Comprimento de corte (de ponta longa a ponta longa)",
-        ]);
-        let centre = words([
-            "Centro-centro",
-            "Centre-to-centre",
-            "Mitte zu Mitte",
-            "Entre centros",
-            "Entraxe",
-            "Centro a centro",
-        ]);
-        let phase = words([
-            "Angolo di fase",
-            "Phase angle",
-            "Phasenwinkel",
-            "Ángulo de fase",
-            "Angle de phase",
-            "Ângulo de fase",
-        ]);
-        t(
-            &mut svg,
-            54.,
-            4.,
-            &format!("{cut} · {}", format_length(approved.or(derived))),
-        );
-        t(
-            &mut svg,
-            63.,
-            4.,
-            &format!(
-                "{centre} · {}",
-                format_length(self.row["center_to_center_mm"].as_f64())
+        text(svg, x, 48., 4.4, heading);
+        let joint = member_label(&end.joint, copy.0);
+        let timing = match end.report["joint"].as_str() {
+            Some("down_bb_seat") => t(
+                " · Dopo aver montato il piantone",
+                " · Cut after the seat tube is fitted",
             ),
-        );
-        let [a, b] = self.ends.each_ref().map(End::phase);
-        let phase_value = a.zip(b).map_or_else(
-            || unavailable.clone(),
-            |(a, b)| {
-                let delta = ((b - a + 90.).rem_euclid(180.) - 90.).abs();
-                let number = decimal(delta, lang);
-                format!(
-                    "{}°",
-                    number.trim_end_matches('0').trim_end_matches(['.', ','])
+            Some("seat_left_seat" | "seat_drive_seat") => t(
+                " · Per ultima, dopo i foderi bassi",
+                " · Fit last, after the chainstays",
+            ),
+            _ => "",
+        };
+        let mut y = lines(svg, x, 54., width, 3.6, &format!("{joint}{timing}")) + 1.;
+        let cut = &end.report["cut_profile"];
+        let square = end.joint.is_empty() || cut["kind"] == "square";
+        let mut view = end.view;
+        if index == 1 {
+            view.first_deg = self.ends[0].view.centre_deg;
+        }
+        if end.profile.is_empty() && !square {
+            let reason = if end.joint == "dropout" && end.report.is_null() {
+                t(
+                    "Non calcolata · verifica la sede del forcellino",
+                    "Not computed · check the dropout hood",
                 )
-            },
-        );
-        t(&mut svg, 72., 4., &format!("{phase} · {phase_value}"));
-        if approved.is_none() && derived.is_some() {
-            t(
-                &mut svg,
-                80.,
-                3.,
-                &words([
-                    "Lunghezza ricavata dai profili · verifica nella lista di taglio",
-                    "Length from the profiles · check the cut list",
-                    "Länge aus den Profilen · Zuschnittliste prüfen",
-                    "Longitud según los perfiles · consulta la lista de corte",
-                    "Longueur d’après les profils · vérifier la liste de coupe",
-                    "Comprimento pelos perfis · confirme na lista de corte",
-                ]),
+            } else {
+                t(
+                    "Non calcolata · profilo incompleto",
+                    "Not computed · incomplete profile",
+                )
+            };
+            lines(svg, x, y, width, 3.6, reason);
+            return;
+        }
+        if square || cut["kind"] == "partial" {
+            let mut s = t("Taglio dritto", "Square cut").to_owned();
+            if let Some(depth) = cut["depth_mm"].as_f64() {
+                let kind = if cut["depth_kind"] == "overlap" {
+                    t("sovrapposizione", "overlap")
+                } else {
+                    t("innesto", "socket")
+                };
+                write!(s, " · {kind} {}", copy.mm(depth)).unwrap();
+            }
+            text(svg, x, y, 5., &s);
+            y += 6.;
+        }
+        if !square {
+            let cutters = cut["cutters"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            if cutters.is_empty() {
+                text(
+                    svg,
+                    x,
+                    y,
+                    3.2,
+                    t(
+                        "Giunto curvo · usa il profilo 3D",
+                        "Curved joint · use the 3D profile",
+                    ),
+                );
+                y += 5.;
+            }
+            for (i, c) in cutters.iter().enumerate() {
+                if c["diameter_basis"] == "socket_square_cut" {
+                    continue;
+                }
+                let angle = half(c["angle_deg"].as_f64().unwrap());
+                let setup = &end.report["head_setup"];
+                let gap = cut["gap_mm"].as_f64().unwrap_or_default();
+                let mut saw = c["outside_diameters_mm"][0].as_f64().unwrap();
+                let edges = setup["outer_top"]["target_diameter_mm"]
+                    .as_f64()
+                    .zip(setup["outer_bottom"]["target_diameter_mm"].as_f64())
+                    .filter(|(a, b)| (a - b).abs() > 1e-6);
+                if let Some((a, b)) = edges {
+                    saw = setup["precut_reference"]["sampled_target_diameter_range_mm"][0]
+                        .as_f64()
+                        .unwrap_or(a.min(b))
+                        + 2. * gap;
+                }
+                let offset = [
+                    c["offset_left_mm"].as_f64().unwrap(),
+                    c["offset_top_mm"].as_f64().unwrap(),
+                ];
+                let offset = if offset[0].hypot(offset[1]) < 0.05 {
+                    t("nessuno", "none").to_string()
+                } else {
+                    let mut parts = Vec::new();
+                    for (n, dir) in [
+                        (offset[0], copy.side(offset[0])),
+                        (
+                            offset[1],
+                            if offset[1] > 0. {
+                                t("ALTO", "TOP")
+                            } else {
+                                t("BASSO", "BOTTOM")
+                            },
+                        ),
+                    ] {
+                        if n.abs() >= 0.05 {
+                            parts.push(format!(
+                                "{} {} {dir}",
+                                copy.mm(n.abs()),
+                                t("verso", "toward")
+                            ));
+                        }
+                    }
+                    parts.join(" · ")
+                };
+                if cutters.len() > 1 {
+                    let name = if i == 0 {
+                        t("1  Movimento", "1  BB shell")
+                    } else {
+                        t("2  Piantone", "2  Seat tube")
+                    };
+                    text(svg, x, y, 3.3, name);
+                    text(svg, x + 30., y, 5., &format!("Ø {}", copy.mm(saw)));
+                    text(svg, x + 61., y, 5., &copy.angle(angle));
+                    text(
+                        svg,
+                        x + 80.,
+                        y,
+                        3.2,
+                        &format!(
+                            "= {} {}",
+                            copy.angle(90. - angle),
+                            t("dalla squadra", "from square")
+                        ),
+                    );
+                    y += 4.5;
+                } else {
+                    text(
+                        svg,
+                        x,
+                        y,
+                        3.4,
+                        t("Angolo fra i tubi", "Angle between tubes"),
+                    );
+                    text(svg, x + 40., y, 5., &copy.angle(angle));
+                    text(
+                        svg,
+                        x + 60.,
+                        y,
+                        3.4,
+                        &format!(
+                            "= {} {}",
+                            copy.angle(90. - angle),
+                            t("dalla squadra", "from square")
+                        ),
+                    );
+                    y += 6.;
+                    text(svg, x, y, 3.4, t("Sega a tazza", "Hole saw"));
+                    text(svg, x + 40., y, 5., &format!("Ø {}", copy.mm(saw)));
+                    text(
+                        svg,
+                        x + 72.,
+                        y,
+                        3.2,
+                        t("o più piccola, poi lima", "or smaller, then file"),
+                    );
+                    y += 5.;
+                }
+                if let Some((a, b)) = edges {
+                    text(
+                        svg,
+                        x,
+                        y,
+                        3.2,
+                        &format!(
+                            "{} Ø {} · {} Ø {}",
+                            t("ALTO", "TOP"),
+                            copy.mm(a),
+                            t("BASSO", "BOTTOM"),
+                            copy.mm(b)
+                        ),
+                    );
+                    y += 4.4;
+                }
+                y = lines(
+                    svg,
+                    x,
+                    y,
+                    width,
+                    3.2,
+                    &format!("{}  {offset}", t("Disassamento", "Offset")),
+                ) + 1.;
+            }
+            if cutters.len() > 1 {
+                text(
+                    svg,
+                    x,
+                    y,
+                    3.2,
+                    t(
+                        "Seghe a tazza in ordine · uguali o più piccole, poi lima",
+                        "Hole saws in order · these sizes or smaller, then file",
+                    ),
+                );
+                y += 4.;
+            }
+        }
+        if !end.joint.is_empty() {
+            text(svg, x, y, 3.2, &copy.joining(end));
+            y += 4.7;
+        }
+        let wrap = end.report["wrap_mm"].as_f64().unwrap_or_default();
+        if let Some(a) = view.centre_deg {
+            let s = copy.phase(a, wrap, false);
+            let centre = if a.abs() >= 0.25 {
+                format!("{} {s}", t("Taglio centrato", "Cut centred"))
+            } else {
+                s
+            };
+            text(svg, x, y, 3.2, &centre);
+            y += 5.5;
+        }
+        if index == 1 {
+            if let Some(delta) = self.row["phase_deg"].as_f64() {
+                y = lines(
+                    svg,
+                    x,
+                    y,
+                    width,
+                    5.,
+                    &format!("{}  {}", t("FASE", "PHASE"), copy.phase(delta, wrap, true)),
+                );
+            } else {
+                text(
+                    svg,
+                    x,
+                    y,
+                    3.2,
+                    if square || self.ends[0].report["cut_profile"]["kind"] == "square" {
+                        t(
+                            "Fase non necessaria · meno di due sgolature",
+                            "Phase not needed · fewer than two copes",
+                        )
+                    } else {
+                        t(
+                            "Fase non calcolata · manca un profilo",
+                            "Phase not computed · missing profile",
+                        )
+                    },
+                );
+                y += 4.5;
+            }
+        }
+        if view.asymmetric {
+            lines(
+                svg,
+                x,
+                y,
+                width,
+                3.2,
+                t(
+                    "Taglio asimmetrico · allinea la dima ad ALTO. Fase indicativa.",
+                    "Asymmetric cut · align wrap to TOP. Phase is a guide only.",
+                ),
             );
         }
-        let span = self
-            .ends
-            .iter()
-            .flat_map(|end| &end.profile)
-            .fold([0_f64; 2], |[axial, height], p| {
-                [axial.max(p[0]), height.max(p[1].abs())]
-            });
-        let y = (h + 74.) / 2.;
-        let room =
-            ((w / 2. - 24.) / (span[0] + 14.)).min((y - 112.).min(h - 34. - y) / span[1].max(1.));
-        let divisor = (1. / room.max(0.01)).ceil().max(1.);
-        let scale = 1. / divisor;
-        let note = words([
-            "Dettagli delle estremità",
-            "End details",
-            "Enddetails",
-            "Detalles de los extremos",
-            "Détails des extrémités",
-            "Detalhes das extremidades",
-        ]);
-        t(&mut svg, 90., 4., &format!("{note} · 1:{divisor:.0}"));
-
-        for (i, end) in self.ends.iter().enumerate() {
-            let box_w = w / 2. - 18.;
-            let x = 12. + i as f64 * w / 2.;
-            let target = member_label(&end.joint, lang);
-            if !target.is_empty() {
-                text(
-                    &mut svg,
-                    x,
-                    101.,
-                    4.,
-                    box_w,
-                    &format!("{} · {target}", i + 1),
-                );
-            }
-            if end.profile.is_empty() {
-                text(&mut svg, x, y, 4., box_w, &unavailable);
+        let cy = 117.;
+        if square {
+            write!(svg,r##"<path d="M{x} {} h35 v16 h-35 Z" fill="none" stroke="#18282b" stroke-width=".45"/>"##,cy-8.).unwrap();
+        } else {
+            let max = end
+                .profile
+                .iter()
+                .fold([0_f64; 2], |[a, h], p| [a.max(p[0]), h.max(p[1].abs())]);
+            let scale = (35. / (max[0] + 14.)).min(10. / max[1].max(1.));
+            if index == 0 {
+                end.trace(svg, x + 17., cy, 1., scale)
             } else {
-                let (x, direction) = if i == 0 { (12., 1.) } else { (w - 12., -1.) };
-                end.trace(&mut svg, x, y, direction, scale);
+                end.trace(svg, x + 49., cy, -1., scale)
             }
         }
-        let print = words([
-            "Stampa al 100% / Dimensioni effettive",
-            "Print at 100% / Actual size",
-            "Bei 100 % / in Originalgröße drucken",
-            "Imprime al 100 % / Tamaño real",
-            "Imprimer à 100 % / Taille réelle",
-            "Imprime a 100% / Tamanho real",
-        ]);
-        t(&mut svg, h - 24., 3.5, &print);
-        let ruler = h - 15.;
-        write!(svg, r##"<path id="shop-100mm" d="M 12 {ruler} h 100 m -100 -2 v 4 m 100 -4 v 4" fill="none" stroke="#1c292f" stroke-width=".5"/>"##).unwrap();
-        t(&mut svg, h - 7., 3., "100 mm");
+
+        end_view(svg, &view, x + width - 32., cy, copy.0 == 0);
+
+        text(
+            svg,
+            x,
+            131.,
+            3.2,
+            t("Solo forma · NON IN SCALA", "Shape only · NOT TO SCALE"),
+        );
+        text(
+            svg,
+            x + width - 64.,
+            131.,
+            3.2,
+            t(
+                "Vista dentro questa estremità",
+                "Seen looking into this end",
+            ),
+        );
+    }
+
+    fn page(self, lang: usize, page_mm: [f32; 2], stamp: &str) -> Sheet {
+        let copy = CopyText(lang);
+        let t = |a, b| copy.t(a, b);
+        let [w, h] = page_mm.map(f64::from);
+        let mut svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="white"/><g fill="#18282b" font-family="DejaVu Sans">"##
+        );
+        let x = 17.;
+        let mid = w / 2.;
+        let width = mid - 21.;
+        write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
+        let mut name = member_label(self.member, lang).to_uppercase();
+        if self.member.ends_with("_drive") {
+            name.push_str(t(" (lato trasmissione)", " (drive side)"));
+        }
+        lines(&mut svg, x, 14., mid + 30., 7.1, &name);
+        lines(&mut svg, mid + 35., 11., mid - 47., 3.2, self.project);
+        text(&mut svg, mid + 35., 21., 3.2, stamp);
+        lines(&mut svg, x, 21., mid + 30., 3.6, &self.specification);
+        let lengths = &self.row["lengths"];
+        let missing = if self.row["developed_length_mm"]
+            .as_f64()
+            .zip(self.row["center_to_center_mm"].as_f64())
+            .is_some_and(|(a, b)| a - b > 0.001)
+        {
+            t(
+                "Non calcolata · tubo curvo, verifica in maschera",
+                "Not computed · bent tube, check in jig",
+            )
+        } else {
+            t(
+                "Non calcolata · profilo incompleto nella lista di taglio",
+                "Not computed · incomplete profile in cut list",
+            )
+        };
+        text(
+            &mut svg,
+            x,
+            30.,
+            4.,
+            t("1   TAGLIO GREZZO", "1   ROUGH CUT"),
+        );
+        if let (Some(rough), Some(cut), Some(allowance)) = (
+            lengths["rough_cut_mm"].as_f64(),
+            lengths["cut_mm"].as_f64(),
+            lengths["filing_allowance_mm"].as_f64(),
+        ) {
+            text(&mut svg, x + 46., 30., 5., &format!("{rough:.0} mm"));
+            let extra = if allowance == 10. {
+                "2 × 5 mm".to_owned()
+            } else {
+                copy.mm(allowance)
+            };
+            text(
+                &mut svg,
+                x + 77.,
+                30.,
+                3.6,
+                &format!(
+                    "{} {} + {extra} {}",
+                    t("Da punta a punta", "Tip to tip"),
+                    copy.mm(cut),
+                    t("da limare", "to file")
+                ),
+            );
+        } else {
+            text(&mut svg, x + 46., 30., 3.6, missing);
+        }
+        text(
+            &mut svg,
+            x,
+            37.,
+            3.6,
+            t(
+                "2   TRACCIA una linea ALTO dritta lungo tutto il tubo, fino alle due estremità",
+                "2   SCRIBE one straight TOP line along the whole tube, both ends",
+            ),
+        );
+        for i in 0..2 {
+            self.end_block(&mut svg, copy, i, x + i as f64 * (mid - 11.), width);
+        }
+        text(
+            &mut svg,
+            x,
+            139.,
+            3.6,
+            t(
+                "4   SEGNA L’ESTREMITÀ 2 · misura dall’estremità 1, sull’esterno del tubo",
+                "4   MARK END 2 · measure from End 1, on the outside of the tube",
+            ),
+        );
+        let left = mid - 60.;
+        let right = mid + 60.;
+        write!(svg,r##"<path d="M{left} 148 H{right} q-6 2 0 5 H{left} q6 -2 0 -5 Z M{left} 143 v16 M{right} 143 v16" stroke="#18282b" stroke-width=".35" fill="none"/>"##).unwrap();
+        for (i, y, label) in [
+            (0, 145., t("Lungo la linea ALTO", "Along TOP line")),
+            (1, 157., t("Lungo la linea BASSO", "Along BOTTOM line")),
+        ] {
+            write!(svg,r##"<path d="M{left} {y} h26 m68 0 h26 m-3 -1 l3 1 -3 1 M{left} {y} l3 -1 m-3 1 l3 1" stroke="#18282b" fill="none" stroke-width=".3"/>"##).unwrap();
+            if let Some(n) = self.row["outer_edges_mm"][i].as_f64() {
+                text(&mut svg, mid - 32., y + 1.4, 3.2, label);
+                text(&mut svg, mid + 7., y + 1.4, 5., &copy.mm(n));
+            } else {
+                text(
+                    &mut svg,
+                    mid - 32.,
+                    y + 1.2,
+                    3.2,
+                    t(
+                        "Quota assente · verifica in maschera",
+                        "No edge span · check in jig",
+                    ),
+                );
+            }
+        }
+        text(&mut svg, left - 7., 152., 4., "1");
+        text(&mut svg, right + 4., 152., 4., "2");
+        let cc = self.row["center_to_center_mm"]
+            .as_f64()
+            .map(|n| copy.mm(n))
+            .unwrap_or_else(|| missing.into());
+        text(
+            &mut svg,
+            x,
+            167.,
+            3.8,
+            &format!(
+                "{}  {cc}  {}",
+                t(
+                    "6   CONTROLLO IN MASCHERA · Centro-centro",
+                    "6   CHECK IN THE JIG · Centre to centre"
+                ),
+                t(
+                    "(dal disegno, non si misura sul tubo)",
+                    "(frame drawing, not on the tube)"
+                )
+            ),
+        );
+        for (i,value) in [
+            t("Le dime includono già la fase. Usa la stessa linea ALTO per entrambe. Il valore di fase serve solo per regolare l’attrezzo.","The wraps already include the phase. Use the same TOP line at both ends. Use phase only to set a fixture or notcher."),
+            t("Sagome e schema NON IN SCALA. Taglia dalla dima 1:1 o da queste quote. Verifica l’accoppiamento sul tubo.","Shapes and diagram NOT TO SCALE. Cut from the 1:1 wrap or these numbers. Check fit on the tube."),
+            t("Lima fino alla linea più vicina al corpo del tubo, punto per punto (continua = parete esterna, tratteggiata = parete interna).","File to whichever line is closer to the tube body at each point (solid = outside wall, dashed = inside wall).")
+        ].iter().enumerate(){text(&mut svg,x,173.+5.*i as f64,3.2,value);}
+        let ruler = h - 14.;
+        write!(svg,r##"<path id="shop-100mm" d="M12 {ruler} h100 m-100 -2 v4 m100 -4 v4 M12 {ruler} v-100 h2 h-4" fill="none" stroke="#18282b" stroke-width=".4"/><rect x="8" y="{}" width="{}" height="18" fill="none" stroke="#667477" stroke-width=".3"/>"##,h-25.,w-16.).unwrap();
+        text(
+            &mut svg,
+            17.,
+            h - 19.,
+            3.2,
+            t(
+                "100 mm × 100 mm · misura entrambi gli assi prima di tagliare",
+                "100 mm × 100 mm · measure both axes before cutting",
+            ),
+        );
+        text(
+            &mut svg,
+            125.,
+            h - 19.,
+            3.2,
+            t(
+                "Stampa al 100% / Dimensioni effettive",
+                "Print at 100% / Actual size",
+            ),
+        );
+        text(&mut svg, 125., h - 11., 3.2, "PAGE_NUMBER");
         svg.push_str("</g></svg>");
         Sheet { svg, page_mm }
     }
@@ -567,6 +1007,7 @@ pub fn sheets(
     language: &str,
     page_mm: [f32; 2],
     only: Option<&str>,
+    date: &str,
 ) -> Result<Vec<Sheet>, String> {
     let input = if document["assembly_version"].is_null() {
         documents::load_document(document).map(|d| d["geometry"].clone())
@@ -576,8 +1017,15 @@ pub fn sheets(
     .map_err(|error| error.message)?;
     let spec = frame_spec(&input).map_err(|error| error.message)?;
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
-    let rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
-    let lang = language_index(language);
+    let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
+    let lang = language_index(language).min(1);
+    let stamp = bench::stamp(document, date);
+    let page_mm = [page_mm[0].max(page_mm[1]), page_mm[0].min(page_mm[1])];
+    if let Some(rows) = rows.as_array_mut() {
+        rows.sort_by_key(|row| {
+            bench::order(row["cuts"][0]["joint"].as_str().unwrap_or_default()).0
+        });
+    }
     let mut output = Vec::new();
     for row in rows.as_array().into_iter().flatten() {
         let id = row["id"].as_str().unwrap_or_default();
@@ -646,8 +1094,17 @@ pub fn sheets(
                 row,
                 ends,
             }
-            .page(lang, page_mm),
+            .page(lang, page_mm, &stamp),
         );
+    }
+    let total = output.len();
+    for (i, sheet) in output.iter_mut().enumerate() {
+        let label = if lang == 0 {
+            format!("Pagina {} di {total}", i + 1)
+        } else {
+            format!("Page {} of {total}", i + 1)
+        };
+        sheet.svg = sheet.svg.replace("PAGE_NUMBER", &label);
     }
     Ok(output)
 }
@@ -691,43 +1148,81 @@ mod tests {
         let cut = top["lengths"]["cut_mm"].as_f64().unwrap();
         let chord = top["center_to_center_mm"].as_f64().unwrap();
 
-        let page = sheets(&document, &resources, "en", [297., 210.], Some("top_tube"))
-            .unwrap()
-            .remove(0);
-        assert!(page.svg.contains(&format!(
-            "Cut length (long point to long point) · {cut:.2} mm"
-        )));
+        let page = sheets(
+            &document,
+            &resources,
+            "en",
+            [297., 210.],
+            Some("top_tube"),
+            "2026-12-12",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(page.svg.contains(&format!("Tip to tip {cut:.1} mm")));
         assert!(page
             .svg
-            .contains(&format!("Centre-to-centre · {chord:.2} mm")));
-        assert!(page.svg.contains("Phase angle · 0°"));
+            .contains(&format!("Centre to centre  {chord:.1} mm")));
+        assert!(page.svg.contains("In phase (0°)"));
         assert_eq!(page.svg.matches("data-cope").count(), 2);
-        assert!(page.svg.contains("1 · Seat tube"));
-        assert!(page.svg.contains("2 · Head tube"));
-        assert!(page.svg.contains("h 100 m -100"));
-        assert!(page.svg.contains("Steel"));
-        assert!(!page.svg.contains("stroke-dasharray"));
-
+        assert!(page.svg.find("Head tube").unwrap() < page.svg.find("Seat tube").unwrap());
+        assert!(page.svg.contains("2026-12-12"));
+        assert!(!page.svg.contains("Unavailable"));
+        let edges = &top["outer_edges_mm"];
+        assert_ne!(edges[0], edges[1]);
+        for e in [0, 1] {
+            assert!(page
+                .svg
+                .contains(&format!("{:.1} mm", edges[e].as_f64().unwrap())));
+        }
+        assert!(page.svg.contains(&format!("{:.0} mm", (cut + 10.).ceil())));
         let stay = sheets(
             &document,
             &resources,
             "en",
             [210., 297.],
             Some("seatstay_left"),
+            "",
         )
         .unwrap()
         .remove(0);
         assert_eq!(stay.svg.matches("data-cope").count(), 2);
-        let phase = stay
-            .svg
-            .split("Phase angle · ")
-            .nth(1)
-            .unwrap()
-            .split('°')
-            .next()
-            .unwrap();
-        assert!(phase.parse::<f64>().unwrap() > 0.05, "{phase}");
+        let mirrored = sheets(
+            &document,
+            &resources,
+            "en",
+            [297., 210.],
+            Some("seatstay_drive"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        let phase = |s: &Sheet| {
+            s.svg
+                .split(">PHASE ")
+                .nth(1)
+                .unwrap()
+                .split('<')
+                .next()
+                .unwrap()
+                .to_string()
+        };
+        let a = phase(&stay);
+        let b = phase(&mirrored);
+        assert_ne!(a, b);
+        assert_eq!(a.replace("LEFT", "RIGHT"), b.replace("LEFT", "RIGHT"));
+        let seat = sheets(
+            &document,
+            &resources,
+            "en",
+            [297., 210.],
+            Some("seat_tube"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(seat.svg.contains("Square cut"));
         let job = Job::ShopSheets {
+            date: String::new(),
             document,
             catalog,
             language: "en".into(),
@@ -751,6 +1246,7 @@ mod tests {
             "en",
             [297., 210.],
             Some("seat_bridge"),
+            "",
         )
         .unwrap()
         .remove(0);

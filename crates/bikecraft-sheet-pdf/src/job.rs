@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -59,6 +59,7 @@ pub enum Job {
     },
     /// Workshop drawings, with an SVG for the selected member or a PDF of all tubes.
     ShopSheets {
+        date: String,
         document: Value,
         catalog: Value,
         language: String,
@@ -134,6 +135,7 @@ impl Job {
             )),
             #[cfg(feature = "shop-sheets")]
             Self::ShopSheets {
+                date,
                 document,
                 catalog,
                 language,
@@ -147,6 +149,7 @@ impl Job {
                     &language,
                     [297., 210.],
                     preview.as_deref(),
+                    &date,
                 )?;
                 if sheets.is_empty() {
                     return Err(crate::shop::unavailable(&language).into());
