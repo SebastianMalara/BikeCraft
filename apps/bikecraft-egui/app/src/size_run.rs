@@ -417,7 +417,11 @@ impl Editor {
                     ] {
                         let name = if field == "front_bsd" { "BSD" } else { l.t(title) };
                         let unit = if field == "top_tube_angle" { "°" } else { "" };
-                        let change = row["angle_change"][field].as_f64().map(|n| format!(" (Δ {n:+.1}°)")).unwrap_or_default();
+                        let change = match row["angle_change"][field].as_f64() {
+                            Some(n) if n.abs() < 0.05 => " (Δ 0.0°)".into(),
+                            Some(n) => format!(" (Δ {n:+.1}°)"),
+                            None => String::new(),
+                        };
                         ui.label(format!("{name} {}{unit}{change}", mm(&row["solved"][field])));
                     }
                 });
@@ -456,7 +460,7 @@ impl Editor {
                             let was = cell[key].is_number();
                             ui.horizontal(|ui| input(ui, name, &mut cell[key], initial));
                             if cell[key].is_number() {
-                                if let Some(keys) = cell["reset"].as_array_mut() {
+                                if let Some(keys) = cell.get_mut("reset").and_then(Value::as_array_mut) {
                                     keys.retain(|k| k != key);
                                 }
                             }
@@ -513,7 +517,7 @@ impl Editor {
 }
 fn reset_field(cell: &mut Value, key: &str) {
     cell[key] = Value::Null;
-    if let Some(keys) = cell["reset"].as_array_mut() {
+    if let Some(keys) = cell.get_mut("reset").and_then(Value::as_array_mut) {
         if !keys.iter().any(|k| k == key) {
             keys.push(json!(key));
         }

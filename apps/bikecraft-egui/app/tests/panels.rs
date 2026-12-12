@@ -617,3 +617,27 @@ fn size_run_cancel_and_one_step_creation_preserve_the_base() {
     let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
     assert!(bikecraft_host::json::same(&saved, &reopened));
 }
+
+#[test]
+fn size_run_accepts_the_first_override_and_resets_it_on_reopen() {
+    let mut h = project(Vec2::new(1650., 962.), "metal_endurance_road_l");
+    for reset in [false, true] {
+        run(&mut h, "size_run");
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+        if reset {
+            h.get_by_role_and_label(egui::Role::Button, "Reset to rule").click();
+        } else {
+            h.get_by_role_and_label(egui::Role::CheckBox, "Stack").click();
+        }
+        settle(&mut h);
+        let start = app(&mut h).doc().history.current();
+        h.get_by_role_and_label(egui::Role::Button, "Create 4 sizes").click();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.doc().history.current(), start + 1);
+        let row = &a.doc().document["size_family"]["rules"]["rows"]["-2"];
+        assert_eq!(row["stack"].is_null(), reset);
+        assert_eq!(row["reset"], serde_json::json!([]));
+    }
+}
