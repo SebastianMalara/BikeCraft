@@ -683,6 +683,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
     }
     if let Some(p) = app.panel_mut() {
+        if form.field("pack").is_some() && p.draft != draft {
+            p.error = None;
+            p.sel.remove("pack_status");
+        }
         p.draft = draft;
     }
     if let Some(pixel) = photo_point {

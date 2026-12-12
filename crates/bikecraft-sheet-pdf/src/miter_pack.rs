@@ -1341,6 +1341,32 @@ mod tests {
     }
 
     #[test]
+    fn italian_drive_side_rows_keep_diameter_wall_and_unit_together() {
+        for paper in ["a4", "letter"] {
+            let mut pack = pack(paper, vec![(120., 90.); 4]);
+            pack.language = "it".into();
+            for (i, row) in pack.rows[..4].iter_mut().enumerate() {
+                let stay = if i < 2 { "basso" } else { "alto" };
+                row.tube = format!("Fodero {stay} destro (lato trasmissione)");
+                row.spec = if i < 2 {
+                    "Ø 19 × 0,9 mm"
+                } else {
+                    "Ø 16 × 0,8 mm"
+                }
+                .into();
+            }
+            let index = &pages(&pack).unwrap()[0].svg;
+            for spec in ["Ø 19 × 0,9 mm", "Ø 16 × 0,8 mm"] {
+                assert_eq!(
+                    index.matches(&format!(">{spec}<")).count(),
+                    2,
+                    "{paper} {spec}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn contents_is_the_first_page_and_page_numbers_match_the_tiles() {
         let pack = pack("a4", vec![(120., 90.), (400., 250.)]);
         let pages = pages(&pack).unwrap();
