@@ -1549,6 +1549,18 @@ impl<'a> Template<'a> {
             pdf_path(&mut content, line.iter().map(|[x, y]| [*x, height - y]));
             content.set_dash_pattern([], 0.);
         }
+        if self.flat {
+            let extent = self.language.choose(
+                "Ingombro",
+                "Extent",
+                "Abmessungen",
+                "Dimensiones",
+                "Dimensions",
+                "Dimensões",
+            );
+            self.pdf_text(&mut content, MARGIN, height - 31., 10., extent);
+            self.pdf_text(&mut content, MARGIN + 36., height - 31., 14., section);
+        }
         let stock = if stock == "DECLARED" { "" } else { stock };
         for (i, line) in self.folio().iter().enumerate() {
             self.pdf_text(&mut content, 115., 20. - 4. * i as f64, 9., line);
@@ -1558,7 +1570,11 @@ impl<'a> Template<'a> {
             MARGIN,
             height - 67.,
             9.,
-            &format!("{}  {stock} {section}", tiles.paper.id().to_uppercase()),
+            &format!(
+                "{}  {stock} {}",
+                tiles.paper.id().to_uppercase(),
+                if self.flat { "" } else { section }
+            ),
         );
         if tiles.count() > 1 {
             self.pdf_text(
@@ -1955,7 +1971,7 @@ mod tests {
     fn tiles_cover_both_axes_and_share_registration_coordinates() {
         let tiles = Tiles::new(Paper::A4, 500., 398.);
         assert_eq!([tiles.columns, tiles.rows], [3, 3]);
-        assert_eq!(tiles.origin(1, 1), [171., 128.]);
+        assert_eq!(tiles.origin(1, 1), [171., 138.]);
         assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);
         assert_eq!(tiles.marks(0, 0)[2..], tiles.marks(0, 1)[2..4]);
         let last = tiles.origin(2, 2);

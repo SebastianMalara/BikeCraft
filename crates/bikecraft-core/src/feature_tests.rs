@@ -921,10 +921,11 @@ fn miter_template_geometry_is_opt_in_and_tiles_like_the_single_pdf() {
         &r,
     )["template_export"]
         .clone();
-    let viewport = [210. - 24., 297. - 50. - 33.];
+    let viewport = [210. - 24., 297. - 80. - 64.];
     let tiles =
         |span: f64, space: f64| 1 + ((span - space).max(0.) / (space - 15.)).ceil() as usize;
-    let expected = tiles(width, viewport[0]) * tiles(depth + 5., viewport[1]);
+    assert!(!geometry["tab"].as_array().unwrap().is_empty());
+    let expected = tiles(width + 10., viewport[0]) * tiles(depth + 5., viewport[1]);
     assert_eq!(
         export["pages"],
         json!(expected),
@@ -1113,7 +1114,8 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
     assert!(svg.contains(r#"data-frame-plane="front""#), "{svg}");
     assert!(svg.contains(r#"data-asymmetric="false""#), "{svg}");
     assert!(svg.contains("FRONT") && svg.contains("BACK"), "{svg}");
-    assert!(svg.contains("frame plane: Front / Back"), "{svg}");
+    let caption = "TOP = FRONT · BOTTOM = BACK · frame plane";
+    assert!(svg.contains(caption), "{svg}");
 
     let pdf = miter(
         &doc,
@@ -1122,7 +1124,15 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
         &r,
     );
     let text = decoded(&pdf["template_export"]);
-    assert!(text.contains("frame plane: Front / Back"), "{text}");
+    // pdf-writer uses a hex string for WinAnsi text containing the middle dot.
+    let encoded = caption
+        .chars()
+        .map(|c| format!("{:02X}", c as u8))
+        .collect::<String>();
+    assert!(
+        text.contains(&encoded),
+        "the PDF must identify the same frame plane"
+    );
     assert!(text.contains("Print check: 100 mm"));
     let dxf = miter(&doc, "seat_bb", json!({"template_format":"dxf"}), &r);
     let dxf = decoded(&dxf["template_export"]);
