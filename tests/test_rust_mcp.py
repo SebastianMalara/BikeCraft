@@ -295,3 +295,47 @@ def test_stdio_recovers_from_bad_frames_and_keeps_inputs_private(binaries):
     assert frames[2]["result"]["protocolVersion"] == "2025-11-25"
     assert all(frame["result"]["isError"] for frame in frames[3:5])
     assert frames[5]["result"] == {}
+
+
+def _mutate_duplicate_drivetrain(catalog):
+    drivetrain = next(row for row in catalog["components"] if isinstance(row.get("drivetrain"), dict))
+    catalog["components"].append(json.loads(json.dumps(drivetrain)))
+
+
+def _mutate_missing_source(catalog):
+    catalog["components"][0]["source_ids"] = ["missing-source"]
+
+
+def _mutate_missing_unofficial_citation(catalog):
+    row = next(row for row in catalog["components"] if row.get("unofficial_values"))
+    field = next(iter(row["unofficial_values"]))
+    row["unofficial_values"][field]["citations"][0]["source_id"] = "missing-unofficial-source"
+
+
+@pytest.mark.parametrize(
+    "label,mutate",
+    [
+        ("duplicate_drivetrain_id", _mutate_duplicate_drivetrain),
+        ("missing_component_source", _mutate_missing_source),
+        ("missing_unofficial_citation", _mutate_missing_unofficial_citation),
+    ],
+)
+def test_alternate_catalog_invalid_ids_and_provenance_rejected_by_both(label, mutate, tmp_path, binaries):
+    from bikecraft.catalog_schema import Catalog
+
+    catalog = load(CATALOG)
+    mutate(catalog)
+    with pytest.raises(ValueError):
+        Catalog.model_validate(catalog)
+
+    bad_path = tmp_path / f"{label}.json"
+    bad_path.write_text(json.dumps(catalog), encoding="utf-8")
+    rust = subprocess.run(
+        [str(binaries[0]), "--catalog-file", str(bad_path), "catalog-manifest"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert rust.returncode != 0, f"Rust accepted invalid alternate catalog ({label})"
+    assert rust.stderr.strip(), f"Expected diagnostic error for {label}"
