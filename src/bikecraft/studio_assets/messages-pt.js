@@ -682,6 +682,7 @@ export const portuguese = {
   "shop.jointLabels.down_head": "Tubo diagonal → tubo da direção",
   "shop.jointLabels.down_bb": "Tubo diagonal → movimento pedaleiro",
   "shop.jointLabels.down_bb_seat": "Tubo diagonal → movimento pedaleiro e tubo do selim",
+  "shop.jointLabels.seat_bb": "Tubo do selim → movimento pedaleiro",
   "shop.jointLabels.seat_left_seat": "Escora superior esquerda → tubo do selim",
   "shop.jointLabels.seat_drive_seat": "Escora superior direita → tubo do selim",
   "shop.jointLabels.chain_left_bb": "Escora inferior esquerda → movimento pedaleiro",

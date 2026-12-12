@@ -682,6 +682,7 @@ export const spanish = {
   "shop.jointLabels.down_head": "Tubo diagonal → tubo de dirección",
   "shop.jointLabels.down_bb": "Tubo diagonal → pedalier",
   "shop.jointLabels.down_bb_seat": "Tubo diagonal → pedalier y tubo del sillín",
+  "shop.jointLabels.seat_bb": "Tubo del sillín → pedalier",
   "shop.jointLabels.seat_left_seat": "Tirante izquierdo → tubo del sillín",
   "shop.jointLabels.seat_drive_seat": "Tirante derecho → tubo del sillín",
   "shop.jointLabels.chain_left_bb": "Vaina izquierda → pedalier",

@@ -655,6 +655,10 @@ impl<'a> Template<'a> {
             "hole_labels": hole_labels,
             "flat": self.flat,
             "touches_edge": self.touches_edge,
+            // #295: the seat tube's FRONT/BACK generators.
+            "frame_plane": self.frame_plane.map(|plane| json!({
+                "front": plane.front, "back": plane.back, "asymmetric": plane.asymmetric,
+            })),
         })
     }
 

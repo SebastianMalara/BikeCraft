@@ -33,7 +33,7 @@ const basisLabels = {
   declared_dimension: "shop.basisLabels.declared_dimension", declared_path: "shop.basisLabels.declared_path",
 };
 
-const jointLabels = {top_head: "shop.jointLabels.top_head", top_seat: "shop.jointLabels.top_seat", down_head: "shop.jointLabels.down_head", down_bb: "shop.jointLabels.down_bb", down_bb_seat: "shop.jointLabels.down_bb_seat",
+const jointLabels = {seat_bb: "shop.jointLabels.seat_bb", top_head: "shop.jointLabels.top_head", top_seat: "shop.jointLabels.top_seat", down_head: "shop.jointLabels.down_head", down_bb: "shop.jointLabels.down_bb", down_bb_seat: "shop.jointLabels.down_bb_seat",
   seat_left_seat: "shop.jointLabels.seat_left_seat", seat_drive_seat: "shop.jointLabels.seat_drive_seat",
   chain_left_bb: "shop.jointLabels.chain_left_bb", chain_drive_bb: "shop.jointLabels.chain_drive_bb",
   seat_left_dropout: "shop.jointLabels.seat_left_dropout", seat_drive_dropout: "shop.jointLabels.seat_drive_dropout",

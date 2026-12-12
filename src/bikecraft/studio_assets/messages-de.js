@@ -682,6 +682,7 @@ export const german = {
   "shop.jointLabels.down_head": "Unterrohr → Steuerrohr",
   "shop.jointLabels.down_bb": "Unterrohr → Tretlager",
   "shop.jointLabels.down_bb_seat": "Unterrohr → Tretlager und Sitzrohr",
+  "shop.jointLabels.seat_bb": "Sitzrohr → Tretlager",
   "shop.jointLabels.seat_left_seat": "Linke Sitzstrebe → Sitzrohr",
   "shop.jointLabels.seat_drive_seat": "Rechte Sitzstrebe → Sitzrohr",
   "shop.jointLabels.chain_left_bb": "Linke Kettenstrebe → Tretlager",

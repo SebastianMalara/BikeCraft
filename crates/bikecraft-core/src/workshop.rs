@@ -290,13 +290,7 @@ impl Cut {
             inner_depth_mm: decode("inner_depth_range_mm")?,
             max_entry_mm,
             method: text("method"),
-            // #295: a seat-tube bottom-bracket miter is a cope in the cut list.
-            kind: match text("kind") {
-                Some(kind) if joint == "seat_bb" && kind == "miter" => "cope".into(),
-                Some(kind) => kind,
-                None if joint == "seat_bb" => "cope".into(),
-                None => miter(),
-            },
+            kind: text("kind").unwrap_or_else(miter),
             gap_mm: profile["gap_mm"].as_f64().unwrap_or(0.),
             depth_mm: profile["depth_mm"].as_f64(),
             depth_kind: text("depth_kind"),
@@ -366,20 +360,21 @@ fn lengths(chord: f64, cuts: &[Cut], finished: &Finished) -> Lengths {
     }
 }
 
-/// #295: a seat-tube bottom-bracket cope, measured from the top of the tube to
-/// the cope's long point (the shallowest cut). The long point is where the tube
-/// stays longest, so it is the stock length the builder cuts to.
+/// #295: a seat tube with its bottom-bracket end, cut from the top of the tube
+/// to the cope's long point (the shallowest cut), where the tube stays longest:
+/// the stock length the builder cuts to. A lug socket's depth is hidden in the
+/// lug, as on the other tubes (`lengths`).
 fn coped(length: f64, chord: f64, cut: &Cut) -> Option<Lengths> {
     if cut.status == "incomplete" || cut.max_entry_mm.unwrap_or(f64::INFINITY) > EPS {
         return None;
     }
-    let long = cut.outer_depth_mm?[0].min(cut.inner_depth_mm?[0]);
-    let finished_mm = length - long;
-    (finished_mm > EPS).then_some(Lengths {
+    let cut_mm = length - cut.outer_depth_mm?[0].min(cut.inner_depth_mm?[0]);
+    let socket = cut.depth_mm.unwrap_or(0.);
+    (cut_mm - socket > EPS).then_some(Lengths {
         center_to_center_mm: chord,
-        finished_mm,
-        cut_mm: finished_mm,
-        end_depths_mm: [0.; 2],
+        finished_mm: cut_mm - socket,
+        cut_mm,
+        end_depths_mm: [socket, 0.],
         allowance_mm: None,
     })
 }
@@ -1670,7 +1665,7 @@ mod tests {
         let seat = member(&sheet, "seat_tube");
         let cut = &seat["cuts"][0];
         assert_eq!(cut["joint"], "seat_bb");
-        assert_eq!(cut["kind"], "cope");
+        assert_eq!(cut["kind"], "miter");
         let long = number(&cut["outer_depth_mm"][0]);
         assert!(long > 0.5, "{cut}");
         let lengths = &seat["lengths"];
@@ -1682,8 +1677,31 @@ mod tests {
         assert_eq!(lengths["finished_mm"], lengths["cut_mm"]);
         let csv = sheet["cutlist_csv"].as_str().unwrap();
         assert!(
-            csv.contains("\"seat_tube\"") && csv.contains("\"cope\""),
+            csv.contains("\"seat_tube\"") && csv.contains("seat_bb"),
             "{csv}"
+        );
+    }
+
+    /// #295: in a lugged bottom bracket the seat tube's end is a square cut at
+    /// the socket station, and the socket depth is hidden in the lug.
+    #[test]
+    fn a_lugged_seat_tube_hides_its_socket_depth() {
+        let spec = road(|g| {
+            g["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 22}})
+        });
+        let sheet = report(&spec);
+        let seat = member(&sheet, "seat_tube");
+        assert_eq!(seat["cuts"][0]["kind"], "square");
+        let lengths = &seat["lengths"];
+        assert_eq!(lengths["end_depths_mm"], json!([22., 0.]));
+        let [cut, finished] = [number(&lengths["cut_mm"]), number(&lengths["finished_mm"])];
+        assert!((cut - finished - 22.).abs() < 1e-9, "{lengths}");
+        let [station, _] = stations(&spec, ["seat_bb", "seat_bb"]);
+        let developed = number(&seat["developed_length_mm"]);
+        assert!(
+            (cut - (developed - station)).abs() < 1e-9,
+            "{cut} vs {}",
+            developed - station
         );
     }
 

@@ -1665,18 +1665,10 @@ fn study_output(
         "partial_without_internal_target": socket.is_some_and(|r| r.partial) && !partial,
         "cutters": cutter_rows,
     });
-    if joint == "seat_bb" {
-        // #295: the workshop cuts this end to the long point of its cope.
-        let depths = range(false);
-        let kind = result["cut_profile"]["kind"].as_str().unwrap_or("miter");
-        result["cut_profile"]["cope"] = json!(matches!(kind, "miter" | "partial"));
-        result["cut_profile"]["long_point_mm"] = json!(depths.map(|d| d[0]));
-        result["cut_profile"]["short_point_mm"] = json!(depths.map(|d| d[1]));
-        if let Some((front, back, asymmetric)) = frame_plane {
-            result["template_frame_plane"] = json!({
-                "front_wrap_mm":front, "back_wrap_mm":back, "asymmetric":asymmetric
-            });
-        }
+    if let Some((front, back, asymmetric)) = frame_plane {
+        result["template_frame_plane"] = json!({
+            "front_wrap_mm":front, "back_wrap_mm":back, "asymmetric":asymmetric
+        });
     }
     if !holes.is_empty() {
         result["holes"] = crate::hole_wrap::report(&holes);

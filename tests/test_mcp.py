@@ -206,6 +206,9 @@ async def test_real_stdio_domain_tools(tmp_path):
             compound = decode_result(await s.call_tool('frame_miter',{
                 'document':created['document'],'joint':'down_bb_seat','output':'dxf'}))
             assert compound['template_available'] and compound['additional_target']['start_mm'] == [0,0,0]
+            seat = decode_result(await s.call_tool('frame_miter',{
+                'document':created['document'],'joint':'seat_bb'}))
+            assert seat['template_available'] and seat['template_frame_plane']['front_wrap_mm'] == 0
             workshop = decode_result(await s.call_tool('frame_workshop',{
                 'document':created['document'],'origin':'rear_axle','tilt_deg':10}))
             assert workshop['setup']['tilt_deg'] == 10

@@ -672,6 +672,7 @@ export const messages = {
   "shop.jointLabels.down_head": {"it": "Obliquo → sterzo", "en": "Down tube → head tube"},
   "shop.jointLabels.down_bb": {"it": "Obliquo → movimento", "en": "Down tube → bottom bracket"},
   "shop.jointLabels.down_bb_seat": {"it": "Obliquo → movimento e piantone", "en": "Down tube → bottom bracket and seat tube"},
+  "shop.jointLabels.seat_bb": {"it": "Piantone → movimento", "en": "Seat tube → bottom bracket"},
   "shop.jointLabels.seat_left_seat": {"it": "Fodero alto sinistro → piantone", "en": "Left seatstay → seat tube"},
   "shop.jointLabels.seat_drive_seat": {"it": "Fodero alto destro → piantone", "en": "Right seatstay → seat tube"},
   "shop.jointLabels.chain_left_bb": {"it": "Fodero basso sinistro → movimento", "en": "Left chainstay → bottom bracket"},

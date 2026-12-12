@@ -682,6 +682,7 @@ export const french = {
   "shop.jointLabels.down_head": "Tube diagonal → douille de direction",
   "shop.jointLabels.down_bb": "Tube diagonal → pédalier",
   "shop.jointLabels.down_bb_seat": "Tube diagonal → pédalier et tube de selle",
+  "shop.jointLabels.seat_bb": "Tube de selle → pédalier",
   "shop.jointLabels.seat_left_seat": "Hauban gauche → tube de selle",
   "shop.jointLabels.seat_drive_seat": "Hauban droit → tube de selle",
   "shop.jointLabels.chain_left_bb": "Base gauche → pédalier",
