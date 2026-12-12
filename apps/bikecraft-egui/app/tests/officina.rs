@@ -626,7 +626,7 @@ fn stay_wraps_match_the_cut_order_and_printed_seam() {
         assert!(labels.iter().any(|l| l[3] == side && l[2].as_f64().unwrap() >= 20.));
         assert!(labels.iter().any(|l| l[3].as_str().unwrap().contains(paper)));
         let quarters = &geometry["notes"]["quarters"];
-        assert_eq!(quarters[0], top);
+        assert_eq!(quarters[0], format!("{top} 0°"));
         assert_eq!(quarters[4], top);
         assert!(!geometry["hatching"].as_array().unwrap().is_empty());
         assert!(!geometry["tab"].as_array().unwrap().is_empty());

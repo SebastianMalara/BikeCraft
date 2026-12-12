@@ -1084,6 +1084,7 @@ impl<'a> Template<'a> {
             )
             .into();
         notes.quarters = self.quarters().map(str::to_owned);
+        notes.quarters[0].push_str(" 0°");
         if !self.sides[0].is_empty() {
             notes.quarters[1] = self.sides[0].into();
             notes.quarters[3] = self.sides[1].into();
@@ -1092,7 +1093,7 @@ impl<'a> Template<'a> {
             12.,
             71.,
             9.,
-            format!("{} · {} 0° · {}", self.header, top, self.direction()),
+            format!("{} · {}", self.header, self.direction()),
         );
         if let Some(h) = self.braze() {
             label(
