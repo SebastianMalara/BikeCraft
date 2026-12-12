@@ -149,22 +149,6 @@ pub(crate) fn paint_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color32)
     ui.painter().add(egui::Shape::mesh(mesh));
 }
 
-pub(crate) fn placeholder(ui: &Ui, t: &Tokens, area: Rect, icon: &str, title: &str, body: &str) -> Rect {
-    let card = Rect::from_center_size(area.center(), vec2(area.width().min(420.0), 150.0));
-    widgets::paint_card(ui, card, t);
-    icons::paint(ui, Rect::from_center_size(pos2(card.center().x, card.top() + 34.0), vec2(30.0, 30.0)), icon, t.accent);
-    ui.painter().text(
-        pos2(card.center().x, card.top() + 66.0),
-        Align2::CENTER_CENTER,
-        title,
-        theme::font_semibold(size::FONT_SUBTITLE),
-        t.text,
-    );
-    let g = ui.painter().layout(body.to_owned(), theme::font(size::FONT_BODY), t.text_dim, card.width() - 40.0);
-    ui.painter().galley(pos2(card.center().x - g.size().x / 2.0, card.top() + 84.0), g, t.text_dim);
-    card
-}
-
 /// Does this wheel event come from a mouse wheel (zoom) rather than a trackpad (pan)?
 /// macOS reports the source; elsewhere line-based deltas are wheels, and in the browser
 /// (always pixels) whole, vertical-only steps of 50 points or more are taken as notches.

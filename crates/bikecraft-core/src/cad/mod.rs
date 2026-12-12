@@ -551,6 +551,62 @@ fn fitted_ends(
     ))
 }
 
+/// Reasons for a CAD refusal that the editor can explain and link to a setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopeCause {
+    ChainstayLayout,
+    RearTriangle,
+    SlidingDropouts,
+    SeatSleeve,
+    TubeProfile,
+}
+
+/// Classify only the planner's scope errors. Keep the existing error messages
+/// on the wire for other clients. A single frame can have several blockers.
+pub fn scope_causes(document: &Value, message: &str) -> Vec<ScopeCause> {
+    if !matches!(message, FRAME_SCOPE | rear::PLATE_SCOPE) {
+        return Vec::new();
+    }
+    let assembly = document.get("assembly_version").is_some();
+    let geometry = if assembly {
+        crate::assembly::normalize(document).and_then(|n| crate::assembly::effective_geometry(&n))
+    } else {
+        documents::load_document(document).map(|d| d["geometry"].clone())
+    };
+    let Ok(g) = geometry else { return Vec::new() };
+    let mut causes = frame_causes(
+        &g,
+        assembly
+            || message == rear::PLATE_SCOPE
+            || !rear::fixed_plates(&g["rear_triangle"]["dropouts"]),
+    );
+    // The remaining FRAME_SCOPE checks are the station and sweep checks in custom_tube.
+    if causes.is_empty() && message == FRAME_SCOPE {
+        causes.push(ScopeCause::TubeProfile);
+    }
+    causes
+}
+
+fn frame_causes(geometry: &Value, rear_refused: bool) -> Vec<ScopeCause> {
+    let rear = &geometry["rear_triangle"];
+    let mut causes = Vec::new();
+    let legacy_yoke = geometry["chainstay_layout"] == "legacy_yoke" && !present(rear);
+    if !legacy_yoke && geometry["chainstay_layout"] != "tubular" {
+        causes.push(ScopeCause::ChainstayLayout);
+    }
+    if rear_refused && present(rear) {
+        causes.push(if rear["dropouts"]["mode"] == "slider" {
+            ScopeCause::SlidingDropouts
+        } else {
+            ScopeCause::RearTriangle
+        });
+    }
+    if present(&geometry["seat_sleeve"]) || present(&geometry["seat_sleeve_lower"]) {
+        causes.push(ScopeCause::SeatSleeve);
+    }
+    causes
+}
+
 fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResult<Plan> {
     let assembly = document.get("assembly_version").is_some();
     let normalized = if assembly {
@@ -580,15 +636,11 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     } else {
         frame["geometry"].clone()
     };
-    let legacy_yoke =
-        geometry["chainstay_layout"] == "legacy_yoke" && !present(&geometry["rear_triangle"]);
-    if (!legacy_yoke && geometry["chainstay_layout"] != "tubular")
-        || (assembly && present(&geometry["rear_triangle"]))
-        || present(&geometry["seat_sleeve"])
-        || present(&geometry["seat_sleeve_lower"])
-    {
+    if !frame_causes(&geometry, assembly).is_empty() {
         return Err(rejected(FRAME_SCOPE));
     }
+    let legacy_yoke =
+        geometry["chainstay_layout"] == "legacy_yoke" && !present(&geometry["rear_triangle"]);
 
     let solved = if assembly {
         dispatch(
@@ -762,4 +814,30 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         );
     }
     Ok(plan)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// #268: each frame feature the plan refuses has its own cause code.
+    #[test]
+    fn frame_causes_name_each_refused_feature() {
+        let fixed = json!({"dropouts": {"mode": "fixed", "slider_min_mm": 0, "slider_max_mm": 0}});
+        let mut g = json!({"chainstay_layout": "tubular", "rear_triangle": fixed});
+        assert!(rear::fixed_plates(&g["rear_triangle"]["dropouts"]));
+        assert!(frame_causes(&g, false).is_empty(), "a frame's fixed plates");
+        assert_eq!(frame_causes(&g, true), [ScopeCause::RearTriangle]);
+        g["rear_triangle"]["dropouts"]["mode"] = json!("slider");
+        assert!(!rear::fixed_plates(&g["rear_triangle"]["dropouts"]));
+        g["seat_sleeve_lower"] = json!({"length_mm": 60});
+        g["chainstay_layout"] = json!("monostay");
+        let all = [
+            ScopeCause::ChainstayLayout,
+            ScopeCause::SlidingDropouts,
+            ScopeCause::SeatSleeve,
+        ];
+        assert_eq!(frame_causes(&g, true), all);
+        assert!(frame_causes(&json!({"chainstay_layout": "legacy_yoke"}), false).is_empty());
+    }
 }

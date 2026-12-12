@@ -541,7 +541,8 @@ fn panels_screenshots() {
     }
 }
 
-/// #267 screenshots (`BIKECRAFT_SHOTS=<dir>`): Italian inspectors at their minimum width.
+/// #267 and #268 screenshots (`BIKECRAFT_SHOTS=<dir>`): Italian inspectors at
+/// their minimum width, and the 3D card of a frame the model cannot build yet.
 #[test]
 fn wrap_screenshots() {
     let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
@@ -569,6 +570,22 @@ fn wrap_screenshots() {
     let panel = params(&mut h);
     wheel(&mut h, body(panel).center(), -2000.0);
     shots.push((format!("{dir}/267-rear-triangle-end-it.png"), h.render().expect("render")));
+    // Sliding dropouts and a seat sleeve, in the 3D workspace.
+    let a = app(&mut h);
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == "mode").unwrap();
+    a.panel_mut().unwrap().draft[i] = "slider".to_owned();
+    assert!(a.apply_panel());
+    a.open_command("sleeves");
+    let form = a.form().unwrap();
+    for (key, text) in [("seat_sleeve.on", "true"), ("seat_sleeve.length_mm", "80")] {
+        let i = form.fields.iter().position(|f| f.key == key).unwrap();
+        a.panel_mut().unwrap().draft[i] = text.to_owned();
+    }
+    assert!(a.apply_panel());
+    a.close_panel();
+    a.workspace = 2;
+    settle(&mut h);
+    shots.push((format!("{dir}/268-cad-card-it.png"), h.render().expect("render")));
     for (path, img) in shots {
         img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     }
