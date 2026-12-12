@@ -671,7 +671,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             st.set_position(p);
         }
     }
-    let note = crate::forms::modello::omitted_note(lang, &model.omitted);
+    let note = crate::forms::modello::omitted_note(app.lang(), &model.omitted);
     let mut room = fit_area;
     if note.is_some() {
         room.min.y += (room.height() / 3.0).min(76.0);
