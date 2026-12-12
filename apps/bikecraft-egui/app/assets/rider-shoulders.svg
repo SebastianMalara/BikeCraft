@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="119" fill="none" stroke="black" stroke-width="1.8" stroke-linejoin="round">
+ <path fill="black" fill-opacity=".08" d="M17 114L19 77Q20 57 42 57Q59 57 93 44L95 33C83 3 137 3 125 33L127 44Q161 57 178 57Q200 57 201 77L203 114M44 76L47 114M176 76L173 114"/>
+ <path d="M110 52V110M62 67L91 82M158 67L129 82" opacity=".55"/>
+ <g data-drawing-annotations="">
+  <path d="M42 57V10M178 57V10M42 16H178M49 11L42 16L49 21M171 11L178 16L171 21"/>
+  <circle fill="black" cx="42" cy="57" r="3"/><circle fill="black" cx="178" cy="57" r="3"/>
+ </g>
+</svg>

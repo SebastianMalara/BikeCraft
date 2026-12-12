@@ -289,3 +289,97 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     set(&mut app, "mounting", "none");
     assert!(!readings(&app).contains("175.0 mm"));
 }
+
+#[test]
+fn floor_heights_drive_links_only_as_differences_and_clear_with_undo() {
+    let mut a = app();
+    let bike = a.doc().document.clone();
+    a.open_command("rider_profile");
+    set(&mut a, "inseam_mm", "840");
+    set(&mut a, "hip_height", "900");
+    assert!(!a.apply_panel());
+    assert_eq!(a.doc().document, bike);
+    set(&mut a, "knee_height", "474");
+    set(&mut a, "ankle_height", "72");
+    set(&mut a, "leg_provenance", "assisted");
+    set(&mut a, "shoulder_width_mm", "390");
+    set(&mut a, "shoulder_provenance", "fitter");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let measured = a.doc().document.clone();
+    let rider = &measured["rider"];
+    assert_eq!(
+        rider["body_measurements"],
+        json!({"protocol":"bikecraft-body-v2","provenance":"self_measured",
+        "inseam_mm":840.,"thigh_mm":426.,"shank_mm":402.,"leg_provenance":"assisted",
+        "shoulder_width_mm":390.,"shoulder_provenance":"fitter"})
+    );
+    assert_eq!(rider["thigh_mm"], 426.);
+    assert_eq!(rider["shank_mm"], 402.);
+    for key in ["front_end", "seating", "drivetrain", "frame"] {
+        assert_eq!(bike[key], measured[key]);
+    }
+    set(&mut a, "thigh_mm", "");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some("Enter both leg segments or clear both."));
+    set(&mut a, "shank_mm", "");
+    assert!(a.apply_panel());
+    let cleared = &a.doc().document["rider"];
+    assert_eq!(cleared["thigh_mm"], 406.);
+    assert_eq!(cleared["shank_mm"], 422.);
+    assert!(cleared["body_measurements"].get("leg_provenance").is_none());
+    assert_eq!(cleared["body_measurements"]["shoulder_width_mm"], 390.);
+    a.go_to(1);
+    assert_eq!(a.doc().document, measured);
+    a.open_command("posture");
+    let form = a.form().unwrap();
+    for key in ["thigh_mm", "shank_mm"] {
+        assert_eq!(form.field(key).unwrap().hint.as_deref(), Some("Measured"));
+    }
+    let Kind::Plot { series, .. } = &form.field("knee_path").unwrap().kind else { panic!("missing knee path") };
+    let report = core(&a, "project.rider", json!({"document":measured,"include_frames":true}));
+    for (index, side) in ["right", "left"].into_iter().enumerate() {
+        let reachable = 72 - report["cycle"][side]["unreachable_samples"].as_u64().unwrap() as usize;
+        assert!(reachable > 0);
+        let name = a.lang().t(if index == 0 { "rider.kneeRight" } else { "rider.kneeLeft" });
+        assert_eq!(series.iter().filter(|(k, _)| k == name).map(|(_, points)| points.len()).sum::<usize>(), reachable);
+    }
+}
+
+#[test]
+fn protected_avatars_keep_lengths_through_prefill_and_export_until_apply() {
+    use bikecraft_egui::{rider_file, settings::Units};
+    for basis in [Some("entered"), None] {
+        let mut a = app();
+        let mut manual = json!({"thigh_mm":470.,"torso_deg":31.,"body_measurements":{
+            "protocol":"bikecraft-body-v2","provenance":"fitter","shoulder_width_mm":390.35
+        }});
+        if let Some(b) = basis {
+            manual["avatar_basis"] = json!(b);
+        }
+        a.open_command("rider_profile");
+        a.rider_opened("assisted.bcrider".into(), &rider_file::save(&manual));
+        a.settings.units = Units::Inches;
+        a.reset_draft();
+        set(&mut a, "height_mm", "69");
+        set(&mut a, "reference_group", "male");
+        set(&mut a, "thigh_mm", "18");
+        set(&mut a, "shank_mm", "16");
+        set(&mut a, "replace_manual", "true");
+        a.form_action("prefill");
+        assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+        let rider = &a.doc().document["rider"];
+        let body = &rider["body_measurements"];
+        assert_eq!(body["shoulder_width_mm"], 390.35);
+        assert_eq!(body["estimated_fields"], json!(["inseam_mm", "torso_mm", "arm_mm", "foot_mm"]));
+        assert_eq!(body["thigh_mm"], 18. * 25.4);
+        assert_eq!(body["shank_mm"], 16. * 25.4);
+        assert_eq!(rider["thigh_mm"], 470.);
+        assert_eq!(rider["avatar_basis"].as_str(), basis);
+        assert_eq!(rider_file::load(&rider_file::save(rider), &a.engine).unwrap(), *rider);
+        a.form_action("estimates");
+        let applied = &a.doc().document["rider"];
+        assert_eq!(applied["thigh_mm"], 18. * 25.4);
+        assert_eq!(applied["avatar_basis"], "profile_estimated");
+        assert_eq!(applied["torso_deg"], 31.);
+    }
+}

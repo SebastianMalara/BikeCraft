@@ -10,7 +10,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
-use crate::forms::{Behaviour, Kind};
+use crate::forms::{ciclista::assisted, Behaviour, Kind};
 use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
 
 /// An action a window uses as its Apply button when its edits are local to the
@@ -551,7 +551,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         ui.add_space(4.0);
     }
-    for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
+    let mut skip_to = 0;
+    for (i, f) in form.fields.iter().enumerate() {
+        if i < skip_to {
+            continue;
+        }
+        if f.key == assisted::FIRST && app.panel().is_some_and(|p| p.cmd == "rider_profile") {
+            assisted::profile(ui, app, form, &mut draft, i);
+            skip_to = i + assisted::COUNT;
+            continue;
+        }
+        let text = &mut draft[i];
         if form.window && f.key == WINDOW_APPLY {
             continue;
         }
@@ -807,7 +817,7 @@ fn short(v: f64) -> String {
 
 /// A read-only SVG preview in the active theme, across the panel width (Kind::Svg);
 /// returns where the drawing landed.
-fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) -> Option<Rect> {
+pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) -> Option<Rect> {
     let t = theme::tokens(ui.ctx());
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
@@ -847,7 +857,7 @@ fn focus_next_frame(app: &mut BikeCraftApp, ui: &Ui, index: usize) {
 }
 
 /// A keyboard-accessible 24 pt target shared by the frame schematics and SVGs.
-fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool) -> bool {
+pub(crate) fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool) -> bool {
     let t = theme::tokens(ui.ctx());
     let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
     let c = center.clamp(bounds.min + margin, bounds.max - margin);
