@@ -519,6 +519,7 @@ dependencies = [
  "pdf-writer 0.14.0",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -582,7 +583,6 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
- "sha2 0.10.9",
 ]
 
 [[package]]

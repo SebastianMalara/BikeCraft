@@ -1,0 +1,127 @@
+//! Bench conventions shared by the cut list, the shop drawings and the paper wraps.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const PAPER_MM: f64 = 0.10;
+
+/// The key is the order in the pack. End 1 is always cut first.
+pub fn order(joint: &str) -> (u8, u8) {
+    match joint {
+        "seat_bb" => (0, 1),
+        "down_head" => (1, 1),
+        "down_bb_seat" | "down_bb" => (1, 2),
+        "top_head" => (2, 1),
+        "top_seat" => (2, 2),
+        "chain_left_bb" => (3, 1),
+        "chain_left_dropout" => (3, 2),
+        "chain_drive_bb" => (4, 1),
+        "chain_drive_dropout" => (4, 2),
+        "seat_left_dropout" => (5, 1),
+        "seat_left_seat" => (5, 2),
+        "seat_drive_dropout" => (6, 1),
+        "seat_drive_seat" => (6, 2),
+        "chain_bridge_drive" => (7, 1),
+        "chain_bridge_left" => (7, 2),
+        "seat_bridge_drive" => (8, 1),
+        "seat_bridge_left" => (8, 2),
+        _ if joint.starts_with("extra:") => (9, if joint.ends_with(":end") { 2 } else { 1 }),
+        _ if joint.starts_with("drill:") => (10, 0),
+        _ => (11, 0),
+    }
+}
+
+pub fn delta(first: f64, second: f64) -> f64 {
+    (second - first + 90.).rem_euclid(180.) - 90.
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+pub struct EndView {
+    /// Positive angles go from the seam toward the LEFT generator.
+    pub centre_deg: Option<f64>,
+    pub first_deg: Option<f64>,
+    pub asymmetric: bool,
+    /// The rider's left can appear on the right when looking into the end.
+    pub left_on_right: bool,
+}
+
+impl EndView {
+    pub(crate) fn from_depths(depths: &[f64], left_on_right: bool) -> Self {
+        // Exclude the repeated seam. The first harmonic measures the slope,
+        // the second finds the saddle axis (a plane repeating every 180°).
+        let mut first = [0.; 2];
+        let mut second = [0.; 2];
+        for (i, d) in depths.iter().enumerate() {
+            let (s, c) = (std::f64::consts::TAU * i as f64 / depths.len() as f64).sin_cos();
+            first[0] += d * c;
+            first[1] += d * s;
+            second[0] += d * (c * c - s * s);
+            second[1] += d * 2. * s * c;
+        }
+        let amplitude = second[0].hypot(second[1]);
+        Self {
+            centre_deg: (amplitude > 1e-6).then(|| second[1].atan2(second[0]).to_degrees() / 2.),
+            first_deg: None,
+            asymmetric: first[0].hypot(first[1]) > (0.5 * amplitude).max(1e-6),
+            left_on_right,
+        }
+    }
+
+    /// End-on diagram in page mm, y down. Dashed lines show End 1.
+    pub fn lines(&self, x: f64, y: f64) -> Vec<(Vec<[f64; 2]>, bool)> {
+        let sign = if self.left_on_right { 1. } else { -1. };
+        let polar = |angle: f64, radius: f64| {
+            let (s, c) = angle.to_radians().sin_cos();
+            [x + sign * radius * s, y - radius * c]
+        };
+        let mut lines = vec![(
+            (0..=48).map(|i| polar(7.5 * i as f64, 10.)).collect(),
+            false,
+        )];
+        if let Some(angle) = self.centre_deg {
+            let bar = |a| vec![polar(a, -9.), polar(a, 9.)];
+            if let Some(first) = self.first_deg {
+                let d = delta(first, angle);
+                if d.abs() >= 0.25 {
+                    lines.push((bar(first), true));
+                    let end = first + d;
+                    let mut arc: Vec<_> = (0..=24)
+                        .map(|i| polar(first + d * i as f64 / 24., 6.))
+                        .collect();
+                    let back = end - d.signum() * d.abs().min(12.);
+                    arc.extend([polar(back, 5.5), polar(end, 6.), polar(back, 6.5)]);
+                    lines.push((arc, false));
+                }
+            }
+            lines.push((bar(angle), false));
+        }
+        lines
+    }
+}
+
+pub fn stamp(document: &Value, date: &str) -> String {
+    let revision = crate::project_json::revision(document);
+    let mut stamp = format!("rev {}", &revision[..8]);
+    if !date.is_empty() {
+        stamp.push_str(" · ");
+        stamp.push_str(date);
+    }
+    stamp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saddle_phase_is_signed_and_wraps_at_a_half_turn() {
+        for phase in [-12_f64, 12.] {
+            let depths: Vec<_> = (0..360)
+                .map(|i| 20. + (2. * (i as f64 - phase)).to_radians().cos())
+                .collect();
+            let view = EndView::from_depths(&depths, false);
+            assert!((view.centre_deg.unwrap() - phase).abs() < 1e-8);
+            assert!(!view.asymmetric);
+        }
+        assert_eq!(delta(86., -82.), 12.);
+        assert_eq!(delta(-86., 82.), -12.);
+    }
+}

@@ -218,6 +218,7 @@ pub(super) fn study(
         format: export,
         language,
         holes: _,
+        project,
         geometry,
     } = output;
     let Joint {
@@ -331,11 +332,15 @@ pub(super) fn study(
         });
     }
     let [outer, inner] = profiles;
+    let depths: Vec<_> = outer.iter().take(STEPS).map(|p| p[1]).collect();
+    let view = crate::bench::EndView::from_depths(&depths, dot(cross(tangent, up), side) > 0.);
     let template = (!curved && (render_svg || export.is_some())).then(|| {
-        Template::new(label, false, clock, [outer, inner], None).localized(language, name)
+        Template::new(label, false, clock, [outer, inner], None)
+            .localized(language, name)
+            .identified(&project, name, view)
     });
     let mut result = json!({
-        "joint":name, "status":"lateral_contact",
+        "joint":name, "end_view":view, "status":"lateral_contact",
         "sample_step_deg":(curved || !oval).then_some(360. / STEPS as f64),
         "source":{
             "role":role, "stock_code":"DECLARED", "stock_source":"declared rear bridge",

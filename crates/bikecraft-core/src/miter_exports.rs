@@ -228,6 +228,7 @@ pub(crate) enum Export {
 
 #[derive(Clone, Default)]
 pub(crate) struct Options {
+    pub(crate) project: String,
     pub(crate) format: Option<Export>,
     pub(crate) language: Language,
     /// #230: the project's drill rows (`bb_shell::drill_rows`); the holes on
@@ -316,8 +317,14 @@ pub(crate) struct FramePlane {
     pub(crate) asymmetric: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Template<'a> {
+    #[serde(default)]
+    project: String,
+    #[serde(default)]
+    view: crate::bench::EndView,
+    #[serde(default)]
+    joint: String,
     label: &'a str,
     language: Language,
     touches_edge: bool,
@@ -359,6 +366,9 @@ impl<'a> Template<'a> {
             .map(|p| p[1])
             .fold(0., f64::max);
         Self {
+            project: String::new(),
+            view: Default::default(),
+            joint: String::new(),
             label,
             language: Language::It,
             touches_edge,
@@ -575,6 +585,9 @@ impl<'a> Template<'a> {
             }
         }
         Self {
+            project: String::new(),
+            view: Default::default(),
+            joint: String::new(),
             label,
             language: Language::It,
             touches_edge,
@@ -620,6 +633,18 @@ impl<'a> Template<'a> {
         )
     }
 
+    pub(crate) fn identified(
+        mut self,
+        project: &str,
+        joint: &str,
+        view: crate::bench::EndView,
+    ) -> Self {
+        self.project = project.to_owned();
+        self.joint = joint.to_owned();
+        self.view = view;
+        self
+    }
+
     pub(crate) fn localized(mut self, language: Language, joint: &str) -> Self {
         self.label = language.label(joint, self.label);
         self.language = language;
@@ -656,6 +681,7 @@ impl<'a> Template<'a> {
             "hole_paths": hole_paths,
             "hole_labels": hole_labels,
             "flat": self.flat,
+            "view":self.view, "joint_id":self.joint, "drill":self.drill,
             "touches_edge": self.touches_edge,
             // #295: the seat tube's FRONT/BACK generators.
             "frame_plane": self.frame_plane.map(|plane| json!({

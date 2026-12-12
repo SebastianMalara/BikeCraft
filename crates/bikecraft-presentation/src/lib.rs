@@ -15,7 +15,7 @@ mod editable_parts;
 pub mod export_variant;
 #[cfg(not(target_family = "wasm"))]
 mod joint_fillets;
-pub mod json;
+pub use bikecraft_core::project_json as json;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;

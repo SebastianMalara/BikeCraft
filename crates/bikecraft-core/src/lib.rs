@@ -8,6 +8,7 @@ pub mod assembly;
 mod bakfiets;
 mod bb_shell;
 mod beam;
+pub mod bench;
 mod bikegeocalc;
 mod boss_access;
 mod brakes;
@@ -49,6 +50,7 @@ mod longtail_project;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
+pub mod project_json;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
 mod miters;
@@ -61,6 +63,10 @@ pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
 pub use miters::{extra_host_envelope, resolved_miter_profile};
+#[cfg(feature = "shop-sheet-data")]
+pub fn bench_profile(spec: &models::FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
+    miters::study_resolved(spec, frame, joint, None, false, Default::default(), false)
+}
 #[cfg(test)]
 mod feature_tests;
 pub mod gusset;
@@ -510,6 +516,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "template_language",
             "template_palette",
             "include_template_geometry",
+            "print_date",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
@@ -1016,6 +1023,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
             };
             let mut output = miter_exports::Options {
+                project: format!(
+                    "{} · {}",
+                    spec.name,
+                    bench::stamp(document, p["print_date"].as_str().unwrap_or_default())
+                ),
                 format: miter_exports::Export::parse(
                     p.get("template_format"),
                     p.get("paper"),

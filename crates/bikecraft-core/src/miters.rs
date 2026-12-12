@@ -972,6 +972,7 @@ fn study_output(
         format: export,
         language,
         holes: ref drill_rows,
+        ref project,
         geometry,
     } = output;
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
@@ -1609,7 +1610,38 @@ fn study_output(
     } else {
         Vec::new()
     };
-    let template = template.map(|value| value.localized(language, joint).with_holes(holes.clone()));
+    let depths: Option<Vec<_>> = samples[..STEPS]
+        .iter()
+        .map(|s| Some(s.outer.as_ref()?.axial_mm))
+        .collect();
+    let mut view = crate::bench::EndView::from_depths(
+        depths.as_deref().unwrap_or_default(),
+        dot(cross(axis, up), side) > 0.,
+    );
+    if template.is_some() && crate::bench::order(joint).1 == 2 {
+        let first = match joint {
+            "top_seat" => "top_head",
+            "down_bb" | "down_bb_seat" => "down_head",
+            "chain_left_dropout" => "chain_left_bb",
+            "chain_drive_dropout" => "chain_drive_bb",
+            "seat_left_seat" => "seat_left_dropout",
+            "seat_drive_seat" => "seat_drive_dropout",
+            "chain_bridge_left" => "chain_bridge_drive",
+            "seat_bridge_left" => "seat_bridge_drive",
+            _ => &joint.replace(":end", ":start"),
+        };
+        if let Ok(report) =
+            study_resolved(spec, frame, first, None, false, Options::default(), false)
+        {
+            view.first_deg = report["end_view"]["centre_deg"].as_f64();
+        }
+    }
+    let template = template.map(|value| {
+        value
+            .localized(language, joint)
+            .with_holes(holes.clone())
+            .identified(project, joint, view)
+    });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
@@ -1623,7 +1655,7 @@ fn study_output(
         "project"
     };
     let mut result = json!({
-        "joint": joint, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
+        "joint": joint, "end_view": view, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
         "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":(!oval && taper == 0.).then_some(width),
             "center_to_center_mm":length, "stock_length_mm":tube["stock"]["length"],
             "trim_start_mm":tube["trim_start"],"trim_end_mm":tube["trim_end"],
@@ -1651,7 +1683,12 @@ fn study_output(
                 _ if i == 0 => basis,
                 _ => "project",
             };
-            json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis})
+            let target = &cutters[i];
+            let angle = dot(axis, target.axis).abs().min(1.).acos().to_degrees();
+            // The common normal is the shortest displacement to the cutter axis.
+            let offset = unit(cross(axis, target.axis)).map(|n| scale(n, dot(n, sub(*a, origin)))).unwrap_or([0.;3]);
+            json!({"start_mm":a, "end_mm":b, "outside_diameters_mm":d, "diameter_basis":basis,
+                "angle_deg":angle, "offset_left_mm":dot(offset,side), "offset_top_mm":dot(offset,up)})
         })
         .collect();
     result["cut_profile"] = json!({
