@@ -32,6 +32,13 @@ class CustomBuildHook(BuildHookInterface):
             if not source.is_file():
                 raise ValueError(f"Missing wheel runtime file: {filename}")
             build_data["force_include"][str(source)] = destination
+        web = staging / "egui"
+        if web.is_dir():
+            for filename in ("index.html", "bikecraft_bg.wasm", "export/bikecraft_export_bg.wasm",
+                             "selfhost-tools.js", "headers.json"):
+                if not (web / filename).is_file():
+                    raise ValueError(f"Missing packaged egui asset: {filename}")
+            build_data["force_include"][str(web)] = "bikecraft/_egui_studio"
         # Optional pilot files must already be built; ordinary wheel builds do
         # not invoke Cargo or download any additional dependencies.
         pilot = os.environ.get("BIKECRAFT_WHEEL_LEPTOS")

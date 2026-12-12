@@ -91,7 +91,7 @@ impl Store for Files {
 /// folder in `BIKECRAFT_DATA_DIR`, else eframe's data folder for BikeCraft.
 pub fn default_store() -> Box<dyn Store> {
     #[cfg(target_family = "wasm")]
-    return Box::new(Local);
+    return if crate::selfhost::named_account() { Box::new(Memory::default()) } else { Box::new(Local) };
     #[cfg(not(target_family = "wasm"))]
     {
         let dir = std::env::var_os("BIKECRAFT_DATA_DIR").map(std::path::PathBuf::from).or_else(|| eframe::storage_dir("BikeCraft"));

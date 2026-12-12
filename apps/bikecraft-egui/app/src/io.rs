@@ -231,6 +231,9 @@ pub mod web {
         const KEY: &str = "bikecraft.recent-projects.v1";
 
         fn storage() -> Option<web_sys::Storage> {
+            if crate::selfhost::named_account() {
+                return None;
+            }
             web_sys::window()?.local_storage().ok()?
         }
 
@@ -262,11 +265,13 @@ pub mod web {
         pub(crate) fn record(&mut self, entry: Recent, bytes: Vec<u8>) -> bool {
             let Ok(json) = String::from_utf8(bytes) else { return false };
             // Another tab may have cleared or changed the list since this one loaded it.
-            self.0 = Self::load().0;
+            if !crate::selfhost::named_account() {
+                self.0 = Self::load().0;
+            }
             self.0.retain(|snapshot| snapshot.entry.path != entry.path);
             self.0.insert(0, Snapshot { entry, json });
             self.0.truncate(RECENT_LIMIT);
-            let Some(storage) = Self::storage() else { return false };
+            let Some(storage) = Self::storage() else { return crate::selfhost::named_account() };
             serde_json::to_string(&self.0).is_ok_and(|json| storage.set_item(Self::KEY, &json).is_ok())
         }
     }

@@ -1,7 +1,40 @@
 # Build locally: docker compose -f deploy/selfhost/compose.yaml build
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS egui-builder
+ARG TARGETARCH
+ARG CARGO_BUILD_JOBS=3
+ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
+RUN apt-get update && apt-get install -y --no-install-recommends brotli ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && rustup target add wasm32-unknown-unknown \
+    && rustup component add clippy rustfmt \
+    && case "$TARGETARCH" in \
+         arm64) machine=aarch64; bindgen=99ffc93ce80081b91632e2b539b782821a8f3439ab0fddc645287462b2f55d3d; binaryen=9dee1c7735f4aaff2a18bd62b6087147f49dff66e709de436ffa7560a208c4df ;; \
+         amd64) machine=x86_64; bindgen=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f; binaryen=1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd ;; \
+         *) exit 1 ;; esac \
+    && tool="wasm-bindgen-0.2.130-${machine}-unknown-linux-musl" \
+    && curl --fail --silent --show-error --location --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz" -o /tmp/bindgen.tgz \
+    && echo "$bindgen  /tmp/bindgen.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/bindgen.tgz -C /usr/local/bin --strip-components=1 "$tool/wasm-bindgen" \
+    && curl --fail --silent --show-error --location --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-${machine}-linux.tar.gz" -o /tmp/binaryen.tgz \
+    && echo "$binaryen  /tmp/binaryen.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/binaryen.tgz -C /usr/local --strip-components=1 "binaryen-version_134.a/bin/wasm-opt" \
+    && rm /tmp/bindgen.tgz /tmp/binaryen.tgz
+WORKDIR /source
+COPY Cargo.toml Cargo.lock ./
+COPY examples/ examples/
+COPY apps/bikecraft-egui/ apps/bikecraft-egui/
+COPY crates/ crates/
+COPY vendor/cadrum/ vendor/cadrum/
+COPY src/bikecraft/ src/bikecraft/
+RUN --mount=type=cache,id=bikecraft-egui-${TARGETARCH},target=/cache,sharing=locked \
+    RUSTFLAGS="--remap-path-prefix=/source=/build/source --remap-path-prefix=/usr/local/cargo=/build/cargo" \
+    CARGO_TARGET_DIR=/cache BIKECRAFT_REQUIRE_WASM_OPT=1 apps/bikecraft-egui/build-web.sh \
+    && apps/bikecraft-egui/tools/check-startup-size.sh /cache/web-dist \
+    && cp -R /cache/web-dist /web-dist
+
 FROM rust:1.93-slim-bookworm AS builder
 ARG TARGETARCH
-ARG CARGO_BUILD_JOBS=2
+ARG CARGO_BUILD_JOBS=3
 ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -25,9 +58,12 @@ COPY examples/longtail-559-406-frame.json examples/longtail-559-406-study.json e
 COPY crates/ crates/
 COPY vendor/cadrum/ vendor/cadrum/
 COPY src/bikecraft/ src/bikecraft/
-COPY scripts/build_wasm.py scripts/build_macos_wheel.py scripts/build_linux_arm64_wheel.py scripts/build_selfhost_wheel.py scripts/
+COPY scripts/build_wasm.py scripts/build_macos_wheel.py scripts/build_linux_arm64_wheel.py scripts/build_selfhost_wheel.py scripts/build_static_bundle.py scripts/egui_stage_headers.py scripts/
+COPY apps/bikecraft-egui/app/assets/i18n/studio.*.json apps/bikecraft-egui/app/assets/i18n/
+COPY deploy/selfhost/studio/ deploy/selfhost/studio/
+COPY --from=egui-builder /web-dist /web-dist
 RUN --mount=type=cache,id=bikecraft-cargo-${TARGETARCH},target=/cache,sharing=locked \
-    python scripts/build_selfhost_wheel.py --target-dir /cache --out-dir /wheels \
+    python scripts/build_selfhost_wheel.py --target-dir /cache --out-dir /wheels --egui-dist /web-dist \
     && wheel=$(ls /wheels/bikecraft-*.whl) \
     && pip download --only-binary=:all: -c deploy/selfhost/requirements.lock --dest /dependencies "${wheel}[step-ocp]" \
     && cp "$wheel" /dependencies/

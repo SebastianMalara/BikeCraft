@@ -5,6 +5,7 @@ Reuses the platform builders' checks, WASM builder and Hatch staging hook.
 Linux wheels deliberately make no manylinux compatibility claim.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import platform
@@ -13,13 +14,40 @@ import subprocess
 import sys
 import tempfile
 
+from build_static_bundle import rust_remap_env, scan_bundle
 from build_wasm import ROOT, build_wasm
+from egui_stage_headers import response_headers
+
+
+def stage_egui(web_dist, output):
+    shutil.copytree(web_dist, output, ignore=shutil.ignore_patterns("*.br", "*.gz"))
+    for name in ("selfhost-tools.js", "selfhost-tools.css"):
+        shutil.copyfile(ROOT / "deploy/selfhost/studio" / name, output / name)
+    index = output / "index.html"
+    html = index.read_text(encoding="utf-8").replace(
+        "</head>", '<link rel="icon" href="data:,"><link rel="stylesheet" href="./selfhost-tools.css">'
+        '<script defer src="./selfhost-tools.js"></script></head>', 1,
+    )
+    index.write_text(html, encoding="utf-8")
+    headers = response_headers(html)
+    headers.pop("Cache-Control")  # The authenticated server uses no-store.
+    (output / "headers.json").write_text(json.dumps(headers), encoding="utf-8")
+    keys = ("archive.empty", "archive.more", "archive.note", "archive.open", "archive.save",
+            "archive.saved", "archive.search", "build.step", "freecad.download")
+    translations = {}
+    for language in ("it", "en", "de", "es", "fr", "pt"):
+        source = ROOT / f"apps/bikecraft-egui/app/assets/i18n/studio.{language}.json"
+        text = json.loads(source.read_text(encoding="utf-8"))
+        translations[language] = {key: text[key] for key in keys}
+    (output / "selfhost-tools-text.json").write_text(json.dumps(translations), encoding="utf-8")
+    scan_bundle(output)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', required=True, type=Path)
     parser.add_argument('--target-dir', type=Path, help='Dedicated, exclusively owned Cargo cache for this builder')
+    parser.add_argument('--egui-dist', type=Path, help='Use the web distribution already built from this checkout')
     args = parser.parse_args()
     host = (sys.platform, platform.machine())
     targets = {('darwin', 'arm64'): 'aarch64-apple-darwin',
@@ -27,7 +55,7 @@ def main():
                ('linux', 'x86_64'): 'x86_64-unknown-linux-gnu'}
     if host not in targets:
         parser.error('Supported builders: macOS arm64, Linux arm64/x86_64.')
-    env = dict(os.environ)
+    env = rust_remap_env(ROOT, dict(os.environ))
     env.pop('BIKECRAFT_WHEEL_LEPTOS', None)
     if sys.platform == 'darwin':
         env['MACOSX_DEPLOYMENT_TARGET'] = '11.0'
@@ -51,7 +79,15 @@ def main():
                     or int.from_bytes(header[18:20], 'little') != 62):
                 raise SystemExit('Expected an ELF64 x86_64 executable.')
         shutil.copy2(binary, staging)
-        build_wasm(staging, target_dir=target)
+        build_wasm(staging, target_dir=target, env=env)
+        web_dist = args.egui_dist
+        if web_dist is None:
+            subprocess.run([ROOT / 'apps/bikecraft-egui/build-web.sh'], check=True,
+                           env={**env, 'CARGO_TARGET_DIR': str(target), 'BIKECRAFT_REQUIRE_WASM_OPT': '1'})
+            subprocess.run([ROOT / 'apps/bikecraft-egui/tools/check-startup-size.sh', target / 'web-dist'],
+                           check=True)
+            web_dist = target / 'web-dist'
+        stage_egui(web_dist, staging / 'egui')
         subprocess.run([sys.executable, '-m', 'hatchling', 'build', '-t', 'wheel',
                         '-d', str(args.out_dir.resolve())], cwd=ROOT, check=True,
                        env={**env, 'HATCH_BUILD_HOOK_ENABLE_CUSTOM': 'true',

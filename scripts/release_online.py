@@ -6,19 +6,11 @@ used (the repository is private, Actions minutes are paid and there is no
 budget), so every check a CI run would do happens here, in order, and a
 failure stops the release:
 
-  1. The tree (including untracked files) is clean and HEAD is a commit (optionally an expected one).
-  2. The bundle is built from that commit: native core, WebAssembly, bundle.
-  3. Bundle tests (manifest, headers, build identity, configuration).
-  4. Browser proofs on the bundled static host: the main smoke, language,
-     privacy and guide.
-  5. Compare the in-page host with the Self-hosted Python service.
-  6. The publication check: commit, clean tree, every file against its
-     SHA-256 in the manifest, one build id everywhere.
-  7. wrangler deploy --dry-run.
-  8. Deploy with wrangler (skipped with --no-deploy).
-  9. The live address: Studio, headers, .wasm MIME, version.json, the privacy
-     redirect, and the browser smoke against the live site.
- 10. Final result. Version id and rollback command print immediately after deploy.
+  1. Verify the clean candidate commit, compile egui and stage the production assets.
+  2. Verify the file inventory, build identity and staged Studio in Chromium.
+  3. Run Wrangler's dry run.
+  4. Snapshot the rollback version, deploy and repeat the HTTP and browser checks
+     against the live address (skipped with --no-deploy).
 
 The Cloudflare token comes from CLOUDFLARE_API_TOKEN or from a file given with
 --token-file. It is passed to wrangler through the environment of that one
@@ -30,10 +22,8 @@ Usage:
   python3 scripts/release_online.py --token-file /private/file --account-id <id>
   python3 scripts/release_online.py --live-only   # step 9 against the live site
 
-Tools: Python with bikecraft importable (the release Python, default: this
-interpreter), Node 22.12.0+ with Playwright resolvable (NODE_PATH), Rust 1.93 with
-wasm32-unknown-unknown and wasm-bindgen 0.2.106 (BIKECRAFT_WASM_BINDGEN or
-build/tools/bin). See docs/deploy/online.md.
+Tools: Python with pytest, Node with Playwright, and the pinned Rust and
+wasm-bindgen toolchain from apps/bikecraft-egui/build-web.sh.
 """
 from __future__ import annotations
 
@@ -46,6 +36,8 @@ import shutil
 import subprocess
 import sys
 import shlex
+import signal
+import socket
 import tempfile
 import time
 import urllib.error
@@ -53,8 +45,10 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from build_static_bundle import rust_remap_env
+
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "dist" / "bikecraft-static"
+BUNDLE = ROOT / "dist" / "bikecraft-online"
 WRANGLER = "4.168.0"
 DEFAULT_URL = "https://bikecraft-online.jebysblog.workers.dev/"
 VERSION_ID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -129,12 +123,13 @@ def publication_check(head: str) -> dict:
     if not re.fullmatch(r"[0-9a-f]{20}", build):
         raise ReleaseError("Invalid build id.")
     version = json.loads((BUNDLE / "version.json").read_text(encoding="utf-8"))
-    config = json.loads((BUNDLE / "static-demo-config.json").read_text(encoding="utf-8"))
     index = (BUNDLE / "index.html").read_text(encoding="utf-8")
     stamped = re.search(r'<meta name="bikecraft-build" content="([0-9a-f]+)">', index)
-    ids = {build, version["build_id"], config["build_id"], stamped.group(1) if stamped else None}
+    ids = {build, version["build_id"], stamped.group(1) if stamped else None}
     if len(ids) != 1:
         raise ReleaseError(f"Build ids differ: {sorted(map(str, ids))}")
+    if version["studio"] != "egui" or 'id="bikecraft_canvas"' not in index or "Anteprima / Preview" in index:
+        raise ReleaseError("The bundle is not the production egui Studio.")
     if version["commit"] != head:
         raise ReleaseError("version.json has the wrong commit.")
     privacy = manifest["privacy"]
@@ -274,10 +269,50 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
     final_status, _, body = fetch(base + "privacy.html?lang=de")
     if final_status != 200 or b"<html" not in body:
         raise ReleaseError("Privacy redirect does not reach an HTML page.")
+    if fetch(base + "privacy?lang=de")[0] != 200:
+        raise ReleaseError("The stable /privacy address did not reach the notice.")
     print(f"privacy.html?lang=de: {status} {location or ''} (language parameter kept)".rstrip())
 
-    run(["node", "scripts/static_bundle_smoke.cjs", "--url", base, "--expect-build", build,
-         "--screenshot", str(ROOT / "build" / "release" / "live.png")], env=node_env)
+    run(["node", "scripts/egui_release_smoke.cjs", base, build], env=node_env)
+
+
+def check_staged(build: str, env: dict) -> None:
+    """Serve the exact deploy directory with the production Wrangler config."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}/"
+    with tempfile.TemporaryDirectory(prefix="bikecraft-wrangler-dev-") as directory:
+        empty_env = Path(directory) / "empty.env"
+        empty_env.touch(mode=0o600)
+        command = ["npx", "--yes", f"wrangler@{WRANGLER}", "dev", "--local",
+                   "--config", "wrangler.jsonc", "--env-file", str(empty_env),
+                   "--ip", "127.0.0.1", "--port", str(port)]
+        local_env = {**env, "WRANGLER_SEND_METRICS": "false", "CI": "true"}
+        with tempfile.TemporaryFile() as log, subprocess.Popen(
+            command, cwd=ROOT, env=local_env, stdin=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        ) as process:
+            try:
+                for _ in range(120):
+                    if process.poll() is not None:
+                        break
+                    try:
+                        status, _, _ = fetch(url + "version.json")
+                    except (ConnectionError, urllib.error.URLError):
+                        status = None
+                    if status == 200:
+                        check_live(url, build, env, attempts=1)
+                        return
+                    time.sleep(1)
+                log.seek(0)
+                raise ReleaseError("Local Wrangler did not start:\n" + log.read().decode(errors="replace"))
+            finally:
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=15)
 
 
 def previous_version(token: str, account: str) -> str | None:
@@ -336,18 +371,19 @@ def main() -> int:
     for key in list(python_env):
         if key.startswith("BIKECRAFT_") and key != "BIKECRAFT_WASM_BINDGEN":
             del python_env[key]
+    target = Path(python_env.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
+    python_env.pop("BIKECRAFT_NO_WASM_OPT", None)
     python_env.update(PYTHONPATH=str(ROOT / "src"),
                       PATH=str(Path(args.python).parent) + os.pathsep + os.environ.get("PATH", ""),
-                      CARGO_TARGET_DIR=str(ROOT / "target"),
-                      BIKECRAFT_OUTPUT_DIR=str(ROOT / "build" / "release" / "output"),
-                      BIKECRAFT_CORE_BINARY=str(ROOT / "target" / "release" / "bikecraft-core-cli"))
-    node_env = python_env.copy()
-    parity_env = {**node_env, "BIKECRAFT_PYTHON": args.python}
+                      CARGO_TARGET_DIR=str(target),
+                      BIKECRAFT_REQUIRE_WASM_OPT="1")
+    if os.environ.get("BIKECRAFT_UX_ARTIFACTS"):
+        python_env["BIKECRAFT_UX_ARTIFACTS"] = os.environ["BIKECRAFT_UX_ARTIFACTS"]
     try:
         if args.live_only:
             manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
             step(f"Live address {args.url}")
-            check_live(args.url, manifest["build_id"], node_env)
+            check_live(args.url, manifest["build_id"], python_env)
             return 0
 
         step("1. Clean committed tree")
@@ -360,7 +396,9 @@ def main() -> int:
                 raise ReleaseError("No Cloudflare account: set CLOUDFLARE_ACCOUNT_ID or pass --account-id.")
 
         step("2. Build from the committed tree")
-        build_command = [args.python, "scripts/build_static_bundle.py", "--build-core", "--build-wasm",
+        run(["sh", "apps/bikecraft-egui/build-web.sh"], env=rust_remap_env(ROOT, python_env))
+        run(["sh", "apps/bikecraft-egui/tools/check-startup-size.sh", str(target / "web-dist")], env=python_env)
+        build_command = [args.python, "scripts/stage_egui_online.py", "--web-dist", str(target / "web-dist"),
                          "--expect-commit", head]
         with tempfile.TemporaryDirectory(prefix="bikecraft-release-privacy-") as directory:
             if args.privacy_release_date is not None:
@@ -373,7 +411,6 @@ def main() -> int:
                 config_path = Path(directory) / "privacy-config.json"
                 config_path.write_text(json.dumps(privacy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 build_command.extend(["--privacy-config", str(config_path)])
-                python_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
                 print(f"Privacy proposal {privacy['policy']['version']} ({privacy['policy']['status']}), "
                       f"updated and effective {day}", flush=True)
 
@@ -386,27 +423,19 @@ def main() -> int:
             declared = "null (unconfirmed)" if logs_enabled is None else json.dumps(logs_enabled)
             print(f"Bundled privacy notice declares hosting.logs_enabled = {declared}", flush=True)
 
-            python_env.update(BIKECRAFT_STATIC_BUNDLE=str(BUNDLE), BIKECRAFT_EXPECT_COMMIT=head)
-            step("3. Bundle tests")
-            run([args.python, "-m", "pytest", "tests/test_static_bundle.py", "tests/test_privacy_bundle.py",
-                 "tests/test_guide_bundle.py", "tests/test_release_online.py", "-q", "-p", "no:cacheprovider"], env=python_env)
-
-        step("4. Browser proofs on the bundled static host")
-        for script in ("static_bundle_smoke.cjs", "static_language_smoke.cjs",
-                       "static_privacy_smoke.cjs", "static_guide_smoke.cjs"):
-            extra = ["--screenshot", str(ROOT / "build" / "release" / "local.png")] if script == "static_bundle_smoke.cjs" else []
-            run(["node", f"scripts/{script}", "--bundle", str(BUNDLE), *extra], env=node_env)
-
-        step("5. Host parity with the self-hosted service")
-        run(["node", "scripts/online_host_parity.cjs", "--bundle", str(BUNDLE)], env=parity_env)
-
-        step("6. Publication check")
+        step("3. Release gate tests")
+        run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
+             "tests/test_egui_stage_headers.py",
+             "-q", "-p", "no:cacheprovider"], env=python_env)
+        step("4. Browser and HTTP proof from the production stage")
+        check_staged(manifest["build_id"], python_env)
+        step("5. Publication check")
         if bundle_fingerprint() != fingerprint:
             raise ReleaseError("The bundle changed while it was being checked.")
         manifest = publication_check(head)
         build = manifest["build_id"]
 
-        step("7. wrangler deploy --dry-run")
+        step("6. wrangler deploy --dry-run")
         wrangler(["deploy", "--dry-run"])
 
         check_clean_tree(head)
@@ -416,7 +445,7 @@ def main() -> int:
             print(f"\nVerified build {build} of {head}. Not deployed (--no-deploy).")
             return 0
 
-        step("8. Snapshot rollback target and deploy")
+        step("7. Snapshot rollback target and deploy")
         previous = previous_version(token, args.account_id)
         check_clean_tree(head)
         if bundle_fingerprint() != fingerprint:
@@ -429,10 +458,10 @@ def main() -> int:
         print(f"Published Worker version {version_id}; build {build}; commit {head}", flush=True)
         rollback_hint(previous)
 
-        step(f"9. Live address {args.url}")
-        check_live(args.url, build, node_env)
+        step(f"8. Live address {args.url}")
+        check_live(args.url, build, python_env)
 
-        step("10. Result")
+        step("9. Result")
         print(f"Released build {build} of {head} as Worker version {version_id}")
         return 0
     except (ReleaseError, subprocess.SubprocessError, OSError, KeyError, ValueError, TypeError) as error:

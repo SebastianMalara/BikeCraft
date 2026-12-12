@@ -1,5 +1,5 @@
 // BikeCraft online on Cloudflare: Workers static assets, no Worker code.
-// The published folder is the bundle built by scripts/build_static_bundle.py;
+// The published folder is the bundle built by scripts/stage_egui_online.py;
 // its _headers file carries the response headers. Account id and API token
 // come from the environment (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN) and
 // are never written here. See docs/deploy/online.md.
@@ -7,7 +7,8 @@
   "name": "bikecraft-online",
   "compatibility_date": "2026-11-01",
   "assets": {
-    "directory": "./dist/bikecraft-static",
+    "directory": "./dist/bikecraft-online",
+    "html_handling": "none",
     "not_found_handling": "404-page"
   }
 }

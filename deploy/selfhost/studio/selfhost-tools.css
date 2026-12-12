@@ -1,0 +1,28 @@
+#server-tools {
+    position: fixed;
+    right: 12px;
+    bottom: 42px;
+    z-index: 1;
+    max-width: min(390px, calc(100vw - 24px));
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid GrayText;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font: 14px system-ui, sans-serif;
+}
+#server-tools summary { cursor: pointer; }
+#server-tools fieldset {
+    border: 0;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+#server-tools input, #server-tools a { flex-basis: 100%; }
+#server-tools ul { max-height: 28vh; overflow-y: auto; margin: 0; padding-left: 20px; }
+#server-tools li { margin-bottom: 6px; overflow-wrap: anywhere; }
+#server-tools li button { margin-left: 6px; }
+#server-tools > p:empty, #server-tools ul:empty { display: none; }

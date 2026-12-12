@@ -3,6 +3,7 @@ import asyncio
 from contextlib import contextmanager
 import base64
 import hashlib
+from html import escape
 import json
 import logging
 import os
@@ -410,7 +411,13 @@ def _local_slot(lock):
             lock.release()
 
 
-def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None, starter_preset=None):
+def packaged_egui():
+    assets = Path(__file__).with_name("_egui_studio")
+    return assets if assets.is_dir() else None
+
+
+def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None,
+                starter_preset=None, egui_assets=None):
     # `starter_preset` marks `document` as the app-generated starting project of
     # a fresh launch: Studio recreates it titled in the interface language. A
     # project opened from a file keeps its name.
@@ -455,6 +462,19 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         "catalog_sha256": hashlib.sha256(files("bikecraft").joinpath("data/catalog.json").read_bytes()).hexdigest(),
     }
     asset_prefix, versioned_assets = _versioned_studio_assets()
+    egui_files = {}
+    egui_headers = {}
+    if egui_assets is not None:
+        types = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+                 ".js": "text/javascript; charset=utf-8", ".wasm": "application/wasm",
+                 ".json": "application/json", ".ttf": "font/ttf"}
+        for path in egui_assets.rglob("*"):
+            if path.is_file() and path.suffix in types and path.name != "headers.json":
+                relative = path.relative_to(egui_assets).as_posix()
+                egui_files["/" if relative == "index.html" else "/" + relative] = (path, types[path.suffix])
+        header_bytes = (egui_assets / "headers.json").read_bytes()
+        wheel_integrity.verify("_egui_studio/headers.json", data=header_bytes)
+        egui_headers = json.loads(header_bytes)
 
     def forget_removed_jobs(jobs, artifacts, job_downloads):
         # Downloads of jobs deleted by the retention period (a job store without
@@ -566,7 +586,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 raise PublicInputError('Richiesta incompleta o scaduta.')
             return body
 
-        def send_data(self, status, data, media, *, filename=None, cache="no-store", validators=()):
+        def send_data(self, status, data, media, *, filename=None, cache="no-store", validators=(), security=None):
             self.send_response(status)
             if status != 304:
                 self.send_header("Content-Type", media)
@@ -574,8 +594,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             self.send_header("Cache-Control", cache)
             for key, value in validators:
                 self.send_header(key, value)
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
+            if security is not None:
+                for key, value in security.items():
+                    self.send_header(key, value)
+            else:
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
             if filename:
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.end_headers()
@@ -673,6 +697,15 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 return
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
+            elif path in egui_files:
+                asset, media = egui_files[path]
+                data = asset.read_bytes()
+                wheel_integrity.verify("_egui_studio/" + asset.relative_to(egui_assets).as_posix(), data=data)
+                if path == "/" and multi:
+                    username = escape(self.account.username, quote=True)
+                    meta = f'<meta name="bikecraft-account" content="{username}"></head>'
+                    data = data.replace(b"</head>", meta.encode(), 1)
+                self.send_data(200, data, media, security=egui_headers)
             elif pilot_assets is not None and path in pilot_assets:
                 asset, media = pilot_assets[path]
                 try:
@@ -1251,7 +1284,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
 
 def serve(document, port=8769, shared_archive_relay=None, starter_preset=None):
-    with make_server(document, port, shared_archive_relay, starter_preset=starter_preset) as server:
+    with make_server(document, port, shared_archive_relay, starter_preset=starter_preset,
+                     egui_assets=packaged_egui()) as server:
         print(f"BikeCraft · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

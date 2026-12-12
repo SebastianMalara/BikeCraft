@@ -6,8 +6,8 @@ name: Web
 # The real verification and release is the local command
 # scripts/release_online.py (docs/deploy/online.md). This file is kept, started
 # only by hand, as the equivalent recipe for a CI runner if Actions is ever
-# funded: build the static edition, prove it in a browser against a plain
-# static host, keep it as an artifact and, only with "deploy" ticked on main,
+# funded: build the egui production stage, prove it in a browser
+# with local Wrangler, keep it as an artifact and, only with "deploy" ticked on main,
 # publish that same artifact to Cloudflare.
 on:
   workflow_dispatch:
@@ -34,63 +34,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install pinned Rust and WASM target
+      - name: Install egui build tools
         run: |
-          rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.93.0
-      - uses: actions/cache@v4
-        with:
-          path: build/tools
-          key: wasm-bindgen-cli-0.2.106-linux-rust-1.93
-      - name: Build the native reference, the WebAssembly engine and the bundle
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --component clippy --component rustfmt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends brotli
+          mkdir -p build/tools/bin
+          curl --fail --silent --show-error --location --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz -o build/tools/bindgen.tgz
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  build/tools/bindgen.tgz" | sha256sum -c -
+          tar -xzf build/tools/bindgen.tgz -C build/tools/bin --strip-components=1 wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen
+          curl --fail --silent --show-error --location --retry 3 https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz -o build/tools/binaryen.tgz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  build/tools/binaryen.tgz" | sha256sum -c -
+          tar -xzf build/tools/binaryen.tgz -C build/tools --strip-components=1 binaryen-version_134.a/bin/wasm-opt
+      - name: Install test tools
         run: |
-          if [ ! -x build/tools/bin/wasm-bindgen ]; then cargo install wasm-bindgen-cli --version 0.2.106 --locked --root build/tools; fi
-          python scripts/build_static_bundle.py --build-core --build-wasm --expect-commit "$(git rev-parse HEAD)"
-      - run: python -m pip install -e '.[dev]'
-      - name: Check manifest, headers, build identity and deployment configuration
-        run: python -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py tests/test_guide_bundle.py -q
-      - name: Install browser test tools
-        run: |
+          python -m pip install pytest
           npm install --prefix "$RUNNER_TEMP/bikecraft-browser" --no-package-lock --no-save playwright@1.62.1
           "$RUNNER_TEMP/bikecraft-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Use the edition in Chromium from the bundled static host
+      - name: Build and verify the production stage
         env:
           NODE_PATH: ${{ runner.temp }}/bikecraft-browser/node_modules
+          BIKECRAFT_UX_ARTIFACTS: build/web
         run: |
-          mkdir -p build/web
-          node scripts/static_bundle_smoke.cjs --bundle dist/bikecraft-static --screenshot build/web/online.png
-          node scripts/static_language_smoke.cjs --bundle dist/bikecraft-static
-          node scripts/static_privacy_smoke.cjs --bundle dist/bikecraft-static
-          node scripts/static_guide_smoke.cjs --bundle dist/bikecraft-static
-          node dist/bikecraft-static/serve-static.mjs --root dist/bikecraft-static --port 18773 &
-          host_pid=$!
-          trap 'kill "$host_pid" 2>/dev/null || true' EXIT
-          export BIKECRAFT_STUDIO_URL=http://127.0.0.1:18773
-          curl --fail --silent --retry 5 --retry-connrefused "$BIKECRAFT_STUDIO_URL/version.json" > /dev/null
-          BIKECRAFT_UX_ARTIFACTS=build/web/direct-edit node scripts/studio_direct_edit_smoke.cjs
-      - name: Compare the in-page host with the self-hosted service
-        env:
-          NODE_PATH: ${{ runner.temp }}/bikecraft-browser/node_modules
-          BIKECRAFT_PYTHON: python
-          BIKECRAFT_OUTPUT_DIR: ${{ runner.temp }}/bikecraft-output
-        run: node scripts/online_host_parity.cjs --bundle dist/bikecraft-static
-      - name: Validate the Cloudflare configuration without credentials
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-        run: npx --yes wrangler@4.168.0 deploy --dry-run --config wrangler.jsonc
+          export PATH="$PWD/build/tools/bin:$PATH"
+          python scripts/release_online.py --no-deploy --expect-commit "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         with:
           name: bikecraft-online
-          path: dist/bikecraft-static
+          path: dist/bikecraft-online
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: web-verification
-          path: |
-            build/web
-            build/guide-verification
-            build/privacy-page-browser.png
+          path: build/web
   deploy:
     needs: bundle
     # Only a hand-started run on main publishes.
@@ -109,12 +86,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: bikecraft-online
-          path: dist/bikecraft-static
+          path: dist/bikecraft-online
       - name: Publish only the bundle that was verified
         run: |
           python3 - <<'PY'
           import hashlib, json, pathlib, subprocess, sys
-          root = pathlib.Path("dist/bikecraft-static")
+          root = pathlib.Path("dist/bikecraft-online")
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
           head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
           if manifest["source"]["commit"] != head:
