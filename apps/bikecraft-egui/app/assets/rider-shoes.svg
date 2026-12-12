@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="200" fill="none" stroke="black" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Axle projected onto the sole. Stack runs from pedal contact to sole. -->
+  <path fill="black" fill-opacity=".09" d="M26 56Q21 39 26 24Q34 20 45 30Q56 38 80 25L89 24Q127 41 156 43Q188 45 189 56Q172 61 153 61H31Z"/>
+  <path d="M26 53L32 56H151L188 52M85 33L91 28M96 37L102 32M107 40L113 36M34 30L42 47"/>
+  <path fill="black" fill-opacity=".24" d="M121 61H149L146 77H124ZM109 77H161V91H109Z"/>
+  <circle cx="135" cy="84" r="4"/>
+  <!-- Looking down, toes forward to the right. Dashed pedal centres, outward offsets and total spacing. -->
+  <defs>
+    <g id="shoe">
+      <path fill="black" fill-opacity=".09" d="M43 0C43 -17 69 -13 93 -14C112 -15 135 -26 161 -14C178 -5 171 10 151 15C125 22 107 12 91 12C69 12 43 18 43 0Z"/>
+      <path d="M54 0C54 -10 87 -9 93 0C87 9 54 10 54 0ZM103 -7V7M111 -8V8M119 -9V9"/>
+      <circle cx="137" cy="0" r="3" fill="black"/>
+      <path d="M32 11H173" stroke-dasharray="4 4"/>
+      <path data-drawing-annotations="" stroke="black" d="M137 0H212M37 11V0M33 4L37 0L41 4M15 5H31"/>
+    </g>
+  </defs>
+  <use xlink:href="#shoe" transform="translate(0 120)"/>
+  <use xlink:href="#shoe" transform="translate(0 178) scale(1 -1)"/>
+  <g data-drawing-annotations="" stroke="black">
+    <path d="M26 15H189M26 11V23M189 11V51M135 11V19M151 61H203M162 77H203M198 61V77M198 69H220M207 120V178M203 124L207 120L211 124M203 174L207 178L211 174"/>
+    <path d="M135 19V84" stroke-dasharray="3 3"/>
+  </g>
+</svg>

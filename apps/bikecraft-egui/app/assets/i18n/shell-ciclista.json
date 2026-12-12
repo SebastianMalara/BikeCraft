@@ -1,4 +1,36 @@
 {
+ "riderGuide.body": {
+  "en": "Body landmarks · Illustration",
+  "it": "Riferimenti del corpo · Illustrazione",
+  "de": "Körpermesspunkte · Illustration",
+  "es": "Referencias corporales · Ilustración",
+  "fr": "Repères corporels · Illustration",
+  "pt": "Referências corporais · Ilustração"
+ },
+ "riderGuide.estimate": {
+  "en": "ANSUR II estimate",
+  "it": "Stima ANSUR II",
+  "de": "ANSUR-II-Schätzung",
+  "es": "Estimación ANSUR II",
+  "fr": "Estimation ANSUR II",
+  "pt": "Estimativa ANSUR II"
+ },
+ "riderGuide.shoes": {
+  "en": "Clipless shoe · Side and top illustration",
+  "it": "Scarpa con tacchetta · Schema laterale e dall’alto",
+  "de": "Klickschuh · Skizze von der Seite und von oben",
+  "es": "Zapatilla con cala · Esquema lateral y superior",
+  "fr": "Chaussure à cale · Schéma de profil et de dessus",
+  "pt": "Sapatilha com encaixe · Esquema lateral e superior"
+ },
+ "riderGuide.contact": {
+  "en": "A  Axle to toe {toe} · heel {heel}\nB  Outward offset {offset}\nC  Cleat stack {stack}\nStance width (both feet) {stance}",
+  "it": "A  Asse–punta {toe} · tallone {heel}\nB  Offset verso l’esterno {offset}\nC  Spessore tacchetta {stack}\nDistanza tra i piedi {stance}",
+  "de": "A  Achse bis Spitze {toe} · Ferse {heel}\nB  Versatz nach außen {offset}\nC  Cleatdicke {stack}\nStandbreite (beide Füße) {stance}",
+  "es": "A  Eje a punta {toe} · talón {heel}\nB  Desplazamiento hacia fuera {offset}\nC  Espesor de la cala {stack}\nSeparación entre pies {stance}",
+  "fr": "A  Axe à la pointe {toe} · talon {heel}\nB  Décalage vers l’extérieur {offset}\nC  Épaisseur de cale {stack}\nÉcartement des pieds {stance}",
+  "pt": "A  Eixo à ponta {toe} · calcanhar {heel}\nB  Desvio para fora {offset}\nC  Espessura do encaixe {stack}\nDistância entre os pés {stance}"
+ },
  "p4.angle": {
   "en": "Angle",
   "it": "Angolo",
