@@ -323,3 +323,16 @@ def test_road_starter_matches_existing_mounts_and_keeps_frame_only_available():
     assert 'road_setup' not in changed['draft']['answers']
     with pytest.raises(ValueError):
         wizard_action('update', start, {'use': 'gravel', 'road_setup': 'equipped'})
+
+
+@requires_core
+def test_assisted_body_wizard_preserves_v2_without_changing_the_bike():
+    answers = {'use': 'road', 'body_provenance': 'self_measured',
+               'body_thigh_mm': 426, 'body_shank_mm': 402, 'body_leg_provenance': 'assisted',
+               'body_shoulder_width_mm': 390, 'body_shoulder_provenance': 'fitter'}
+    confirmed = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': answers})
+    rider = confirmed['document']['rider']
+    assert confirmed['summary']['body_protocol'] == 'bikecraft-body-v2'
+    assert rider['thigh_mm'] == 426 and rider['shank_mm'] == 402
+    assert rider['body_measurements']['leg_provenance'] == 'assisted'
+    assert rider['body_measurements']['shoulder_provenance'] == 'fitter'

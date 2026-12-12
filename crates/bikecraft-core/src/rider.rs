@@ -1,5 +1,5 @@
 //! Sagittal linkage study using resolved bicycle contact points.
-use crate::{assembly, interfaces::vector, CoreError, CoreResult, Resources};
+use crate::{anthropometry, assembly, interfaces::vector, CoreError, CoreResult, Resources};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::f64::consts::PI;
@@ -100,6 +100,13 @@ enum EstimatedBodyField {
     Foot,
 }
 
+// New fields may be omitted, but explicit null must not slip through strict v1.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
 /// Optional body measurements in mm, each taken with the method named by `protocol`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -116,6 +123,36 @@ struct BodyMeasurements {
     arm_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     foot_mm: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    thigh_mm: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    shank_mm: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    shoulder_width_mm: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    leg_provenance: Option<Provenance>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    shoulder_provenance: Option<Provenance>,
     /// Optional ANSUR II M/F reference group used when prefilling from stature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reference_group: Option<crate::anthropometry::ReferenceGroup>,
@@ -129,7 +166,23 @@ struct BodyMeasurements {
 
 pub(crate) const BODY_PROTOCOL: &str = "bikecraft-body-v1";
 
+const V2: &str = "bikecraft-body-v2";
+
 impl BodyMeasurements {
+    fn estimate(&self) -> anthropometry::AvatarEstimate {
+        anthropometry::estimate_with_legs(
+            anthropometry::BodyInputs {
+                height_mm: self.height_mm,
+                inseam_mm: self.inseam_mm,
+                torso_mm: self.torso_mm,
+                arm_mm: self.arm_mm,
+                foot_mm: self.foot_mm,
+                reference_group: self.reference_group,
+            },
+            self.thigh_mm.zip(self.shank_mm),
+        )
+    }
+
     fn validate(&self) -> CoreResult<()> {
         let invalid = |message: &str| {
             Err(CoreError::new(
@@ -138,24 +191,73 @@ impl BodyMeasurements {
                 message,
             ))
         };
-        if self.protocol != BODY_PROTOCOL {
-            return invalid("Protocollo delle misure del corpo non riconosciuto.");
+        let error = |field: &str, message: &str| {
+            CoreError::new(
+                "validation_error",
+                format!("/payload/configuration/body_measurements/{field}"),
+                message,
+            )
+        };
+        if !matches!(self.protocol.as_str(), BODY_PROTOCOL | V2) {
+            return Err(error(
+                "protocol",
+                "Use bikecraft-body-v1 or bikecraft-body-v2.",
+            ));
+        }
+        if self.protocol == BODY_PROTOCOL
+            && (self.thigh_mm.is_some()
+                || self.shank_mm.is_some()
+                || self.shoulder_width_mm.is_some()
+                || self.leg_provenance.is_some()
+                || self.shoulder_provenance.is_some())
+        {
+            return Err(error(
+                "protocol",
+                "Use bikecraft-body-v2 for leg and shoulder measurements.",
+            ));
+        }
+        if self.thigh_mm.is_some() != self.shank_mm.is_some() {
+            return Err(error(
+                if self.thigh_mm.is_none() {
+                    "thigh_mm"
+                } else {
+                    "shank_mm"
+                },
+                "Enter both leg segments or clear both.",
+            ));
+        }
+        if self.leg_provenance.is_some() && self.thigh_mm.is_none() {
+            return Err(error(
+                "leg_provenance",
+                "Enter both leg segments or remove leg_provenance.",
+            ));
+        }
+        if self.shoulder_provenance.is_some() && self.shoulder_width_mm.is_none() {
+            return Err(error(
+                "shoulder_provenance",
+                "Enter shoulder_width_mm or remove shoulder_provenance.",
+            ));
         }
         let values = [
-            (self.height_mm, 900., 2300.),
-            (self.inseam_mm, 450., 1100.),
-            (self.torso_mm, 350., 850.),
-            (self.arm_mm, 450., 950.),
-            (self.foot_mm, 150., 350.),
+            ("height_mm", self.height_mm, 900., 2300.),
+            ("inseam_mm", self.inseam_mm, 450., 1100.),
+            ("torso_mm", self.torso_mm, 350., 850.),
+            ("arm_mm", self.arm_mm, 450., 950.),
+            ("foot_mm", self.foot_mm, 150., 350.),
+            ("thigh_mm", self.thigh_mm, 150., 700.),
+            ("shank_mm", self.shank_mm, 150., 700.),
+            ("shoulder_width_mm", self.shoulder_width_mm, 200., 600.),
         ];
-        if values.iter().all(|(value, _, _)| value.is_none()) {
+        if values.iter().all(|(_, value, _, _)| value.is_none()) {
             return invalid("Inserisci almeno una misura del corpo o rimuovi il profilo.");
         }
-        if values
-            .iter()
-            .any(|&(value, min, max)| value.is_some_and(|v| !(min..=max).contains(&v)))
-        {
-            return invalid("Controlla le misure del corpo: un valore è fuori intervallo.");
+        for (key, value, min, max) in values {
+            if value.is_some_and(|v| !(min..=max).contains(&v)) {
+                return Err(error(
+                    key,
+                    &format!("Enter {key} between {min} and {max} mm."),
+                ));
+            }
         }
         if let Some(method) = &self.prefill_method {
             if method != crate::anthropometry::PREFILL_METHOD {
@@ -273,16 +375,7 @@ impl Configuration {
         };
         if self.avatar_basis == Some(AvatarBasis::ProfileEstimated) {
             if let Some(body) = &self.body_measurements {
-                let estimate = crate::anthropometry::estimate_avatar_from_body(
-                    crate::anthropometry::BodyInputs {
-                        height_mm: body.height_mm,
-                        inseam_mm: body.inseam_mm,
-                        torso_mm: body.torso_mm,
-                        arm_mm: body.arm_mm,
-                        foot_mm: body.foot_mm,
-                        reference_group: body.reference_group,
-                    },
-                );
+                let estimate = body.estimate();
                 return json!({
                     "basis": basis,
                     "method": estimate.method,
@@ -295,14 +388,105 @@ impl Configuration {
         json!({"basis": basis})
     }
 
+    // A v1 file already contains its resolved links. Only remap v2 profile-owned
+    // avatars. Manual and legacy configurations keep every length until Apply.
+    pub(crate) fn resolve_profile(&mut self) {
+        let Some(body) = &self.body_measurements else {
+            return;
+        };
+        if body.protocol != V2
+            || !matches!(
+                self.avatar_basis,
+                Some(AvatarBasis::Example | AvatarBasis::ProfileEstimated)
+            )
+        {
+            return;
+        }
+        let estimate = body.estimate();
+        if estimate.derived_fields.is_empty() && self.avatar_basis == Some(AvatarBasis::Example) {
+            // A shoulder-only profile must not reset the side-view links.
+            return;
+        }
+        let defaults = Self::default();
+        self.avatar_basis = Some(if estimate.derived_fields.is_empty() {
+            AvatarBasis::Example
+        } else {
+            AvatarBasis::ProfileEstimated
+        });
+        self.thigh_mm = estimate.thigh_mm.unwrap_or(defaults.thigh_mm);
+        self.shank_mm = estimate.shank_mm.unwrap_or(defaults.shank_mm);
+        self.torso_mm = estimate.torso_mm.unwrap_or(defaults.torso_mm);
+        self.upper_arm_mm = estimate.upper_arm_mm.unwrap_or(defaults.upper_arm_mm);
+        self.forearm_mm = estimate.forearm_mm.unwrap_or(defaults.forearm_mm);
+        self.nominal_foot_mm = estimate.nominal_foot_mm.unwrap_or(defaults.nominal_foot_mm);
+        self.nominal_heel_to_pedal_mm = estimate
+            .nominal_heel_to_pedal_mm
+            .unwrap_or(defaults.nominal_heel_to_pedal_mm);
+        self.ankle_above_sole_mm = estimate
+            .ankle_above_sole_mm
+            .unwrap_or(defaults.ankle_above_sole_mm);
+    }
+
+    pub(crate) fn describe(&self, front: &Value, report: &mut Value) {
+        report["avatar_source"] = self.avatar_source();
+        let Some(body) = self.body_measurements.as_ref().filter(|b| b.protocol == V2) else {
+            return;
+        };
+        let estimated = body.estimated_fields.as_deref().unwrap_or_default();
+        let inseam = body
+            .inseam_mm
+            .filter(|_| !estimated.contains(&EstimatedBodyField::Inseam));
+        let legs = body.thigh_mm.zip(body.shank_mm);
+        report["warnings"] = json!(anthropometry::leg_warnings(
+            body.reference_group,
+            inseam,
+            legs
+        ));
+        if legs.is_some() {
+            report["leg_provenance"] = json!(body.leg_provenance.unwrap_or(body.provenance));
+            if self.avatar_basis == Some(AvatarBasis::ProfileEstimated) {
+                report["avatar_source"]["direct_fields"] = json!(["thigh_mm", "shank_mm"]);
+            }
+        }
+        if body.shoulder_width_mm.is_some() {
+            report["shoulder_provenance"] =
+                json!(body.shoulder_provenance.unwrap_or(body.provenance));
+        }
+        if let Some(hint) = anthropometry::hood_spacing(front, body.shoulder_width_mm) {
+            report["hood_spacing"] = json!(hint);
+        }
+    }
+
     pub(crate) fn read(value: &Value) -> CoreResult<Self> {
-        let config: Self = serde_json::from_value(value.clone()).map_err(|error| {
+        let mut config: Self = serde_json::from_value(value.clone()).map_err(|error| {
+            let body = &value["body_measurements"];
+            for key in ["thigh_mm", "shank_mm", "shoulder_width_mm"] {
+                if body.get(key).is_some_and(|v| !v.is_number()) {
+                    return CoreError::new(
+                        "validation_error",
+                        format!("/payload/configuration/body_measurements/{key}"),
+                        format!("Enter {key} as a number in mm or omit it."),
+                    );
+                }
+            }
+            for key in ["leg_provenance", "shoulder_provenance", "provenance"] {
+                if body.get(key).is_some_and(|v| {
+                    !matches!(v.as_str(), Some("assisted" | "self_measured" | "fitter"))
+                }) {
+                    return CoreError::new(
+                        "validation_error",
+                        format!("/payload/configuration/body_measurements/{key}"),
+                        format!("Use assisted, self_measured or fitter for {key}."),
+                    );
+                }
+            }
             CoreError::new(
                 "validation_error",
                 "/payload/configuration",
                 format!("Misure del manichino non valide. {error}"),
             )
         })?;
+        config.resolve_profile();
         config.validate()?;
         Ok(config)
     }
@@ -587,9 +771,9 @@ pub fn study(
         .filter(|name| doc[*name].is_null())
         .collect();
     if !missing.is_empty() {
-        return Ok(
-            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some(),"avatar_source":config.avatar_source()}),
-        );
+        let mut report = json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some()});
+        config.describe(&doc["front_end"], &mut report);
+        return Ok(report);
     }
     let solved = assembly::solve(&doc, resources)?;
     let drive = &solved["drivetrain"];
@@ -616,7 +800,6 @@ pub fn study(
         .as_bool()
         .unwrap_or(false);
     let mut report = json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
-        "avatar_source":config.avatar_source(),
         "phase_deg":phase,"contacts":{"saddle_xz_mm":saddle,"hand_xz_mm":hand},
         "pose":{"hip_xz_mm":hip,"shoulder_xz_mm":shoulder,"arm":arm,
             "left":left.leg(phase + 180., crank, hip, &config),
@@ -625,6 +808,7 @@ pub fn study(
             "left":cycle(&left,180.,crank,hip,&config),"right":cycle(&right,0.,crank,hip,&config)},
         "bicycle":bicycle(&solved, omit_top_tube,
             doc["frame"]["geometry"]["topology"]["step_through"].is_object())?});
+    config.describe(&doc["front_end"], &mut report);
     if let Some(count) = frame_count {
         let step = 360. / f64::from(count);
         let frames: Vec<_> = (0..count)
@@ -688,6 +872,18 @@ pub fn study(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn measured_segments_reject_non_finite_values() {
+        let mut body: BodyMeasurements = serde_json::from_value(json!({
+            "protocol": V2, "provenance": "assisted", "thigh_mm": 426., "shank_mm": 402.
+        }))
+        .unwrap();
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            body.thigh_mm = Some(bad);
+            assert!(body.validate().unwrap_err().path.ends_with("/thigh_mm"));
+        }
+    }
 
     #[test]
     fn link_closes_and_reports_unreachable_distance() {

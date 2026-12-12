@@ -1,4 +1,4 @@
-import {bindMessage, localizedOption, text} from "./i18n.js";
+import {bindMessage, localizedOption, number, text} from "./i18n.js";
 import {
   AVATAR_ESTIMATE_FIELDS,
   PREFILL_METHOD,
@@ -15,6 +15,7 @@ import {
 // documented ANSUR II avatar segment estimates (`avatar_basis: "profile_estimated"`) so the side
 // drawing reflects the saved profile. Directly entered or legacy avatar lengths are never silently
 // replaced, and manually edited body fields are preserved across reopen and recalculation.
+export const ASSISTED_FIELDS = ["thigh_mm", "shank_mm", "shoulder_width_mm", "leg_provenance", "shoulder_provenance"];
 export const BODY_PROTOCOL = "bikecraft-body-v1";
 export const BODY_FIELDS = [
   ["height_mm", 900, 2300],
@@ -57,6 +58,7 @@ function groupCode(group) {
  */
 export function bodyFieldset(container, prefix, {prefillContainer, formId, onEdit} = {}) {
   const inputs = {};
+  let assisted = {};
   const badges = {};
   let estimatedFields = new Set();
   let estimateGroup = null;
@@ -257,7 +259,7 @@ export function bodyFieldset(container, prefix, {prefillContainer, formId, onEdi
 
   return {
     inputs,
-    read: () => Object.fromEntries(BODY_FIELDS.map(([key]) => [key, inputs[key].value === "" ? null : inputs[key].valueAsNumber])),
+    read: () => ({...assisted, ...Object.fromEntries(BODY_FIELDS.map(([key]) => [key, inputs[key].value === "" ? null : inputs[key].valueAsNumber]))}),
     readMeta: () => {
       const group = referenceGroupSelect?.value || null;
       const activeEstimated = PREFILL_TARGET_FIELDS.filter(key => estimatedFields.has(key));
@@ -268,6 +270,7 @@ export function bodyFieldset(container, prefix, {prefillContainer, formId, onEdi
       };
     },
     write: body => {
+      assisted = Object.fromEntries(ASSISTED_FIELDS.filter(key => body?.[key] != null).map(key => [key, body[key]]));
       for (const [key] of BODY_FIELDS) inputs[key].value = body?.[key] ?? "";
       if (referenceGroupSelect) referenceGroupSelect.value = body?.reference_group ?? "";
       estimatedFields = new Set(Array.isArray(body?.estimated_fields) ? body.estimated_fields : []);
@@ -300,7 +303,8 @@ export function profileOf(rider) {
 export function bodyMeasurements(values, provenance, meta = null) {
   const given = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
   if (!Object.keys(given).length) return null;
-  const result = {protocol: BODY_PROTOCOL, provenance, ...given};
+  const protocol = ASSISTED_FIELDS.some(key => key in given) ? "bikecraft-body-v2" : BODY_PROTOCOL;
+  const result = {protocol, provenance, ...given};
   if (meta?.reference_group) result.reference_group = meta.reference_group;
   if (meta?.prefill_method) result.prefill_method = meta.prefill_method;
   if (Array.isArray(meta?.estimated_fields) && meta.estimated_fields.length) {
@@ -383,15 +387,21 @@ export function avatarNotice(target, rider) {
   const profile = profileOf(rider);
   if (profile.avatarBasis === "profile_estimated" && profile.body) {
     const estimate = estimateAvatarFromBody(profile.body);
-    const sources = [...new Set(Object.values(estimate.derived_fields))]
-      .map(key => text("riderProfile.field." + key));
+    if (estimate.derived_fields.thigh_mm === "thigh_mm") {
+      bindMessage(target, "import.pair", () => ({
+        label: text("library.basis.measured"),
+        value: ["thigh_mm", "shank_mm"].map(key =>
+          text("fit.axis." + key) + " " + number(profile.body[key]) + " mm").join(" · "),
+      }));
+      return;
+    }
+    const sources = [...new Set(Object.values(estimate.derived_fields))];
     if (sources.length) {
       const key = estimate.example_fields.length
         ? "riderProfile.avatar.profileEstimatedPartial"
         : "riderProfile.avatar.profileEstimated";
       bindMessage(target, key, () => ({
-        sources: [...new Set(Object.values(estimate.derived_fields))]
-          .map(field => text("riderProfile.field." + field)).join(", "),
+        sources: sources.map(field => text("riderProfile.field." + field)).join(", "),
       }));
       return;
     }
@@ -493,6 +503,7 @@ export function bindRiderProfile({
     const rider = riderOf(current());
     const profile = profileOf(rider);
     const hasMappableBody = Boolean(profile.body && Object.keys(estimateAvatarFromBody(profile.body).values).length);
+    bindMessage(button, profile.body?.thigh_mm != null ? "tube.apply" : "riderProfile.applyEstimates");
     const canOffer = hasMappableBody && ["entered", "unknown", "example"].includes(profile.avatarBasis);
     button.hidden = !canOffer;
     button.disabled = !ready || saving || dirty || !canOffer;

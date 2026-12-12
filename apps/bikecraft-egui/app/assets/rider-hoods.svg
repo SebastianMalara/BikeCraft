@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="98" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+ <path stroke-width="7" d="M16 88L34 54Q36 46 46 46H174Q184 46 186 54L204 88"/>
+ <path stroke-width="12" d="M35 55V35M185 55V35"/>
+ <circle cx="110" cy="46" r="9" fill="white"/>
+ <g data-drawing-annotations="">
+  <path d="M35 46V7M185 46V7M35 13H185M42 8L35 13L42 18M178 8L185 13L178 18"/>
+  <circle fill="white" cx="35" cy="46" r="4"/><circle fill="white" cx="185" cy="46" r="4"/>
+ </g>
+</svg>

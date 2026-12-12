@@ -24,6 +24,20 @@ const {pathToFileURL} = require('node:url');
   assert.equal(bodyMeasurements({height_mm: null, inseam_mm: null}, 'fitter'), null);
   assert.deepEqual(bodyMeasurements({height_mm: null, inseam_mm: 842, foot_mm: 271}, 'fitter'), body);
 
+  const pair = bodyMeasurements({thigh_mm: 426, shank_mm: 402, leg_provenance: 'assisted', inseam_mm: 840}, 'fitter');
+  assert.equal(pair.protocol, 'bikecraft-body-v2');
+  const measured = withProfile(null, pair, null);
+  assert.deepEqual([measured.thigh_mm, measured.shank_mm], [426, 402]);
+  // A v2 profile also opens in the retained web editor. Both measured links
+  // have labels even though only the five original measurements are editable.
+  const notice = {childNodes: [], classList: {contains: () => false},
+    setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k]; }, hasAttribute(k) { return k in this; }};
+  profile.avatarNotice(notice, measured);
+  assert.match(notice.textContent, /426.*402/);
+  assert.equal(withProfile(legacy, pair, null).thigh_mm, 470);
+  assert.equal(withProfile(legacy, pair, null, {applyEstimates: true}).thigh_mm, 426);
+  assert.equal(withProfile(null, bodyMeasurements({shoulder_width_mm: 390}, 'assisted'), null).avatar_basis, 'example');
+
   // Saving the profile preserves every other saved field, including a legacy avatar without a basis.
   const saved = withProfile(legacy, body, 'endurance');
   assert.deepEqual(saved, {...legacy, body_measurements: body, posture_preference: 'endurance'});

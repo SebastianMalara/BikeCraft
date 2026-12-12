@@ -250,3 +250,59 @@ fn untouched_profile_fields_keep_their_value_and_estimate() {
         assert_eq!(body["estimated_fields"], json!(["arm_mm"]));
     }
 }
+
+#[test]
+fn assisted_groups_are_optional_and_keep_imported_precision() {
+    let mut h = open_wizard(Vec2::new(390., 844.));
+    let a = app(&mut h);
+    let mut w = Wizard::new();
+    w.body[1] = "840".into();
+    let mm = Units::Millimetres;
+    assert_eq!(
+        wizard::rider(&w, mm).unwrap()["body_measurements"],
+        json!({
+            "protocol":"bikecraft-body-v1","provenance":"self_measured","inseam_mm":840.
+        })
+    );
+    w.assisted[0] = "460".into();
+    assert!(!w.valid(mm));
+    w.assisted[1] = "402".into();
+    assert!(w.valid(mm));
+    let doc = wizard::document(a, &w).unwrap();
+    assert_eq!(doc["rider"]["thigh_mm"], 460.);
+    let mut w = Wizard::new();
+    w.assisted[2] = "390.35".into();
+    w.assisted[7] = "assisted".into();
+    let doc = wizard::document(a, &w).unwrap();
+    let rider = &doc["rider"];
+    assert_eq!(
+        rider["body_measurements"],
+        json!({"protocol":"bikecraft-body-v2","provenance":"self_measured",
+        "shoulder_width_mm":390.35,"shoulder_provenance":"assisted"})
+    );
+    w.load_profile("sample.bcrider".into(), rider.clone(), Units::Inches);
+    w.body[0] = "70".into();
+    let out = wizard::rider(&w, Units::Inches).unwrap();
+    assert_eq!(out["body_measurements"]["shoulder_width_mm"], 390.35);
+    assert_eq!(out["body_measurements"]["shoulder_provenance"], "assisted");
+}
+
+#[test]
+fn assisted_diagrams_and_errors_are_reachable_in_the_phone_wizard() {
+    let mut h = open_wizard(Vec2::new(390., 844.));
+    for label in ["+  Leg segments · helper recommended", "+  Shoulder width"] {
+        h.get_by_label(label).click();
+        settle(&mut h);
+    }
+    app(&mut h).wizard.as_mut().unwrap().assisted[0] = "430".into();
+    settle(&mut h);
+    h.get_by_label("Enter both leg segments or clear both.");
+    h.get_by_label("Calculate from three floor heights").click();
+    settle(&mut h);
+    h.get_by_label("Outer ankle");
+    h.get_by_label("Clear both segments").scroll_to_me();
+    settle(&mut h);
+    h.get_by_label("Clear both segments").click();
+    settle(&mut h);
+    assert!(app(&mut h).wizard.as_ref().unwrap().valid(Units::Millimetres));
+}

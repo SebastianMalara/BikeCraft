@@ -535,6 +535,11 @@ def project_rider(document: dict, configuration: dict | None = None,
     Omit configuration to use saved rider settings or the default study dimensions.
     Phase is the right crank angle from the forward horizontal, positive upwards.
     Set include_frames for one forward revolution of 72 poses starting at that phase.
+    Use bikecraft-body-v2 in configuration.body_measurements for thigh_mm and shank_mm
+    together or shoulder_width_mm independently. Optional leg_provenance and
+    shoulder_provenance default to profile provenance. Returns avatar_source,
+    non-blocking warnings and hood_spacing when applicable. Check landmarks and
+    units before saving. The hint uses hood centres and never changes the bike.
     """
     payload = {"document": document, "include_frames": include_frames}
     if configuration is not None:
@@ -546,7 +551,13 @@ def project_rider(document: dict, configuration: dict | None = None,
 
 @mcp.tool()
 def assembly_rider(document: dict, configuration: dict | None) -> dict:
-    """Save rider settings in the project. Pass null to remove saved settings."""
+    """Save rider settings in the project. Pass null to remove saved settings.
+
+    Use bikecraft-body-v2 in configuration.body_measurements for thigh_mm and shank_mm
+    together or shoulder_width_mm independently. Optional leg_provenance and
+    shoulder_provenance default to profile provenance. Returns avatar_source,
+    non-blocking warnings and hood_spacing when applicable. Check landmarks and
+    units before saving. The hint uses hood centres and never changes the bike."""
     return native_runtime.run("assembly.rider", {"document": document, "configuration": configuration})
 
 

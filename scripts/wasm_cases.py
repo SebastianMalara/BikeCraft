@@ -1432,6 +1432,10 @@ def main():
     add('fit-rider-missing', 'project.fit.apply', {**anatomy,'measurements':{},'target':'rider_anatomy'})
     body_profile = {'protocol':'bikecraft-body-v1','provenance':'self_measured','inseam_mm':842,'foot_mm':271}
     body_rider = {**rider_config,'avatar_basis':'example','body_measurements':body_profile,'posture_preference':'endurance'}
+    measured = {**body_rider, 'body_measurements': {'protocol': 'bikecraft-body-v2', 'provenance': 'fitter',
+        'inseam_mm': 840, 'thigh_mm': 460, 'shank_mm': 402, 'leg_provenance': 'assisted', 'shoulder_width_mm': 390}}
+    for operation in ('project.rider', 'assembly.rider'):
+        add('v2-' + operation, operation, {'document': rider_bike, 'configuration': measured})
     from bikecraft.rider import estimate_avatar_from_body
     est_profile = {'protocol':'bikecraft-body-v1','provenance':'fitter','height_mm':1780,'inseam_mm':842,'torso_mm':610,'arm_mm':640,'foot_mm':271}
     est_rider = {**rider_config,**estimate_avatar_from_body(est_profile)['values'],'avatar_basis':'profile_estimated','body_measurements':est_profile,'posture_preference':'endurance'}

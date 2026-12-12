@@ -8,6 +8,8 @@ use serde_json::{json, Map, Value};
 use super::{format, no_action, no_instant, parse, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 
+pub mod assisted;
+
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "rider_profile", frame_lock: false, build: profile, apply: save_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "posture", frame_lock: false, build: posture, apply: save_posture, instant: no_instant, action: posture_action },
@@ -154,10 +156,13 @@ fn profile(ctx: &Ctx) -> Form {
     let body_guide = Kind::Diagram { svg: include_str!("../../assets/rider-body.svg").into(), height: 208., marks };
     form.push(Field::new("body_guide", ctx.t("riderGuide.body"), body_guide, ""));
     for (letter, (key, _, _)) in ('A'..).zip(BODY) {
-        let field = ctx
+        let mut field = ctx
             .num(key, &format!("riderProfile.field.{key}"), Unit::Mm, body[key].as_f64())
             .letter(letter)
             .hint(ctx.t(&format!("riderProfile.method.{key}")));
+        if key == "foot_mm" {
+            field.hint.as_mut().unwrap().push_str(&format!(" {}", ctx.t("body.foot")));
+        }
         let text = ctx.app.panel().and_then(|p| p.draft.get(form.fields.len())).map_or(field.value.as_str(), |v| v.trim());
         let value = parse(ctx.units, Unit::Mm, text);
         let mut line = format!("{letter}  {} · {}", field.label, ctx.mm(value));
@@ -170,6 +175,7 @@ fn profile(ctx: &Ctx) -> Form {
         form.push(field);
     }
     form.fields[0].hint = Some(readings.join("\n"));
+    assisted::fields(ctx, &mut form, body);
     form.push(ctx.choice(
         "provenance",
         "riderProfile.provenance",
@@ -197,7 +203,11 @@ fn profile(ctx: &Ctx) -> Form {
     ));
     form.push(ctx.check("replace_manual", "riderProfile.prefill.replaceAll", false));
     form.push(button(ctx, "prefill", "riderProfile.prefill.apply"));
-    form.push(button(ctx, "estimates", "riderProfile.applyEstimates").enabled(body.is_object()));
+    let has_links = form.fields.iter().enumerate().any(|(i, f)| {
+        (BODY.iter().any(|(key, _, _)| f.key == *key) || matches!(f.key.as_str(), "thigh_mm" | "hip_height"))
+            && !ctx.app.panel().and_then(|p| p.draft.get(i)).unwrap_or(&f.value).trim().is_empty()
+    });
+    form.push(button(ctx, "estimates", "body.apply").enabled(has_links));
     // The reusable rider profile file (Q128): save this rider, or load one into this project.
     form.push(button(ctx, "save_rider", "riderFile.save").enabled(rider.is_object()));
     form.push(button(ctx, "load_rider", "riderFile.load"));
@@ -242,7 +252,7 @@ pub(crate) fn with_profile(rider: &Value, body: Value, posture: Value, force: bo
             foot_mm: body["foot_mm"].as_f64(),
             reference_group: reference(&body["reference_group"]),
         };
-        let estimate = anthropometry::estimate_avatar_from_body(inputs);
+        let estimate = anthropometry::estimate_with_legs(inputs, body["thigh_mm"].as_f64().zip(body["shank_mm"].as_f64()));
         let derived = !estimate.derived_fields.is_empty();
         if derived || basis == Some("profile_estimated") {
             let estimate = json!(estimate);
@@ -291,7 +301,13 @@ fn save_profile(d: &Draft) -> Outcome {
             && previous["estimated_fields"].as_array().is_some_and(|fields| fields.iter().any(|f| f == key));
         if let Some(value) = if from_prefill { prefill[key].as_f64() } else { draft.as_f64() } {
             if !(lo..=hi).contains(&value) {
-                return Err(d.app.lang().t("riderProfile.invalid").into());
+                return Err(assisted::range(
+                    d.app.lang(),
+                    d.app.lang().t(&format!("riderProfile.field.{key}")),
+                    d.app.settings.units,
+                    lo,
+                    hi,
+                ));
             }
             body.insert(key.into(), json!(value));
             if from_prefill || old_estimate {
@@ -299,8 +315,10 @@ fn save_profile(d: &Draft) -> Outcome {
             }
         }
     }
+    let index = d.form.fields.iter().position(|f| f.key == assisted::FIRST).unwrap();
+    assisted::write(d.draft[index..index + assisted::COUNT].try_into().unwrap(), previous, d.app.settings.units, d.app.lang(), &mut body)?;
     if !body.is_empty() {
-        body.insert("protocol".into(), json!("bikecraft-body-v1"));
+        body.entry("protocol").or_insert_with(|| json!("bikecraft-body-v1"));
         body.insert("provenance".into(), json!(d.text("provenance").unwrap_or_default()));
         if let Some(group) = d.text("reference_group").filter(|s| !s.is_empty()) {
             body.insert("reference_group".into(), json!(group));
@@ -315,6 +333,9 @@ fn save_profile(d: &Draft) -> Outcome {
 }
 
 fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if matches!(key, "estimates" | "save_rider") && app.panel_pending() && !app.apply_panel() {
+        return Ok(None);
+    }
     if key == "save_rider" {
         let rider = &app.doc().document["rider"];
         if rider.is_object() {
@@ -382,7 +403,10 @@ const PITCH: [(&str, &str, f64); 4] = [
 
 fn posture_report(ctx: &Ctx) -> Report {
     let phase = setting(ctx, "phase_deg");
-    let args = if phase.is_number() { json!({"phase_deg":phase}) } else { json!({}) };
+    let mut args = json!({"include_frames":true});
+    if phase.is_number() {
+        args["phase_deg"] = phase;
+    }
     cached(ctx, "posture", "project.rider", args)
 }
 
@@ -434,6 +458,23 @@ fn posture(ctx: &Ctx) -> Form {
     .collect();
     form.push(table(ctx, "pose", &["p4.measure", "p4.angle", "p4.gap"], rows));
     let cycle = &preview["cycle"];
+    if let Some(frames) = cycle["frames"].as_array() {
+        let mut series = Vec::new();
+        // Keep gaps in an unreachable cycle. Never join separate reachable arcs.
+        for side in ["right", "left"] {
+            let path = |f: &Value| {
+                let p = &f[side]["knee"]["joint_xz_mm"];
+                Some([p[0].as_f64()?, p[1].as_f64()?])
+            };
+            for arc in frames.split(|f| path(f).is_none()).filter(|arc| !arc.is_empty()) {
+                series.push((
+                    ctx.t(if side == "right" { "rider.kneeRight" } else { "rider.kneeLeft" }),
+                    arc.iter().filter_map(path).collect(),
+                ));
+            }
+        }
+        form.push(Field::new("knee_path", ctx.t("body.path"), Kind::Plot { x: "X (mm)".into(), y: "Z (mm)".into(), series }, ""));
+    }
     let range = |side: &str| {
         let value = &cycle[side]["knee_range_deg"];
         let range = if value.is_array() { format!("{}–{}", angle(&value[0]), angle(&value[1])) } else { ctx.t("rider.unreachable") };
@@ -450,7 +491,16 @@ fn posture(ctx: &Ctx) -> Form {
         form.notes.push(ctx.t("rider.nominal"));
     }
     for &(key, label, unit) in POSE_FIELDS {
-        form.push(ctx.num(key, label, unit, config[key].as_f64()));
+        let mut field = ctx.num(key, label, unit, config[key].as_f64());
+        let source = &data["avatar_source"];
+        if source["basis"] == "profile_estimated" && AVATAR_DEFAULTS.iter().any(|(k, _)| *k == key) {
+            field.hint = Some(match source["derived_fields"][key].as_str() {
+                Some("thigh_mm" | "shank_mm") => ctx.t("library.basis.measured"),
+                Some(input) => format!("{} · {}", ctx.t("riderGuide.estimate"), ctx.t(&format!("riderProfile.field.{input}"))),
+                None => ctx.t("body.example"),
+            });
+        }
+        form.push(field);
     }
     form.push(ctx.check("vary_pitch", "rider.pitch", config["foot_motion"].is_object()));
     for (key, label, default) in PITCH {
@@ -480,7 +530,7 @@ fn pose_inputs(data: &Value, get: impl Fn(&str) -> Option<Value>) -> Value {
         Value::Null
     };
     config.insert("foot_motion".into(), motion);
-    json!({"configuration":config,"phase_deg":get("phase_deg").unwrap_or_else(||data["phase_deg"].clone())})
+    json!({"configuration":config,"include_frames":true,"phase_deg":get("phase_deg").unwrap_or_else(||data["phase_deg"].clone())})
 }
 
 fn save_posture(d: &Draft) -> Outcome {

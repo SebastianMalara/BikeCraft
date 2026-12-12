@@ -20,7 +20,7 @@ use serde_json::{json, Map, Value};
 
 use crate::app::BikeCraftApp;
 // The Rider profile's body measurements (key, lowest, highest mm): height, inseam, torso, arm, foot.
-use crate::forms::ciclista::BODY;
+use crate::forms::ciclista::{assisted, BODY};
 use crate::i18n::Lang;
 use crate::settings::Units;
 use crate::sizing::{family_standovers, guide, length, standover, starter_id, Fit, Guide, SIZES};
@@ -56,6 +56,7 @@ pub struct Wizard {
     /// The body measurements as typed, in the display unit, in [`BODY`] order
     /// (height and inseam first).
     pub body: [String; 5],
+    pub assisted: assisted::Texts,
     /// A loaded rider profile: its file name and the core's rider object.
     pub profile: Option<(String, Value)>,
     /// The field texts the loaded profile filled in: a field still showing its
@@ -83,6 +84,11 @@ impl Wizard {
 
     /// Body measurement `i` in mm: `Ok(None)` when empty, `Err` when not a number in range.
     pub fn value(&self, i: usize, units: Units) -> Result<Option<f64>, Invalid> {
+        if let Some((_, rider)) = &self.profile {
+            if self.loaded[i] == self.body[i] {
+                return Ok(rider["body_measurements"][BODY[i].0].as_f64());
+            }
+        }
         let text = self.body[i].trim().replace(',', ".");
         if text.is_empty() {
             return Ok(None);
@@ -106,12 +112,13 @@ impl Wizard {
 
     /// Every typed measurement is a number in range (or empty).
     pub fn valid(&self, units: Units) -> bool {
-        (0..BODY.len()).all(|i| self.value(i, units).is_ok())
+        let before = self.profile.as_ref().map_or(&Value::Null, |(_, rider)| &rider["body_measurements"]);
+        (0..BODY.len()).all(|i| self.value(i, units).is_ok()) && assisted::valid(&self.assisted, before, units)
     }
 
     /// Any body measurement typed.
     pub fn measured(&self, units: Units) -> bool {
-        (0..BODY.len()).any(|i| matches!(self.value(i, units), Ok(Some(_))))
+        self.assisted[..6].iter().any(|v| !v.is_empty()) || (0..BODY.len()).any(|i| matches!(self.value(i, units), Ok(Some(_))))
     }
 
     /// Fill the fields from a loaded rider profile (the core's rider object).
@@ -122,6 +129,7 @@ impl Wizard {
         }
         self.more = (2..BODY.len()).any(|i| !self.body[i].is_empty());
         self.loaded = self.body.clone();
+        self.assisted = assisted::load(body, units);
         self.profile = Some((name, rider));
         self.size = None;
         self.error = None;
@@ -195,7 +203,12 @@ pub fn rider(w: &Wizard, units: Units) -> Option<Value> {
             None => body.remove(*key),
         };
     }
-    let any = BODY.iter().any(|(key, _, _)| body.contains_key(*key));
+    assisted::write(&w.assisted, before, units, Lang::En, &mut body).ok()?;
+    if !body.contains_key("height_mm") {
+        estimated.clear();
+    }
+    let any =
+        BODY.iter().any(|(key, _, _)| body.contains_key(*key)) || body.contains_key("thigh_mm") || body.contains_key("shoulder_width_mm");
     if !any && base.is_null() {
         return None;
     }
@@ -293,7 +306,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
             let right = Rect::from_min_max(pos2(left.right() + gap, body.top()), body.max);
             ui.painter().vline(left.right() + gap / 2.0, body.y_range(), Stroke::new(1.0, t.border));
             column(ui, left, "bike-wizard-left", |ui| {
-                if choices(ui, &t, lang, units, &mut w, guide.as_ref()) {
+                if choices(ui, app, &mut w, guide.as_ref()) {
                     outcome = Outcome::LoadRider;
                 }
             });
@@ -301,7 +314,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
             column(ui, right, "bike-wizard-right", |ui| summary(ui, &t, lang, units, resources, &w, guide.as_ref()));
         } else {
             column(ui, body, "bike-wizard-one", |ui| {
-                if choices(ui, &t, lang, units, &mut w, guide.as_ref()) {
+                if choices(ui, app, &mut w, guide.as_ref()) {
                     outcome = Outcome::LoadRider;
                 }
                 ui.add_space(8.0);
@@ -393,7 +406,8 @@ fn measure_row(ui: &mut Ui, t: &Tokens, label: &str, text: &mut String, units: U
 
 /// The left column: the rider first (Q128), then use, frame type and size.
 /// Returns true when Load rider profile was clicked.
-fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, units: Units, w: &mut Wizard, guide: Option<&Guide>) -> bool {
+fn choices(ui: &mut Ui, app: &BikeCraftApp, w: &mut Wizard, guide: Option<&Guide>) -> bool {
+    let (t, lang, units) = (&app.tokens, app.lang(), app.settings.units);
     let before = w.clone();
     heading(ui, t, lang.t("startWizard.rider"));
     note(ui, t, lang.t("startWizard.riderHelp"));
@@ -409,6 +423,13 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, units: Units, w: &mut Wizard, gu
         let bad = w.value(i, units).is_err();
         let label = lang.t(&format!("riderProfile.field.{key}"));
         measure_row(ui, t, label, &mut w.body[i], units, EXAMPLES[i], bad);
+        if bad {
+            let (_, lo, hi) = BODY[i];
+            ui.colored_label(t.error, assisted::range(lang, label, units, lo, hi));
+        }
+        if i == 4 {
+            note(ui, t, lang.t("body.foot"));
+        }
         if i < 2 {
             note(ui, t, lang.t(&format!("riderProfile.method.{key}")));
         }
@@ -416,9 +437,23 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, units: Units, w: &mut Wizard, gu
     if !w.more && ui.link(lang.t("startWizard.more")).clicked() {
         w.more = true;
     }
-    if !w.valid(units) {
-        ui.label(RichText::new(lang.t("startWizard.invalid")).size(size::FONT_SMALL).color(t.error));
-    }
+    let rider = w.profile.as_ref().map_or(&Value::Null, |(_, rider)| rider);
+    let body = &rider["body_measurements"];
+    let inputs = assisted::Inputs {
+        rider,
+        front: &Value::Null,
+        measurements: bikecraft_core::anthropometry::BodyInputs {
+            height_mm: w.height_mm(units).ok().flatten(),
+            inseam_mm: w.inseam_mm(units).ok().flatten(),
+            torso_mm: w.value(2, units).ok().flatten(),
+            arm_mm: w.value(3, units).ok().flatten(),
+            foot_mm: w.value(4, units).ok().flatten(),
+            reference_group: serde_json::from_value(body["reference_group"].clone()).ok(),
+        },
+        estimated: w.loaded[1] == w.body[1]
+            && body["estimated_fields"].as_array().is_some_and(|keys| keys.iter().any(|k| k == "inseam_mm")),
+    };
+    assisted::show(ui, app, &mut w.assisted, inputs);
     ui.add_space(6.0);
 
     heading(ui, t, lang.t("bikeWizard.useLegend"));

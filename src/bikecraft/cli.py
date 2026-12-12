@@ -231,11 +231,11 @@ def _main():
     p=sub.add_parser('rider', help='Study rider position or save its settings in the project')
     p.add_argument('spec', type=Path)
     settings=p.add_mutually_exclusive_group()
-    settings.add_argument('--configuration', type=Path, help='Rider configuration JSON')
+    settings.add_argument('--configuration', type=Path, help='Rider JSON with optional bikecraft-body-v2 body_measurements in mm')
     settings.add_argument('--remove', action='store_true', help='Remove saved rider settings')
     p.add_argument('--phase-deg', type=float, help='Override right crank phase for a study')
     p.add_argument('--cycle-frames', action='store_true', help='Include all 72 poses of one pedal revolution')
-    p.add_argument('--save-configuration', action='store_true', help='Return a project with the specified configuration')
+    p.add_argument('--save-configuration', action='store_true', help='Return the project and write v2 advisories to stderr')
     p=sub.add_parser('fit', help='Compare or apply fit targets from measured dimensions')
     p.add_argument('spec', type=Path)
     schemes = p.add_mutually_exclusive_group()
@@ -940,7 +940,10 @@ def _main():
                 payload['configuration'] = None
             else:
                 payload.setdefault('configuration', {})
-            result = native_runtime.run('assembly.rider', payload)['document']
+            saved = native_runtime.run('assembly.rider', payload)
+            result = saved.pop('document')
+            if saved:
+                print(json.dumps(saved), file=sys.stderr)
         else:
             if args.phase_deg is not None:
                 payload['phase_deg'] = args.phase_deg

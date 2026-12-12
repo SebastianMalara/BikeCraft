@@ -1226,9 +1226,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "Serve una configurazione o null per rimuoverla.",
                 )
             })?;
-            Ok(
-                json!({"document":assembly::set_rider(object_member(p, "document")?, configuration)?}),
-            )
+            assembly::save_rider(object_member(p, "document")?, configuration)
         }
         "project.crank_sweep" => {
             let minimum = match p.get("min_clearance_mm") {

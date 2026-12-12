@@ -310,5 +310,261 @@
   "es": "Peor posición",
   "fr": "Position la plus défavorable",
   "pt": "Pior posição"
+ },
+ "body.legs": {
+  "en": "Leg segments · helper recommended",
+  "it": "Segmenti della gamba · consigliato un aiuto",
+  "de": "Beinsegmente · Hilfe empfohlen",
+  "es": "Segmentos de la pierna · se recomienda ayuda",
+  "fr": "Segments de jambe · aide conseillée",
+  "pt": "Segmentos da perna · recomenda-se ajuda"
+ },
+ "body.thigh_mm": {
+  "en": "Thigh",
+  "it": "Coscia",
+  "de": "Oberschenkel",
+  "es": "Muslo",
+  "fr": "Cuisse",
+  "pt": "Coxa"
+ },
+ "body.shank_mm": {
+  "en": "Lower leg",
+  "it": "Gamba inferiore",
+  "de": "Unterschenkel",
+  "es": "Pierna inferior",
+  "fr": "Jambe",
+  "pt": "Perna inferior"
+ },
+ "body.leg_sum_mm": {
+  "en": "Leg total",
+  "it": "Totale gamba",
+  "de": "Bein gesamt",
+  "es": "Total de la pierna",
+  "fr": "Total de la jambe",
+  "pt": "Total da perna"
+ },
+ "body.hip_height": {
+  "en": "Hip landmark",
+  "it": "Anca esterna",
+  "de": "Hüftpunkt",
+  "es": "Cadera lateral",
+  "fr": "Hanche externe",
+  "pt": "Anca lateral"
+ },
+ "body.knee_height": {
+  "en": "Outer knee",
+  "it": "Ginocchio esterno",
+  "de": "Knie außen",
+  "es": "Rodilla externa",
+  "fr": "Genou externe",
+  "pt": "Joelho externo"
+ },
+ "body.ankle_height": {
+  "en": "Outer ankle",
+  "it": "Malleolo esterno",
+  "de": "Außenknöchel",
+  "es": "Tobillo externo",
+  "fr": "Cheville externe",
+  "pt": "Tornozelo externo"
+ },
+ "body.shoulder_width_mm": {
+  "en": "Shoulder width",
+  "it": "Larghezza spalle",
+  "de": "Schulterbreite",
+  "es": "Anchura de hombros",
+  "fr": "Largeur des épaules",
+  "pt": "Largura dos ombros"
+ },
+ "body.mismatch": {
+  "en": "Check how your measurements were taken. Seated thigh length, knee-to-floor height and measurements over the skin use different reference points. Leave these fields empty if your sheet uses those methods. Your existing measurements will still work.",
+  "it": "Controlla come sono state prese le misure. La lunghezza della coscia da seduti, l’altezza del ginocchio da terra e le misure lungo la pelle usano riferimenti diversi. Se la tua scheda usa questi metodi, lascia vuoti i campi. Puoi continuare con le misure già inserite.",
+  "de": "Maße prüfen. Oberschenkellänge im Sitzen, Kniehöhe über Boden und Maße entlang der Haut haben andere Bezugspunkte. In diesen Fällen Felder leer lassen. Bisherige Maße bleiben gültig.",
+  "es": "Comprueba el método. El muslo sentado, la altura de rodilla al suelo y las medidas sobre la piel usan otros puntos. Deja los campos vacíos en esos casos. Tus otras medidas siguen siendo válidas.",
+  "fr": "Vérifiez la méthode. La cuisse assise, la hauteur du genou au sol et les mesures sur la peau ont d’autres repères. Dans ces cas, laissez les champs vides. Les mesures actuelles restent valables.",
+  "pt": "Verifique o método. Coxa sentada, altura do joelho ao chão e medidas sobre a pele usam outros pontos. Deixe os campos vazios nesses casos. As outras medidas continuam válidas."
+ },
+ "body.stance": {
+  "en": "Stand barefoot, heels together, weight evenly distributed. Measure vertically from the floor to each marked point.",
+  "it": "In piedi, senza scarpe, con i talloni uniti e il peso distribuito uniformemente. Misura in verticale dal pavimento a ciascun punto indicato.",
+  "de": "Barfuß aufrecht stehen, Fersen zusammen, Gewicht gleichmäßig verteilt. Senkrecht vom Boden bis zu jeder Markierung messen.",
+  "es": "De pie sin calzado, talones juntos y peso repartido. Mide verticalmente del suelo a cada marca.",
+  "fr": "Debout pieds nus, talons joints, poids bien réparti. Mesurez verticalement du sol à chaque repère.",
+  "pt": "De pé sem sapatos, calcanhares juntos e peso distribuído. Meça na vertical do chão a cada marca."
+ },
+ "body.landmarks": {
+  "en": "Right side · Mark the top of the outer hip bump, the outer knee prominence above the joint line and the outer ankle bone. Thigh = hip − knee. Lower leg = knee − ankle. The right leg measurements apply to both legs.",
+  "it": "Lato destro · Segna la sommità del grande trocantere, la sporgenza esterna del ginocchio sopra la rima articolare e il malleolo esterno. Coscia = anca − ginocchio. Gamba inferiore = ginocchio − caviglia. Le misure della gamba destra valgono per entrambe le gambe.",
+  "de": "Rechts Hüfthöcker oben, äußeren Knochenpunkt über dem Kniegelenkspalt und Außenknöchel markieren. Oberschenkel = Hüfte − Knie. Unterschenkel = Knie − Knöchel. Gilt für beide Beine.",
+  "es": "A la derecha marca el extremo superior del trocánter, el saliente externo sobre la articulación de la rodilla y el maléolo externo. Muslo = cadera − rodilla. Pierna inferior = rodilla − tobillo. Se aplica a ambas piernas.",
+  "fr": "À droite, marquez le sommet du trochanter, la saillie externe au-dessus de l’articulation du genou et la malléole externe. Cuisse = hanche − genou. Jambe = genou − cheville. Vaut pour les deux jambes.",
+  "pt": "À direita marque o topo do trocânter, a saliência externa acima da articulação do joelho e o maléolo externo. Coxa = anca − joelho. Perna inferior = joelho − tornozelo. Aplica-se a ambas as pernas."
+ },
+ "body.repeat": {
+  "en": "Mark the points afresh. Measure again with the same helper. If readings differ by more than 10 mm, recheck or leave blank.",
+  "it": "Segna di nuovo i punti. Ripeti la misura con la stessa persona. Se la differenza supera 10 mm, ricontrolla o lascia vuoto.",
+  "de": "Punkte neu markieren und mit derselben Person erneut messen. Über 10 mm Abweichung nochmals prüfen oder leer lassen.",
+  "es": "Marca de nuevo y repite con la misma persona. Si la diferencia supera 10 mm, comprueba o deja en blanco.",
+  "fr": "Refaites les marques et mesurez avec la même personne. Au-delà de 10 mm d’écart, vérifiez ou laissez vide.",
+  "pt": "Marque novamente e repita com a mesma pessoa. Se a diferença superar 10 mm, confira ou deixe em branco."
+ },
+ "body.floor": {
+  "en": "Calculate from three floor heights",
+  "it": "Calcola da tre altezze da terra",
+  "de": "Aus drei Höhen über Boden berechnen",
+  "es": "Calcular con tres alturas al suelo",
+  "fr": "Calculer à partir de trois hauteurs au sol",
+  "pt": "Calcular com três alturas ao chão"
+ },
+ "body.allHeights": {
+  "en": "Enter all three heights or clear them.",
+  "it": "Inserisci le tre altezze o cancellale tutte.",
+  "de": "Alle drei Höhen eingeben oder löschen.",
+  "es": "Introduce las tres alturas o bórralas.",
+  "fr": "Saisissez les trois hauteurs ou effacez-les.",
+  "pt": "Insira as três alturas ou apague todas."
+ },
+ "body.pair": {
+  "en": "Enter both leg segments or clear both.",
+  "it": "Inserisci entrambi i segmenti oppure cancellali entrambi.",
+  "de": "Beide Beinsegmente eingeben oder beide löschen.",
+  "es": "Introduce ambos segmentos o borra los dos.",
+  "fr": "Saisissez les deux segments ou effacez les deux.",
+  "pt": "Insira ambos os segmentos ou apague os dois."
+ },
+ "body.clear": {
+  "en": "Clear both segments",
+  "it": "Cancella entrambi i segmenti",
+  "de": "Beide Segmente löschen",
+  "es": "Borrar ambos segmentos",
+  "fr": "Effacer les deux segments",
+  "pt": "Apagar ambos os segmentos"
+ },
+ "body.clearShoulder": {
+  "en": "Clear shoulder width",
+  "it": "Cancella larghezza spalle",
+  "de": "Schulterbreite löschen",
+  "es": "Borrar anchura de hombros",
+  "fr": "Effacer la largeur des épaules",
+  "pt": "Apagar largura dos ombros"
+ },
+ "body.inherit": {
+  "en": "Use profile source",
+  "it": "Usa origine del profilo",
+  "de": "Profilquelle verwenden",
+  "es": "Usar origen del perfil",
+  "fr": "Utiliser la source du profil",
+  "pt": "Usar origem do perfil"
+ },
+ "body.advice": {
+  "en": "{field} {entered}. Estimate from inseam {expected}. Check landmarks and units. You can save this value.",
+  "it": "{field} {entered}. Stima dal cavallo {expected}. Controlla i riferimenti e le unità. Puoi salvare questo valore.",
+  "de": "{field} {entered}. Schätzung aus Schrittlänge {expected}. Messpunkte und Einheiten prüfen. Speichern möglich.",
+  "es": "{field} {entered}. Estimación de entrepierna {expected}. Comprueba puntos y unidades. Puedes guardar.",
+  "fr": "{field} {entered}. Estimation selon l’entrejambe {expected}. Vérifiez les repères et unités. Enregistrement possible.",
+  "pt": "{field} {entered}. Estimativa pela entreperna {expected}. Verifique pontos e unidades. Pode guardar."
+ },
+ "body.absent": {
+  "en": "No measurement",
+  "it": "Nessuna misura",
+  "de": "Keine Messung",
+  "es": "Sin medida",
+  "fr": "Aucune mesure",
+  "pt": "Sem medida"
+ },
+ "body.example": {
+  "en": "Example",
+  "it": "Esempio",
+  "de": "Beispiel",
+  "es": "Ejemplo",
+  "fr": "Exemple",
+  "pt": "Exemplo"
+ },
+ "body.shoulderMethod": {
+  "en": "Rear view · Sit upright, arms hanging, forearms forward. Measure straight between the bony shoulder tips, with shoulders relaxed. Use a sliding caliper or a rigid rule and squares at the acromia. Exclude soft tissue, circumference and the curve of the back.",
+  "it": "Vista posteriore · Siediti con il busto eretto, le braccia lungo i fianchi e gli avambracci in avanti. Misura in linea retta tra le estremità ossee delle spalle, tenendole rilassate. Usa un calibro o un righello rigido con squadre sugli acromion. Escludi muscoli, circonferenza e curva della schiena.",
+  "de": "Rückansicht · Aufrecht sitzen, Schultern locker, Oberarme hängend, Unterarme nach vorn. Gerade zwischen den knöchernen Schulterspitzen mit Schieblehre oder Lineal und Winkeln messen. Ohne Weichteile, Umfang oder Rückenwölbung.",
+  "es": "Vista trasera · Siéntate erguido, hombros relajados, brazos colgando y antebrazos hacia delante. Mide en línea recta entre acromion con calibre o regla y escuadras. Excluye músculo, contorno y curva de la espalda.",
+  "fr": "Vue arrière · Assis droit, épaules relâchées, bras pendants, avant-bras vers l’avant. Mesurez droit entre acromions avec un pied à coulisse ou une règle et des équerres. Excluez muscles, tour et courbure du dos.",
+  "pt": "Vista traseira · Sente-se direito, ombros relaxados, braços pendentes e antebraços para a frente. Meça em linha reta entre acrómios com paquímetro ou régua e esquadros. Exclua músculos, perímetro e curva das costas."
+ },
+ "body.or": {
+  "en": " or ",
+  "it": " o ",
+  "de": " oder ",
+  "es": " o ",
+  "fr": " ou ",
+  "pt": " ou "
+ },
+ "body.hint": {
+  "en": "Shoulder width {width}. Try {sizes} between hood centres, if available. Current spacing {current}. Check the manufacturer’s measuring points, wrist comfort and brake reach.",
+  "it": "Larghezza spalle {width}. Se disponibili, prova {sizes} tra i centri dei comandi. Distanza attuale {current}. Controlla i riferimenti del produttore, il comfort dei polsi e la facilità di raggiungere i freni.",
+  "de": "Schulterbreite {width}. Wenn verfügbar, {sizes} zwischen den Griffmitten testen. Aktuell {current}. Herstellerangaben, Handgelenke und Bremsgriffweite prüfen.",
+  "es": "Hombros {width}. Prueba {sizes} entre centros de manetas si hay disponibilidad. Actual {current}. Comprueba referencias del fabricante, muñecas y alcance de frenos.",
+  "fr": "Épaules {width}. Essayez {sizes} entre centres des cocottes si disponibles. Actuellement {current}. Vérifiez les repères du fabricant, les poignets et l’accès aux freins.",
+  "pt": "Ombros {width}. Experimente {sizes} entre centros dos comandos se disponíveis. Atual {current}. Verifique referências do fabricante, pulsos e alcance dos travões."
+ },
+ "body.hoods": {
+  "en": "Hood centres · front view",
+  "it": "Centri dei comandi · vista frontale",
+  "de": "Griffmitten · Vorderansicht",
+  "es": "Centros de manetas · vista frontal",
+  "fr": "Centres des cocottes · vue avant",
+  "pt": "Centros dos comandos · vista frontal"
+ },
+ "body.check": {
+  "en": "Outside drop width includes flare. Check hood rotation and control on the bike. Try narrower for aero or wider for leverage.",
+  "it": "La misura esterna in presa bassa include la svasatura. Verifica rotazione dei comandi e controllo in bici. Prova più stretto per l’aerodinamica o più largo per la leva.",
+  "de": "Außenbreite unten enthält die Ausladung. Griffdrehung und Kontrolle prüfen. Schmaler für Aerodynamik, breiter für Hebelwirkung testen.",
+  "es": "La anchura exterior inferior incluye la apertura. Comprueba giro y control. Prueba más estrecho para aerodinámica o ancho para palanca.",
+  "fr": "La largeur extérieure basse inclut l’évasement. Vérifiez orientation et contrôle. Essayez plus étroit pour l’aérodynamisme ou plus large pour le levier.",
+  "pt": "A largura exterior inferior inclui a abertura. Verifique a rotação e o controlo. Experimente mais estreito para aerodinâmica ou largo para alavanca."
+ },
+ "body.entered": {
+  "en": "Saving keeps your manually entered avatar unchanged.",
+  "it": "Il salvataggio mantiene invariate le misure dell’avatar inserite manualmente.",
+  "de": "Manuell eingegebene Avatarmaße bleiben beim Speichern erhalten.",
+  "es": "Al guardar se mantienen las medidas manuales del avatar.",
+  "fr": "L’enregistrement conserve les mesures manuelles de l’avatar.",
+  "pt": "Ao guardar, mantêm-se as medidas manuais do avatar."
+ },
+ "body.legacy": {
+  "en": "Previous avatar · unknown source. Saving preserves its lengths.",
+  "it": "Avatar precedente · origine sconosciuta. Il salvataggio conserva le lunghezze.",
+  "de": "Früherer Avatar · Quelle unbekannt. Längen bleiben erhalten.",
+  "es": "Avatar anterior · origen desconocido. Se mantienen las longitudes.",
+  "fr": "Ancien avatar · source inconnue. Longueurs conservées.",
+  "pt": "Avatar anterior · origem desconhecida. Comprimentos mantidos."
+ },
+ "body.profile": {
+  "en": "Avatar source · Profile",
+  "it": "Origine avatar · Profilo",
+  "de": "Avatarquelle · Profil",
+  "es": "Origen del avatar · Perfil",
+  "fr": "Source de l’avatar · Profil",
+  "pt": "Origem do avatar · Perfil"
+ },
+ "body.apply": {
+  "en": "Apply profile to avatar",
+  "it": "Applica il profilo all’avatar",
+  "de": "Profil auf Avatar anwenden",
+  "es": "Aplicar perfil al avatar",
+  "fr": "Appliquer le profil à l’avatar",
+  "pt": "Aplicar perfil ao avatar"
+ },
+ "body.path": {
+  "en": "Modelled knee path · Check on the bike",
+  "it": "Traiettoria del ginocchio nel modello · Verifica in bici",
+  "de": "Modellierte Kniebahn · Am Rad prüfen",
+  "es": "Trayectoria modelada de rodilla · Verifica en bici",
+  "fr": "Trajectoire modélisée du genou · Vérifiez à vélo",
+  "pt": "Trajetória simulada do joelho · Verifique na bicicleta"
+ },
+ "body.foot": {
+  "en": "Measure the bare foot. Shoe size uses a different scale.",
+  "it": "Misura il piede scalzo. Il numero di scarpa usa una scala diversa.",
+  "de": "Barfuß messen. Schuhgrößen haben eine andere Skala.",
+  "es": "Mide el pie descalzo. La talla usa otra escala.",
+  "fr": "Mesurez le pied nu. La pointure utilise une autre échelle.",
+  "pt": "Meça o pé descalço. A numeração usa outra escala."
  }
 }
