@@ -414,5 +414,245 @@
     "es": "Solo neumático delantero, sin guardabarros.",
     "fr": "Pneu avant seul, sans garde-boue.",
     "pt": "Apenas pneu dianteiro, sem guarda-lamas."
+  },
+  "run.resume": {
+    "it": "Riprendi serie di taglie",
+    "en": "Resume size run",
+    "de": "Größenreihe fortsetzen",
+    "es": "Reanudar serie",
+    "fr": "Reprendre la gamme",
+    "pt": "Retomar série"
+  },
+  "run.pause": {
+    "it": "Sospendi",
+    "en": "Pause",
+    "de": "Pausieren",
+    "es": "Pausar",
+    "fr": "Suspendre",
+    "pt": "Pausar"
+  },
+  "run.setback": {
+    "it": "Arretramento sella",
+    "en": "Saddle setback",
+    "de": "Sattelversatz",
+    "es": "Retroceso del sillín",
+    "fr": "Recul de selle",
+    "pt": "Recuo do selim"
+  },
+  "run.effective": {
+    "it": "Sella–mani, orizzontale",
+    "en": "Saddle to hands, horizontal",
+    "de": "Sattel–Hände, horizontal",
+    "es": "Sillín a manos, horizontal",
+    "fr": "Selle–mains, horizontal",
+    "pt": "Selim às mãos, horizontal"
+  },
+  "run.contacts": {
+    "it": "Contatti attuali e obiettivi (mm)",
+    "en": "Current and target contacts (mm)",
+    "de": "Aktuelle und gewünschte Kontaktpunkte (mm)",
+    "es": "Contactos actuales y objetivo (mm)",
+    "fr": "Appuis actuels et visés (mm)",
+    "pt": "Contactos atuais e alvo (mm)"
+  },
+  "run.frameChange": {
+    "it": "La proposta cambia anche il telaio.",
+    "en": "The proposal also changes the frame.",
+    "de": "Der Vorschlag ändert auch den Rahmen.",
+    "es": "La propuesta también cambia el cuadro.",
+    "fr": "La proposition modifie aussi le cadre.",
+    "pt": "A proposta também altera o quadro."
+  },
+  "run.fit_target": {
+    "it": "Verifica le quote e i limiti dei componenti.",
+    "en": "Check contact targets and component limits.",
+    "de": "Kontaktpunkte und Bauteilgrenzen prüfen.",
+    "es": "Revisa objetivos y límites de componentes.",
+    "fr": "Vérifier les appuis et les limites des composants.",
+    "pt": "Verifique os pontos de contacto e os limites das peças."
+  },
+  "run.load_and_use": {
+    "it": "Verificare carico e impiego.",
+    "en": "Review load and intended use.",
+    "de": "Last und Einsatzzweck prüfen.",
+    "es": "Revisar carga y uso.",
+    "fr": "Vérifier la charge et l’usage.",
+    "pt": "Verificar carga e utilização."
+  },
+  "run.sampled_envelopes": {
+    "it": "Controllo su ingombri campionati.",
+    "en": "Checks use sampled envelopes.",
+    "de": "Prüfung mit abgetasteten Hüllflächen.",
+    "es": "Comprobación con envolventes muestreadas.",
+    "fr": "Contrôle sur enveloppes échantillonnées.",
+    "pt": "Verificação com envolventes amostradas."
+  },
+  "run.post_insertion": {
+    "it": "Inserimento non verificato.",
+    "en": "Post insertion unchecked.",
+    "de": "Einstecktiefe ungeprüft.",
+    "es": "Inserción de tija sin verificar.",
+    "fr": "Insertion de tige non vérifiée.",
+    "pt": "Inserção do espigão por verificar."
+  },
+  "run.rider_fit": {
+    "it": "Mancano gli obiettivi di contatto.",
+    "en": "No contact targets entered.",
+    "de": "Kontaktziele fehlen.",
+    "es": "Faltan objetivos de contacto.",
+    "fr": "Appuis visés manquants.",
+    "pt": "Faltam pontos de contacto."
+  },
+  "run.headset": {
+    "it": "Serie sterzo non verificata.",
+    "en": "Headset unchecked.",
+    "de": "Steuersatz ungeprüft.",
+    "es": "Dirección sin verificar.",
+    "fr": "Jeu de direction non vérifié.",
+    "pt": "Direção por verificar."
+  },
+  "run.mudguards": {
+    "it": "Parafanghi non modellati.",
+    "en": "Mudguards not modelled.",
+    "de": "Schutzbleche nicht modelliert.",
+    "es": "Guardabarros sin modelar.",
+    "fr": "Garde-boue non modélisés.",
+    "pt": "Guarda-lamas não modelados."
+  },
+  "run.post_bore": {
+    "it": "Diametro reggisella eccessivo.",
+    "en": "Post exceeds nominal bore.",
+    "de": "Stütze größer als Bohrung.",
+    "es": "Tija mayor que el diámetro interior.",
+    "fr": "Tige plus large que l’alésage.",
+    "pt": "Espigão maior que o furo."
+  },
+  "run.post_range": {
+    "it": "Inserimento fuori limite.",
+    "en": "Insertion outside available range.",
+    "de": "Einstecktiefe außerhalb des Bereichs.",
+    "es": "Inserción fuera del intervalo.",
+    "fr": "Insertion hors limites.",
+    "pt": "Inserção fora do intervalo."
+  },
+  "run.post_obstruction": {
+    "it": "Inserimento oltre il tratto rettilineo.",
+    "en": "Post extends past the straight section.",
+    "de": "Stütze überragt den geraden Abschnitt.",
+    "es": "La tija supera el tramo recto.",
+    "fr": "La tige dépasse la section droite.",
+    "pt": "O espigão ultrapassa a secção reta."
+  },
+  "run.post_depth_unchecked": {
+    "it": "Profondità libera non indicata. Intervallo provvisorio.",
+    "en": "Free depth unknown. Range is provisional.",
+    "de": "Freie Tiefe fehlt. Bereich vorläufig.",
+    "es": "Profundidad desconocida. Intervalo provisional.",
+    "fr": "Profondeur libre inconnue. Plage provisoire.",
+    "pt": "Profundidade desconhecida. Intervalo provisório."
+  },
+  "run.post_bore_unchecked": {
+    "it": "Foro piantone da verificare.",
+    "en": "Check the seat tube bore.",
+    "de": "Sitzrohrbohrung prüfen.",
+    "es": "Revisar el diámetro interior.",
+    "fr": "Vérifier l’alésage du tube de selle.",
+    "pt": "Verifique o diâmetro interior."
+  },
+  "run.tube_intersection": {
+    "it": "Possibile interferenza tra tubi",
+    "en": "Possible tube intersection",
+    "de": "Mögliche Rohrüberschneidung",
+    "es": "Posible cruce de tubos",
+    "fr": "Intersection possible de tubes",
+    "pt": "Possível interseção de tubos"
+  },
+  "run.intersections_unchecked": {
+    "it": "Intersezioni non verificate.",
+    "en": "Tube intersections unchecked.",
+    "de": "Rohrüberschneidungen ungeprüft.",
+    "es": "Cruces sin verificar.",
+    "fr": "Intersections non vérifiées.",
+    "pt": "Interseções por verificar."
+  },
+  "run.front_clearance": {
+    "it": "Verifica lo spazio anteriore.",
+    "en": "Review front clearance.",
+    "de": "Freigang vorn prüfen.",
+    "es": "Revisar holgura delantera.",
+    "fr": "Vérifier le dégagement avant.",
+    "pt": "Verificar folga dianteira."
+  },
+  "run.front_clearance_unchecked": {
+    "it": "Spazio anteriore non verificato.",
+    "en": "Front clearance unchecked.",
+    "de": "Freigang vorn ungeprüft.",
+    "es": "Holgura delantera sin verificar.",
+    "fr": "Dégagement avant non vérifié.",
+    "pt": "Folga dianteira por verificar."
+  },
+  "run.rear_clearance": {
+    "it": "Verifica lo spazio posteriore.",
+    "en": "Review rear clearance.",
+    "de": "Freigang hinten prüfen.",
+    "es": "Revisar holgura trasera.",
+    "fr": "Vérifier le dégagement arrière.",
+    "pt": "Verificar folga traseira."
+  },
+  "run.rear_tire_overlap": {
+    "it": "Interferenza gomma posteriore",
+    "en": "Rear tyre overlap",
+    "de": "Hinterreifen kollidiert",
+    "es": "Interferencia del neumático trasero",
+    "fr": "Interférence du pneu arrière",
+    "pt": "Interferência do pneu traseiro"
+  },
+  "run.fender_tire_overlap": {
+    "it": "Interferenza parafango–gomma",
+    "en": "Mudguard hits tyre",
+    "de": "Schutzblech berührt Reifen",
+    "es": "El guardabarros toca la cubierta",
+    "fr": "Le garde-boue touche le pneu",
+    "pt": "O guarda-lamas toca no pneu"
+  },
+  "run.workshop_unchecked": {
+    "it": "Tagli non verificati.",
+    "en": "Cuts unchecked.",
+    "de": "Schnitte ungeprüft.",
+    "es": "Cortes sin verificar.",
+    "fr": "Coupes non vérifiées.",
+    "pt": "Cortes por verificar."
+  },
+  "run.cut_incomplete": {
+    "it": "Taglio incompleto.",
+    "en": "Incomplete cut.",
+    "de": "Schnitt unvollständig.",
+    "es": "Corte incompleto.",
+    "fr": "Coupe incomplète.",
+    "pt": "Corte incompleto."
+  },
+  "run.rider_unchecked": {
+    "it": "Margine non verificato.",
+    "en": "Standover clearance unchecked.",
+    "de": "Überstand ungeprüft.",
+    "es": "Margen sin verificar.",
+    "fr": "Marge non vérifiée.",
+    "pt": "Folga por verificar."
+  },
+  "run.band_gap": {
+    "it": "Intervalli di statura discontinui.",
+    "en": "Gap between height ranges.",
+    "de": "Lücke zwischen Größenbereichen.",
+    "es": "Hueco entre intervalos de altura.",
+    "fr": "Écart entre plages de taille.",
+    "pt": "Lacuna entre intervalos de altura."
+  },
+  "run.invalid_band": {
+    "it": "Verifica i limiti di statura.",
+    "en": "Check the height limits.",
+    "de": "Größengrenzen prüfen.",
+    "es": "Revisar límites de altura.",
+    "fr": "Vérifier les limites de taille.",
+    "pt": "Verificar limites de altura."
   }
 }

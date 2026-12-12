@@ -251,7 +251,7 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
     Ok(out.map(|file| crate::family_files::identify(&app.doc().document, file)))
 }
 
-fn cut_diagnostic(lang: Lang, d: &Value) -> String {
+pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
     let member = member_label(lang, d["member"].as_str().unwrap_or_default());
     if d["code"] == "sockets_overlap" {
         return lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))]);

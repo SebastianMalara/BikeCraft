@@ -396,6 +396,7 @@ pub struct Doc {
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
     pub views: [Option<ViewXf>; 2],
     pub panel: Option<ParamPanel>,
+    pub paused_run: Option<Box<crate::size_run::Editor>>,
     /// The selected tube (an `editable_parts` id), highlighted on the drawing.
     pub selected: Option<String>,
     /// The project-tree groups the user collapsed in this tab (keys from `tree.rs`);
@@ -871,6 +872,7 @@ impl BikeCraftApp {
             drawing,
             views: [None; 2],
             panel: None,
+            paused_run: None,
             selected: None,
             tree_closed: BTreeSet::new(),
             sheet: Default::default(),

@@ -7,10 +7,16 @@ use bikecraft_ui_kit::{theme, widgets};
 use egui::{pos2, vec2, Align2, Rect, Ui};
 use serde_json::{json, Value};
 
+mod inspectors;
 pub use bikecraft_core::size_run::active;
+use inspectors::Link;
 
 pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
     let lang = app.lang();
+    if app.doc().paused_run.is_some() && ui.button(lang.t("run.resume")).clicked() {
+        app.run_command("size_run", ui.ctx());
+        return;
+    }
     let doc = &app.doc().document;
     let f = &frame(doc)["size_family"];
     let Some(members) = f["members"].as_array() else { return };
@@ -52,6 +58,7 @@ pub struct Editor {
     reply: Value,
     key: String,
     apply: bool,
+    destination: Option<Link>,
     error: String,
     oversized: Vec<u8>,
 }
@@ -219,6 +226,7 @@ impl Editor {
             Err(e) => self.error = e,
         }
         if self.apply {
+            self.destination = None;
             self.apply = false;
             self.key = self.request_key(app);
         }
@@ -313,6 +321,9 @@ impl Editor {
             ));
         });
         let row = &rows[focus];
+        if row["id"] != self.inspect {
+            self.destination = None;
+        }
         self.inspect = row["id"].as_i64().unwrap();
         ui.separator();
         let label = row["label"].as_str().unwrap();
@@ -330,6 +341,14 @@ impl Editor {
         }
         if let Some(e) = row["error"]["message"].as_str() {
             ui.label(e);
+            ui.horizontal_wrapped(|ui| {
+                for cmd in ["lock", "solve_modes", "primary", "tube_catalog"] {
+                    let link = Link::new(cmd, "");
+                    if ui.link(link.label(l)).clicked() {
+                        self.destination = Some(link);
+                    }
+                }
+            });
         }
         ui.horizontal_wrapped(|ui| {
             for (k, name) in [("stack", "Stack"), ("reach", "Reach"), ("seat_length", l.t("run.seat"))] {
@@ -365,6 +384,9 @@ impl Editor {
         }
         ui.push_id(self.inspect, |ui| {
             let inspect = !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if inspect {
+                ui.scroll_to_cursor(Some(egui::Align::Min));
+            }
             egui::CollapsingHeader::new(l.t("run.details")).open(inspect.then_some(true)).show(ui, |ui| {
                 let half_step = self.rules["height_step"].as_f64().unwrap_or(50.) / 2.;
                 let cell = &mut self.rules["rows"][self.inspect.to_string()];
@@ -473,9 +495,8 @@ impl Editor {
                         }
                     }
                 });
-                for w in row["warnings"].as_array().into_iter().flatten() {
-                    ui.label(format!("{} · {}", w["code"].as_str().unwrap_or(""), w["path"].as_str().unwrap_or("")));
-                }
+                inspectors::fit(ui, l, row, cell, &mut self.destination);
+                inspectors::diagnostics(ui, l, row, &mut self.destination);
             });
         });
     }
@@ -543,7 +564,8 @@ fn overlay(ui: &mut Ui, rows: &[Value], focus: usize, ground: bool, all: bool) {
 
 pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
     let lang = app.lang();
-    let mut state = app.panel_mut().unwrap().sizes.take().unwrap_or_else(|| Box::new(Editor::open(app)));
+    let mut state =
+        app.panel_mut().unwrap().sizes.take().or_else(|| app.doc_mut().paused_run.take()).unwrap_or_else(|| Box::new(Editor::open(app)));
     let mut footer = ui
         .new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12., 10.))).layout(egui::Layout::right_to_left(egui::Align::Center)));
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -551,12 +573,24 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         return;
     }
     if let Some(next) = state.update(app, body) {
-        app.close_panel();
-        app.commit(next, "size_run", "");
+        if let Some(link) = state.destination.take() {
+            match size_run::activate(&next, state.inspect) {
+                Ok(doc) => {
+                    app.close_panel();
+                    app.commit(doc, "size_run", "");
+                    link.open(app, ui.ctx(), &state.rules["rows"][state.inspect.to_string()]["fit"]);
+                }
+                Err(e) => app.toast(e.message, true),
+            }
+        } else {
+            app.close_panel();
+            app.commit(next, "size_run", "");
+        }
         return;
     }
 
-    let count = state.selected().len();
+    let selected = state.selected();
+    let count = selected.len();
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(body, |ui| {
         ui.spacing_mut().interact_size.y = 24.;
         if state.apply {
@@ -580,6 +614,57 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
     }
     let enabled = fresh && !state.apply && state.error.is_empty() && state.reply["can_apply"] == true;
     let create = if count == 1 { lang.t("run.one").to_owned() } else { lang.f("run.create", &[("n", &count.to_string())]) };
+    let mut create = create;
+    if let Some(link) = &state.destination {
+        let saved = state.reply["expected"]["members"][state.inspect.to_string()].is_string();
+        let name = state.reply["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|r| r["id"] == state.inspect)
+            .and_then(|r| r["label"].as_str())
+            .unwrap_or_default();
+        let title = link.label(lang);
+        if !saved && selected.contains(&state.inspect) && state.reply["can_apply"] == true {
+            create = format!("{create} → {name} · {title}");
+        } else {
+            let id = if saved { state.inspect } else { 0 };
+            let doc = &app.doc().document;
+            let mark = frame(doc)["size_family"]["members"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|m| m["id"] == id)
+                .and_then(|m| m["label"].as_str())
+                .unwrap_or(lang.t("run.base"));
+            let label = format!("{} · {mark} → {title}", lang.t("run.pause"));
+            if widgets::button(&mut footer, &label, widgets::Kind::Primary, fresh).clicked() {
+                if active(doc).is_some_and(|m| m["id"] != id) {
+                    match size_run::activate(doc, id).map_err(|e| e.message).and_then(|d| app.engine.validate(&d).map(|_| d)) {
+                        Ok(next) => app.commit(next, "size_run", lang.t("run.size")),
+                        Err(e) => {
+                            app.toast(e, true);
+                            app.panel_mut().unwrap().sizes = Some(state);
+                            return;
+                        }
+                    }
+                }
+                let link = state.destination.take().unwrap();
+                state.key.clear();
+                app.close_panel();
+                link.open(app, ui.ctx(), &state.rules["rows"][state.inspect.to_string()]["fit"]);
+                app.doc_mut().paused_run = Some(state);
+                return;
+            }
+        }
+        if footer.button("×").on_hover_text(lang.t("run.resume")).clicked() {
+            state.destination = None;
+        }
+        if saved || !selected.contains(&state.inspect) || state.reply["can_apply"] != true {
+            app.panel_mut().unwrap().sizes = Some(state);
+            return;
+        }
+    }
     if widgets::button(&mut footer, &create, widgets::Kind::Primary, enabled).clicked() {
         state.apply = true;
         ui.ctx().request_repaint();
