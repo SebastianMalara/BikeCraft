@@ -9,8 +9,7 @@
 //!   one body per `o` line that has faces, triangles expanded in file order,
 //!   Studio's limits and messages, the overall box over every `v` line.
 
-use serde::Deserialize;
-use serde_json::Value;
+use bikecraft_core::cad::PreviewMesh;
 
 /// Studio's `maxFaces`.
 const MAX_FACES: usize = 450_000;
@@ -116,33 +115,6 @@ fn settle(extrema: [Option<[f32; 3]>; 6]) -> [[f32; 3]; 6] {
     extrema.map(|e| e.unwrap_or_default())
 }
 
-#[derive(Deserialize)]
-struct PreviewMesh {
-    #[serde(default)]
-    bodies: Vec<PreviewBody>,
-    #[serde(default)]
-    limitations: Vec<String>,
-    #[serde(default)]
-    omitted: Vec<String>,
-    #[serde(default)]
-    markers: Vec<Marker>,
-}
-
-#[derive(Deserialize)]
-struct Marker {
-    id: String,
-    reason: String,
-}
-
-#[derive(Deserialize)]
-struct PreviewBody {
-    id: String,
-    #[serde(default)]
-    color: Option<String>,
-    vertices: Vec<[f32; 6]>,
-    indices: Vec<u32>,
-}
-
 impl Model {
     pub fn triangles(&self) -> usize {
         self.indices.len() / 3
@@ -170,8 +142,7 @@ impl Model {
     }
 
     /// The result of `project.cad_mesh` (C2's `PreviewMesh` v1).
-    pub fn from_preview(value: Value) -> Result<Self, String> {
-        let mesh: PreviewMesh = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    pub fn from_preview(mesh: PreviewMesh) -> Result<Self, String> {
         let markers = mesh.markers.into_iter().map(|m| (m.id, m.reason)).collect();
         let mut model = Model { limitations: mesh.limitations, omitted: mesh.omitted, markers, ..Model::default() };
         let mut all = [None; 6];

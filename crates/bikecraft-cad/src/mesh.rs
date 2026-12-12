@@ -1,6 +1,7 @@
 //! Indexed preview geometry in millimetres. Each body is tessellated independently.
 //! Fitted stock is shown before its mating cuts, and bodies may overlap.
 
+mod drill;
 mod loft;
 mod primitives;
 
@@ -29,8 +30,7 @@ pub struct PreviewMesh {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub omitted: Vec<String>,
     /// Frame features shown only as a marker (#231), with the reason:
-    /// `host` (no solid wall to cut), `section` (a section the cuts do not
-    /// cover yet) or `route` (cable housings are not modelled).
+    /// `host` (no solid wall to cut), `section` (no safe one-wall depth) or `route` (cable housings are not modelled).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<FeatureMarker>,
 }
@@ -74,19 +74,14 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
         return Err("The preview requires a version 1 body plan in millimetres".into());
     }
     let mut limitations = plan.limitations.clone();
-    if plan
-        .bodies
-        .iter()
-        .any(|body| matches!(body.shape, crate::Shape::FittedTube { .. }))
-    {
+    if plan.bodies.iter().any(|body| {
+        let base = match &body.shape {
+            crate::Shape::Drilled { base, .. } => base.as_ref(),
+            shape => shape,
+        };
+        matches!(base, crate::Shape::FittedTube { .. })
+    }) {
         limitations.push("Fitted tubes are shown before their mating cuts.".into());
-    }
-    if plan
-        .bodies
-        .iter()
-        .any(|body| matches!(body.shape, crate::Shape::Drilled { .. }))
-    {
-        limitations.push("Wall holes are outlined on their tubes; STEP cuts them.".into());
     }
     Ok(PreviewMesh {
         version: 1,

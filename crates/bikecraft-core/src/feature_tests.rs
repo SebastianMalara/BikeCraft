@@ -1259,6 +1259,11 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
     let table = workshop(&doc, &r);
     let rows = table["drilling"]["holes"].as_array().unwrap();
     assert_eq!(rows.len(), 4);
+    let plan = crate::cad::plan(&doc, crate::cad::Space::Frame, &r).unwrap();
+    assert_eq!(plan.study["features"]["markers"], json!([]));
+    assert_eq!(plan.study["features"]["holes"].as_array().unwrap().len(), 4);
+    assert!(plan.bodies.iter().any(|body| body.name == "extra_brace"
+        && matches!(body.shape, crate::cad::Shape::Drilled { .. })));
     for (host, count) in [
         ("chain_drive", 1),
         ("seat_left", 2),
@@ -1305,6 +1310,19 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
         assert!(report["template_svg"].as_str().unwrap().contains(id));
     }
     assert!(miter(&doc, "seat_left_seat", json!({}), &r)["holes"].is_null());
+
+    // A tool wider than the bore cannot stop between the two walls.
+    let mut doc = doc;
+    doc["frame"]["geometry"]["topology"]["extra_tubes"][0]["wall_mm"] = json!(2.);
+    let wire = &mut doc["cables"]["guides"][0];
+    wire["width_mm"] = json!(15.);
+    wire["length_mm"] = json!(15.);
+    let plan = crate::cad::plan(&doc, crate::cad::Space::Frame, &r).unwrap();
+    assert_eq!(plan.study["features"]["holes"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        plan.study["features"]["markers"],
+        json!([{"id":"wire","host":"extra_tube_brace","reason":"section"}])
+    );
 }
 
 #[test]
@@ -1635,4 +1653,105 @@ fn the_shell_drain_steers_clear_of_a_boss_under_the_bb() {
     assert!(gap >= 5. / 2. + 2. + 3. - 1e-9, "{gap}");
     assert!(shell["proposal"].is_object() && shell["blocked_by_hole"].is_null());
     assert_ne!(shell["proposal"]["placement"]["offset_mm"], 0.);
+}
+
+#[test]
+fn curved_and_lofted_stays_are_drilled_at_the_wrap_coordinates() {
+    use crate::cad::{plan, Shape, Space};
+    let r = resources();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/core_contract/v1/rear_miters.json"
+    ))
+    .unwrap();
+    let stays = &mut doc["geometry"]["rear_triangle"]["stays"];
+    stays["chain_left"]["bends"] = json!([{"fraction":0.5,"offset_y_mm":15,"radius_mm":150}]);
+    stays["chain_drive"]["section"] = json!({"stations":[
+        {"from_tip_mm":0,"side_mm":18,"plan_mm":14},
+        {"from_tip_mm":450,"side_mm":24,"plan_mm":18}]});
+    let port = |host: &str, length| {
+        json!({"id":host.replace("_","-"),"kind":"port","tube":host,
+        "length_mm":length,"width_mm":4,"channels":1,"stand_off_mm":0,
+        "placement":{"reference":"start","offset_mm":197,"around":"angle","angle_deg":65},
+        "tool":{"tilt_along_deg":15,"slot_angle_deg":20}})
+    };
+    let doc = assembly::set_cables(
+        &doc,
+        &json!({"guides":[port("chain_left",4),port("chain_drive",9)],"routes":[]}),
+        &r,
+    )
+    .unwrap();
+    let pose =
+        crate::ground::GroundPose::for_geometry(&assembly::solve(&doc, &r).unwrap()["geometry"]);
+    let table = workshop(&doc, &r);
+    assert_eq!(table["drilling"]["holes"].as_array().unwrap().len(), 2);
+    let plan = plan(&doc, Space::Ground, &r).unwrap();
+    assert_eq!(plan.study["features"]["markers"], json!([]));
+    let mesh = crate::cad::preview_mesh(&doc, Space::Ground, &r).unwrap();
+    assert!(mesh.markers.is_empty());
+    for row in table["drilling"]["holes"].as_array().unwrap() {
+        let host = row["host"].as_str().unwrap();
+        let name = format!("rear_{host}");
+        let wrap = miter(&doc, &format!("drill:{host}"), json!({}), &r);
+        let print = &wrap["holes"][0];
+        assert_eq!(row["port_status"], "cad_cut");
+        assert_eq!(print["angle_deg"], row["angle_deg"]);
+        assert_eq!(print["wrap_mm"][1], row["station_mm"]);
+        assert!(
+            (print["wrap_mm"][0].as_f64().unwrap() + row["perimeter_mm"].as_f64().unwrap()
+                - wrap["wrap_mm"].as_f64().unwrap())
+            .abs()
+                < 1e-6
+        );
+        let body = plan.bodies.iter().find(|b| b.name == name).unwrap();
+        let Shape::Drilled { base, holes } = &body.shape else {
+            panic!("{name}")
+        };
+        assert!(matches!(
+            (&**base, host),
+            (Shape::CustomFillet { .. }, "chain_left") | (Shape::SectionLoft { .. }, "chain_drive")
+        ));
+        let h = &holes[0];
+        assert!(distance(h.center_mm, pose.place(v(&row["surface_mm"]))) < 1e-6);
+        assert!(distance(h.axis, pose.place(v(&row["axis"]))) < 1e-6);
+        assert!(h.depth_mm > 1. && h.depth_mm < 14.);
+        let cut = mesh.bodies.iter().find(|b| b.id == name).unwrap();
+        let stock =
+            bikecraft_cad::mesh::tessellate_body(&crate::cad::Body::new(&name, (**base).clone()))
+                .unwrap();
+        let volume = |mesh: &crate::cad::BodyMesh| {
+            mesh.indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|tri| {
+                    let [a, b, c] = tri
+                        .map(|i| std::array::from_fn(|j| f64::from(mesh.vertices[i as usize][j])));
+                    dot(a, crate::interfaces::cross(b, c)) / 6.
+                })
+                .sum::<f64>()
+        };
+        let removed = volume(&stock) - volume(cut);
+        assert!(
+            (0.7..1.2).contains(&(removed / h.area())),
+            "{name}: {removed}"
+        );
+        #[cfg(all(feature = "step", not(target_family = "wasm")))]
+        {
+            let export = bikecraft_cad::step::export(&plan, Some(&name)).unwrap();
+            let reopened = export.report.bodies[0].reopened_volume_mm3;
+            let original = bikecraft_cad::step::export(
+                &crate::cad::Plan {
+                    bodies: vec![crate::cad::Body::new(&name, (**base).clone())],
+                    ..plan.clone()
+                },
+                None,
+            )
+            .unwrap();
+            let loss = original.report.bodies[0].reopened_volume_mm3 - reopened;
+            assert!(
+                (loss / removed - 1.).abs() < 0.1,
+                "{name}: {removed} vs {loss}"
+            );
+        }
+    }
 }

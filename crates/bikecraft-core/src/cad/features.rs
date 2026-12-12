@@ -1,8 +1,7 @@
 //! Frame features in the CAD plan (#231), from the same resolved rows as the
 //! drawing and the workshop: bosses, guides, stops and clips become named
 //! bodies (`feature_<id>`); a boss's tube hole and each port, vent or drain is
-//! cut through one wall of its host when the host is a round, oval or
-//! BB-shell solid; anything else is a marker with its reason. The bottle,
+//! cut through one wall of its tube. Missing walls stay named markers. The bottle,
 //! cage and rail of a mount follow its equipment and are named
 //! `envelope_<id>`. Cable housings are not modelled and are listed too.
 
@@ -10,16 +9,21 @@ use super::{array, number, text, Body, Shape};
 use crate::{interfaces::vector, CoreResult};
 use bikecraft_cad::WallHole;
 use serde_json::{json, Value};
-use std::f64::consts::TAU;
 
-/// Hosts whose plan body has the same name.
-const HOSTS: [&str; 5] = [
-    "top_tube",
-    "down_tube",
-    "seat_tube",
-    "head_tube",
-    "bb_shell",
-];
+/// Keep the placement name on the report. CAD prefixes rear and extra bodies.
+fn body_name(host: &str) -> String {
+    let id = host.strip_prefix("extra_tube_").unwrap_or(host);
+    if crate::topology::valid_member_id(id) {
+        format!("extra_{id}")
+    } else if matches!(
+        host,
+        "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
+    ) {
+        format!("rear_{host}")
+    } else {
+        host.to_owned()
+    }
+}
 
 fn primitive(p: &Value) -> CoreResult<Shape> {
     let v = |key| vector(&p[key]);
@@ -87,22 +91,18 @@ fn hole(
     long: &Value,
     size: [f64; 3],
 ) -> CoreResult<(String, WallHole)> {
-    let (axis, radial) = (vector(axis)?, vector(&placement["radial"])?);
-    // To about the centreline: the perimeter's equivalent radius along the tool.
-    let radius = number(placement, "perimeter_length_mm")? / TAU;
-    let reach = crate::geometry::dot(axis, radial).max(0.5);
     Ok((
         text(placement, "host")?.to_owned(),
         WallHole {
             id: id.as_str().unwrap_or_default().to_owned(),
             center_mm: vector(&placement["surface_mm"])?,
-            axis,
+            axis: vector(axis)?,
             normal: vector(&placement["normal"])?,
             long_axis: vector(long)?,
             length_mm: size[0],
             width_mm: size[1],
             end_radius_mm: size[2],
-            depth_mm: radius * reach,
+            depth_mm: 0.,
         },
     ))
 }
@@ -182,27 +182,21 @@ pub(super) fn add(bodies: &mut Vec<Body>, solved: &Value, frame: &Value) -> Core
 
     let mut cut = Vec::new();
     let mut markers = Vec::new();
-    for (host, h) in holes {
-        let body = HOSTS
-            .contains(&host.as_str())
-            .then(|| bodies.iter_mut().find(|b| b.name == host))
-            .flatten();
-        let Some(body) = body else {
+    for (host, mut h) in holes {
+        let name = body_name(&host);
+        let Some(body) = bodies.iter_mut().find(|b| b.name == name) else {
             markers.push(json!({"id":h.id,"host":host,"reason":"host"}));
             continue;
         };
-        if !matches!(
-            body.shape,
-            Shape::Revolution { .. }
-                | Shape::BbShell { .. }
-                | Shape::BentTube { .. }
-                | Shape::OvalLoft { .. }
-                | Shape::CustomFillet { .. }
-                | Shape::Drilled { .. }
-        ) {
+        let base = match &body.shape {
+            Shape::Drilled { base, .. } => base.as_ref(),
+            shape => shape,
+        };
+        let Ok((_, depth)) = h.wall_span(base) else {
             markers.push(json!({"id":h.id,"host":host,"reason":"section"}));
             continue;
-        }
+        };
+        h.depth_mm = depth;
         cut.push(
             json!({"id":h.id,"host":host,"center_mm":h.center_mm,"axis":h.axis,
             "long_axis":h.long_axis,"length_mm":h.length_mm,"width_mm":h.width_mm,

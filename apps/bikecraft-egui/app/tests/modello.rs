@@ -573,11 +573,18 @@ fn the_section_panel_and_slider() {
 #[test]
 fn core_errors_show_and_change_nothing() {
     let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
-    // Albarda 3 M opens since the sleeved-chainstay envelope, attached geometry
-    // since #205; an assembly with a modelled rear triangle is still refused.
+    // Modelled rear stays now accept real cuts. A seat sleeve still
+    // falls outside the planner's scope.
     open_3d(&mut h, "mixte-mounted-assembly-study");
     let a = app(&mut h);
-    let err = a.doc().model.error.clone().expect("the planner refuses an assembly rear triangle");
+    assert!(model(a).bodies.iter().any(|b| b.id == "rear_chain_left"));
+    let mut sleeved = a.doc().document.clone();
+    sleeved["frame"]["geometry"]["seat_sleeve"] = serde_json::json!({"length_mm": 80, "wall_mm": 1});
+    assert!(a.load(sleeved, None, "example", true));
+    a.workspace = 2;
+    settle(&mut h);
+    let a = app(&mut h);
+    let err = a.doc().model.error.clone().expect("the planner refuses the seat sleeve");
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
     for cmd in ["orbit", "section", "measure3d"] {

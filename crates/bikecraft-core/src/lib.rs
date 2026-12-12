@@ -384,7 +384,7 @@ fn check_payload(payload: &Value, fields: &[&str]) -> CoreResult<()> {
 fn pointer(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
-// Only the Online shell omits the paper code. The lazy export module
+// Only the Online shell defers templates and 3D geometry to the worker. The lazy export module
 // and standalone core WASM both retain the same template API as native.
 const STARTUP: bool = cfg!(all(
     target_family = "wasm",
@@ -392,7 +392,7 @@ const STARTUP: bool = cfg!(all(
     not(feature = "shop-sheet-data")
 ));
 
-/// The web export worker links only this operation, independently of the shell.
+/// The web export worker links this operation independently of the shell.
 pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
     let document = object_member(p, "document")?;
     let geometry = if document.get("assembly_version").is_some() {
@@ -919,6 +919,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             geometry::solve_connectivity(&spec, resources)
         }
         "project.cad_plan" | "project.cad_mesh" => {
+            if STARTUP {
+                return Err(CoreError::validation(
+                    "Use the export worker for CAD geometry",
+                ));
+            }
             let space = if p.get("space").is_none() || ground_space(p)? {
                 cad::Space::Ground
             } else {
@@ -1709,7 +1714,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
     }
 }
 
-fn engine_metadata() -> Value {
+pub fn engine_metadata() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
         "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.2.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{}})

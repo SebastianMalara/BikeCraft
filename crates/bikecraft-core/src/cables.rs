@@ -1011,15 +1011,9 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
             "center_mm":add(surface,scale(outward,thickness/2.-0.6)),"x_axis":sample.tangent,"y_axis":across,
             "z_axis":outward,"dimensions_mm":[g.length_mm,f64::from(g.channels)*(g.width_mm+3.)-1.,thickness]}));
     }
-    // The CAD cut through one wall (#231), or a marker whose
-    // `tool.cut_limits` says why.
-    let port_status = port.as_ref().map(|(_, tool)| {
-        if tool["cut_limits"].as_array().is_some_and(Vec::is_empty) {
-            "cad_cut"
-        } else {
-            "marker_only"
-        }
-    });
+    // Every resolved port has a tube wall. The CAD plan reports any
+    // individual operation it cannot apply to the actual solid.
+    let port_status = port.as_ref().map(|_| "cad_cut");
     Ok(
         json!({"id":g.id,"kind":g.kind,"tube":g.tube,"station_mm":station,"tube_length_mm":length,
         "axis_origin_mm":sample.origin,"surface_mm":surface,"tangent":sample.tangent,"outward":outward,
@@ -1047,8 +1041,7 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
 }
 
 /// A port's tool axis and its report: the tool, the slot, the opening it
-/// cuts in the outer wall (points and developed outline) and the limits that
-/// keep it from the existing CAD cut (#227).
+/// cuts in the outer wall (points and developed outline) (#227).
 fn port_tool(g: &Guide, host: &Host, at: &Surface, outward: Vector) -> CoreResult<(Vector, Value)> {
     let tool = g.tool.clone().unwrap_or_default();
     let base = match (&g.tool, tool.axis.as_str()) {
@@ -1078,21 +1071,11 @@ fn port_tool(g: &Guide, host: &Host, at: &Surface, outward: Vector) -> CoreResul
         values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
     };
     let angle = |a: Vector, b: Vector| dot(a, b).clamp(-1., 1.).acos().to_degrees();
-    // The CAD adapter (#231) cuts any tool and slot through one wall of a
-    // round or oval frame tube or the BB shell; other hosts stay markers.
-    let mut limits = Vec::new();
-    if !(matches!(
-        g.tube.as_str(),
-        "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell"
-    ) && matches!(at.section_kind(), "round" | "oval"))
-    {
-        limits.push("host");
-    }
     Ok((
         axis,
         json!({"axis":tool.axis,"tilt_along_deg":tool.tilt_along_deg,"tilt_side_deg":tool.tilt_side_deg,
             "tool_axis":axis,"tool_angle_deg":angle(axis, at.normal),"slot_angle_deg":tool.slot_angle_deg,
-            "slot_axis":long,"end_radius_mm":radius,"section_kind":at.section_kind(),"cut_limits":limits,
+            "slot_axis":long,"end_radius_mm":radius,"section_kind":at.section_kind(),"cut_limits":[],
             "opening":{"points_mm":points,"developed_mm":developed,"along_mm":extent(0),"around_mm":extent(1)}}),
     ))
 }

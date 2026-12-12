@@ -218,3 +218,45 @@ fn preview_tube_timing() {
         times.last().unwrap()
     );
 }
+
+#[test]
+fn wall_cuts_leave_a_closed_mesh_and_an_intact_opposite_wall() {
+    use bikecraft_cad::{Body, Shape, WallHole};
+    let base = Shape::BbShell {
+        width: 68.,
+        diameter: 40.,
+        bore: 36.,
+    };
+    let stock = tessellate_body(&Body::new("shell", base.clone())).unwrap();
+    let (_, volume) = check_mesh(&stock).unwrap();
+    let mut holes = Vec::new();
+    for (station, length) in [(-12., 4.), (12., 10.)] {
+        let mut hole = WallHole {
+            id: format!("port-{station}"),
+            center_mm: [0., station, 20.],
+            axis: [0., 0., 1.],
+            normal: [0., 0., 1.],
+            long_axis: [0., 1., 0.],
+            length_mm: length,
+            width_mm: 4.,
+            end_radius_mm: 2.,
+            depth_mm: 0.,
+        };
+        let (thickness, depth) = hole.wall_span(&base).unwrap();
+        assert!((thickness - 2.).abs() < 1e-6);
+        assert!(depth > 2. && depth < 38.);
+        hole.depth_mm = depth;
+        holes.push(hole);
+    }
+    let expected = holes.iter().map(|h| h.area() * 2.).sum::<f64>();
+    let body = Body::new(
+        "shell",
+        Shape::Drilled {
+            base: Box::new(base),
+            holes,
+        },
+    );
+    let mesh = tessellate_body(&body).unwrap();
+    let (_, remaining) = check_mesh(&mesh).unwrap();
+    assert!(((volume - remaining) / expected - 1.).abs() < 0.01);
+}

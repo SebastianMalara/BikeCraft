@@ -145,6 +145,9 @@ pub fn fonts_ready(ctx: &egui::Context) -> bool {
 }
 
 #[cfg(target_family = "wasm")]
+pub(crate) use web::compute;
+
+#[cfg(target_family = "wasm")]
 mod web {
     use std::cell::RefCell;
 

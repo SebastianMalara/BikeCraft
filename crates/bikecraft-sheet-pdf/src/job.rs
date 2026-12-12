@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -75,6 +75,8 @@ pub enum Job {
     MiterPack { data: Value },
     /// A single developed wrap, with the PDF or DXF settings chosen in Studio.
     MiterTemplate { data: Value },
+    /// The same drilled mesh for the 3D canvas and OBJ downloads.
+    CadMesh { document: Value, catalog: Value },
     /// A joint menu, a single preview or one development for a template pack.
     MiterStudy { request: Value, catalog: Value },
 }
@@ -172,6 +174,20 @@ impl Job {
                 labels,
             } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
             #[cfg(feature = "shop-sheets")]
+            Self::CadMesh { document, catalog } => {
+                let resources =
+                    bikecraft_core::Resources::from_catalog(&catalog).map_err(|e| e.message)?;
+                let mesh = bikecraft_core::cad::preview_mesh(
+                    &document,
+                    bikecraft_core::cad::Space::Ground,
+                    &resources,
+                )
+                .map_err(|e| e.message)?;
+                serde_json::to_vec(&mesh).map_err(|e| e.to_string())
+            }
+            #[cfg(not(feature = "shop-sheets"))]
+            Self::CadMesh { .. } => Err("CAD previews require the export worker.".into()),
+            #[cfg(feature = "shop-sheets")]
             Self::MiterStudy { request, catalog } => {
                 let resources =
                     bikecraft_core::Resources::from_catalog(&catalog).map_err(|e| e.message)?;
@@ -217,6 +233,33 @@ impl Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "shop-sheets")]
+    #[test]
+    fn cad_worker_returns_the_native_drilled_mesh() {
+        use bikecraft_core::cad::{preview_mesh, PreviewMesh, Space};
+        let document = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/cad_features/feature-frame.json"
+        ))
+        .unwrap();
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let native = preview_mesh(&document, Space::Ground, &resources).unwrap();
+        let job = Job::CadMesh {
+            document,
+            catalog: serde_json::json!({"tubes": resources.tubes}),
+        };
+        let bytes = Job::run_json(&job.to_json()).unwrap();
+        let online: PreviewMesh = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(native.bodies.len(), online.bodies.len());
+        for (a, b) in native.bodies.iter().zip(&online.bodies) {
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.indices, b.indices);
+            assert_eq!(a.vertices, b.vertices);
+        }
+        assert_eq!(native.markers, online.markers);
+    }
 
     #[test]
     fn a_job_through_json_gives_the_same_bytes() {
