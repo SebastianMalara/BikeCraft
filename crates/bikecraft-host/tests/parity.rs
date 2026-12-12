@@ -319,16 +319,27 @@ fn read_json(path: &Path) -> Value {
 }
 
 fn check_beam_parity(name: &str, study: &Value, expected: &Value, resources: &Resources) -> usize {
-    use bikecraft_host::beam;
-
-    let loaded = beam::load(study, resources).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let created = beam::create(
-        &study["reference_assembly"],
-        study.get("rear_support"),
+    let loaded = bikecraft_host::run(
+        "beam.document.load",
+        serde_json::json!({"study": study}),
         resources,
     )
     .unwrap_or_else(|e| panic!("{name}: {e}"));
-    let plan = beam::compile(study, resources).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let created = bikecraft_host::run(
+        "beam.document.create",
+        serde_json::json!({
+            "document": &study["reference_assembly"],
+            "rear_support": study.get("rear_support"),
+        }),
+        resources,
+    )
+    .unwrap_or_else(|e| panic!("{name}: {e}"));
+    let plan = bikecraft_host::run(
+        "beam.compile",
+        serde_json::json!({"study": study}),
+        resources,
+    )
+    .unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut diffs = Vec::new();
     close(&created, &expected["study"], "/create", &mut diffs);
     close(
@@ -343,14 +354,20 @@ fn check_beam_parity(name: &str, study: &Value, expected: &Value, resources: &Re
     // Commands and array-valued parameters retain their order.
     close(&plan, &expected_plan, "/plan", &mut diffs);
     assert!(diffs.is_empty(), "{name}: {diffs:#?}");
-    assert_eq!(beam::load(&loaded["study"], resources).unwrap(), loaded);
+    assert_eq!(
+        bikecraft_host::run(
+            "beam.document.load",
+            serde_json::json!({"study": &loaded["study"]}),
+            resources,
+        )
+        .unwrap(),
+        loaded
+    );
     plan["commands"].as_array().unwrap().len()
 }
 
 #[test]
 fn beam_documents_and_plans_match_python() {
-    use bikecraft_host::beam;
-
     let resources = resources();
     let examples = root().join("examples");
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/beam");
@@ -395,8 +412,16 @@ fn beam_documents_and_plans_match_python() {
         }
         if let Some(error) = case["error"].as_str() {
             for result in [
-                beam::load(&study, &resources),
-                beam::compile(&study, &resources),
+                bikecraft_host::run(
+                    "beam.document.load",
+                    serde_json::json!({"study": &study}),
+                    &resources,
+                ),
+                bikecraft_host::run(
+                    "beam.compile",
+                    serde_json::json!({"study": &study}),
+                    &resources,
+                ),
             ] {
                 assert_eq!(result.expect_err(name).message, error, "{name}");
             }
@@ -412,9 +437,96 @@ fn beam_documents_and_plans_match_python() {
     }
     let source = read_json(&examples.join("explicit-beam-study.json"));
     let expected = read_json(&fixtures.join("create-errors.json"));
-    let error = beam::create(&source["reference_assembly"]["frame"], None, &resources).unwrap_err();
+    let error = bikecraft_host::run(
+        "beam.document.create",
+        serde_json::json!({
+            "document": &source["reference_assembly"]["frame"],
+            "rear_support": Value::Null,
+        }),
+        &resources,
+    )
+    .unwrap_err();
     assert_eq!(error.message, expected["frame_only"]);
     errors += 1;
     assert_eq!(example_count, 5);
     eprintln!("{example_count} beam examples, 1 valid edge case, {errors} errors, {command_count} commands");
+}
+
+#[test]
+fn kinematics_study_survives_edits_and_project_save_and_reopen() {
+    let resources = resources();
+    let fixture = read_json(
+        &root().join("crates/bikecraft-core/src/kinematics/fixtures/twin_short_link.json"),
+    );
+    let document = bikecraft_host::run(
+        "project.new",
+        serde_json::json!({"preset": "gravel"}),
+        &resources,
+    )
+    .unwrap()["document"]
+        .clone();
+    let attached = bikecraft_host::run(
+        "project.kinematics.apply",
+        serde_json::json!({"document": &document, "study": &fixture}),
+        &resources,
+    )
+    .unwrap()["document"]
+        .clone();
+    let study = &attached["suspension_kinematics"];
+    let samples = bikecraft_host::run(
+        "kinematics.solve",
+        serde_json::json!({"study": study, "sample_count": 3}),
+        &resources,
+    )
+    .unwrap();
+    assert_eq!(
+        samples["poses"][1],
+        bikecraft_host::run(
+            "kinematics.pose",
+            serde_json::json!({"study": &fixture, "fraction": 0.5}),
+            &resources,
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        bikecraft_host::run(
+            "kinematics.solve",
+            serde_json::json!({"study": study}),
+            &resources
+        )
+        .unwrap()["poses"]
+            .as_array()
+            .unwrap()
+            .len(),
+        101
+    );
+
+    let edited = bikecraft_host::run(
+        "project.geometry",
+        serde_json::json!({
+            "document": attached,
+            "changes": {"name": "Kinematics round trip"},
+        }),
+        &resources,
+    )
+    .unwrap();
+    let reopened = project::open(&project::save(&edited["document"]), &resources).unwrap();
+    assert_eq!(reopened["suspension_kinematics"], *study);
+    assert_eq!(
+        reopened["frame"]["geometry"]["name"],
+        "Kinematics round trip"
+    );
+
+    let assembly_without_study = bikecraft_host::run(
+        "project.kinematics.apply",
+        serde_json::json!({"document": &reopened, "study": Value::Null}),
+        &resources,
+    )
+    .unwrap();
+    assert!(assembly_without_study["document"]
+        .get("suspension_kinematics")
+        .is_none());
+    let mut future = reopened.clone();
+    future["suspension_kinematics"]["version"] = serde_json::json!(2);
+    assert!(project::open(&project::save(&future), &resources).is_err());
 }
