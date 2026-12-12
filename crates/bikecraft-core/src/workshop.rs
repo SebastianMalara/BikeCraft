@@ -28,10 +28,6 @@ pub(crate) struct Setup {
     tilt_deg: f64,
     head_lower_extension_mm: f64,
     head_upper_extension_mm: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    rough_cut_mm: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    filing_allowance_mm: Option<f64>,
     /// #245: facing and reaming stock left on each head tube end and BB shell side.
     head_top_allowance_mm: f64,
     head_bottom_allowance_mm: f64,
@@ -416,15 +412,11 @@ fn faced(length: f64, allowance: [f64; 2]) -> Lengths {
 /// middle starts where the wall first reaches its minimum. The joint needs the
 /// butt up to its extent (deepest cut point, or the lug mouth / sleeve end).
 fn butt_short(member: &str, cut: &Cut, report: &Value) -> Option<Value> {
-    let profile: Vec<[f64; 2]> =
-        serde_json::from_value(report["source"]["wall_stations_from_joint_mm"].clone()).ok()?;
-    let thin = profile.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
-    let thick = profile.iter().map(|p| p[1]).fold(0., f64::max);
-    // A plain-gauge end (a single-butted tube's thin end) has no butt to fall short.
-    if thick - thin < 0.01 || profile.first()?[1] <= thin + 1e-9 {
+    let [_, start] = crate::bench::butt(report)?;
+    // The thin end of a single-butted tube has no butt to fall short.
+    if start == 0. {
         return None;
     }
-    let start = profile.iter().find(|p| p[1] <= thin + 1e-9)?[0];
     let extent = cut.extent()?;
     (extent > start + EPS).then(|| {
         let short = extent - start;

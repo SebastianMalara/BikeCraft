@@ -1024,7 +1024,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let mut output = miter_exports::Options {
                 project: format!(
-                    "{} · {}",
+                    "{}\n{}",
                     spec.name,
                     bench::stamp(document, p["print_date"].as_str().unwrap_or_default())
                 ),

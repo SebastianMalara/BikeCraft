@@ -2313,7 +2313,7 @@ mod tests {
             let template = engine.query("frame.miter", json!({"document": doc, "joint": "top_head", "template_language": code})).unwrap();
             // The same TOP generator is labelled at both paper edges.
             let svg = template["template_svg"].as_str().unwrap();
-            let seam = svg.split(r#"y="73" text-anchor="middle">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
+            let seam = svg.split(r#"y="78" text-anchor="middle">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
             let word = lang.t("shop.labelSeam");
             assert_eq!(seam.to_uppercase(), word, "{code}: the printed template writes the seam word in capitals");
             let labels = tube_labels(lang, members);

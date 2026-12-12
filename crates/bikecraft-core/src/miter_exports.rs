@@ -217,8 +217,8 @@ impl Language {
 type Point = [f64; 2];
 const OVERLAP: f64 = 15.;
 const MARGIN: f64 = 12.;
-const TOP: f64 = 75.;
-const FOOTER: f64 = 55.;
+const TOP: f64 = 80.;
+const FOOTER: f64 = 64.;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -882,10 +882,9 @@ impl<'a> Template<'a> {
                 l.choose("SCARTO", "WASTE", "ABFALL", "DESCARTE", "CHUTE", "SOBRA")
                     .into(),
             );
-            notes.strokes.push((
-                vec![[143., 58.], [146., 62.], [140., 62.], [143., 58.]],
-                false,
-            ));
+            for x in [136., 139., 142.] {
+                notes.strokes.push((vec![[x, 62.], [x + 4., 58.]], false));
+            }
         }
         notes.body = l
             .choose(
@@ -923,6 +922,62 @@ impl<'a> Template<'a> {
             "Imprimez à 100 %. Mesurez les deux axes avant la coupe.",
             "Imprima a 100 %. Meça os dois eixos antes de cortar.").into();
         notes
+    }
+
+    /// Clip 45° lines to the polygon between the rim and the waste edge.
+    /// Split each stripe at every crossing (a compound cut can cross it twice).
+    fn hatching(&self) -> Vec<[Point; 2]> {
+        if self.flat || self.drill || self.outer.len() < 2 {
+            return Vec::new();
+        }
+        let mut rim = self.outer.clone();
+        let start = rim[0];
+        let last = *rim.last().unwrap();
+        rim.extend([[last[0], 0.], [start[0], 0.], start]);
+        let mut lines = Vec::new();
+        let mut crossings = Vec::new();
+        for stripe in 1..=((self.width + self.depth) / 4.).min(2000.) as usize {
+            crossings.clear();
+            let c = 4. * stripe as f64;
+            for edge in rim.windows(2) {
+                let [x, y] = edge[0];
+                let [u, v] = edge[1];
+                if (x + y < c) != (u + v < c) {
+                    let t = (c - x - y) / (u + v - x - y);
+                    crossings.push(x + t * (u - x));
+                }
+            }
+            crossings.sort_by(f64::total_cmp);
+            for pair in crossings.chunks_exact(2) {
+                lines.push([[pair[0], c - pair[0]], [pair[1], c - pair[1]]]);
+            }
+        }
+        lines
+    }
+
+    fn print_width(&self) -> f64 {
+        self.width + if self.flat { 0. } else { 10. }
+    }
+
+    /// The tab is past the right TOP generator, only on the stock side.
+    fn tab(&self) -> Vec<[Point; 2]> {
+        if self.flat {
+            return Vec::new();
+        }
+        let right = if self.clock[0][0][0] > self.clock[4][0][0] {
+            0
+        } else {
+            4
+        };
+        let [[x, y], [u, v]] = self.clock[right];
+        let at = |d: f64| [u - (u - x) * d / (v - y).max(1e-6), v - d];
+        let edge = |d: f64| [at(d)[0] + 10., v - d];
+        let mut lines = vec![[at(4.), edge(4.)], [edge(4.), edge(0.)], [edge(0.), at(0.)]];
+        for i in [0., 2., 4., 6., 8.] {
+            let d = (10_f64 - i).min(4.);
+            lines.push([[u + i, v], [at(d)[0] + i + d, v - d]]);
+        }
+        lines
     }
 
     /// Only paper gets the extra perimeter and the handedness seen through
@@ -1025,7 +1080,7 @@ impl<'a> Template<'a> {
             })
             .collect();
         json!({
-            "width": self.width,
+            "width": self.width, "hatching":self.hatching(), "tab":self.tab(),
             "depth": self.depth,
             "clock": self.clock,
             "outer": self.outer,
@@ -1055,7 +1110,7 @@ impl<'a> Template<'a> {
         let mut file = match format {
             Export::Pdf(paper, _) => {
                 let template = self.paper();
-                let tiles = Tiles::new(paper, template.width, template.depth + 5.);
+                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5.);
                 json!({
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
@@ -1113,6 +1168,19 @@ impl<'a> Template<'a> {
     pub(crate) fn svg(&self) -> String {
         self.paper().paper_svg()
     }
+    /// Two project lines and a separate revision, alongside the gauge.
+    fn folio(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for line in self.project.lines() {
+            let mut rest = line;
+            while let Some((at, _)) = rest.char_indices().nth(38) {
+                lines.push(rest[..at].to_string());
+                rest = &rest[at..];
+            }
+            lines.push(rest.to_string());
+        }
+        lines
+    }
     fn paper_svg(&self) -> String {
         let language = self.language;
         let width = self.width;
@@ -1158,10 +1226,18 @@ impl<'a> Template<'a> {
             }
             svg.push_str(r#""/>"#);
         }
-        let _ = write!(svg, r#"<text x="12" y="67">{}</text>"#, esc(&self.project));
+
         if !self.flat {
-            for (line, word) in self.clock.iter().zip(&notes.quarters) {
-                for ([x, _], y) in [(line[0], TOP - 2.), (line[1], TOP + depth + 10.)] {
+            for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
+                let step = if i % 2 == 1 && self.width < 82. {
+                    4.5
+                } else {
+                    0.
+                };
+                for ([x, _], y) in [
+                    (line[0], TOP - 2. - step),
+                    (line[1], TOP + depth + 10. + step),
+                ] {
                     let _ = write!(
                         svg,
                         r#"<text x="{:.6}" y="{y}" text-anchor="middle">{word}</text>"#,
@@ -1175,6 +1251,21 @@ impl<'a> Template<'a> {
             r#"</g><g transform="translate(2 {})" fill="none" stroke-width="0.27">"#,
             TOP - 30.
         );
+        for ([[x, y], [u, v]], color) in self
+            .hatching()
+            .into_iter()
+            .map(|p| (p, "#d9d9d9"))
+            .chain(self.tab().into_iter().map(|p| (p, "#969696")))
+        {
+            let _ = write!(
+                svg,
+                r#"<path stroke="{color}" d="M{} {} L{} {}"/>"#,
+                10. + x,
+                30. + y,
+                10. + u,
+                30. + v
+            );
+        }
         for (path, dash) in [
             (&self.outer, ""),
             (&self.inner, r#" stroke-dasharray="1.5 1""#),
@@ -1215,7 +1306,7 @@ impl<'a> Template<'a> {
                 let _ = write!(
                     svg,
                     r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="3.2">{}</text>"##,
-                    hole.id,
+                    esc(&hole.id),
                     12. + x + hole.radius,
                     28. + y - hole.radius,
                     esc(&hole.caption[0])
@@ -1272,12 +1363,27 @@ impl<'a> Template<'a> {
             ruler - 12.,
             notes.legend
         );
+        for (i, line) in self.folio().iter().enumerate() {
+            let _ = write!(
+                svg,
+                r#"<text x="115" y="{}">{}</text>"#,
+                ruler - 2. + 4. * i as f64,
+                esc(line)
+            );
+        }
         if !self.flat {
             let _ = write!(
                 svg,
                 r##"<path d="M14 {y}v8 l-1.6 -2 m1.6 2 l1.6 -2" stroke="#172d26" stroke-width=".55" fill="none"/><text x="19" y="{}">{}</text>"##,
                 y + 6.,
                 notes.body
+            );
+            let _ = write!(
+                svg,
+                r#"<text x="{}" y="{}">{}</text>"#,
+                width + 7.,
+                y + 6.,
+                notes.tape
             );
         }
         svg.push_str("</g></svg>");
@@ -1369,7 +1475,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
-        let tiles = Tiles::new(paper, self.width, self.depth + 5.);
+        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5.);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
         let catalog = Ref::new(1);
@@ -1443,27 +1549,25 @@ impl<'a> Template<'a> {
             pdf_path(&mut content, line.iter().map(|[x, y]| [*x, height - y]));
             content.set_dash_pattern([], 0.);
         }
-        let stock: String = stock.chars().take(30).collect();
+        let stock = if stock == "DECLARED" { "" } else { stock };
+        for (i, line) in self.folio().iter().enumerate() {
+            self.pdf_text(&mut content, 115., 20. - 4. * i as f64, 9., line);
+        }
         self.pdf_text(
             &mut content,
             MARGIN,
             height - 67.,
             9.,
-            &format!(
-                "{} · {} · {} {section}",
-                self.project,
-                tiles.paper.id().to_uppercase(),
-                stock
-            ),
+            &format!("{}  {stock} {section}", tiles.paper.id().to_uppercase()),
         );
         if tiles.count() > 1 {
             self.pdf_text(
                 &mut content,
                 MARGIN,
-                42.,
+                41.,
                 9.,
                 &format!(
-                    "{} {}/{}   R{} C{}   {} X {} / Z {} mm",
+                    "{} {}/{}   R{} C{}   {} X {} mm / Z {} mm",
                     self.language
                         .choose("Foglio", "Sheet", "Blatt", "Hoja", "Feuille", "Folha"),
                     index + 1,
@@ -1484,6 +1588,14 @@ impl<'a> Template<'a> {
             .rect(pt(MARGIN), pt(top - view_h), pt(view_w), pt(view_h))
             .clip_nonzero()
             .end_path();
+        content.set_line_width(pt(0.25)).set_stroke_gray(0.85);
+        for line in self.hatching() {
+            pdf_path(&mut content, line.map(project));
+        }
+        content.set_stroke_gray(0.55);
+        for line in self.tab() {
+            pdf_path(&mut content, line.map(project));
+        }
         if let Some([_, [r, g, b], _]) = ink {
             content.set_stroke_rgb(r, g, b);
         } else {
@@ -1543,12 +1655,17 @@ impl<'a> Template<'a> {
             }
         }
         if !self.flat {
-            for (line, word) in self.clock.iter().zip(&notes.quarters) {
+            for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
+                let step = if i % 2 == 1 && self.width < 82. {
+                    4.5
+                } else {
+                    0.
+                };
                 for (point, y) in [
-                    (line[0], top + 2.),
+                    (line[0], top + 2. + step),
                     (
                         line[1],
-                        project([0., self.depth + 5.])[1].max(top - view_h) - 4.,
+                        project([0., self.depth + 5.])[1].max(top - view_h) - 4. - step,
                     ),
                 ] {
                     let x = project(point)[0];
@@ -1559,7 +1676,7 @@ impl<'a> Template<'a> {
                     }
                 }
             }
-            let y = project([0., self.depth + 5.])[1].max(top - view_h) - 6.;
+            let y = project([0., self.depth + 5.])[1].max(top - view_h) - 10.;
             content.set_line_width(pt(0.6));
             pdf_path(
                 &mut content,
@@ -1572,6 +1689,15 @@ impl<'a> Template<'a> {
                 ],
             );
             self.pdf_text(&mut content, 20., y - 6., 10., &notes.body);
+            if col + 1 == tiles.columns && row + 1 == tiles.rows {
+                self.pdf_text(
+                    &mut content,
+                    project([self.width, 0.])[0].clamp(64., width - 32.),
+                    y - 6.,
+                    9.,
+                    &notes.tape,
+                );
+            }
             self.pdf_text(&mut content, MARGIN, 32., 9., &notes.legend);
         }
         self.pdf_text(
@@ -1587,8 +1713,8 @@ impl<'a> Template<'a> {
         );
         self.pdf_text(
             &mut content,
-            143.,
-            12.,
+            115.,
+            8.,
             9.,
             &format!(
                 "{} {}/{}",
@@ -1682,7 +1808,7 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
         Deserialize::deserialize(job).map_err(|e| e.to_string())?;
     if let Export::Pdf(paper, _) = format {
         let printable = template.paper();
-        let tiles = Tiles::new(paper, printable.width, printable.depth + 5.);
+        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5.);
         if tiles.columns.saturating_mul(tiles.rows) > 120 {
             return Err("Too many template pages".into());
         }
@@ -1827,13 +1953,13 @@ mod tests {
 
     #[test]
     fn tiles_cover_both_axes_and_share_registration_coordinates() {
-        let tiles = Tiles::new(Paper::A4, 500., 430.);
+        let tiles = Tiles::new(Paper::A4, 500., 398.);
         assert_eq!([tiles.columns, tiles.rows], [3, 3]);
-        assert_eq!(tiles.origin(1, 1), [171., 142.]);
+        assert_eq!(tiles.origin(1, 1), [171., 128.]);
         assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);
         assert_eq!(tiles.marks(0, 0)[2..], tiles.marks(0, 1)[2..4]);
         let last = tiles.origin(2, 2);
         assert!(last[0] + tiles.viewport[0] >= 500.);
-        assert!(last[1] + tiles.viewport[1] >= 430.);
+        assert!(last[1] + tiles.viewport[1] >= 398.);
     }
 }

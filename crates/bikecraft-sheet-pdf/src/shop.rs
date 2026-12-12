@@ -17,8 +17,8 @@ use crate::{
 
 struct End {
     joint: String,
-    /// Depth, height in the end's profile view and angle around its axis.
-    profile: Vec<[f64; 3]>,
+    /// Depth and height in the end's profile view.
+    profile: Vec<[f64; 2]>,
     report: Value,
     view: EndView,
 }
@@ -29,7 +29,7 @@ impl End {
         let deepest = self.profile.iter().map(|p| p[0]).fold(0., f64::max);
         let back = x + direction * (deepest + 14.) * scale;
         write!(svg, r##"<path fill="none" stroke="#1c292f" stroke-width=".6" stroke-linejoin="round" data-cope="" d="M {back:.3} {:.3}"##, y - half[0][1] * scale).unwrap();
-        for [axial, height, _] in half {
+        for [axial, height] in half {
             write!(
                 svg,
                 " L {:.3} {:.3}",
@@ -189,12 +189,10 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         let origin = point(&source["origin_mm"]);
         let axis = point(&source["inward_axis"]);
         let seam = point(&source["seam_direction"]);
-        let quarter = point(&source["quarter_turn_direction"]);
         let sample = |depth: f64, xyz: [f64; 3]| {
             let radial: [f64; 3] = [0, 1, 2].map(|i| xyz[i] - origin[i] - depth * axis[i]);
             let dot = |other: [f64; 3]| radial.iter().zip(other).map(|(a, b)| a * b).sum::<f64>();
-            let height = dot(seam);
-            [depth, height, dot(quarter).atan2(height)]
+            [depth, dot(seam)]
         };
         let profile = if report["status"] == "incomplete" {
             Vec::new()
@@ -212,7 +210,7 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
                     let outer = &s["outer"];
                     let depth = outer["axial_mm"].as_f64()?;
                     if let Some(angle) = s["section_parameter_deg"].as_f64().map(f64::to_radians) {
-                        Some([depth, radius * angle.cos(), angle])
+                        Some([depth, radius * angle.cos()])
                     } else {
                         Some(sample(depth, point(&outer["point_mm"])))
                     }
@@ -410,7 +408,7 @@ impl CopyText {
             .into();
         }
         let reference = if relative {
-            t("rispetto alla 1", "of End 1")
+            t("dalla 1", "of End 1")
         } else {
             t("da ALTO", "of TOP")
         };
@@ -523,7 +521,7 @@ impl TubeSheet<'_> {
             )
         } else {
             t(
-                "5   ESTREMITÀ 2 · TAGLIA IN FASE CON LA 1",
+                "5   ESTREMITÀ 2 · SECONDO TAGLIO IN FASE CON LA 1",
                 "5   END 2 · CUT SECOND, PHASE TO END 1",
             )
         };
@@ -828,6 +826,64 @@ impl TubeSheet<'_> {
         );
     }
 
+    fn butts(&self, svg: &mut String, copy: CopyText, x: f64, width: f64) {
+        let [a, b] = self.ends.each_ref().map(|end| bench::butt(&end.report));
+        let Some([w1, l1]) = a else { return };
+        let [w2, l2] = b.unwrap_or_default();
+        let mut info = format!(
+            "{} · 1  {} × {}",
+            copy.t("Rinforzi", "Butts"),
+            copy.mm(w1),
+            copy.mm(l1)
+        );
+        if b.is_some() {
+            write!(info, " · 2  {} × {}", copy.mm(w2), copy.mm(l2)).unwrap();
+        }
+        text(svg, x, 26., 3.2, &info);
+        let mut warnings = Vec::new();
+        for d in self.row["diagnostics"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|d| d["code"] == "butt_short")
+        {
+            if let Some(short) = d["shortfall_mm"].as_f64() {
+                let end = bench::order(d["joint"].as_str().unwrap_or_default()).1;
+                warnings.push(format!("{end}  {}", copy.mm(short)));
+            }
+        }
+        if !warnings.is_empty() {
+            write!(svg,r##"<rect x="{x}" y="28" width="{width}" height="10" stroke="#18282b" stroke-width=".6" fill="none"/>"##).unwrap();
+            text(
+                svg,
+                x + 2.,
+                34.,
+                3.6,
+                &format!(
+                    "{} · {}",
+                    copy.t("RINFORZO CORTO", "BUTT SHORT"),
+                    warnings.join(" · ")
+                ),
+            );
+        } else if a.is_some() && b.is_some() {
+            let trim = if (l1 - l2).abs() < 0.05 {
+                copy.t(
+                    "Accorcia da entrambe le estremità",
+                    "Trim equally from both ends",
+                )
+                .to_owned()
+            } else {
+                format!(
+                    "{} {} · {}",
+                    copy.t("Accorcia dall’estremità", "Trim from End"),
+                    if l1 > l2 { 1 } else { 2 },
+                    copy.t("rinforzo lungo", "long butt")
+                )
+            };
+            text(svg, x, 33., 3.6, &trim);
+        }
+    }
+
     fn page(self, lang: usize, page_mm: [f32; 2], stamp: &str) -> Sheet {
         let copy = CopyText(lang);
         let t = |a, b| copy.t(a, b);
@@ -844,9 +900,10 @@ impl TubeSheet<'_> {
             name.push_str(t(" (lato trasmissione)", " (drive side)"));
         }
         lines(&mut svg, x, 14., mid + 30., 7.1, &name);
-        lines(&mut svg, mid + 35., 11., mid - 47., 3.2, self.project);
-        text(&mut svg, mid + 35., 21., 3.2, stamp);
+        lines(&mut svg, mid + 43., 11., mid - 55., 3.2, self.project);
+        text(&mut svg, mid + 43., 21., 3.2, stamp);
         lines(&mut svg, x, 21., mid + 30., 3.6, &self.specification);
+        self.butts(&mut svg, copy, mid + 35., mid - 47.);
         let lengths = &self.row["lengths"];
         let missing = if self.row["developed_length_mm"]
             .as_f64()
@@ -875,7 +932,7 @@ impl TubeSheet<'_> {
             lengths["cut_mm"].as_f64(),
             lengths["filing_allowance_mm"].as_f64(),
         ) {
-            text(&mut svg, x + 46., 30., 5., &format!("{rough:.0} mm"));
+            text(&mut svg, x + 42., 30., 5., &format!("{rough:.0} mm"));
             let extra = if allowance == 10. {
                 "2 × 5 mm".to_owned()
             } else {
@@ -883,7 +940,7 @@ impl TubeSheet<'_> {
             };
             text(
                 &mut svg,
-                x + 77.,
+                x + 69.,
                 30.,
                 3.6,
                 &format!(
@@ -894,7 +951,7 @@ impl TubeSheet<'_> {
                 ),
             );
         } else {
-            text(&mut svg, x + 46., 30., 3.6, missing);
+            text(&mut svg, x + 42., 30., 3.6, missing);
         }
         text(
             &mut svg,
@@ -993,7 +1050,15 @@ impl TubeSheet<'_> {
                 "Print at 100% / Actual size",
             ),
         );
-        text(&mut svg, 125., h - 11., 3.2, "PAGE_NUMBER");
+        lines(
+            &mut svg,
+            125.,
+            h - 14.,
+            w - 140.,
+            3.2,
+            &format!("{} · {stamp}", self.project),
+        );
+        svg.push_str("<!--page-->");
         svg.push_str("</g></svg>");
         Sheet { svg, page_mm }
     }
@@ -1009,6 +1074,47 @@ pub fn sheets(
     only: Option<&str>,
     date: &str,
 ) -> Result<Vec<Sheet>, String> {
+    let mut output = drawings(
+        document,
+        resources,
+        language,
+        page_mm,
+        only,
+        &bench::stamp(document, date),
+    )?;
+    let total = output.len();
+    for (i, sheet) in output.iter_mut().enumerate() {
+        number(sheet, language, i + 1, total);
+    }
+    Ok(output)
+}
+
+pub(crate) fn number(sheet: &mut Sheet, language: &str, page: usize, total: usize) {
+    let label = if language == "it" {
+        format!("Pagina {page} di {total}")
+    } else {
+        format!("Page {page} of {total}")
+    };
+    let mut footer = String::new();
+    let w = f64::from(sheet.page_mm[0]) - 51.;
+    text(
+        &mut footer,
+        w,
+        f64::from(sheet.page_mm[1]) - 19.,
+        3.2,
+        &label,
+    );
+    sheet.svg = sheet.svg.replace("<!--page-->", &footer);
+}
+
+pub(crate) fn drawings(
+    document: &Value,
+    resources: &Resources,
+    language: &str,
+    page_mm: [f32; 2],
+    only: Option<&str>,
+    stamp: &str,
+) -> Result<Vec<Sheet>, String> {
     let input = if document["assembly_version"].is_null() {
         documents::load_document(document).map(|d| d["geometry"].clone())
     } else {
@@ -1019,7 +1125,6 @@ pub fn sheets(
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
     let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
     let lang = language_index(language).min(1);
-    let stamp = bench::stamp(document, date);
     let page_mm = [page_mm[0].max(page_mm[1]), page_mm[0].min(page_mm[1])];
     if let Some(rows) = rows.as_array_mut() {
         rows.sort_by_key(|row| {
@@ -1094,17 +1199,8 @@ pub fn sheets(
                 row,
                 ends,
             }
-            .page(lang, page_mm, &stamp),
+            .page(lang, page_mm, stamp),
         );
-    }
-    let total = output.len();
-    for (i, sheet) in output.iter_mut().enumerate() {
-        let label = if lang == 0 {
-            format!("Pagina {} di {total}", i + 1)
-        } else {
-            format!("Page {} of {total}", i + 1)
-        };
-        sheet.svg = sheet.svg.replace("PAGE_NUMBER", &label);
     }
     Ok(output)
 }
@@ -1230,6 +1326,59 @@ mod tests {
         };
         assert!(Job::run_json(&job.to_json()).unwrap().starts_with(b"%PDF-"));
     }
+    #[test]
+    fn direction_uses_rider_sides_and_half_degree_steps() {
+        let text = CopyText(1);
+        assert!(text
+            .phase(12., 90., true)
+            .contains("12° toward LEFT of End 1 · 3.0 mm"));
+        assert!(text
+            .phase(-12., 90., false)
+            .contains("12° toward RIGHT of TOP · 3.0 mm"));
+        assert_eq!(text.phase(-0.249, 90., true), "In phase (0°)");
+        assert!(text.phase(0.25, 90., true).contains("0.5° toward LEFT"));
+        assert!(text.phase(-90., 90., true).contains("90° (either side)"));
+    }
+
+    #[test]
+    fn butt_warning_and_trim_end_follow_the_cut_list() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        let stations: Vec<Value> = [
+            [0., 0.9],
+            [45., 0.9],
+            [60., 0.6],
+            [470., 0.6],
+            [485., 0.9],
+            [620., 0.9],
+        ]
+        .iter()
+        .map(|[s, w]| json!({"s_mm":s,"kind":"round","width_mm":28.6,"height_mm":28.6,"wall_mm":w}))
+        .collect();
+        doc["geometry"]["tube_overrides"] = json!({"top_tube":{"source":"butted witness","stock_length_mm":620,"stations":stations}});
+        let sheet = |doc: &Value| {
+            sheets(doc, &resources, "en", [279.4, 215.9], Some("top_tube"), "")
+                .unwrap()
+                .remove(0)
+                .svg
+        };
+        doc["geometry"]["joining"] = json!({"default":{"method":"tig"}});
+        let tig = sheet(&doc);
+        assert!(tig.contains("Butts · 1  0.9 mm ×"));
+        assert!(tig.contains("Trim from End"));
+        doc["geometry"]["joining"] =
+            json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});
+        let lug = sheet(&doc);
+        assert!(lug.contains("BUTT SHORT · 1") || lug.contains("BUTT SHORT · 2"));
+        assert!(lug.contains("Square cut · socket 60.0 mm"));
+        assert!(!lug.contains("Hole saw") && !lug.contains("Trim from End"));
+    }
+
     #[test]
     fn curved_bridge_cuts_still_have_two_profiles() {
         let catalog: Value =

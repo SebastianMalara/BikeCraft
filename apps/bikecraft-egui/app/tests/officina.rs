@@ -175,7 +175,7 @@ fn miter_templates_equal_studio_bytes() {
     let document = a.doc().document.clone();
     let before = snapshot(&a);
     compute_miter(&mut a, "miter_templates", "down_bb");
-    let request = json!({"document": document, "joint": "down_bb", "template_language": "en"});
+    let request = json!({"document": document, "joint": "down_bb", "template_language": "en", "print_date": bikecraft_egui::app::date(bikecraft_egui::app::unix_now())});
     let result = studio(&a.engine, "frame.miter", request.clone());
     assert_eq!(officina::miter_preview_svg(&a).as_deref(), result["template_svg"].as_str(), "the preview is the core's template");
     assert_eq!(preview_field(&a).as_deref(), result["template_svg"].as_str(), "the window shows the template");
@@ -233,7 +233,7 @@ fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
     assert!(!a.panel_pending(), "the typed study diameters stay shown");
     let shown = a.form().unwrap().field("head_lower").unwrap().value.clone();
     assert_eq!(shown.parse::<f64>().unwrap(), 36.0);
-    let request = json!({"document": document, "joint": "top_head", "template_language": "it", "head_diameters_mm": [36.0, 44.0]});
+    let request = json!({"document": document, "joint": "top_head", "template_language": "it", "print_date": bikecraft_egui::app::date(bikecraft_egui::app::unix_now()), "head_diameters_mm": [36.0, 44.0]});
     let result = studio(&a.engine, "frame.miter", request);
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "sgolatura-orizzontale-sterzo.svg");
@@ -583,6 +583,36 @@ fn pack_rows_list_every_joint_in_build_order() {
 }
 
 #[test]
+fn stay_wraps_match_the_cut_order_and_printed_seam() {
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/dropout_miters.json")).unwrap();
+    doc["geometry"]["seat_od"] = json!(38.);
+    doc["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.2}});
+    for lang in [Lang::It, Lang::En] {
+        let mut a = app(lang);
+        open(&mut a, doc.clone());
+        a.open_command("miter_templates");
+        let data = officina::pack_preview(&a).unwrap();
+        let revision = bikecraft_core::project_json::revision(&a.doc().document);
+        assert!(data["stamp"].as_str().unwrap().contains(&revision[..8]));
+        let templates = data["templates"].as_array().unwrap();
+        let find = |joint: &str| templates.iter().position(|t| t["joint"] == lang.t(&format!("miter.joint.{joint}"))).unwrap();
+        assert!(find("chain_left_bb") < find("chain_left_dropout"));
+        assert!(find("seat_drive_dropout") < find("seat_drive_seat"));
+        assert_ne!(templates[find("chain_left_bb")]["geometry"]["outer"], templates[find("chain_drive_bb")]["geometry"]["outer"]);
+        let (top, side, paper) = if lang == Lang::It { ("ALTO", "DESTRO", "carta 0,10 mm") } else { ("TOP", "RIGHT", "paper 0.10 mm") };
+        let geometry = &templates[find("seat_drive_seat")]["geometry"];
+        let labels = geometry["notes"]["labels"].as_array().unwrap();
+        assert!(labels.iter().any(|l| l[3] == side && l[2].as_f64().unwrap() >= 20.));
+        assert!(labels.iter().any(|l| l[3].as_str().unwrap().contains(paper)));
+        let quarters = &geometry["notes"]["quarters"];
+        assert_eq!(quarters[0], top);
+        assert_eq!(quarters[4], top);
+        assert!(!geometry["hatching"].as_array().unwrap().is_empty());
+        assert!(!geometry["tab"].as_array().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn pack_lists_skipped_joints_with_their_reason_and_no_pages() {
     let mut a = app(Lang::En);
     open(&mut a, example("mixte-curved-host-study"));
@@ -697,7 +727,7 @@ fn pack_is_one_pdf_on_the_window_paper() {
     // #293: the tube shop sheets follow the contents page.
     let request = &data["shop_sheets"];
     let catalog = bikecraft_core::Resources::from_catalog(&request["catalog"]).unwrap();
-    let shop = bikecraft_sheet_pdf::shop::sheets(&request["document"], &catalog, "en", [210., 297.], None).unwrap().len();
+    let shop = bikecraft_sheet_pdf::shop::sheets(&request["document"], &catalog, "en", [210., 297.], None, "").unwrap().len();
     assert!(shop >= 2, "{shop} tube shop sheets");
     assert_eq!(
         bikecraft_sheet_pdf::miter_pack::page_count(data.clone()).unwrap(),
@@ -716,8 +746,9 @@ fn pack_is_one_pdf_on_the_window_paper() {
 /// The tiles a template takes on A4 (the worker's own layout, in the test).
 fn tile_count(template: &Value) -> usize {
     let geometry = &template["geometry"];
-    let viewport = [210. - 24., 297. - 50. - 33.];
-    let columns = 1 + ((geometry["width"].as_f64().unwrap() - viewport[0]).max(0.) / (viewport[0] - 15.)).ceil() as usize;
+    let viewport = [210. - 24., 297. - 80. - 64.];
+    let tab = if geometry["tab"].as_array().unwrap().is_empty() { 0. } else { 10. };
+    let columns = 1 + ((geometry["width"].as_f64().unwrap() + tab - viewport[0]).max(0.) / (viewport[0] - 15.)).ceil() as usize;
     let rows = 1 + ((geometry["depth"].as_f64().unwrap() + 5. - viewport[1]).max(0.) / (viewport[1] - 15.)).ceil() as usize;
     columns * rows
 }
@@ -928,7 +959,7 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     assert_eq!(drill.len(), 1, "{joints:?}");
     assert_eq!(drill[0], &("drill:bb_shell".to_string(), "Drill wrap · Bottom bracket shell".to_string()));
     compute_miter(&mut a, "miter_templates", "drill:bb_shell");
-    let request = json!({"document": a.doc().document, "joint": "drill:bb_shell", "template_language": "en"});
+    let request = json!({"document": a.doc().document, "joint": "drill:bb_shell", "template_language": "en", "print_date": bikecraft_egui::app::date(bikecraft_egui::app::unix_now())});
     let result = studio(&a.engine, "frame.miter", request);
     assert_eq!(preview_field(&a).as_deref(), result["template_svg"].as_str());
     assert!(texts(&a).iter().any(|t| t.contains("2 holes")), "{:?}", texts(&a));

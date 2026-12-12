@@ -98,6 +98,20 @@ impl EndView {
     }
 }
 
+/// Wall at the joint and distance to the thin middle, in mm. The cut
+/// list and the drawing must agree on where the reinforcement stops.
+pub fn butt(report: &Value) -> Option<[f64; 2]> {
+    let profile: Vec<[f64; 2]> =
+        serde_json::from_value(report["source"]["wall_stations_from_joint_mm"].clone()).ok()?;
+    let thin = profile.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+    let thick = profile.iter().map(|p| p[1]).fold(0., f64::max);
+    if thick - thin < 0.01 {
+        return None;
+    }
+    let start = profile.iter().find(|p| p[1] <= thin + 1e-9)?[0];
+    Some([profile.first()?[1], start])
+}
+
 pub fn stamp(document: &Value, date: &str) -> String {
     let revision = crate::project_json::revision(document);
     let mut stamp = format!("rev {}", &revision[..8]);
