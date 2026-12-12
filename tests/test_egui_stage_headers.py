@@ -17,7 +17,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     for filename in (
         "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "export-worker.js",
         "export/bikecraft_export.js", "export/bikecraft_export_bg.wasm",
-        "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
+        "fonts/DejaVuSans-subset.ttf", "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
         "i18n/lang.en.json", "index.html",
     ):
         path = web / filename
