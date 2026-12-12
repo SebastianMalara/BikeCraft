@@ -176,12 +176,12 @@
     "pt": "Novo projeto a partir de um modelo"
   },
   "template_start_help": {
-    "it": "Un template «Progetto intero» si apre com’era; gli altri tipi si applicano a un telaio vuoto.",
-    "en": "An “Entire project” template opens as it was saved; other kinds are applied to a blank frame.",
-    "de": "Eine Vorlage „Ganzes Projekt“ öffnet sich wie gespeichert; andere Arten werden auf einen leeren Rahmen angewendet.",
-    "es": "Una plantilla «Proyecto completo» se abre tal como se guardó; los demás tipos se aplican a un cuadro vacío.",
-    "fr": "Un modèle « Projet entier » s’ouvre tel qu’il a été enregistré ; les autres types s’appliquent à un cadre vide.",
-    "pt": "Um modelo «Projeto inteiro» abre como foi guardado; os outros tipos aplicam-se a um quadro vazio."
+    "it": "Scegli una revisione dall’archivio o apri un file template.",
+    "en": "Choose an archived revision or open a template file.",
+    "de": "Wählen Sie einen archivierten Stand oder öffnen Sie eine Vorlagendatei.",
+    "es": "Elige una revisión archivada o abre un archivo de plantilla.",
+    "fr": "Choisissez une révision archivée ou ouvrez un fichier modèle.",
+    "pt": "Escolha uma revisão arquivada ou abra um ficheiro de modelo."
   },
   "template_start": {
     "it": "Scegli un template…",
@@ -215,14 +215,6 @@
     "fr": "Ouvrez un projet pour en créer un modèle.",
     "pt": "Abra um projeto para criar um modelo a partir dele."
   },
-  "template_drawing_only": {
-    "it": "Questo template cambia le impostazioni del disegno di Studio (visibilità o tavola) e qui non si applica al progetto.",
-    "en": "This template changes Studio’s drawing settings (visibility or sheet) and does not apply to the project here.",
-    "de": "Diese Vorlage ändert die Zeichnungseinstellungen von Studio (Sichtbarkeit oder Blatt) und wird hier nicht auf das Projekt angewendet.",
-    "es": "Esta plantilla cambia los ajustes del dibujo de Studio (visibilidad o lámina) y aquí no se aplica al proyecto.",
-    "fr": "Ce modèle modifie les réglages du dessin de Studio (visibilité ou planche) et ne s’applique pas au projet ici.",
-    "pt": "Este modelo altera as definições do desenho do Studio (visibilidade ou folha) e aqui não se aplica ao projeto."
-  },
   "template_step": {
     "it": "Template:",
     "en": "Template:",
@@ -238,5 +230,37 @@
     "es": "Nuevo desde plantilla",
     "fr": "Nouveau depuis un modèle",
     "pt": "Novo a partir de modelo"
+  },
+  "template_browse_archive": {
+    "it": "Scegli dall’archivio",
+    "en": "Browse archive",
+    "de": "Archiv durchsuchen",
+    "es": "Buscar en el archivo",
+    "fr": "Parcourir les archives",
+    "pt": "Consultar o arquivo"
+  },
+  "template_save_archive": {
+    "it": "Salva come template in archivio",
+    "en": "Save as template in archive",
+    "de": "Als Vorlage im Archiv speichern",
+    "es": "Guardar como plantilla en el archivo",
+    "fr": "Archiver comme modèle",
+    "pt": "Guardar como modelo no arquivo"
+  },
+  "template_use_archive": {
+    "it": "Nuovo da template",
+    "en": "Start from template",
+    "de": "Aus Vorlage erstellen",
+    "es": "Crear desde plantilla",
+    "fr": "Créer depuis ce modèle",
+    "pt": "Criar a partir do modelo"
+  },
+  "template_drawing_apply": {
+    "it": "Apri un progetto e usa Applica template per cambiare le impostazioni del disegno.",
+    "en": "Open a project and use Apply template to change its drawing settings.",
+    "de": "Öffnen Sie ein Projekt und wählen Sie „Vorlage anwenden“, um die Zeichnungseinstellungen zu ändern.",
+    "es": "Abre un proyecto y usa Aplicar plantilla para cambiar los ajustes del dibujo.",
+    "fr": "Ouvrez un projet et utilisez Appliquer le modèle pour modifier les réglages du dessin.",
+    "pt": "Abra um projeto e use Aplicar modelo para alterar as definições do desenho."
   }
 }

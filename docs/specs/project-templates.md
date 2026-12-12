@@ -51,3 +51,9 @@ Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e
 ## Copertura
 
 The template can preserve a calibrated photo. Validation against a photograph of a measured bicycle remains open.
+
+## Reuse a project from the archive
+
+In **Reusable templates**, choose **Entire project** and **Save as template in archive**. Online keeps the snapshot in this browser’s revision archive. Self-hosted keeps it in the server’s project archive. The archive’s usual size limits and access rules apply.
+
+Use **Browse archive** in **Reusable templates**, then **Start from template** beside any revision. This opens a new, unsaved project with the archived name and settings. Edits to the new project leave the archived revision available for reuse. In Online, **Reusable templates** is also available on Start. Download and import template files to transfer projects, individual groups, or drawing settings between installations.

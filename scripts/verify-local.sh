@@ -145,6 +145,7 @@ verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
 verify guarded-transaction "$node_bin" scripts/guarded_transaction_smoke.cjs
 verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
 verify archive-encrypted-share "$node_bin" scripts/studio_archive_share_smoke.cjs
+verify project-templates "$node_bin" scripts/studio_project_templates_smoke.cjs
 verify shared-archive "$BIKECRAFT_PY312" scripts/studio_shared_archive_smoke.py
 verify public-archive "$BIKECRAFT_PY312" scripts/studio_public_archive_smoke.py
 verify public-archive-management "$BIKECRAFT_PY312" scripts/studio_public_manage_smoke.py

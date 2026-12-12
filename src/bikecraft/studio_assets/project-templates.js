@@ -1,4 +1,4 @@
-import {text} from "./i18n.js";
+import {bindMessage, text} from "./i18n.js";
 
 const descriptions = {
   project: "template.description.project",
@@ -12,7 +12,7 @@ const descriptions = {
   rider: "template.description.rider",
 };
 
-export function bindProjectTemplates({entry, dialog, extract, apply, download, isAssembly}) {
+export function bindProjectTemplates({entry, dialog, extract, apply, download, isAssembly, browseArchive, saveArchive}) {
   const get = id => dialog.querySelector("#template-" + id);
   const form = dialog.querySelector("form");
   const kind = get("kind");
@@ -41,19 +41,25 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
     entry.focus();
   }
 
+  function showKind() {
+    get("description").textContent = text(descriptions[kind.value]);
+    get("save-archive").hidden = kind.value !== "project";
+  }
+
   entry.addEventListener("click", () => {
     if (!ready) return;
     candidate = undefined;
     reading = false;
     importRevision++;
     get("export-details").open = false;
+    get("archive-status").hidden = true;
     get("summary").textContent = "";
     get("file").value = "";
     for (const value of ["components", "rider"]) {
       kind.querySelector('option[value="' + value + '"]').disabled = !isAssembly();
     }
     if (kind.selectedOptions[0]?.disabled) kind.value = "project";
-    get("description").textContent = text(descriptions[kind.value]);
+    showKind();
     error();
     sync();
     dialog.showModal();
@@ -96,25 +102,40 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
     }
   });
 
-  kind.addEventListener("change", () => {
-    get("description").textContent = text(descriptions[kind.value]);
+  kind.addEventListener("change", showKind);
+
+  get("browse-archive").addEventListener("click", () => {
+    close();
+    browseArchive();
   });
 
-  get("save").addEventListener("click", async () => {
+  async function save(button, work) {
+    if (!ready || busy) return;
     busy = true;
     error();
     sync();
     try {
-      const {template} = await extract(kind.value);
-      download(JSON.stringify(template, null, 2) + "\n", "application/json", "bikecraft-" + template.kind + ".template.json");
+      await work();
     } catch (failure) {
       if (dialog.open) error(failure.message);
     } finally {
       busy = false;
       sync();
-      if (dialog.open && get("error").hidden) get("save").focus();
+      if (dialog.open && get("error").hidden) button.focus();
     }
-  });
+  }
+
+  get("save").addEventListener("click", event => save(event.currentTarget, async () => {
+    const {template} = await extract(kind.value);
+    download(JSON.stringify(template, null, 2) + "\n", "application/json", "bikecraft-" + template.kind + ".template.json");
+  }));
+  get("save-archive").addEventListener("click", event => save(event.currentTarget, async () => {
+    const status = get("archive-status");
+    status.hidden = true;
+    const {created} = await saveArchive();
+    bindMessage(status, created ? "archive.saved" : "archive.alreadySaved");
+    status.hidden = false;
+  }));
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
