@@ -224,6 +224,9 @@ pub(crate) struct Options {
     /// #230: the project's drill rows (`bb_shell::drill_rows`); the holes on
     /// the template's member and nearer half are drawn on it.
     pub(crate) holes: Vec<Value>,
+    /// #294: the template's 1:1 geometry in millimetres, for the combined PDF
+    /// the export worker draws (`template_geometry`).
+    pub(crate) geometry: bool,
 }
 
 /// RGB bytes for contour and text, guide lines, and registration marks.
@@ -568,6 +571,40 @@ impl<'a> Template<'a> {
         self.label = language.label(joint, self.label);
         self.language = language;
         self
+    }
+
+    /// #294: the 1:1 geometry the export worker tiles onto paper.
+    pub(crate) fn geometry(&self) -> Value {
+        let hole_paths: Vec<Value> = self
+            .hole_paths()
+            .into_iter()
+            .map(|path| json!(path))
+            .collect();
+        let hole_labels: Vec<Value> = self
+            .holes
+            .iter()
+            .map(|hole| {
+                json!({
+                    "text": hole.caption[1],
+                    "x": hole.center[0] + hole.radius + 2.,
+                    "y": hole.center[1] - hole.radius - 1.,
+                })
+            })
+            .collect();
+        json!({
+            "width": self.width,
+            "depth": self.depth,
+            "clock": self.clock,
+            "outer": self.outer,
+            "inner": self.inner,
+            "mark": self.mark,
+            "mark_caption": self.mark_caption(),
+            "mark_at": self.mark.first().copied(),
+            "hole_paths": hole_paths,
+            "hole_labels": hole_labels,
+            "flat": self.flat,
+            "touches_edge": self.touches_edge,
+        })
     }
 
     pub(crate) fn export(

@@ -2346,6 +2346,8 @@ impl BikeCraftApp {
         crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
+        // #294: the all-templates pack prepares one joint per frame.
+        crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]
         io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
         self.frames += 1;

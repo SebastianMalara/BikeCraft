@@ -852,6 +852,7 @@ fn study_output(
         format: export,
         language,
         holes: ref drill_rows,
+        geometry,
     } = output;
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
         let (id, end) = name
@@ -1583,6 +1584,11 @@ fn study_output(
     if let [_, (start, end, diameters)] = envelopes.as_slice() {
         result["additional_target"] = json!({"start_mm":start,"end_mm":end,
             "outside_diameters_mm":diameters,"diameter_basis":"project"});
+    }
+    if geometry {
+        if let Some(template) = &template {
+            result["template_geometry"] = template.geometry();
+        }
     }
     if let Some(export) = export {
         let stock_code = tube["stock"]["code"].as_str().unwrap_or("CUSTOM");

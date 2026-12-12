@@ -26,6 +26,7 @@ fn run(spec: &FrameSpec, joint: &str, format: Option<Export>) -> Value {
         format,
         language: Language::En,
         holes: Vec::new(),
+        geometry: false,
     };
     study(spec, &resources(), joint, None, false, output).unwrap()
 }

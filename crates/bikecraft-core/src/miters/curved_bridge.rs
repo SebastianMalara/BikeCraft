@@ -218,6 +218,7 @@ pub(super) fn study(
         format: export,
         language,
         holes: _,
+        geometry,
     } = output;
     let Joint {
         name,
@@ -365,6 +366,11 @@ pub(super) fn study(
                 "axis_u":radial,"axis_v":normal
             });
             result["clock_wrap_mm"] = json!(clock);
+        }
+    }
+    if geometry {
+        if let Some(template) = &template {
+            result["template_geometry"] = template.geometry();
         }
     }
     if curved || export.is_some() {

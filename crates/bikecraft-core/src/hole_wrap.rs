@@ -284,6 +284,9 @@ pub(crate) fn drill_study(
         "template_svg": template.svg(),
         "limitations": ["Hole centres and outlines are developed on the outer wall at the resolved positions; mark and check them on the actual tube."],
     });
+    if output.geometry {
+        result["template_geometry"] = template.geometry();
+    }
     if let Some(format) = output.format {
         result["template_export"] =
             template.export(format, &format!("drill-{host}"), "", [diameter; 2]);

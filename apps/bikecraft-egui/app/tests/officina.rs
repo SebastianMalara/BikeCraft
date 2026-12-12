@@ -539,6 +539,135 @@ fn workshop_tree_lists_the_tubes_with_their_lengths() {
     assert!(forms::output_tree_groups(&a, Env::Model).iter().all(|g| g.label != a.lang().t("shop.entry")));
 }
 
+#[test]
+fn pack_rows_list_every_joint_in_build_order() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    let joints: Vec<String> = officina::pack_joints(&a).into_iter().map(|(id, _)| id).collect();
+    assert!(joints.first().is_some_and(|id| id == "down_bb_seat"), "build order starts at the down tube");
+    let data = officina::pack_preview(&a).expect("a full road frame has templates");
+    let rows = data["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), joints.len(), "every joint the window offers is a row");
+    let templates = data["templates"].as_array().unwrap();
+    assert_eq!(templates.len(), rows.iter().filter(|r| r["reason"].is_null()).count());
+    // The order is the builder's: down tube, top tube to the seat, top tube to
+    // the head, then the down tube to the head.
+    let label = |joint: &str| officina::miter_joints(&a).into_iter().find(|(id, _)| id == joint).unwrap().1;
+    let position = |joint: &str| rows.iter().position(|row| row["joint"] == json!(label(joint))).unwrap();
+    assert!(position("down_bb_seat") < position("top_seat"));
+    assert!(position("top_seat") < position("top_head"));
+    assert!(position("top_head") < position("down_head"));
+    // Tube section and the cut end are on each row.
+    let row = &rows[position("down_bb_seat")];
+    assert!(row["spec"].as_str().unwrap().contains("mm"), "{row}");
+    assert_eq!(row["end"], json!(a.lang().t("miter.pack.end.bb")));
+    assert_eq!(row["status"], json!(a.lang().t("miter.pack.ready")));
+}
+
+#[test]
+fn pack_lists_skipped_joints_with_their_reason_and_no_pages() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("mixte-curved-host-study"));
+    a.open_command("miter_templates");
+    let data = officina::pack_preview(&a).expect("some joints still compute");
+    let rows = data["rows"].as_array().unwrap();
+    let skipped: Vec<&Value> = rows.iter().filter(|row| !row["reason"].is_null()).collect();
+    assert!(!skipped.is_empty(), "a joint of the curved host has no template");
+    for row in &skipped {
+        assert!(row["reason"].as_str().is_some_and(|reason| !reason.is_empty()), "{row}");
+        assert_eq!(row["status"], json!(a.lang().t("miter.pack.skipped")));
+    }
+    // A skipped row has no template, so the worker gives it no pages.
+    let joint = skipped[0]["joint"].as_str().unwrap();
+    assert!(data["templates"].as_array().unwrap().iter().all(|t| t["joint"] != joint));
+}
+
+#[test]
+fn pack_uses_the_window_paper_and_the_head_override() {
+    let mut a = app(Lang::It);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    a.form_select("paper", "a3".into());
+    let data = officina::pack_preview(&a).unwrap();
+    assert_eq!(data["paper"], json!("a3"), "one paper size per file");
+    assert!(data["notes"].as_array().unwrap().is_empty(), "no custom head yet");
+
+    a.form_select("joint", "top_head".into());
+    a.form_instant("head_override", "true");
+    set(&mut a, "head_lower", "36");
+    set(&mut a, "head_upper", "44");
+    a.form_action("compute");
+    assert_eq!(error(&a), None);
+    let data = officina::pack_preview(&a).unwrap();
+    assert_eq!(data["notes"], json!([a.lang().t("miter.pack.customHead")]));
+    // The head joints' templates are calculated with the study diameters.
+    let request = json!({"document": a.doc().document, "joint": "top_head", "template_language": "it",
+        "head_diameters_mm": [36.0, 44.0], "include_template_geometry": true});
+    let report = studio(&a.engine, "frame.miter", request);
+    let template = data["templates"].as_array().unwrap().iter().find(|t| t["joint"] == json!(a.lang().t("miter.joint.top_head"))).unwrap();
+    assert_eq!(template["geometry"]["width"], report["template_geometry"]["width"]);
+}
+
+#[test]
+fn pack_prepares_with_progress_and_cancel() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    let total = officina::pack_joints(&a).len();
+    assert_eq!(officina::pack_progress(&a), None, "nothing running yet");
+    a.form_action("pack");
+    assert_eq!(officina::pack_progress(&a), Some((0, total)));
+    let ctx = egui::Context::default();
+    officina::pack_step(&mut a, &ctx);
+    assert_eq!(officina::pack_progress(&a), Some((1, total)), "one joint per frame");
+    let form = a.form().unwrap();
+    let preparing = form.field("pack").unwrap();
+    assert!(!preparing.enabled, "the button is disabled while it prepares");
+    assert!(preparing.label.starts_with("Preparing 1 of"), "{}", preparing.label);
+    assert!(form.field("pack_cancel").is_some(), "Cancel sits next to it");
+    a.form_action("pack_cancel");
+    assert_eq!(officina::pack_progress(&a), None, "Cancel stops the preparation");
+    assert_eq!(error(&a), None);
+    assert!(texts(&a).contains(&a.lang().t("miter.pack.cancelled").to_string()));
+    // Nothing was written: preparing again starts from the first joint.
+    a.form_action("pack");
+    assert_eq!(officina::pack_progress(&a), Some((0, total)));
+    a.form_action("pack_cancel");
+}
+
+#[test]
+fn pack_is_one_pdf_on_the_window_paper() {
+    let mut a = app(Lang::En);
+    open(&mut a, example("albarda-m"));
+    a.open_command("miter_templates");
+    let before = snapshot(&a);
+    let (name, bytes) = file(&mut a, "pack");
+    let project = officina::project_name(&a);
+    let expected = officina::file_name(a.lang(), "file.miterPackName", &[("project", &project), ("paper", "A4")], "pdf");
+    assert_eq!(name, expected);
+    assert!(bytes.starts_with(b"%PDF"), "one PDF file");
+    let data = officina::pack_preview(&a).unwrap();
+    let pages = 1 + data["templates"].as_array().unwrap().iter().map(tile_count).sum::<usize>();
+    assert_eq!(bikecraft_sheet_pdf::miter_pack::page_count(data.clone()).unwrap(), pages, "contents page plus every tile");
+    assert!(bytes.len() > 2_000, "one PDF with the templates");
+    a.form_select("paper", "a3".into());
+    let (name, a3) = file(&mut a, "pack");
+    let expected = officina::file_name(a.lang(), "file.miterPackName", &[("project", &project), ("paper", "A3")], "pdf");
+    assert_eq!(name, expected);
+    assert!(a3.len() != bytes.len(), "A3 lays the templates out again");
+    assert_eq!(snapshot(&a), before);
+}
+
+/// The tiles a template takes on A4 (the worker's own layout, in the test).
+fn tile_count(template: &Value) -> usize {
+    let geometry = &template["geometry"];
+    let viewport = [210. - 24., 297. - 50. - 33.];
+    let columns = 1 + ((geometry["width"].as_f64().unwrap() - viewport[0]).max(0.) / (viewport[0] - 15.)).ceil() as usize;
+    let rows = 1 + ((geometry["depth"].as_f64().unwrap() + 5. - viewport[1]).max(0.) / (viewport[1] - 15.)).ceil() as usize;
+    columns * rows
+}
+
 /// Light and dark screenshots at 1440 × 900 of every P3 panel (`BIKECRAFT_SHOTS`).
 #[test]
 fn officina_screenshots() {

@@ -70,6 +70,9 @@ pub enum Job {
         seam: String,
         labels: Vec<[String; 4]>,
     },
+    /// #294: every miter template in one PDF ([`crate::miter_pack`]), laid out and
+    /// drawn in the worker so the startup module keeps no page code.
+    MiterPack { data: Value },
 }
 
 /// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
@@ -160,6 +163,7 @@ impl Job {
                 seam,
                 labels,
             } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
+            Self::MiterPack { data } => crate::miter_pack::encode(data),
         }
     }
 
