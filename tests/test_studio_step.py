@@ -253,6 +253,24 @@ def test_direct_step_exports_expire_by_age_and_count(studio, output, monkeypatch
 
 
 @requires_native
+def test_direct_step_cleanup_leaves_symlinked_directory_alone(studio, output, monkeypatch, tmp_path):
+    saved = tmp_path / 'saved'
+    old = saved / 'step-ocp-project'
+    old.mkdir(parents=True)
+    file = old / 'model.step'
+    file.write_bytes(b'CLI output')
+    stamp = time.time() - 40 * 86400
+    os.utime(old, (stamp, stamp))
+    output.symlink_to(saved, target_is_directory=True)
+    monkeypatch.setattr(step_ocp, 'build_new_step', direct_step_build([]))
+    _, initial = request(studio, 'GET', '/api/project')
+    code, reply = request(studio, 'POST', '/api/step-build',
+                          {'document': tubular_frame(), 'core': initial['core']}, initial['token'])
+    assert code == 200, reply
+    assert file.read_bytes() == b'CLI output'
+
+
+@requires_native
 def test_direct_step_download_racing_cleanup_serves_the_opened_file(studio, output, monkeypatch):
     _, initial = request(studio, 'GET', '/api/project')
     payload = {'document': tubular_frame(), 'core': initial['core']}

@@ -495,17 +495,19 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
     def prune_direct_exports(root, artifacts):
         """Delete expired or surplus direct exports and their download links."""
+        if root.is_symlink():  # A linked directory may contain user-managed files.
+            return
         cutoff = time.time() - retention_days() * 86400
         try:
             folders = []
-            for folder in Path(root).iterdir():
+            for folder in root.iterdir():
                 if not folder.name.startswith(DIRECT_EXPORT_PREFIXES) or folder.is_symlink() or not folder.is_dir():
                     continue
                 try: folders.append((folder.stat().st_mtime, folder))
                 except OSError: continue
         except OSError:
             return
-        removed = []
+        removed = set()
         for index, (stamp, folder) in enumerate(sorted(folders, key=lambda item: item[0], reverse=True)):
             if index < DIRECT_EXPORT_KEEP and stamp >= cutoff: continue
             try:
@@ -513,13 +515,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 shutil.rmtree(folder)
             except OSError:
                 continue
-            removed.append(resolved)
+            removed.add(resolved)
         if not removed: return
         with download_lock:
-            for url in [url for url, target in artifacts.items()
-                        if isinstance(target, dict) and (target.get('freecad') or target.get('step'))
-                        and any(Path(target['path']).resolve().is_relative_to(folder) for folder in removed)]:
-                del artifacts[url]
+            # Other export routes can register downloads during cleanup.
+            for url, target in list(artifacts.items()):
+                if isinstance(target, dict) and (target.get('freecad') or target.get('step')):
+                    if target['resolved'].parent in removed:
+                        del artifacts[url]
 
     def public_job(job, artifacts=artifacts, job_downloads=job_downloads):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
