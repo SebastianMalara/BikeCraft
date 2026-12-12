@@ -90,6 +90,9 @@ struct Words {
     bottom: &'static str,
     no_pages: &'static str,
     shop: &'static str,
+    front: &'static str,
+    back: &'static str,
+    asymmetric: &'static str,
 }
 
 fn words(language: &str) -> Words {
@@ -113,6 +116,9 @@ fn words(language: &str) -> Words {
             bottom: "BOTTOM",
             no_pages: "—",
             shop: "Tube shop sheets: pages {range}",
+            front: "FRONT",
+            back: "BACK",
+            asymmetric: "Asymmetric cope: put FRONT on the forward side of the tube.",
         },
         "de" => Words {
             title: "Alle Ausklinkschablonen 1:1",
@@ -133,6 +139,9 @@ fn words(language: &str) -> Words {
             bottom: "UNTEN",
             no_pages: "—",
             shop: "Rohr-Werkstattblätter: Seiten {range}",
+            front: "VORN",
+            back: "HINTEN",
+            asymmetric: "Asymmetrische Ausklinkung: VORN auf die Vorderseite des Rohrs legen.",
         },
         "es" => Words {
             title: "Todas las plantillas de entallado 1:1",
@@ -153,6 +162,9 @@ fn words(language: &str) -> Words {
             bottom: "ABAJO",
             no_pages: "—",
             shop: "Hojas de taller de los tubos: páginas {range}",
+            front: "DELANTERO",
+            back: "TRASERO",
+            asymmetric: "Entallado asimétrico: DELANTERO va en el lado delantero del tubo.",
         },
         "fr" => Words {
             title: "Tous les gabarits de grugeage 1:1",
@@ -173,6 +185,9 @@ fn words(language: &str) -> Words {
             bottom: "BAS",
             no_pages: "—",
             shop: "Fiches d’atelier des tubes : pages {range}",
+            front: "AVANT",
+            back: "ARRIÈRE",
+            asymmetric: "Grugeage asymétrique : placez AVANT sur le côté avant du tube.",
         },
         "pt" => Words {
             title: "Todos os moldes de entalhe 1:1",
@@ -193,6 +208,9 @@ fn words(language: &str) -> Words {
             bottom: "FUNDO",
             no_pages: "—",
             shop: "Folhas de oficina dos tubos: páginas {range}",
+            front: "FRENTE",
+            back: "TRÁS",
+            asymmetric: "Recorte assimétrico: FRENTE fica no lado da frente do tubo.",
         },
         _ => Words {
             title: "Tutte le dime intestature 1:1",
@@ -213,6 +231,9 @@ fn words(language: &str) -> Words {
             bottom: "BASSO",
             no_pages: "—",
             shop: "Schede d’officina dei tubi: pagine {range}",
+            front: "ANTERIORE",
+            back: "POSTERIORE",
+            asymmetric: "Sgolatura asimmetrica: ANTERIORE va sul lato anteriore del tubo.",
         },
     }
 }
@@ -259,6 +280,16 @@ struct Geometry {
     hole_labels: Vec<HoleLabel>,
     #[serde(default)]
     flat: bool,
+    /// #295: the seat tube's FRONT and BACK generators, in wrap millimetres.
+    #[serde(default)]
+    frame_plane: Option<FramePlane>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Copy)]
+struct FramePlane {
+    front: f64,
+    back: f64,
+    asymmetric: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -908,10 +939,34 @@ fn template_sheet(
             ));
         }
     }
+    // #295: the seat tube's frame-plane generators, as on the single template.
+    if let Some(plane) = geometry.frame_plane {
+        for x in [plane.front, plane.back] {
+            path(
+                &mut svg,
+                &[[x, 0.], [x, geometry.depth]].map(map),
+                &ink.mark,
+                0.4,
+                "",
+            );
+        }
+    }
     svg.push_str("</g>");
-    // Orientation labels, on the first tile only.
+    if geometry.frame_plane.is_some_and(|plane| plane.asymmetric) {
+        svg.push_str(&format!(
+            r#"<text x="{MARGIN}" y="40" font-size="3.4" fill="{}" font-weight="bold">{}</text>"#,
+            ink.mark,
+            esc(words.asymmetric)
+        ));
+    }
+    // Orientation labels, on the first tile only: FRONT/BACK on a seat tube.
+    let [first, middle] = if geometry.frame_plane.is_some() {
+        [words.front, words.back]
+    } else {
+        [words.top, words.bottom]
+    };
     if plan.line == 0 && !geometry.flat {
-        for (index, label) in [(0, words.top), (2, words.bottom), (4, words.top)] {
+        for (index, label) in [(0, first), (2, middle), (4, first)] {
             let Some(line) = geometry.clock.get(index) else {
                 continue;
             };
@@ -1119,6 +1174,7 @@ mod tests {
             hole_paths: Vec::new(),
             hole_labels: Vec::new(),
             flat: false,
+            frame_plane: None,
         }
     }
 
@@ -1260,6 +1316,37 @@ mod tests {
         // A project the shop sheets cannot draw still gets its templates.
         pack.shop_sheets.as_mut().unwrap().document = serde_json::json!({});
         assert_eq!(pages(&pack).unwrap().len(), 1 + 6);
+    }
+
+    /// #295: a seat-tube cope keeps its FRONT/BACK lines and, when the cope is
+    /// asymmetric, says which side goes forward.
+    #[test]
+    fn a_seat_tube_template_marks_front_and_back() {
+        let mut pack = pack("a4", vec![(120., 90.)]);
+        pack.templates[0].geometry.frame_plane = Some(FramePlane {
+            front: 0.,
+            back: 60.,
+            asymmetric: true,
+        });
+        let sheets = pages(&pack).unwrap();
+        let svg = &sheets[1].svg;
+        assert!(
+            svg.contains(">FRONT<") && svg.contains(">BACK<") && !svg.contains(">TOP<"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("M12.000 50.000 L12.000 140.000")
+                && svg.contains("M72.000 50.000 L72.000 140.000"),
+            "{svg}"
+        );
+        assert!(svg.contains("Asymmetric cope"));
+        pack.templates[0]
+            .geometry
+            .frame_plane
+            .as_mut()
+            .unwrap()
+            .asymmetric = false;
+        assert!(!pages(&pack).unwrap()[1].svg.contains("Asymmetric cope"));
     }
 
     #[test]

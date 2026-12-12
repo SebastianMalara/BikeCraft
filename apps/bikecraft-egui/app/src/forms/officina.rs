@@ -1732,8 +1732,9 @@ fn pack_data(app: &BikeCraftApp, run: &PackRun) -> Result<Value, String> {
         "language": lang.code(),
         "rows": rows,
         "templates": templates,
-        // #293: the tube shop sheets go right after the contents page.
-        "shop_sheets": {"document": run.document, "catalog": {"tubes": app.engine.resources().tubes}},
+        // #293: the tube shop sheets go right after the contents page. They
+        // solve the project's own head tube, so not with the study diameters.
+        "shop_sheets": run.head.is_none().then(|| json!({"document": run.document, "catalog": {"tubes": app.engine.resources().tubes}})),
     }))
 }
 
