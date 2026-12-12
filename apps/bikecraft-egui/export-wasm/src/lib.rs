@@ -17,9 +17,3 @@ pub fn set_fonts(sans: Vec<u8>, mono: Vec<u8>) {
 pub fn run(job: &str) -> Result<Vec<u8>, JsError> {
     Job::run_json(job).map_err(|error| JsError::new(&error))
 }
-
-/// The job format this module reads (`bikecraft_sheet_pdf::job::VERSION`).
-#[wasm_bindgen]
-pub fn job_version() -> u32 {
-    bikecraft_sheet_pdf::job::VERSION
-}
