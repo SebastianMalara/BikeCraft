@@ -227,3 +227,65 @@ fn p4_rider_screenshots() {
         }
     }
 }
+
+fn guide(app: &BikeCraftApp, keys: &[&str]) -> String {
+    let form = app.form().unwrap();
+    let diagram = form.fields.iter().find(|f| matches!(f.kind, Kind::Diagram { .. })).expect("rider diagram");
+    let Kind::Diagram { marks, .. } = &diagram.kind else { unreachable!() };
+    let linked: Vec<_> = form.fields.iter().filter_map(|f| f.letter.map(|l| (l, f.key.as_str()))).collect();
+    assert_eq!(linked, ('A'..='Z').zip(keys.iter().copied()).collect::<Vec<_>>());
+    assert_eq!(marks.iter().map(|m| m.0).collect::<String>(), linked.iter().map(|p| p.0).collect::<String>());
+    diagram.hint.clone().unwrap()
+}
+
+#[test]
+fn body_guide_tracks_prefill_edits_and_saved_sources() {
+    let mut app = app();
+    app.open_command("rider_profile");
+    let readings = |a: &BikeCraftApp| guide(a, &["height_mm", "inseam_mm", "torso_mm", "arm_mm", "foot_mm"]);
+    assert!(!readings(&app).contains("ANSUR"));
+    set(&mut app, "height_mm", "1756");
+    set(&mut app, "reference_group", "male");
+    app.form_action("prefill");
+    assert_eq!(readings(&app).matches("ANSUR II").count(), 4);
+    set(&mut app, "inseam_mm", "821");
+    let edited = readings(&app);
+    assert!(edited.contains("821.0 mm") && edited.contains("Measured"));
+    assert_eq!(edited.matches("ANSUR II").count(), 3);
+    assert!(app.apply_panel());
+    app.close_panel();
+    app.open_command("rider_profile");
+    assert_eq!(readings(&app), edited);
+    app.settings.units = bikecraft_egui::settings::Units::Inches;
+    app.reset_draft();
+    assert!(readings(&app).contains("32.32 in"));
+    assert_eq!(readings(&app).matches("ANSUR II").count(), 3);
+}
+
+#[test]
+fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
+    let mut app = app();
+    app.open_command("shoes");
+    let readings = |a: &BikeCraftApp| guide(a, &["fore_aft_mm", "lateral_offset_mm", "cleat_stack_mm"]);
+    set(&mut app, "mounting", "clipless");
+    set(&mut app, "lateral_offset_mm", "-4");
+    set(&mut app, "cleat_stack_mm", "9");
+    assert!(readings(&app).contains("9.0 mm"));
+    assert!(app.apply_panel());
+    app.form_select("side", "right".into());
+    set(&mut app, "mounting", "platform");
+    set(&mut app, "lateral_offset_mm", "7");
+    set(&mut app, "fore_aft_reference", "heel");
+    let preview = readings(&app);
+    assert!(preview.contains("175.0 mm") && preview.contains("95.0 mm"), "{preview}");
+    assert!(preview.contains("0.0 mm") && preview.contains("243.0 mm"), "{preview}");
+    assert!(app.apply_panel());
+    let feet = &app.doc().drawing.scene["drivetrain"]["pedal_fit"]["feet"];
+    let lateral = |side: &str| feet[side]["pedal_axis_point_mm"][1].as_f64().unwrap();
+    assert_eq!(lateral("left") - lateral("right"), 243.);
+    assert_eq!(readings(&app), preview);
+    set(&mut app, "lateral_offset_mm", "-");
+    assert!(!readings(&app).contains("243.0 mm"));
+    set(&mut app, "mounting", "none");
+    assert!(!readings(&app).contains("175.0 mm"));
+}

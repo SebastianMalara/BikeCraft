@@ -132,16 +132,44 @@ pub(super) fn store(app: &mut BikeCraftApp, key: &str, value: &Value) {
     app.reset_draft();
 }
 
+// A saved or pending estimate becomes a measurement as soon as the rider edits it.
+fn estimated_reading(units: crate::settings::Units, saved: &Value, prefill: &Value, field: &Field, text: &str) -> bool {
+    (text == field.value && saved.as_array().is_some_and(|keys| keys.iter().any(|k| k == &field.key)))
+        || prefill[&field.key].as_f64().is_some_and(|v| text == units.format(v))
+}
+
 fn profile(ctx: &Ctx) -> Form {
     let rider = &ctx.app.doc().document["rider"];
     let body = &rider["body_measurements"];
     let mut form = Form::default();
-    for (key, _, _) in BODY {
-        form.push(
-            ctx.num(key, &format!("riderProfile.field.{key}"), Unit::Mm, body[key].as_f64())
-                .hint(ctx.t(&format!("riderProfile.method.{key}"))),
-        );
+    let mut readings = Vec::new();
+    let prefill = setting(ctx, "prefill_values");
+    let marks = vec![
+        ('A', [19. / 240., 79. / 210.]),
+        ('B', [95. / 240., 150. / 210.]),
+        ('C', [95. / 240., 68. / 210.]),
+        ('D', [192. / 240., 19. / 210.]),
+        ('E', [173. / 240., 184. / 210.]),
+    ];
+    let body_guide = Kind::Diagram { svg: include_str!("../../assets/rider-body.svg").into(), height: 208., marks };
+    form.push(Field::new("body_guide", ctx.t("riderGuide.body"), body_guide, ""));
+    for (letter, (key, _, _)) in ('A'..).zip(BODY) {
+        let field = ctx
+            .num(key, &format!("riderProfile.field.{key}"), Unit::Mm, body[key].as_f64())
+            .letter(letter)
+            .hint(ctx.t(&format!("riderProfile.method.{key}")));
+        let text = ctx.app.panel().and_then(|p| p.draft.get(form.fields.len())).map_or(field.value.as_str(), |v| v.trim());
+        let value = parse(ctx.units, Unit::Mm, text);
+        let mut line = format!("{letter}  {} · {}", field.label, ctx.mm(value));
+        if value.is_some() {
+            let estimated = estimated_reading(ctx.units, &body["estimated_fields"], &prefill, &field, text);
+            line.push_str(" · ");
+            line.push_str(ctx.lang.t(if estimated { "riderGuide.estimate" } else { "library.basis.measured" }));
+        }
+        readings.push(line);
+        form.push(field);
     }
+    form.fields[0].hint = Some(readings.join("\n"));
     form.push(ctx.choice(
         "provenance",
         "riderProfile.provenance",
@@ -311,14 +339,13 @@ fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let estimate = anthropometry::estimate_body_from_height(height, group).map_err(|e| e.message)?;
     let mut prefill = json!(estimate);
     let units = app.settings.units;
-    let old_estimates = rider["body_measurements"]["estimated_fields"].as_array().cloned().unwrap_or_default();
+    let saved = rider["body_measurements"]["estimated_fields"].clone();
     let pending_estimates = setting(&context(app), "prefill_values");
     let replace = values["replace_manual"] == true;
     let panel = app.panel_mut().expect("active form");
     for (key, _, _) in BODY.into_iter().skip(1) {
         let i = form.fields.iter().position(|f| f.key == key).expect("body field");
-        let previously_estimated = (old_estimates.iter().any(|f| f == key) && panel.draft[i] == form.fields[i].value)
-            || pending_estimates[key].as_f64().is_some_and(|v| panel.draft[i] == format(units, Unit::Mm, v));
+        let previously_estimated = estimated_reading(units, &saved, &pending_estimates, &form.fields[i], &panel.draft[i]);
         if replace || values[key].is_null() || previously_estimated {
             panel.draft[i] = format(units, Unit::Mm, prefill[key].as_f64().expect("body estimate"));
         } else {
@@ -519,16 +546,16 @@ fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
 }
 
 const SHOE: &[(&str, &str, Unit, f64)] = &[
+    ("fore_aft_mm", "p4.shoeDistance", Unit::Mm, 95.),
+    ("lateral_offset_mm", "shoe.lateral", Unit::Mm, 0.),
+    ("cleat_stack_mm", "shoe.cleatStack", Unit::Mm, 6.),
     ("length_mm", "shoe.length", Unit::Mm, 270.),
     ("width_mm", "shoe.width", Unit::Mm, 100.),
-    ("fore_aft_mm", "shoe.toeDistance", Unit::Mm, 95.),
     ("height_mm", "shoe.height", Unit::Mm, 48.),
-    ("lateral_offset_mm", "shoe.lateral", Unit::Mm, 0.),
     ("pitch_deg", "shoe.pitch", Unit::Deg, 0.),
     ("yaw_deg", "shoe.yaw", Unit::Deg, 0.),
     ("cleat_length_mm", "shoe.cleatLength", Unit::Mm, 35.),
     ("cleat_width_mm", "shoe.cleatWidth", Unit::Mm, 35.),
-    ("cleat_stack_mm", "shoe.cleatStack", Unit::Mm, 6.),
 ];
 
 fn shoes(ctx: &Ctx) -> Form {
@@ -540,9 +567,8 @@ fn shoes(ctx: &Ctx) -> Form {
     }
     let side = ctx.sel("side", "left");
     let shoe = &drive["pedal_fit"][side.as_str()];
-    let reference = shoe["fore_aft_reference"].as_str().unwrap_or("toe");
     form.push(
-        ctx.choice("side", "lean.side", choices(ctx, &[("left", "drive.leftShoe"), ("right", "drive.rightShoe")]), &side)
+        ctx.choice("side", "riderProfile.field.foot_mm", choices(ctx, &[("left", "drive.leftShoe"), ("right", "drive.rightShoe")]), &side)
             .behaviour(Behaviour::Selector),
     );
     form.push(ctx.choice(
@@ -551,28 +577,75 @@ fn shoes(ctx: &Ctx) -> Form {
         choices(ctx, &[("none", "drive.noShoe"), ("platform", "drive.platform"), ("clipless", "drive.clipless")]),
         shoe["mounting"].as_str().unwrap_or("none"),
     ));
+    let guide = form.fields.len();
+    let diagram = Kind::Diagram {
+        svg: include_str!("../../assets/rider-shoes.svg").into(),
+        height: 190.,
+        marks: vec![('A', [135. / 240., 15. / 200.]), ('B', [15. / 240., 125. / 200.]), ('C', [220. / 240., 69. / 200.])],
+    };
+    form.push(Field::new("shoe_guide", ctx.t("riderGuide.shoes"), diagram, ""));
     form.push(ctx.choice(
         "fore_aft_reference",
         "drive.reference",
         choices(ctx, &[("toe", "drive.toe"), ("heel", "drive.heel")]),
-        reference,
+        shoe["fore_aft_reference"].as_str().unwrap_or("toe"),
     ));
     for &(key, label, unit, value) in SHOE {
-        let label = if key == "fore_aft_mm" && reference == "heel" {
-            "shoe.heelDistance"
-        } else if key == "fore_aft_mm" {
-            "p4.shoeDistance"
-        } else {
-            label
-        };
-        form.push(ctx.num(key, label, unit, shoe[key].as_f64().or(Some(value))));
+        let field = ctx.num(key, label, unit, shoe[key].as_f64().or(Some(value)));
+        form.push(match key {
+            "fore_aft_mm" => field.letter('A'),
+            "lateral_offset_mm" => field.letter('B'),
+            "cleat_stack_mm" => field.letter('C'),
+            _ => field,
+        });
     }
-    let result = &ctx.scene()["drivetrain"]["pedal_fit"]["feet"][side.as_str()];
-    if result.is_object() {
-        form.info("toe", &ctx.t("shoe.toeDistance"), ctx.mm(result["axle_to_toe_mm"].as_f64()));
-        form.info("heel", &ctx.t("shoe.heelDistance"), ctx.mm(result["axle_to_heel_mm"].as_f64()));
-    }
+    form.fields[guide].hint = Some(shoe_readings(ctx, &form, &side, shoe));
     form
+}
+
+fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value) -> String {
+    let draft = |key: &str| {
+        let (i, field) = form.fields.iter().enumerate().find(|(_, f)| f.key == key).expect("shoe field");
+        let text = ctx.app.panel().and_then(|p| p.draft.get(i)).map_or(field.value.as_str(), |v| v.trim());
+        (text, text != field.value)
+    };
+    let mounting = draft("mounting").0;
+    if mounting == "none" {
+        return ctx.t("drive.noShoe");
+    }
+    let mm = |key: &str| {
+        let (text, changed) = draft(key);
+        if changed {
+            parse(ctx.units, Unit::Mm, text)
+        } else {
+            // save_shoes keeps the original millimetres, even when inches round.
+            shoe[key].as_f64().or_else(|| SHOE.iter().find(|f| f.0 == key).map(|f| f.3))
+        }
+    };
+    // Until a new distance is entered, the input still uses the original datum (save_shoes).
+    let heel = if draft("fore_aft_mm").1 { draft("fore_aft_reference").0 == "heel" } else { shoe["fore_aft_reference"] == "heel" };
+    let distance = mm("fore_aft_mm");
+    let rest = mm("length_mm").zip(distance).map(|(len, d)| len - d);
+    let (toe, heel) = if heel { (rest, distance) } else { (distance, rest) };
+    let stack = if mounting == "clipless" { mm("cleat_stack_mm") } else { Some(0.) };
+    let offset = mm("lateral_offset_mm");
+    // pedal_fit::resolve places each axle at half Q plus half pedal width plus that foot's outward offset.
+    let params = &ctx.scene()["drivetrain"]["parameters"];
+    let other = if side == "left" { "right" } else { "left" };
+    let stance = offset.and_then(|v| {
+        let opposite = params["pedal_fit"][other]["lateral_offset_mm"].as_f64()?;
+        Some(params["q_factor_mm"].as_f64()? + params["pedal_width_mm"].as_f64()? + opposite + v)
+    });
+    ctx.lang.f(
+        "riderGuide.contact",
+        &[
+            ("toe", &ctx.mm(toe)),
+            ("heel", &ctx.mm(heel)),
+            ("offset", &ctx.mm(offset)),
+            ("stack", &ctx.mm(stack)),
+            ("stance", &ctx.mm(stance)),
+        ],
+    )
 }
 
 fn save_shoes(d: &Draft) -> Outcome {

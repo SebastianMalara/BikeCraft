@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="210" fill="none" stroke="black" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Right profile. Keep the hip, outside of the knee and ankle clear of the arm. -->
+  <path fill="black" fill-opacity=".09" d="M56 31C56 26 50 24 50 17C50 3 71 3 72 16L75 21L72 22Q72 29 66 27L66 34C79 49 69 62 70 78Q77 90 72 112L69 141Q72 146 69 152L65 184Q65 189 80 192Q85 198 76 198H55Q51 197 55 189L55 181Q47 164 55 148L48 109Q37 102 48 81C54 67 38 47 56 31Z"/>
+  <path d="M56 143Q61 147 68 144M58 187L60 185" opacity=".55"/>
+  <!-- Rear view, both shoulder tips and the centre of a closed fist. -->
+  <path fill="black" fill-opacity=".09" d="M134 39Q139 36 137 30C130 21 135 12 142 12C151 12 154 23 147 30Q145 37 151 39L166 43L190 45Q198 43 214 47L220 43L228 44L231 48L229 54L222 55L214 52L193 55L164 57Q158 67 158 85H126L124 63L119 85H111Q112 54 118 46Q120 42 134 39Z"/>
+  <path d="M124 50V63M142 44V75M162 50L164 57" opacity=".5"/>
+  <!-- Barefoot heel and longest toe, enlarged. -->
+  <path fill="black" fill-opacity=".09" d="M139 119L139 134Q129 156 143 156C154 156 160 147 176 154L199 156Q213 156 209 149L183 141L157 132L154 119"/>
+  <path d="M129 159H217M32 198H94" opacity=".6"/>
+  <g data-drawing-annotations="" stroke="black">
+    <path d="M60 7H14M55 198H14M19 7V198M66 34H100M61 103H100M95 34V198M90 198H100M160 46V14M224 48V14M160 19H224M135 148V189M210 152V189M135 184H210"/>
+    <path d="M50 103H75" stroke-width="4"/>
+    <g fill="black" data-drawing-annotations="" stroke="none">
+      <circle cx="66" cy="34" r="3"/><circle cx="124" cy="46" r="3"/><circle cx="160" cy="46" r="3"/><circle cx="224" cy="48" r="3"/>
+    </g>
+  </g>
+</svg>
