@@ -194,7 +194,7 @@ pub fn plan(
     let ends = if rear.is_null() {
         super::implicit_stay_projection(&mut markup, &g, view, &look, style)
     } else {
-        super::rear_projection(&mut markup, rear, view, style, &look)
+        super::rear_projection(&mut markup, rear, view, style, &look, None)
     };
     let half_width = ends
         .iter()
