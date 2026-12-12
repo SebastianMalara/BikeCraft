@@ -28,6 +28,9 @@ pub struct Part {
     pub fixed: bool,
     /// The catalogue stock length, to buy and to match a fixed layout.
     pub stock_mm: Option<f64>,
+    /// Incomplete stock identity (e.g. `CUSTOM` without a section key): keep
+    /// the member on its own piece instead of packing it with another.
+    pub separate: bool,
 }
 
 #[derive(Serialize)]
@@ -54,6 +57,8 @@ struct Row<'a> {
     cuts: Vec<Cut<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     offcut_mm: Option<f64>,
+    #[serde(skip)]
+    separate: bool,
 }
 
 /// The parts of the workshop report's `cutlist.members`: the members cut from
@@ -100,6 +105,7 @@ pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
             reversed: s["reversed"] == true,
             fixed: s["fixed_layout"] == true,
             stock_mm: Some(stock_mm),
+            separate: code == "CUSTOM",
         });
     }
     (parts, unplanned)
@@ -109,6 +115,9 @@ pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
 /// declared trims on a piece of its stock length, a plain one after the last cut.
 fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
     pieces.iter_mut().any(|piece| {
+        if piece.separate || (part.separate && !piece.cuts.is_empty()) {
+            return false;
+        }
         let length = piece.length_mm.unwrap_or(0.);
         let from = if part.fixed {
             if !piece.cuts.is_empty() || part.stock_mm.is_some_and(|l| (l - length).abs() > 0.5) {
@@ -126,6 +135,9 @@ fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
                 to_mm: from + part.cut_mm,
                 reversed: part.reversed,
             });
+            if part.separate {
+                piece.separate = true;
+            }
         }
         fits
     })
@@ -199,6 +211,7 @@ pub fn plan_parts(
                 length_mm: Some(length),
                 cuts: Vec::new(),
                 offcut_mm: None,
+                separate: false,
             });
         }
     }
@@ -222,6 +235,7 @@ pub fn plan_parts(
             reversed: false,
         }],
         offcut_mm: None,
+        separate: false,
     };
     // First fit, longest cut first; equal cuts keep the cut-list order.
     let mut left: Vec<&Part> = parts.iter().collect();
@@ -246,6 +260,7 @@ pub fn plan_parts(
             length_mm: part.stock_mm,
             cuts: Vec::new(),
             offcut_mm: None,
+            separate: false,
         }];
         if place(&mut new, part, kerf) {
             pieces.extend(new);
@@ -398,6 +413,7 @@ mod tests {
                         reversed: p["reversed"] == true,
                         fixed: fixture["catalog_butts_mm"].get(spec).is_some(),
                         stock_mm: None,
+                        separate: false,
                     }
                 })
                 .collect();
@@ -463,6 +479,7 @@ mod tests {
             reversed: false,
             fixed: false,
             stock_mm: Some(1000.),
+            separate: false,
         };
         let parts = vec![
             part("a", 600.),
@@ -527,5 +544,41 @@ mod tests {
             .contains(r#""H1","Z","hand","wall""#));
         let bad = json!({"members": members, "hand": [["Z", "600 x0"]]});
         assert_eq!(run(&bad).unwrap_err(), INVALID);
+    }
+
+    #[test]
+    fn custom_tubes_with_the_same_source_stay_on_separate_pieces() {
+        let members = json!([
+            {
+                "id": "top_tube",
+                "lengths": {"cut_mm": 500.},
+                "stock": {"code": "CUSTOM", "source": "Columbus", "length_mm": 1000., "fixed_layout": false},
+                "cuts": []
+            },
+            {
+                "id": "down_tube",
+                "lengths": {"cut_mm": 400.},
+                "stock": {"code": "CUSTOM", "source": "Columbus", "length_mm": 1000., "fixed_layout": false},
+                "cuts": []
+            }
+        ]);
+        let (out, _) = plan("p", &members, &json!({"kerf_mm": 2.5})).unwrap();
+        let pieces = out["pieces"].as_array().unwrap();
+        assert_eq!(pieces.len(), 2, "{out}");
+        assert_eq!(pieces[0]["spec"], json!("CUSTOM Columbus"));
+        assert_eq!(pieces[1]["spec"], json!("CUSTOM Columbus"));
+        assert_eq!(pieces[0]["cuts"][0]["member"], json!("top_tube"));
+        assert_eq!(pieces[1]["cuts"][0]["member"], json!("down_tube"));
+        // One piece in hand is not shared between two custom members either.
+        let (out, _) = plan(
+            "p",
+            &members,
+            &json!({"kerf_mm": 2.5, "pieces": [{"spec": "CUSTOM Columbus", "length_mm": 1000.}]}),
+        )
+        .unwrap();
+        let pieces = out["pieces"].as_array().unwrap();
+        assert_eq!(pieces.len(), 2, "{out}");
+        assert_eq!(pieces[0]["source"], json!("hand"));
+        assert_eq!(pieces[1]["source"], json!("buy"));
     }
 }
