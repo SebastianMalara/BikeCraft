@@ -1394,6 +1394,14 @@ def plan_from_document(document: object) -> dict:
     """
     if not isinstance(document, dict):
         _unsupported('Direct STEP document input must be a JSON object.')
+    frame = document.get('frame') if 'assembly_version' in document else document
+    geometry = frame.get('geometry', frame) if isinstance(frame, dict) else None
+    if isinstance(geometry, dict):
+        labels = {'seat_slot': 'the seat tube slot (geometry.seat_slot)',
+                  'gussets': 'the gussets (geometry.gussets)'}
+        unsupported = [label for field, label in labels.items() if geometry.get(field)]
+        if unsupported:
+            _unsupported('Direct STEP cannot export ' + ' and '.join(unsupported) + '.')
     from .freecad_plan import make_freecad_plan
 
     try:

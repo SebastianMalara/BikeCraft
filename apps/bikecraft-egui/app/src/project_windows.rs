@@ -24,6 +24,8 @@ pub struct ArchiveWindow {
     pub rows: Vec<archive::Row>,
     pub status: String,
     pub error: Option<String>,
+    #[cfg(target_family = "wasm")]
+    pending: Option<std::sync::mpsc::Receiver<Result<(archive::Row, bool), archive::Error>>>,
 }
 
 /// The open encrypted sharing window. Its keys live only here and go when it closes.
@@ -146,22 +148,49 @@ impl BikeCraftApp {
         }
     }
 
-    /// **Archive current revision** of the active project with the window's note.
-    /// Returns the stored row and whether it is new.
-    pub fn archive_current(&mut self) -> Result<(archive::Row, bool), String> {
-        let lang = self.lang();
+    fn archive_input(&self) -> Result<(Value, String), String> {
         if !self.has_doc() {
-            return Err(lang.t("archive_no_project").to_string());
+            return Err(self.lang().t("archive_no_project").to_string());
         }
         let note = self.archive.as_ref().map(|w| w.note.clone()).unwrap_or_default();
         // As Studio did, the archive keeps the document the core normalises.
         let document = self.engine.normalize(self.doc().history.document()).map_err(|e| self.host_error(&e))?;
+        Ok((document, note))
+    }
+
+    /// Archive the active project and return the stored row and whether it is new.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn archive_current(&mut self) -> Result<(archive::Row, bool), String> {
+        let (document, note) = self.archive_input()?;
         let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(crate::app::unix_now_ms()));
+        self.finish_archive_save(result, note.trim().is_empty())
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn archive_current(&mut self, ctx: &egui::Context) {
+        let input = self.archive_input();
+        let Some(w) = self.archive.as_mut() else { return };
+        match input {
+            Ok((document, note)) => {
+                w.error = None;
+                w.status.clear();
+                w.pending = Some(archive::save_web(document, note, archive::iso_time(crate::app::unix_now_ms()), ctx.clone()));
+            }
+            Err(error) => w.error = Some(error),
+        }
+    }
+
+    fn finish_archive_save(
+        &mut self,
+        result: Result<(archive::Row, bool), archive::Error>,
+        note_empty: bool,
+    ) -> Result<(archive::Row, bool), String> {
+        let lang = self.lang();
         match result {
             Ok((row, created)) => {
                 let key = if created {
                     "archive.saved"
-                } else if note.trim().is_empty() {
+                } else if note_empty {
                     "archive.alreadySaved"
                 } else {
                     "archive.noteKept"
@@ -632,6 +661,14 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
 }
 
 fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
+    #[cfg(target_family = "wasm")]
+    if let Some(w) = app.archive.as_mut() {
+        if let Some(result) = w.pending.as_ref().and_then(|pending| pending.try_recv().ok()) {
+            w.pending = None;
+            let note_empty = w.note.trim().is_empty();
+            let _ = app.finish_archive_save(result, note_empty);
+        }
+    }
     let Some(mut w) = app.archive.take() else { return };
     let lang = app.lang();
     let t = app.tokens;
@@ -644,6 +681,10 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut open: Option<String> = None;
     let mut download: Option<String> = None;
     let mut share_row: Option<String> = None;
+    #[cfg(target_family = "wasm")]
+    let saving = w.pending.is_some();
+    #[cfg(not(target_family = "wasm"))]
+    let saving = false;
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
     egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
         ui.set_width(width);
@@ -653,21 +694,19 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         ui.add_space(8.0);
         if has_doc {
             ui.label(RichText::new(lang.t("archive.note")).size(size::FONT_SMALL));
-            let note = ui.add(
+            let note = ui.add_enabled(
+                !saving,
                 egui::TextEdit::singleline(&mut w.note)
                     .id(Id::NULL.with("archive-note"))
                     .char_limit(archive::NOTE_MAX)
                     .desired_width(f32::INFINITY)
                     .hint_text(&doc_name),
             );
-            if note.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                save = true;
-            }
+            let enter = note.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.label(RichText::new(lang.t("archive.noteHelp")).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
-            if widgets::button(ui, lang.t("archive.save"), widgets::Kind::Primary, true).clicked() {
-                save = true;
-            }
+            let clicked = widgets::button(ui, lang.t("archive.save"), widgets::Kind::Primary, !saving).clicked();
+            save = !saving && (enter || clicked);
         } else {
             ui.label(RichText::new(lang.t("archive_no_project")).size(size::FONT_SMALL).color(t.text_dim));
         }
@@ -738,6 +777,9 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
     app.archive = Some(w);
     if save {
+        #[cfg(target_family = "wasm")]
+        app.archive_current(&ctx);
+        #[cfg(not(target_family = "wasm"))]
         let _ = app.archive_current();
     } else if search {
         if let Some(w) = app.archive.as_mut() {

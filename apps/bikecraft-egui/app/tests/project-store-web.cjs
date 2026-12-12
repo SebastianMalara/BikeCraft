@@ -20,6 +20,7 @@ const ARCHIVE_KEY = 'bikecraft-static-demo-archive-v1';
 // Screen points at 1650 × 962 (filled in from the screenshots of this build).
 const P = {
     roadStarter: [806, 410],
+    gravelStarter: [1200, 450],
     save: [150, 17],
     start: [314, 18],
     archiveNote: [825, 417],
@@ -90,6 +91,61 @@ async function fresh(browser, requests) {
     return { context, page, errors };
 }
 
+async function archiveAcrossTabs(browser, requests) {
+    const { context, page, errors } = await fresh(browser, requests);
+    await shot(page, 'archive-tabs-1-start');
+    const other = await context.newPage();
+    other.on('pageerror', error => errors.push(error.message));
+    await other.goto(url.href);
+    await ready(other);
+
+    const tabs = [
+        { tab: page, starter: P.roadStarter, name: 'Road', note: 'Road fit' },
+        { tab: other, starter: P.gravelStarter, name: 'Gravel', note: 'Gravel fit' },
+    ];
+    for (const { tab, starter, note } of tabs) {
+        await click(tab, starter);
+        await command(tab, 'archive');
+        await click(tab, P.archiveNote);
+        await tab.keyboard.type(note);
+    }
+    await shot(page, 'archive-tabs-2-first-ready');
+    await shot(other, 'archive-tabs-3-second-ready');
+
+    // Keep both requests queued until we can release the origin's archive lock.
+    await page.evaluate(key => new Promise((resolve, reject) => {
+        navigator.locks.request(key, () => new Promise(release => {
+            window.releaseArchiveTestLock = release;
+            resolve();
+        })).catch(reject);
+    }), ARCHIVE_KEY);
+    for (const [index, { tab }] of tabs.entries()) {
+        await click(tab, P.archiveSave);
+        await page.waitForFunction(async ([key, queued]) => {
+            const { pending } = await navigator.locks.query();
+            return localStorage.getItem(key) || pending.filter(lock => lock.name === key).length === queued;
+        }, [ARCHIVE_KEY, index + 1], { timeout: 8000 });
+    }
+    await shot(page, 'archive-tabs-4-first-submitted');
+    await shot(other, 'archive-tabs-5-second-submitted');
+    assert.ok(await page.evaluate(key => localStorage.getItem(key) === null, ARCHIVE_KEY),
+        'Archive writes must wait for the origin lock');
+
+    await page.evaluate(() => window.releaseArchiveTestLock());
+    await other.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.entries.length === 2, ARCHIVE_KEY);
+    const state = await other.evaluate(key => JSON.parse(localStorage.getItem(key)), ARCHIVE_KEY);
+    assert.equal(state.next_sequence, 3);
+    assert.deepEqual(state.entries.map(row => row.sequence), [1, 2]);
+    assert.deepEqual(state.entries.map(row => row.name), tabs.map(({ name }) => name));
+    assert.deepEqual(state.entries.map(row => row.note), tabs.map(({ note }) => note));
+    assert.notEqual(state.entries[0].revision, state.entries[1].revision);
+    await other.waitForTimeout(300);
+    await shot(other, 'archive-tabs-6-two-revisions-saved');
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('Archive: two tabs queued behind one lock and saved both revisions in order.');
+}
+
 async function archiveRoundTrip(browser, requests) {
     const { context, page, errors } = await fresh(browser, requests);
     await click(page, P.roadStarter);
@@ -97,7 +153,8 @@ async function archiveRoundTrip(browser, requests) {
     await shot(page, 'archive-1-window');
     await click(page, P.archiveNote);
     await page.keyboard.type('first fit, reach as drawn');
-    await click(page, P.archiveSave);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(key => localStorage.getItem(key) !== null, ARCHIVE_KEY);
     await shot(page, 'archive-2-saved');
     const stored = await page.evaluate(key => localStorage.getItem(key), ARCHIVE_KEY);
     const state = JSON.parse(stored);
@@ -223,6 +280,7 @@ async function templateRoundTrip(browser, requests) {
     const browser = await chromium.launch();
     const requests = [];
     try {
+        await archiveAcrossTabs(browser, requests);
         await archiveRoundTrip(browser, requests);
         await shareRoundTrip(browser, requests);
         await templateRoundTrip(browser, requests);
