@@ -406,28 +406,24 @@ struct Sample {
     inner: Option<Cut>,
 }
 
-/// #295: is the developed cut trace mirror-symmetric about the front
-/// generator? A skewed seat tube makes the two frame-plane sides differ.
-fn symmetric_trace(samples: &[Sample]) -> bool {
-    let n = samples.len();
-    if n < 4 {
-        return true;
-    }
-    for (i, sample) in samples.iter().enumerate() {
-        // The developed trace includes both seam edges (0 and 360 degrees).
-        let mirror = &samples[n - 1 - i];
-        for (a, b) in [
+/// #295: does the developed cut trace mirror front to back (the generator at
+/// `θ` against the one at `180° − θ`)? Only then are the FRONT and BACK sides
+/// of a seat-tube cope interchangeable.
+fn front_back_symmetric(samples: &[Sample]) -> bool {
+    let steps = samples.len() - 1;
+    let depth = |cut: &Option<Cut>| cut.as_ref().map(|c| c.axial_mm);
+    samples[..steps].iter().enumerate().all(|(i, sample)| {
+        let mirror = &samples[(steps + steps / 2 - i) % steps];
+        [
             (&sample.outer, &mirror.outer),
             (&sample.inner, &mirror.inner),
-        ] {
-            match (a.as_ref(), b.as_ref()) {
-                (Some(a), Some(b)) if (a.axial_mm - b.axial_mm).abs() <= 1e-6 => {}
-                (None, None) => {}
-                _ => return false,
-            }
-        }
-    }
-    true
+        ]
+        .into_iter()
+        .all(|(a, b)| match (depth(a), depth(b)) {
+            (Some(a), Some(b)) => (a - b).abs() <= 1e-6,
+            (a, b) => a.is_none() && b.is_none(),
+        })
+    })
 }
 
 #[derive(Serialize)]
@@ -738,7 +734,8 @@ fn seat_envelope(
 fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
     let bb = decode_point(&frame["points"]["bb"]);
     let custom = &frame["tubing"]["seat_tube"];
-    let (length, tangent, diameter, profile, code, source_id): (
+    let (start, length, tangent, diameter, profile, code, source_id): (
+        Point,
         f64,
         Point,
         f64,
@@ -756,9 +753,11 @@ fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
         let next = samples
             .get(1)
             .ok_or_else(|| CoreError::geometry("Missing resolved seat samples"))?;
-        let tangent = unit(sub(decode_point(next), decode_point(first)))?;
+        let start = decode_point(first);
+        let tangent = unit(sub(decode_point(next), start))?;
         let length = norm(sub(decode_point(&frame["points"]["seat_top"]), bb));
         (
+            start,
             length,
             tangent,
             spec.seat_od,
@@ -809,6 +808,7 @@ fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
             })
             .collect();
         (
+            start,
             length,
             tangent,
             first,
@@ -820,7 +820,6 @@ fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
                 .into(),
         )
     };
-    let start = bb;
     let end = add(start, scale(tangent, length));
     Ok(
         json!({"start":start,"end":end,"length":length,"profile":profile,
@@ -1150,7 +1149,9 @@ fn study_output(
     let (origin, far) = if reverse { (b, a) } else { (a, b) };
     let axis = unit(sub(far, origin))?;
     let length = norm(sub(far, origin));
-    let ref_up = if extra.is_some() && axis[2].abs() > 0.99 {
+    // #295: the seat tube's seam is its forward generator (FRONT on the wrap),
+    // also when the tube stands vertical.
+    let ref_up = if joint == "seat_bb" || (extra.is_some() && axis[2].abs() > 0.99) {
         [1., 0., 0.]
     } else {
         [0., 0., 1.]
@@ -1538,21 +1539,11 @@ fn study_output(
         }
         return Ok(drawing);
     }
-    // #295: the seat-tube cope marks the frame-plane generators. A trace that
-    // is not mirror-symmetric about them needs its front side called out.
-    let frame_plane = (joint == "seat_bb").then(|| {
-        // A bent or custom seat tube does not follow its chord, so its sides
-        // are not interchangeable even when the sampled cope mirrors cleanly.
-        let custom = &frame["tubing"]["seat_tube"];
-        let curved = !custom.is_null()
-            && custom["path"]["segments"]
-                .as_array()
-                .is_some_and(|segments| segments.len() > 1 || segments[0]["kind"] == "arc");
-        let offset = spec.seat_bend_offset.abs() > 1e-9
-            || frame["seat_curve"]["radius"].is_number()
-            || curved;
-        (0., circumference / 2., offset || !symmetric_trace(&samples))
-    });
+    // #295: the seat-tube cope marks the frame-plane generators: the seam
+    // (wrap 0) is the forward one, see `ref_up`. A trace that does not mirror
+    // front to back needs its front side called out.
+    let frame_plane =
+        (joint == "seat_bb").then(|| (0., circumference / 2., !front_back_symmetric(&samples)));
     let template = (status != "incomplete" && (render_svg || export.is_some())).then(|| {
         let outer = samples
             .iter()

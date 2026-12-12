@@ -922,10 +922,9 @@ fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Memb
                     seat_row.cuts.last().unwrap(),
                 );
             }
-            Err(e) if e.message.starts_with("Miter development requires") => {
-                seat_row.cuts.push(Cut::unsupported("seat_bb"));
-            }
-            Err(e) => return Err(e),
+            // The seat tube listed before #295 without this cope: a joint the
+            // study refuses must not take the whole cut list down.
+            Err(_) => seat_row.cuts.push(Cut::unsupported("seat_bb")),
         }
     }
     rows.push(seat_row);

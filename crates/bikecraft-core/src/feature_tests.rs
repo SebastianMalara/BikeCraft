@@ -1133,8 +1133,7 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
 }
 
 /// #295: an offset (bent) seat tube is developed from the tangent at the BB,
-/// not the BB-to-top chord; its sides are not interchangeable, so FRONT is
-/// called out on the asymmetric wrap.
+/// not the BB-to-top chord, and FRONT marks its forward generator.
 #[test]
 fn an_offset_seat_tube_wrap_uses_its_end_tangent_and_marks_front() {
     let r = resources();
@@ -1158,9 +1157,14 @@ fn an_offset_seat_tube_wrap_uses_its_end_tangent_and_marks_front() {
         distance(axis, chord) > 0.01,
         "the chord and the end tangent differ"
     );
-    assert_eq!(report["template_frame_plane"]["asymmetric"], true);
+    // The lower straight still starts at the BB centre: the saddle mirrors
+    // front to back, so it is not called asymmetric.
+    assert_eq!(report["template_frame_plane"]["asymmetric"], false);
+    // FRONT (wrap 0) is the generator that faces forward (+X).
+    let seam = v(&report["source"]["seam_direction"]);
+    assert!(seam[0] > 0.9 && seam[1].abs() < 1e-9, "{seam:?}");
     let svg = report["template_svg"].as_str().unwrap();
-    assert!(svg.contains(r#"data-asymmetric="true""#), "{svg}");
+    assert!(svg.contains(r#"data-asymmetric="false""#), "{svg}");
     assert!(
         svg.contains("FRONT") && svg.contains(r#"data-frame-plane="front""#),
         "{svg}"
@@ -1188,11 +1192,9 @@ fn a_curved_seat_tube_wrap_follows_its_terminal_tangent() {
     let report = miter(&doc, "seat_bb", json!({}), &r);
     assert_eq!(report["status"], "lateral_contact", "{report}");
     assert!(distance(v(&report["source"]["inward_axis"]), tangent) < 1e-9);
-    assert_eq!(report["template_frame_plane"]["asymmetric"], true);
-    assert!(report["template_svg"]
-        .as_str()
-        .unwrap()
-        .contains("asymmetric cope"));
+    // Asymmetric only when the tube does not start on the BB centre line.
+    let off_centre = distance(v(&segment["start_mm"]), v(&frame["points"]["bb"])) > 1e-6;
+    assert_eq!(report["template_frame_plane"]["asymmetric"], off_centre);
 }
 
 /// PDF output keeps the 100 mm print check and tiles the taller wrap; the

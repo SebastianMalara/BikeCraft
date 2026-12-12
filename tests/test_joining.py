@@ -46,7 +46,7 @@ def test_joining_cli_and_mcp_round_trip(tmp_path):
     read = cli('joining', spec)
     assert read.returncode == 0, read.stderr
     rows = by_id(json.loads(read.stdout))
-    assert list(rows)[:8] == ['top_head', 'top_seat', 'down_head', 'down_bb_seat',
+    assert list(rows)[:9] == ['seat_bb', 'top_head', 'top_seat', 'down_head', 'down_bb_seat',
                               'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb']
     assert rows['top_head']['method'] == 'fillet_brazed' and rows['top_head']['source'] == 'joint'
     assert rows['seat_left_seat']['parameters']['socket_depth_mm'] == {'value': 25.0, 'source': 'joint'}
