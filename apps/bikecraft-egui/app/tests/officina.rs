@@ -602,6 +602,8 @@ fn stay_wraps_match_the_cut_order_and_printed_seam() {
         let (top, side, paper) = if lang == Lang::It { ("ALTO", "DESTRO", "carta 0,10 mm") } else { ("TOP", "RIGHT", "paper 0.10 mm") };
         let geometry = &templates[find("seat_drive_seat")]["geometry"];
         let labels = geometry["notes"]["labels"].as_array().unwrap();
+        let wall = if lang == Lang::It { "Parete 0,80 mm" } else { "Wall 0.80 mm" };
+        assert!(labels.iter().any(|l| l[3] == wall));
         assert!(labels.iter().any(|l| l[3] == side && l[2].as_f64().unwrap() >= 20.));
         assert!(labels.iter().any(|l| l[3].as_str().unwrap().contains(paper)));
         let quarters = &geometry["notes"]["quarters"];

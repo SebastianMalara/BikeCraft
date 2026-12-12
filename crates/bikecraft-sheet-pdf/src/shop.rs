@@ -1292,6 +1292,18 @@ mod tests {
         )
         .unwrap()
         .remove(0);
+        for (role, sheet) in [("seatstay_left", &stay), ("seatstay_drive", &mirrored)] {
+            let row = members
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["id"] == role)
+                .unwrap();
+            assert!(row["lengths"]["cut_mm"].is_null());
+            assert!(sheet.svg.contains("Not computed · bent tube, check in jig"));
+            assert!(!sheet.svg.contains("Tip to tip"));
+            assert_eq!(sheet.svg.matches("No edge span · check in jig").count(), 2);
+        }
         let phase = |s: &Sheet| {
             s.svg
                 .split(">PHASE ")

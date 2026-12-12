@@ -1652,7 +1652,10 @@ fn study_output(
             .localized(language, joint)
             .with_holes(holes.clone())
             .identified(project, joint, view)
-            .section(source.section.radii.map(|r| 2. * r))
+            .section(
+                source.section.radii.map(|r| 2. * r),
+                source.profile.first().map(|s| s[1]),
+            )
     });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;

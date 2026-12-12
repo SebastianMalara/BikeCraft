@@ -337,6 +337,8 @@ pub(crate) struct Template<'a> {
     #[serde(default)]
     section: Point,
     #[serde(default)]
+    wall: Option<f64>,
+    #[serde(default)]
     joint: String,
     label: &'a str,
     language: Language,
@@ -383,6 +385,7 @@ impl<'a> Template<'a> {
         Self {
             project: String::new(),
             section: [0.; 2],
+            wall: None,
             view: Default::default(),
             joint: String::new(),
             label,
@@ -604,6 +607,7 @@ impl<'a> Template<'a> {
         Self {
             project: String::new(),
             section: [0.; 2],
+            wall: None,
             view: Default::default(),
             joint: String::new(),
             label,
@@ -664,7 +668,8 @@ impl<'a> Template<'a> {
         self
     }
 
-    pub(crate) fn section(mut self, dimensions: Point) -> Self {
+    pub(crate) fn section(mut self, dimensions: Point, wall: Option<f64>) -> Self {
+        self.wall = wall;
         self.section = dimensions;
         self
     }
@@ -742,6 +747,10 @@ impl<'a> Template<'a> {
         }
         if self.flat {
             return notes;
+        }
+        if let Some(wall) = self.wall {
+            let name = l.choose("Parete", "Wall", "Wand", "Pared", "Paroi", "Parede");
+            label(112., 21., 9., format!("{name} {} mm", l.number(wall, 2)));
         }
         let [top, left, ..] = self.quarters();
         notes.strokes.extend(self.view.lines(168., 34.));
