@@ -341,13 +341,78 @@ pub fn typed_pieces(spec: &str, text: &str, unit_mm: f64) -> Option<Vec<Value>> 
     Some(out)
 }
 
-/// The export worker's job: `{"project", "members", "kerf_mm", "hand":
-/// [[spec, text], ...], "unit_mm"}` (the app's request) gives the JSON bytes
-/// of `{"plan", "csv"}`.
+/// Fill the same fields the builder can edit by hand. Inventory rows are
+/// [spec, millimetres, quantity, location]. Leave unrelated rack stock out.
+fn inventory_hand(rows: &Value, parts: &[Part], unit_mm: f64) -> Value {
+    let mut hand: Vec<[String; 2]> = Vec::new();
+    for row in rows.as_array().into_iter().flatten() {
+        let spec = row[0].as_str().unwrap_or_default();
+        if !parts.iter().any(|p| p.spec == spec) {
+            continue;
+        }
+        let length = row[1]
+            .as_str()
+            .and_then(|s| s.parse::<f64>().ok())
+            .unwrap_or_default();
+        let mut text = (length / unit_mm).to_string();
+        if row[2] != "1" {
+            text += " x";
+            text += row[2].as_str().unwrap_or_default();
+        }
+        if let Some(at) = row[3].as_str().filter(|s| !s.is_empty()) {
+            text += " @ ";
+            text += at;
+        }
+        if let Some(pair) = hand.iter_mut().find(|p| p[0] == spec) {
+            pair[1] += "; ";
+            pair[1] += &text;
+        } else {
+            hand.push([spec.to_owned(), text]);
+        }
+    }
+    json!(hand)
+}
+
+/// Explain purchases against unused pieces of the same specification. A
+/// fixed layout also needs its catalogue blank to keep the specified trims.
+fn shortages(parts: &[Part], plan: &Value) -> Value {
+    let mut short = json!({});
+    let kerf = plan["kerf_mm"].as_f64().unwrap();
+    let pieces = plan["pieces"].as_array().unwrap();
+    for part in parts {
+        let need = part.cut_mm + kerf;
+        let need = if part.fixed {
+            need.max(part.stock_mm.unwrap_or_default())
+        } else {
+            need
+        };
+        let longest = pieces
+            .iter()
+            .filter(|p| {
+                p["source"] == "hand"
+                    && p["spec"] == part.spec
+                    && p["cuts"].as_array().is_some_and(Vec::is_empty)
+            })
+            .filter_map(|p| p["length_mm"].as_f64())
+            .reduce(f64::max);
+        if let Some(length) = longest.filter(|l| *l + EPS < need) {
+            short[&part.member] = json!(need - length);
+        }
+    }
+    short
+}
+
+/// The export worker's job. Explicit hand edits override the saved inventory.
 pub fn run(request: &Value) -> Result<Vec<u8>, String> {
     let unit_mm = request["unit_mm"].as_f64().unwrap_or(1.);
+    let (parts, unplanned) = parts(&request["members"]);
+    let hand = if request["hand"].is_null() {
+        inventory_hand(&request["inventory"], &parts, unit_mm)
+    } else {
+        request["hand"].clone()
+    };
     let mut pieces = Vec::new();
-    for pair in request["hand"].as_array().into_iter().flatten() {
+    for pair in hand.as_array().into_iter().flatten() {
         let (spec, text) = (
             pair[0].as_str().unwrap_or_default(),
             pair[1].as_str().unwrap_or_default(),
@@ -356,8 +421,10 @@ pub fn run(request: &Value) -> Result<Vec<u8>, String> {
     }
     let stock = json!({"kerf_mm": request["kerf_mm"], "pieces": pieces});
     let project = request["project"].as_str().unwrap_or_default();
-    let (plan, csv) = plan(project, &request["members"], &stock)?;
-    serde_json::to_vec(&json!({"plan": plan, "csv": csv})).map_err(|e| e.to_string())
+    let (plan, csv) = plan_parts(project, &parts, &unplanned, &stock)?;
+    let short = shortages(&parts, &plan);
+    serde_json::to_vec(&json!({"plan": plan, "csv": csv, "hand": hand, "short_mm": short}))
+        .map_err(|e| e.to_string())
 }
 
 fn csv_cell(value: &str) -> String {
@@ -513,6 +580,26 @@ mod tests {
         ] {
             assert!(plan_parts("p", &[], &[], &bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn stock_in_hand_must_cover_the_last_saw_kerf() {
+        let plan = |length| {
+            let request = json!({
+                "members": [{"id":"down_tube", "lengths":{"cut_mm":597.5},
+                             "stock":{"code":"X","length_mm":750}}],
+                "hand": [["X", format!("{length} @ Rack B")], ["Y", "900"]],
+                "kerf_mm": 2.5
+            });
+            serde_json::from_slice::<Value>(&run(&request).unwrap()).unwrap()
+        };
+        let short = plan(599);
+        assert_eq!(short["plan"]["pieces"][0]["cuts"], json!([]));
+        assert_eq!(short["plan"]["pieces"][2]["source"], "buy");
+        assert_eq!(short["short_mm"]["down_tube"], 1.);
+        let exact = plan(600);
+        assert_eq!(exact["plan"]["pieces"][0]["cuts"][0]["member"], "down_tube");
+        assert_eq!(exact["plan"]["pieces"][0]["offcut_mm"], 0.);
     }
 
     /// The app's typed pieces: quantity, location, decimal comma and the

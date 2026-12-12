@@ -242,14 +242,14 @@ enum State {
 
 /// One record at a time, lazily: like the reference host, a malformed line after
 /// the selected rows is never read.
-struct Records<'a> {
+pub struct Records<'a> {
     lines: std::str::SplitInclusive<'a, char>,
     delimiter: char,
     done: bool,
 }
 
 impl<'a> Records<'a> {
-    fn new(text: &'a str, delimiter: char) -> Self {
+    pub fn new(text: &'a str, delimiter: char) -> Self {
         Self {
             lines: text.split_inclusive('\n'),
             delimiter,

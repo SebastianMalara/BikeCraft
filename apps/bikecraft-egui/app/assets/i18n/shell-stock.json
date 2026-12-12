@@ -254,5 +254,117 @@
     "es": "Calculando el plan de corte…",
     "fr": "Calcul du plan de coupe…",
     "pt": "A calcular o plano de corte…"
+  },
+  "cmd.tube_stock": {
+    "it": "Magazzino",
+    "en": "Stock",
+    "de": "Lager",
+    "es": "Inventario",
+    "fr": "Stock",
+    "pt": "Inventário"
+  },
+  "inventory.new": {
+    "it": "Nuova barra",
+    "en": "New tube",
+    "de": "Neues Rohr",
+    "es": "Tubo nuevo",
+    "fr": "Nouveau tube",
+    "pt": "Novo tubo"
+  },
+  "inventory.length": {
+    "it": "Lunghezza",
+    "en": "Length",
+    "de": "Länge",
+    "es": "Longitud",
+    "fr": "Longueur",
+    "pt": "Comprimento"
+  },
+  "inventory.qty": {
+    "it": "Quantità",
+    "en": "Quantity",
+    "de": "Anzahl",
+    "es": "Cantidad",
+    "fr": "Quantité",
+    "pt": "Quantidade"
+  },
+  "inventory.at": {
+    "it": "Posizione (facoltativa)",
+    "en": "Location (optional)",
+    "de": "Lagerort (optional)",
+    "es": "Ubicación (opcional)",
+    "fr": "Emplacement (facultatif)",
+    "pt": "Local (opcional)"
+  },
+  "inventory.use": {
+    "it": "Usa per questo telaio",
+    "en": "Use for this frame",
+    "de": "Für diesen Rahmen verwenden",
+    "es": "Usar para este cuadro",
+    "fr": "Utiliser pour ce cadre",
+    "pt": "Usar neste quadro"
+  },
+  "inventory.import": {
+    "it": "Importa CSV",
+    "en": "Import CSV",
+    "de": "CSV importieren",
+    "es": "Importar CSV",
+    "fr": "Importer un CSV",
+    "pt": "Importar CSV"
+  },
+  "inventory.export": {
+    "it": "Esporta CSV",
+    "en": "Export CSV",
+    "de": "CSV exportieren",
+    "es": "Exportar CSV",
+    "fr": "Exporter en CSV",
+    "pt": "Exportar CSV"
+  },
+  "inventory.help": {
+    "it": "Seleziona una barra per modificarla. Dopo il taglio rimuovila a mano. Esporta una copia prima di cancellare i dati locali. Il CSV aggiunge righe.",
+    "en": "Select a tube to edit it. Remove it manually after cutting. Export a backup before clearing local data. CSV import adds rows.",
+    "de": "Rohr zum Bearbeiten auswählen. Nach dem Zuschnitt von Hand entfernen. Vor dem Löschen lokaler Daten Sicherung exportieren. CSV-Import fügt Zeilen hinzu.",
+    "es": "Selecciona un tubo para editarlo. Retíralo a mano tras el corte. Exporta una copia antes de borrar los datos locales. La importación CSV añade filas.",
+    "fr": "Sélectionnez un tube pour le modifier. Retirez-le manuellement après la coupe. Exportez une copie avant d’effacer les données locales. L’import CSV ajoute des lignes.",
+    "pt": "Selecione um tubo para o editar. Retire-o manualmente após o corte. Exporte uma cópia antes de apagar os dados locais. A importação CSV adiciona linhas."
+  },
+  "inventory.invalid": {
+    "it": "Controlla spec,length_mm,quantity,location. Lunghezza da 1 a 10000 mm, quantità da 1 a 100, massimo 500 barre. Specifica e posizione fino a 80 byte. Evita il punto e virgola nella posizione.",
+    "en": "Check spec,length_mm,quantity,location. Length 1 to 10000 mm, quantity 1 to 100, maximum 500 tubes. Specification and location up to 80 bytes each. Avoid semicolons in locations.",
+    "de": "Prüfe spec,length_mm,quantity,location. Länge 1 bis 10000 mm, Anzahl 1 bis 100, höchstens 500 Rohre. Spezifikation und Lagerort je bis 80 Byte. Kein Semikolon im Lagerort.",
+    "es": "Revisa spec,length_mm,quantity,location. Longitud de 1 a 10000 mm, cantidad de 1 a 100, máximo 500 tubos. Especificación y ubicación de hasta 80 bytes. Evita el punto y coma en la ubicación.",
+    "fr": "Vérifiez spec,length_mm,quantity,location. Longueur de 1 à 10000 mm, quantité de 1 à 100, maximum 500 tubes. Spécification et emplacement de 80 octets maximum chacun. Évitez les points-virgules dans l’emplacement.",
+    "pt": "Verifique spec,length_mm,quantity,location. Comprimento de 1 a 10000 mm, quantidade de 1 a 100, máximo de 500 tubos. Especificação e local até 80 bytes cada. Evite ponto e vírgula no local."
+  },
+  "inventory.storage": {
+    "it": "Impossibile leggere o salvare il magazzino locale.",
+    "en": "Could not read or save local stock.",
+    "de": "Lokaler Bestand kann nicht gelesen oder gespeichert werden.",
+    "es": "No se puede leer o guardar el inventario local.",
+    "fr": "Impossible de lire ou d’enregistrer le stock local.",
+    "pt": "Não foi possível ler ou guardar o inventário local."
+  },
+  "inventory.from": {
+    "it": "Dal magazzino: {length}",
+    "en": "From stock: {length}",
+    "de": "Aus Lager: {length}",
+    "es": "Del inventario: {length}",
+    "fr": "En stock : {length}",
+    "pt": "Do inventário: {length}"
+  },
+  "inventory.buy": {
+    "it": "Acquista",
+    "en": "Buy",
+    "de": "Kaufen",
+    "es": "Comprar",
+    "fr": "Acheter",
+    "pt": "Comprar"
+  },
+  "inventory.short": {
+    "it": "Acquista · Mancano {length} mm",
+    "en": "Buy · Stock too short by {length} mm",
+    "de": "Kaufen · Es fehlen {length} mm",
+    "es": "Comprar · Faltan {length} mm",
+    "fr": "Acheter · Il manque {length} mm",
+    "pt": "Comprar · Faltam {length} mm"
   }
 }
