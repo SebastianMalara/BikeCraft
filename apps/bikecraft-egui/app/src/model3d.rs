@@ -283,9 +283,6 @@ pub struct State {
     pub model: Option<Arc<Model>>,
     /// The core's message when the mesh cannot be built.
     pub error: Option<String>,
-    /// Why the core refuses this frame, as its cause codes
-    /// ([`bikecraft_core::cad::scope_causes`]); empty for other errors.
-    pub causes: Vec<ScopeCause>,
     mesh_key: Option<String>,
     /// Hidden bodies, by id.
     pub hidden: BTreeSet<String>,
@@ -463,11 +460,9 @@ pub fn load(app: &mut BikeCraftApp) {
     }
     let payload = crate::forms::genera::cad_payload(app);
     let result = app.engine.query("project.cad_mesh", payload).and_then(Model::from_preview);
-    let causes = result.as_ref().err().map(|e| bikecraft_core::cad::scope_causes(&app.doc().document, e)).unwrap_or_default();
     let pad = crate::app::env("orbit_tris").and_then(|v| v.parse::<usize>().ok());
     let st = &mut app.doc_mut().model;
     st.mesh_key = Some(key);
-    st.causes = causes;
     st.outline = None;
     st.style += 1;
     match result {
@@ -498,14 +493,12 @@ pub fn load(app: &mut BikeCraftApp) {
 }
 
 /// Each cause of a refused frame: its text and the panel that changes it.
-pub(crate) fn cause_panel(cause: ScopeCause) -> (&'static str, &'static str) {
-    match cause {
+pub(crate) fn cause_panel(message: &str) -> Option<(&'static str, &'static str)> {
+    Some(match bikecraft_core::cad::scope_cause(message)? {
         ScopeCause::RearTriangle => ("cad.cause.rear_triangle", "rear_triangle"),
-        ScopeCause::SlidingDropouts => ("cad.cause.sliding", "rear_triangle"),
-        ScopeCause::SeatSleeve => ("cad.cause.seat_sleeve", "sleeves"),
-        ScopeCause::ChainstayLayout => ("cad.cause.chainstay_layout", "chainstays"),
+        ScopeCause::DrilledBridge => ("cad.cause.bridge", "rear_triangle"),
         ScopeCause::TubeProfile => ("cad.cause.profile", "profile"),
-    }
+    })
 }
 
 /// The card in place of the model (#268): what is missing from the 3D model
@@ -529,15 +522,13 @@ fn refusal(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) -> Rect {
             egui::Label::new(egui::RichText::new(lang.t("cad.unavailable")).font(theme::font_semibold(size::FONT_SUBTITLE)).color(t.text))
                 .wrap(),
         );
-        for &cause in &st.causes {
-            let (text, cmd) = cause_panel(cause);
+        if let Some((text, cmd)) = st.error.as_deref().and_then(cause_panel) {
             ui.add(egui::Label::new(egui::RichText::new(lang.t(text)).size(size::FONT_BODY).color(t.text)).wrap());
             let panel = crate::commands::find(cmd).map_or(cmd, |c| c.label(lang));
             if widgets::wide_button(ui, &lang.f("cad.open", &[("panel", panel)]), true).clicked() {
                 open = Some(cmd);
             }
-        }
-        if st.causes.is_empty() {
+        } else {
             ui.add(egui::Label::new(egui::RichText::new(lang.t("cad.cause.other")).size(size::FONT_BODY).color(t.text)).wrap());
             if let Some(e) = &st.error {
                 ui.add(egui::Label::new(egui::RichText::new(e).size(size::FONT_SMALL).color(t.text_dim)).wrap());

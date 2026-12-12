@@ -256,28 +256,12 @@
   "pt": "Modelo 3D indisponível para este quadro"
  },
  "cad.cause.rear_triangle": {
-  "it": "Le piastre forcellino del triangolo posteriore non sono ancora nel modello 3D.",
-  "en": "Dropout plates of the rear triangle are not in the 3D model yet.",
-  "de": "Die Ausfallendenplatten des Hinterbaus sind noch nicht im 3D-Modell.",
-  "es": "Las placas de punteras del triángulo trasero aún no están en el modelo 3D.",
-  "fr": "Les plaques de pattes du triangle arrière ne sont pas encore dans le modèle 3D.",
-  "pt": "As placas de ponteira do triângulo traseiro ainda não estão no modelo 3D."
- },
- "cad.cause.seat_sleeve": {
-  "it": "I manicotti del tubo piantone non sono ancora nel modello 3D.",
-  "en": "Seat tube sleeves are not in the 3D model yet.",
-  "de": "Die Sitzrohrmuffen sind noch nicht im 3D-Modell.",
-  "es": "Los manguitos del tubo de sillín aún no están en el modelo 3D.",
-  "fr": "Les manchons du tube de selle ne sont pas encore dans le modèle 3D.",
-  "pt": "As mangas do tubo de selim ainda não estão no modelo 3D."
- },
- "cad.cause.chainstay_layout": {
-  "it": "Il modello 3D per ora costruisce solo foderi orizzontali tubolari.",
-  "en": "The 3D model only builds tubular chainstays so far.",
-  "de": "Das 3D-Modell baut bisher nur rohrförmige Kettenstreben.",
-  "es": "Por ahora el modelo 3D solo construye vainas tubulares.",
-  "fr": "Le modèle 3D ne construit pour l’instant que des bases tubulaires.",
-  "pt": "Por enquanto o modelo 3D só constrói escoras inferiores tubulares."
+  "it": "Il modello 3D richiede quattro foderi posteriori.",
+  "en": "The 3D model requires four rear stays.",
+  "de": "Das 3D-Modell benötigt vier Hinterbaustreben.",
+  "es": "El modelo 3D requiere cuatro tirantes traseros.",
+  "fr": "Le modèle 3D exige quatre tubes arrière.",
+  "pt": "O modelo 3D exige quatro escoras traseiras."
  },
  "cad.cause.other": {
   "it": "Questo telaio usa una forma che il modello 3D non sa ancora costruire.",
@@ -295,14 +279,6 @@
   "fr": "Ouvrir {panel}",
   "pt": "Abrir {panel}"
  },
- "cad.cause.sliding": {
-  "it": "I forcellini scorrevoli non sono ancora supportati nel modello 3D.",
-  "en": "The 3D model does not yet support sliding dropouts.",
-  "de": "Das 3D-Modell unterstützt noch keine verschiebbaren Ausfallenden.",
-  "es": "El modelo 3D aún no admite punteras deslizantes.",
-  "fr": "Le modèle 3D ne prend pas encore en charge les pattes coulissantes.",
-  "pt": "O modelo 3D ainda não suporta ponteiras deslizantes."
- },
  "cad.cause.profile": {
   "it": "Il modello 3D non riesce a ricostruire il profilo del tubo. Controlla le sezioni e le curve.",
   "en": "The 3D model cannot build the tube profile. Check the sections and bends.",
@@ -310,5 +286,13 @@
   "es": "El modelo 3D no puede crear el perfil del tubo. Revisa las secciones y las curvas.",
   "fr": "Le modèle 3D ne peut pas créer le profil du tube. Vérifiez les sections et les courbures.",
   "pt": "O modelo 3D não consegue criar o perfil do tubo. Verifique as secções e as curvas."
+ },
+ "cad.cause.bridge": {
+  "it": "Il modello 3D non supporta i ponticelli con foro per il freno.",
+  "en": "The 3D model does not support bridges drilled for a brake.",
+  "de": "Das 3D-Modell unterstützt keine Stege mit Bremsbohrung.",
+  "es": "El modelo 3D no admite puentes con orificio de freno.",
+  "fr": "Le modèle 3D ne prend pas en charge les pontets percés pour le frein.",
+  "pt": "O modelo 3D não suporta pontes com furo para o freio."
  }
 }

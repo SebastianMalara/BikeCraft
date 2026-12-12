@@ -85,12 +85,7 @@ fn model_or_note(c: &Ctx, form: &mut Form) -> Option<std::sync::Arc<Model>> {
         Some(m) => Some(m.clone()),
         None => {
             match &st.error {
-                Some(_) if !st.causes.is_empty() => {
-                    for &cause in &st.causes {
-                        form.notes.push(c.t(crate::model3d::cause_panel(cause).0));
-                    }
-                }
-                Some(e) => form.notes.push(e.clone()),
+                Some(e) => form.notes.push(crate::model3d::cause_panel(e).map_or_else(|| e.clone(), |(text, _)| c.t(text))),
                 None => form.notes.push(c.t("m3d_open_view")),
             }
             None

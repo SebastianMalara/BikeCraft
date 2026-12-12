@@ -13,6 +13,8 @@ use bikecraft_cad::{section_loft, Bounds, PlateHole, Section};
 use serde_json::json;
 use std::f64::consts::PI;
 
+pub(super) const BRIDGE_SCOPE: &str =
+    "CAD planning requires bridges without brake holes or nut recesses.";
 pub(super) const PLATE_SCOPE: &str = "CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses.";
 
 pub(super) fn bodies(rear: &Value, omitted: Option<&mut Vec<String>>) -> CoreResult<Vec<Body>> {
@@ -366,9 +368,7 @@ fn profiled_bounds(stay: &Value, knots: &[f64], sections: &[Station]) -> CoreRes
 
 fn bridge_body(name: &str, bridge: &Value) -> CoreResult<Body> {
     if present(&bridge["brake_hole"]) {
-        return Err(rejected(
-            "CAD planning requires bridges without brake holes or nut recesses.",
-        ));
+        return Err(rejected(BRIDGE_SCOPE));
     }
     let a = number(bridge, "diameter_mm")?;
     let b = bridge["normal_diameter_mm"].as_f64().unwrap_or(a);

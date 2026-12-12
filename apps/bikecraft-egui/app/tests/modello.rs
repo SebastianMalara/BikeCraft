@@ -584,15 +584,21 @@ fn core_errors_show_and_change_nothing() {
     });
     open_document(&mut h, document);
     let a = app(&mut h);
-    let err = a.doc().model.error.clone().expect("drilled bridge");
+    assert!(a.doc().model.error.is_some(), "drilled bridge");
+    let err = a.lang().t("cad.cause.bridge");
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
+    h.get_by_label(err);
+    h.get_by_label("Open Rear triangle").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("rear_triangle"));
+    app(&mut h).close_panel();
     for cmd in ["orbit", "section", "measure3d"] {
         let a = app(&mut h);
         a.open_command(cmd);
         settle(&mut h);
         let a = app(&mut h);
-        assert!(a.form().unwrap().notes.iter().any(|n| n == &err), "{cmd} shows the localized cause");
+        assert!(a.form().unwrap().notes.iter().any(|n| n == err), "{cmd} shows the localized cause");
         assert_eq!(a.doc().document, doc);
         assert_eq!(a.doc().history.steps().len(), 1);
     }

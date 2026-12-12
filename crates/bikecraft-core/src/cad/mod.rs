@@ -616,57 +616,20 @@ fn fitted_ends(
 /// Reasons for a CAD refusal that the editor can explain and link to a setting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScopeCause {
-    ChainstayLayout,
     RearTriangle,
-    SlidingDropouts,
-    SeatSleeve,
+    DrilledBridge,
     TubeProfile,
 }
 
-/// Classify only the planner's scope errors. Keep the existing error messages
-/// on the wire for other clients. A single frame can have several blockers.
-pub fn scope_causes(document: &Value, message: &str) -> Vec<ScopeCause> {
-    if !matches!(message, FRAME_SCOPE | rear::PLATE_SCOPE) {
-        return Vec::new();
+/// Only classify the failed operation. Sleeves and sliding dropouts are
+/// omissions in a partial model, never reasons to reject a tube profile.
+pub fn scope_cause(message: &str) -> Option<ScopeCause> {
+    match message {
+        FRAME_SCOPE => Some(ScopeCause::TubeProfile),
+        rear::PLATE_SCOPE => Some(ScopeCause::RearTriangle),
+        rear::BRIDGE_SCOPE => Some(ScopeCause::DrilledBridge),
+        _ => None,
     }
-    let assembly = document.get("assembly_version").is_some();
-    let geometry = if assembly {
-        crate::assembly::normalize(document).and_then(|n| crate::assembly::effective_geometry(&n))
-    } else {
-        documents::load_document(document).map(|d| d["geometry"].clone())
-    };
-    let Ok(g) = geometry else { return Vec::new() };
-    let mut causes = frame_causes(
-        &g,
-        assembly
-            || message == rear::PLATE_SCOPE
-            || !rear::fixed_plates(&g["rear_triangle"]["dropouts"]),
-    );
-    // The remaining FRAME_SCOPE checks are the station and sweep checks in custom_tube.
-    if causes.is_empty() && message == FRAME_SCOPE {
-        causes.push(ScopeCause::TubeProfile);
-    }
-    causes
-}
-
-fn frame_causes(geometry: &Value, rear_refused: bool) -> Vec<ScopeCause> {
-    let rear = &geometry["rear_triangle"];
-    let mut causes = Vec::new();
-    let legacy_yoke = geometry["chainstay_layout"] == "legacy_yoke" && !present(rear);
-    if !legacy_yoke && geometry["chainstay_layout"] != "tubular" {
-        causes.push(ScopeCause::ChainstayLayout);
-    }
-    if rear_refused && present(rear) {
-        causes.push(if rear["dropouts"]["mode"] == "slider" {
-            ScopeCause::SlidingDropouts
-        } else {
-            ScopeCause::RearTriangle
-        });
-    }
-    if present(&geometry["seat_sleeve"]) || present(&geometry["seat_sleeve_lower"]) {
-        causes.push(ScopeCause::SeatSleeve);
-    }
-    causes
 }
 
 fn frame_plan(
@@ -924,24 +887,17 @@ fn frame_plan(
 mod tests {
     use super::*;
 
-    /// #268: each frame feature the plan refuses has its own cause code.
     #[test]
-    fn frame_causes_name_each_refused_feature() {
-        let fixed = json!({"dropouts": {"mode": "fixed", "slider_min_mm": 0, "slider_max_mm": 0}});
-        let mut g = json!({"chainstay_layout": "tubular", "rear_triangle": fixed});
-        assert!(rear::fixed_plates(&g["rear_triangle"]["dropouts"]));
-        assert!(frame_causes(&g, false).is_empty(), "a frame's fixed plates");
-        assert_eq!(frame_causes(&g, true), [ScopeCause::RearTriangle]);
-        g["rear_triangle"]["dropouts"]["mode"] = json!("slider");
-        assert!(!rear::fixed_plates(&g["rear_triangle"]["dropouts"]));
-        g["seat_sleeve_lower"] = json!({"length_mm": 60});
-        g["chainstay_layout"] = json!("monostay");
-        let all = [
-            ScopeCause::ChainstayLayout,
-            ScopeCause::SlidingDropouts,
-            ScopeCause::SeatSleeve,
-        ];
-        assert_eq!(frame_causes(&g, true), all);
-        assert!(frame_causes(&json!({"chainstay_layout": "legacy_yoke"}), false).is_empty());
+    fn only_a_failed_operation_gets_a_refusal_link() {
+        assert_eq!(scope_cause(FRAME_SCOPE), Some(ScopeCause::TubeProfile));
+        assert_eq!(
+            scope_cause(rear::BRIDGE_SCOPE),
+            Some(ScopeCause::DrilledBridge)
+        );
+        assert_eq!(
+            scope_cause(rear::PLATE_SCOPE),
+            Some(ScopeCause::RearTriangle)
+        );
+        assert_eq!(scope_cause("Unknown error"), None);
     }
 }
