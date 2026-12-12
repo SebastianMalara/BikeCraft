@@ -198,7 +198,9 @@ pub fn activate(document: &Value, id: i64) -> CoreResult<Value> {
             member["document"] = single(document)
         }
         if member["id"] == id {
-            next = member["document"].take();
+            // Keep the inline slot absent, as it was after creation. Leaving
+            // a null entry changes the project revision on a round trip.
+            next = member.as_object_mut().unwrap().remove("document").unwrap();
         }
     }
     if next.is_null() {

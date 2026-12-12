@@ -22,7 +22,7 @@ src="${1:-${CARGO_TARGET_DIR:-target}/web-dist}"
 dst="${2:-target/preview-dist}"
 keep="${KEEP:-3}"
 for f in bikecraft.js bikecraft_bg.wasm catalog.json export-worker.js export/bikecraft_export.js \
-  export/bikecraft_export_bg.wasm fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html; do
+  export/bikecraft_export_bg.wasm fonts/DejaVuSans-subset.ttf fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html; do
   [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
 done
 ls "$src"/snippets/*/*.js >/dev/null 2>&1 || { echo "stage-preview.sh: no snippets in $src" >&2; exit 1; }
@@ -32,7 +32,7 @@ trap 'rm -rf "$tmp"' EXIT
 cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$tmp/"
 mkdir -p "$tmp/export" "$tmp/fonts"
 cp "$src/export/bikecraft_export.js" "$src/export/bikecraft_export_bg.wasm" "$tmp/export/"
-cp "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
+cp "$src/fonts/DejaVuSans-subset.ttf" "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
 (cd "$src" && find snippets -name '*.js' -exec sh -c 'mkdir -p "$1/$(dirname "$0")" && cp "$0" "$1/$0"' {} "$tmp" \;)
 hash=$(cd "$tmp" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
 
@@ -55,6 +55,7 @@ ls -t "$dst/c" | tail -n +"$((keep + 1))" | while read -r old; do rm -f "${dst:?
 
 rm -rf "$dst/i18n" && mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"
 sed -e "s#\"./bikecraft.js\"#\"./a/$hash/bikecraft.js\"#" \
+    -e "s#\"./fonts/DejaVuSans-subset.ttf\"#\"./a/$hash/fonts/DejaVuSans-subset.ttf\"#" \
     -e "s#\"./catalog.json\"#\"./c/$catalog.json\"#" \
     -e 's#</head>#<link rel="icon" href="data:,"></head>#' \
     -e 's#<canvas id="bikecraft_canvas"></canvas>#<div style="height:20px;display:flex;align-items:center;justify-content:center;background:rgb(34,43,53);color:white;font:600 11px system-ui">Anteprima / Preview</div><canvas id="bikecraft_canvas" style="height:calc(100% - 20px)"></canvas>#' \

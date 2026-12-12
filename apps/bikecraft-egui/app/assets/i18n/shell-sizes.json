@@ -1,0 +1,418 @@
+{
+  "cmd.size_run": {
+    "it": "Crea serie di taglie…",
+    "en": "Create size run…",
+    "de": "Größenreihe erstellen…",
+    "es": "Crear serie de tallas…",
+    "fr": "Créer une gamme de tailles…",
+    "pt": "Criar série de tamanhos…"
+  },
+  "run.size": {
+    "it": "Taglia",
+    "en": "Size",
+    "de": "Größe",
+    "es": "Talla",
+    "fr": "Taille",
+    "pt": "Tamanho"
+  },
+  "run.pending": {
+    "it": "Applica le modifiche o torna all’editor prima di cambiare taglia.",
+    "en": "Apply your edits or return to editing before switching size.",
+    "de": "Vor dem Größenwechsel Änderungen übernehmen oder weiter bearbeiten.",
+    "es": "Aplica los cambios o vuelve a editar antes de cambiar de talla.",
+    "fr": "Appliquez les changements ou reprenez la modification avant de changer de taille.",
+    "pt": "Aplique as alterações ou volte à edição antes de mudar de tamanho."
+  },
+  "run.base": {
+    "it": "Base",
+    "en": "Base",
+    "de": "Basis",
+    "es": "Base",
+    "fr": "Base",
+    "pt": "Base"
+  },
+  "run.below": {
+    "it": "Più piccole",
+    "en": "Smaller",
+    "de": "Kleiner",
+    "es": "Menores",
+    "fr": "Plus petites",
+    "pt": "Menores"
+  },
+  "run.above": {
+    "it": "Più grandi",
+    "en": "Larger",
+    "de": "Größer",
+    "es": "Mayores",
+    "fr": "Plus grandes",
+    "pt": "Maiores"
+  },
+  "run.steps": {
+    "it": "Variazione per taglia (mm)",
+    "en": "Change per size (mm)",
+    "de": "Schritt je Größe (mm)",
+    "es": "Cambio por talla (mm)",
+    "fr": "Écart par taille (mm)",
+    "pt": "Variação por tamanho (mm)"
+  },
+  "run.seat": {
+    "it": "Piantone",
+    "en": "Seat tube",
+    "de": "Sitzrohr",
+    "es": "Tubo de sillín",
+    "fr": "Tube de selle",
+    "pt": "Tubo do selim"
+  },
+  "run.targets": {
+    "it": "Riferimento ciclista (mm)",
+    "en": "Rider targets (mm)",
+    "de": "Fahrermaße (mm)",
+    "es": "Ciclista (mm)",
+    "fr": "Cycliste (mm)",
+    "pt": "Ciclista (mm)"
+  },
+  "run.height": {
+    "it": "Statura",
+    "en": "Height",
+    "de": "Körpergröße",
+    "es": "Estatura",
+    "fr": "Stature",
+    "pt": "Estatura"
+  },
+  "run.interval": {
+    "it": "Passo",
+    "en": "Step",
+    "de": "Schritt",
+    "es": "Paso",
+    "fr": "Pas",
+    "pt": "Passo"
+  },
+  "run.room": {
+    "it": "Margine",
+    "en": "Room",
+    "de": "Freiheit",
+    "es": "Margen",
+    "fr": "Marge",
+    "pt": "Folga"
+  },
+  "run.capacity": {
+    "it": "Oltre 512 kB. Scarica la serie o riduci le taglie prima di creare.",
+    "en": "Over 512 kB. Download the family or select fewer sizes before creating.",
+    "de": "Über 512 kB. Reihe herunterladen oder weniger Größen wählen.",
+    "es": "Más de 512 kB. Descarga la serie o elige menos tallas.",
+    "fr": "Plus de 512 ko. Téléchargez la gamme ou choisissez moins de tailles.",
+    "pt": "Mais de 512 kB. Baixe a série ou escolha menos tamanhos."
+  },
+  "run.all": {
+    "it": "Tutte",
+    "en": "All sizes",
+    "de": "Alle Größen",
+    "es": "Todas",
+    "fr": "Toutes",
+    "pt": "Todos"
+  },
+  "run.ground": {
+    "it": "Allinea al suolo",
+    "en": "Align to ground",
+    "de": "Am Boden ausrichten",
+    "es": "Alinear al suelo",
+    "fr": "Aligner au sol",
+    "pt": "Alinhar ao solo"
+  },
+  "run.compare": {
+    "it": "Solo confronto. Non ricavare quote.",
+    "en": "Comparison only. Do not scale.",
+    "de": "Nur Vergleich. Nicht maßstäblich.",
+    "es": "Solo comparación. No medir.",
+    "fr": "Comparaison seule. Ne pas mesurer.",
+    "pt": "Só comparação. Não medir."
+  },
+  "run.head": {
+    "it": "Sterzo",
+    "en": "Head tube",
+    "de": "Steuerrohr",
+    "es": "Dirección",
+    "fr": "Douille",
+    "pt": "Direção"
+  },
+  "run.stand": {
+    "it": "Scavalco",
+    "en": "Standover",
+    "de": "Überstand",
+    "es": "Altura de paso",
+    "fr": "Enjambement",
+    "pt": "Altura livre"
+  },
+  "run.checks": {
+    "it": "Verifiche",
+    "en": "Checks",
+    "de": "Prüfung",
+    "es": "Controles",
+    "fr": "Contrôles",
+    "pt": "Verificações"
+  },
+  "run.skip": {
+    "it": "Esclusa",
+    "en": "Excluded",
+    "de": "Ausgelassen",
+    "es": "Excluida",
+    "fr": "Exclue",
+    "pt": "Excluído"
+  },
+  "run.failed": {
+    "it": "Errore",
+    "en": "Failed",
+    "de": "Fehler",
+    "es": "Error",
+    "fr": "Erreur",
+    "pt": "Erro"
+  },
+  "run.review": {
+    "it": "Rivedi",
+    "en": "Review",
+    "de": "Prüfen",
+    "es": "Revisar",
+    "fr": "À revoir",
+    "pt": "Rever"
+  },
+  "run.unchecked": {
+    "it": "Non verificata",
+    "en": "Unchecked",
+    "de": "Ungeprüft",
+    "es": "Sin verificar",
+    "fr": "Non vérifié",
+    "pt": "Não verificado"
+  },
+  "run.repeat": {
+    "it": "Passo ripetuto, provvisorio",
+    "en": "Repeated step, provisional",
+    "de": "Wiederholt, vorläufig",
+    "es": "Paso repetido, provisional",
+    "fr": "Pas répété, provisoire",
+    "pt": "Passo repetido, provisório"
+  },
+  "run.hit": {
+    "it": "Interferenza scarpa–ruota",
+    "en": "Toe overlap",
+    "de": "Schuhkontakt",
+    "es": "Contacto del pie",
+    "fr": "Contact chaussure",
+    "pt": "Contato do pé"
+  },
+  "run.unknown": {
+    "it": "Contatto indeterminato",
+    "en": "Contact indeterminate",
+    "de": "Kontakt unklar",
+    "es": "Contacto indeterminado",
+    "fr": "Contact indéterminé",
+    "pt": "Contato indeterminado"
+  },
+  "run.sample": {
+    "it": "Nessun contatto nei campioni",
+    "en": "No contact in samples",
+    "de": "Kein Kontakt in Stichproben",
+    "es": "Sin contacto en las muestras",
+    "fr": "Aucun contact échantillonné",
+    "pt": "Sem contato nas amostras"
+  },
+  "run.shoes": {
+    "it": "Interferenza non verificata. Aggiungi trasmissione e scarpe.",
+    "en": "Toe overlap unchecked. Add drivetrain and shoes.",
+    "de": "Schuhkontakt ungeprüft. Antrieb und Schuhe hinzufügen.",
+    "es": "Contacto sin verificar. Añade transmisión y zapatos.",
+    "fr": "Contact non vérifié. Ajoutez transmission et chaussures.",
+    "pt": "Contato não verificado. Adicione transmissão e calçados."
+  },
+  "run.short": {
+    "it": "Margine mancante",
+    "en": "Clearance shortfall",
+    "de": "Fehlende Freiheit",
+    "es": "Falta de margen",
+    "fr": "Marge manquante",
+    "pt": "Folga em falta"
+  },
+  "run.details": {
+    "it": "Dettagli e modifiche",
+    "en": "Details and overrides",
+    "de": "Details und Vorgaben",
+    "es": "Detalles y ajustes",
+    "fr": "Détails et réglages",
+    "pt": "Detalhes e ajustes"
+  },
+  "run.reset": {
+    "it": "Ripristina regola",
+    "en": "Reset to rule",
+    "de": "Regel anwenden",
+    "es": "Restablecer regla",
+    "fr": "Rétablir la règle",
+    "pt": "Restaurar regra"
+  },
+  "run.ha": {
+    "it": "Sterzo °",
+    "en": "Head °",
+    "de": "Lenkwinkel °",
+    "es": "Dirección °",
+    "fr": "Direction °",
+    "pt": "Direção °"
+  },
+  "run.sa": {
+    "it": "Sella °",
+    "en": "Seat °",
+    "de": "Sitzwinkel °",
+    "es": "Sillín °",
+    "fr": "Selle °",
+    "pt": "Selim °"
+  },
+  "run.previous": {
+    "it": "Generata",
+    "en": "Generated",
+    "de": "Generiert",
+    "es": "Generada",
+    "fr": "Générée",
+    "pt": "Gerado"
+  },
+  "run.current": {
+    "it": "Attuale",
+    "en": "Current",
+    "de": "Aktuell",
+    "es": "Actual",
+    "fr": "Actuelle",
+    "pt": "Atual"
+  },
+  "run.proposed": {
+    "it": "Proposta",
+    "en": "Proposed",
+    "de": "Vorschlag",
+    "es": "Propuesta",
+    "fr": "Proposée",
+    "pt": "Proposto"
+  },
+  "run.inseam": {
+    "it": "Cavallo",
+    "en": "Inseam",
+    "de": "Schrittlänge",
+    "es": "Entrepierna",
+    "fr": "Entrejambe",
+    "pt": "Cavalo"
+  },
+  "run.lower": {
+    "it": "Min",
+    "en": "Min",
+    "de": "Min",
+    "es": "Mín",
+    "fr": "Min",
+    "pt": "Mín"
+  },
+  "run.upper": {
+    "it": "Max",
+    "en": "Max",
+    "de": "Max",
+    "es": "Máx",
+    "fr": "Max",
+    "pt": "Máx"
+  },
+  "run.download": {
+    "it": "Scarica serie",
+    "en": "Download family",
+    "de": "Reihe herunterladen",
+    "es": "Descargar serie",
+    "fr": "Télécharger la gamme",
+    "pt": "Baixar série"
+  },
+  "run.create": {
+    "it": "Crea {n} taglie",
+    "en": "Create {n} sizes",
+    "de": "{n} Größen erstellen",
+    "es": "Crear {n} tallas",
+    "fr": "Créer {n} tailles",
+    "pt": "Criar {n} tamanhos"
+  },
+  "run.loading": {
+    "it": "Calcolo…",
+    "en": "Solving…",
+    "de": "Berechnung…",
+    "es": "Calculando…",
+    "fr": "Calcul…",
+    "pt": "Calculando…"
+  },
+  "run.files": {
+    "it": "Esporta taglie",
+    "en": "Export sizes",
+    "de": "Größen exportieren",
+    "es": "Exportar tallas",
+    "fr": "Exporter les tailles",
+    "pt": "Exportar tamanhos"
+  },
+  "run.copy": {
+    "it": "Copia taglia attiva",
+    "en": "Active size copy",
+    "de": "Aktive Größe kopieren",
+    "es": "Copiar talla activa",
+    "fr": "Copier la taille active",
+    "pt": "Copiar tamanho ativo"
+  },
+  "run.table": {
+    "it": "Tabella taglie",
+    "en": "Family table",
+    "de": "Größentabelle",
+    "es": "Tabla de tallas",
+    "fr": "Tableau des tailles",
+    "pt": "Tabela de tamanhos"
+  },
+  "run.stale": {
+    "it": "Base modificata. Rivedi la taglia.",
+    "en": "Base changed. Review this size.",
+    "de": "Basis geändert. Größe prüfen.",
+    "es": "Base modificada. Revisa la talla.",
+    "fr": "Base modifiée. Vérifiez la taille.",
+    "pt": "Base alterada. Reveja o tamanho."
+  },
+  "run.one": {
+    "it": "Crea 1 taglia",
+    "en": "Create 1 size",
+    "de": "1 Größe erstellen",
+    "es": "Crear 1 talla",
+    "fr": "Créer 1 taille",
+    "pt": "Criar 1 tamanho"
+  },
+  "run.na": {
+    "it": "Non applicabile",
+    "en": "Not applicable",
+    "de": "Nicht zutreffend",
+    "es": "No aplicable",
+    "fr": "Sans objet",
+    "pt": "Não aplicável"
+  },
+  "run.pedal": {
+    "it": "Altezza asse pedale",
+    "en": "Pedal axle height",
+    "de": "Pedalachshöhe",
+    "es": "Altura del eje del pedal",
+    "fr": "Hauteur de l’axe de pédale",
+    "pt": "Altura do eixo do pedal"
+  },
+  "run.range": {
+    "it": "Statura fuori intervallo. Inserisci le misure del ciclista.",
+    "en": "Height outside the reference range. Enter rider measurements.",
+    "de": "Körpergröße außerhalb des Bereichs. Körpermaße eingeben.",
+    "es": "Estatura fuera del intervalo. Introduce las medidas.",
+    "fr": "Taille hors plage. Saisissez les mesures.",
+    "pt": "Estatura fora do intervalo. Insira as medidas."
+  },
+  "run.addShoes": {
+    "it": "Interferenza scarpa–ruota non verificata. Aggiungi le scarpe.",
+    "en": "Toe overlap unchecked. Add shoes.",
+    "de": "Schuhkontakt ungeprüft. Schuhe hinzufügen.",
+    "es": "Contacto del pie sin verificar. Añade calzado.",
+    "fr": "Contact chaussure non vérifié. Ajoutez les chaussures.",
+    "pt": "Contato do pé não verificado. Adicione calçados."
+  },
+  "run.tireOnly": {
+    "it": "Solo pneumatico anteriore, parafango escluso.",
+    "en": "Front tyre only. Mudguard excluded.",
+    "de": "Nur Vorderreifen, ohne Schutzblech.",
+    "es": "Solo neumático delantero, sin guardabarros.",
+    "fr": "Pneu avant seul, sans garde-boue.",
+    "pt": "Apenas pneu dianteiro, sem guarda-lamas."
+  }
+}

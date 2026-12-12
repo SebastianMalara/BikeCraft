@@ -590,6 +590,7 @@ dependencies = [
 name = "bikecraft-sheet-pdf"
 version = "1.6.1"
 dependencies = [
+ "bikecraft-core",
  "bikecraft-stock",
  "gif",
  "jpeg-encoder",

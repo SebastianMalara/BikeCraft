@@ -119,6 +119,7 @@ fn family_reopens_rejects_stale_and_protects_manual_changes() {
     let doc = documents::load_document(&parsed).unwrap();
     assert_eq!(revision(&first), revision(&doc));
     let mut edit = activate(&doc, -1).unwrap();
+    assert_eq!(activate(&edit, 0).unwrap(), doc);
     edit["geometry"]["reach"] = json!(374.);
     let mut base = activate(&edit, 0).unwrap();
     let old = run(&json!({"document":base,"action":"preview"}), &res).unwrap();

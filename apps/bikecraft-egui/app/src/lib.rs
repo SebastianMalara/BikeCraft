@@ -28,6 +28,7 @@ pub mod rider_file;
 pub mod settings;
 pub mod share;
 pub mod sheet;
+mod size_run;
 pub mod sizing;
 pub mod store;
 pub mod templates;

@@ -64,6 +64,7 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
     child.set_clip_rect(body);
     egui::ScrollArea::vertical().id_salt("tree-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
+        crate::size_run::tree(app, ui);
         match ws {
             "progetto" => project_tree(app, ui, &t),
             // The U4 workspaces: their modules' groups, else the placeholder rows.

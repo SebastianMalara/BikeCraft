@@ -1,0 +1,572 @@
+//! Local draft for the shared preview/apply operation. The browser runs both
+//! phases in the on-demand worker. Only the matching reply can be committed.
+use crate::{app::BikeCraftApp, engine::frame, export_job, i18n::Lang, io};
+use bikecraft_core::{projects, size_run};
+use bikecraft_sheet_pdf::job::Job;
+use bikecraft_ui_kit::{theme, widgets};
+use egui::{pos2, vec2, Align2, Rect, Ui};
+use serde_json::{json, Value};
+
+pub use bikecraft_core::size_run::active;
+
+pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
+    let lang = app.lang();
+    let doc = &app.doc().document;
+    let f = &frame(doc)["size_family"];
+    let Some(members) = f["members"].as_array() else { return };
+    let mut switch = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(lang.t("run.size"));
+        for m in members {
+            let label = m["label"].as_str().unwrap_or_default();
+            if ui.selectable_label(m["id"] == f["active"], label).clicked() && m["id"] != f["active"] {
+                switch = m["id"].as_i64();
+            }
+        }
+    });
+    if let Some(id) = switch {
+        if app.panel_pending() {
+            app.toast(lang.t("run.pending"), true);
+            return;
+        }
+        let next = size_run::activate(doc, id).map_err(|e| e.message).and_then(|d| app.engine.validate(&d).map(|_| d));
+        match next {
+            Ok(d) => {
+                app.close_panel();
+                app.commit(d, "size_run", lang.t("run.size"));
+            }
+            Err(e) => app.toast(e, true),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Editor {
+    rules: Value,
+    sources: Vec<(String, String)>,
+    excluded: Vec<i64>,
+    inspect: i64,
+    all: bool,
+    ground: bool,
+    reply: Value,
+    key: String,
+    apply: bool,
+    error: String,
+    oversized: Vec<u8>,
+}
+
+fn text(ui: &mut Ui, label: &str, v: &mut Value) {
+    let mut s = v.as_str().unwrap_or_default().to_owned();
+    let l = ui.label(label);
+    if ui.add(egui::TextEdit::singleline(&mut s).desired_width(68.)).labelled_by(l.id).changed() {
+        *v = json!(s);
+    }
+}
+
+fn measure(n: &mut f64) -> egui::DragValue<'_> {
+    egui::DragValue::new(n)
+        .speed(0.5)
+        .custom_parser(|s| crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-")))
+}
+
+fn input(ui: &mut Ui, label: &str, v: &mut Value, default: f64) {
+    let mut on = v.is_number();
+    let id = ui.checkbox(&mut on, label).id;
+    if on {
+        let mut n = v.as_f64().unwrap_or(default);
+        if ui.add(measure(&mut n)).labelled_by(id).changed() || v.is_null() {
+            *v = json!(n);
+        }
+    } else {
+        *v = Value::Null
+    }
+}
+
+impl Editor {
+    fn open(app: &BikeCraftApp) -> Self {
+        let doc = &app.doc().document;
+        let f = frame(doc);
+        let mut rules = f["size_family"]["rules"].clone();
+        if rules.is_null() {
+            let starter = f["geometry"]["source_id"].as_str().and_then(projects::size_steps);
+            rules = json!({"base":starter.map(|s|s.1).unwrap_or_default(),"source":starter.map(|s|s.0),
+                "height":doc["rider"]["body_measurements"]["height_mm"],"smaller":2,"larger":2,"rows":{}});
+        }
+        let sources = app
+            .engine
+            .starters()
+            .into_iter()
+            .filter(|s| s.size.as_deref() == Some("M"))
+            .filter_map(|s| Some((s.archetype?, s.label.trim_end_matches(" M").to_owned())))
+            .collect();
+        Self { inspect: -rules["smaller"].as_i64().unwrap_or(0), sources, rules, ..Default::default() }
+    }
+
+    fn setup(&mut self, ui: &mut Ui, l: Lang) {
+        let r = &mut self.rules;
+        ui.horizontal_wrapped(|ui| {
+            text(ui, l.t("run.base"), &mut r["base"]);
+            for (key, name) in [("smaller", "run.below"), ("larger", "run.above")] {
+                let mut n = r[key].as_i64().unwrap_or(2);
+                let label = ui.label(l.t(name));
+                if ui.add(egui::DragValue::new(&mut n).range(0..=12)).labelled_by(label.id).changed() {
+                    r[key] = json!(n)
+                }
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(l.t("run.steps"));
+            let current = self.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
+            egui::ComboBox::from_id_salt("size-source").selected_text(current).show_ui(ui, |ui| {
+                for (id, name) in &self.sources {
+                    if ui.selectable_label(r["source"] == *id, name).clicked() {
+                        r["source"] = json!(id);
+                        r["down"] = Value::Null;
+                        r["up"] = Value::Null;
+                    }
+                }
+            });
+        });
+        let mut steps = r["source"].as_str().and_then(projects::size_steps).map(|s| s.2).unwrap_or_default();
+        // L→M uses the upper catalogue step. S→M uses the lower one.
+        let base = r["base"].as_str().unwrap_or_default().trim_start_matches('X');
+        if base == "L" {
+            steps[0] = steps[1]
+        } else if base == "S" {
+            steps[1] = steps[0]
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (key, sign, i) in [("down", "−", 0), ("up", "+", 1)] {
+                ui.label(sign);
+                let mut vals = serde_json::from_value::<[f64; 3]>(r[key].clone()).unwrap_or(steps[i]);
+                let mut changed = false;
+                for (n, title) in vals.iter_mut().zip(["Stack", "Reach", l.t("run.seat")]) {
+                    let id = ui.label(title).id;
+                    if ui.add(measure(n)).labelled_by(id).changed() {
+                        changed = true;
+                    }
+                }
+                if changed {
+                    r[key] = json!(vals);
+                }
+            }
+        });
+        ui.collapsing(l.t("run.targets"), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (k, name, initial) in
+                    [("height", "run.height", 1756.), ("height_step", "run.interval", 50.), ("clearance", "run.room", 50.)]
+                {
+                    input(ui, l.t(name), &mut r[k], initial);
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                for (group, name) in [
+                    (Value::Null, "—"),
+                    (json!("male"), l.t("riderProfile.prefill.groupMale")),
+                    (json!("female"), l.t("riderProfile.prefill.groupFemale")),
+                ] {
+                    ui.selectable_value(&mut r["group"], group, name);
+                }
+            });
+        });
+    }
+
+    fn selected(&self) -> Vec<i64> {
+        let r = &self.rules;
+        (-r["smaller"].as_i64().unwrap_or(0)..=r["larger"].as_i64().unwrap_or(0))
+            .filter(|n| *n != 0 && !self.excluded.contains(n))
+            .collect()
+    }
+
+    fn request_key(&self, app: &BikeCraftApp) -> String {
+        format!("size:{}:{}:{:?}:{}", app.doc().history.revision(), self.rules, self.selected(), self.apply)
+    }
+
+    fn update(&mut self, app: &BikeCraftApp, ui: &Ui) -> Option<Value> {
+        let selected = self.selected();
+        let key = self.request_key(app);
+        if self.key == key {
+            return None;
+        }
+        let result = export_job::computed(&key, || {
+            let mut request = json!({"document":app.doc().document,"rules":self.rules,"action":"preview","selected":selected});
+            if self.apply {
+                request["action"] = json!("apply");
+                request["expected"] = self.reply["expected"].clone();
+            }
+            Job::SizeRun { request }
+        });
+        let Some(result) = result else {
+            ui.ctx().request_repaint();
+            return None;
+        };
+        self.key = key;
+        self.oversized.clear();
+        self.error.clear();
+        match result.and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string())) {
+            Ok(mut reply) if self.apply => {
+                let d = reply["document"].take();
+                let bytes = bikecraft_host::project::save(&d);
+                if bytes.len() > bikecraft_host::project::MAX_PROJECT_BYTES {
+                    self.oversized = bytes;
+                    self.error = app.lang().t("run.capacity").into();
+                } else {
+                    return Some(d);
+                }
+            }
+            Ok(reply) => self.reply = reply,
+            Err(e) => self.error = e,
+        }
+        if self.apply {
+            self.apply = false;
+            self.key = self.request_key(app);
+        }
+        None
+    }
+
+    fn comparison(&mut self, ui: &mut Ui, l: Lang) {
+        let Some(rows) = self.reply["rows"].as_array() else { return };
+        let index = rows.iter().position(|v| v["id"] == self.inspect).unwrap_or(0);
+        let mut focus = index;
+        if !ui.ctx().egui_wants_keyboard_input() {
+            if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
+                focus = (index + 1).min(rows.len() - 1)
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
+                focus = index.saturating_sub(1)
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut self.all, l.t("run.all"));
+            ui.checkbox(&mut self.ground, l.t("run.ground"));
+            ui.weak(l.t("run.compare"));
+        });
+        overlay(ui, rows, focus, self.ground, self.all);
+        let wide = ui.available_width() > 595.;
+        egui::Grid::new("sizes").spacing(vec2(9., 3.)).show(ui, |ui| {
+            ui.label("mm");
+            for col in [l.t("run.size"), "Stack", "Reach", l.t("run.room")] {
+                ui.strong(col);
+            }
+            if wide {
+                for col in ["run.seat", "run.head", "run.stand"] {
+                    ui.strong(l.t(col));
+                }
+            }
+            ui.strong(l.t("run.checks"));
+            ui.end_row();
+            for (i, row) in rows.iter().enumerate() {
+                let id = row["id"].as_i64().unwrap();
+                let mut on = !self.excluded.contains(&id);
+                let label = row["label"].as_str().unwrap();
+                if id == 0 {
+                    ui.label(l.t("run.base"));
+                } else if ui.checkbox(&mut on, "").on_hover_text(label).changed() {
+                    self.excluded.retain(|n| *n != id);
+                    if !on {
+                        self.excluded.push(id)
+                    }
+                }
+                if ui.selectable_label(i == focus, label).clicked() {
+                    focus = i
+                }
+                for key in ["stack", "reach"] {
+                    ui.label(mm(&row["solved"][key]));
+                }
+                ui.label(mm(&row["rider"]["room"]));
+                if wide {
+                    for k in ["seat_length", "head_length", "standover"] {
+                        ui.label(mm(&row["solved"][k]));
+                    }
+                }
+                let status = if !on {
+                    "run.skip"
+                } else if row["error"].is_object() {
+                    "run.failed"
+                } else if row["rider"]["status"] == "shortfall" || row["toe"]["status"] == "overlap" {
+                    "run.review"
+                } else if row["toe"]["status"] == "unchecked" || row["rider"]["status"] == "unchecked" {
+                    "run.unchecked"
+                } else {
+                    "run.review"
+                };
+                let count = row["warnings"].as_array().map_or(0, Vec::len);
+                if ui.selectable_label(false, format!("{} · {count}", l.t(status))).clicked() {
+                    focus = i
+                }
+                ui.end_row();
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let unchecked = rows
+                .iter()
+                .filter(|r| r["selected"] == true && (r["toe"]["status"] == "unchecked" || r["rider"]["status"] == "unchecked"))
+                .count();
+            let excluded = rows.iter().filter(|r| r["selected"] == false).count();
+            ui.weak(format!(
+                "{} {}   ·   {} {unchecked}   ·   {} {excluded}",
+                l.t("run.failed"),
+                self.reply["failed"],
+                l.t("run.unchecked"),
+                l.t("run.skip")
+            ));
+        });
+        let row = &rows[focus];
+        self.inspect = row["id"].as_i64().unwrap();
+        ui.separator();
+        let label = row["label"].as_str().unwrap();
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(label);
+            if row["repeated"] == true {
+                ui.label(l.t("run.repeat"));
+            }
+            if row["rider"]["height"].is_number() {
+                ui.label(format!("{} {} mm", l.t("run.height"), mm(&row["rider"]["height"])));
+            }
+        });
+        if row["stale"] == true {
+            ui.label(l.t("run.stale"));
+        }
+        if let Some(e) = row["error"]["message"].as_str() {
+            ui.label(e);
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (k, name) in [("stack", "Stack"), ("reach", "Reach"), ("seat_length", l.t("run.seat"))] {
+                let delta = if focus == 0 { rows[1]["delta"][k].as_f64().map(|n| -n) } else { row["delta"][k].as_f64() };
+                let delta = delta.map_or_else(String::new, |n| format!(" (Δ {n:+.1})"));
+                ui.label(format!("{name} {} → {}{delta}", mm(&row["targets"][k]), mm(&row["solved"][k])));
+            }
+        });
+        let toe = &row["toe"];
+        let status = match toe["status"].as_str() {
+            Some("overlap") => "run.hit",
+            Some("indeterminate") => "run.unknown",
+            Some("no_contact_in_samples") => "run.sample",
+            _ if toe["missing"] == "shoes" => "run.addShoes",
+            _ => "run.shoes",
+        };
+        if row["solved"].is_object() {
+            ui.label(format!(
+                "{} {} {}",
+                l.t(status),
+                toe["side"].as_str().unwrap_or_default(),
+                toe["angle_deg"].as_f64().map(|n| format!("{n}°")).unwrap_or_default()
+            ));
+        }
+        if row["rider"]["status"] == "not_applicable" {
+            ui.label(format!("{} · {}", l.t("run.stand"), l.t("run.na")));
+        }
+        if row["warnings"].as_array().is_some_and(|ws| ws.iter().any(|w| w["code"] == "height_out_of_range")) {
+            ui.label(l.t("run.range"));
+        }
+        if row["rider"]["status"] == "shortfall" {
+            ui.label(format!("{} {} mm", l.t("run.short"), mm(&row["rider"]["shortfall"])));
+        }
+        ui.push_id(self.inspect, |ui| {
+            let inspect = !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            egui::CollapsingHeader::new(l.t("run.details")).open(inspect.then_some(true)).show(ui, |ui| {
+                let half_step = self.rules["height_step"].as_f64().unwrap_or(50.) / 2.;
+                let cell = &mut self.rules["rows"][self.inspect.to_string()];
+                if cell.is_null() {
+                    *cell = json!({})
+                }
+                ui.horizontal_wrapped(|ui| {
+                    for (field, title) in [
+                        ("head_angle", "run.ha"),
+                        ("seat_angle", "run.sa"),
+                        ("effective_top_tube", "geometry.field.effective_top_tube"),
+                        ("top_tube_angle", "geometry.field.top_tube_angle"),
+                        ("front_center", "import.field.front_center"),
+                        ("trail", "trail"),
+                        ("wheelbase", "wheelbase"),
+                        ("bb_height", "bb_height"),
+                        ("pedal_axle_height", "run.pedal"),
+                        ("front_bsd", "BSD"),
+                    ] {
+                        let name = if field == "front_bsd" { "BSD" } else { l.t(title) };
+                        let unit = if field == "top_tube_angle" { "°" } else { "" };
+                        ui.label(format!("{name} {}{unit}", mm(&row["solved"][field])));
+                    }
+                });
+                if toe["step_deg"].is_number() {
+                    ui.label(l.t("run.tireOnly"));
+                    ui.label(format!("{} · ±60° / 15° · {}°", l.t("cmd.steering"), mm(&toe["crank_phase_deg"])));
+                }
+                if self.inspect != 0 {
+                    ui.horizontal_wrapped(|ui| {
+                        text(ui, l.t("run.size"), &mut cell["label"]);
+                        if cell["label"] == "" {
+                            cell["label"] = Value::Null;
+                        }
+                        if ui.button(l.t("run.reset")).clicked() {
+                            for k in ["reach", "stack", "seat_length"] {
+                                cell[k] = Value::Null;
+                            }
+                            cell["reset"] = json!(["reach", "stack", "seat_length"]);
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        for (key, name) in [
+                            ("stack", "Stack"),
+                            ("reach", "Reach"),
+                            ("seat_length", l.t("run.seat")),
+                            ("head_angle", l.t("run.ha")),
+                            ("seat_angle", l.t("run.sa")),
+                            ("wheel_bsd", "BSD"),
+                            ("front_tire_height", l.t("geometry.field.front_tire_height")),
+                            ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
+                        ] {
+                            input(
+                                ui,
+                                name,
+                                &mut cell[key],
+                                match key {
+                                    "wheel_bsd" => 584.,
+                                    "front_tire_height" | "rear_tire_height" => 32.,
+                                    _ => row["solved"][key].as_f64().unwrap_or(0.),
+                                },
+                            );
+                        }
+                    });
+                    if let Some(keys) = cell["reset"].as_array() {
+                        let keys: Vec<_> = keys.iter().filter(|key| cell[key.as_str().unwrap_or_default()].is_null()).cloned().collect();
+                        cell["reset"] = json!(keys);
+                    }
+                    for key in ["previous", "current", "targets"] {
+                        ui.label(format!(
+                            "{} · {} / {} / {}",
+                            l.t(if key == "targets" {
+                                "run.proposed"
+                            } else if key == "previous" {
+                                "run.previous"
+                            } else {
+                                "run.current"
+                            }),
+                            mm(&row[key]["stack"]),
+                            mm(&row[key]["reach"]),
+                            mm(&row[key]["seat_length"])
+                        ));
+                    }
+                }
+                ui.horizontal_wrapped(|ui| {
+                    for (k, n) in [("inseam", 800.), ("arm", 620.), ("torso", 560.), ("foot", 260.)] {
+                        let label = l.t(&format!("riderProfile.field.{k}_mm"));
+                        let shown = if row["rider"]["origins"][k] == "ansur2" {
+                            format!("{label} · ANSUR II {}", mm(&row["rider"][k]))
+                        } else {
+                            label.to_owned()
+                        };
+                        input(ui, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    for (k, key, sign) in [("lower", "run.lower", -1.), ("upper", "run.upper", 1.)] {
+                        let halfway = row["rider"]["height"].as_f64().unwrap_or(1700.) + sign * half_step;
+                        input(ui, l.t(key), &mut cell[k], halfway);
+                        if row["rider"][k].is_object() {
+                            ui.label(format!("{} {} mm", l.t("run.room"), mm(&row["rider"][k]["room"])));
+                        }
+                    }
+                });
+                for w in row["warnings"].as_array().into_iter().flatten() {
+                    ui.label(format!("{} · {}", w["code"].as_str().unwrap_or(""), w["path"].as_str().unwrap_or("")));
+                }
+            });
+        });
+    }
+}
+fn mm(value: &Value) -> String {
+    value.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}"))
+}
+
+fn overlay(ui: &mut Ui, rows: &[Value], focus: usize, ground: bool, all: bool) {
+    let t = theme::tokens(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 145.), egui::Sense::hover());
+    let scale = (rect.width() / 1360.).min(rect.height() / 930.);
+    let base = rows.iter().position(|row| row["id"] == 0).unwrap_or(focus);
+    for (i, row) in rows.iter().enumerate() {
+        if row["solved"].is_null() || (!all && i != focus && row["id"] != 0) {
+            continue;
+        }
+        let y = if ground { row["solved"]["bb_height"].as_f64().unwrap_or(0.) as f32 - 260. } else { 0. };
+        let point = |key: &str| -> Option<egui::Pos2> {
+            let p = &row["outline"][key];
+            pos2(rect.center().x + (p[0].as_f64()? as f32 - 85.) * scale, rect.bottom() - 15. - (p[2].as_f64()? as f32 + y) * scale).into()
+        };
+        let ink = if i == focus {
+            t.accent
+        } else if row["id"] == 0 {
+            t.text
+        } else {
+            t.text_dim
+        };
+        let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+        for (a, b) in [
+            ("bb", "seat_top"),
+            ("bb", "rear_axle"),
+            ("rear_axle", "top_seat_joint"),
+            ("top_seat_joint", "top_head_joint"),
+            ("head_top", "head_bottom"),
+            ("head_bottom", "front_axle"),
+            ("bb", "down_head_joint"),
+        ] {
+            if let (Some(a), Some(b)) = (point(a), point(b)) {
+                painter.line_segment([a, b], (if i == focus { 2. } else { 1. }, ink));
+            }
+        }
+        if let Some(p) = point("head_top") {
+            // Reserve a label column beyond the fork. Place the largest size
+            // first so provisional sizes cannot run above the sketch.
+            let order = if all { rows.len() - 1 - i } else { usize::from(i < focus.max(base)) };
+            let label = pos2(p.x + 52. + 55. * (order / 8) as f32, rect.top() + 14. + 16. * (order % 8) as f32);
+            painter.line_segment([p, label - vec2(4., 0.)], (0.7, ink));
+            painter.text(label, Align2::LEFT_CENTER, row["label"].as_str().unwrap_or_default(), theme::font_semibold(12.), ink);
+        }
+    }
+}
+
+pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
+    let lang = app.lang();
+    let mut state = app.panel_mut().unwrap().sizes.take().unwrap_or_else(|| Box::new(Editor::open(app)));
+    let mut footer = ui
+        .new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12., 10.))).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+        app.close_panel();
+        return;
+    }
+    if let Some(next) = state.update(app, body) {
+        app.close_panel();
+        app.commit(next, "size_run", "");
+        return;
+    }
+
+    let count = state.selected().len();
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(body, |ui| {
+        ui.spacing_mut().interact_size.y = 24.;
+        if state.apply {
+            ui.disable();
+        }
+        state.setup(ui, lang);
+        if !state.error.is_empty() {
+            ui.colored_label(app.tokens.error, &state.error);
+        }
+        if !state.oversized.is_empty() && ui.button(lang.t("run.download")).clicked() {
+            if let Err(e) = io::export_file("family.json", &state.oversized) {
+                app.toast(e, true)
+            }
+        }
+        state.comparison(ui, lang);
+    });
+    let fresh = state.key == state.request_key(app);
+    if !fresh {
+        footer.label(lang.t("run.loading"));
+        ui.ctx().request_repaint();
+    }
+    let enabled = fresh && !state.apply && state.error.is_empty() && state.reply["can_apply"] == true;
+    let create = if count == 1 { lang.t("run.one").to_owned() } else { lang.f("run.create", &[("n", &count.to_string())]) };
+    if widgets::button(&mut footer, &create, widgets::Kind::Primary, enabled).clicked() {
+        state.apply = true;
+        ui.ctx().request_repaint();
+    }
+    app.panel_mut().unwrap().sizes = Some(state);
+}
