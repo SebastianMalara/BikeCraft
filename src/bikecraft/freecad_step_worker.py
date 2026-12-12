@@ -15,6 +15,7 @@ import FreeCAD as App
 import Import
 import Part
 from freecad_step_match import matches_multiset
+from step_omissions import mark_partial_step
 
 
 def measure(shape):
@@ -63,6 +64,7 @@ def verify(native, report_path, output):
         Import.export(objects, str(output))
     finally:
         App.closeDocument(document.Name)
+    mark_partial_step(output, expected.get('omitted'))
     if not re.search(rb'SI_UNIT\(\.MILLI\.,\s*\.METRE\.\)', output.read_bytes()):
         raise ValueError('The STEP file does not declare millimetre length units.')
     imported = Part.read(str(output))

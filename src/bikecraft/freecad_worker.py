@@ -254,6 +254,8 @@ def build(plan, path):
         raise ValueError('Unsupported FreeCAD plan version or units')
     document = App.newDocument('BikeCraft')
     document.Label = plan['label']
+    if plan.get('omitted'):
+        document.Comment = 'Partial model. Omitted: ' + ', '.join(plan['omitted'])
     bodies = {}
     for body in plan['bodies']:
         name = body['name']

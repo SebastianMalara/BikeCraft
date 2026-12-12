@@ -110,6 +110,7 @@ fn new_plan(label: &Value, profile: &str, datums: &Value, bodies: Vec<Body>) -> 
         profile: profile.into(),
         datums: read(datums, "datums")?,
         bodies,
+        omitted: Vec::new(),
         limitations: Vec::new(),
         study: Default::default(),
     })
@@ -172,7 +173,7 @@ pub fn preview_mesh(
     let (scoped, omitted) = preview_scope(document)?;
     let plan = plan(scoped.as_ref().unwrap_or(document), space, resources)?;
     let mut mesh = bikecraft_cad::mesh::tessellate(&plan).map_err(CoreError::geometry)?;
-    mesh.omitted = omitted;
+    mesh.omitted.extend(omitted);
     if let Some(markers) = plan.study.get("features").map(|f| &f["markers"]) {
         mesh.markers = read(markers, "feature markers")?;
     }
@@ -582,14 +583,6 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
     };
     let legacy_yoke =
         geometry["chainstay_layout"] == "legacy_yoke" && !present(&geometry["rear_triangle"]);
-    if (!legacy_yoke && geometry["chainstay_layout"] != "tubular")
-        || (assembly && present(&geometry["rear_triangle"]))
-        || present(&geometry["seat_sleeve"])
-        || present(&geometry["seat_sleeve_lower"])
-    {
-        return Err(rejected(FRAME_SCOPE));
-    }
-
     let solved = if assembly {
         dispatch(
             "assembly.solve",
@@ -655,8 +648,13 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
             number(&geometry, "seat_wall")?,
         )?);
     }
+    let mut omitted = Vec::new();
     if present(&resolved["rear_triangle"]) {
-        bodies.extend(rear::bodies(&resolved["rear_triangle"])?);
+        // Explicit stays supersede the layout proxies, including the legacy yoke.
+        bodies.extend(rear::bodies(
+            &resolved["rear_triangle"],
+            Some(&mut omitted),
+        )?);
     } else {
         for (side, path) in resolved["chainstay_paths"]
             .as_object()
@@ -749,6 +747,12 @@ fn frame_plan(document: &Value, space: Space, resources: &Resources) -> CoreResu
         }
     }
     let mut plan = new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)?;
+    for key in ["seat_sleeve", "seat_sleeve_lower"] {
+        if present(&geometry[key]) {
+            omitted.push(key.into());
+        }
+    }
+    plan.omitted = omitted;
     if let Some(features) = features {
         plan.study.insert("features".into(), features);
     }

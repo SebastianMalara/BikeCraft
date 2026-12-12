@@ -64,9 +64,13 @@ fn golden() -> Value {
 
 /// Open `name` in a new tab, in the 3D workspace, no panel.
 fn open_3d(h: &mut Harness<'static, State>, name: &str) {
+    open_document(h, example(name));
+}
+
+fn open_document(h: &mut Harness<'static, State>, document: Value) {
     h.step();
     let a = app(h);
-    assert!(a.load(example(name), None, "example", true));
+    assert!(a.load(document, None, "example", true));
     a.screen = Screen::Work;
     a.workspace = 2;
     a.close_panel();
@@ -573,11 +577,14 @@ fn the_section_panel_and_slider() {
 #[test]
 fn core_errors_show_and_change_nothing() {
     let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
-    // Albarda 3 M opens since the sleeved-chainstay envelope, attached geometry
-    // since #205; an assembly with a modelled rear triangle is still refused.
-    open_3d(&mut h, "mixte-mounted-assembly-study");
+    let mut document = example("mixte-mounted-assembly-study");
+    // Fixed rear plates now build. An unsupported drilled bridge still fails closed.
+    document["frame"]["geometry"]["rear_triangle"]["bridges"] = serde_json::json!({
+        "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
+    });
+    open_document(&mut h, document);
     let a = app(&mut h);
-    let err = a.doc().model.error.clone().expect("the planner refuses an assembly rear triangle");
+    let err = a.doc().model.error.clone().expect("drilled bridge");
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
     for cmd in ["orbit", "section", "measure3d"] {
@@ -736,4 +743,22 @@ fn screenshots() {
         open_3d(&mut h, "albarda-m");
         shot(&mut h, "core-refusal");
     }
+}
+
+#[test]
+fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
+    let mut h = harness(vec2(390.0, 844.0), Settings { lang: Lang::It, ..Settings::default() }, false);
+    let mut document = example(EXAMPLE);
+    let g = &mut document["geometry"];
+    g["rear_triangle"] = example("mixte-rear-stay-study")["rear_triangle"].take();
+    g["rear_triangle"]["dropouts"]["mode"] = serde_json::json!("slider");
+    g["seat_sleeve"] = serde_json::json!({"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
+    open_document(&mut h, document);
+    assert_eq!(model(app(&mut h)).omitted, ["sliding_dropouts", "seat_sleeve"]);
+    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e lato trasmissione), Manicotto superiore.";
+    h.get_by_label(note);
+    app(&mut h).commit(example(EXAMPLE), "edit", "");
+    settle(&mut h);
+    assert!(model(app(&mut h)).omitted.is_empty());
+    assert!(h.query_by_label(note).is_none());
 }

@@ -37,6 +37,9 @@ pub struct Plan {
     pub datums: BTreeMap<String, Datum>,
     /// Bodies in build order.
     pub bodies: Vec<Body>,
+    /// Frame features excluded from every representation of this plan.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<String>,
     /// Scope of a study profile.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub limitations: Vec<String>,

@@ -847,6 +847,7 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
         form.notes.push(message.clone());
     }
     if let Some(b) = built(c.app) {
+        // The downloadable revision may be older than the current preview.
         let count = b.output.report.as_ref().and_then(|r| r["solid_count"].as_u64()).unwrap_or(b.output.bodies.len() as u64);
         let key = if count == 1 { "build.verifiedBody" } else { "build.verifiedBodies" };
         let bodies = if b.output.step.is_some() {
@@ -855,7 +856,9 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
             format!("{count} {}", c.t("genera.bodies").to_lowercase())
         };
         let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
-        form.push(Field::new("genera.revisionRow", label, Kind::Info, ""));
+        let mut revision = Field::new("genera.revisionRow", label, Kind::Info, "");
+        revision.hint = super::modello::omitted_note(c.lang, &b.output.mesh.omitted);
+        form.push(revision);
         form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
     }
     state

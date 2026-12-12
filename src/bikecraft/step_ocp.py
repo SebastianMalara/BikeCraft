@@ -52,6 +52,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from .diagnostics import PublicInputError
+from .step_omissions import mark_partial_step
 
 SUPPORTED_PLAN_PROFILES = frozenset({
     'frame', 'frame_and_wheels', 'frame_wheels_and_front_end',
@@ -1339,6 +1340,7 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
         if writer.Write(str(output)) != ocp['IFSelect_RetDone']:
             raise StepOcpError('OCP could not write the STEP file.')
 
+        mark_partial_step(output, plan.get('omitted'))
         data = output.read_bytes()
         if not data.startswith(b'ISO-10303-21;') or b'END-ISO-10303-21;' not in data[-128:]:
             raise StepOcpError('The written STEP file is not a complete ISO-10303-21 exchange file.')
@@ -1383,6 +1385,7 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
         'source_sha256': source_sha256,
         **({'document_sha256': source_sha256} if source_kind == 'document' else {}),
         'limitations': limitations,
+        **({'omitted': plan['omitted']} if plan.get('omitted') else {}),
     }
 
 
@@ -1433,17 +1436,12 @@ def _diagnose(document: dict, error: ValueError) -> tuple[str, str | None]:
         frame = normalized['frame'] if assembly else normalized
         geometry = frame['geometry']
         layout = geometry.get('chainstay_layout')
-        if layout != 'tubular':
+        if layout != 'tubular' and not geometry.get('rear_triangle'):
             # The builder decides: two tubular stays are a different rear triangle.
             return (f'the rear triangle uses the schematic yoke (geometry.chainstay_layout "{layout}"), '
                     'which has no solid definition for STEP. Choosing two tubular stays '
                     '(geometry.chainstay_layout "tubular") exports the frame but replaces the yoke '
                     'with two separate stays; the project is unchanged.', 'chainstay_yoke')
-        for key in ('seat_sleeve', 'seat_sleeve_lower'):
-            if geometry.get(key):
-                return f'remove geometry.{key}; seat sleeves are not exported to STEP.', None
-        if assembly and geometry.get('rear_triangle'):
-            return 'an assembly with a custom rear triangle is not exported; export the frame alone.', None
         if assembly:
             attached = [key for key in ('seating', 'drivetrain', 'brakes', 'accessories', 'fenders',
                                         'pump', 'rack', 'cables', 'cargo') if normalized.get(key)]

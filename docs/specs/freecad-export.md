@@ -181,9 +181,12 @@ inesistente. Sono stati riaperti sia il telaio sia l’assieme con avantreno.
   gli inviluppi cilindrici risolti di forcella, serie sterzo, attacco e manubrio.
   Il telaio, le ruote e i riferimenti usano la geometria effettiva dell’assieme.
   Richieste con sella, trasmissione, freni o altri componenti montati
-  vengono rifiutate esplicitamente, come i telai con yoke, sezioni
-  personalizzate non supportate, manicotti o carro personalizzato. Aspetto
-  e dati non geometrici restano nel progetto.
+  vengono rifiutate esplicitamente, come i telai con yoke schematico senza
+  carro esplicito o con sezioni personalizzate non supportate.
+- Il carro esplicito conserva i foderi risolti e le piastre fisse supportate.
+  Il modello parziale esclude le piastre scorrevoli o con incasso per il mozzo
+  e i manicotti del piantone. Il campo `omitted` del rapporto e il commento
+  del documento FCStd elencano le parti escluse.
 - Nella scatola movimento i cilindri e il taglio sono oggetti nativi con
   espressioni. In FreeCAD, modifica **BB outer cylinder (edit width) →
   Height** e ricalcola. Il foro condivide l’altezza e la scatola resta
