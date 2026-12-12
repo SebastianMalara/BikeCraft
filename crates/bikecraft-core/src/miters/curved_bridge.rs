@@ -1,7 +1,5 @@
 //! Cope between a rear bridge and a curved stay, or between a curved bridge and a cylinder.
-use super::{
-    bridge_target, decode_point, Options, Point, Section, Target, Template, EPS, STEPS,
-};
+use super::{bridge_target, decode_point, Options, Point, Section, Target, Template, EPS, STEPS};
 
 mod arc_target;
 mod blend_target;

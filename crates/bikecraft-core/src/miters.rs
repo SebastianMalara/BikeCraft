@@ -1,8 +1,8 @@
 //! Intersect the generators of a straight circular or elliptical tube with a finite mating envelope.
 use std::f64::consts::{PI, TAU};
 
-use std::ops::Range;
 use bikecraft_cad::cutter::{self, merge_intervals};
+use std::ops::Range;
 
 use serde::Serialize;
 use serde_json::{json, Value};

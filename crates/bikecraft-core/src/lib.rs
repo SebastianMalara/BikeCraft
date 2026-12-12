@@ -491,7 +491,9 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
             let rows = hole_wrap::rows(&solved, &spec.name, p);
             return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
         }
-        output.holes = solved.map(|s| hole_wrap::rows(&s, &spec.name, p)).unwrap_or_default();
+        output.holes = solved
+            .map(|s| hole_wrap::rows(&s, &spec.name, p))
+            .unwrap_or_default();
     }
     if drill.is_some() {
         return Err(CoreError::validation("This host has no holes to drill"));
