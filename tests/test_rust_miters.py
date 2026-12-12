@@ -225,7 +225,7 @@ def test_miter_accepts_custom_round_stock_and_rejects_nonlinear_taper():
 
 
 def test_rolled_elliptical_source_develops_and_intersects_a_tapered_head():
-    report = solve(fixture('oval_miter'), 'top_head', head_diameters_mm=[55,48])
+    report = solve(fixture('oval_miter'), 'top_head', head_diameters_mm=[55,48], include_template_geometry=True)
     assert report['status'] == 'lateral_contact'
     assert report['sample_step_deg'] is None
     source, target = report['source'], report['target']
@@ -290,10 +290,16 @@ def test_rolled_elliptical_source_develops_and_intersects_a_tapered_head():
             directions = [source['seam_direction'],source['quarter_turn_direction'],
                           scale(source['seam_direction'],-1),scale(source['quarter_turn_direction'],-1)]
             assert scale(offset,1/hypot(*offset)) == pytest.approx(directions[i//180%4],abs=1e-8)
-    opposite = solve(fixture('oval_miter'),'top_seat')
-    # Printed side out, the opposite end reverses the order of the quarters.
-    assert opposite['clock_wrap_mm'] == pytest.approx(
-        [perimeter-s for s in reversed(report['clock_wrap_mm'])],abs=1e-8)
+    opposite = solve(fixture('oval_miter'),'top_seat',include_template_geometry=True)
+    # Machine coordinates keep the same reference along the tube. On the
+    # printed face the same generator appears on opposite sides at the two ends.
+    assert opposite['clock_wrap_mm'] == pytest.approx(report['clock_wrap_mm'],abs=1e-8)
+    head, seat = (r['template_geometry'] for r in (report,opposite))
+    assert head['sides'] == ['DX', 'SX']
+    assert seat['sides'] == head['sides'][::-1]
+    assert head['width'] == pytest.approx(perimeter + 2*pi*.10, abs=1e-7)
+    for a, b in zip(head['clock'],seat['clock'],strict=True):
+        assert a[0][0] + b[0][0] == pytest.approx(head['width'],abs=1e-8)
 
 
 def test_saved_taper_drives_miters_and_can_be_cleared():
@@ -526,7 +532,12 @@ def test_chainstay_wrap_labels_match_the_printed_face_on_each_side():
         r = solve(doc, role + '_bb', template_language='en', include_template_geometry=True)
         assert name + ' chainstay' in r['template_svg']
         assert r['template_geometry']['sides'] == ['RIGHT', 'LEFT']
-        assert r['source']['quarter_turn_direction'][1] < 0
+        # The positive generator points left in the frame and is printed
+        # on the right when looking into the bottom-bracket end.
+        assert r['source']['quarter_turn_direction'][1] > 0
+        clock = r['template_geometry']['clock']
+        assert clock[1][0][0] > clock[3][0][0]
+        assert r['template_geometry']['notes']['quarters'][1] == 'LEFT'
         cuts.append([p['outer']['axial_mm'] for p in r['samples']])
     assert cuts[0] != pytest.approx(cuts[1])
     assert cuts[0] == pytest.approx(cuts[1][::-1], abs=1e-8)

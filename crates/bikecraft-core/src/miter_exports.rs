@@ -921,6 +921,11 @@ impl<'a> Template<'a> {
             return notes;
         }
         let [top, left, ..] = self.quarters();
+        let quarter = if self.sides[0].is_empty() {
+            left
+        } else {
+            self.sides[0]
+        };
         notes.strokes.extend(self.view.lines(168., 34.));
         label(164., 22., 9., top.into());
         label(
@@ -931,7 +936,7 @@ impl<'a> Template<'a> {
             },
             35.,
             9.,
-            left.into(),
+            quarter.into(),
         );
         label(
             137.,
@@ -1243,6 +1248,12 @@ impl<'a> Template<'a> {
         self.paper().paper_geometry()
     }
     fn paper_geometry(&self) -> Value {
+        // The side legend reads across the paper. Clock points and their
+        // labels stay indexed by the same generators as the machine path.
+        let mut sides = self.sides;
+        if self.clock[1][0][0] > self.clock[3][0][0] {
+            sides.reverse();
+        }
         let hole_paths: Vec<Value> = self
             .hole_paths(false)
             .into_iter()
@@ -1259,7 +1270,7 @@ impl<'a> Template<'a> {
             .collect();
         json!({
             "width": self.width, "hatching":self.hatching(), "tab":self.tab(),
-            "sides":self.sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
+            "sides":sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
             "depth": self.depth,
             "clock": self.clock,
             "outer": self.outer,

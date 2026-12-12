@@ -1230,11 +1230,10 @@ fn study_output(
     } else {
         unit(sub(ref_up, scale(axis, dot(ref_up, axis))))?
     };
-    // Looking at the printed face, paper +Y runs into the tube. Paper
-    // +X therefore points along seam × inward, reversing at the other end.
-    let side = if render_svg {
-        cross(up, axis)
-    } else if bridge || extra.is_some() {
+    // Use the same positive quarter turn for both ends, the machine
+    // coordinates and the end-on diagram. Template::paper accounts for
+    // the printed face and inward axis once, including any hole outlines.
+    let side = if bridge || extra.is_some() {
         cross(if reverse { scale(axis, -1.) } else { axis }, up)
     } else if rear {
         let quarter = cross(axis, up);
