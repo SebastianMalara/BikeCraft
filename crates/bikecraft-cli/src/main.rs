@@ -41,6 +41,22 @@ enum Command {
     },
     /// Run a versioned core request and print the complete response envelope.
     CoreRun { request: PathBuf },
+    /// Study rider motion or save a rider profile, including bikecraft-body-v2.
+    Rider {
+        spec: PathBuf,
+        /// Rider JSON. Use body_measurements for optional leg and shoulder measurements in mm.
+        #[arg(long, conflicts_with = "remove")]
+        configuration: Option<PathBuf>,
+        /// Return the updated project. Write v2 advisories to stderr.
+        #[arg(long, requires = "configuration")]
+        save_configuration: bool,
+        #[arg(long)]
+        remove: bool,
+        #[arg(long, conflicts_with_all = ["remove","save_configuration"])]
+        phase_deg: Option<f64>,
+        #[arg(long, conflicts_with_all = ["remove","save_configuration"])]
+        cycle_frames: bool,
+    },
     /// Resolve frame centreline geometry and tube cuts.
     Solve { spec: PathBuf },
     /// Resolve a saved assembly and its component fit studies.
@@ -255,6 +271,32 @@ fn run(cli: Cli) -> Result<i32, String> {
             let result = engine.execute(&read_json(&request)?);
             print_json(&result)?;
             return Ok(if result["ok"] == true { 0 } else { 2 });
+        }
+        Command::Rider {
+            spec,
+            configuration,
+            save_configuration,
+            remove,
+            phase_deg,
+            cycle_frames,
+        } => {
+            let config = configuration.as_deref().map(read_json).transpose()?;
+            let mut args = json!({"document":read_json(&spec)?, "configuration":config});
+            if save_configuration || remove {
+                let mut result = call("assembly_rider", args)?;
+                let document = result
+                    .as_object_mut()
+                    .and_then(|r| r.remove("document"))
+                    .ok_or("Missing saved project")?;
+                if result.get("avatar_source").is_some() {
+                    eprintln!("{result}");
+                }
+                document
+            } else {
+                args["phase_deg"] = json!(phase_deg);
+                args["include_frames"] = json!(cycle_frames);
+                call("project_rider", args)?
+            }
         }
         Command::Solve { spec } => from_file("frame.solve", &spec)?,
         Command::AssemblySolve { spec } => from_file("assembly.solve", &spec)?,

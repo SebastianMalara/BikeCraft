@@ -1,10 +1,7 @@
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::{
-    adapters,
-    engine::{Engine, ToolResult},
-};
+use crate::{adapters, engine::Engine};
 
 pub type Arguments = Map<String, Value>;
 
@@ -102,7 +99,7 @@ impl Registry {
         )
     }
 
-    pub fn call(&self, engine: &Engine, name: &str, arguments: Value) -> ToolResult {
+    pub fn call(&self, engine: &Engine, name: &str, arguments: Value) -> Result<Value, String> {
         let tool = self
             .0
             .iter()
@@ -110,7 +107,7 @@ impl Registry {
             .ok_or("Unknown BikeCraft tool. Check the tool list and retry.")?;
         let entry = &tool.entry;
         if !tool.validator.is_valid(&arguments) {
-            return Err(INVALID_ARGUMENTS);
+            return Err(INVALID_ARGUMENTS.into());
         }
 
         // FastMCP exposes the function parameters and ignores extra top-level
@@ -119,7 +116,7 @@ impl Registry {
         let properties = entry.input_schema["properties"]
             .as_object()
             .unwrap_or(&empty);
-        let payload = properties
+        let payload: Arguments = properties
             .iter()
             .filter_map(|(name, schema)| {
                 let value = arguments.get(name).or_else(|| schema.get("default"))?;
@@ -130,7 +127,29 @@ impl Registry {
             })
             .collect();
 
+        // Only expose controlled field corrections. Keep raw parser errors and
+        // arbitrary document contents out of MCP diagnostics.
+        if matches!(name, "assembly_rider" | "project_rider") {
+            let mut response = engine.execute(
+                &json!({"contract_version":1,"operation":entry.operation,"payload":payload}),
+            );
+            if response["ok"] == true {
+                return Ok(response["result"].take());
+            }
+            let error = &response["errors"][0];
+            if error["path"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("/payload/configuration/body_measurements/"))
+            {
+                return Err(error["message"]
+                    .as_str()
+                    .unwrap_or(INVALID_ARGUMENTS)
+                    .into());
+            }
+            return Err(INVALID_ARGUMENTS.into());
+        }
         adapters::call(engine, name, &entry.operation, entry.adapter, payload)
+            .map_err(str::to_owned)
     }
 }
 

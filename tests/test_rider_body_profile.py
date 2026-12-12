@@ -117,20 +117,25 @@ def test_cli_saves_and_reopens_the_profile(tmp_path):
 
 @requires_core
 @pytest.mark.asyncio
-async def test_mcp_saves_and_reads_the_profile():
+@pytest.mark.parametrize('body', [BODY, {'protocol': 'bikecraft-body-v2', 'provenance': 'assisted',
+                                       'thigh_mm': 460, 'shank_mm': 402, 'shoulder_width_mm': 390, 'inseam_mm': 840}])
+async def test_mcp_saves_and_reads_the_profile(body):
     parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'],
                                        env={**os.environ, 'PYTHONPATH': str(ROOT / 'src')})
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             result = await session.call_tool('assembly_rider', {'document': road(), 'configuration': {
-                'avatar_basis': 'example', 'body_measurements': BODY}})
+                'avatar_basis': 'example', 'body_measurements': body}})
             assert not result.isError
             document = decode_result(result)['document']
             study = await session.call_tool('project_rider', {'document': document})
             assert not study.isError
-    assert document['rider']['body_measurements'] == BODY
-    assert decode_result(study)['configuration']['body_measurements'] == BODY
+            if body['protocol'] == 'bikecraft-body-v2':
+                assert decode_result(result)['warnings'] == decode_result(study)['warnings']
+                assert decode_result(study)['avatar_source']['direct_fields'] == ['thigh_mm', 'shank_mm']
+    assert document['rider']['body_measurements'] == body
+    assert decode_result(study)['configuration']['body_measurements'] == body
 
 
 @requires_core
@@ -359,3 +364,31 @@ def test_estimated_inseam_skips_comparison_and_hood_spacing_ignores_flare():
         assert report[key] == other[key]
     bike['front_end']['handlebar_kind'] = 'flat'
     assert 'hood_spacing' not in run('project.rider', {'document': bike, 'configuration': config})
+
+
+@requires_core
+def test_v2_cli_and_mcp_diagnostics(tmp_path):
+    project, configuration = tmp_path / 'bike.json', tmp_path / 'profile.json'
+    bike = json.loads((ROOT / 'examples/gravel-seating.json').read_text())
+    project.write_text(json.dumps(bike))
+    config = {'avatar_basis': 'example', 'body_measurements': {**PAIR, **SHOULDERS, 'inseam_mm': 840, 'thigh_mm': 460}}
+    configuration.write_text(json.dumps(config))
+    saved = run('assembly.rider', {'document': bike, 'configuration': config})
+    document = saved.pop('document')
+    assert saved['warnings'][0] == {'field': 'thigh_mm', 'entered_mm': 460, 'expected_mm': 406}
+    assert saved['hood_spacing']['try_mm'] == [380, 400]
+    commands = [[sys.executable, '-m', 'bikecraft.cli']]
+    if os.environ.get('BIKECRAFT_RUST_INTEGRATION') == '1':
+        commands.append([str(native_runtime.binary_path().with_name('bikecraft'))])
+    for command in commands:
+        result = subprocess.run([*command, 'rider', project, '--configuration', configuration, '--save-configuration'],
+                                check=True, capture_output=True, timeout=60)
+        assert json.loads(result.stdout) == document
+        assert json.loads(result.stderr) == saved
+        reopened = tmp_path / 'reopened.json'
+        reopened.write_bytes(result.stdout)
+        study = subprocess.run([*command, 'rider', reopened], check=True, capture_output=True, timeout=60)
+        report = json.loads(study.stdout)
+        assert {k: report[k] for k in saved} == saved
+        assert reopened.read_bytes() == result.stdout
+        assert json.loads(project.read_text()) == bike

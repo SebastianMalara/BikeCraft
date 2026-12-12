@@ -159,3 +159,24 @@ configuration with measured legs and shoulders follows.
   Flare widens the drops below the hoods. Check the manufacturer's width
   convention, rotation, wrists, brake reach and control. Try narrower for
   aerodynamics or wider for leverage. The suggestion never changes the bike.
+
+### CLI and MCP
+
+Save the configuration above as `rider.json`. Both CLI implementations
+write a project to standard output and separate v2 diagnostics to standard
+error. Study reads a project without updating it.
+
+```sh
+bikecraft rider road.json --configuration rider.json --save-configuration > fitted.json
+bikecraft rider fitted.json --cycle-frames
+```
+
+MCP `assembly_rider` takes `document` and `configuration` and returns
+`document` plus the same v2 diagnostics. Read-only `project_rider` takes
+`document`, optional `configuration`, `phase_deg` and `include_frames`.
+Set `avatar_basis` to `profile_estimated` to apply a saved profile explicitly.
+The report includes `avatar_source.direct_fields` for direct links,
+`derived_fields` for the body inputs, `example_fields` for fallbacks,
+effective group provenance and `warnings` with `field`, `entered_mm` and
+`expected_mm`. On drop bars with shoulder width, `hood_spacing.current_mm`
+gives the modelled spacing and `try_mm` lists adjacent nominal widths.
