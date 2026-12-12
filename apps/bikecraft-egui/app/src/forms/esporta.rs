@@ -870,6 +870,11 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
 /// The selected format's default name and its bytes or encoder job (U5: the web
 /// build encodes in the export worker).
 pub fn export(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
+    let out = export_member(app, key)?;
+    Ok(crate::family_files::identify(&app.doc().document, out))
+}
+
+fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
     let view = app.doc().sheet.view;
     let lang = app.lang();
     let scope = selection(app, "scope", "sheet");

@@ -10,6 +10,7 @@ pub mod engine;
 pub mod export_job;
 #[cfg(target_family = "wasm")]
 mod export_smoke;
+mod family_files;
 pub mod form_ui;
 pub mod forms;
 pub mod home;

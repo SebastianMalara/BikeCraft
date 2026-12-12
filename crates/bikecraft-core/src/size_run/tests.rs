@@ -197,3 +197,27 @@ fn toe_samples_distinguish_missing_contact_and_clear_samples() {
         "shoes"
     );
 }
+
+#[test]
+fn loose_templates_and_cut_lists_identify_the_selected_member() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let res = resources();
+    let family = apply(preview("m", &res), &res);
+    let doc = activate(&family, -1).unwrap();
+    let hash = revision(&single(&doc));
+    let mark = format!("Ridge / S (-1) / r{}", &hash[..12]);
+    let shop = crate::dispatch("frame.workshop", &json!({"document":doc}), &res).unwrap();
+    assert!(shop["cutlist_csv"].as_str().unwrap().contains(&mark));
+    for fmt in ["pdf", "dxf"] {
+        let payload = json!({"document":doc,"joint":"top_head","template_format":fmt});
+        let miter = crate::dispatch("frame.miter", &payload, &res).unwrap();
+        assert!(miter["template_svg"].as_str().unwrap().contains(&mark));
+        let out = &miter["template_export"];
+        assert!(out["filename"].as_str().unwrap().contains(&hash[..12]));
+        let bytes = STANDARD
+            .decode(out["content_base64"].as_str().unwrap())
+            .unwrap();
+        let data = String::from_utf8_lossy(&bytes);
+        assert!(data.contains(&hash[..12]));
+    }
+}

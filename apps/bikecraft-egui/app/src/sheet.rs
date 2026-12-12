@@ -185,6 +185,7 @@ pub struct State {
     pub view: View,
     pub centerlines: bool,
     pub overlay: Option<Overlay>,
+    pub(crate) selected_sizes: Vec<i64>,
     imported: Vec<Arc<Page>>,
     #[cfg(not(target_family = "wasm"))]
     detached: Option<Arc<std::sync::atomic::AtomicBool>>,
@@ -200,6 +201,7 @@ impl Default for State {
             view: View::default(),
             centerlines: true,
             overlay: None,
+            selected_sizes: Vec::new(),
             imported: Vec::new(),
             #[cfg(not(target_family = "wasm"))]
             detached: None,
@@ -312,7 +314,11 @@ fn render_with_look(engine: &Engine, doc: &Doc, key: &CacheKey, label: String) -
     let (document, owned) = key.look.document(doc);
     let mut payload = payload(&document, &key.options, key.view, key.lang, key.centerlines);
     // The copy carries the readings; the title block names the project's revision (#256).
-    payload["revision"] = json!(doc.history.revision());
+    payload["revision"] = if bikecraft_core::size_run::active(&doc.document).is_some() {
+        json!(bikecraft_core::json::revision(&bikecraft_core::size_run::single(&doc.document)))
+    } else {
+        json!(doc.history.revision())
+    };
     let mut page = render(engine, &payload, key.lang, label)?;
     key.look.finish(&mut page.svg, owned);
     Ok(page)

@@ -217,7 +217,7 @@ pub(super) fn study(
     let Options {
         format: export,
         language,
-        holes: _,
+        ..
     } = output;
     let Joint {
         name,
@@ -331,7 +331,9 @@ pub(super) fn study(
     }
     let [outer, inner] = profiles;
     let template = (!curved && (render_svg || export.is_some())).then(|| {
-        Template::new(label, false, clock, [outer, inner], None).localized(language, name)
+        Template::new(label, false, clock, [outer, inner], None)
+            .localized(language, name)
+            .identified(&output)
     });
     let mut result = json!({
         "joint":name, "status":"lateral_contact",

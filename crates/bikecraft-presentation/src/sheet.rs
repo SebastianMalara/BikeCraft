@@ -475,19 +475,24 @@ pub(crate) fn compose(
         CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
     })?;
     let scale = style.scale.expect("sheet scale");
-    let revision = settings
-        .revision
-        .clone()
-        .unwrap_or_else(|| document_revision(doc));
-    let title: String = if settings.title.trim().is_empty() {
+    let member = bikecraft_core::size_run::active(doc);
+    let revision = settings.revision.clone().unwrap_or_else(|| {
+        if member.is_some() {
+            document_revision(&bikecraft_core::size_run::single(doc))
+        } else {
+            document_revision(doc)
+        }
+    });
+    let title = if settings.title.trim().is_empty() {
         name
     } else {
         settings.title.trim()
-    }
-    .chars()
-    .filter(|c| !c.is_control())
-    .take(72)
-    .collect();
+    };
+    let title = member.map_or_else(
+        || title.to_owned(),
+        |m| format!("{} · {title}", m["label"].as_str().unwrap_or_default()),
+    );
+    let title: String = title.chars().filter(|c| !c.is_control()).take(72).collect();
     let orientation = match settings.orientation {
         Orientation::Portrait => "verticale",
         Orientation::Landscape => "orizzontale",

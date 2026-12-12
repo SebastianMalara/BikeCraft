@@ -824,7 +824,25 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 documents::load_document(document)?["geometry"].clone()
             };
-            let spec = models::frame_spec(&geometry)?;
+            let mut spec = models::frame_spec(&geometry)?;
+            // Workshop CSVs and every loose template must stay identifiable
+            // when separated from the family, even after a sibling is edited.
+            let member_mark = size_run::active(document).map(|row| {
+                let name = spec
+                    .name
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(24)
+                    .collect::<String>();
+                let label = row["label"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(18)
+                    .collect::<String>();
+                let hash = json::revision(&size_run::single(document));
+                format!("{name} / {label} ({}) / r{}", row["id"], &hash[..12])
+            });
             if spec
                 .topology
                 .as_ref()
@@ -837,6 +855,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 ));
             }
             if operation == "frame.workshop" {
+                if let Some(name) = member_mark {
+                    spec.name = name;
+                }
                 let setup = match p.get("setup") {
                     None => workshop::Setup::default(),
                     Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
@@ -972,6 +993,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
             let mut output = miter_exports::Options {
+                member: member_mark,
                 format: miter_exports::Export::parse(
                     p.get("template_format"),
                     p.get("paper"),

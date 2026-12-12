@@ -273,7 +273,9 @@ pub(crate) fn drill_study(
         ),
         host_name(language, host)
     );
-    let template = Template::drill(&label, language, length).with_holes(holes.clone());
+    let template = Template::drill(&label, language, length)
+        .identified(output)
+        .with_holes(holes.clone());
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",

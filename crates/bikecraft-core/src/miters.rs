@@ -794,6 +794,7 @@ pub(crate) fn study_resolved(
         format: export,
         language,
         holes: ref drill_rows,
+        ..
     } = output;
     let extra = if let Some(name) = joint.strip_prefix("extra:") {
         let (id, end) = name
@@ -1357,7 +1358,12 @@ pub(crate) fn study_resolved(
     } else {
         Vec::new()
     };
-    let template = template.map(|value| value.localized(language, joint).with_holes(holes.clone()));
+    let template = template.map(|value| {
+        value
+            .localized(language, joint)
+            .identified(&output)
+            .with_holes(holes.clone())
+    });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);

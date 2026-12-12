@@ -247,7 +247,32 @@ pub fn export_bytes(app: &mut BikeCraftApp, key: &str) -> Result<Option<(String,
 /// The file for the button `key`: bytes, or the encoder job (U5: the frame-bag
 /// and joint sheet PDFs encode in the web build's export worker).
 pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
+    let out = export_member(app, key)?;
+    Ok(out.map(|file| crate::family_files::identify(&app.doc().document, file)))
+}
+
+fn cut_diagnostic(lang: Lang, d: &Value) -> String {
+    let member = member_label(lang, d["member"].as_str().unwrap_or_default());
+    if d["code"] == "sockets_overlap" {
+        return lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))]);
+    }
+    let joint = lang.t(&format!("shop.jointLabels.{}", d["joint"].as_str().unwrap_or_default()));
+    lang.f("shop.buttShort", &[("member", &member), ("joint", joint), ("short", &number(lang, &d["shortfall_mm"]))])
+}
+
+fn export_member(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
     let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
+    // A draft may have a cut warning. Check the current member and actual
+    // setup again before issuing production files, even after manual edits.
+    if crate::size_run::active(&app.doc().document).is_some()
+        && (matches!(cmd, "miter_templates" | "miters" | "cnc") || (cmd == "cut_list" && matches!(key, "print" | "labels")))
+    {
+        let setup = if cmd == "cut_list" { setup_of(&app.panel().unwrap().sel) } else { default_setup() };
+        let report = cached(app, "workshop", "frame.workshop", &json!({"setup":setup}))?;
+        if let Some(d) = array(&report["cutlist"]["diagnostics"]).first() {
+            return Err(cut_diagnostic(app.lang(), d));
+        }
+    }
     let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
         "cut_list" if key == "pdf" => joint_pdf(app).map(Some),
@@ -411,19 +436,7 @@ fn workshop(ctx: &Ctx) -> Form {
         );
         // #235: where a butted tube's thin middle reaches a joint, or sockets leave no tube.
         for d in array(&report["cutlist"]["diagnostics"]) {
-            let member = member_label(lang, d["member"].as_str().unwrap_or_default());
-            if d["code"] == "sockets_overlap" {
-                form.notes.push(format!(
-                    "⚠ {}",
-                    lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))])
-                ));
-                continue;
-            }
-            let joint = lang.t(&format!("shop.jointLabels.{}", d["joint"].as_str().unwrap_or_default())).to_string();
-            form.notes.push(format!(
-                "⚠ {}",
-                lang.f("shop.buttShort", &[("member", &member), ("joint", &joint), ("short", &number(lang, &d["shortfall_mm"]))])
-            ));
+            form.notes.push(format!("⚠ {}", cut_diagnostic(lang, d)));
         }
         // `render`: keep the inspected tube, else the down tube, else the first.
         let ids: Vec<&str> = members.iter().filter_map(|m| m["id"].as_str()).collect();

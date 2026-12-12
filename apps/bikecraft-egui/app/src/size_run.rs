@@ -38,6 +38,7 @@ pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
             Err(e) => app.toast(e, true),
         }
     }
+    super::family_files::menu(app, ui);
 }
 
 #[derive(Default)]
