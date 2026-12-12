@@ -1538,6 +1538,20 @@ fn mechanical_projection(
                 write!(m, "<polygon points=\"{coords}\" fill=\"#b99a69\" fill-opacity=\".68\" stroke=\"#77592f\" stroke-width=\"1\"/>").unwrap();
                 extent.extend(vertices);
             }
+            Some("trunnion") => {
+                let sections = c["saddle_sections"].as_array().unwrap();
+                for i in [1, 2] {
+                    let points: Vec<_> = sections.iter().map(|q| project(p(&q[i]), side)).collect();
+                    let coords = points
+                        .iter()
+                        .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let fill = if i == 1 { "#b99a69" } else { "white" };
+                    write!(m,r##"<polygon points="{coords}" fill="{fill}" stroke="#77592f" stroke-width=".6"/>"##).unwrap();
+                    extent.extend(points);
+                }
+            }
             Some("annulus") => {
                 let center = p(&c["center_mm"]);
                 let (x, y) = project(center, side);
@@ -3435,6 +3449,27 @@ mod tests {
             assert_eq!(contours.matches('Z').count(), expected, "{view}");
             assert!(markup.contains("<title"), "{view}: titled");
         }
+    }
+
+    #[test]
+    fn shifter_table_distinguishes_brazing_from_tube_holes() {
+        let r = resources();
+        let road = bikecraft_core::projects::new("road", None, &r).unwrap();
+        let pair = json!({"id":"shift","equipment":"bosses","thread":"M5","trunnions":{},
+            "placement":{"reference":"joint","joint":"down_head_joint","offset_mm":-120,"angle_deg":90}});
+        let doc = assembly::set_accessories(&road, &[pair], &r).unwrap();
+        let drawing = preview_in_language(&doc, "side", &r, Some(&json!("en")), None).unwrap();
+        let table = drawing["svg"]
+            .as_str()
+            .unwrap()
+            .split_once("data-hole-table")
+            .unwrap()
+            .1;
+        for text in ["shift_right", "shift_left", "90.0°", "-90.0°"] {
+            assert!(table.contains(text), "{text}");
+        }
+        assert_eq!(table.matches("Braze only").count(), 2);
+        assert!(!table.contains("Ø5"));
     }
 
     #[test]

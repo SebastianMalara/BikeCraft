@@ -212,10 +212,14 @@ impl Reference {
                 let area = crate::signed_area(outline_mm).abs() * x.cross(y).dot(z).abs();
                 Self::exact(area, Some(bounds))
             }
-            Shape::JointFillet { sections } => {
+            Shape::Trunnion {
+                saddle_sections: sections,
+                ..
+            }
+            | Shape::JointFillet { sections } => {
                 let volume = crate::ring_volume(sections).abs();
                 if !positive(volume) {
-                    return Err("invalid joint fillet sections".into());
+                    return Err("invalid ring sections".into());
                 }
                 // The smooth ring through the sections against the faceted
                 // ring; its kernel box is the ring's own.

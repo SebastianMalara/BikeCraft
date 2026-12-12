@@ -629,6 +629,63 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
             *height_mm,
         ),
         Shape::Drilled { base, holes } => drilled(base, holes),
+        Shape::Trunnion {
+            center_mm,
+            axis,
+            x_axis,
+            height_mm,
+            radius_mm: r,
+            square,
+            origin_mm,
+            tangent,
+            tube_radius_mm,
+            axis_u,
+            oval,
+            polygon,
+            ..
+        } => {
+            let z = direction((*axis).into())?;
+            let x = direction((*x_axis).into())?;
+            let y = z.cross(x);
+            let base = DVec3::from(*center_mm);
+            let start = base - z * r;
+            let h = height_mm + r;
+            let block = |lo: f64, hi: f64| {
+                prism(
+                    start.into(),
+                    [x.into(), y.into(), z.into()],
+                    &[[-2. * r, lo], [2. * r, lo], [2. * r, hi], [-2. * r, hi]],
+                    h,
+                )
+            };
+            let mut blank = if *square {
+                prism(
+                    start.into(),
+                    [x.into(), y.into(), z.into()],
+                    &[[-r, -r], [*r, -r], [*r, *r], [-r, *r]],
+                    h,
+                )?
+            } else {
+                let stock = Solid::cylinder(*r, z * h).translate(start);
+                let top = cut(&stock, &block(0.8 * r, 2. * r)?)?;
+                cut(&top, &block(-2. * r, -0.8 * r)?)?
+            };
+            let bore = Solid::cylinder(2.5, z * (h + 2.)).translate(start - z);
+            blank = cut(&blank, &bore)?;
+            let t = direction((*tangent).into())?;
+            let u = axis_u.map(DVec3::from).unwrap_or_else(|| radial_seed(t));
+            let v = t.cross(u);
+            let origin = DVec3::from(*origin_mm) - t * 40.;
+            let tool = if let Some([a, b]) = oval {
+                Solid::extrude(&[ellipse(origin, u, v, *a, *b)?], t * 80.)
+                    .map_err(kernel_error("extrude oval saddle"))?
+            } else if !polygon.is_empty() {
+                prism(origin.into(), [u.into(), v.into(), t.into()], polygon, 80.)?
+            } else {
+                Solid::cylinder(*tube_radius_mm, t * 80.).translate(origin)
+            };
+            cut(&blank, &tool)
+        }
         Shape::JointFillet { sections, .. } => joint_fillet(sections),
     }
 }

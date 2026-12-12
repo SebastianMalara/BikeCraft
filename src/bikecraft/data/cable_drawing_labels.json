@@ -1,4 +1,6 @@
 {
+  "feature": ["Elemento", "Feature", "Element", "Elemento", "Élément", "Elemento"],
+  "braze_only": ["Solo brasatura", "Braze only", "Nur löten", "Solo soldar", "Brasage seul", "Só brasar"],
   "down_tube": [
     "Obliquo",
     "Down tube",
