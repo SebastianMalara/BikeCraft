@@ -1,4 +1,20 @@
 {
+  "shop.tubeSheets": {
+    "it": "Schede di taglio dei tubi",
+    "en": "Tube shop sheets",
+    "de": "Rohr-Werkstattzeichnungen",
+    "es": "Planos de taller de tubos",
+    "fr": "Fiches de coupe des tubes",
+    "pt": "Folhas de oficina dos tubos"
+  },
+  "shop.downloadTubeSheets": {
+    "it": "Scarica le schede dei tubi (PDF)",
+    "en": "Download tube shop sheets (PDF)",
+    "de": "Rohrzeichnungen herunterladen (PDF)",
+    "es": "Descargar planos de los tubos (PDF)",
+    "fr": "Télécharger les fiches de coupe (PDF)",
+    "pt": "Descarregar folhas dos tubos (PDF)"
+  },
   "officina.wrap": {
     "it": "Sviluppo (mm)",
     "en": "Developed length (mm)",

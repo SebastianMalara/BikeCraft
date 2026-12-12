@@ -12,5 +12,5 @@ path = "src/lib.rs"
 
 [dependencies]
 # No embedded fonts: the worker fetches the same DejaVu files the sheet display uses.
-bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf", default-features = false }
+bikecraft-sheet-pdf = { path = "../../../crates/bikecraft-sheet-pdf", default-features = false, features = ["shop-sheets"] }
 wasm-bindgen = "0.2"

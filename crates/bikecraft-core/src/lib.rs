@@ -58,7 +58,7 @@ pub use cables::schedule_clock;
 pub fn drill_rows(solved: &Value) -> Vec<Value> {
     bb_shell::drill_rows(solved)
 }
-pub use miters::extra_host_envelope;
+pub use miters::{extra_host_envelope, resolved_miter_profile};
 #[cfg(test)]
 mod feature_tests;
 pub mod gusset;
@@ -91,6 +91,8 @@ mod venting;
 mod workshop;
 pub use rider::study as rider_study;
 pub use venting::report as venting_report;
+#[cfg(feature = "shop-sheet-data")]
+pub use workshop::resolved_workshop_members;
 pub use workshop::write_csv_row;
 
 use serde::Serialize;

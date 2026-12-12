@@ -7,6 +7,7 @@ pub mod comparison;
 pub mod component_edit;
 pub mod component_export;
 pub mod construction;
+mod copes;
 pub mod direct_edit;
 mod drawing_labels;
 pub mod drawing_parts;
@@ -34,6 +35,7 @@ use bikecraft_core::{
     models::{frame_spec, FrameSpec},
     CoreError, CoreResult, Resources,
 };
+use copes::Copes;
 use serde_json::{json, Value};
 use sheet::{Drawing, Language, Style};
 use std::fmt::Write;
@@ -251,42 +253,51 @@ fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
     let bands = rings
         .windows(2)
         .map(|pair| convex_hull(pair[0].iter().chain(&pair[1]).copied().collect()));
-    let mut path = String::new();
     if technical {
-        use i_overlay::{
-            core::{
-                fill_rule::FillRule, overlay::Overlay, overlay::ShapeType,
-                overlay_rule::OverlayRule,
-            },
-            i_float::int::point::IntPoint,
-        };
+        return union_outline(bands, false);
+    }
+    let mut path = String::new();
+    for band in bands {
+        append_contour(&mut path, band);
+    }
+    path
+}
 
-        // Merge consecutive sampled bands into the actual projected silhouette.
-        // Work at SVG precision so overlapping sections leave no internal seams.
-        let mut overlay = Overlay::new(rings.iter().map(Vec::len).sum());
-        for band in bands {
-            let contour: Vec<_> = band
-                .into_iter()
-                .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
-                .collect();
-            overlay.add_contour(&contour, ShapeType::Subject);
-        }
-        for contour in overlay
-            .overlay(OverlayRule::Subject, FillRule::NonZero)
+fn union_outline(bands: impl Iterator<Item = Vec<(f64, f64)>>, exterior_only: bool) -> String {
+    use i_overlay::{
+        core::{
+            fill_rule::FillRule,
+            overlay::{Overlay, ShapeType},
+            overlay_rule::OverlayRule,
+        },
+        i_float::int::point::IntPoint,
+    };
+
+    // Merge consecutive sampled bands into the actual projected silhouette.
+    // Work at SVG precision so overlapping sections leave no internal seams.
+    let mut overlay = Overlay::new(bands.size_hint().0 * 8);
+    for band in bands {
+        let contour: Vec<_> = band
             .into_iter()
-            .flatten()
-        {
-            append_contour(
-                &mut path,
-                contour
-                    .into_iter()
-                    .map(|pt| (f64::from(pt.x) / 1000., f64::from(pt.y) / 1000.)),
-            );
-        }
-    } else {
-        for band in bands {
-            append_contour(&mut path, band);
-        }
+            .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
+            .collect();
+        overlay.add_contour(&contour, ShapeType::Subject);
+    }
+    let mut path = String::new();
+    for contour in overlay
+        .overlay(OverlayRule::Subject, FillRule::NonZero)
+        .into_iter()
+        .flat_map(|shape| {
+            let count = if exterior_only { 1 } else { shape.len() };
+            shape.into_iter().take(count)
+        })
+    {
+        append_contour(
+            &mut path,
+            contour
+                .into_iter()
+                .map(|pt| (f64::from(pt.x) / 1000., f64::from(pt.y) / 1000.)),
+        );
     }
     path
 }
@@ -371,13 +382,30 @@ fn centerline_svg(m: &mut String, coords: &str, style: Style) {
     write!(m, r#"<polyline data-tube-centerline="" aria-hidden="true" pointer-events="none" points="{coords}" fill="none" {stroke} stroke-dasharray="11 4 2 4"/>"#).unwrap();
 }
 
+fn member_path(
+    markup: &mut String,
+    rings: &[Vec<(f64, f64)>],
+    sections: &[Value],
+    color: &str,
+    style: Style,
+    (role, copes): (&str, Option<&Copes>),
+) {
+    if let Some(path) =
+        copes.and_then(|copes| copes.outline(role, sections.iter().map(|s| n(&s["s_mm"])), rings))
+    {
+        write!(markup, r#"<path d="{path}" {TUBE_OUTLINE}/>"#).unwrap();
+    } else {
+        tube_path(markup, rings, color, style);
+    }
+}
+
 fn tube_projection(
     markup: &mut String,
     role: &str,
     resolved: &Value,
     legacy_outline: (&[[f64; 3]], f64),
     color: &str,
-    style: Style,
+    (style, copes): (Style, Option<&Copes>),
     side: bool,
 ) -> Vec<(f64, f64)> {
     let (legacy_path, diameter) = legacy_outline;
@@ -388,7 +416,12 @@ fn tube_projection(
     };
     write!(markup, "<g data-tube=\"{role}\"{painted}>").unwrap();
     let Some(sections) = resolved["sections"].as_array() else {
-        round_tube(markup, legacy_path, side, color, diameter, style);
+        let outline = copes.and_then(|copes| copes.round_outline(role, legacy_path, diameter / 2.));
+        if let Some(path) = outline {
+            write!(markup, r#"<path d="{path}" {TUBE_OUTLINE}/>"#).unwrap();
+        } else {
+            round_tube(markup, legacy_path, side, color, diameter, style);
+        }
         centerline(markup, legacy_path.iter().copied(), side, style);
         markup.push_str("</g>");
         return if side {
@@ -423,7 +456,7 @@ fn tube_projection(
                 .collect()
         })
         .collect();
-    tube_path(markup, &rings, color, style);
+    member_path(markup, &rings, sections, color, style, (role, copes));
     centerline(
         markup,
         sections.iter().map(|s| p(&s["origin_mm"])),
@@ -461,7 +494,7 @@ fn step_through_plan(
                     n(&tube["stock"]["od"]),
                 ),
                 look.color(role, "#24392d"),
-                style,
+                (style, None),
                 false,
             )
         })
@@ -474,6 +507,7 @@ fn extra_tube_projection(
     side: bool,
     look: &Appearance,
     style: Style,
+    copes: Option<&Copes>,
 ) -> Vec<(f64, f64)> {
     let mut bounds = Vec::new();
     for tube in geometry["extra_tubes"].as_array().into_iter().flatten() {
@@ -486,14 +520,16 @@ fn extra_tube_projection(
             esc(tube["id"].as_str().unwrap())
         )
         .unwrap();
-        round_tube(
-            markup,
-            &points,
-            side,
-            look.color("extra_tubes", "#375d49"),
-            diameter,
-            style,
-        );
+        let color = look.color("extra_tubes", "#375d49");
+        let outline = copes.and_then(|copes| {
+            let role = format!("extra_tube_{}", tube["id"].as_str().unwrap());
+            copes.round_outline(&role, &points, radius)
+        });
+        if let Some(path) = outline {
+            write!(markup, r#"<path d="{path}" {TUBE_OUTLINE}/>"#).unwrap();
+        } else {
+            round_tube(markup, &points, side, color, diameter, style);
+        }
         centerline(markup, points, side, style);
         markup.push_str("</g>");
         for point in points {
@@ -799,6 +835,7 @@ fn rear_projection(
     view: &str,
     style: Style,
     look: &Appearance,
+    copes: Option<&Copes>,
 ) -> Vec<(f64, f64)> {
     let side = view == "side";
     let mut extents = Vec::new();
@@ -831,9 +868,8 @@ fn rear_projection(
             "chain_stays"
         };
         let color = look.color(target, color);
-        let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
-            .as_array()
-            .unwrap()
+        let sections = stay["sections"].as_array().unwrap();
+        let rings: Vec<Vec<(f64, f64)>> = sections
             .iter()
             .map(|station| {
                 // Each plane carries its own oriented section (#166).
@@ -876,15 +912,11 @@ fn rear_projection(
             })
             .collect();
         write!(markup, "<g data-rear-part=\"{role}\"{context}>").unwrap();
-        tube_path(markup, &rings, color, style);
+        member_path(markup, &rings, sections, color, style, (role, copes));
         deformation_marks(markup, role, stay, side, style);
         centerline(
             markup,
-            stay["sections"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|s| p(&s["origin_mm"])),
+            sections.iter().map(|s| p(&s["origin_mm"])),
             side,
             style,
         );
@@ -1762,12 +1794,13 @@ fn render(
     front: Option<&Value>,
     seating: Option<&Value>,
     mechanical: [Option<&Value>; 8],
-    (view, layer, style, look, marks): (
+    (view, layer, style, look, marks, copes): (
         &str,
         &mut annotations::Layer,
         Style,
         &Appearance,
         &[ResolvedMark<'_>],
+        Option<&Copes>,
     ),
 ) -> CoreResult<Drawing> {
     let [drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo] = mechanical;
@@ -1897,7 +1930,7 @@ fn render(
                 resolved,
                 (&[p(&t["start"]), p(&t["end"])], n(&t["stock"]["od"])),
                 look.color(role, "#24392d"),
-                style,
+                (style, copes),
                 true,
             ));
         }
@@ -1907,7 +1940,7 @@ fn render(
             &g["tubing"]["seat_tube"],
             (&samples(&g["seat_curve"]["samples"]), spec.seat_od),
             look.color("seat_tube", "#24392d"),
-            style,
+            (style, copes),
             true,
         ));
         for (key, labels) in [
@@ -1963,11 +1996,18 @@ fn render(
             m.push_str("</g>");
             tube_extents.extend(points);
         }
-        tube_extents.extend(extra_tube_projection(&mut m, g, true, look, style));
+        tube_extents.extend(extra_tube_projection(&mut m, g, true, look, style, copes));
         if rear_triangle.is_null() {
             tube_extents.extend(implicit_stay_projection(&mut m, g, view, look, style));
         } else {
-            tube_extents.extend(rear_projection(&mut m, rear_triangle, view, style, look));
+            tube_extents.extend(rear_projection(
+                &mut m,
+                rear_triangle,
+                view,
+                style,
+                look,
+                copes,
+            ));
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
         let bb = p(&pts["bb"]);
@@ -2105,7 +2145,7 @@ fn render(
         let mut extents = if rear_triangle.is_null() {
             implicit_stay_projection(&mut m, g, view, look, style)
         } else {
-            rear_projection(&mut m, rear_triangle, view, style, look)
+            rear_projection(&mut m, rear_triangle, view, style, look, None)
         };
         if spec
             .topology
@@ -2113,7 +2153,7 @@ fn render(
             .is_some_and(|t| t.step_through.is_some())
         {
             extents.extend(step_through_plan(&mut m, spec, g, look, style));
-            extents.extend(extra_tube_projection(&mut m, g, false, look, style));
+            extents.extend(extra_tube_projection(&mut m, g, false, look, style, None));
         }
         let rear_brake = brakes.map(|b| json!({"primitives": b["primitives"].as_array().into_iter().flatten().filter(|p|p["id"].as_str().is_some_and(|id| id.starts_with("rear_"))).collect::<Vec<_>>() }));
         extents.extend(mechanical_projection(
@@ -2184,7 +2224,7 @@ fn render(
             m.push_str("</g>");
             ends
         } else {
-            rear_projection(&mut m, rear_triangle, view, style, look)
+            rear_projection(&mut m, rear_triangle, view, style, look, None)
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
@@ -2209,7 +2249,7 @@ fn render(
         for (x, y) in rear_extents
             .into_iter()
             .chain(step_through_plan(&mut m, spec, g, look, style))
-            .chain(extra_tube_projection(&mut m, g, false, look, style))
+            .chain(extra_tube_projection(&mut m, g, false, look, style, None))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2839,6 +2879,8 @@ fn preview_inner(
         &doc["cables"],
         resources,
     );
+    let copes = (view == "side" && (sheet.is_some() || style.technical))
+        .then(|| Copes::resolve(&spec, &geometry, pose));
     #[cfg_attr(target_family = "wasm", allow(unused_mut))]
     let mut geometry = pose.geometry(geometry);
     // #234: each fillet's outline and radius in the side view (native builds, Q170).
@@ -2899,7 +2941,7 @@ fn preview_inner(
                 component("cables", cables),
                 component("cargo", cargo),
             ],
-            (view, &mut layer, style, &look, &marks),
+            (view, &mut layer, style, &look, &marks, copes.as_ref()),
         )?;
         Ok((result, layer.data))
     };
@@ -3306,6 +3348,120 @@ mod tests {
                 .contains(r##"stroke="#637d8e" stroke-width="1.6" stroke-dasharray="11 4 2 4""##));
             assert!(!plain["svg"].as_str().unwrap().contains(axis));
             assert_eq!(dashed["sheet"], plain["sheet"]);
+        }
+    }
+
+    #[test]
+    fn side_drawing_and_pdf_sheet_follow_both_top_tube_cut_profiles() {
+        let resources = resources();
+        let mut document = bikecraft_core::projects::new("road", None, &resources).unwrap();
+        let svg_text = |result: Value| result["svg"].as_str().unwrap().to_owned();
+        let drawing = |doc: &Value| svg_text(technical_preview(doc, "side", &resources).unwrap());
+        let outline = |svg: &str| {
+            let svg = roxmltree::Document::parse(svg).unwrap();
+            svg.descendants()
+                .find(|node| node.attribute("data-tube") == Some("top_tube"))
+                .unwrap()
+                .children()
+                .find(roxmltree::Node::is_element)
+                .unwrap()
+                .attributes()
+                .find(|attribute| matches!(attribute.name(), "d" | "points"))
+                .unwrap()
+                .value()
+                .to_owned()
+        };
+        let artistic = outline(&svg_text(preview(&document, "side", &resources).unwrap()));
+        let plain = outline(&drawing(&document));
+        document["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.4}});
+        let gapped = outline(&drawing(&document));
+        assert_ne!(
+            plain, gapped,
+            "a wider fit-up gap must retreat from the mating tubes"
+        );
+        assert_eq!(
+            artistic,
+            outline(&svg_text(preview(&document, "side", &resources).unwrap()))
+        );
+
+        let solved = solve_drawing(&document, &resources).unwrap();
+        let pose = bikecraft_core::ground::GroundPose::for_geometry(&solved.geometry);
+        for id in ["top_seat", "top_head"] {
+            let report =
+                bikecraft_core::resolved_miter_profile(&solved.spec, &solved.geometry, id).unwrap();
+            let origin = project(pose.place(p(&report["source"]["origin_mm"])), true);
+            let axis = project(pose.place(p(&report["source"]["inward_axis"])), true);
+            let nearest = gapped
+                .split_whitespace()
+                .filter_map(|token| token.split_once(','))
+                .map(|(x, y)| {
+                    (x.parse::<f64>().unwrap() - origin.0) * axis.0
+                        + (y.parse::<f64>().unwrap() - origin.1) * axis.1
+                })
+                .reduce(f64::min)
+                .unwrap();
+            assert!(
+                (nearest
+                    - report["drawing_outer"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|s| n(&s[0]))
+                        .reduce(f64::min)
+                        .unwrap())
+                .abs()
+                    < 0.05,
+                "{id}: {nearest}"
+            );
+        }
+        let sheet =
+            sheet::from_payload(&json!({"document":document,"view":"side"}), &resources).unwrap();
+        assert_eq!(outline(sheet["svg"].as_str().unwrap()), gapped);
+        let pdf = bikecraft_sheet_pdf::encode(&[bikecraft_sheet_pdf::Sheet {
+            svg: sheet["svg"].as_str().unwrap().to_owned(),
+            page_mm: [0, 1].map(|i| n(&sheet["sheet"]["page_mm"][i]) as f32),
+        }])
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+    }
+
+    #[test]
+    fn stay_planes_keep_the_uncoped_bridge_outline() {
+        let resources = resources();
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let bridge = |view| {
+            let drawing = technical_preview(&document, view, &resources).unwrap();
+            let svg = roxmltree::Document::parse(drawing["svg"].as_str().unwrap()).unwrap();
+            svg.descendants()
+                .find(|node| node.attribute("data-rear-part") == Some("seat_bridge"))
+                .unwrap()
+                .children()
+                .find(|node| node.has_attribute("data-tube-outline"))
+                .unwrap()
+                .attribute("d")
+                .unwrap()
+                .to_owned()
+        };
+        let SolvedDrawing { geometry, .. } = solve_drawing(&document, &resources).unwrap();
+        let look = Appearance::default();
+        let mut style = Style::default();
+        style.technical = true;
+        for view in ["top", "seat_plan"] {
+            let family = stay_plane::family(view).unwrap();
+            let placed = stay_plane::pose(&geometry, family).geometry_in_axes(geometry.clone());
+            let mut plain = String::new();
+            rear_projection(
+                &mut plain,
+                &placed["rear_triangle"],
+                view,
+                style,
+                &look,
+                None,
+            );
+            assert!(plain.contains(&bridge(view)), "{view}");
         }
     }
 

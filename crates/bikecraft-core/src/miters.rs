@@ -335,6 +335,16 @@ impl Source {
     }
 
     fn cut(&self, ray: &Generator, targets: &[Target], inner: bool) -> Option<Cut> {
+        self.cut_generator(ray, targets, inner, false)
+    }
+
+    fn cut_generator(
+        &self,
+        ray: &Generator,
+        targets: &[Target],
+        inner: bool,
+        retain_untouched: bool,
+    ) -> Option<Cut> {
         let mut hits = Vec::new();
         let mut exits = Vec::new();
         for pair in self.profile.windows(2) {
@@ -350,6 +360,14 @@ impl Source {
             }
         }
         merge_intervals(&mut hits);
+        if retain_untouched && hits.is_empty() {
+            return Some(Cut {
+                axial_mm: 0.,
+                point_mm: add(self.origin, ray.offset(0.)),
+                on_target_end: false,
+                entry_mm: 0.,
+            });
+        }
         let [span] = hits.as_slice() else { return None };
         let axial_mm = span.end;
         if axial_mm >= self.length() - EPS {
@@ -781,15 +799,55 @@ pub fn extra_host_envelope(
     }
 }
 
+/// Sample a joint's outside rim from already solved geometry for drawings.
+pub fn resolved_miter_profile(spec: &FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
+    study_output(
+        spec,
+        frame,
+        joint,
+        None,
+        false,
+        Default::default(),
+        Output::Drawing,
+    )
+}
+
+enum Output {
+    Study { render_svg: bool },
+    Drawing,
+}
+
 pub(crate) fn study_resolved(
     spec: &FrameSpec,
     frame: &Value,
     joint: &str,
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
-    output: Options,
+    options: Options,
     render_svg: bool,
 ) -> CoreResult<Value> {
+    study_output(
+        spec,
+        frame,
+        joint,
+        head_diameters,
+        measure_volume,
+        options,
+        Output::Study { render_svg },
+    )
+}
+
+fn study_output(
+    spec: &FrameSpec,
+    frame: &Value,
+    joint: &str,
+    head_diameters: Option<[f64; 2]>,
+    measure_volume: bool,
+    output: Options,
+    mode: Output,
+) -> CoreResult<Value> {
+    let render_svg = matches!(mode, Output::Study { render_svg: true });
+    let drawing = matches!(mode, Output::Drawing);
     let Options {
         format: export,
         language,
@@ -1296,6 +1354,59 @@ pub(crate) fn study_resolved(
         let max = cuts.map(|c| c.axial_mm).reduce(f64::max);
         min.zip(max).map(|(min, max)| [min, max])
     };
+    if drawing {
+        if detached > 0
+            || (bridge && edge > 0)
+            || sector_check
+                .as_ref()
+                .is_some_and(|check| check.status != "within_sector")
+        {
+            return Err(CoreError::geometry("No continuous drawing cope"));
+        }
+        // A ray that misses the cutter keeps its stock end. A ray with multiple
+        // intervals or no usable exit still has no continuous end profile.
+        let rim: Option<Vec<_>> = samples[..STEPS]
+            .iter()
+            .zip(&developed)
+            .map(|(sample, &(angle, _))| {
+                let uncut;
+                let cut = if let Some(cut) = &sample.outer {
+                    cut
+                } else {
+                    uncut = source.cut_generator(
+                        &source.section.generator(angle),
+                        &cutters,
+                        false,
+                        true,
+                    )?;
+                    &uncut
+                };
+                Some((cut.axial_mm, cut.point_mm))
+            })
+            .collect();
+        let rim = rim.ok_or_else(|| CoreError::geometry("No continuous drawing cope"))?;
+        let bounds = rim
+            .iter()
+            .fold([f64::INFINITY, 0_f64], |[min, max], &(depth, _)| {
+                [min.min(depth), max.max(depth)]
+            });
+        if bounds[1] <= EPS {
+            return Err(CoreError::geometry("No continuous drawing cope"));
+        }
+        #[cfg_attr(not(feature = "shop-sheet-data"), allow(unused_mut))]
+        let mut drawing = json!({
+            "drawing_outer": rim.into_iter().step_by(6).collect::<Vec<_>>(),
+            "outer_depth_range_mm": bounds,
+            "source": {"origin_mm": origin, "inward_axis": axis},
+            "taper": [source.section.radii[0], taper],
+        });
+        #[cfg(feature = "shop-sheet-data")]
+        {
+            drawing["source"]["seam_direction"] = json!(up);
+            drawing["source"]["quarter_turn_direction"] = json!(side);
+        }
+        return Ok(drawing);
+    }
     let template = (status != "incomplete" && (render_svg || export.is_some())).then(|| {
         let outer = samples
             .iter()

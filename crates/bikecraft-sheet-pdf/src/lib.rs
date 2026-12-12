@@ -8,6 +8,8 @@ pub mod job;
 pub mod table;
 
 pub mod raster;
+#[cfg(feature = "shop-sheets")]
+pub mod shop;
 pub mod workshop;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
@@ -126,17 +128,21 @@ fn page_error(index: usize, reason: impl std::fmt::Display) -> String {
 }
 
 pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
-    encode_bounded(sheets, 500.)
+    encode_pages(sheets, MAX_PAGES)
+}
+
+pub(crate) fn encode_pages(sheets: &[Sheet], max_pages: usize) -> Result<Vec<u8>, String> {
+    encode_bounded(sheets, 500., max_pages)
 }
 
 /// The bag template is already an exact-size SVG; retain that physical size.
 pub fn encode_bag_template(sheet: Sheet) -> Result<Vec<u8>, String> {
-    encode_bounded(&[sheet], 2000.)
+    encode_bounded(&[sheet], 2000., MAX_PAGES)
 }
 
-fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
-    if !(1..=MAX_PAGES).contains(&sheets.len()) {
-        return Err(format!("Scegli da 1 a {MAX_PAGES} tavole per il PDF."));
+fn encode_bounded(sheets: &[Sheet], max_mm: f32, max_pages: usize) -> Result<Vec<u8>, String> {
+    if !(1..=max_pages).contains(&sheets.len()) {
+        return Err(format!("Scegli da 1 a {max_pages} tavole per il PDF."));
     }
     if sheets.iter().map(|sheet| sheet.svg.len()).sum::<usize>() > MAX_EXPORT_INPUT_BYTES {
         return Err("Le tavole superano il limite complessivo del PDF.".into());
