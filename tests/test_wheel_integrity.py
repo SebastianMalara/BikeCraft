@@ -76,3 +76,22 @@ def test_record_is_required_only_for_the_owned_platform_wheel(installed, monkeyp
     wheel_integrity.installed_record.cache_clear()
     monkeypatch.setattr(wheel_integrity, "PACKAGE", Path(tmp_path) / "source" / "bikecraft")
     wheel_integrity.verify(relative)
+
+
+def test_engine_is_hashed_once_while_the_bundled_file_is_unchanged(installed, monkeypatch):
+    binary, _, relative = installed
+    hashes = []
+    real_file_digest = hashlib.file_digest
+
+    def counting(stream, algorithm):
+        hashes.append(stream.name)
+        return real_file_digest(stream, algorithm)
+
+    monkeypatch.setattr(hashlib, "file_digest", counting)
+    wheel_integrity.verify(relative)
+    wheel_integrity.verify(relative)
+    assert hashes == [str(binary)]
+    binary.write_bytes(b"replacement")
+    with pytest.raises(wheel_integrity.WheelIntegrityError):
+        wheel_integrity.verify(relative)
+    assert len(hashes) == 2

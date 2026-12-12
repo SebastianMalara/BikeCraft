@@ -22,6 +22,24 @@ GENERATOR_VERSIONS["front_end"] = "rust-0.2.0"
 GENERATOR_VERSIONS["cargo"] = "rust-0.2.0"
 GENERATOR_VERSIONS["brakes"] = "rust-0.2.0"
 TIMEOUT_SECONDS = 15
+_catalog_hashes = {}
+
+
+def _catalog_sha256(path):
+    """Return the catalog digest, rereading it only when the file is replaced."""
+    try:
+        identity = wheel_integrity.file_identity(path.stat())
+    except OSError:
+        identity = None
+    cached = _catalog_hashes.get(str(path))
+    if identity is not None and cached is not None and cached[0] == identity:
+        return cached[1]
+    with path.open("rb") as stream:
+        identity = wheel_integrity.file_identity(os.fstat(stream.fileno()))
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    _catalog_hashes.clear()
+    _catalog_hashes[str(path)] = (identity, digest)
+    return digest
 
 
 class NativeCoreUnavailable(RuntimeError):
@@ -95,7 +113,7 @@ def execute(request):
         if not os.environ.get("BIKECRAFT_CORE_BINARY") and binary.parent == wheel_integrity.PACKAGE / "_native":
             wheel_integrity.verify(f"_native/{binary.name}")
         with as_file(files("bikecraft").joinpath("data/catalog.json")) as catalog:
-            catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
+            catalog_sha256 = _catalog_sha256(catalog)
             completed = subprocess.run(
                 [str(binary), "--catalog", str(catalog)], input=raw, text=True,
                 encoding="utf-8", capture_output=True, check=False,

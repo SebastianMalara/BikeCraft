@@ -1,5 +1,6 @@
 """Transport identity, native presentation and failure boundaries."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -109,3 +110,47 @@ def test_host_preview_rejects_requests_and_continues_in_same_process():
     assert results[2]['errors'][0]['path'] == '/payload/view'
     assert results[3]['ok'] and results[3]['result']['svg'].startswith('<svg')
     assert results[3]['request_id'] == 'preview'
+
+
+def test_installed_core_reads_the_catalog_once_while_it_is_unchanged(monkeypatch, tmp_path):
+    catalog = tmp_path / "data" / "catalog.json"
+    catalog.parent.mkdir()
+    catalog.write_bytes(b'{"tubes": [], "components": [], "sources": []}')
+    monkeypatch.setattr(runtime, "files", lambda package: tmp_path)
+    monkeypatch.setenv("BIKECRAFT_CORE_BINARY", str(tmp_path / "core"))
+    opens = []
+    real_open = Path.open
+
+    def counting_open(self, *args, **kwargs):
+        if self == catalog:
+            opens.append(self)
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counting_open)
+
+    def native(argv, **kwargs):
+        request = json.loads(kwargs["input"])
+        with open(catalog, "rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        return SimpleNamespace(returncode=0, stdout=json.dumps({
+            "contract_version": runtime.CONTRACT_VERSION,
+            "engine": {"id": "rust-native", "version": runtime.ENGINE_VERSION},
+            "generator_versions": runtime.GENERATOR_VERSIONS,
+            "host_adapter": {"catalog_sha256": digest},
+            "request_id": request.get("request_id"),
+            "ok": True,
+            "errors": [],
+            "result": {},
+        }))
+
+    monkeypatch.setattr(runtime.subprocess, "run", native)
+    request = {"contract_version": 1, "operation": "project.presets", "payload": {}}
+    runtime.execute(request)
+    runtime.execute(request)
+    assert len(opens) == 1
+    with open(catalog, "rb") as stream:
+        changed = stream.read() + b"\n"
+    with open(catalog, "wb") as stream:
+        stream.write(changed)
+    runtime.execute(request)
+    assert len(opens) == 2
