@@ -32,8 +32,9 @@ const P = {
     shareChoose: [626, 515],
     shareKeyIn: [825, 565],
     shareImport: [620, 597],
-    templateStart: [617, 504],
-    templateDownload: [615, 626],
+    templateStart: [738, 504],
+    templateDownload: [804, 626],
+    templateArchive: [615, 626],
 };
 
 async function ready(page) {
@@ -91,6 +92,15 @@ async function fresh(browser, requests) {
     return { context, page, errors };
 }
 
+async function holdArchiveLock(page) {
+    await page.evaluate(key => new Promise((resolve, reject) => {
+        navigator.locks.request(key, () => new Promise(release => {
+            window.releaseArchiveTestLock = release;
+            resolve();
+        })).catch(reject);
+    }), ARCHIVE_KEY);
+}
+
 async function archiveAcrossTabs(browser, requests) {
     const { context, page, errors } = await fresh(browser, requests);
     await shot(page, 'archive-tabs-1-start');
@@ -113,12 +123,7 @@ async function archiveAcrossTabs(browser, requests) {
     await shot(other, 'archive-tabs-3-second-ready');
 
     // Keep both requests queued until we can release the origin's archive lock.
-    await page.evaluate(key => new Promise((resolve, reject) => {
-        navigator.locks.request(key, () => new Promise(release => {
-            window.releaseArchiveTestLock = release;
-            resolve();
-        })).catch(reject);
-    }), ARCHIVE_KEY);
+    await holdArchiveLock(page);
     for (const [index, { tab }] of tabs.entries()) {
         await click(tab, P.archiveSave);
         await page.waitForFunction(async ([key, queued]) => {
@@ -259,6 +264,22 @@ async function templateRoundTrip(browser, requests) {
     const template = JSON.parse(file.bytes.toString('utf8'));
     assert.equal(template.template_version, 1);
     assert.equal(template.kind, 'project');
+
+    // Saving a template must queue behind the same lock as a normal revision.
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await command(page, 'templates');
+    await holdArchiveLock(page);
+    await click(page, P.templateArchive);
+    await page.waitForFunction(async key => {
+        const {pending} = await navigator.locks.query();
+        return pending.some(lock => lock.name === key);
+    }, ARCHIVE_KEY, {timeout: 8000});
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), ARCHIVE_KEY), null);
+    await page.evaluate(() => window.releaseArchiveTestLock());
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.entries.length === 1, ARCHIVE_KEY);
+    await page.waitForTimeout(300);
+    await shot(page, 'template-1-archived');
     await context.close();
 
     const other = await fresh(browser, requests);

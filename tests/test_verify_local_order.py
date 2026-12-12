@@ -109,6 +109,7 @@ esac
         'scripts/guarded_transaction_smoke.cjs',
         'scripts/studio_encrypted_share.cjs',
         'scripts/studio_archive_share_smoke.cjs',
+        'scripts/studio_project_templates_smoke.cjs',
         'scripts/studio_shared_archive_smoke.py',
         'scripts/studio_public_archive_smoke.py',
         'scripts/studio_public_manage_smoke.py',
