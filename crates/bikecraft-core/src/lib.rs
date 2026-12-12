@@ -147,51 +147,86 @@ impl Resources {
                 .ok_or_else(|| CoreError::validation("Catalog requires tubes"))?,
         )
         .map_err(|e| CoreError::validation(e.to_string()))?;
-        let mut codes = std::collections::HashSet::new();
+        let mut record_ids = std::collections::HashSet::new();
         for tube in &tubes {
             tube.validate()?;
-            if !codes.insert(&tube.code) {
+            if !record_ids.insert(tube.code.as_str()) {
                 return Err(CoreError::validation("Duplicate tube code"));
             }
         }
-        let sources: std::collections::BTreeMap<_, _> = catalog["sources"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|source| source["official"] == false)
-            .filter_map(|source| Some((source["id"].as_str()?, source)))
-            .collect();
-        let drivetrain_components = catalog["components"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|record| {
-                record["drivetrain"].is_object()
-                    || matches!(record["kind"].as_str(), Some("cassette" | "crankset"))
-            })
-            .filter_map(|record| {
-                let id = record["id"].as_str()?.to_owned();
+        let mut unofficial_sources = std::collections::BTreeMap::new();
+        if let Some(sources) = catalog.get("sources").filter(|v| !v.is_null()) {
+            let sources = sources
+                .as_array()
+                .ok_or_else(|| CoreError::validation("Catalog sources must be an array"))?;
+            let mut source_ids = std::collections::HashSet::new();
+            for source in sources {
+                let id = source["id"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| CoreError::validation("Catalog source requires an id"))?;
+                if !source_ids.insert(id) {
+                    return Err(CoreError::validation(format!("Duplicate source ID: {id}")));
+                }
+                if source["official"] == false {
+                    unofficial_sources.insert(id, source);
+                }
+            }
+        }
+        let mut drivetrain_components = std::collections::BTreeMap::new();
+        if let Some(components) = catalog.get("components").filter(|v| !v.is_null()) {
+            let components = components
+                .as_array()
+                .ok_or_else(|| CoreError::validation("Catalog components must be an array"))?;
+            for record in components {
+                let id = record["id"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| CoreError::validation("Catalog component requires an id"))?;
+                if !record_ids.insert(id) {
+                    return Err(CoreError::validation(format!(
+                        "Duplicate catalog record ID: {id}"
+                    )));
+                }
+                if !(record["drivetrain"].is_object()
+                    || matches!(record["kind"].as_str(), Some("cassette" | "crankset")))
+                {
+                    continue;
+                }
                 let mut record = record.clone();
                 if let Some(fields) = record
                     .get_mut("unofficial_values")
                     .and_then(Value::as_object_mut)
                 {
-                    for evidence in fields.values_mut() {
-                        if let Some(citations) = evidence["citations"].as_array_mut() {
-                            for citation in citations {
-                                if let Some(source) = citation["source_id"]
-                                    .as_str()
-                                    .and_then(|id| sources.get(id))
-                                {
-                                    citation["source"] = (*source).clone();
-                                }
-                            }
+                    for (field, evidence) in fields.iter_mut() {
+                        let citations = evidence["citations"].as_array_mut().ok_or_else(|| {
+                            CoreError::validation(format!(
+                                "Invalid unofficial citations for {id}: {field}"
+                            ))
+                        })?;
+                        if citations.is_empty() {
+                            return Err(CoreError::validation(format!(
+                                "Invalid unofficial citations for {id}: {field}"
+                            )));
+                        }
+                        for citation in citations {
+                            let source_id = citation["source_id"].as_str().ok_or_else(|| {
+                                CoreError::validation(format!(
+                                    "Invalid unofficial citation source for {id}: {field}"
+                                ))
+                            })?;
+                            let source = unofficial_sources.get(source_id).ok_or_else(|| {
+                                CoreError::validation(format!(
+                                    "Unknown or official citation source {source_id} for {id}: {field}"
+                                ))
+                            })?;
+                            citation["source"] = (*source).clone();
                         }
                     }
                 }
-                Some((id, record))
-            })
-            .collect();
+                drivetrain_components.insert(id.to_owned(), record);
+            }
+        }
         Ok(Self {
             tubes,
             drivetrain_components,
@@ -1625,4 +1660,47 @@ fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
         }
     }
     result
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+
+    #[test]
+    fn from_catalog_rejects_duplicate_component_id_and_unknown_unofficial_citation() {
+        let base: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        assert!(Resources::from_catalog(&base).is_ok());
+
+        let mut dup = base.clone();
+        let drivetrain = dup["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["drivetrain"].is_object())
+            .unwrap()
+            .clone();
+        dup["components"].as_array_mut().unwrap().push(drivetrain);
+        assert!(Resources::from_catalog(&dup).is_err());
+
+        let mut bad_citation = base;
+        let row = bad_citation["components"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|row| {
+                row["unofficial_values"]
+                    .as_object()
+                    .is_some_and(|map| !map.is_empty())
+            })
+            .unwrap();
+        let (_, evidence) = row["unofficial_values"]
+            .as_object_mut()
+            .unwrap()
+            .iter_mut()
+            .next()
+            .unwrap();
+        evidence["citations"][0]["source_id"] = json!("missing-source");
+        assert!(Resources::from_catalog(&bad_citation).is_err());
+    }
 }

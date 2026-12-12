@@ -30,11 +30,7 @@ impl Engine {
             ),
         };
         let catalog: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
-        for field in ["tubes", "components", "sources"] {
-            if !catalog[field].is_array() {
-                return Err(format!("Catalog requires an array named {field}"));
-            }
-        }
+        crate::catalog::validate(&catalog)?;
         let resources = Resources::from_catalog(&catalog).map_err(|error| error.to_string())?;
         let provenance = json!({
             "catalog_source": source,
@@ -70,5 +66,107 @@ impl Engine {
         } else {
             Err(CORE_REJECTION)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn write_catalog(catalog: &Value) -> std::path::PathBuf {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "bikecraft-cli-catalog-test-{}-{id}.json",
+            std::process::id()
+        ));
+        std::fs::write(&path, serde_json::to_vec(catalog).unwrap()).unwrap();
+        path
+    }
+
+    fn load_mutated(mutate: impl FnOnce(&mut Value)) -> Result<Engine, String> {
+        let mut catalog: Value = serde_json::from_str(BUNDLED_CATALOG).unwrap();
+        mutate(&mut catalog);
+        let path = write_catalog(&catalog);
+        let result = Engine::load(Some(&path));
+        let _ = std::fs::remove_file(&path);
+        result
+    }
+
+    #[test]
+    fn bundled_catalog_loads() {
+        assert!(Engine::load(None).is_ok());
+    }
+
+    #[test]
+    fn alternate_catalog_rejects_duplicate_drivetrain_component_id() {
+        let err = load_mutated(|catalog| {
+            let drivetrain = catalog["components"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["drivetrain"].is_object())
+                .unwrap()
+                .clone();
+            catalog["components"]
+                .as_array_mut()
+                .unwrap()
+                .push(drivetrain);
+        })
+        .err()
+        .expect("duplicate drivetrain component ID must be rejected");
+        assert!(err.to_lowercase().contains("duplicate"), "{err}");
+    }
+
+    #[test]
+    fn alternate_catalog_rejects_duplicate_source_id() {
+        let err = load_mutated(|catalog| {
+            let source = catalog["sources"][0].clone();
+            catalog["sources"].as_array_mut().unwrap().push(source);
+        })
+        .err()
+        .expect("duplicate source ID must be rejected");
+        assert!(err.to_lowercase().contains("duplicate"), "{err}");
+    }
+
+    #[test]
+    fn alternate_catalog_rejects_missing_source_reference() {
+        let err = load_mutated(|catalog| {
+            catalog["components"][0]["source_ids"] = json!(["missing-source"]);
+        })
+        .err()
+        .expect("missing component source reference must be rejected");
+        assert!(err.to_lowercase().contains("source"), "{err}");
+    }
+
+    #[test]
+    fn alternate_catalog_rejects_missing_unofficial_citation_source() {
+        let err = load_mutated(|catalog| {
+            let row = catalog["components"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|row| {
+                    row["unofficial_values"]
+                        .as_object()
+                        .is_some_and(|map| !map.is_empty())
+                })
+                .unwrap();
+            let (_, evidence) = row["unofficial_values"]
+                .as_object_mut()
+                .unwrap()
+                .iter_mut()
+                .next()
+                .unwrap();
+            evidence["citations"][0]["source_id"] = json!("missing-unofficial-source");
+        })
+        .err()
+        .expect("missing unofficial citation source must be rejected");
+        assert!(
+            err.to_lowercase().contains("citation") || err.to_lowercase().contains("source"),
+            "{err}"
+        );
     }
 }

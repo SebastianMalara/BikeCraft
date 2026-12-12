@@ -174,18 +174,29 @@ function fail(error) {
 }
 function start() {
   if (worker) return worker;
-  worker = new Worker(new URL('export-worker.js', base), { type: 'module' });
+  const w = new Worker(new URL('export-worker.js', base), { type: 'module' });
+  worker = w;
   stage = 'loading';
-  worker.onmessage = (event) => {
+  w.onmessage = (event) => {
+    if (worker !== w) return;
     const m = event.data, p = pending.get(m.id);
+    if (m.fatal) { fail(new Error(m.error || 'export worker crashed')); return; }
     if (!p) return;
     if (m.stage) { stage = m.stage; return; }
     pending.delete(m.id);
     if (!pending.size) stage = 'ready';
     if (m.ok) p.resolve(new Uint8Array(m.bytes)); else p.reject(new Error(m.error));
   };
-  worker.onerror = (event) => { event.preventDefault(); fail(new Error(event.message || 'export worker failed to load')); };
-  return worker;
+  w.onerror = (event) => {
+    if (worker !== w) return;
+    event.preventDefault();
+    fail(new Error(event.message || 'export worker failed to load'));
+  };
+  w.onmessageerror = () => {
+    if (worker !== w) return;
+    fail(new Error('export worker message failed'));
+  };
+  return w;
 }
 export function export_run(job) {
   const w = start(), id = ++next;
