@@ -334,10 +334,17 @@ def _mutate_missing_unofficial_citation(catalog):
     row["unofficial_values"][field]["citations"][0]["source_id"] = "missing-unofficial-source"
 
 
+def _mutate_dimensioned_without_dimensions(catalog):
+    row = next(row for row in catalog["components"] if row.get("geometry_quality") == "dimensioned")
+    row["dimensions_mm"] = {}
+    row["angles_deg"] = {}
+
+
 @pytest.mark.parametrize(
     "label,mutate",
     [
         ("duplicate_drivetrain_id", _mutate_duplicate_drivetrain),
+        ("dimensioned_without_dimensions", _mutate_dimensioned_without_dimensions),
         ("missing_component_source", _mutate_missing_source),
         ("missing_unofficial_citation", _mutate_missing_unofficial_citation),
     ],

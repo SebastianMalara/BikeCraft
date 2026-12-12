@@ -26,6 +26,27 @@ fn json_number_eq(a: &Value, b: &Value) -> bool {
     }
 }
 
+fn unique_refs<'a>(
+    value: Option<&'a Value>,
+    allowed: impl Fn(&str) -> bool,
+    err: &str,
+) -> Result<Vec<&'a str>, String> {
+    let items = value
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| err.to_owned())?;
+    let mut seen = HashSet::with_capacity(items.len());
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let id = nonempty_str(item).ok_or_else(|| err.to_owned())?;
+        if !allowed(id) || !seen.insert(id) {
+            return Err(err.to_owned());
+        }
+        out.push(id);
+    }
+    Ok(out)
+}
+
 fn validate_counts(
     declared: Option<&Value>,
     actual: BTreeMap<&str, usize>,
@@ -51,20 +72,178 @@ fn validate_counts(
     Ok(())
 }
 
+fn validate_component<'a>(
+    component: &'a Value,
+    by_source: &BTreeMap<&str, &Value>,
+    ids: &mut HashSet<&'a str>,
+) -> Result<(), String> {
+    let id = nonempty_str(&component["id"])
+        .ok_or_else(|| "Catalog component requires a non-empty id".to_owned())?;
+    if !ids.insert(id) {
+        return Err(format!("Duplicate source or catalog record ID: {id}"));
+    }
+    let refs_vec = unique_refs(
+        component.get("source_ids"),
+        |ref_id| by_source.contains_key(ref_id),
+        &format!("Invalid sources for {id}"),
+    )?;
+    let refs: HashSet<&str> = refs_vec.iter().copied().collect();
+
+    let mut field_sources = BTreeMap::<&str, Vec<&str>>::new();
+    if let Some(fs_val) = component.get("field_sources").filter(|v| !v.is_null()) {
+        let fs_map = fs_val
+            .as_object()
+            .ok_or_else(|| format!("Invalid field provenance for {id}"))?;
+        for (field, field_refs) in fs_map {
+            let ordered = unique_refs(
+                Some(field_refs),
+                |ref_id| refs.contains(ref_id),
+                &format!("Invalid field provenance for {id}: {field}"),
+            )?;
+            field_sources.insert(field.as_str(), ordered);
+        }
+    }
+
+    match component["geometry_quality"].as_str() {
+        Some("dimensioned") => {
+            let mut declared_count = 0usize;
+            for key in ["dimensions_mm", "angles_deg"] {
+                if let Some(map) = component.get(key).and_then(Value::as_object) {
+                    declared_count += map.len();
+                    for name in map.keys() {
+                        let qualified = format!("{key}.{name}");
+                        if !field_sources.contains_key(qualified.as_str()) {
+                            return Err(format!(
+                                "Every declared dimension requires field provenance: {id}: {qualified}"
+                            ));
+                        }
+                    }
+                }
+            }
+            if declared_count == 0 {
+                return Err(format!(
+                    "Dimensioned quality requires declared dimensions: {id}"
+                ));
+            }
+        }
+        Some("envelope") if !field_sources.contains_key("envelope_mm") => {
+            return Err(format!("Envelope quality requires field provenance: {id}"));
+        }
+        _ => {}
+    }
+
+    if let Some(uv_val) = component.get("unofficial_values").filter(|v| !v.is_null()) {
+        let uv_map = uv_val
+            .as_object()
+            .ok_or_else(|| format!("Invalid unofficial values for {id}"))?;
+        for (field, evidence) in uv_map {
+            let err = format!("Invalid unofficial citations for {id}: {field}");
+            let citations = evidence
+                .get("citations")
+                .and_then(Value::as_array)
+                .filter(|a| !a.is_empty())
+                .ok_or_else(|| err.clone())?;
+            let mut seen = HashSet::with_capacity(citations.len());
+            let mut citation_ids = Vec::with_capacity(citations.len());
+            for citation in citations {
+                let ref_id = nonempty_str(&citation["source_id"]).ok_or_else(|| err.clone())?;
+                if nonempty_str(&citation["printed"]).is_none()
+                    || !refs.contains(ref_id)
+                    || !seen.insert(ref_id)
+                    || by_source[ref_id]["official"] != false
+                {
+                    return Err(err);
+                }
+                citation_ids.push(ref_id);
+            }
+            let Some((group, name)) = field
+                .split_once('.')
+                .filter(|(g, n)| matches!(*g, "drivetrain" | "dimensions_mm") && !n.is_empty())
+            else {
+                return Err(format!("Invalid unofficial field for {id}: {field}"));
+            };
+            let note_only = evidence["note_only"]
+                .as_bool()
+                .ok_or_else(|| format!("Invalid unofficial value for {id}: {field}"))?;
+            let active_refs = field_sources
+                .get(field.as_str())
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            if note_only {
+                if citation_ids.iter().any(|c| active_refs.contains(c)) {
+                    return Err(format!(
+                        "Unofficial note cannot source an active value: {id}: {field}"
+                    ));
+                }
+            } else {
+                let active = component
+                    .get(group)
+                    .and_then(|g| g.get(name))
+                    .filter(|v| !v.is_null());
+                if !active.is_some_and(|a| json_number_eq(&evidence["value"], a))
+                    || citation_ids.as_slice() != active_refs
+                {
+                    return Err(format!(
+                        "Unofficial value must match the active field and its citations: {id}: {field}"
+                    ));
+                }
+            }
+        }
+    }
+
+    if component.get("drivetrain").is_some_and(|v| !v.is_null()) {
+        if nonempty_str(&component["model"]).is_none() || !field_sources.contains_key("drivetrain")
+        {
+            return Err(format!(
+                "Drivetrain records require a model and field sources: {id}"
+            ));
+        }
+        if refs_vec.iter().any(|&ref_id| {
+            let source = by_source[ref_id];
+            nonempty_str(&source["url"]).is_none()
+                || nonempty_str(&source["page_numbering"]).is_none()
+        }) {
+            return Err(format!(
+                "Drivetrain sources require a URL and page or section: {id}"
+            ));
+        }
+    }
+
+    if let Some(asset) = component.get("asset").filter(|v| !v.is_null()) {
+        if !nonempty_str(&asset["rights_source_id"]).is_some_and(|r| refs.contains(r)) {
+            return Err(format!("Asset rights source not declared for {id}"));
+        }
+    }
+
+    if let Some(conflicts) = component.get("conflicts").filter(|v| !v.is_null()) {
+        let conflicts = conflicts
+            .as_array()
+            .ok_or_else(|| format!("Conflict source not declared for {id}"))?;
+        for conflict in conflicts {
+            let values = conflict
+                .get("values")
+                .and_then(Value::as_array)
+                .ok_or_else(|| format!("Conflict source not declared for {id}"))?;
+            if values
+                .iter()
+                .any(|v| !nonempty_str(&v["source_id"]).is_some_and(|r| refs.contains(r)))
+            {
+                return Err(format!("Conflict source not declared for {id}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Validate catalog IDs and provenance references (mirroring `catalog_schema.py`).
 pub fn validate(catalog: &Value) -> Result<(), String> {
-    let sources = catalog
-        .get("sources")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "Catalog requires an array named sources".to_owned())?;
-    let tubes = catalog
-        .get("tubes")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "Catalog requires an array named tubes".to_owned())?;
-    let components = catalog
-        .get("components")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "Catalog requires an array named components".to_owned())?;
+    let array = |name| {
+        catalog
+            .get(name)
+            .and_then(Value::as_array)
+            .ok_or_else(|| format!("Catalog requires an array named {name}"))
+    };
+    let (sources, tubes, components) = (array("sources")?, array("tubes")?, array("components")?);
 
     let mut by_source = BTreeMap::<&str, &Value>::new();
     for source in sources {
@@ -73,14 +252,13 @@ pub fn validate(catalog: &Value) -> Result<(), String> {
         if by_source.insert(id, source).is_some() {
             return Err(format!("Duplicate source or catalog record ID: {id}"));
         }
-        if source["official"] == false {
-            let ok = nonempty_str(&source["publisher"]).is_some()
-                && nonempty_str(&source["url"]).is_some_and(|u| u.starts_with("https://"));
-            if !ok {
-                return Err(format!(
-                    "Unofficial sources require a publisher and HTTPS URL: {id}"
-                ));
-            }
+        if source["official"] == false
+            && !(nonempty_str(&source["publisher"]).is_some()
+                && nonempty_str(&source["url"]).is_some_and(|u| u.starts_with("https://")))
+        {
+            return Err(format!(
+                "Unofficial sources require a publisher and HTTPS URL: {id}"
+            ));
         }
     }
 
@@ -119,10 +297,10 @@ pub fn validate(catalog: &Value) -> Result<(), String> {
             return Err(format!("Tube requires a source page: {code}"));
         }
         if let Some(supplier) = supplier.filter(|&s| s != "generic") {
-            let complete = nonempty_str(&source["url"]).is_some()
+            if !(nonempty_str(&source["url"]).is_some()
                 && source["catalog_year"].as_i64().is_some_and(|y| y >= 1900)
-                && nonempty_str(&source["catalog_status"]).is_some();
-            if !complete {
+                && nonempty_str(&source["catalog_status"]).is_some())
+            {
                 return Err(format!(
                     "Incomplete manufacturer source ({supplier}): {source_id}"
                 ));
@@ -169,175 +347,7 @@ pub fn validate(catalog: &Value) -> Result<(), String> {
     )?;
 
     for component in components {
-        let id = nonempty_str(&component["id"])
-            .ok_or_else(|| "Catalog component requires a non-empty id".to_owned())?;
-        if !ids.insert(id) {
-            return Err(format!("Duplicate source or catalog record ID: {id}"));
-        }
-        let source_ids = component
-            .get("source_ids")
-            .and_then(Value::as_array)
-            .filter(|a| !a.is_empty())
-            .ok_or_else(|| format!("Invalid sources for {id}"))?;
-        let mut refs = HashSet::new();
-        for ref_val in source_ids {
-            let ref_id =
-                nonempty_str(ref_val).ok_or_else(|| format!("Invalid sources for {id}"))?;
-            if !by_source.contains_key(ref_id) || !refs.insert(ref_id) {
-                return Err(format!("Invalid sources for {id}"));
-            }
-        }
-
-        let mut field_sources = BTreeMap::<&str, Vec<&str>>::new();
-        if let Some(fs_val) = component.get("field_sources").filter(|v| !v.is_null()) {
-            let fs_map = fs_val
-                .as_object()
-                .ok_or_else(|| format!("Invalid field provenance for {id}"))?;
-            for (field, field_refs) in fs_map {
-                let arr = field_refs
-                    .as_array()
-                    .filter(|a| !a.is_empty())
-                    .ok_or_else(|| format!("Invalid field provenance for {id}: {field}"))?;
-                let mut seen = HashSet::new();
-                let mut ordered = Vec::with_capacity(arr.len());
-                for item in arr {
-                    let ref_id = nonempty_str(item)
-                        .ok_or_else(|| format!("Invalid field provenance for {id}: {field}"))?;
-                    if !refs.contains(ref_id) || !seen.insert(ref_id) {
-                        return Err(format!("Invalid field provenance for {id}: {field}"));
-                    }
-                    ordered.push(ref_id);
-                }
-                field_sources.insert(field.as_str(), ordered);
-            }
-        }
-
-        match component["geometry_quality"].as_str() {
-            Some("dimensioned") => {
-                for key in ["dimensions_mm", "angles_deg"] {
-                    if let Some(map) = component.get(key).and_then(Value::as_object) {
-                        for name in map.keys() {
-                            let qualified = format!("{key}.{name}");
-                            if !field_sources.contains_key(qualified.as_str()) {
-                                return Err(format!(
-                                    "Every declared dimension requires field provenance: {id}: {qualified}"
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-            Some("envelope") if !field_sources.contains_key("envelope_mm") => {
-                return Err(format!("Envelope quality requires field provenance: {id}"));
-            }
-            _ => {}
-        }
-
-        if let Some(uv_val) = component.get("unofficial_values").filter(|v| !v.is_null()) {
-            let uv_map = uv_val
-                .as_object()
-                .ok_or_else(|| format!("Invalid unofficial values for {id}"))?;
-            for (field, evidence) in uv_map {
-                let citations = evidence
-                    .get("citations")
-                    .and_then(Value::as_array)
-                    .filter(|a| !a.is_empty())
-                    .ok_or_else(|| format!("Invalid unofficial citations for {id}: {field}"))?;
-                let mut seen = HashSet::new();
-                let mut citation_ids = Vec::with_capacity(citations.len());
-                for citation in citations {
-                    let ref_id = nonempty_str(&citation["source_id"])
-                        .ok_or_else(|| format!("Invalid unofficial citations for {id}: {field}"))?;
-                    if nonempty_str(&citation["printed"]).is_none()
-                        || !refs.contains(ref_id)
-                        || !seen.insert(ref_id)
-                        || by_source[ref_id]["official"] != false
-                    {
-                        return Err(format!("Invalid unofficial citations for {id}: {field}"));
-                    }
-                    citation_ids.push(ref_id);
-                }
-                let Some((group, name)) = field
-                    .split_once('.')
-                    .filter(|(g, n)| matches!(*g, "drivetrain" | "dimensions_mm") && !n.is_empty())
-                else {
-                    return Err(format!("Invalid unofficial field for {id}: {field}"));
-                };
-                let note_only = evidence["note_only"]
-                    .as_bool()
-                    .ok_or_else(|| format!("Invalid unofficial value for {id}: {field}"))?;
-                let active_refs = field_sources
-                    .get(field.as_str())
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
-                if note_only {
-                    if citation_ids.iter().any(|c| active_refs.contains(c)) {
-                        return Err(format!(
-                            "Unofficial note cannot source an active value: {id}: {field}"
-                        ));
-                    }
-                } else {
-                    let active = component
-                        .get(group)
-                        .and_then(|g| g.get(name))
-                        .filter(|v| !v.is_null());
-                    if !active.is_some_and(|a| json_number_eq(&evidence["value"], a))
-                        || citation_ids.as_slice() != active_refs
-                    {
-                        return Err(format!(
-                            "Unofficial value must match the active field and its citations: {id}: {field}"
-                        ));
-                    }
-                }
-            }
-        }
-
-        if component.get("drivetrain").is_some_and(|v| !v.is_null()) {
-            if nonempty_str(&component["model"]).is_none()
-                || !field_sources.contains_key("drivetrain")
-            {
-                return Err(format!(
-                    "Drivetrain records require a model and field sources: {id}"
-                ));
-            }
-            for &ref_id in &refs {
-                let source = by_source[ref_id];
-                if nonempty_str(&source["url"]).is_none()
-                    || nonempty_str(&source["page_numbering"]).is_none()
-                {
-                    return Err(format!(
-                        "Drivetrain sources require a URL and page or section: {id}"
-                    ));
-                }
-            }
-        }
-
-        if let Some(asset) = component.get("asset").filter(|v| !v.is_null()) {
-            let rights = nonempty_str(&asset["rights_source_id"])
-                .ok_or_else(|| format!("Asset rights source not declared for {id}"))?;
-            if !refs.contains(rights) {
-                return Err(format!("Asset rights source not declared for {id}"));
-            }
-        }
-
-        if let Some(conflicts) = component.get("conflicts").filter(|v| !v.is_null()) {
-            let conflicts = conflicts
-                .as_array()
-                .ok_or_else(|| format!("Conflict source not declared for {id}"))?;
-            for conflict in conflicts {
-                let values = conflict
-                    .get("values")
-                    .and_then(Value::as_array)
-                    .ok_or_else(|| format!("Conflict source not declared for {id}"))?;
-                for value in values {
-                    let ref_id = nonempty_str(&value["source_id"])
-                        .ok_or_else(|| format!("Conflict source not declared for {id}"))?;
-                    if !refs.contains(ref_id) {
-                        return Err(format!("Conflict source not declared for {id}"));
-                    }
-                }
-            }
-        }
+        validate_component(component, &by_source, &mut ids)?;
     }
 
     let mut aliases = HashSet::new();

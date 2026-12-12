@@ -180,20 +180,12 @@ function start() {
   w.onmessage = (event) => {
     if (worker !== w) return;
     const m = event.data, p = pending.get(m.id);
+    if (m.fatal) { fail(new Error(m.error || 'export worker crashed')); return; }
     if (!p) return;
     if (m.stage) { stage = m.stage; return; }
     pending.delete(m.id);
-    if (m.ok) {
-      if (!pending.size) stage = 'ready';
-      p.resolve(new Uint8Array(m.bytes));
-    } else if (m.fatal) {
-      const error = new Error(m.error);
-      p.reject(error);
-      fail(error);
-    } else {
-      if (!pending.size) stage = 'ready';
-      p.reject(new Error(m.error));
-    }
+    if (!pending.size) stage = 'ready';
+    if (m.ok) p.resolve(new Uint8Array(m.bytes)); else p.reject(new Error(m.error));
   };
   w.onerror = (event) => {
     if (worker !== w) return;

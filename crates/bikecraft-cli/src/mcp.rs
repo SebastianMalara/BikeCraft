@@ -48,9 +48,9 @@ fn read_bounded_line(
         let content_len = nl.unwrap_or(buf.len());
         let consume_len = nl.map_or(buf.len(), |i| i + 1);
         if !oversized {
-            if line.len() + content_len > max_bytes {
+            if content_len > max_bytes.saturating_sub(line.len()) {
                 oversized = true;
-                line.clear();
+                *line = Vec::new();
             } else {
                 line.extend_from_slice(&buf[..content_len]);
             }
@@ -91,7 +91,6 @@ fn serve_io(
             writeln!(output, "{response}")?;
             output.flush()?;
         }
-        line.clear();
         if line.capacity() > RETAINED_LINE_CAPACITY {
             line = Vec::new();
         }
@@ -227,7 +226,7 @@ mod tests {
             LineRead::Oversized
         );
         assert!(line.is_empty());
-        assert!(line.capacity() <= 128);
+        assert_eq!(line.capacity(), 0);
         assert_eq!(
             read_bounded_line(&mut reader, &mut line, 128).unwrap(),
             LineRead::Eof
