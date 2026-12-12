@@ -3,9 +3,13 @@
 //! the previous file. `window.bikecraftExports` lists `{label, ms, error}` per file
 //! (ms from the click to the download) and `window.bikecraftExportsDone` is set at
 //! the end; `app/tests/export-web.cjs` collects the downloads and compares them.
+#[cfg(target_family = "wasm")]
 use std::cell::RefCell;
 
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(target_family = "wasm")]
+use serde_json::Value;
+#[cfg(target_family = "wasm")]
 use wasm_bindgen::JsValue;
 
 use crate::app::BikeCraftApp;
@@ -93,8 +97,10 @@ fn history_step(app: &mut BikeCraftApp) {
     }
 }
 
+#[cfg(target_family = "wasm")]
 const GAP_MS: f64 = 700.0;
 
+#[cfg(target_family = "wasm")]
 #[derive(Default)]
 struct Run {
     on: Option<bool>,
@@ -107,10 +113,12 @@ struct Run {
     results: Vec<Value>,
 }
 
+#[cfg(target_family = "wasm")]
 thread_local! {
     static RUN: RefCell<Run> = RefCell::default();
 }
 
+#[cfg(target_family = "wasm")]
 fn publish(results: &[Value], done: bool) {
     let Some(window) = web_sys::window() else { return };
     let _ = js_sys::Reflect::set(&window, &"bikecraftExports".into(), &JsValue::from_str(&Value::from(results.to_vec()).to_string()));
@@ -119,6 +127,7 @@ fn publish(results: &[Value], done: bool) {
     }
 }
 
+#[cfg(target_family = "wasm")]
 pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
     RUN.with_borrow_mut(|run| {
         if !*run.on.get_or_insert_with(|| crate::app::env("export_smoke").is_some()) || !app.has_doc() || run.next > STEPS.len() {
@@ -145,23 +154,64 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             return;
         };
         run.next += 1;
-        match *step {
-            Setup(f) => f(app),
-            Open(cmd) => app.open_command(cmd),
-            Select(key, value) => app.form_select(key, value.into()),
-            Edit(key, value) => {
-                let index = app.form().and_then(|form| form.fields.iter().position(|f| f.key == key));
-                if let (Some(index), Some(panel)) = (index, app.panel_mut()) {
-                    panel.draft[index] = value.into();
-                }
-            }
-            Press(key) => app.form_action(key),
-            Export(label, key) => {
-                let start = crate::export_job::now();
-                app.form_action(key);
-                run.waiting = Some((label, start, crate::export_job::now()));
-            }
+        if let Some((label, key)) = prepare(app, step) {
+            let start = crate::export_job::now();
+            app.form_action(key);
+            run.waiting = Some((label, start, crate::export_job::now()));
         }
         ctx.request_repaint();
     });
+}
+
+/// The browser and the native reference generator must perform the same edits.
+fn prepare(app: &mut BikeCraftApp, step: &Step) -> Option<(&'static str, &'static str)> {
+    match *step {
+        Setup(f) => f(app),
+        Open(cmd) => app.open_command(cmd),
+        Select(key, value) => app.form_select(key, value.into()),
+        Edit(key, value) => {
+            let index = app.form().and_then(|form| form.fields.iter().position(|f| f.key == key));
+            if let (Some(index), Some(panel)) = (index, app.panel_mut()) {
+                panel.draft[index] = value.into();
+            }
+        }
+        Press(key) => app.form_action(key),
+        Export(label, key) => return Some((label, key)),
+    }
+    None
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[test]
+fn native_export_references() {
+    use crate::{
+        forms::{confronta, esporta, officina},
+        i18n::Lang,
+        settings::{Settings, ThemeMode},
+    };
+    use std::{fs, path::Path};
+
+    let Some(dir) = std::env::var_os("BIKECRAFT_EXPORT_PARITY_DIR") else { return };
+    for (folder, theme) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
+        let out = Path::new(&dir).join(folder);
+        fs::create_dir_all(&out).unwrap();
+        let settings = Settings { lang: Lang::En, theme, ..Default::default() };
+        let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+        app.open_sample();
+        let mut index = 0;
+        for step in STEPS {
+            let Some((_, key)) = prepare(&mut app, step) else { continue };
+            let (name, bytes) = match key {
+                "gif" => {
+                    let (name, bytes) = confronta::file(&app, key).unwrap();
+                    (name.to_owned(), bytes)
+                }
+                "pack" | "tube_sheets" | "pdf" => officina::export_bytes(&mut app, key).unwrap().unwrap(),
+                _ => esporta::export(&app, key).unwrap().into_bytes().unwrap(),
+            };
+            index += 1;
+            fs::write(out.join(format!("{index:02}-{name}")), bytes).unwrap();
+        }
+        assert_eq!(index, 15);
+    }
 }

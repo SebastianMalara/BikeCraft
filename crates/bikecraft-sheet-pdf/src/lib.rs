@@ -5,6 +5,7 @@ pub use bag_tiles::{bag_a4_grid, encode_bag_a4};
 pub mod batch;
 pub mod dxf;
 pub mod job;
+#[cfg(any(not(target_family = "wasm"), feature = "shop-sheets"))]
 pub mod miter_pack;
 pub mod table;
 

@@ -34,6 +34,12 @@ In **Tubi → Piantone**, il **Risalto del piantone** è la distanza dalla sommi
 
 `bikecraft miter progetto.json top_seat --format pdf` sviluppa il taglio sul piantone. Se il diametro dell’orizzontale o la vicinanza alla sommità impedisce un profilo continuo, Studio mostra il motivo e sospende il download. Per il piantone personalizzato si usa un profilo circolare a diametro esterno costante e il bersaglio termina alla piega più alta. In MCP si può impostare il campo con `project_geometry` e calcolare la dima con `frame_miter(joint="top_seat")`.
 
+## Print a complete set in Online
+
+Open **Miter templates**, choose A4, A3 or Letter, and select **Download all templates (PDF 1:1)**. The first page lists the joints in build order, the page ranges and the reasons for any skipped cuts. Tube shop sheets follow the contents, then the joint templates, drilling patterns and gussets. Custom head diameters apply to the head joints. The pack omits the shop sheets in that case because they use the project diameters.
+
+Print at actual size with scaling disabled. Measure the 100 mm bar and match the crosses on overlapping tiles before transferring a cut. **Cancel** stops preparation without changing the project.
+
 ## Seat tube to bottom bracket
 
 **Seat tube → bottom bracket** is the first joint in **Miter templates**. Use the front and back marks on the SVG, full-size PDF or DXF to align the tube with the frame plane. The front mark faces the front wheel. A bent tube uses its tangent at the bottom bracket. A bend above the joint can still leave the cut symmetric. The template flags asymmetry only when the front and back profiles differ.

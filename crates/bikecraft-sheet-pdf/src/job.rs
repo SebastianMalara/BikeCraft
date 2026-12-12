@@ -163,7 +163,10 @@ impl Job {
                 seam,
                 labels,
             } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
+            #[cfg(any(not(target_family = "wasm"), feature = "shop-sheets"))]
             Self::MiterPack { data } => crate::miter_pack::encode(data),
+            #[cfg(all(target_family = "wasm", not(feature = "shop-sheets")))]
+            Self::MiterPack { .. } => Err("Template packs require the export worker.".into()),
         }
     }
 

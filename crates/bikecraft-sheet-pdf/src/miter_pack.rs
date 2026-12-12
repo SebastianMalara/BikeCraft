@@ -327,7 +327,7 @@ fn paper_label(id: &str) -> String {
 
 /// How many sheets `span` millimetres take at `space` per sheet.
 fn count(span: f64, space: f64) -> usize {
-    1 + ((span - space).max(0.) / (space - OVERLAP)).ceil() as usize
+    1 + (((span - space).max(0.) / (space - OVERLAP)).ceil() as usize).min(MAX_PAGES)
 }
 
 /// The tile plan of every template, in build order.
@@ -345,6 +345,10 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
         }
         let columns = count(template.geometry.width, viewport[0]);
         let lines = count(template.geometry.depth + 5., viewport[1]);
+        // Leave room for the contents before allocating a tile per page.
+        if out.len() + columns * lines >= MAX_PAGES {
+            return Err(format!("The template pack exceeds {MAX_PAGES} pages."));
+        }
         for index in 0..columns * lines {
             let (column, line) = (index % columns, index / columns);
             out.push(Plan {
@@ -383,6 +387,9 @@ fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
     debug_assert_eq!(contents_pages.len(), first.len());
     let total = contents_pages.len() + shop.len() + plans.len();
 
+    if total > MAX_PAGES {
+        return Err(format!("The template pack exceeds {MAX_PAGES} pages."));
+    }
     let ink = Ink::new(pack.ink);
     let mut sheets = Vec::with_capacity(total);
     for (index, blocks) in contents_pages.iter().enumerate() {
@@ -796,7 +803,7 @@ fn header(svg: &mut String, page: &Page, title: &str, number: usize, total: usiz
         page.ink.text,
         esc(&format!(
             "{} · {}",
-            page.pack.project,
+            fit(&page.pack.project, right - MARGIN - 22., 3.6),
             paper_label(&page.pack.paper)
         ))
     ));
@@ -845,7 +852,7 @@ fn template_sheet(
     svg.push_str(&format!(
         r#"<text x="{MARGIN}" y="17" font-size="4.2" fill="{}">{}</text>"#,
         ink.text,
-        esc(&pack.project)
+        esc(&fit(&pack.project, right - MARGIN - 18., 4.2))
     ));
     let title = [
         template.joint.as_str(),
@@ -859,7 +866,7 @@ fn template_sheet(
     svg.push_str(&format!(
         r#"<text x="{MARGIN}" y="25" font-size="3.6" fill="{}">{}</text>"#,
         ink.text,
-        esc(&title)
+        esc(&fit(&title, right - MARGIN, 3.6))
     ));
     svg.push_str(&format!(
         r#"<text x="{MARGIN}" y="32" font-size="3.2" fill="{}">{}</text>"#,
@@ -1347,6 +1354,14 @@ mod tests {
             .unwrap()
             .asymmetric = false;
         assert!(!pages(&pack).unwrap()[1].svg.contains("Asymmetric cope"));
+    }
+
+    #[test]
+    fn excessive_tile_counts_are_rejected_before_rendering() {
+        let huge = pack("letter", vec![(1e30, 1e30)]);
+        assert!(plans(&huge).is_err());
+        let many = pack("a4", vec![(1., 1.); MAX_PAGES]);
+        assert!(plans(&many).is_err());
     }
 
     #[test]

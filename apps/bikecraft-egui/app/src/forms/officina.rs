@@ -256,6 +256,7 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
         "cut_list" if key == "pdf" => joint_pdf(app).map(Some),
         "cut_list" if key == "tube_sheets" => Ok(Some(Export::encode("tube-shop-sheets.pdf", shop_sheets_job(app, None)))),
         "cut_list" => workshop_file(app, key),
+        #[cfg(not(target_family = "wasm"))]
         "miter_templates" | "miters" | "export_miter_pack" if key == "pack" => pack_export_now(app).map(Some),
         "miter_templates" | "miters" | "export_miter_pack" => miter_file(app, key).map(ready),
         "cnc" => cnc_file(app, key).map(ready),
@@ -1173,10 +1174,10 @@ fn miter_body(ctx: &Ctx) -> Form {
     let curved_bridge = result["source"]["path_kind"] == "arc" && result["status"] == "lateral_contact";
     let status = miter_status_key(&joint, &result);
     if result["template_svg"].as_str().is_none() && !curved_bridge {
-        form.push(compute.hint(ctx.t(&status)));
+        form.push(compute.hint(ctx.t(status)));
         return form;
     }
-    form.push(compute.hint(ctx.t(&status)));
+    form.push(compute.hint(ctx.t(status)));
     if joint.starts_with("drill:") {
         let holes = array(&result["holes"]).len().to_string();
         let text = lang.f("miter.drill.summary", &[("wrap", &number(lang, &result["wrap_mm"])), ("holes", &holes)]);
@@ -1329,7 +1330,7 @@ fn export_tag(sel: &BTreeMap<String, String>) -> String {
 fn miter_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     if key == "head_override" {
         store(app, key, value);
-        forget(app, &["computed", "export_status"]);
+        forget(app, &["computed", "export_status", "head_diameters"]);
     }
     Ok(None)
 }
@@ -1342,14 +1343,7 @@ fn typed_miter_request(app: &BikeCraftApp) -> Result<Value, String> {
     let (joint, _) = miter_joint(app, &sel).ok_or_else(|| lang.t("miter.error.development").to_string())?;
     let mut request = json!({"joint": joint, "template_language": lang.code()});
     if joint.ends_with("_head") && sel.get("head_override").is_some_and(|v| v == "true") {
-        let units = app.settings.units;
-        let diameter = |key: &str| {
-            typed(app, key)
-                .and_then(|t| parse(units, Unit::Mm, &t))
-                .filter(|v| (30.0..=90.0).contains(v))
-                .ok_or_else(|| lang.t("miter.error.headRange").to_string())
-        };
-        request["head_diameters_mm"] = json!([diameter("head_lower")?, diameter("head_upper")?]);
+        request["head_diameters_mm"] = json!(typed_head(app)?);
     }
     Ok(request)
 }
@@ -1512,8 +1506,10 @@ struct PackRun {
     joints: Vec<(String, String)>,
     /// The document when it started.
     document: Value,
-    next: usize,
-    results: Vec<Result<Value, String>>,
+    lang: Lang,
+    paper: String,
+    rows: Vec<Value>,
+    templates: Vec<Value>,
     /// The study head diameters, when the head-tube override is set.
     head: Option<[f64; 2]>,
 }
@@ -1525,7 +1521,7 @@ thread_local! {
 /// Progress of the pack being prepared: (joints done, joints total).
 pub fn pack_progress(app: &BikeCraftApp) -> Option<(usize, usize)> {
     PACK.with_borrow(|slot| {
-        slot.as_ref().filter(|run| app.panel().is_some_and(|p| p.opened == run.opened)).map(|run| (run.next, run.joints.len()))
+        slot.as_ref().filter(|run| app.panel().is_some_and(|p| p.opened == run.opened)).map(|run| (run.rows.len(), run.joints.len()))
     })
 }
 
@@ -1540,27 +1536,28 @@ fn pack_request(lang: Lang, document: &Value, joint: &str, head: Option<[f64; 2]
     request
 }
 
-/// The study head diameters while the override is on, validated like the window.
-fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
-    let lang = app.lang();
-    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    if sel.get("head_override").is_none_or(|v| v != "true") {
-        return Ok(None);
-    }
-    let units = app.settings.units;
-    let typed_pair = typed(app, "head_lower")
-        .and_then(|t| parse(units, Unit::Mm, &t))
-        .zip(typed(app, "head_upper").and_then(|t| parse(units, Unit::Mm, &t)))
-        .map(|(lower, upper)| [lower, upper]);
-    let stored = sel.get("head_diameters").and_then(|d| serde_json::from_str::<[f64; 2]>(d).ok());
-    let diameters = typed_pair.or(stored).ok_or_else(|| lang.t("miter.error.headRange").to_string())?;
-    if diameters.iter().any(|v| !(30.0..=90.0).contains(v)) {
-        return Err(lang.t("miter.error.headRange").to_string());
-    }
-    Ok(Some(diameters))
+fn typed_head(app: &BikeCraftApp) -> Result<[f64; 2], String> {
+    let diameter = |key: &str| {
+        typed(app, key)
+            .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
+            .filter(|v| (30.0..=90.0).contains(v))
+            .ok_or_else(|| app.lang().t("miter.error.headRange").to_string())
+    };
+    Ok([diameter("head_lower")?, diameter("head_upper")?])
 }
 
-fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
+fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
+    if sel_of(app, "head_override").as_deref() != Some("true") {
+        return Ok(None);
+    }
+    // Never silently substitute the last calculation for an invalid edit.
+    if typed(app, "head_lower").is_some() {
+        return typed_head(app).map(Some);
+    }
+    Ok(sel_of(app, "head_diameters").and_then(|d| serde_json::from_str(&d).ok()))
+}
+
+fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
     let lang = app.lang();
     let head = pack_head(app)?;
     let joints = pack_joints(app);
@@ -1569,10 +1566,17 @@ fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
     }
     let document = app.doc().document.clone();
     let opened = app.panel().map(|p| p.opened).unwrap_or(0);
-    if let Some(p) = app.panel_mut() {
-        p.sel.remove("pack_status");
+    let paper = sel_of(app, "paper").unwrap_or_else(|| "a4".into());
+    Ok(PackRun { opened, joints, document, lang, paper, rows: Vec::new(), templates: Vec::new(), head })
+}
+
+fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
+    let run = new_pack(app)?;
+    if let Some(diameters) = run.head {
+        store(app, "head_diameters", json!(diameters).to_string());
     }
-    PACK.with_borrow_mut(|slot| *slot = Some(PackRun { opened, joints, document, next: 0, results: Vec::new(), head }));
+    forget(app, &["pack_status"]);
+    PACK.with_borrow_mut(|slot| *slot = Some(run));
     Ok(())
 }
 
@@ -1595,33 +1599,17 @@ pub fn pack_step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             return None;
         }
         let run = slot.as_mut()?;
-        if run.next < run.joints.len() {
-            let joint = run.joints[run.next].0.clone();
-            let payload = pack_request(app.lang(), &run.document, &joint, run.head);
-            let result = app.engine.query("frame.miter", payload);
-            run.results.push(result);
-            run.next += 1;
-            ctx.request_repaint();
-        }
-        if run.next < run.joints.len() {
+        prepare_joint(app, run);
+        ctx.request_repaint();
+        if run.rows.len() < run.joints.len() {
             return None;
         }
         slot.take()
     });
     if let Some(run) = finished {
-        match pack_export(app, &run) {
-            Ok(file) => {
-                if let Err(e) = crate::export_job::save(app, file, Some(pack_saved)) {
-                    if let Some(p) = app.panel_mut() {
-                        p.error = Some(e);
-                    }
-                }
-            }
-            Err(e) => {
-                if let Some(p) = app.panel_mut() {
-                    p.error = Some(e);
-                }
-            }
+        let saved = pack_export(app, run).and_then(|file| crate::export_job::save(app, file, Some(pack_saved)));
+        if let (Err(error), Some(panel)) = (saved, app.panel_mut()) {
+            panel.error = Some(error);
         }
     }
 }
@@ -1637,37 +1625,32 @@ fn pack_saved(app: &mut BikeCraftApp) {
 
 /// Every joint prepared in one go: the same requests the per-frame preparation
 /// sends (tests, and the one-shot export `export_bytes` asks for).
+#[cfg(not(target_family = "wasm"))]
 fn prepared_run(app: &BikeCraftApp) -> Result<PackRun, String> {
-    let head = pack_head(app)?;
-    let joints = pack_joints(app);
-    if joints.is_empty() {
-        return Err(app.lang().t("miter.pack.none").to_string());
+    let mut run = new_pack(app)?;
+    while run.rows.len() < run.joints.len() {
+        prepare_joint(app, &mut run);
     }
-    let document = app.doc().document.clone();
-    let mut results = Vec::new();
-    for (joint, _) in &joints {
-        results.push(app.engine.query("frame.miter", pack_request(app.lang(), &document, joint, head)));
-    }
-    Ok(PackRun { opened: 0, joints, document, next: 0, results, head })
+    Ok(run)
 }
 
 /// The pack's job data, prepared in one go (tests read the contents rows here).
+#[cfg(not(target_family = "wasm"))]
 pub fn pack_preview(app: &BikeCraftApp) -> Result<Value, String> {
     let run = prepared_run(app)?;
-    pack_data(app, &run)
+    pack_data(app, run)
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn pack_export_now(app: &BikeCraftApp) -> Result<Export, String> {
     let run = prepared_run(app)?;
-    pack_export(app, &run)
+    pack_export(app, run)
 }
 
-fn pack_export(app: &BikeCraftApp, run: &PackRun) -> Result<Export, String> {
-    let data = pack_data(app, run)?;
-    let lang = app.lang();
-    let paper = app.panel().and_then(|p| p.sel.get("paper").cloned()).unwrap_or_else(|| "a4".into());
+fn pack_export(app: &BikeCraftApp, run: PackRun) -> Result<Export, String> {
     let project = document_name(&run.document);
-    let name = file_name(lang, "file.miterPackName", &[("project", &project), ("paper", &paper.to_uppercase())], "pdf");
+    let name = file_name(run.lang, "file.miterPackName", &[("project", &project), ("paper", &run.paper.to_uppercase())], "pdf");
+    let data = pack_data(app, run)?;
     Ok(Export::encode(name, Job::MiterPack { data }))
 }
 
@@ -1681,65 +1664,56 @@ fn document_name(document: &Value) -> String {
     frame["geometry"]["name"].as_str().unwrap_or_default().to_string()
 }
 
-/// The worker's job data: every joint as a contents row, the computable ones as
-/// a template with its 1:1 geometry.
-fn pack_data(app: &BikeCraftApp, run: &PackRun) -> Result<Value, String> {
-    let lang = app.lang();
-    let paper = app.panel().and_then(|p| p.sel.get("paper").cloned()).unwrap_or_else(|| "a4".into());
-    let mut rows = Vec::new();
-    let mut templates = Vec::new();
-    for (index, (joint, label)) in run.joints.iter().enumerate() {
-        let result = run.results.get(index);
-        let (tube, spec, end) = pack_tube(lang, joint, result.and_then(|r| r.as_ref().ok()));
-        let (computed, reason, check) = match result {
-            Some(Ok(report)) if !report["template_geometry"].is_null() => {
-                let key = miter_status_key(joint, report);
-                (true, None, key == "miter.status.targetEdge")
-            }
-            Some(Ok(report)) => (false, Some(lang.t(&miter_status_key(joint, report)).to_string()), false),
-            Some(Err(e)) => (false, Some(miter_error(lang, e)), false),
-            None => (false, Some(lang.t("miter.pack.none").to_string()), false),
-        };
-        let status = if !computed {
-            lang.t("miter.pack.skipped").to_string()
-        } else if check {
-            lang.t("miter.pack.checkEdge").to_string()
-        } else {
-            lang.t("miter.pack.ready").to_string()
-        };
-        if computed {
-            let geometry = run.results[index].as_ref().expect("a computed result")["template_geometry"].clone();
-            templates.push(json!({
-                "row": index, "joint": label, "tube": tube, "end": end, "geometry": geometry,
-            }));
+/// Keep only the contents row and printable geometry. Drop the study's SVG
+/// and hundreds of sample points before calculating the next joint.
+fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) {
+    let index = run.rows.len();
+    let (joint, label) = &run.joints[index];
+    let lang = run.lang;
+    let payload = pack_request(lang, &run.document, joint, run.head);
+    let result = app.engine.query("frame.miter", payload);
+    let (tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    let (status, reason) = match result {
+        Ok(mut report) if !report["template_geometry"].is_null() => {
+            let status = if report["status"] == "target_end_contact" { "miter.pack.checkEdge" } else { "miter.pack.ready" };
+            let mut template = json!({"row": index, "joint": label, "tube": tube, "end": end});
+            template["geometry"] = report["template_geometry"].take();
+            run.templates.push(template);
+            (status, None)
         }
-        rows.push(json!({
-            "joint": label, "tube": tube, "spec": spec, "end": end, "status": status, "reason": reason,
-        }));
+        Ok(report) => ("miter.pack.skipped", Some(lang.t(miter_status_key(joint, &report)).to_string())),
+        Err(error) => ("miter.pack.skipped", Some(miter_error(lang, &error))),
+    };
+    run.rows.push(json!({
+        "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason,
+    }));
+}
+
+fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
+    if run.templates.is_empty() {
+        return Err(run.lang.t("miter.pack.none").to_string());
     }
-    if templates.is_empty() {
-        return Err(lang.t("miter.pack.none").to_string());
-    }
-    let mut notes = Vec::new();
-    if run.head.is_some() {
-        notes.push(lang.t("miter.pack.customHead").to_string());
-    }
-    Ok(json!({
+    let mut data = json!({
         "project": document_name(&run.document),
-        "paper": paper,
+        "paper": run.paper,
         "ink": miter_print_palette(app),
-        "notes": notes,
-        "language": lang.code(),
-        "rows": rows,
-        "templates": templates,
-        // #293: the tube shop sheets go right after the contents page. They
-        // solve the project's own head tube, so not with the study diameters.
-        "shop_sheets": run.head.is_none().then(|| json!({"document": run.document, "catalog": {"tubes": app.engine.resources().tubes}})),
-    }))
+        "language": run.lang.code(),
+        "notes": [],
+    });
+    data["rows"] = Value::Array(run.rows);
+    data["templates"] = Value::Array(run.templates);
+    // Shop sheets solve the project's head tube. Never mix them with custom study diameters.
+    if run.head.is_some() {
+        data["notes"] = json!([run.lang.t("miter.pack.customHead")]);
+    } else {
+        data["shop_sheets"] = json!({"catalog": {"tubes": app.engine.resources().tubes}});
+        data["shop_sheets"]["document"] = run.document;
+    }
+    Ok(data)
 }
 
 /// The window's `miter.status.*` key for a calculated joint, as the form picks it.
-fn miter_status_key(joint: &str, result: &Value) -> String {
+fn miter_status_key(joint: &str, result: &Value) -> &'static str {
     let sector = &result["target"]["flange_sector"];
     let curved_bridge = result["source"]["path_kind"] == "arc" && result["status"] == "lateral_contact";
     if result["template_svg"].as_str().is_none() && !curved_bridge {
@@ -1751,8 +1725,7 @@ fn miter_status_key(joint: &str, result: &Value) -> String {
             _ if is_bridge(joint) => "miter.status.incompleteBridge",
             _ if is_rear(joint) => "miter.status.incompleteRear",
             _ => "miter.status.incomplete",
-        }
-        .into();
+        };
     }
     if curved_bridge {
         "miter.status.curved"
@@ -1763,7 +1736,6 @@ fn miter_status_key(joint: &str, result: &Value) -> String {
     } else {
         "miter.status.calculated"
     }
-    .into()
 }
 
 /// The tube's name, section and the end the joint cuts, for the contents page.
@@ -1805,7 +1777,8 @@ fn pack_tube_label(lang: Lang, role: &str, joint: &str) -> String {
 fn pack_spec(lang: Lang, source: &Value) -> String {
     let dash = || "—".to_string();
     let wall = source["wall_stations_from_joint_mm"][0][1].as_f64();
-    if let (Some(diameter), Some(wall)) = (source["diameter_mm"].as_f64(), wall) {
+    let diameter = source["diameter_mm"].as_f64().or_else(|| source["outside_section"]["joint_diameter_mm"].as_f64());
+    if let (Some(diameter), Some(wall)) = (diameter, wall) {
         return lang.f("miter.pack.spec", &[("diameter", &number(lang, &json!(diameter))), ("wall", &number(lang, &json!(wall)))]);
     }
     let section = &source["outside_section"];
@@ -1851,7 +1824,11 @@ fn push_pack(ctx: &Ctx, form: &mut Form) {
     }
     let paper = ctx.sel("paper", "a4");
     let paper = if paper == "letter" { "Letter".into() } else { paper.to_uppercase() };
-    form.push(button("pack", lang.t("miter.pack.download")).hint(lang.f("miter.pack.help", &[("paper", &paper)])));
+    form.push(
+        button("pack", lang.t("miter.pack.download"))
+            .enabled(!crate::export_job::busy())
+            .hint(lang.f("miter.pack.help", &[("paper", &paper)])),
+    );
     if let Some(status) = ctx.sel.get("pack_status") {
         form.notes.push(status.clone());
     }
@@ -2370,18 +2347,11 @@ mod tests {
         let document: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
         assert!(app.load(document, None, "opened", true));
         app.open_command("miter_templates");
-        let joints = pack_joints(&app);
-        assert!(!joints.is_empty());
-        let document = app.doc().document.clone();
-        let run = PackRun {
-            opened: app.panel().unwrap().opened,
-            next: joints.len(),
-            results: joints.iter().map(|_| Err("no contact".into())).collect(),
-            joints,
-            document,
-            head: None,
-        };
-        assert_eq!(pack_data(&app, &run).unwrap_err(), app.lang().t("miter.pack.none"));
+        let mut run = new_pack(&app).unwrap();
+        run.joints = vec![("unknown".into(), "Unavailable".into())];
+        prepare_joint(&app, &mut run);
+        assert!(run.rows[0]["reason"].is_string());
+        assert_eq!(pack_data(&app, run).unwrap_err(), app.lang().t("miter.pack.none"));
     }
 
     /// #294: a curved bridge has no flat template; the pack lists the 3D cut.

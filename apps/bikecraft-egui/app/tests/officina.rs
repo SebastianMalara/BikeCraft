@@ -562,16 +562,17 @@ fn pack_rows_list_every_joint_in_build_order() {
     open(&mut a, example("albarda-m"));
     a.open_command("miter_templates");
     let joints: Vec<String> = officina::pack_joints(&a).into_iter().map(|(id, _)| id).collect();
-    assert!(joints.first().is_some_and(|id| id == "down_bb_seat"), "build order starts at the down tube");
+    assert_eq!(&joints[..2], ["seat_bb", "down_bb_seat"]);
     let data = officina::pack_preview(&a).expect("a full road frame has templates");
     let rows = data["rows"].as_array().unwrap();
     assert_eq!(rows.len(), joints.len(), "every joint the window offers is a row");
     let templates = data["templates"].as_array().unwrap();
     assert_eq!(templates.len(), rows.iter().filter(|r| r["reason"].is_null()).count());
-    // The order is the builder's: down tube, top tube to the seat, top tube to
-    // the head, then the down tube to the head.
+    // Fit the seat tube before cutting the down tube against it.
     let label = |joint: &str| officina::miter_joints(&a).into_iter().find(|(id, _)| id == joint).unwrap().1;
     let position = |joint: &str| rows.iter().position(|row| row["joint"] == json!(label(joint))).unwrap();
+    assert_eq!(position("seat_bb"), 0);
+    assert_eq!(position("down_bb_seat"), 1);
     assert!(position("down_bb_seat") < position("top_seat"));
     assert!(position("top_seat") < position("top_head"));
     assert!(position("top_head") < position("down_head"));
@@ -623,7 +624,35 @@ fn pack_uses_the_window_paper_and_the_head_override() {
         "head_diameters_mm": [36.0, 44.0], "include_template_geometry": true});
     let report = studio(&a.engine, "frame.miter", request);
     let template = data["templates"].as_array().unwrap().iter().find(|t| t["joint"] == json!(a.lang().t("miter.joint.top_head"))).unwrap();
-    assert_eq!(template["geometry"]["width"], report["template_geometry"]["width"]);
+    assert_eq!(template["geometry"]["outer"], report["template_geometry"]["outer"]);
+    assert!(data["shop_sheets"].is_null(), "project sheets would use different head diameters");
+    set(&mut a, "head_lower", "");
+    assert_eq!(officina::pack_preview(&a).unwrap_err(), a.lang().t("miter.error.headRange"));
+    a.form_action("pack");
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("miter.error.headRange")));
+    assert_eq!(officina::pack_progress(&a), None);
+}
+
+#[test]
+fn letter_pack_includes_drilling_and_flat_gussets_after_the_copes() {
+    let mut a = app(Lang::En);
+    let mut document: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/cad_features/feature-frame.json")).unwrap();
+    document["frame"]["geometry"]["gussets"] = json!([
+        {"id":"head","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1.5},
+        {"id":"lower","joint":"down_head","length_mm":70,"height_mm":45,"thickness_mm":1.5},
+        {"id":"bb","joint":"down_bb","form":"wrap","length_mm":50,"height_mm":30,"thickness_mm":1}
+    ]);
+    open(&mut a, document);
+    a.open_command("export_miter_pack");
+    a.form_select("paper", "letter".into());
+    let data = officina::pack_preview(&a).unwrap();
+    let templates = data["templates"].as_array().unwrap();
+    let (earlier, gussets) = templates.split_at(templates.len() - 3);
+    assert!(gussets.iter().all(|t| t["geometry"]["flat"] == true));
+    let drill = &earlier.last().unwrap()["geometry"];
+    assert_eq!(drill["hole_labels"].as_array().unwrap().len(), 2);
+    assert_eq!(data["paper"], "letter");
+    assert!(bikecraft_sheet_pdf::miter_pack::encode(data).unwrap().starts_with(b"%PDF-"));
 }
 
 #[test]
@@ -1000,22 +1029,4 @@ fn project_checks_list_the_joint_notes() {
         assert_eq!(notes.len(), expected, "{rows:?}");
         assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
     }
-}
-
-/// #293/#294 parity: with `BIKECRAFT_EXPORT_PARITY_DIR` set, write the native
-/// all-templates PDF and tube shop sheets of the sample, in the state the
-/// browser export smoke (`?export_smoke=1`) downloads them, for a byte compare.
-#[test]
-fn native_pack_and_tube_sheets_for_the_browser_parity_check() {
-    let Some(dir) = std::env::var_os("BIKECRAFT_EXPORT_PARITY_DIR") else { return };
-    let mut a = app(Lang::En);
-    a.open_sample();
-    a.workspace = 1;
-    a.open_command("miter_templates");
-    let (name, bytes) = file(&mut a, "pack");
-    fs::write(Path::new(&dir).join(name), bytes).unwrap();
-    a.open_command("cut_list");
-    a.form_select("view", "tube_sheets".into());
-    let (name, bytes) = file(&mut a, "tube_sheets");
-    fs::write(Path::new(&dir).join(name), bytes).unwrap();
 }
