@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod checks;
+mod engineering;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +35,7 @@ struct Row {
     torso: Option<f64>,
     arm: Option<f64>,
     foot: Option<f64>,
+    fit: BTreeMap<String, Option<f64>>,
     reset: Vec<String>,
 }
 
@@ -353,6 +355,23 @@ fn parse_rules(p: &Value, base: &Value, f: &Value) -> CoreResult<Rules> {
                 "Invalid member id or reset field",
             ));
         }
+        if row.fit.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "saddle_height"
+                    | "saddle_x"
+                    | "saddle_z"
+                    | "bar_x"
+                    | "bar_z"
+                    | "hands_x"
+                    | "hands_z"
+            )
+        }) {
+            return Err(error(
+                &format!("rules/rows/{id}/fit"),
+                "Unknown contact point",
+            ));
+        }
         for (field, v, lo, hi) in [
             ("lower", row.lower, 900., 2300.),
             ("upper", row.upper, 900., 2300.),
@@ -590,7 +609,7 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
             solve(&template, &root, &target, rule, res)
         }
         .and_then(|next| {
-            let checked = checks::inspect(&next, res)?;
+            let checked = checks::inspect(&next, &json!(rule.fit), res)?;
             Ok((next, checked))
         });
         if let Ok((next, checked)) = result {
@@ -624,6 +643,7 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
             if id == 0 {
                 return Err(e);
             }
+            out["input_path"] = json!(e.path);
             e.path = format!("/payload/rules/rows/{id}");
             out["error"] = json!(e);
             if included {

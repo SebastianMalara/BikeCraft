@@ -1,7 +1,7 @@
 use super::*;
 use crate::{anthropometry, models, steering, workshop};
 
-pub(super) fn inspect(doc: &Value, res: &Resources) -> CoreResult<Value> {
+pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<Value> {
     let assembly = assembly::promote_document(doc)?;
     let spec = models::frame_spec(&assembly::effective_geometry(&assembly)?)?;
     let solved = assembly::solve(&assembly, res)?;
@@ -54,8 +54,53 @@ pub(super) fn inspect(doc: &Value, res: &Resources) -> CoreResult<Value> {
             }
         }
     }
+    if let Err(e) = engineering::intersections(&spec, g, &mut warnings) {
+        warnings.push(json!({"code":"intersections_unchecked","path":"/geometry","detail":e}));
+    }
+    let post = engineering::seating(&spec, &solved, &mut warnings)?;
+    let mut fit = crate::fit::size_targets(&assembly, &solved, fit, res)?;
+    for item in &mut fit {
+        let target = item["id"].as_str().unwrap().to_owned();
+
+        if let (Some(height), Some(range)) = (
+            item["target_mm"][0]
+                .as_f64()
+                .filter(|_| target == "saddle_height"),
+            post["saddle_range_mm"].as_array(),
+        ) {
+            if height < range[0].as_f64().unwrap() || height > range[1].as_f64().unwrap() {
+                item["status"] = json!("unmet");
+            }
+        }
+        if item["status"] == "unmet"
+            || item["status"] == "incomplete"
+            || item["suggestion"]["frame_change"] == true
+        {
+            warnings
+                .push(json!({"code":"fit_target","path":format!("/fit/{target}"),"detail":item}));
+        }
+    }
     match workshop::analyze(&spec, res, workshop::Setup::default(), None, &Value::Null) {
         Ok(report) => {
+            for joint in report["joints"]["joints"].as_array().into_iter().flatten() {
+                for note in joint["notes"].as_array().into_iter().flatten() {
+                    warnings.push(json!({"code":note["code"],"path":format!("/geometry/joining/{}",joint["id"].as_str().unwrap_or_default()),"detail":note}));
+                }
+            }
+            for m in report["cutlist"]["members"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                for cut in m["cuts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c["status"] == "incomplete")
+                {
+                    warnings.push(json!({"code":"cut_incomplete","path":format!("/geometry/{}",m["id"].as_str().unwrap_or_default()),"detail":{"member":m["id"],"joint":cut["joint"]}}));
+                }
+            }
             for d in report["cutlist"]["diagnostics"]
                 .as_array()
                 .into_iter()
@@ -83,9 +128,28 @@ pub(super) fn inspect(doc: &Value, res: &Resources) -> CoreResult<Value> {
     } else {
         readings["top_tube_angle"] = Value::Null;
     }
+    let mut review = vec!["load_and_use", "sampled_envelopes"];
+    if post["status"] == "unchecked" {
+        review.push("post_insertion");
+    }
+    if fit.iter().all(|t| t["status"] == "unchecked") {
+        review.push("rider_fit");
+    }
+    if solved["front_end"].is_null() {
+        review.push("headset");
+    }
+    if solved["fenders"].is_null() {
+        review.push("mudguards");
+    }
+    let hands = &solved["front_end"]["datums"]["hand_left"];
+    let saddle = &solved["seating"]["datums"]["extended_saddle_reference"];
+    readings["effective_reach"] = json!(hands[0]
+        .as_f64()
+        .zip(saddle[0].as_f64())
+        .map(|(h, s)| h - s));
     Ok(
         json!({"solved":readings,"toe":toe,"warnings":warnings,"outline":pts,
-        "review":["load_and_use","tube_intersections","post_insertion","rider_fit"]}),
+        "review":review,"post":post,"fit":fit}),
     )
 }
 

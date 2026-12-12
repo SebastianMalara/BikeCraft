@@ -221,3 +221,64 @@ fn loose_templates_and_cut_lists_identify_the_selected_member() {
         assert!(data.contains(&hash[..12]));
     }
 }
+
+fn warning<'a>(row: &'a Value, code: &str) -> Option<&'a Value> {
+    row["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == code)
+}
+
+#[test]
+fn short_head_spacing_is_checked_only_on_the_affected_size() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    p["rules"]["rows"]["-2"] = json!({"stack":502.});
+    let result = run(&p, &res).unwrap();
+    let xs = &result["rows"][0];
+    assert!(xs["error"].is_null(), "{}", xs["error"]);
+    let hit = warning(xs, "tube_intersection").unwrap();
+    assert_eq!(hit["detail"]["member"], "down_tube");
+    assert_eq!(hit["detail"]["other"], "top_tube");
+    assert!(hit["detail"]["gap_mm"].as_f64().unwrap() < 0.);
+    assert!(warning(&result["rows"][1], "tube_intersection").is_none());
+    p["rules"]["rows"]["-2"]["stack"] = json!(529.);
+    let fixed = run(&p, &res).unwrap();
+    assert!(warning(&fixed["rows"][0], "tube_intersection").is_none());
+}
+
+#[test]
+fn post_and_contact_limits_are_rechecked_without_applying_a_fit() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    let bare = run(&p, &res).unwrap();
+    assert_eq!(bare["rows"][0]["post"]["status"], "unchecked");
+    let seat = assembly::add_seating(
+        &p["document"],
+        &json!({"free_insertion_depth_mm":90.,"post_diameter_mm":32.}),
+        &res,
+    )
+    .unwrap();
+    p["document"] = assembly::add_front_end(&seat, &json!({}), &res).unwrap();
+    p["rules"]["rows"]["-2"] = json!({"fit":{"saddle_height":975.,"hands_x":480.}});
+    let checked = run(&p, &res).unwrap();
+    let xs = &checked["rows"][0];
+    assert!(warning(xs, "post_range").is_some());
+    assert!(warning(xs, "post_bore").is_some());
+    assert!(warning(xs, "fit_target").is_some());
+    assert!(xs["solved"]["effective_reach"].is_number());
+    assert_eq!(xs["fit"][0]["status"], "unmet");
+    assert_eq!(xs["fit"][3]["status"], "incomplete");
+    assert_eq!(xs["post"]["max_extension_mm"], 260.);
+    p["document"]["seating"]["free_insertion_depth_mm"] = json!(180.);
+    p["document"]["seating"]["post_diameter_mm"] = json!(27.2);
+    let fixed = run(&p, &res).unwrap();
+    assert!(warning(&fixed["rows"][0], "post_range").is_none());
+    assert!(warning(&fixed["rows"][0], "post_bore").is_none());
+    let saved = apply(p.clone(), &res);
+    assert_eq!(
+        activate(&saved, -2).unwrap()["seating"],
+        p["document"]["seating"]
+    );
+}

@@ -111,3 +111,14 @@ existing document. A selected unsolved member prevents the whole apply.
   group. Clearance and toe results describe model checks only. Inspect
   missing data, provisional steps, sample limits and workshop warnings
   before releasing drawings or cutting stock.
+- Optional `rows[id].fit` contains direct contact targets in mm from the BB.
+  Use `saddle_height`, `saddle_x` and `saddle_z`, `bar_x` and `bar_z`, or
+  `hands_x` and `hands_z`. The proposals use Assisted fit independently.
+  Applying the family leaves the contact targets as references. Review and
+  apply a specific target in Assisted fit on the chosen member.
+- `post` reports the extension and saddle envelope of the specified post.
+  Without a declared free depth the geometric range is provisional.
+  `tube_intersection` names the two sampled outer envelopes and witness
+  points. Overlap requires review, especially for tapered or oval sections.
+  Nominal joints have separate cut and joining checks. Neither these checks
+  nor the rider reference establishes structural or load suitability.

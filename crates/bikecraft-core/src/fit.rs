@@ -489,3 +489,54 @@ pub(crate) fn study(
     }
     Ok(json!({"scheme":scheme,"readings":readings,"targets":rows,"units":"mm"}))
 }
+
+/// Only designer-entered contact targets. Never turn rider medians into
+/// positions. The ordinary Assisted fit inspector owns explicit application.
+pub(crate) fn size_targets(
+    document: &Value,
+    solved: &Value,
+    inputs: &Value,
+    resources: &Resources,
+) -> CoreResult<Vec<Value>> {
+    let scheme = Scheme::read(None)?;
+    let readings = read_measurements(&scheme, Some(inputs))?;
+    let mut targets = Vec::new();
+    for (&target, formulas) in &scheme.targets {
+        if target == Target::CrankLength {
+            continue;
+        }
+        let (_, axes, _) = target.description();
+        let current = target.current(solved);
+        let keys: Vec<_> = axes
+            .iter()
+            .map(|axis| formulas[*axis].terms.keys().next().unwrap().as_str())
+            .collect();
+        let mut row = json!({"id":target,"inputs":keys,"current_mm":current,"status":"unchecked"});
+        if keys.iter().any(|k| readings.contains_key(k)) {
+            let desired: Option<Vec<_>> = keys
+                .iter()
+                .map(|k| readings.get(k).map(|v| v.value_mm))
+                .collect();
+            row["target_mm"] = json!(desired);
+            row["status"] = json!("incomplete");
+            if let Some(values) = desired {
+                row["status"] = json!("unmet");
+                if current.is_some() {
+                    match target.candidate(axes, &values, document, resources) {
+                        Ok(next) => {
+                            let front = &next["front_end"];
+                            let seat = &next["seating"];
+                            row["status"] = json!("proposal");
+                            row["suggestion"] = json!({"stem_length_mm":front["stem_length_mm"],"stem_angle_deg":front["stem_angle_deg"],
+                                "exposed_length_mm":seat["exposed_length_mm"],"saddle_fore_aft_mm":seat["saddle_fore_aft_mm"],
+                                "frame_change":next["frame"]["geometry"]!=document["frame"]["geometry"]});
+                        }
+                        Err(e) => row["reason"] = json!(e.message),
+                    }
+                }
+            }
+        }
+        targets.push(row);
+    }
+    Ok(targets)
+}
