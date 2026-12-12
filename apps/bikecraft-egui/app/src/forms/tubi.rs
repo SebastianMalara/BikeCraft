@@ -288,28 +288,23 @@ fn seat_slot(c: &Ctx, f: &mut Form) {
 
 fn stays(c: &Ctx, chain: bool) -> Form {
     let family = if chain { "chain" } else { "seat" };
-    let side = c.sel("side", "drive");
+    let key = format!("{family}_stays_per_side");
+    let per_side = c.scene()["rear_triangle"][&key] == true || c.geometry()["rear_triangle"][&key] == true;
+    let side = if per_side { c.sel("side", "drive") } else { "drive".into() };
     let member = format!("{family}stay_{side}");
     let axis = if chain { ("rear_axle", "bb") } else { ("rear_axle", "seat_top") };
     let mut f = Form { schematic: true, highlight: vec![axis], ..Default::default() };
-    f.push(
-        c.choice(
-            "side",
-            "rear.perSide",
-            ["drive", "left"].iter().map(|s| (s.to_string(), c.t(&format!("rear.part.{family}_{s}")))).collect(),
-            &side,
-        )
-        .behaviour(Behaviour::Selector),
-    );
+    // One control per setting (#267): the per-side switch first, then which side to edit.
+    f.push(c.check("per_side", "rear.perSide", per_side).behaviour(Behaviour::Instant));
+    if per_side {
+        let sides = [("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
+        f.push(Field::new("side", c.t("rear.editSide"), Kind::Switch(sides), &side).behaviour(Behaviour::Selector));
+    }
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
     f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
     f.push(c.num("diameter_mm", "rear.field.stayDiameter", Unit::Mm, d["diameters"][0].as_f64()).at(Anchor::Between(axis.0, axis.1)));
     f.push(c.num("wall_mm", "rear.field.stayWall", Unit::Mm, end_wall(d)));
-    let rear = &c.scene()["rear_triangle"];
-    let per_side =
-        rear[format!("{family}_stays_per_side")] == true || c.geometry()["rear_triangle"][format!("{family}_stays_per_side")] == true;
-    f.push(c.check("per_side", "rear.perSide", per_side).behaviour(Behaviour::Instant));
     // A schematic yoke has no stays of its own to edit (the core refuses).
     let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular").to_string();
     if layout == "legacy_yoke" {
@@ -524,7 +519,8 @@ fn apply_sleeves(d: &Draft) -> Outcome {
 
 fn apply_stays(d: &Draft) -> Outcome {
     let family = if d.cmd == "chainstays" { "chain" } else { "seat" };
-    let member = format!("{family}stay_{}", d.sel("side", "drive"));
+    let side = d.form.field("side").map_or("drive", |f| f.value.as_str());
+    let member = format!("{family}stay_{side}");
     let eng = d.engine();
     let mut next = d.doc().clone();
     let mut scene = d.scene().clone();

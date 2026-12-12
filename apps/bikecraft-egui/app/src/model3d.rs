@@ -39,7 +39,8 @@ pub use mesh::{Body, Model};
 
 use crate::app::{BikeCraftApp, ZOOM_STEP};
 use crate::settings::WheelMode;
-use crate::workspace::{paint_gradient, placeholder};
+use crate::workspace::paint_gradient;
+use bikecraft_core::cad::ScopeCause;
 
 /// Studio's starting orientation (`cad-preview.js: reset`): yaw, pitch.
 pub const HOME: (f32, f32) = (-0.45, 0.32);
@@ -283,6 +284,9 @@ pub struct State {
     pub model: Option<Arc<Model>>,
     /// The core's message when the mesh cannot be built.
     pub error: Option<String>,
+    /// Why the core refuses this frame, as its cause codes
+    /// ([`bikecraft_core::cad::scope_causes`]); empty for other errors.
+    pub causes: Vec<ScopeCause>,
     mesh_key: Option<String>,
     /// Hidden bodies, by id.
     pub hidden: BTreeSet<String>,
@@ -458,9 +462,11 @@ pub fn load(app: &mut BikeCraftApp) {
         return;
     }
     let result = app.engine.query("project.cad_mesh", json!({"document": app.doc().document})).and_then(Model::from_preview);
+    let causes = result.as_ref().err().map(|e| bikecraft_core::cad::scope_causes(&app.doc().document, e)).unwrap_or_default();
     let pad = crate::app::env("orbit_tris").and_then(|v| v.parse::<usize>().ok());
     let st = &mut app.doc_mut().model;
     st.mesh_key = Some(key);
+    st.causes = causes;
     st.outline = None;
     st.style += 1;
     match result {
@@ -488,6 +494,75 @@ pub fn load(app: &mut BikeCraftApp) {
             st.error = Some(e);
         }
     }
+}
+
+/// Each cause of a refused frame: its text and the panel that changes it.
+pub(crate) fn cause_panel(cause: ScopeCause) -> (&'static str, &'static str) {
+    match cause {
+        ScopeCause::RearTriangle => ("cad.cause.rear_triangle", "rear_triangle"),
+        ScopeCause::SlidingDropouts => ("cad.cause.sliding", "rear_triangle"),
+        ScopeCause::SeatSleeve => ("cad.cause.seat_sleeve", "sleeves"),
+        ScopeCause::ChainstayLayout => ("cad.cause.chainstay_layout", "chainstays"),
+        ScopeCause::TubeProfile => ("cad.cause.profile", "profile"),
+    }
+}
+
+/// The card in place of the model (#268): what is missing from the 3D model
+/// and why, in the interface language, with a button to the panel that changes
+/// each cause. Other errors show the core's message under a general line. The
+/// text wraps and the card scrolls when it is taller than the area.
+fn refusal(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) -> Rect {
+    let t = app.tokens;
+    let lang = app.lang();
+    let st = &app.doc().model;
+    let pad = 20.0;
+    let width = area.width().min(420.0);
+    let card_ui = |ui: &mut Ui| -> Option<&'static str> {
+        let mut open = None;
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.vertical_centered(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+            bikecraft_ui_kit::icons::paint(ui, r, "box", t.accent);
+        });
+        ui.add(
+            egui::Label::new(egui::RichText::new(lang.t("cad.unavailable")).font(theme::font_semibold(size::FONT_SUBTITLE)).color(t.text))
+                .wrap(),
+        );
+        for &cause in &st.causes {
+            let (text, cmd) = cause_panel(cause);
+            ui.add(egui::Label::new(egui::RichText::new(lang.t(text)).size(size::FONT_BODY).color(t.text)).wrap());
+            let panel = crate::commands::find(cmd).map_or(cmd, |c| c.label(lang));
+            if widgets::wide_button(ui, &lang.f("cad.open", &[("panel", panel)]), true).clicked() {
+                open = Some(cmd);
+            }
+        }
+        if st.causes.is_empty() {
+            ui.add(egui::Label::new(egui::RichText::new(lang.t("cad.cause.other")).size(size::FONT_BODY).color(t.text)).wrap());
+            if let Some(e) = &st.error {
+                ui.add(egui::Label::new(egui::RichText::new(e).size(size::FONT_SMALL).color(t.text_dim)).wrap());
+            }
+        }
+        open
+    };
+    // The content's height from the last frame sizes the card, centred in the area.
+    let key = Id::NULL.with("cad-refusal-height");
+    let measured = ui.ctx().memory(|m| m.data.get_temp::<f32>(key)).unwrap_or(150.0);
+    let height = (measured + 2.0 * pad).min(area.height() - 16.0).max(80.0);
+    let card = Rect::from_center_size(area.center(), vec2(width, height));
+    widgets::paint_card(ui, card, &t);
+    let inner = card.shrink(pad);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
+    child.set_clip_rect(inner.expand2(vec2(4.0, 4.0)));
+    let out = egui::ScrollArea::vertical().id_salt("cad-refusal").auto_shrink([false, true]).show(&mut child, card_ui);
+    let content = out.content_size.y;
+    if (content - measured).abs() > 0.5 {
+        ui.ctx().memory_mut(|m| m.data.insert_temp(key, content));
+        ui.ctx().request_discard("CAD refusal card height");
+    }
+    if let Some(cmd) = out.inner {
+        app.open_command(cmd);
+    }
+    card
 }
 
 /// The frame-rate run's mesh: copies of the bikes side by side until it has at
@@ -589,13 +664,11 @@ const CONTROLS: &[(&str, &str, &str)] = &[
 /// uncovered (where Fit view frames the bike); `covered` the panels and bars.
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, covered: &[Rect]) {
     let t: Tokens = app.tokens;
-    let lang = app.lang();
     paint_gradient(ui, work, t.viewport_top, t.viewport_bottom);
     load(app);
     bench_project(app);
     let Some(model) = app.doc().model.model.clone() else {
-        let body = app.doc().model.error.clone().unwrap_or_default();
-        app.probe.sheet = Some(placeholder(ui, &t, fit_area, "box", lang.t("cadPreview.title"), &body));
+        app.probe.sheet = Some(refusal(app, ui, fit_area));
         return;
     };
     follow_panel(app);

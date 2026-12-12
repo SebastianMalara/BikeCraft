@@ -1062,6 +1062,15 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
+            // The stay being edited is also the one highlighted on the drawing.
+            if matches!(p.cmd, "chainstays" | "seatstays") {
+                let side = if texts.first().is_some_and(|s| s == "true") {
+                    p.sel.get("side").map(String::as_str).unwrap_or("drive")
+                } else {
+                    "drive"
+                };
+                d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
+            }
             p.draft = texts;
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when

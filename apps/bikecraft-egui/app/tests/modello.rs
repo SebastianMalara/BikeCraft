@@ -577,7 +577,8 @@ fn core_errors_show_and_change_nothing() {
     // since #205; an assembly with a modelled rear triangle is still refused.
     open_3d(&mut h, "mixte-mounted-assembly-study");
     let a = app(&mut h);
-    let err = a.doc().model.error.clone().expect("the planner refuses an assembly rear triangle");
+    assert!(a.doc().model.error.is_some(), "the planner refuses an assembly rear triangle");
+    let err = a.lang().t("cad.cause.rear_triangle");
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
     for cmd in ["orbit", "section", "measure3d"] {
@@ -585,7 +586,7 @@ fn core_errors_show_and_change_nothing() {
         a.open_command(cmd);
         settle(&mut h);
         let a = app(&mut h);
-        assert!(a.form().unwrap().notes.iter().any(|n| n == &err), "{cmd} shows the error");
+        assert!(a.form().unwrap().notes.iter().any(|n| n == err), "{cmd} shows the localized cause");
         assert_eq!(a.doc().document, doc);
         assert_eq!(a.doc().history.steps().len(), 1);
     }
@@ -736,4 +737,55 @@ fn screenshots() {
         open_3d(&mut h, "albarda-m");
         shot(&mut h, "core-refusal");
     }
+}
+
+/// #268: a frame the 3D model cannot build yet says why in the interface
+/// language, one line per cause with a button to the panel that changes it;
+/// removing the causes brings the model back without a reload.
+#[test]
+fn a_refused_frame_names_its_causes_with_a_way_out() {
+    use bikecraft_core::cad::ScopeCause;
+    let mut h = harness(vec2(900.0, 700.0), Settings { lang: Lang::It, ..settings(ThemeMode::Light, 1.0) }, false);
+    open_3d(&mut h, EXAMPLE);
+    assert!(app(&mut h).doc().model.model.is_some(), "the example builds");
+    let start = app(&mut h).doc().history.steps().len();
+    // Sliding dropouts on the rear triangle.
+    let a = app(&mut h);
+    a.open_command("rear_triangle");
+    a.form_action("seed");
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == "mode").unwrap();
+    a.panel_mut().unwrap().draft[i] = "slider".to_owned();
+    assert!(a.apply_panel());
+    a.close_panel();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().model.causes, [ScopeCause::SlidingDropouts]);
+    assert!(h.query_by_label("Modello 3D non disponibile per questo telaio").is_some());
+    assert!(h.query_by_label("I forcellini scorrevoli non sono ancora supportati nel modello 3D.").is_some());
+    // A seat sleeve as well: both causes, each with its panel.
+    let a = app(&mut h);
+    a.open_command("sleeves");
+    let form = a.form().unwrap();
+    for (key, text) in [("seat_sleeve.on", "true"), ("seat_sleeve.length_mm", "80")] {
+        let i = form.fields.iter().position(|f| f.key == key).unwrap();
+        a.panel_mut().unwrap().draft[i] = text.to_owned();
+    }
+    assert!(a.apply_panel());
+    a.close_panel();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().model.causes, [ScopeCause::SlidingDropouts, ScopeCause::SeatSleeve]);
+    let card = app(&mut h).probe.sheet.expect("the card");
+    for label in ["Apri Triangolo posteriore", "Apri Manicotti", "I manicotti del tubo piantone non sono ancora nel modello 3D."] {
+        let r = h.get_by_label(label).rect();
+        assert!(card.contains_rect(r), "'{label}' inside the card ({r:?} in {card:?})");
+    }
+    h.get_by_label("Apri Triangolo posteriore").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("rear_triangle"));
+    // Undo both edits: the model is back.
+    let a = app(&mut h);
+    a.close_panel();
+    a.go_to(start);
+    settle(&mut h);
+    assert!(app(&mut h).doc().model.causes.is_empty());
+    assert!(app(&mut h).doc().model.model.is_some(), "{:?}", app(&mut h).doc().model.error);
 }

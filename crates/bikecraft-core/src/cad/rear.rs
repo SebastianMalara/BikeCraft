@@ -13,6 +13,8 @@ use bikecraft_cad::{section_loft, Bounds, PlateHole, Section};
 use serde_json::json;
 use std::f64::consts::PI;
 
+pub(super) const PLATE_SCOPE: &str = "CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses.";
+
 pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
     let dropouts = &rear["dropouts"];
     let stays = &rear["stays"];
@@ -21,7 +23,7 @@ pub(super) fn bodies(rear: &Value) -> CoreResult<Vec<Body>> {
         || stays.as_object().is_none_or(|o| o.len() != 4)
         || roles.iter().any(|role| stays.get(role).is_none())
     {
-        return Err(rejected("CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses."));
+        return Err(rejected(PLATE_SCOPE));
     }
     let mut bodies = Vec::new();
     for role in roles {

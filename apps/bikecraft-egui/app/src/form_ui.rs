@@ -410,21 +410,24 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     // letters stay on them).
     let left = body_h - (ui.cursor().top() - start);
     let sp = ui.spacing().item_spacing.y;
-    let rows = PRIMARY.len() as f32 * (ROW_STEP + sp);
+    let label_h = if ui.available_width() < widgets::STACK_BELOW {
+        ui.fonts_mut(|f| f.row_height(&theme::font(size::FONT_LABEL))) + 2.0
+    } else {
+        0.0
+    };
+    let rows = PRIMARY.len() as f32 * (ROW_STEP + sp + label_h);
     let hint = ui.fonts_mut(|f| f.row_height(&theme::font(size::FONT_SMALL))) + sp + 4.0;
     let sch_w = ui.available_width();
     let sch_h = SCHEMATIC_HEIGHT.min(sch_w * 0.55).min(left - rows - hint - sp - 2.0);
+    let focus = app.panel_mut().and_then(|p| p.focus.take());
     if sch_h >= 80.0 {
         let (sch, _) = ui.allocate_exact_size(vec2(sch_w, sch_h), Sense::hover());
         if let Some(i) = schematic(ui, &t, sch) {
-            if let Some(p) = app.panel_mut() {
-                p.focus = Some(i);
-            }
+            focus_next_frame(app, ui, i);
         }
         ui.label(egui::RichText::new(lang.t("letter_hint")).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(4.0);
     }
-    let focus = app.panel_mut().and_then(|p| p.focus.take());
     let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
     let units = app.settings.units;
     let mut commit = false;
@@ -538,13 +541,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     // Rows without a letter keep their controls in line with the lettered ones.
     let lettered = form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
-    let mut focus = app.panel_mut().and_then(|p| p.focus.take());
+    let focus = app.panel_mut().and_then(|p| p.focus.take());
     if form.schematic && body_h > 300.0 {
         let w = ui.available_width();
         let h = SCHEMATIC_HEIGHT.min(w * 0.5).max(96.0);
         let (sch, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
         if let Some(i) = form_schematic(ui, &t, sch, &app.doc().drawing.scene, form) {
-            focus = Some(i);
+            focus_next_frame(app, ui, i);
         }
         ui.add_space(4.0);
     }
@@ -562,14 +565,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let letter = f.letter.map(|l| l.to_string());
         ui.add_enabled_ui(f.enabled, |ui| match &f.kind {
-            Kind::Heading => widgets::section(ui, &f.label),
-            Kind::Info => {
-                // A read-only row: the label takes all the room its value leaves.
-                let value_w = ui.painter().layout_no_wrap(f.value.clone(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
-                let room = (ui.available_width() - value_w - 10.0).max(label_w);
-                let label = widgets::elide(ui, &f.label, theme::font(size::FONT_BODY), room);
-                widgets::value_row(ui, &label, &f.value, room);
-            }
+            Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
+            // A read-only row: the label takes all the room its value leaves.
+            Kind::Info => widgets::value_row(ui, &f.label, &f.value, label_w),
             Kind::Number { unit, .. } => {
                 let invalid = !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                 let row = widgets::Row {
@@ -585,16 +583,21 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
                 ui.add_space(ROW_STEP - size::ROW_HEIGHT);
             }
+            Kind::Switch(options) => {
+                ui.label(&f.label);
+                let mut selected = text.as_str();
+                if widgets::segmented(ui, id, &mut selected, options) {
+                    events.push(FormEvent::Select(f.key.clone(), selected.to_owned()));
+                }
+                ui.add_space(4.0);
+            }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
                 form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
+                    // The chosen text wraps in the box; the list is as wide as its longest option.
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
-                    // The chosen text is shortened so the box never runs past the panel.
-                    let sp = ui.spacing();
-                    let room = ui.available_width() - sp.icon_width - sp.icon_spacing - 2.0 * sp.button_padding.x - 2.0;
-                    let shown = widgets::elide(ui, &full, egui::TextStyle::Button.resolve(ui.style()), room);
-                    let combo = egui::ComboBox::from_id_salt(id).selected_text(shown.clone()).width(ui.available_width() - 2.0);
-                    let out = combo.show_ui(ui, |ui| {
+                    let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
+                    combo.show_ui(ui, |ui| {
                         // A long list (catalogue models) gets a filter box on top.
                         let mut filter = String::new();
                         if options.len() > LONG_CHOICE {
@@ -615,9 +618,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             ui.selectable_value(&mut chosen, v.clone(), l);
                         }
                     });
-                    if shown != full {
-                        out.response.on_hover_text(full);
-                    }
                 });
                 if chosen != *text {
                     match f.behaviour {
@@ -662,11 +662,23 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
             Kind::Svg { svg, height } => {
-                form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW)
+                form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
+            }
+            Kind::Diagram { svg, height, marks } => {
+                if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
+                    for &(letter, [x, y]) in marks {
+                        let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
+                        let target = Id::NULL.with(("form-field", &form.fields[index].key));
+                        let center = img.min + vec2(x * img.width(), y * img.height());
+                        if badge(ui, id.with(letter), img, center, &letter.to_string(), ui.memory(|m| m.has_focus(target))) {
+                            focus_next_frame(app, ui, index);
+                        }
+                    }
+                }
             }
             Kind::Button => {
                 ui.add_space(4.0);
-                if widgets::button(ui, &f.label, widgets::Kind::Secondary, f.enabled).clicked() {
+                if widgets::wide_button(ui, &f.label, f.enabled).clicked() {
                     events.push(FormEvent::Action(f.key.clone()));
                 }
                 ui.add_space(4.0);
@@ -793,8 +805,9 @@ fn short(v: f64) -> String {
     }
 }
 
-/// A read-only SVG preview in the active theme, across the panel width (Kind::Svg).
-fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) {
+/// A read-only SVG preview in the active theme, across the panel width (Kind::Svg);
+/// returns where the drawing landed.
+fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) -> Option<Rect> {
     let t = theme::tokens(ui.ctx());
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
@@ -805,19 +818,56 @@ fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, he
     let inner = rect.shrink(4.0);
     let ppp = ui.ctx().pixels_per_point();
     let (w, h) = ((inner.width() * ppp).round() as u32, (inner.height() * ppp).round() as u32);
-    match crate::preview::themed_texture(ui.ctx(), options, svg, [w, h], appearance) {
+    let placed = match crate::preview::themed_texture(ui.ctx(), options, svg, [w, h], appearance) {
         Ok(tex) => {
             let size = tex.resolution_vec2() / ppp;
             let img = Rect::from_center_size(inner.center(), size);
             p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), theme::TEXTURE_TINT);
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, title));
+            Some(img)
         }
         Err(e) => {
-            p.text(inner.center(), Align2::CENTER_CENTER, &e, theme::font(size::FONT_SMALL), t.error);
+            let g = p.layout(e.clone(), theme::font(size::FONT_SMALL), t.error, inner.width());
+            p.galley(inner.center() - g.size() / 2.0, g, t.error);
             resp.on_hover_text(e);
+            None
         }
-    }
+    };
     ui.add_space(6.0);
+    placed
+}
+
+/// A badge click is also an outside click on its field. Let egui finish
+/// processing it before the field takes focus.
+fn focus_next_frame(app: &mut BikeCraftApp, ui: &Ui, index: usize) {
+    if let Some(panel) = app.panel_mut() {
+        panel.focus = Some(index);
+        ui.ctx().request_repaint();
+    }
+}
+
+/// A keyboard-accessible 24 pt target shared by the frame schematics and SVGs.
+fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool) -> bool {
+    let t = theme::tokens(ui.ctx());
+    let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
+    let c = center.clamp(bounds.min + margin, bounds.max - margin);
+    let r = Rect::from_center_size(c, vec2(24.0, 24.0));
+    let resp = ui.interact(r, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let on = focused || resp.hovered();
+    let p = ui.painter();
+    p.circle_filled(c, 9.0, if on { t.drawing.handle } else { t.accent_soft });
+    p.text(
+        c,
+        Align2::CENTER_CENTER,
+        label,
+        theme::font_semibold(size::FONT_SMALL),
+        if on { t.drawing.handle_ink } else { t.drawing.handle },
+    );
+    if resp.has_focus() {
+        p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));
+    }
+    resp.clicked()
 }
 
 /// A read-only line chart in the panel's width: a framed plot, one line per
@@ -919,7 +969,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             Kind::Button => size::CONTROL_HEIGHT + 8.0,
             Kind::Table { ref rows, .. } => 22.0 * (rows.len() + 1) as f32 + 10.0,
             Kind::Plot { .. } => PLOT_HEIGHT + 2.0 * 22.0 + 6.0,
-            Kind::Svg { height, .. } => height + 22.0 + 10.0,
+            Kind::Svg { height, .. } | Kind::Diagram { height, .. } => height + 22.0 + 10.0,
             _ => ROW_STEP,
         };
         if f.hint.is_some() {
@@ -939,14 +989,16 @@ fn hex_colour(text: &str) -> Option<Color32> {
 const CONTROL_MIN: f32 = 96.0;
 /// The room a lone checkbox takes at the end of its row.
 const CHECK_WIDTH: f32 = 28.0;
-/// What the label column may leave a box at most: past this the labels shorten.
+/// Leave this much room for a control before wrapping its label.
 const CONTROL_ROOM: f32 = 130.0;
 
 /// The label column of a form: wide enough for the longest label of the rows
 /// with a box beside them (number, choice, text), from `base` up to what leaves
-/// the boxes [`CONTROL_ROOM`]. Labels that still do not fit end with "…" and
-/// show in full on hover.
+/// the boxes [`CONTROL_ROOM`]. Labels that still do not fit wrap.
 fn label_column(ui: &Ui, form: &crate::forms::Form, lettered: bool, base: f32) -> f32 {
+    if ui.available_width() < widgets::STACK_BELOW {
+        return base;
+    }
     let font = theme::font(size::FONT_LABEL);
     let longest = form
         .fields
@@ -967,30 +1019,17 @@ fn label_column(ui: &Ui, form: &crate::forms::Form, lettered: bool, base: f32) -
     (longest + 2.0).clamp(base, most)
 }
 
-/// A label–control row of the form panels: optional letter, label column, control
-/// (which keeps at least `control_min`).
+/// A label–control row of the form panels: optional letter, the label wrapped in
+/// its column, the control on the label's first line (keeping at least
+/// `control_min`). A control taller than a row (a wrapped choice) grows the row.
 fn form_row(ui: &mut Ui, id: Id, label_w: f32, control_min: f32, letter: Option<&str>, label: &str, add: impl FnOnce(&mut Ui)) {
-    let t = theme::tokens(ui.ctx());
-    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), size::ROW_HEIGHT), Sense::hover());
-    let mut x = row.left();
-    if let Some(l) = letter {
-        let badge = Rect::from_center_size(pos2(x + 9.0, row.center().y), vec2(18.0, 18.0));
-        ui.painter().rect_filled(badge, CornerRadius::same(9), t.accent_soft);
-        ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
-        x += 24.0;
-    }
-    let control_left = (x + label_w + 6.0).min(row.right() - control_min);
-    let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(control_left - 6.0, row.bottom()));
-    let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
-    let resp = ui.interact(label_rect, id.with("label"), Sense::hover());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
-    if shown != label {
-        resp.on_hover_text(label);
-    }
-    ui.painter().text(label_rect.left_center(), Align2::LEFT_CENTER, shown, theme::font(size::FONT_LABEL), t.text);
-    let control = Rect::from_min_max(pos2(control_left, row.top() + 1.0), pos2(row.right(), row.bottom() - 1.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(control).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let frame = widgets::row_label(ui, id, letter, false, label, label_w, control_min);
+    let control = frame.control.shrink2(vec2(0.0, 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(control).layout(egui::Layout::left_to_right(egui::Align::Min)));
+    child.spacing_mut().interact_size.y = control.height();
     add(&mut child);
+    let bottom = child.min_rect().bottom() + 1.0;
+    frame.finish(ui, bottom);
     ui.add_space(ROW_STEP - size::ROW_HEIGHT);
 }
 
@@ -1059,24 +1098,13 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         };
         let Some(mut c) = c else { continue };
         c.y -= 12.0;
-        while placed.iter().any(|q| q.distance(c) < 18.0) {
-            c.x += 18.0;
+        while placed.iter().any(|q| q.distance(c) < 24.0) {
+            c.x += 24.0;
         }
-        c = c.clamp(rect.min + vec2(9.0, 9.0), rect.max - vec2(9.0, 9.0));
+        c = c.clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
-        let r = Rect::from_center_size(c, vec2(16.0, 16.0));
-        let label = letter.to_string();
-        let resp = ui.interact(r, Id::NULL.with(("form-letter", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
-        p.circle_filled(c, 8.0, if resp.hovered() { t.drawing.handle } else { t.accent_soft });
-        p.text(
-            c,
-            Align2::CENTER_CENTER,
-            &label,
-            theme::font_semibold(10.5),
-            if resp.hovered() { t.drawing.handle_ink } else { t.drawing.handle },
-        );
-        if resp.clicked() {
+        let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
+        if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, &letter.to_string(), focused) {
             clicked = Some(i);
         }
     }
@@ -1130,18 +1158,8 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
     ];
     let mut clicked = None;
     for (i, (l, c)) in letters.iter().enumerate() {
-        let r = Rect::from_center_size(*c, vec2(16.0, 16.0));
-        let resp = ui.interact(r, Id::NULL.with(("schematic-letter", *l)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *l));
-        p.circle_filled(*c, 8.0, if resp.hovered() { t.drawing.handle } else { t.accent_soft });
-        p.text(
-            *c,
-            Align2::CENTER_CENTER,
-            *l,
-            theme::font_semibold(10.5),
-            if resp.hovered() { t.drawing.handle_ink } else { t.drawing.handle },
-        );
-        if resp.clicked() {
+        let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("primary-field", PRIMARY[i].key))));
+        if badge(ui, Id::NULL.with(("schematic-letter", *l)), rect, *c, l, focused) {
             clicked = Some(i);
         }
     }
@@ -1166,6 +1184,54 @@ mod tests {
         });
         h.run();
         h
+    }
+
+    #[test]
+    fn diagram_buttons_focus_their_fields_and_tab_follows_row_order() {
+        use crate::forms::{Field, Form, Unit};
+        let mut state = None;
+        let mut form = Form::default();
+        form.push(Field::new("heading", "Dimensions", Kind::Heading, "").icon("box"));
+        form.push(Field::new(
+            "diagram",
+            "Tube",
+            Kind::Diagram {
+                svg: r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><path d="M0 50H200" stroke="black"/></svg>"#
+                    .into(),
+                height: 110.0,
+                marks: vec![('A', [0.0, 0.5]), ('B', [1.0, 0.5])],
+            },
+            "",
+        ));
+        for l in ['A', 'B'] {
+            let number = Kind::Number { unit: Unit::Mm, min: None, max: None };
+            form.push(Field::new(l.to_string(), format!("Length {l}"), number, "100").letter(l));
+        }
+        let mut h = egui_kittest::Harness::new_ui(move |ui| {
+            let Some(app) = &mut state else {
+                let mut a = BikeCraftApp::new(ui.ctx(), Default::default(), false);
+                a.new_from_starter("road");
+                a.open_command("chainstays");
+                a.panel_mut().unwrap().draft = form.fields.iter().map(|f| f.value.clone()).collect();
+                state = Some(a);
+                return;
+            };
+            ui.set_width(panels::PARAMS.min - 24.0);
+            form_panel(app, ui, &form, false, 500.0);
+        });
+        h.run();
+        assert!(h.query_by_label("DIMENSIONS").is_some());
+        for l in ["B", "A"] {
+            let target = h.get_by_label(l);
+            let r = target.rect();
+            assert!(r.width() >= 24.0 && r.height() >= 24.0);
+            target.click();
+            h.run();
+            assert!(h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", l)))));
+        }
+        h.key_press(egui::Key::Tab);
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", "B")))));
     }
 
     #[test]

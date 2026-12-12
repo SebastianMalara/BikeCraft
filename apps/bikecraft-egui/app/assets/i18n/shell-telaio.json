@@ -238,5 +238,29 @@
   "es": "Espesor",
   "fr": "Épaisseur",
   "pt": "Espessura"
+ },
+ "rear.editSide": {
+  "it": "Lato da modificare",
+  "en": "Edit side",
+  "de": "Zu bearbeitende Seite",
+  "es": "Lado a editar",
+  "fr": "Côté à modifier",
+  "pt": "Lado a editar"
+ },
+ "rear.side.drive": {
+  "it": "Trasmissione",
+  "en": "Drive",
+  "de": "Antrieb",
+  "es": "Transmisión",
+  "fr": "Transmission",
+  "pt": "Transmissão"
+ },
+ "rear.side.left": {
+  "it": "Opposto",
+  "en": "Non-drive",
+  "de": "Gegenseite",
+  "es": "Opuesto",
+  "fr": "Opposé",
+  "pt": "Oposto"
  }
 }
