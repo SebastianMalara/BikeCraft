@@ -297,6 +297,28 @@ def test_stdio_recovers_from_bad_frames_and_keeps_inputs_private(binaries):
     assert frames[5]["result"] == {}
 
 
+def test_stdio_rejects_oversized_frame_and_continues_serving(binaries):
+    oversized = (
+        b'{"jsonrpc":"2.0","id":1,"method":"ping","params":{"pad":"'
+        + b"x" * (4 * 1024 * 1024 + 64)
+        + b'"}}\n'
+    )
+    followup = b'{"jsonrpc":"2.0","id":2,"method":"ping"}\n'
+    result = subprocess.run(
+        [str(binaries[0]), "mcp"],
+        input=oversized + followup,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    frames = [json.loads(line) for line in result.stdout.splitlines()]
+    assert len(frames) == 2
+    assert frames[0]["id"] is None
+    assert frames[0]["error"]["code"] == -32600
+    assert frames[1]["id"] == 2
+    assert frames[1]["result"] == {}
+
+
 def _mutate_duplicate_drivetrain(catalog):
     drivetrain = next(row for row in catalog["components"] if isinstance(row.get("drivetrain"), dict))
     catalog["components"].append(json.loads(json.dumps(drivetrain)))

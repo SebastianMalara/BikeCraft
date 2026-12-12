@@ -30,6 +30,8 @@ operate on that same catalog.
 A synchronous JSON-RPC adapter implements the MCP stdio lifecycle, ping, tool
 discovery and tool calls. The transport is a line-oriented wrapper around the
 existing synchronous native engine and requires no MCP SDK or async runtime.
+Each input frame is bounded to 4 MiB; an oversized line is drained and rejected
+with a JSON-RPC `-32600` error without closing the session.
 Protocol output stays on stdout. Tool errors use MCP error results, with the
 same text content representation as FastMCP. The transport targets MCP
 2025-11-25 and negotiates earlier versions with the same tool methods.

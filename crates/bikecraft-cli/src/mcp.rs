@@ -14,17 +14,87 @@ enum State {
     Ready,
 }
 
+pub const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
+const RETAINED_LINE_CAPACITY: usize = 64 * 1024;
+
+#[derive(Debug, PartialEq, Eq)]
+enum LineRead {
+    Eof,
+    Frame,
+    Oversized,
+}
+
+fn read_bounded_line(
+    input: &mut impl BufRead,
+    line: &mut Vec<u8>,
+    max_bytes: usize,
+) -> io::Result<LineRead> {
+    line.clear();
+    let mut oversized = false;
+    let mut saw_any = false;
+    loop {
+        let buf = input.fill_buf()?;
+        if buf.is_empty() {
+            return Ok(if !saw_any {
+                LineRead::Eof
+            } else if oversized {
+                LineRead::Oversized
+            } else {
+                LineRead::Frame
+            });
+        }
+        saw_any = true;
+        let nl = buf.iter().position(|&b| b == b'\n');
+        let content_len = nl.unwrap_or(buf.len());
+        let consume_len = nl.map_or(buf.len(), |i| i + 1);
+        if !oversized {
+            if line.len() + content_len > max_bytes {
+                oversized = true;
+                line.clear();
+            } else {
+                line.extend_from_slice(&buf[..content_len]);
+            }
+        }
+        input.consume(consume_len);
+        if nl.is_some() {
+            return Ok(if oversized {
+                LineRead::Oversized
+            } else {
+                LineRead::Frame
+            });
+        }
+    }
+}
+
 pub fn serve(engine: &Engine, registry: &Registry) -> io::Result<()> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
+    serve_io(&mut input, &mut output, engine, registry, MAX_FRAME_BYTES)
+}
+
+fn serve_io(
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+    engine: &Engine,
+    registry: &Registry,
+    max_frame_bytes: usize,
+) -> io::Result<()> {
     let mut line = Vec::new();
     let mut state = State::default();
-    while input.read_until(b'\n', &mut line)? != 0 {
-        if let Some(response) = handle(&line, &mut state, engine, registry) {
+    loop {
+        let response = match read_bounded_line(input, &mut line, max_frame_bytes)? {
+            LineRead::Eof => break,
+            LineRead::Oversized => Some(error(&Value::Null, -32600, "Frame exceeds maximum size")),
+            LineRead::Frame => handle(&line, &mut state, engine, registry),
+        };
+        if let Some(response) = response {
             writeln!(output, "{response}")?;
             output.flush()?;
         }
         line.clear();
+        if line.capacity() > RETAINED_LINE_CAPACITY {
+            line = Vec::new();
+        }
     }
     Ok(())
 }
@@ -113,4 +183,54 @@ fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) 
         _ => return Some(error(id, -32601, "Method not found")),
     };
     Some(json!({"jsonrpc":"2.0", "id":id, "result":result}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::BufReader;
+
+    #[test]
+    fn oversized_frame_is_rejected_and_subsequent_request_succeeds() {
+        let engine = Engine::load(None).unwrap();
+        let registry = Registry::load().unwrap();
+        let padding = " ".repeat(256);
+        let oversized = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{{{padding}}}}}\n"
+        );
+        let followup = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n";
+        let payload = format!("{oversized}{followup}");
+        let mut reader = BufReader::with_capacity(64, payload.as_bytes());
+        let mut out = Vec::new();
+
+        serve_io(&mut reader, &mut out, &engine, &registry, 128).unwrap();
+
+        let frames: Vec<Value> = String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(frames.len(), 2, "{frames:?}");
+        assert_eq!(frames[0]["id"], Value::Null);
+        assert_eq!(frames[0]["error"]["code"], -32600);
+        assert_eq!(frames[1]["id"], 2);
+        assert_eq!(frames[1]["result"], json!({}));
+    }
+
+    #[test]
+    fn read_bounded_line_caps_buffer_and_handles_oversized_eof() {
+        let mut line = Vec::new();
+        let data = vec![b'a'; 1024];
+        let mut reader = BufReader::with_capacity(64, data.as_slice());
+        assert_eq!(
+            read_bounded_line(&mut reader, &mut line, 128).unwrap(),
+            LineRead::Oversized
+        );
+        assert!(line.is_empty());
+        assert!(line.capacity() <= 128);
+        assert_eq!(
+            read_bounded_line(&mut reader, &mut line, 128).unwrap(),
+            LineRead::Eof
+        );
+    }
 }
