@@ -195,19 +195,20 @@ fn sections(c: &Ctx) -> Form {
 
 fn sleeves(c: &Ctx) -> Form {
     let mut f = Form { schematic: true, highlight: vec![("bb", "seat_top")], ..Default::default() };
-    for (key, title, datum, anchor) in [
-        ("seat_sleeve", "sleeve.titleUpper", "sleeve.datumUpper", Anchor::Point("seat_top")),
-        ("seat_sleeve_lower", "sleeve.titleLower", "sleeve.datumLower", Anchor::Point("bb")),
+    for (key, title, datum, anchor, letters) in [
+        ("seat_sleeve", "sleeve.titleUpper", "sleeve.datumUpper", Anchor::Point("seat_top"), ['A', 'D']),
+        ("seat_sleeve_lower", "sleeve.titleLower", "sleeve.datumLower", Anchor::Point("bb"), ['B', 'E']),
     ] {
         let s = &c.geometry()[key];
         f.heading(&c.t(title));
         let on = s.is_object();
         f.push(c.check(&format!("{key}.on"), if key == "seat_sleeve" { "sleeve.addUpper" } else { "sleeve.addLower" }, on));
+        f.push(super::giunzioni::section(c, &format!("{key}.section"), None, letters));
         let n = |k: &str, d: f64| Some(s[k].as_f64().unwrap_or(d));
         f.push(c.num(&format!("{key}.length_mm"), "sleeve.length", Unit::Mm, n("length_mm", 60.0)).at(anchor));
         f.push(c.num(&format!("{key}.wall_mm"), "sleeve.wall", Unit::Mm, n("wall_mm", 1.5)));
         f.push(c.num(&format!("{key}.setback_mm"), datum, Unit::Mm, n("setback_mm", 0.0)));
-        f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)));
+        f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)).letter(letters[1]));
     }
     seat_slot(c, &mut f);
     gussets(c, &mut f);
