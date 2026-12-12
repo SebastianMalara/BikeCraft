@@ -52,9 +52,9 @@ pub fn pages(table: &Table) -> Vec<Sheet> {
     let mut svg = String::new();
     let mut y = BOTTOM;
     // One block of lines: (x, lines) per cell, `gap` mm below it.
-    let mut block = |cells: Vec<(f64, Vec<String>)>, bold: bool, gap: f64| {
+    let mut block = |cells: Vec<(f64, Vec<String>)>, bold: bool, gap: f64, size: f64| {
         let lines = cells.iter().map(|c| c.1.len()).max().unwrap_or(0) as f64;
-        if y + 4.2 * lines > BOTTOM {
+        if y + (size + 1.4) * lines > BOTTOM {
             if !svg.is_empty() {
                 pages.push(std::mem::take(&mut svg) + "</g></svg>");
             }
@@ -68,13 +68,13 @@ pub fn pages(table: &Table) -> Vec<Sheet> {
         for (x, lines) in cells {
             for (i, line) in lines.iter().enumerate() {
                 svg += &format!(
-                    r#"<text x="{x}" y="{:.1}"{weight}>{}</text>"#,
-                    y + 4.2 * (i + 1) as f64,
+                    r#"<text x="{x}" y="{:.1}" font-size="{size}"{weight}>{}</text>"#,
+                    y + (size + 1.4) * (i + 1) as f64,
                     esc(line)
                 );
             }
         }
-        y += 4.2 * lines + gap;
+        y += (size + 1.4) * lines + gap;
     };
     for (i, row) in std::iter::once(&table.columns)
         .chain(&table.rows)
@@ -87,11 +87,17 @@ pub fn pages(table: &Table) -> Vec<Sheet> {
                 (x - w, wrap(cell, w - 2.))
             })
             .collect();
-        block(cells, i == 0, 1.3);
+        block(cells, i == 0, 1.3, 2.8);
     }
-    block(Vec::new(), false, 3.);
+    block(Vec::new(), false, 3., 2.8);
     for (warn, note) in &table.notes {
-        block(vec![(15., wrap(note, NOTE_MM))], *warn, 0.8);
+        let size = if *warn { 4.0 } else { 3.2 };
+        block(
+            vec![(15., wrap(note, NOTE_MM * 2.8 / size))],
+            *warn,
+            0.8,
+            size,
+        );
     }
     pages.push(svg + "</g></svg>");
     pages
@@ -124,8 +130,8 @@ mod tests {
             .iter()
             .all(|p| p.svg.contains("Frame &lt;A&gt; &amp; B") && p.svg.ends_with("</g></svg>")));
         assert!(pages[0].svg.contains(">j0<") && pages[1].svg.contains(">j59<"));
-        // 300 characters of the bold note wrap on three lines of 112.
-        assert_eq!(pages[1].svg.matches(r#"font-weight="600">word"#).count(), 3);
+        // The bold 4 mm warning wraps at 78 characters per line.
+        assert_eq!(pages[1].svg.matches(r#"font-weight="600">word"#).count(), 4);
         // A long cell wraps within its column.
         assert_eq!(
             wrap("Down tube → bottom bracket and seat tube", 42.),

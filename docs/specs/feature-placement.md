@@ -152,3 +152,55 @@ Python reference engine resolves only legacy positions. A document that uses
 
 [Tests](../../crates/bikecraft-core/src/placement.rs) ·
 [CLI and MCP tests](../../tests/test_feature_placement.py)
+
+## Down tube shifter pair
+
+In **Frame features**, add **Down tube shifter bosses · Pair**. The library
+preset `down-tube-shifters` seeds a single accessory mount. For the CLI
+or MCP tool `assembly_accessories`, an equivalent mount is
+
+```json
+{
+  "id": "shift", "equipment": "bosses", "thread": "M5",
+  "boss_diameter_mm": 12, "boss_height_mm": 10,
+  "placement": {
+    "reference": "joint", "joint": "down_head_joint",
+    "offset_mm": -120, "angle_deg": 90
+  },
+  "trunnions": {"style": "flats", "flat_deg": 0, "routing": "exposed"}
+}
+```
+
+The positive distance in the editor goes towards the bottom bracket.
+The stored offset is negative because the station increases towards the
+head tube. The positive angle is on the drive side. Both fittings follow
+the local surface normal. Check axis alignment and saddle contact whenever
+you change the section or angle. The separate edge readings use the actual
+cut or socket mouth if the miter solver supports that section.
+
+Choose `flats` (two flats at 80% of the diameter across flats) or `square`
+(side equal to the nominal diameter). Positive `flat_deg` turns from the
+tube direction, counterclockwise looking at each face from outside.
+The fitting carries a nominal M5 bore. The tube stays intact. A tube
+opening needs its own feature. Transfer the diamonds on the 1:1 wrap,
+check both 100 mm scales and confirm the TOP edges meet before brazing.
+
+The exposed wire runs to a guide under the bottom bracket on the same
+side. Without a fitted guide, the endpoint assumes 10 mm from the centre
+plane and 3 mm below the shell. For `stops`, set `right_stop` and
+`left_stop` to existing stop IDs or leave them empty for stops 45 mm
+towards the bottom bracket. Coincident stops are reused. The pair owns
+any generated fittings. For bar-mounted controls set `bar_shifters` and
+choose `adapters`. Use `continuous` only with suitable hardware.
+Straight cable runs show direction and housing entry. Check bends and
+the real guide position on the assembled frame.
+
+For the clearance estimate, enter `lever_length_mm` from pivot to tip,
+`lever_width_mm` for the moving envelope, `start_deg` and `end_deg`
+from the headward direction towards the top of the tube, and the maximum
+steering angle `lock_deg` to either side. Both levers use the same
+rounded envelope. The solver samples the full travel, including
+intermediate steering angles, and allows for the distance between
+samples. A near miss within that allowance is uncertain. Missing motion
+data leaves the check incomplete. Verify the actual fittings, lever
+travel and fixture before brazing.

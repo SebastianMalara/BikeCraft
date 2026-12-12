@@ -14,16 +14,79 @@ use std::f64::consts::TAU;
 
 type Point = [f64; 2];
 
-/// A hole drawn on a wrap.
+pub(crate) fn pairs(solved: &Value) -> impl Iterator<Item = &Value> {
+    solved["accessories"]["mounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["trunnions"].is_object())
+}
+
+/// Only the templates combine the two lists. A braze mark has no hole
+/// diameter and never goes to a drill schedule or a machine tool.
+pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
+    let mut rows = crate::bb_shell::drill_rows(solved);
+    let revision = params["template_revision"]
+        .as_str()
+        .filter(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .unwrap_or("-");
+    let project: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || " ._-".contains(*c))
+        .take(24)
+        .collect();
+    for m in pairs(solved) {
+        for b in m["bosses"].as_array().into_iter().flatten() {
+            if !b["developed_mm"].is_array() {
+                continue;
+            }
+            let mut row = b["placement"].clone();
+            row["id"] = row["feature_id"].clone();
+            row["side"] = b["side"].clone();
+            row["developed_mm"] = b["developed_mm"].clone();
+            row["flat_deg"] = m["trunnions"]["flat_deg"].clone();
+
+            row["braze"] = json!(format!(
+                "{project} / Rev {:.10} / {}",
+                revision,
+                m["id"].as_str().unwrap_or_default()
+            ));
+            rows.push(row);
+        }
+    }
+    rows
+}
+
+/// A hole or braze mark drawn on a wrap.
 #[derive(Clone, Debug)]
 pub(crate) struct WrapHole {
     pub(crate) id: String,
+    pub(crate) braze: Option<String>,
+    pub(crate) drive_first: bool,
+    pub(crate) head_at_top: bool,
     pub(crate) center: Point,
     /// Closed developed outlines; a hole across the seam is drawn on both sides.
     pub(crate) outlines: Vec<Vec<Point>>,
     pub(crate) radius: f64,
     /// Unicode caption for SVG, ASCII caption for PDF and DXF.
     pub(crate) caption: [String; 2],
+}
+
+impl WrapHole {
+    pub(crate) fn sides(&self) -> [&'static str; 2] {
+        if self.drive_first {
+            ["DRIVE", "LEFT"]
+        } else {
+            ["LEFT", "DRIVE"]
+        }
+    }
+    pub(crate) fn direction(&self) -> &'static str {
+        if self.head_at_top {
+            "HT > BB"
+        } else {
+            "BB > HT"
+        }
+    }
 }
 
 /// Where a wrap sits on its member: the datum point and inward axis (y),
@@ -50,6 +113,14 @@ fn number(v: &Value) -> f64 {
 
 /// The size, thread and tool angle a hole's caption shows.
 fn caption(row: &Value, ascii: bool) -> String {
+    if row["braze"].is_string() {
+        let side = if row["side"] == "right" { "R" } else { "L" };
+        return format!(
+            "{side} {:+.1}{}",
+            number(&row["flat_deg"]),
+            if ascii { " deg" } else { "°" }
+        );
+    }
     let mut text = row["id"].as_str().unwrap_or_default().to_owned();
     let (diameter, by, angle, degree) = if ascii {
         ("D", "x", " tool ", "deg")
@@ -144,6 +215,9 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
             }
         }
         out.push(WrapHole {
+            braze: row["braze"].as_str().map(str::to_owned),
+            drive_first: sense > 0.,
+            head_at_top: along < 0.,
             id: row["id"].as_str().unwrap_or_default().to_owned(),
             center: [x, y],
             outlines,
@@ -155,9 +229,10 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap) -> Vec<WrapHole> {
 }
 
 /// The placed holes as report rows.
-pub(crate) fn report(holes: &[WrapHole]) -> Value {
+pub(crate) fn report(holes: &[WrapHole], braze: bool) -> Value {
     json!(holes
         .iter()
+        .filter(|h| h.braze.is_some() == braze)
         .map(
             |h| json!({"id":h.id, "wrap_mm":h.center, "radius_mm":h.radius,
             "spans_seam":h.outlines.len() > 1, "caption":h.caption[0]})
@@ -261,29 +336,38 @@ pub(crate) fn drill_study(
         .partition(|r| (number(&r["perimeter_length_mm"]) - length).abs() <= 0.5);
     let holes = place(&fits, &wrap);
     let language = output.language;
-    let label = format!(
-        "{} · {}",
-        language.choose(
-            "Dima di foratura",
-            "Drill wrap",
-            "Bohrschablone",
-            "Plantilla de taladrado",
-            "Gabarit de perçage",
-            "Molde de furação",
-        ),
-        host_name(language, host)
-    );
+    let braze = holes.iter().any(|h| h.braze.is_some());
+    let label = if braze {
+        host_name(language, host).to_owned()
+    } else {
+        format!(
+            "{} · {}",
+            language.choose(
+                "Dima di foratura",
+                "Drill wrap",
+                "Bohrschablone",
+                "Plantilla de taladrado",
+                "Gabarit de perçage",
+                "Molde de furação",
+            ),
+            host_name(language, host)
+        )
+    };
     let template = Template::drill(&label, language, length).with_holes(holes.clone());
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",
         "source": {"role": host, "datum": datum, "origin_mm": origin, "inward_axis": inward,
             "seam_direction": seam, "quarter_turn_direction": wrap.side},
-        "wrap_mm": length, "holes": report(&holes),
+        "wrap_mm": length, "holes": report(&holes,false),
         "skipped_holes": skipped.iter().map(|r| json!({"id": r["id"], "reason": "wrap_length"})).collect::<Vec<_>>(),
         "template_svg": template.svg(),
         "limitations": ["Hole centres and outlines are developed on the outer wall at the resolved positions; mark and check them on the actual tube."],
     });
+    if braze {
+        result["placements"] = report(&holes, true);
+        result["status"] = json!("placement_wrap");
+    }
     if let Some(format) = output.format {
         result["template_export"] =
             template.export(format, &format!("drill-{host}"), "", [diameter; 2]);

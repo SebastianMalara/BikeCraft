@@ -1414,7 +1414,10 @@ pub(crate) fn study_resolved(
         "cutters": cutter_rows,
     });
     if !holes.is_empty() {
-        result["holes"] = crate::hole_wrap::report(&holes);
+        result["holes"] = crate::hole_wrap::report(&holes, false);
+        if holes.iter().any(|h| h.braze.is_some()) {
+            result["placements"] = crate::hole_wrap::report(&holes, true);
+        }
     }
     if extra.is_some() {
         result["estimated_removed_mm3"] = json!(source.overlap_volume(&cutters, 180, 4));

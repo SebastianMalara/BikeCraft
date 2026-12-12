@@ -408,10 +408,42 @@ impl<'a> Template<'a> {
         self
     }
 
+    fn braze(&self) -> Option<&WrapHole> {
+        self.holes.iter().find(|h| h.braze.is_some())
+    }
+
+    fn compensation(&self) -> String {
+        let paper = self
+            .language
+            .choose("Carta", "Paper", "Papier", "Papel", "Papier", "Papel");
+        format!("{paper} +0.00 mm")
+    }
+
+    fn instructions(&self) -> [&'static str; 2] {
+        [
+            self.language.choose(
+                "Solo posizione di brasatura. Non forare il tubo.",
+                "Brazing position only. Do not drill the tube.",
+                "Nur Lötposition. Rohr nicht bohren.",
+                "Solo posición de soldadura. No taladrar el tubo.",
+                "Position de brasage uniquement. Ne pas percer le tube.",
+                "Apenas posição de brasagem. Não furar o tubo.",
+            ),
+            self.language.choose(
+                "Stampa al 100%. Verifica entrambe le scale e la chiusura della dima.",
+                "Print at 100%. Check both scales and confirm the seam meets.",
+                "Bei 100 % drucken. Beide Skalen und Naht prüfen.",
+                "Imprimir al 100 %. Verificar ambas escalas y el cierre.",
+                "Imprimer à 100 %. Vérifier les deux échelles et la fermeture.",
+                "Imprimir a 100 %. Verificar as duas escalas e o fecho.",
+            ),
+        ]
+    }
+
     /// The hole outlines clipped to the wrap, and each centre cross.
-    fn hole_paths(&self) -> Vec<Vec<Point>> {
+    fn hole_paths(&self, braze: bool) -> Vec<Vec<Point>> {
         let mut paths = Vec::new();
-        for hole in &self.holes {
+        for hole in self.holes.iter().filter(|h| h.braze.is_some() == braze) {
             for outline in &hole.outlines {
                 // Split where the outline leaves the wrap's width.
                 let mut run: Vec<Point> = Vec::new();
@@ -429,6 +461,21 @@ impl<'a> Template<'a> {
                 }
             }
             let [x, y] = hole.center;
+            if braze {
+                // A diamond and two indexing ticks, never a drill cross.
+                paths.push(vec![
+                    [x - 1.5, y],
+                    [x, y - 1.5],
+                    [x + 1.5, y],
+                    [x, y + 1.5],
+                    [x - 1.5, y],
+                ]);
+                let outline = &hole.outlines[0];
+                for [u, v] in [outline[0], outline[(outline.len() - 1) / 2]] {
+                    paths.push(vec![[u, v], [x + 1.6 * (u - x), y + 1.6 * (v - y)]]);
+                }
+                continue;
+            }
             let arm = hole.radius + 2.;
             paths.push(vec![[x - arm, y], [x + arm, y]]);
             paths.push(vec![[x, y - arm], [x, y + arm]]);
@@ -437,7 +484,16 @@ impl<'a> Template<'a> {
     }
 
     fn legend(&self) -> &'static str {
-        if self.flat {
+        if self.drill && self.braze().is_some() {
+            self.language.choose(
+                "Dima 1:1 / rombo = brasatura / croce = foro",
+                "Wrap 1:1 / diamond = braze / cross = hole",
+                "Schablone 1:1 / Raute = Lot / Kreuz = Bohrung",
+                "Plantilla 1:1 / rombo = soldadura / cruz = agujero",
+                "Gabarit 1:1 / losange = brasage / croix = trou",
+                "Molde 1:1 / losango = brasagem / cruz = furo",
+            )
+        } else if self.flat {
             self.language.choose(
                 "Sagoma piana 1:1 · stampa al 100%",
                 "Flat pattern 1:1 · print at 100%",
@@ -680,8 +736,17 @@ impl<'a> Template<'a> {
             "Contrôle d’impression · 100 mm",
             "Controlo de impressão · 100 mm",
         );
-        let paper_width = width.max(115.) + 20.;
-        let paper_height = depth + 66.;
+        let braze = self.braze();
+        let paper_width = if braze.is_some() {
+            width.max(158.) + 30.
+        } else {
+            width.max(115.) + 20.
+        };
+        let paper_height = if braze.is_some() {
+            depth.max(100.) + 83.
+        } else {
+            depth + 66.
+        };
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · {title}</text><text x="10" y="14">{legend}</text>"##
         );
@@ -726,26 +791,67 @@ impl<'a> Template<'a> {
             );
         }
         if !self.holes.is_empty() {
-            svg.push_str(r##"<g id="holes" stroke="#1d4f91">"##);
-            for path in self.hole_paths() {
-                svg.push_str(r#"<polyline points=""#);
-                for [x, y] in path {
-                    let _ = write!(svg, "{:.6},{:.6} ", 10. + x, 30. + y);
+            for is_braze in [false, true] {
+                if !self.holes.iter().any(|h| h.braze.is_some() == is_braze) {
+                    continue;
                 }
-                svg.push_str(r#""/>"#);
+                svg.push_str(if is_braze {
+                    r##"<g id="braze" stroke="#111" stroke-width="0.45">"##
+                } else {
+                    r##"<g id="holes" stroke="#1d4f91">"##
+                });
+                for path in self.hole_paths(is_braze) {
+                    svg.push_str(r#"<polyline points=""#);
+                    for [x, y] in path {
+                        let _ = write!(svg, "{:.6},{:.6} ", 10. + x, 30. + y);
+                    }
+                    svg.push_str(r#""/>"#);
+                }
+                for hole in self.holes.iter().filter(|h| h.braze.is_some() == is_braze) {
+                    let [x, y] = hole.center;
+                    if is_braze {
+                        let _ = write!(
+                            svg,
+                            r#"<text data-feature="{}" x="{}" y="{}" text-anchor="middle" fill="black" stroke="none" font-family="sans-serif" font-size="4">{}</text>"#,
+                            hole.id,
+                            10. + x,
+                            25. + y - hole.radius,
+                            hole.caption[0]
+                        );
+                        continue;
+                    }
+                    let _ = write!(
+                        svg,
+                        r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="{}">{}</text>"##,
+                        hole.id,
+                        12. + x + hole.radius,
+                        28. + y - hole.radius,
+                        if braze.is_some() { 3.2 } else { 2.6 },
+                        hole.caption[0]
+                    );
+                }
+                svg.push_str("</g>");
             }
-            for hole in &self.holes {
-                let [x, y] = hole.center;
-                let _ = write!(
-                    svg,
-                    r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="2.6">{}</text>"##,
-                    hole.id,
-                    12. + x + hole.radius,
-                    28. + y - hole.radius,
-                    hole.caption[0]
-                );
-            }
-            svg.push_str("</g>");
+        }
+        if let Some(h) = braze {
+            let [warning, print] = self.instructions();
+            let x = paper_width - 10.;
+            let labels = h.sides();
+            let dir = h.direction();
+            let compensation = self.compensation();
+            let _ = write!(
+                svg,
+                r#"<path id="vertical-100mm" d="M{x} 30v100m-2 0h4m-4 -100h4" stroke="black"/></g><g font-family="sans-serif" font-size="3.3"><text x="{}" y="27" text-anchor="middle">{}</text><text x="{}" y="27" text-anchor="middle">{}</text><text x="{}" y="138">100 mm</text><text x="10" y="{}">{} / {dir} / {compensation}</text><text x="10" y="{}" font-size="4">{warning}</text><text x="10" y="{}">{print}</text></g><g fill="none" stroke-width="0.25">"#,
+                10. + self.clock[1][0][0],
+                labels[0],
+                10. + self.clock[3][0][0],
+                labels[1],
+                x - 8.,
+                paper_height - 16.,
+                h.braze.as_deref().unwrap(),
+                paper_height - 10.,
+                paper_height - 4.
+            );
         }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
@@ -824,8 +930,9 @@ impl<'a> Template<'a> {
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
-        let holes = !self.holes.is_empty();
-        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket) + usize::from(holes));
+        let holes = self.holes.iter().any(|h| h.braze.is_none());
+        let braze = self.braze().is_some();
+        let _ = write!(out, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n{}\n", 5 + usize::from(socket) + usize::from(holes)+usize::from(braze));
         let layers = [
             ("0", 7),
             ("OUTER", 7),
@@ -834,11 +941,13 @@ impl<'a> Template<'a> {
             ("SCALE", 3),
             ("SOCKET", 1),
             ("HOLES", 5),
+            ("BRAZE", 7),
         ];
         let used = layers[..5]
             .iter()
             .chain(socket.then_some(&layers[5]))
-            .chain(holes.then_some(&layers[6]));
+            .chain(holes.then_some(&layers[6]))
+            .chain(braze.then_some(&layers[7]));
         for (layer, color) in used {
             let _ = write!(out, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
         }
@@ -848,18 +957,46 @@ impl<'a> Template<'a> {
         if socket {
             dxf_path(&mut out, "SOCKET", &self.mark);
         }
-        for path in self.hole_paths() {
-            dxf_path(&mut out, "HOLES", &path);
+        for (flag, layer) in [(false, "HOLES"), (true, "BRAZE")] {
+            for path in self.hole_paths(flag) {
+                dxf_path(&mut out, layer, &path);
+            }
+        }
+        if let Some(h) = self.braze() {
+            let [first, second] = h.sides();
+            let [warning, print] = self.instructions();
+            let meta = format!(
+                "{} / {} / {:.3} mm / {}",
+                h.braze.as_deref().unwrap(),
+                h.direction(),
+                self.width,
+                self.compensation()
+            );
+            let sides = format!("TOP / {first} / BOTTOM / {second} / TOP");
+            for (i, line) in [sides.as_str(), &meta, warning, print].iter().enumerate() {
+                let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
+            }
+            let x = self.width + 10.;
+            dxf_path(&mut out, "SCALE", &[[x, 0.], [x, 100.]]);
+            for y in [0., 100.] {
+                dxf_path(&mut out, "SCALE", &[[x - 2., y], [x + 2., y]]);
+            }
         }
         for hole in &self.holes {
             let [x, y] = hole.center;
+            let layer = if hole.braze.is_some() {
+                "BRAZE"
+            } else {
+                "HOLES"
+            };
+            let size = if braze { 4. } else { 2.5 };
             let text: String = hole.caption[1]
                 .chars()
                 .filter(|c| c.is_ascii_graphic() || *c == ' ')
                 .collect();
             let _ = write!(
                 out,
-                "0\nTEXT\n100\nAcDbEntity\n8\nHOLES\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n2.5\n1\n{text}\n100\nAcDbText\n",
+                "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
                 x + hole.radius + 2.,
                 -(y - hole.radius - 2.)
             );
@@ -1088,24 +1225,79 @@ impl<'a> Template<'a> {
         }
         if !self.holes.is_empty() {
             content.set_line_width(pt(0.22)).set_dash_pattern([], 0.);
-            for path in self.hole_paths() {
-                pdf_path(&mut content, path.into_iter().map(project));
+            for braze in [false, true] {
+                content.set_line_width(pt(if braze { 0.45 } else { 0.22 }));
+                for path in self.hole_paths(braze) {
+                    pdf_path(&mut content, path.into_iter().map(project));
+                }
             }
         }
         content.restore_state();
         for hole in &self.holes {
+            if hole.braze.is_some() {
+                let [x, y] = project(hole.center);
+                if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
+                    self.pdf_text(
+                        &mut content,
+                        (x - 10.).clamp(MARGIN, width - MARGIN - 24.),
+                        y + hole.radius + 4.,
+                        11.,
+                        &hole.caption[1],
+                    );
+                }
+                continue;
+            }
             let [x, y] = project([
                 hole.center[0] + hole.radius + 2.,
                 hole.center[1] - hole.radius - 1.,
             ]);
             if x >= MARGIN && x < MARGIN + view_w - 20. && y > top - view_h && y < top {
-                self.pdf_text(&mut content, x, y, 6., &hole.caption[1]);
+                self.pdf_text(
+                    &mut content,
+                    x,
+                    y,
+                    if self.braze().is_some() { 9. } else { 6. },
+                    &hole.caption[1],
+                );
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
             let at = project([x0, y])[1];
             if at > top - view_h && at < top {
-                self.pdf_text(&mut content, MARGIN + 2., at + 1., 7., &self.mark_caption());
+                self.pdf_text(
+                    &mut content,
+                    MARGIN + 2.,
+                    at + 1.,
+                    if self.braze().is_some() { 9. } else { 7. },
+                    &self.mark_caption(),
+                );
+            }
+        }
+        if let Some(h) = self.braze() {
+            let [warning, print] = self.instructions();
+            let x = width - 8.;
+            pdf_path(&mut content, [[x, 19.], [x, 119.]]);
+            for y in [19., 119.] {
+                pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
+            }
+            let dir = h.direction();
+            let label = format!("{} / {dir}", h.braze.as_deref().unwrap());
+            self.pdf_text(&mut content, MARGIN + 52., height - 17., 9., &label);
+            self.pdf_text(&mut content, MARGIN + 51., 12., 9., print);
+            self.pdf_text(&mut content, MARGIN + 105., 18., 11., warning);
+            self.pdf_text(
+                &mut content,
+                MARGIN + 105.,
+                25.,
+                9.,
+                &format!("100 x 100 mm / {}", self.compensation()),
+            );
+            let sides = h.sides();
+            for (index, label) in [(1, sides[0]), (3, sides[1])] {
+                let x = self.clock[index][0][0];
+                if row == 0 && (x0..=x0 + view_w).contains(&x) {
+                    self.pdf_text(&mut content, MARGIN + x - x0 - 4., top + 2., 9., label);
+                }
             }
         }
         for (index, label) in [
@@ -1128,7 +1320,13 @@ impl<'a> Template<'a> {
             let x = self.clock[index][0][0];
             if row == 0 && !self.flat && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
-                self.pdf_text(&mut content, place, top + 2., 7., label);
+                self.pdf_text(
+                    &mut content,
+                    place,
+                    top + 2.,
+                    if self.braze().is_some() { 9. } else { 7. },
+                    label,
+                );
             }
         }
         if tiles.count() > 1 {
@@ -1143,7 +1341,7 @@ impl<'a> Template<'a> {
                 &mut content,
                 MARGIN,
                 26.,
-                8.,
+                if self.braze().is_some() { 9. } else { 8. },
                 self.language.choose(
                     "Allinea le croci. Area utile sovrapposta: 15 mm.",
                     "Align crosses. Content overlap: 15 mm.",

@@ -846,3 +846,29 @@ fn project_checks_list_the_joint_notes() {
         assert!(notes.iter().all(|r| r[1] == a.lang().t("p4.advisory") && r[0].ends_with("(fabrication note).")));
     }
 }
+
+#[test]
+fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
+    for (lang, warning) in
+        [(Lang::It, "Solo posizione di brasatura. Non forare il tubo."), (Lang::En, "Brazing position only. Do not drill the tube.")]
+    {
+        let mut a = app(lang);
+        let road = studio(&a.engine, "project.new", json!({"preset":"road"}));
+        let pair = json!({"id":"shift","equipment":"bosses","thread":"M5","trunnions":{"routing":"stops","flat_deg":15,"hardware":"Fixture-A"},
+            "placement":{"reference":"joint","joint":"down_head_joint","offset_mm":-120,"angle_deg":90}});
+        let mounted = studio(&a.engine, "assembly.accessories", json!({"document":road["document"],"mounts":[pair]}));
+        open(&mut a, mounted["document"].clone());
+        let revision = a.doc().history.revision().chars().take(10).collect::<String>();
+        a.open_command("cut_list");
+        a.form_select("view", "joints".into());
+        let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
+        for text in [warning, "Fixture-A", "shift_right_linked", "+15.0°", &revision] {
+            assert!(table.notes.iter().any(|(_, note)| note.contains(text)), "{text}: {:?}", table.notes);
+        }
+        let pages = sheet_pdf::table::pages(&table);
+        assert!(sheet_pdf::encode(&pages).unwrap().starts_with(b"%PDF-"));
+        compute_miter(&mut a, "miters", "down_head");
+        let preview = officina::miter_preview_svg(&a).unwrap();
+        assert!(preview.contains(warning) && preview.contains(&revision));
+    }
+}

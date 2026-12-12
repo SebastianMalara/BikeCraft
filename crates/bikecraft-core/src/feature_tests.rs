@@ -1493,6 +1493,63 @@ fn trunnion_saddles_follow_both_tube_faces_and_leave_separate_ports_alone() {
 }
 
 #[test]
+fn trunnion_templates_are_registered_placements_not_drill_operations() {
+    let r = resources();
+    let mut m = shifters();
+    m["trunnions"] = json!({"routing":"stops","flat_deg":15});
+    let doc = assembly::set_accessories(&road(&r), &[m], &r).unwrap();
+    let report = workshop(&doc, &r);
+    let warning = "Brazing position only. Do not drill the tube.";
+    assert_eq!(report["trunnions"][0]["instruction"], warning);
+    assert_eq!(report["drilling"]["holes"], json!([]));
+    assert!(!report["drilling_csv"].as_str().unwrap().contains("pair"));
+    let spec = crate::models::frame_spec(&doc["frame"]["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &r).unwrap();
+    assert!(assembly::cnc_mounts(&doc, &frame, &spec, "down_tube")
+        .unwrap()
+        .is_empty());
+    let report = miter(
+        &doc,
+        "down_head",
+        json!({"template_revision":"decaf12345","template_format":"dxf"}),
+        &r,
+    );
+    let svg = report["template_svg"].as_str().unwrap();
+    assert!(svg.contains(warning) && svg.contains("decaf12345") && svg.contains("vertical-100mm"));
+    let dxf = decoded(&report["template_export"]);
+    assert!(dxf.contains("BRAZE") && !dxf.contains("HOLES"));
+    assert_eq!(report["holes"], json!([]));
+    let marks = report["placements"].as_array().unwrap();
+    assert_eq!(marks.len(), 2);
+    for mark in marks {
+        assert!((mark["wrap_mm"][1].as_f64().unwrap() - 120.).abs() < 1e-6);
+        assert!(mark["caption"].as_str().unwrap().contains("+15.0"));
+    }
+    for paper in ["a4", "a3", "letter"] {
+        let pdf = miter(
+            &doc,
+            "down_head",
+            json!({"template_format":"pdf","paper":paper}),
+            &r,
+        );
+        let text = decoded(&pdf["template_export"]);
+        assert!(
+            text.contains(warning) && text.contains("100 x 100 mm"),
+            "{paper}"
+        );
+        assert!(
+            text.contains("R +15.0 deg") && text.contains("L +15.0 deg"),
+            "{paper}"
+        );
+    }
+    let it = miter(&doc, "down_head", json!({"template_language":"it"}), &r);
+    assert!(it["template_svg"]
+        .as_str()
+        .unwrap()
+        .contains("Solo posizione di brasatura. Non forare il tubo."));
+}
+
+#[test]
 fn shifter_routes_reuse_stops_and_point_towards_the_installed_shell_guide() {
     let r = resources();
     let mut m = shifters();

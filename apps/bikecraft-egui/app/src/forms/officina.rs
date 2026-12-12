@@ -362,7 +362,7 @@ fn workshop(ctx: &Ctx) -> Form {
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
     } else if view == "joints" {
-        let (columns, rows, notes) = joint_sheet(lang, &report);
+        let (columns, rows, notes) = joint_sheet(lang, &report, ctx.app.doc().history.revision());
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
         form.push(button("pdf", ctx.t("joints.pdf")));
@@ -606,7 +606,7 @@ type Notes = Vec<(bool, String)>;
 /// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
 /// show it: columns, one row per joint, then notes (`true` for a material
 /// diagnostic, `false` for a fabrication note, jig note or the guidance line).
-fn joint_sheet(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<String>, Vec<Vec<String>>, Notes) {
     let t = |k: &str| lang.t(k).to_string();
     let joints = array(&report["joints"]["joints"]);
     let rows = joints
@@ -632,6 +632,73 @@ fn joint_sheet(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>, No
     // One jig note per method in use, in the methods' order.
     for m in bikecraft_core::joining::METHODS.map(|m| m.id()).into_iter().filter(|m| joints.iter().any(|j| j["method"] == *m)) {
         notes.push((false, format!("{}: {}", t(&format!("joints.method.{m}")), t(&format!("joints.jig.{m}")))));
+    }
+    for m in array(&report["trunnions"]) {
+        let hw = &m["hardware"];
+        let key = |v: &Value| t(&format!("pair.{}", v.as_str().unwrap_or_default()));
+        let feature = m["id"].as_str().unwrap_or_default();
+        notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
+        notes.push((true, t("pair.noDrill")));
+        notes.push((
+            true,
+            format!(
+                "{} {} · {} · R {} / L {}",
+                t("features.station"),
+                length(lang, &m["station_mm"]),
+                t("pair.edge"),
+                length(lang, &m["edges_mm"][0]),
+                length(lang, &m["edges_mm"][1])
+            ),
+        ));
+        notes.push((
+            false,
+            format!(
+                "{} · M5 · Ø{} × {} · {}",
+                key(&hw["style"]),
+                number(lang, &m["diameter_mm"]),
+                length(lang, &m["height_mm"]),
+                hw["hardware"].as_str().filter(|s| !s.is_empty()).unwrap_or("—")
+            ),
+        ));
+        notes.push((
+            false,
+            format!("{} · {:+.1}° · {}", t("pair.flat_deg"), hw["flat_deg"].as_f64().unwrap_or_default(), t("pair.outside")),
+        ));
+        let links = array(&m["routes"])
+            .iter()
+            .filter(|r| r["entry_deg"].is_number())
+            .filter_map(|r| r["fittings"][0].as_str())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
+        if m["coaxial"] == false {
+            notes.push((true, t("pair.axes")));
+        }
+        if m["supported"] == false {
+            notes.push((true, t("pair.support")));
+        }
+        if m["spacing_mm"].is_number() {
+            notes.push((m["spacing_mm"].as_f64().unwrap() < 0., format!("{} {}", t("pair.gap"), length(lang, &m["spacing_mm"]))));
+        }
+        let check = &m["clearance"];
+        if hw["routing"] != "adapters" {
+            notes.push((check["status"] != "clear", key(&check["status"])));
+            if let Some(id) = check["obstacle"].as_str() {
+                notes.push((
+                    check["contact"] == true,
+                    format!(
+                        "{} · {id} · {} · {} {}° · {} {}°",
+                        key(&check["side"]),
+                        length(lang, &check["gap_mm"]),
+                        t("pair.lever"),
+                        number(lang, &check["lever_deg"]),
+                        t("pair.steer"),
+                        number(lang, &check["steering_deg"])
+                    ),
+                ));
+            }
+        }
+        notes.push((false, t("pair.sequence")));
     }
     notes.extend(joint_findings(lang, report));
     (columns, rows, notes)
@@ -846,7 +913,7 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
     let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, &report);
+    let (columns, rows, notes) = joint_sheet(lang, &report, app.doc().history.revision());
     let table = Table { title, columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
@@ -937,7 +1004,12 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
     }
     for host in drill_hosts(scene) {
         let tube = lang.t(&format!("shop.memberLabels.{host}"));
-        out.push((format!("drill:{host}"), lang.f("miter.drill.joint", &[("tube", tube)])));
+        let label = if host == "down_tube" && array(&scene["accessories"]["mounts"]).iter().any(|m| m["trunnions"].is_object()) {
+            lang.t("pair.wrap").to_owned()
+        } else {
+            lang.f("miter.drill.joint", &[("tube", tube)])
+        };
+        out.push((format!("drill:{host}"), label));
     }
     // #244: each gusset's flat 1:1 pattern.
     for item in array(&scene["gussets"]["items"]) {
@@ -1020,7 +1092,8 @@ fn miter_request(sel: &BTreeMap<String, String>, joint: &str) -> Option<Value> {
 /// The miter report of the last calculation, when it is for the joint shown.
 fn miter_report(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<(Value, Report)> {
     let (joint, _) = miter_joint(app, sel)?;
-    let request = miter_request(sel, &joint)?;
+    let mut request = miter_request(sel, &joint)?;
+    request["template_revision"] = json!(app.doc().history.revision());
     let report = cached(app, "miter", "frame.miter", &request);
     Some((request, report))
 }
@@ -1134,11 +1207,15 @@ fn miter(ctx: &Ctx) -> Form {
         "miter.status.calculated"
     };
     form.push(compute.hint(ctx.t(status)));
+    if !array(&result["placements"]).is_empty() {
+        form.push(line("braze", ctx.t("features.type.trunnions"), ctx.t("pair.noDrill")));
+    }
     if joint.starts_with("drill:") {
         let holes = array(&result["holes"]).len().to_string();
         let text = lang.f("miter.drill.summary", &[("wrap", &number(lang, &result["wrap_mm"])), ("holes", &holes)]);
-        form.push(line("result", ctx.t("miter.drill.title"), text));
-        push_preview(&mut form, ctx.t("miter.drill.title"), miter_preview_svg(app));
+        let title = if array(&result["placements"]).is_empty() { "miter.drill.title" } else { "pair.wrap" };
+        form.push(line("result", ctx.t(title), text));
+        push_preview(&mut form, ctx.t(title), miter_preview_svg(app));
         push_export(ctx, &mut form);
         return form;
     }

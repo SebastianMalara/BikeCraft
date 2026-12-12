@@ -469,6 +469,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "template_format",
             "paper",
             "template_language",
+            "template_revision",
             "template_palette",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
@@ -896,6 +897,18 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         venting::report(&spec, &frame, &Value::Null, &Value::Null, resources)
                     }
                 };
+                if let Some(solved) = &solved {
+                    let pairs:Vec<_>=hole_wrap::pairs(solved).map(|m|json!({
+                        "id":m["id"],"hardware":m["trunnions"],"diameter_mm":m["diameter_mm"],"height_mm":m["height_mm"],
+                        "station_mm":m["placement"]["station_mm"],"coaxial":m["coaxial"],"supported":m["supported"],
+                        "edges_mm":[m["bosses"][0]["edge_mm"],m["bosses"][1]["edge_mm"]],
+                        "routes":m["routes"],"clearance":m["clearance"],"spacing_mm":m["spacing_mm"],
+                        "instruction":"Brazing position only. Do not drill the tube."
+                    })).collect();
+                    if !pairs.is_empty() {
+                        report["trunnions"] = json!(pairs);
+                    }
+                }
                 report["drilling_csv"] = json!(bb_shell::drill_csv(&spec.name, &rows));
                 report["drilling"] = json!({ "holes": rows });
                 return Ok(report);
@@ -1000,10 +1013,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 };
                 if let Some(host) = drill {
                     let solved = solved?;
-                    let rows = bb_shell::drill_rows(&solved);
+                    let rows = hole_wrap::rows(&solved, &spec.name, p);
                     return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
                 }
-                output.holes = solved.map(|s| bb_shell::drill_rows(&s)).unwrap_or_default();
+                output.holes = solved
+                    .map(|s| hole_wrap::rows(&s, &spec.name, p))
+                    .unwrap_or_default();
             }
             if drill.is_some() {
                 return Err(CoreError::validation("This host has no holes to drill"));
