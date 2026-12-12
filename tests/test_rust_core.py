@@ -186,12 +186,20 @@ def test_error_class_and_location_parity(native,operation,payload):
     assert native(witnesses.request('project.presets',{}))['ok']
 
 
-def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
+def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path, native):
     import sys
     binary = binary_path()
     capabilities = json.loads(subprocess.check_output([str(binary),'--capabilities'],text=True))
     matrix = json.loads((ROOT/'docs/specs/core-operations-v1.json').read_text())
     domain = {row['id'] for row in matrix['operations'] if row['boundary'] != 'host-compatibility'}
+    # The optional native STEP exporter can validate a request without a document.
+    # Check its dispatch independently of the advertised list.
+    step = native(witnesses.request('project.cad_step', {}))['errors'][0]
+    if step['code'] == 'validation_error':
+        assert step['path'] == '/payload/document'
+        domain.add('project.cad_step')
+    else:
+        assert step['code'] == 'unknown_operation'
     assert set(capabilities['operations']) == domain
     assert set(capabilities['host_operations']) == {'import.csv', 'import.bcad'}
     output = tmp_path/'baseline.json'
