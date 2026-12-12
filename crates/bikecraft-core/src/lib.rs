@@ -91,6 +91,8 @@ mod venting;
 mod workshop;
 pub use rider::study as rider_study;
 pub use venting::report as venting_report;
+#[cfg(feature = "shop-sheet-data")]
+pub use workshop::resolved_workshop_members;
 pub use workshop::write_csv_row;
 
 use serde::Serialize;

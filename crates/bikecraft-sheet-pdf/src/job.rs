@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -56,6 +56,13 @@ pub enum Job {
         kerf: String,
         header: Vec<String>,
         rows: Vec<Vec<String>>,
+    },
+    /// Workshop drawings, with an SVG for the selected member or a PDF of all tubes.
+    ShopSheets {
+        document: Value,
+        catalog: Value,
+        language: String,
+        preview: Option<String>,
     },
     /// #241: tube-end labels on a label sheet ([`crate::workshop::label_sheets`]).
     Labels {
@@ -120,6 +127,34 @@ impl Job {
             } => crate::encode(&crate::workshop::cut_plan_sheets(
                 &title, &kerf, &header, &rows,
             )),
+            #[cfg(feature = "shop-sheets")]
+            Self::ShopSheets {
+                document,
+                catalog,
+                language,
+                preview,
+            } => {
+                let resources = bikecraft_core::Resources::from_catalog(&catalog)
+                    .map_err(|error| error.message)?;
+                let sheets = crate::shop::sheets(
+                    &document,
+                    &resources,
+                    &language,
+                    [297., 210.],
+                    preview.as_deref(),
+                )?;
+                if sheets.is_empty() {
+                    return Err(crate::shop::unavailable(&language).into());
+                }
+                if preview.is_some() {
+                    Ok(sheets.into_iter().next().unwrap().svg.into_bytes())
+                } else {
+                    // Up to 32 fitted auxiliary tubes plus the standard frame members.
+                    crate::encode_pages(&sheets, 42)
+                }
+            }
+            #[cfg(not(feature = "shop-sheets"))]
+            Self::ShopSheets { .. } => Err("Tube shop sheets require the export worker.".into()),
             Self::Labels {
                 paper,
                 seam,

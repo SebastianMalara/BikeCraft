@@ -1385,12 +1385,27 @@ fn study_output(
             })
             .collect();
         let rim = rim.ok_or_else(|| CoreError::geometry("No continuous drawing cope"))?;
-        return Ok(json!({
+        let bounds = rim
+            .iter()
+            .fold([f64::INFINITY, 0_f64], |[min, max], &(depth, _)| {
+                [min.min(depth), max.max(depth)]
+            });
+        if bounds[1] <= EPS {
+            return Err(CoreError::geometry("No continuous drawing cope"));
+        }
+        #[cfg_attr(not(feature = "shop-sheet-data"), allow(unused_mut))]
+        let mut drawing = json!({
             "drawing_outer": rim.into_iter().step_by(6).collect::<Vec<_>>(),
-            "outer_depth_range_mm": range(false),
+            "outer_depth_range_mm": bounds,
             "source": {"origin_mm": origin, "inward_axis": axis},
             "taper": [source.section.radii[0], taper],
-        }));
+        });
+        #[cfg(feature = "shop-sheet-data")]
+        {
+            drawing["source"]["seam_direction"] = json!(up);
+            drawing["source"]["quarter_turn_direction"] = json!(side);
+        }
+        return Ok(drawing);
     }
     let template = (status != "incomplete" && (render_svg || export.is_some())).then(|| {
         let outer = samples

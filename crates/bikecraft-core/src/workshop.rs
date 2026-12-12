@@ -837,6 +837,12 @@ pub(crate) fn finish_members(spec: &FrameSpec, frame: &mut Value) -> CoreResult<
     Ok(())
 }
 
+/// The same cut-list rows as the workshop report, from geometry already solved.
+#[cfg(feature = "shop-sheet-data")]
+pub fn resolved_workshop_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
+    Ok(json!(members(spec, frame, Setup::default())?))
+}
+
 fn members(spec: &FrameSpec, frame: &Value, setup: Setup) -> CoreResult<Vec<Member>> {
     let mut rows = front_members(spec, frame)?;
     for tube in frame["extra_tubes"].as_array().into_iter().flatten() {

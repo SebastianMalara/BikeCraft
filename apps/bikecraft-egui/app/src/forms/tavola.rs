@@ -242,6 +242,9 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         let value = if view == state.view { lang.t("tavola.active").into() } else { String::new() };
         row(view.label(lang).into(), value, view.command())
     }));
+    let mut shop = row(lang.t("shop.tubeSheets").into(), String::new(), "cut_list");
+    shop.sel.push(("view".into(), "tube_sheets".into()));
+    rows.push(shop);
     rows.push(row(lang.t("cmd.title_block").into(), String::new(), "title_block"));
     rows.push(row(lang.t("cmd.multi_sheet").into(), (state.imported().len() + 1).to_string(), "multi_sheet"));
     vec![TreeGroup { icon: "bc-drawing-sheet", label: lang.t("sheets").into(), rows }]

@@ -386,7 +386,7 @@ fn catalog_material(source: &str) -> Option<&'static str> {
 }
 
 /// The declared material of a member, when the project records one.
-fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'static str> {
+pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'static str> {
     let named = |value: &Value| match value.as_str()? {
         "steel" => Some("steel"),
         "aluminium" => Some("aluminium"),

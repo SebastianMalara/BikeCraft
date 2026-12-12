@@ -47,7 +47,10 @@ export_wasm="$out/export/bikecraft_export_bg.wasm"
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
   for w in "$wasm" "$export_wasm"; do
     # The features rustc enables by default for wasm32-unknown-unknown.
-    wasm-opt -Oz --strip-debug --strip-producers \
+    # Keep iterating size passes for the module on the startup download path.
+    set --
+    [ "$w" != "$wasm" ] || set -- --converge
+    wasm-opt -Oz "$@" --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
       -o "$out/opt.wasm" "$w"

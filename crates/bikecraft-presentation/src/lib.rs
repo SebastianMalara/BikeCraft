@@ -473,7 +473,6 @@ fn step_through_plan(
     geometry: &Value,
     look: &Appearance,
     style: Style,
-    copes: Option<&Copes>,
 ) -> Vec<(f64, f64)> {
     if spec
         .topology
@@ -495,7 +494,7 @@ fn step_through_plan(
                     n(&tube["stock"]["od"]),
                 ),
                 look.color(role, "#24392d"),
-                (style, copes),
+                (style, None),
                 false,
             )
         })
@@ -2146,15 +2145,15 @@ fn render(
         let mut extents = if rear_triangle.is_null() {
             implicit_stay_projection(&mut m, g, view, look, style)
         } else {
-            rear_projection(&mut m, rear_triangle, view, style, look, copes)
+            rear_projection(&mut m, rear_triangle, view, style, look, None)
         };
         if spec
             .topology
             .as_ref()
             .is_some_and(|t| t.step_through.is_some())
         {
-            extents.extend(step_through_plan(&mut m, spec, g, look, style, copes));
-            extents.extend(extra_tube_projection(&mut m, g, false, look, style, copes));
+            extents.extend(step_through_plan(&mut m, spec, g, look, style));
+            extents.extend(extra_tube_projection(&mut m, g, false, look, style, None));
         }
         let rear_brake = brakes.map(|b| json!({"primitives": b["primitives"].as_array().into_iter().flatten().filter(|p|p["id"].as_str().is_some_and(|id| id.starts_with("rear_"))).collect::<Vec<_>>() }));
         extents.extend(mechanical_projection(
@@ -2225,7 +2224,7 @@ fn render(
             m.push_str("</g>");
             ends
         } else {
-            rear_projection(&mut m, rear_triangle, view, style, look, copes)
+            rear_projection(&mut m, rear_triangle, view, style, look, None)
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
@@ -2249,8 +2248,8 @@ fn render(
         }
         for (x, y) in rear_extents
             .into_iter()
-            .chain(step_through_plan(&mut m, spec, g, look, style, copes))
-            .chain(extra_tube_projection(&mut m, g, false, look, style, copes))
+            .chain(step_through_plan(&mut m, spec, g, look, style))
+            .chain(extra_tube_projection(&mut m, g, false, look, style, None))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2880,8 +2879,8 @@ fn preview_inner(
         &doc["cables"],
         resources,
     );
-    let copes = (view != "cockpit" && (sheet.is_some() || style.technical))
-        .then(|| Copes::resolve(&spec, &geometry, plane_pose.unwrap_or(pose), view == "side"));
+    let copes = (view == "side" && (sheet.is_some() || style.technical))
+        .then(|| Copes::resolve(&spec, &geometry, pose));
     #[cfg_attr(target_family = "wasm", allow(unused_mut))]
     let mut geometry = pose.geometry(geometry);
     // #234: each fillet's outline and radius in the side view (native builds, Q170).
@@ -3427,58 +3426,42 @@ mod tests {
     }
 
     #[test]
-    fn straight_and_curved_bridges_show_both_copes_in_the_stay_planes() {
-        for rise in [0., 8.] {
-            bridge_copes_shorten_the_outline_in_both_stay_planes(rise);
-        }
-    }
-
-    fn bridge_copes_shorten_the_outline_in_both_stay_planes(rise_mm: f64) {
+    fn stay_planes_keep_the_uncoped_bridge_outline() {
         let resources = resources();
-        let mut document: Value = serde_json::from_str(include_str!(
+        let document: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
         ))
         .unwrap();
-        document["geometry"]["rear_triangle"]["bridges"]["seat_bridge"]["rise_mm"] = json!(rise_mm);
-        let SolvedDrawing { spec, geometry, .. } = solve_drawing(&document, &resources).unwrap();
+        let bridge = |view| {
+            let drawing = technical_preview(&document, view, &resources).unwrap();
+            let svg = roxmltree::Document::parse(drawing["svg"].as_str().unwrap()).unwrap();
+            svg.descendants()
+                .find(|node| node.attribute("data-rear-part") == Some("seat_bridge"))
+                .unwrap()
+                .children()
+                .find(|node| node.has_attribute("data-tube-outline"))
+                .unwrap()
+                .attribute("d")
+                .unwrap()
+                .to_owned()
+        };
+        let SolvedDrawing { geometry, .. } = solve_drawing(&document, &resources).unwrap();
         let look = Appearance::default();
         let mut style = Style::default();
         style.technical = true;
         for view in ["top", "seat_plan"] {
-            let pose = stay_plane::pose(&geometry, stay_plane::family(view).unwrap());
-            let frame = pose.geometry_in_axes(geometry.clone());
-            let rear = &frame["rear_triangle"];
-            let copes = Copes::resolve(&spec, &geometry, pose, false);
+            let family = stay_plane::family(view).unwrap();
+            let placed = stay_plane::pose(&geometry, family).geometry_in_axes(geometry.clone());
             let mut plain = String::new();
-            let mut trimmed = String::new();
-            rear_projection(&mut plain, rear, view, style, &look, None);
-            rear_projection(&mut trimmed, rear, view, style, &look, Some(&copes));
-            let bounds = |markup: &str| {
-                let svg = format!("<svg>{markup}</svg>");
-                let svg = roxmltree::Document::parse(&svg).unwrap();
-                let path = svg
-                    .descendants()
-                    .find(|node| node.attribute("data-rear-part") == Some("seat_bridge"))
-                    .unwrap()
-                    .children()
-                    .find(|node| node.has_attribute("data-tube-outline"))
-                    .unwrap()
-                    .attribute("d")
-                    .unwrap();
-                assert_eq!(path.matches("M ").count(), 1);
-                path.split_whitespace()
-                    .filter_map(|token| token.split_once(','))
-                    .map(|(_, y)| y.parse::<f64>().unwrap())
-                    .fold([f64::INFINITY, f64::NEG_INFINITY], |[min, max], y| {
-                        [min.min(y), max.max(y)]
-                    })
-            };
-            let [low, high] = bounds(&trimmed);
-            let [stock_low, stock_high] = bounds(&plain);
-            assert!(
-                low > stock_low && high < stock_high,
-                "{view}: {low} {high} vs {stock_low} {stock_high}"
+            rear_projection(
+                &mut plain,
+                &placed["rear_triangle"],
+                view,
+                style,
+                &look,
+                None,
             );
+            assert!(plain.contains(&bridge(view)), "{view}");
         }
     }
 

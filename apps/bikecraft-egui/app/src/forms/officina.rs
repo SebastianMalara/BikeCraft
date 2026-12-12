@@ -251,6 +251,7 @@ pub fn export(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
     let ready = |file: Option<(String, Vec<u8>)>| file.map(|(name, bytes)| Export::ready(name, bytes));
     match cmd {
         "cut_list" if key == "pdf" => joint_pdf(app).map(Some),
+        "cut_list" if key == "tube_sheets" => Ok(Some(Export::encode("tube-shop-sheets.pdf", shop_sheets_job(app, None)))),
         "cut_list" => workshop_file(app, key),
         "miter_templates" | "miters" => miter_file(app, key).map(ready),
         "cnc" => cnc_file(app, key).map(ready),
@@ -307,6 +308,7 @@ fn workshop(ctx: &Ctx) -> Form {
                 ("joints", "joints.sheet"),
                 ("stock", "shop.plan"),
                 ("inspection", "group.collaudo"),
+                ("tube_sheets", "shop.tubeSheets"),
             ],
         ),
         &view,
@@ -366,6 +368,8 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
         form.push(button("pdf", ctx.t("joints.pdf")));
+    } else if view == "tube_sheets" {
+        tube_sheets_view(ctx, &mut form, &report);
     } else if view == "stock" {
         stock_view(ctx, &mut form, &report);
     } else {
@@ -446,6 +450,42 @@ fn workshop(ctx: &Ctx) -> Form {
         form.push(button("labels", ctx.t("shop.printLabels")).hint(ctx.t("shop.labelsHelp")));
     }
     form
+}
+
+fn shop_sheets_job(app: &BikeCraftApp, preview: Option<String>) -> Job {
+    Job::ShopSheets {
+        document: app.doc().document.clone(),
+        catalog: json!({"tubes": app.engine.resources().tubes}),
+        language: app.lang().code().into(),
+        preview,
+    }
+}
+
+fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
+    let choices: Vec<_> = array(&report["cutlist"]["members"])
+        .iter()
+        .filter(|row| !array(&row["cuts"]).is_empty())
+        .filter_map(|row| row["id"].as_str())
+        .map(|id| (id.to_owned(), member_label(ctx.lang, id)))
+        .collect();
+    let selected = ctx.sel("member", "top_tube");
+    let Some((id, _)) = choices.iter().find(|(id, _)| id == &selected).or_else(|| choices.first()) else {
+        form.notes.push(ctx.t("miter.error.development"));
+        return;
+    };
+    let id = id.clone();
+    form.push(selector("member", &ctx.t("shop.member"), choices, &id));
+    form.push(button("tube_sheets", ctx.t("shop.downloadTubeSheets")));
+    let key = format!("tube-sheet:{}:{}:{id}", ctx.app.doc().history.revision(), ctx.lang.code());
+    match crate::export_job::computed(&key, || shop_sheets_job(ctx.app, Some(id))) {
+        Some(Ok(bytes)) => {
+            if let Ok(svg) = String::from_utf8(bytes) {
+                form.push(Field::new("tube_sheet", ctx.t("shop.tubeSheets"), Kind::Svg { svg, height: 480. }, ""));
+            }
+        }
+        Some(Err(error)) => form.notes.push(error),
+        None => form.notes.push(ctx.lang.f("export.worker.loading", &[("file", ctx.lang.t("shop.tubeSheets"))])),
+    }
 }
 
 /// #240: one row per stock piece with its cuts and offcut (what the CSV and the

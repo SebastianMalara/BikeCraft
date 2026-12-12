@@ -12,7 +12,6 @@ type Ring = Vec<(f64, f64)>;
 pub(super) struct Copes {
     ends: BTreeMap<String, [Option<End>; 2]>,
     pose: GroundPose,
-    side: bool,
 }
 
 struct End {
@@ -25,7 +24,7 @@ struct End {
 }
 
 impl Copes {
-    pub(super) fn resolve(spec: &FrameSpec, frame: &Value, pose: GroundPose, side: bool) -> Self {
+    pub(super) fn resolve(spec: &FrameSpec, frame: &Value, pose: GroundPose) -> Self {
         let mut ends = BTreeMap::new();
         let mut member = |role: &str, joints: [&str; 2], segments: &Value| {
             let cuts = [0, 1].map(|i| {
@@ -69,7 +68,7 @@ impl Copes {
                 );
             }
         }
-        Self { ends, pose, side }
+        Self { ends, pose }
     }
 
     pub(super) fn round_outline(
@@ -94,7 +93,7 @@ impl Copes {
             (0..32)
                 .map(|i| {
                     let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos();
-                    project(sum(center, sum(scaled(u, cos), scaled(v, sin))), self.side)
+                    project(sum(center, sum(scaled(u, cos), scaled(v, sin))), true)
                 })
                 .collect()
         });
@@ -118,7 +117,7 @@ impl Copes {
         // Snap before forming any hull. The strips and the body must use
         // identical anchor vertices even where a ring projects almost edge-on.
         let snap = |(x, y)| (svg_microns(x) / 1e3, svg_microns(y) / 1e3);
-        let projection = |pt| snap(project(self.pose.place(pt), self.side));
+        let projection = |pt| snap(project(self.pose.place(pt), true));
         let mut strips = Vec::new();
         let mut add_end = |cut: &End| {
             let span = cut.arc.map_or(1, |(_, _, radius)| {
