@@ -880,7 +880,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 let mut report =
                     workshop::analyze(&spec, resources, setup, inspection.as_ref(), stock)?;
                 if family {
-                    size_run::cut_checks(&mut report, &spec, resources);
+                    size_run::cut_checks(&mut report, document, &spec, resources);
                 }
                 // #234: the filler of each fillet or bead, on request (about a
                 // second per frame, so not on every edit). Native only (Q170).

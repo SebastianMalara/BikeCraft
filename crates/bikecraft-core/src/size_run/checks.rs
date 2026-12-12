@@ -1,17 +1,8 @@
 use super::*;
 use crate::{anthropometry, models, steering, workshop};
 
-pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<Value> {
-    let assembly = assembly::promote_document(doc)?;
-    let spec = models::frame_spec(&assembly::effective_geometry(&assembly)?)?;
-    let solved = assembly::solve(&assembly, res)?;
+pub(super) fn clearances(spec: &models::FrameSpec, solved: &Value, warnings: &mut Vec<Value>) {
     let g = &solved["geometry"];
-    let mut toe = steering::toe_samples(&solved)?;
-    toe["crank_phase_deg"] = assembly["drivetrain"]["crank_phase_deg"].clone();
-    let mut warnings = Vec::new();
-    if toe["status"] != "no_contact_in_samples" {
-        warnings.push(json!({"code":format!("toe_{}",toe["status"].as_str().unwrap()),"path":"/drivetrain","detail":toe}));
-    }
     for area in ["rear_triangle", "proxy_seat_stays"] {
         for row in g[area]["clearance"]["rows"]
             .as_array()
@@ -30,7 +21,7 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
             }
         }
     }
-    match steering::analyze(&solved, 0., None, 1., true) {
+    match steering::analyze(solved, 0., None, 1., true) {
         Ok(study) => {
             for (part, test) in study["front_clearances"].as_object().into_iter().flatten() {
                 if test["status"] != "separated" {
@@ -41,7 +32,7 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
         Err(e) => warnings
             .push(json!({"code":"front_clearance_unchecked","path":"/front_end","detail":e})),
     }
-    let gap = crate::rear_gap::measure(&spec);
+    let gap = crate::rear_gap::measure(spec);
     if gap["rear_wheel_gap_mm"].as_f64().is_some_and(|v| v < 0.) {
         warnings
             .push(json!({"code":"rear_tire_overlap","path":"/geometry/chainstay","detail":gap}));
@@ -59,9 +50,23 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
             }
         }
     }
-    if let Err(e) = engineering::intersections(&spec, g, &mut warnings) {
+    if let Err(e) = engineering::intersections(spec, g, warnings) {
         warnings.push(json!({"code":"intersections_unchecked","path":"/geometry","detail":e}));
     }
+}
+
+pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<Value> {
+    let assembly = assembly::promote_document(doc)?;
+    let spec = models::frame_spec(&assembly::effective_geometry(&assembly)?)?;
+    let solved = assembly::solve(&assembly, res)?;
+    let g = &solved["geometry"];
+    let mut toe = steering::toe_samples(&solved)?;
+    toe["crank_phase_deg"] = assembly["drivetrain"]["crank_phase_deg"].clone();
+    let mut warnings = Vec::new();
+    if toe["status"] != "no_contact_in_samples" {
+        warnings.push(json!({"code":format!("toe_{}",toe["status"].as_str().unwrap()),"path":"/drivetrain","detail":toe}));
+    }
+    clearances(&spec, &solved, &mut warnings);
     let post = engineering::seating(&spec, &solved, &mut warnings)?;
     let mut fit = crate::fit::size_targets(&assembly, &solved, fit, res)?;
     for item in &mut fit {

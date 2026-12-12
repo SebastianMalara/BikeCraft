@@ -756,21 +756,40 @@ fn incomplete_cuts(report: &Value) -> Vec<Value> {
 
 /// Check current geometry even when a family member has been edited since
 /// the last generation. Both the single workshop and batch use this gate.
-pub(crate) fn cut_checks(report: &mut Value, spec: &crate::models::FrameSpec, res: &Resources) {
+pub(crate) fn cut_checks(
+    report: &mut Value,
+    doc: &Value,
+    spec: &crate::models::FrameSpec,
+    res: &Resources,
+) {
     let extra = incomplete_cuts(report);
     let diagnostics = report["cutlist"]["diagnostics"].as_array_mut().unwrap();
     diagnostics.extend(extra);
     let mut witnesses = Vec::new();
-    if let Err(e) = crate::geometry::solve(spec, res)
-        .and_then(|g| engineering::intersections(spec, &g, &mut witnesses))
-    {
-        diagnostics.push(json!({"code":"intersections_unchecked","message":e.message}));
+    match assembly::promote_document(doc).and_then(|a| assembly::solve(&a, res)) {
+        Ok(solved) => checks::clearances(spec, &solved, &mut witnesses),
+        Err(e) => {
+            diagnostics.push(json!({"code":"intersections_unchecked","message":e.message}));
+            return;
+        }
     }
-    diagnostics.extend(witnesses.into_iter().map(|w| {
-        let mut d = w["detail"].clone();
-        d["code"] = w["code"].clone();
-        d
-    }));
+    // A missing rider or an indeterminate sweep is a review item. A
+    // confirmed frame clash invalidates cutting files for this member.
+    for w in witnesses {
+        let mut detail = w["detail"].clone();
+        match w["code"].as_str() {
+            Some("front_clearance" | "rear_clearance") if detail["status"] == "overlap" => (),
+            Some(
+                "tube_intersection"
+                | "intersections_unchecked"
+                | "rear_tire_overlap"
+                | "fender_tire_overlap",
+            ) => (),
+            _ => continue,
+        }
+        detail["code"] = w["code"].clone();
+        diagnostics.push(detail);
+    }
 }
 
 /// Use the ordinary resolved miter, drill wrap or gusset exporter including

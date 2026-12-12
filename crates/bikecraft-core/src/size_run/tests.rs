@@ -324,6 +324,17 @@ fn tyre_conflict_and_angle_limit_clear_on_a_valid_recheck() {
     );
     assert!(warning(s, "angle_limit").is_some());
     assert!(warning(&result["rows"][2], "rear_tire_overlap").is_none());
+    let family = apply(p.clone(), &res);
+    for id in [-1, 0] {
+        let doc = activate(&family, id).unwrap();
+        let shop = crate::dispatch("frame.workshop", &json!({"document":doc}), &res).unwrap();
+        let blocked = shop["cutlist"]["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["code"] == "rear_tire_overlap");
+        assert_eq!(blocked, id == -1);
+    }
     p["rules"]["rows"]["-1"] = json!({});
     let result = run(&p, &res).unwrap();
     let s = &result["rows"][1];

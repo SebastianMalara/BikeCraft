@@ -262,7 +262,9 @@ pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
             )
         }
         Some("stock_short") => return format!("{} · {member} · {} mm", lang.t("run.stock_short"), number(lang, &d["shortfall_mm"])),
-        Some("intersections_unchecked") => return lang.t("run.intersections_unchecked").into(),
+        Some(code @ ("intersections_unchecked" | "rear_tire_overlap" | "front_clearance" | "rear_clearance" | "fender_tire_overlap")) => {
+            return lang.t(&format!("run.{code}")).into()
+        }
         Some("cut_incomplete") => {
             return format!("{} · {member} · {}", lang.t("run.cut_incomplete"), d["joint"].as_str().unwrap_or_default())
         }
@@ -276,13 +278,16 @@ pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
 }
 
 fn export_member(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {
-    let Some(cmd) = app.panel().map(|p| p.cmd) else { return Ok(None) };
+    let Some(panel) = app.panel() else { return Ok(None) };
+    let cmd = panel.cmd;
+    let cutting_csv = key == "download" && matches!(panel.sel.get("view").map(String::as_str), Some("cutlist" | "stock"));
     // A draft may have a cut warning. Check the current member and actual
     // setup again before issuing production files, even after manual edits.
     if crate::size_run::active(&app.doc().document).is_some()
-        && (matches!(cmd, "miter_templates" | "miters" | "cnc") || (cmd == "cut_list" && matches!(key, "print" | "labels")))
+        && (matches!(cmd, "miter_templates" | "miters" | "cnc")
+            || (cmd == "cut_list" && (cutting_csv || matches!(key, "print" | "labels"))))
     {
-        let setup = if cmd == "cut_list" { setup_of(&app.panel().unwrap().sel) } else { default_setup() };
+        let setup = if cmd == "cut_list" { setup_of(&panel.sel) } else { default_setup() };
         let report = cached(app, "workshop", "frame.workshop", &json!({"setup":setup}))?;
         if let Some(d) = array(&report["cutlist"]["diagnostics"]).first() {
             return Err(cut_diagnostic(app.lang(), d));
