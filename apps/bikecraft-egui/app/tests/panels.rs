@@ -19,7 +19,11 @@ fn harness(size: Vec2) -> Harness<'static, State> {
 }
 
 fn harness_with(size: Vec2, render: bool) -> Harness<'static, State> {
-    let settings = Settings { lang: Lang::En, theme: bikecraft_egui::settings::ThemeMode::Light, ..Settings::default() };
+    harness_in(size, Lang::En, render)
+}
+
+fn harness_in(size: Vec2, lang: Lang, render: bool) -> Harness<'static, State> {
+    let settings = Settings { lang, theme: bikecraft_egui::settings::ThemeMode::Light, ..Settings::default() };
     let builder = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12);
     let builder = if render { builder.wgpu() } else { builder };
     let mut h = builder.build_ui_state(
@@ -303,6 +307,88 @@ fn drawing_form_labels_use_the_row_width() {
     assert!(checked >= 5, "checked {checked} checkbox rows");
 }
 
+/// #267: every inspector at its minimum width, in Italian and English: nothing
+/// runs past the panel's edge, every row label shows in full (wrapped, never
+/// cut) and every choice shows its whole chosen value.
+#[test]
+fn inspectors_wrap_at_their_minimum_width() {
+    use bikecraft_egui::forms::Kind;
+    use bikecraft_ui_kit::theme::{self, size};
+    use egui::accesskit::Role;
+    for lang in [Lang::It, Lang::En] {
+        let mut h = harness_in(Vec2::new(1440.0, 2000.0), lang, false);
+        app(&mut h).new_from_starter("road");
+        settle(&mut h);
+        // Dropout plates (Fit plate, Export DXF and its note) and per-side chainstays.
+        run(&mut h, "rear_triangle");
+        app(&mut h).form_action("seed");
+        run(&mut h, "chainstays");
+        app(&mut h).form_instant("per_side", "true");
+        settle(&mut h);
+        let (mut rows, mut choices) = (0, 0);
+        for cmd in std::iter::once("primary").chain(bikecraft_egui::forms::commands()) {
+            app(&mut h).close_panel();
+            settle(&mut h);
+            run(&mut h, cmd);
+            // Each workspace remembers its own panel width.
+            let mut prefs = app(&mut h).prefs();
+            prefs.params_width = panels::PARAMS.min;
+            app(&mut h).set_prefs(prefs);
+            settle(&mut h);
+            let form = app(&mut h).form().unwrap_or_default();
+            if form.window || app(&mut h).panel().is_none() {
+                continue;
+            }
+            let panel = params(&mut h);
+            let at = format!("{cmd} ({lang:?})");
+            assert!(panel.width() <= panels::PARAMS.min + 0.5, "{at}: panel at its minimum width ({panel:?})");
+            if cmd == "rear_triangle" {
+                for key in ["fit_plate", "export_dxf"] {
+                    let label = &form.field(key).expect("plate action").label;
+                    let r = h.get_by_role_and_label(egui::Role::Button, label).rect();
+                    assert!(r.left() >= panel.left() && r.right() <= panel.right(), "{at}: {label} outside {panel:?}");
+                }
+                let note = app(&mut h).lang().t("rear.plate.generic");
+                assert!(h.get_by_label(note).rect().right() <= panel.right(), "{at}: note clipped");
+            }
+            let canvas: Vec<Rect> = {
+                let a = app(&mut h);
+                a.probe.readings.iter().map(|(_, r)| *r).chain(a.probe.handles.iter().copied()).collect()
+            };
+            for (label, r) in labelled(&h) {
+                let inside = r.left() >= panel.left() && r.left() < panel.right() && r.top() >= panel.top() && r.top() < panel.bottom();
+                if inside && !canvas.iter().any(|c| c.expand(2.0).contains(r.center())) {
+                    assert!(r.right() <= panel.right() + 0.5, "{at}: '{label}' runs past the panel edge ({r:?} in {panel:?})");
+                }
+            }
+            for f in form.fields.iter().filter(|f| !f.label.is_empty()) {
+                if !matches!(f.kind, Kind::Number { .. } | Kind::Choice(_) | Kind::Text | Kind::Check) {
+                    continue;
+                }
+                let found = h
+                    .query_all(By::new().role(Role::Label).label(&f.label))
+                    .map(|n| n.rect())
+                    .find(|r| r.left() >= panel.left() && r.right() <= panel.right());
+                let Some(r) = found else { continue };
+                let need = h.ctx.fonts_mut(|fonts| {
+                    fonts.layout(f.label.clone(), theme::font(size::FONT_LABEL), egui::Color32::WHITE, r.width()).size().y
+                });
+                assert!(r.height() + 0.5 >= need, "{at}: '{}' is cut ({r:?}, needs {need} pt)", f.label);
+                rows += 1;
+            }
+            for n in h.query_all(By::new().role(Role::ComboBox)) {
+                let r = n.rect();
+                if r.left() >= panel.left() && r.left() < panel.right() {
+                    let value = n.accesskit_node().value().unwrap_or_default();
+                    assert!(!value.ends_with('…'), "{at}: chosen value cut to '{value}'");
+                    choices += 1;
+                }
+            }
+        }
+        assert!(rows > 150 && choices > 20, "{lang:?}: checked {rows} rows, {choices} choices");
+    }
+}
+
 const PHONE: Vec2 = Vec2::new(390.0, 844.0);
 
 /// The clickable things of the app bar (buttons, tabs, menus, the search field).
@@ -450,6 +536,39 @@ fn panels_screenshots() {
     }
     run(&mut h, "export_pdf");
     shots.push((format!("{dir}/187-phone-export.png"), h.render().expect("render")));
+    for (path, img) in shots {
+        img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    }
+}
+
+/// #267 screenshots (`BIKECRAFT_SHOTS=<dir>`): Italian inspectors at their minimum width.
+#[test]
+fn wrap_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut h = harness_in(Vec2::new(1650.0, 962.0), Lang::It, true);
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    let narrow = |h: &mut Harness<'static, State>| {
+        let mut prefs = app(h).prefs();
+        prefs.params_width = panels::PARAMS.min;
+        app(h).set_prefs(prefs);
+        settle(h);
+    };
+    let mut shots = Vec::new();
+    run(&mut h, "chainstays");
+    narrow(&mut h);
+    shots.push((format!("{dir}/267-chainstays-it.png"), h.render().expect("render")));
+    app(&mut h).form_instant("per_side", "true");
+    app(&mut h).form_select("side", "left".into());
+    settle(&mut h);
+    shots.push((format!("{dir}/267-chainstays-per-side-it.png"), h.render().expect("render")));
+    run(&mut h, "rear_triangle");
+    app(&mut h).form_action("seed");
+    narrow(&mut h);
+    let panel = params(&mut h);
+    wheel(&mut h, body(panel).center(), -2000.0);
+    shots.push((format!("{dir}/267-rear-triangle-end-it.png"), h.render().expect("render")));
     for (path, img) in shots {
         img.save(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     }

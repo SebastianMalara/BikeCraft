@@ -36,6 +36,7 @@ pub fn icon_button_id(ui: &Ui, id: egui::Id, rect: Rect, icon: &str, tooltip: &s
     }
     let s = (rect.height() * 0.56).round();
     icons::paint(ui, Rect::from_center_size(rect.center(), vec2(s, s)), icon, ink);
+    focus_ring(ui, &resp, &theme::tokens(ui.ctx()));
     resp
 }
 
@@ -54,10 +55,23 @@ pub enum Kind {
 }
 
 pub fn button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
+    text_button(ui, text, kind, enabled, false)
+}
+
+/// A full-width panel action that grows to fit wrapped text.
+pub fn wide_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
+    text_button(ui, text, Kind::Secondary, enabled, true)
+}
+
+fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool) -> Response {
     let t = theme::tokens(ui.ctx());
-    let g = ui.painter().layout_no_wrap(text.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
-    let w = (g.size().x + 24.0).max(64.0);
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, size::CONTROL_HEIGHT), if enabled { Sense::click() } else { Sense::hover() });
+    let wrap = if wide { (ui.available_width() - 24.0).max(1.0) } else { f32::INFINITY };
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), theme::font_medium(size::FONT_BUTTON), Color32::PLACEHOLDER, wrap);
+    job.halign = Align::Center;
+    let g = ui.painter().layout_job(job);
+    let w = if wide { ui.available_width() } else { (g.size().x + 24.0).max(64.0) };
+    let h = if wide { (g.size().y + 10.0).max(size::CONTROL_HEIGHT) } else { size::CONTROL_HEIGHT };
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), if enabled { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     let down = resp.is_pointer_button_down_on();
     let hovered = resp.hovered() && enabled;
@@ -77,19 +91,44 @@ pub fn button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
     };
     let (fill, ink) = if enabled { (fill, ink) } else { (fill.gamma_multiply(0.5), ink.gamma_multiply(0.5)) };
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), fill, stroke, StrokeKind::Inside);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, theme::font_medium(size::FONT_BUTTON), ink);
+    ui.painter().galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, ink);
+    focus_ring(ui, &resp, &t);
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     resp
 }
 
+/// The keyboard focus ring of the custom controls.
+fn focus_ring(ui: &Ui, resp: &Response, t: &Tokens) {
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            resp.rect.expand(2.0),
+            CornerRadius::same(size::RADIUS_MD + 2),
+            Stroke::new(2.0, t.accent),
+            StrokeKind::Inside,
+        );
+    }
+}
+
 /// An uppercase section caption with a hairline (SolidCraft's form sections).
 pub fn section(ui: &mut Ui, title: &str) {
+    section_icon(ui, None, title);
+}
+
+/// [`section`] with an optional decorative icon before its text (the text stays).
+pub fn section_icon(ui: &mut Ui, icon: Option<&str>, title: &str) {
     let t = theme::tokens(ui.ctx());
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(title.to_uppercase()).font(theme::font_semibold(size::FONT_SMALL - 0.5)).color(t.text_dim));
+        if let Some(icon) = icon {
+            let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+            icons::paint(ui, r, icon, t.text_dim);
+        }
+        ui.add(
+            egui::Label::new(RichText::new(title.to_uppercase()).font(theme::font_semibold(size::FONT_SMALL - 0.5)).color(t.text_dim))
+                .wrap(),
+        );
         let r = ui.available_rect_before_wrap();
         ui.painter().hline(r.left() + 4.0..=r.right(), r.center().y, Stroke::new(1.0, t.border));
     });
@@ -115,39 +154,76 @@ pub struct Row<'a> {
     pub invalid: bool,
 }
 
+/// Rows narrower than this put their label above the control instead of beside it.
+// The inspector has 12 pt of padding on either side.
+pub const STACK_BELOW: f32 = 300.0 - 24.0;
+
+/// Where a label–control row puts its control, after [`row_label`] drew the label.
+pub struct RowFrame {
+    /// The control's place, one control height tall: beside the label's first
+    /// line, or under the label on a narrow row. A control may grow below it.
+    pub control: Rect,
+    /// The label (an accessibility node the control can be `labelled_by`).
+    pub label: Response,
+    outer: Rect,
+}
+
+impl RowFrame {
+    /// Close the row below its label and its control (whose bottom may be lower
+    /// than [`Self::control`] when it grew).
+    pub fn finish(self, ui: &mut Ui, control_bottom: f32) {
+        let mut r = self.outer;
+        r.max.y = r.max.y.max(control_bottom);
+        ui.advance_cursor_after_rect(r);
+    }
+}
+
+/// The label part of a label–control row: the optional letter badge (filled
+/// when `focused`), then the label wrapped in its column of `label_width`, never
+/// cut. The control keeps at least `control_min` and lines up with the label's
+/// first line; below [`STACK_BELOW`] the label goes above the control. The row's
+/// height depends on the label only, so it never jumps while typing.
+pub fn row_label(ui: &mut Ui, id: Id, letter: Option<&str>, focused: bool, label: &str, label_width: f32, control_min: f32) -> RowFrame {
+    let t = theme::tokens(ui.ctx());
+    let row_h = size::ROW_HEIGHT;
+    let area = ui.available_rect_before_wrap();
+    let (left, right, top) = (area.left(), area.left() + ui.available_width(), area.top());
+    // A checkbox always fits beside its caption.
+    let stacked = right - left < STACK_BELOW && label_width.is_finite();
+    let x = left + if letter.is_some() { 24.0 } else { 0.0 };
+    let control_left = if stacked { x } else { (x + label_width + 6.0).min(right - control_min) };
+    let wrap = if stacked { right - x } else { control_left - 6.0 - x };
+    let g = ui.painter().layout(label.to_owned(), theme::font(size::FONT_LABEL), t.text, wrap.max(1.0));
+    let first = g.rows.first().map_or(row_h, |r| r.height());
+    // Side by side, the label's first line sits on the control's middle.
+    let label_top = if stacked { top } else { top + (row_h - first) / 2.0 };
+    let label_rect = Rect::from_min_size(pos2(x, label_top), vec2(wrap.max(1.0), g.size().y.max(first)));
+    let control_top = if stacked { label_rect.bottom() + 2.0 } else { top };
+    if let Some(l) = letter {
+        let badge = Rect::from_center_size(pos2(left + 9.0, label_top + first / 2.0), vec2(18.0, 18.0));
+        let (fill, ink) = if focused { (t.accent, t.on_accent) } else { (t.accent_soft, t.accent) };
+        ui.painter().rect_filled(badge, CornerRadius::same(9), fill);
+        ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), ink);
+    }
+    let resp = ui.interact(label_rect, id.with("label"), Sense::hover());
+    // A hover-only response has no accessibility node of its own: give it one, so
+    // a control's `labelled_by` points at a real node (a dangling reference
+    // panics inside accesskit when an accessibility client reads the window).
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+    ui.painter().galley(label_rect.min, g, t.text);
+    let control = Rect::from_min_max(pos2(control_left, control_top), pos2(right, control_top + row_h));
+    let bottom = if stacked { control.bottom() } else { control.bottom().max(label_rect.bottom() + (row_h - first) / 2.0) };
+    RowFrame { control, label: resp, outer: Rect::from_min_max(pos2(left, top), pos2(right, bottom)) }
+}
+
 /// A label–value row: label left, a field at least 96 pt wide with the unit inside
 /// on the right.
 pub fn number_row(ui: &mut Ui, id: Id, row: Row, text: &mut String) -> FieldOut {
     let Row { letter, label, unit, label_width, invalid } = row;
     let t = theme::tokens(ui.ctx());
-    let row_h = size::ROW_HEIGHT;
-    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::hover());
-    let mut x = row.left();
-    if let Some(l) = letter {
-        let badge = Rect::from_center_size(pos2(x + 9.0, row.center().y), vec2(18.0, 18.0));
-        let focused = ui.memory(|m| m.has_focus(id));
-        let (fill, ink) = if focused { (t.accent, t.on_accent) } else { (t.accent_soft, t.accent) };
-        ui.painter().rect_filled(badge, CornerRadius::same(9), fill);
-        ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), ink);
-        x += 24.0;
-    }
-    // The field keeps at least 96 pt; the label gets the rest of its column.
-    let field_left = (x + label_width + 6.0).min(row.right() - 96.0);
-    let label_rect = Rect::from_min_max(pos2(x, row.top()), pos2(field_left - 6.0, row.bottom()));
-    let label_resp = ui.interact(label_rect, id.with("label"), Sense::hover());
-    // A hover-only response has no accessibility node of its own: give it one, so
-    // the field's `labelled_by` below points at a real node (a dangling reference
-    // panics inside accesskit when an accessibility client reads the window).
-    label_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
-    let shown = elide(ui, label, theme::font(size::FONT_LABEL), label_rect.width());
-    if shown != label {
-        // Never truncated without a tooltip.
-        label_resp.clone().on_hover_text(label);
-    }
-    ui.painter().text(label_rect.left_center(), Align2::LEFT_CENTER, shown, theme::font(size::FONT_LABEL), t.text);
-
-    let field = Rect::from_min_max(pos2(field_left, row.top() + 1.0), pos2(row.right(), row.bottom() - 1.0));
     let focused = ui.memory(|m| m.has_focus(id));
+    let frame = row_label(ui, id, letter, focused, label, label_width, 96.0);
+    let field = frame.control.shrink2(vec2(0.0, 1.0));
     let border = if invalid {
         Stroke::new(1.5, t.error)
     } else if focused {
@@ -167,7 +243,12 @@ pub fn number_row(ui: &mut Ui, id: Id, row: Row, text: &mut String) -> FieldOut 
         .font(theme::font_medium(size::FONT_LABEL))
         .align(Align2::RIGHT_CENTER)
         .desired_width(edit_rect.width());
-    let response = child.add(edit).labelled_by(label_resp.id);
+    let response = child.add(edit).labelled_by(frame.label.id);
+    if response.gained_focus() {
+        ui.scroll_to_rect(frame.outer, None);
+    }
+    let bottom = frame.control.bottom();
+    frame.finish(ui, bottom);
     let committed = response.lost_focus();
     FieldOut { response, committed, focused }
 }
@@ -185,13 +266,22 @@ pub fn elide(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> String {
     format!("{}…", chars.iter().collect::<String>().trim_end())
 }
 
-/// A read-only label–value row (resulting values).
+/// A read-only label–value row (resulting values): the label wraps in the room
+/// the value leaves (at least `label_width` while that leaves the value 40 %),
+/// and a long value wraps too.
 pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
     let t = theme::tokens(ui.ctx());
-    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
-    let lr = Rect::from_min_max(row.min, pos2(row.left() + label_width, row.bottom()));
-    ui.painter().with_clip_rect(lr).text(lr.left_center(), Align2::LEFT_CENTER, label, theme::font(size::FONT_BODY), t.text_dim);
-    ui.painter().text(row.right_center(), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_LABEL), t.text);
+    let w = ui.available_width();
+    let natural = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
+    let label_room = (w - natural - 10.0).max(label_width.min(w * 0.6)).max(1.0);
+    let lg = ui.painter().layout(label.to_owned(), theme::font(size::FONT_BODY), t.text_dim, label_room);
+    let mut job =
+        egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
+    job.halign = Align::RIGHT;
+    let vg = ui.painter().layout_job(job);
+    let (row, _) = ui.allocate_exact_size(vec2(w, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
+    ui.painter().galley(pos2(row.left(), row.top() + 3.0), lg, t.text_dim);
+    ui.painter().galley(pos2(row.right(), row.top() + 3.0), vg, t.text);
 }
 
 /// A segmented choice; returns true when the selection changed.
@@ -218,6 +308,7 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
         }
         let f = if selected { theme::font_semibold(size::FONT_LABEL) } else { theme::font_medium(size::FONT_LABEL) };
         ui.painter().text(seg.center(), Align2::CENTER_CENTER, label, f, if selected { t.text } else { t.text_dim });
+        focus_ring(ui, &resp, &t);
         if resp.clicked() && !selected {
             *value = *v;
             changed = true;

@@ -64,6 +64,8 @@ pub enum Kind {
     },
     /// (value, label) pairs.
     Choice(Vec<(String, String)>),
+    /// A pair of short selectors, both visible.
+    Switch([(&'static str, String); 2]),
     Check,
     Text,
     /// A read-only value.
@@ -90,6 +92,15 @@ pub enum Kind {
     Svg {
         svg: String,
         height: f32,
+    },
+    /// The shared diagram slot (#267): an SVG like [`Kind::Svg`] with lettered
+    /// badges at `marks` (fractions of the drawing's width and height, from its
+    /// top left). A badge's letter is the letter of the field it stands for, and
+    /// clicking it focuses that field.
+    Diagram {
+        svg: String,
+        height: f32,
+        marks: Vec<(char, [f32; 2])>,
     },
 }
 
@@ -123,6 +134,8 @@ pub struct Field {
     pub anchor: Option<Anchor>,
     pub letter: Option<char>,
     pub hint: Option<String>,
+    /// A decorative icon before a heading's text.
+    pub icon: Option<&'static str>,
 }
 
 impl Field {
@@ -137,6 +150,7 @@ impl Field {
             anchor: None,
             letter: None,
             hint: None,
+            icon: None,
         }
     }
     pub fn at(mut self, a: Anchor) -> Self {
@@ -153,6 +167,16 @@ impl Field {
     }
     pub fn hint(mut self, h: impl Into<String>) -> Self {
         self.hint = Some(h.into());
+        self
+    }
+    /// A heading's decorative icon (its text stays).
+    pub fn icon(mut self, icon: &'static str) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+    /// The letter a [`Kind::Diagram`] badge links to this field with.
+    pub fn letter(mut self, l: char) -> Self {
+        self.letter = Some(l);
         self
     }
     pub fn unit(&self) -> Option<Unit> {

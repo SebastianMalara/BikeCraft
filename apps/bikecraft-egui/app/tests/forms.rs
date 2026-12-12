@@ -615,3 +615,33 @@ fn gussets_are_edited_with_the_sleeves_and_offered_flat() {
     apply_one(a);
     assert!(geo(a)["gussets"].as_array().is_none_or(|g| g.is_empty()), "{}", geo(a)["gussets"]);
 }
+
+/// #267: one control per setting. The stays panels start with the per-side
+/// switch; only when it is on does "Edit side" appear, and switching sides
+/// moves the drawing's highlight to the stay edited.
+#[test]
+fn stays_show_the_side_switch_only_per_side() {
+    let mut h = harness();
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    for (cmd, family) in [("chainstays", "chain"), ("seatstays", "seat")] {
+        let a = app(&mut h);
+        a.open_command(cmd);
+        let form = a.form().expect("stays panel");
+        assert_eq!(form.fields[0].key, "per_side", "{cmd}");
+        assert!(form.field("side").is_none(), "{cmd}: no side switch while the stays match");
+        a.form_instant("per_side", "true");
+        assert_eq!(a.panel().and_then(|p| p.error.clone()), None, "{cmd}");
+        let form = a.form().expect("stays panel");
+        let keys: Vec<&str> = form.fields.iter().take(2).map(|f| f.key.as_str()).collect();
+        assert_eq!(keys, ["per_side", "side"], "{cmd}");
+        assert_ne!(form.fields[0].label, form.fields[1].label, "{cmd}: two settings, two labels");
+        a.form_select("side", "left".into());
+        assert_eq!(a.doc().selected.as_deref(), Some(format!("{family}stay_left").as_str()));
+        assert_eq!(a.form().unwrap().field("side").unwrap().value, "left");
+        a.form_instant("per_side", "false");
+        assert!(a.form().unwrap().field("side").is_none(), "{cmd}: the switch goes with the setting");
+        assert_eq!(a.doc().selected.as_deref(), Some(format!("{family}stay_drive").as_str()));
+        a.close_panel();
+    }
+}
