@@ -22,7 +22,10 @@ impl Link {
     pub fn open(&self, app: &mut BikeCraftApp, ctx: &egui::Context, measurements: &Value) {
         app.run_command(self.command, ctx);
         if let Some(panel) = app.panel_mut().filter(|p| p.cmd == self.command) {
-            if self.command == "profile" {
+            if self.command == "cut_list" {
+                panel.sel.insert("view".into(), "cutlist".into());
+            }
+            if matches!(self.command, "profile" | "cut_list") {
                 panel.sel.insert("member".into(), self.part.clone());
             }
             if self.command == "assisted_fit" && !self.part.is_empty() {
@@ -61,14 +64,16 @@ fn links(code: &str, w: &Value) -> Vec<Link> {
             return [member, detail["other"].as_str().unwrap_or_default()].iter().filter(|s| !s.is_empty()).map(|s| tube(s)).collect()
         }
         "tube_intersection" | "rear_clearance" => &["rear_triangle", "wheels"],
-        "butt_short" | "cut_incomplete" | "sockets_overlap" => {
-            return vec![tube(member), Link::new("joints", ""), Link::new("cut_list", "")]
+        "stock_short" | "butt_short" | "cut_incomplete" | "sockets_overlap" => {
+            return vec![tube(member), Link::new("joints", ""), Link::new("cut_list", member)]
         }
         "toe_unchecked" if detail["missing"] == "shoes" => &["shoes", "steering"],
         "toe_unchecked" => &["cranks", "shoes", "steering"],
         "toe_overlap" | "toe_indeterminate" => &["steering", "shoes", "wheels"],
         "front_clearance" | "front_clearance_unchecked" => &["fork", "wheels", "steering"],
-        "rear_tire_overlap" => &["rear", "wheels"],
+        "angle_limit" => &["primary", "solve_modes"],
+        "check_station" => &["topology", "profile"],
+        "rear_clearance_unchecked" | "rear_tire_overlap" => &["rear", "wheels"],
         "fender_tire_overlap" | "mudguards" => &["fenders", "wheels"],
         "post_insertion" | "post_range" | "post_obstruction" | "post_bore" | "post_depth_unchecked" | "post_bore_unchecked" => {
             &["seatpost", "saddle"]
@@ -93,6 +98,12 @@ fn description(l: Lang, code: &str, w: &Value) -> String {
     }
     match code {
         "butt_short" | "sockets_overlap" => crate::forms::officina::cut_diagnostic(l, detail),
+        "angle_limit" => format!(
+            "{} · {} {:+.1}°",
+            l.t("run.angle_limit"),
+            l.t(if detail["field"] == "head_angle" { "run.ha" } else { "run.sa" }),
+            detail["change_deg"].as_f64().unwrap_or_default()
+        ),
         "toe_unchecked" if detail["missing"] == "shoes" => l.t("run.addShoes").into(),
         "toe_unchecked" => l.t("run.shoes").into(),
         "toe_overlap" => l.t("run.hit").into(),

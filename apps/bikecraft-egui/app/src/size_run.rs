@@ -159,6 +159,12 @@ impl Editor {
                 }
             }
         });
+        ui.collapsing(l.t("run.angleLimits"), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                input(ui, l.t("run.ha"), &mut r["head_angle_limit"], 0.);
+                input(ui, l.t("run.sa"), &mut r["seat_angle_limit"], 0.);
+            });
+        });
         ui.collapsing(l.t("run.targets"), |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (k, name, initial) in
@@ -292,7 +298,10 @@ impl Editor {
                     "run.skip"
                 } else if row["error"].is_object() {
                     "run.failed"
-                } else if row["rider"]["status"] == "shortfall" || row["toe"]["status"] == "overlap" {
+                } else if row["warnings"]
+                    .as_array()
+                    .is_some_and(|ws| ws.iter().any(|w| !w["code"].as_str().unwrap_or_default().ends_with("_unchecked")))
+                {
                     "run.review"
                 } else if row["toe"]["status"] == "unchecked" || row["rider"]["status"] == "unchecked" {
                     "run.unchecked"
@@ -408,7 +417,8 @@ impl Editor {
                     ] {
                         let name = if field == "front_bsd" { "BSD" } else { l.t(title) };
                         let unit = if field == "top_tube_angle" { "°" } else { "" };
-                        ui.label(format!("{name} {}{unit}", mm(&row["solved"][field])));
+                        let change = row["angle_change"][field].as_f64().map(|n| format!(" (Δ {n:+.1}°)")).unwrap_or_default();
+                        ui.label(format!("{name} {}{unit}{change}", mm(&row["solved"][field])));
                     }
                 });
                 if toe["step_deg"].is_number() {
@@ -549,6 +559,18 @@ fn overlay(ui: &mut Ui, rows: &[Value], focus: usize, ground: bool, all: bool) {
         ] {
             if let (Some(a), Some(b)) = (point(a), point(b)) {
                 painter.line_segment([a, b], (if i == focus { 2. } else { 1. }, ink));
+            }
+        }
+        if i == focus {
+            if let Some(p) = point("standover") {
+                painter.circle_filled(p, 3., ink);
+                painter.text(
+                    p - vec2(4., 6.),
+                    Align2::RIGHT_BOTTOM,
+                    format!("{} mm", mm(&row["solved"]["standover"])),
+                    theme::font_semibold(12.),
+                    ink,
+                );
             }
         }
         if let Some(p) = point("head_top") {

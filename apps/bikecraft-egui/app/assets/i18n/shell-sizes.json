@@ -662,5 +662,53 @@
     "es": "Tabla, planos, DXF, listas de materiales, cortes, plantillas y hojas de taller. Consulta las omisiones en manifest.json.",
     "fr": "Tableau, plans, DXF, nomenclatures, débits, gabarits et fiches d’atelier. Vérifier les omissions dans manifest.json.",
     "pt": "Tabela, desenhos, DXF, listas de materiais, cortes, moldes e folhas de oficina. Consulte as omissões em manifest.json."
+  },
+  "run.angleLimits": {
+    "it": "Limiti angolari rispetto alla base",
+    "en": "Angle limits from base",
+    "de": "Winkelgrenzen ab Basis",
+    "es": "Límites angulares desde la base",
+    "fr": "Limites angulaires par rapport à la base",
+    "pt": "Limites angulares a partir da base"
+  },
+  "run.angle_limit": {
+    "it": "Limite superato",
+    "en": "Angle limit exceeded",
+    "de": "Winkelgrenze überschritten",
+    "es": "Límite angular superado",
+    "fr": "Limite angulaire dépassée",
+    "pt": "Limite angular excedido"
+  },
+  "run.stock_short": {
+    "it": "Grezzo troppo corto",
+    "en": "Stock too short",
+    "de": "Rohling zu kurz",
+    "es": "Material demasiado corto",
+    "fr": "Ébauche trop courte",
+    "pt": "Tubo em bruto demasiado curto"
+  },
+  "run.rear_clearance_unchecked": {
+    "it": "Spazio posteriore non verificato",
+    "en": "Rear clearance unchecked",
+    "de": "Freigang hinten ungeprüft",
+    "es": "Holgura trasera sin verificar",
+    "fr": "Dégagement arrière non vérifié",
+    "pt": "Folga traseira por verificar"
+  },
+  "run.check_station": {
+    "it": "Verifica il margine dove si trova il ciclista.",
+    "en": "Check clearance where the rider stands.",
+    "de": "Freigang am Standpunkt prüfen.",
+    "es": "Comprueba el margen donde se coloca el ciclista.",
+    "fr": "Vérifier la marge où se tient le cycliste.",
+    "pt": "Verifique a margem onde fica o ciclista."
+  },
+  "run.withheld": {
+    "it": "File di taglio esclusi",
+    "en": "Cutting files withheld",
+    "de": "Schnittdateien ausgelassen",
+    "es": "Archivos de corte excluidos",
+    "fr": "Fichiers de coupe exclus",
+    "pt": "Ficheiros de corte excluídos"
   }
 }

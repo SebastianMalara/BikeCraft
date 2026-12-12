@@ -67,6 +67,8 @@ struct Rules {
     height_step: Option<f64>,
     group: Option<ReferenceGroup>,
     clearance: Option<f64>,
+    head_angle_limit: Option<f64>,
+    seat_angle_limit: Option<f64>,
     #[serde(default)]
     rows: BTreeMap<i32, Row>,
 }
@@ -147,10 +149,10 @@ pub(crate) fn validate_family(f: &Value) -> CoreResult<()> {
             return Err(invalid());
         }
     }
-    if !f["rules"]["rows"]
-        .as_object()
-        .is_some_and(|rows| rows.values().all(Value::is_object))
-    {
+    if !f["rules"]["rows"].as_object().is_some_and(|rows| {
+        rows.values()
+            .all(|r| r.is_object() && r.get("fit").is_none_or(Value::is_object))
+    }) {
         return Err(invalid());
     }
     let mut ids = BTreeSet::new();
@@ -327,8 +329,8 @@ fn parse_rules(p: &Value, base: &Value, f: &Value) -> CoreResult<Rules> {
                     return Err(error("rules/rows", "Expected row overrides"));
                 };
                 for (field, val) in fields {
-                    if field == "fit" && val.is_object() {
-                        for (key, value) in val.as_object().unwrap() {
+                    if let ("fit", Some(targets)) = (field.as_str(), val.as_object()) {
+                        for (key, value) in targets {
                             v["rows"][id][field][key] = value.clone();
                         }
                     } else {
@@ -364,6 +366,17 @@ fn parse_rules(p: &Value, base: &Value, f: &Value) -> CoreResult<Rules> {
             "rules/height",
             "Expected positive height and step, nonnegative clearance",
         ));
+    }
+    for (field, limit) in [
+        ("head_angle_limit", rules.head_angle_limit),
+        ("seat_angle_limit", rules.seat_angle_limit),
+    ] {
+        if limit.is_some_and(|n| n < 0.) {
+            return Err(error(
+                &format!("rules/{field}"),
+                "Expected a nonnegative angle limit in degrees",
+            ));
+        }
     }
     for (id, row) in &rules.rows {
         if !(-LIMIT..=LIMIT).contains(id)
@@ -643,6 +656,16 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
                 }
             }
             last = Some(out["solved"].clone());
+            for (key, limit) in [
+                ("head_angle", rules.head_angle_limit),
+                ("seat_angle", rules.seat_angle_limit),
+            ] {
+                let change = number(&out["solved"], key)? - number(&root, key)?;
+                out["angle_change"][key] = json!(change);
+                if limit.is_some_and(|n| change.abs() > n + 1e-5) {
+                    out["warnings"].as_array_mut().unwrap().push(json!({"code":"angle_limit","path":format!("/rules/rows/{id}/{key}"),"detail":{"field":key,"change_deg":change,"limit_deg":limit}}));
+                }
+            }
             checks::rider(&mut out, &rules, id, previous_upper);
             out["keep_parts"] = json!(keep);
             if included {
@@ -704,19 +727,37 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
     Ok(reply)
 }
 
+fn incomplete_cuts(report: &Value) -> Vec<Value> {
+    let mut extra = Vec::new();
+    for m in report["cutlist"]["members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some((cut, stock)) = m["lengths"]["cut_mm"]
+            .as_f64()
+            .zip(m["stock"]["length_mm"].as_f64())
+        {
+            if cut > stock + 1e-6 {
+                extra.push(json!({"code":"stock_short","member":m["id"],"shortfall_mm":cut-stock}));
+            }
+        }
+        for cut in m["cuts"].as_array().into_iter().flatten() {
+            if matches!(
+                cut["status"].as_str(),
+                Some("incomplete" | "unsupported_profile")
+            ) {
+                extra.push(json!({"code":"cut_incomplete","member":m["id"],"joint":cut["joint"]}));
+            }
+        }
+    }
+    extra
+}
+
 /// Check current geometry even when a family member has been edited since
 /// the last generation. Both the single workshop and batch use this gate.
 pub(crate) fn cut_checks(report: &mut Value, spec: &crate::models::FrameSpec, res: &Resources) {
-    let extra =
-        report["cutlist"]["members"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .flat_map(|m| {
-                m["cuts"].as_array().into_iter().flatten().filter(|cut|cut["status"]=="incomplete")
-        .map(|cut|json!({"code":"cut_incomplete","member":m["id"],"joint":cut["joint"]}))
-            })
-            .collect::<Vec<_>>();
+    let extra = incomplete_cuts(report);
     let diagnostics = report["cutlist"]["diagnostics"].as_array_mut().unwrap();
     diagnostics.extend(extra);
     let mut witnesses = Vec::new();

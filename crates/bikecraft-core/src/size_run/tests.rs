@@ -306,3 +306,60 @@ fn reset_one_field_preserves_another_edit_and_unselected_members() {
     assert_eq!(again["rows"][1]["origins"]["reach"], "manual");
     assert_eq!(again["rows"][1]["origins"]["stack"], "rule");
 }
+
+#[test]
+fn tyre_conflict_and_angle_limit_clear_on_a_valid_recheck() {
+    let res = resources();
+    let mut p = preview("m", &res);
+    p["rules"]["head_angle_limit"] = json!(0.5);
+    p["rules"]["rows"]["-1"] =
+        json!({"head_angle":71.75,"rear_tire_height":90.,"front_tire_height":90.});
+    let result = run(&p, &res).unwrap();
+    let s = &result["rows"][1];
+    assert!(s["error"].is_null(), "{}", s["error"]);
+    assert!(
+        warning(s, "rear_tire_overlap").is_some(),
+        "{}",
+        s["warnings"]
+    );
+    assert!(warning(s, "angle_limit").is_some());
+    assert!(warning(&result["rows"][2], "rear_tire_overlap").is_none());
+    p["rules"]["rows"]["-1"] = json!({});
+    let result = run(&p, &res).unwrap();
+    let s = &result["rows"][1];
+    assert!(warning(s, "angle_limit").is_none());
+    assert!(warning(s, "rear_tire_overlap").is_none());
+    assert!(s["outline"]["standover"].is_array());
+}
+
+#[test]
+fn short_butt_names_the_joint_and_clears_after_a_member_only_correction() {
+    let res = resources();
+    let family = apply(preview("m", &res), &res);
+    let mut member = activate(&family, -1).unwrap();
+    let stations: Vec<_> = [
+        [0., 0.9],
+        [45., 0.9],
+        [60., 0.6],
+        [470., 0.6],
+        [485., 0.9],
+        [660., 0.9],
+    ]
+    .into_iter()
+    .map(|[s, w]| json!({"s_mm":s,"kind":"round","width_mm":28.6,"height_mm":28.6,"wall_mm":w}))
+    .collect();
+    member["geometry"]["tube_overrides"] =
+        json!({"top_tube":{"source":"butt witness","stock_length_mm":660,"stations":stations}});
+    member["geometry"]["joining"] =
+        json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});
+    let before = run(&json!({"document":member,"action":"preview"}), &res).unwrap();
+    let s = &before["rows"][1];
+    let d = warning(s, "butt_short").unwrap_or_else(|| panic!("{} {}", s["error"], s["warnings"]));
+    assert_eq!(d["detail"]["member"], "top_tube");
+    assert!(d["detail"]["joint"].is_string());
+    assert!(d["detail"]["shortfall_mm"].as_f64().unwrap() > 0.);
+    assert!(warning(&before["rows"][2], "butt_short").is_none());
+    member["geometry"]["joining"] = json!({"default":{"method":"tig"}});
+    let after = run(&json!({"document":member,"action":"preview"}), &res).unwrap();
+    assert!(warning(&after["rows"][1], "butt_short").is_none());
+}

@@ -46,6 +46,11 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
         warnings
             .push(json!({"code":"rear_tire_overlap","path":"/geometry/chainstay","detail":gap}));
     }
+    if gap["status"] == "unsupported" {
+        warnings.push(
+            json!({"code":"rear_clearance_unchecked","path":"/geometry/chainstay","detail":gap}),
+        );
+    }
     if let Some(sides) = solved["fenders"]["sides"].as_object() {
         for (id, side) in sides {
             if side["shell_clearance"]["status"] == "overlap" {
@@ -87,24 +92,12 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
                     warnings.push(json!({"code":note["code"],"path":format!("/geometry/joining/{}",joint["id"].as_str().unwrap_or_default()),"detail":note}));
                 }
             }
-            for m in report["cutlist"]["members"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
-                for cut in m["cuts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|c| c["status"] == "incomplete")
-                {
-                    warnings.push(json!({"code":"cut_incomplete","path":format!("/geometry/{}",m["id"].as_str().unwrap_or_default()),"detail":{"member":m["id"],"joint":cut["joint"]}}));
-                }
-            }
+            let incomplete = incomplete_cuts(&report);
             for d in report["cutlist"]["diagnostics"]
                 .as_array()
                 .into_iter()
                 .flatten()
+                .chain(&incomplete)
             {
                 warnings.push(json!({"code":d["code"],"path":format!("/geometry/{}",d["member"].as_str().unwrap_or("tubes")),"detail":d}));
             }
@@ -125,6 +118,19 @@ pub(super) fn inspect(doc: &Value, fit: &Value, res: &Resources) -> CoreResult<V
         readings["top_tube"] = tube["length"].clone();
         let start = serde_json::from_value(tube["start"].clone()).unwrap();
         pts["top_seat_joint"] = json!(ground::GroundPose::for_geometry(g).place(start));
+        let host = crate::accessories::Host::for_tube("top_tube", g, &spec, &Value::Null)?;
+        let mut station =
+            ground::GroundPose::for_geometry(g).place(host.sample(host.length() / 2.)?.origin);
+        station[2] = number(&readings, "standover")? - number(&readings, "bb_height")?;
+        pts["standover"] = json!(station);
+        if spec.tube_overrides.contains_key("top_tube")
+            || spec
+                .topology
+                .as_ref()
+                .is_some_and(|t| t.step_through.is_some())
+        {
+            warnings.push(json!({"code":"check_station","path":"/geometry/top_tube"}));
+        }
     } else {
         readings["top_tube_angle"] = Value::Null;
     }

@@ -125,3 +125,6 @@ existing document. A selected unsolved member prevents the whole apply.
   points. Overlap requires review, especially for tapered or oval sections.
   Nominal joints have separate cut and joining checks. Neither these checks
   nor the rider reference establishes structural or load suitability.
+- `rules.head_angle_limit` and `rules.seat_angle_limit` optionally limit
+  absolute deviations in degrees from the drawn base. Exceeding one adds
+  an `angle_limit` warning and leaves the chosen geometry intact.

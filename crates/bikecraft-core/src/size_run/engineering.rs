@@ -18,11 +18,30 @@ impl Tube {
     fn sample(id: String, host: Host) -> CoreResult<Self> {
         // Straight round tubes need only one segment. Subdivide curved,
         // varying or tapered sections, bounding each with the outer radius.
-        let steps = match &host {
-            Host::Standard(p, _) if matches!(p.as_slice(), [Piece::Line(..)]) => 1,
-            _ => (host.length() / 5.).ceil().clamp(1., 512.) as usize,
-        };
-        let mut path = Vec::with_capacity(steps + 1);
+        let mut path = Vec::new();
+        // Keep each straight piece whole. Cutting it into short segments
+        // would count the intended junction at the BB more than once.
+        if let Host::Standard(pieces, radius) = &host {
+            let mut s = 0.;
+            path.push((host.sample(0.)?.origin, *radius));
+            for piece in pieces {
+                let n = if matches!(piece, Piece::Line(..)) {
+                    1
+                } else {
+                    (piece.length() / 5.).ceil().max(1.) as usize
+                };
+                for i in 1..=n {
+                    path.push((
+                        host.sample(s + piece.length() * i as f64 / n as f64)?
+                            .origin,
+                        *radius,
+                    ));
+                }
+                s += piece.length();
+            }
+            return Ok(Self { id, path });
+        }
+        let steps = (host.length() / 5.).ceil().clamp(1., 512.) as usize;
         for i in 0..=steps {
             let at = host.sample(host.length() * i as f64 / steps as f64)?;
             let radius = if let Some(section) = at.section {

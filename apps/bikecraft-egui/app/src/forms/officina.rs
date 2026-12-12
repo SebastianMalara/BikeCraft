@@ -261,6 +261,7 @@ pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
                 member_label(lang, d["other"].as_str().unwrap_or_default())
             )
         }
+        Some("stock_short") => return format!("{} · {member} · {} mm", lang.t("run.stock_short"), number(lang, &d["shortfall_mm"])),
         Some("intersections_unchecked") => return lang.t("run.intersections_unchecked").into(),
         Some("cut_incomplete") => {
             return format!("{} · {member} · {}", lang.t("run.cut_incomplete"), d["joint"].as_str().unwrap_or_default())
