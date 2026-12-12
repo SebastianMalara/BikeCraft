@@ -14,9 +14,9 @@ const VALID_JOB = JSON.stringify({
     version: 3,
     job: {
         kind: 'dxf',
-        svg: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><line x1="0" y1="0" x2="10" y2="10"/></svg>',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10"/></svg>',
         view: 'side',
-        revision: 'recovery-test',
+        revision: 'a'.repeat(64), // DXF revisions are SHA-256 hex digests
     },
 });
 
