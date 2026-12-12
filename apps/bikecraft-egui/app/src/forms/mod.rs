@@ -56,6 +56,8 @@ pub enum Unit {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
+    /// A draft value retained while editing another station.
+    Hidden,
     Heading,
     Number {
         unit: Unit,
@@ -136,6 +138,7 @@ pub struct Field {
     pub anchor: Option<Anchor>,
     pub letter: Option<char>,
     pub hint: Option<String>,
+    pub error: Option<String>,
     /// A decorative icon before a heading's text.
     pub icon: Option<&'static str>,
 }
@@ -152,6 +155,7 @@ impl Field {
             anchor: None,
             letter: None,
             hint: None,
+            error: None,
             icon: None,
         }
     }
@@ -530,7 +534,7 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
                 }
             }
             Kind::Check => json!(text == "true"),
-            Kind::Choice(_) | Kind::Text => json!(text.trim()),
+            Kind::Choice(_) | Kind::Chips(_) | Kind::Text => json!(text.trim()),
             _ => continue,
         };
         out.push((f, value));

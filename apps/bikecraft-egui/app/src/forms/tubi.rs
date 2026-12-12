@@ -663,7 +663,7 @@ fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 
 pub const PROFILE_MEMBERS: &[&str] = &["top_tube", "down_tube", "seat_tube"];
 /// `SECTION_PRESETS` of `tube-sections.js`.
-pub const PRESETS: &[&str] = &["round", "square", "rectangular", "oval", "aero"];
+pub const PRESETS: &[&str] = &["round", "oval", "aero", "rectangular", "d", "square"];
 /// `TUBE_MATERIALS` of `tube-sections.js`.
 pub const MATERIALS: &[&str] = &["steel", "aluminium", "titanium", "carbon"];
 /// Studio's limit on station rows after the first (`#add-tube-station`).
@@ -802,7 +802,16 @@ fn default_tube_draft(c: &Ctx, role: &str) -> Value {
 fn profile_model(c: &Ctx) -> Profile {
     let member = profile_member(c);
     let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
-    let draft = if current.is_object() { current.clone() } else { default_tube_draft(c, &member) };
+    let mut draft = if current.is_object() { current.clone() } else { default_tube_draft(c, &member) };
+    // Editing from the inspector starts from the actual trimmed wall profile.
+    if !current.is_object() && c.sel.contains_key("at") {
+        if let Some(length) =
+            c.scene()["tube_details"][&member]["profile"].as_array().and_then(|a| a.last()?[0].as_f64()).filter(|v| *v > 0.)
+        {
+            let rows = section::samples(c, &member, length);
+            draft["centreline_stations"] = Value::Array(rows.into_iter().map(|(at, s)| station("at", at, &s)).collect());
+        }
+    }
     let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());
     let nodes = centre.is_some();
     let stations: Vec<Value> = centre.or(draft["stations"].as_array()).cloned().unwrap_or_default();
@@ -862,21 +871,7 @@ fn profile_model(c: &Ctx) -> Profile {
 }
 
 fn kind_options(c: &Ctx) -> Vec<(String, String)> {
-    PRESETS.iter().map(|k| (k.to_string(), c.t(&format!("tube.kind.{k}")))).collect()
-}
-
-/// `stationName`/legend of a row, as Studio's `syncTubeDraft` names them.
-fn row_title(c: &Ctx, p: &Profile, i: usize, row: &StationRow) -> String {
-    let pct = |v: f64| if v.is_finite() { format!("{:.1}", v * 100.0) } else { "–".into() };
-    match (row.node, p.nodes) {
-        (Node::Start, true) => c.t("tube.authored.nodeStart"),
-        (Node::Start, false) => c.lang.f("tube.station", &[("index", "1")]),
-        (Node::Middle, _) => c.t("tube.authored.middleNode"),
-        (Node::End, true) => c.t("tube.authored.endNode"),
-        (Node::End, false) => c.t("tube.finalStation"),
-        (Node::Station, true) => c.lang.f("tube.authored.station", &[("index", &(i + 1).to_string()), ("position", &pct(row.pos))]),
-        (Node::Station, false) => c.lang.f("tube.station", &[("index", &(i + 1).to_string())]),
-    }
+    PRESETS.iter().map(|k| (k.to_string(), if *k == "d" { "D".into() } else { c.t(&format!("tube.kind.{k}")) })).collect()
 }
 
 /// The width field's label for a preset (Studio's `syncTubeDraft`).
@@ -891,47 +886,38 @@ fn width_label(preset: &str) -> &'static str {
 
 fn profile(c: &Ctx) -> Form {
     let p = profile_model(c);
-    let axis = tube_axis(&p.member);
-    let mut f = Form { schematic: true, highlight: vec![axis], window: true, ..Default::default() };
+    let mut f = Form { window: true, ..Default::default() };
     let members: Vec<(String, String)> =
         PROFILE_MEMBERS.iter().filter(|m| !omitted(c, m)).map(|m| (m.to_string(), c.t(&format!("tube.role.{m}")))).collect();
     f.push(c.choice("member", "tube.member", members, &p.member).behaviour(Behaviour::Selector));
-    // The resolved stations, one row each (position, outer size, wall), as the core reports them.
     let resolved = &c.scene()["tubing"][p.member.as_str()];
-    if let Some(samples) = resolved["stations"].as_array().filter(|s| !s.is_empty()) {
-        let rows = samples
-            .iter()
-            .enumerate()
-            .map(|(i, s)| {
-                let sec = &s["section"];
-                let name = match s["node"].as_str() {
-                    Some("start") => c.t("tube.authored.nodeStart"),
-                    Some("middle") => c.t("tube.authored.nodeMiddle"),
-                    Some("end") => c.t("tube.authored.nodeEnd"),
-                    _ => c.lang.f("tube.authored.nodeStation", &[("index", &(i + 1).to_string())]),
-                };
-                let kind = sec["kind"].as_str().unwrap_or("round");
-                let shape = if kind == "blend" { "↔".to_string() } else { c.t(&format!("tube.kind.{}", preset_of(sec))) };
-                let mm = |v: &Value| v.as_f64().map_or("—".into(), |v| c.units.format(v));
-                vec![name, mm(&s["s_mm"]), shape, format!("{} × {}", mm(&sec["width_mm"]), mm(&sec["height_mm"])), mm(&sec["wall_mm"])]
-            })
-            .collect();
-        let u = c.units.suffix();
-        f.push(Field::new(
-            "stations",
-            c.t("tube.stock"),
-            Kind::Table {
-                columns: vec![
-                    c.t("tube_station"),
-                    format!("s ({u})"),
-                    c.t("tube.authored.rowShape"),
-                    format!("{} ({u})", c.t("tube.width").replace(" (mm)", "")),
-                    format!("{} ({u})", c.t("tube.wall").replace(" (mm)", "")),
-                ],
-                rows,
-            },
-            "",
-        ));
+    f.push(Field::new("station", "", Kind::Chips(vec![]), "").behaviour(Behaviour::Selector));
+    for (key, height) in [("longitudinal", 68.), ("sketch", 218.)] {
+        f.push(Field::new(key, "", Kind::Diagram { svg: String::new(), height, marks: vec![] }, ""));
+    }
+    f.push(c.check("uniform", "tube.uniform", p.uniform));
+    for row in &p.rows {
+        let k = &row.key;
+        let shown = |v: f64| if row.new { None } else { Some(v) };
+        let shape = if row.new { String::new() } else { row.section.preset.clone() };
+        f.push(Field::new(format!("{k}.shape"), c.t("tube.authored.rowShape"), Kind::Chips(kind_options(c)), shape));
+        if row.node == Node::Station {
+            let field = if p.nodes {
+                number_field(c, &format!("{k}.pos"), &c.t("tube.authored.position"), Unit::Pct, shown(row.pos))
+            } else {
+                number_field(c, &format!("{k}.pos"), &c.t("tube.stockPosition"), Unit::Mm, shown(row.pos))
+            };
+            f.push(field);
+        }
+        let w = number_field(c, &format!("{k}.width_mm"), &c.t(width_label(&row.section.preset)), Unit::Mm, shown(row.section.width));
+        f.push(w);
+        let h_label = if row.section.preset == "aero" { "tube.chord" } else { "tube.height" };
+        f.push(number_field(c, &format!("{k}.height_mm"), &c.t(h_label), Unit::Mm, shown(row.section.height)));
+        f.push(number_field(c, &format!("{k}.wall_mm"), &c.t("tube.wall"), Unit::Mm, shown(row.section.wall)));
+        f.push(number_field(c, &format!("{k}.corner_radius_mm"), &c.t("tube.cornerRadius"), Unit::Mm, shown(row.section.corner)));
+        if row.node == Node::Station {
+            f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
+        }
     }
     let material = p.draft["material"].as_str().unwrap_or("").to_string();
     let mut mats = vec![(String::new(), c.t("tube.authored.materialNone"))];
@@ -953,46 +939,12 @@ fn profile(c: &Ctx) -> Form {
         )
         .hint(c.t(if p.nodes { "tube.authored.referenceHelpNodes" } else { "tube.authored.referenceHelpStock" })),
     );
-    f.push(c.check("uniform", "tube.uniform", p.uniform));
     let n = |k: &str, d: f64| Some(p.draft[k].as_f64().unwrap_or(d));
     f.push(number_field(c, "stock_length_mm", &c.t("tube.stockLength"), Unit::Mm, n("stock_length_mm", 1000.0)).enabled(!p.nodes));
     f.push(number_field(c, "trim_start_mm", &c.t("tube.trim"), Unit::Mm, n("trim_start_mm", 0.0)).enabled(!p.nodes));
     f.push(c.check("reverse", "tube.reverse", p.draft["reverse"] == true).enabled(!p.nodes));
     f.push(number_field(c, "roll_deg", &c.t("tube.roll"), Unit::Deg, n("roll_deg", 0.0)));
     f.push(Field::new("source", c.t("tube.source"), Kind::Text, p.draft["source"].as_str().unwrap_or("")));
-
-    for (i, row) in p.rows.iter().enumerate() {
-        f.heading(&row_title(c, &p, i, row));
-        let k = &row.key;
-        let shown = |v: f64| if row.new { None } else { Some(v) };
-        let shape = if row.new { String::new() } else { row.section.preset.clone() };
-        f.push(Field::new(format!("{k}.shape"), c.t("tube.authored.rowShape"), Kind::Choice(kind_options(c)), shape));
-        if row.node == Node::Station {
-            let field = if p.nodes {
-                number_field(c, &format!("{k}.pos"), &c.t("tube.authored.position"), Unit::Pct, shown(row.pos))
-            } else {
-                number_field(c, &format!("{k}.pos"), &c.t("tube.stockPosition"), Unit::Mm, shown(row.pos))
-            };
-            f.push(field);
-        }
-        let w = number_field(c, &format!("{k}.width_mm"), &c.t(width_label(&row.section.preset)), Unit::Mm, shown(row.section.width));
-        f.push(if row.node == Node::Start {
-            w.at(Anchor::Point(axis.0))
-        } else if row.node == Node::End {
-            w.at(Anchor::Point(axis.1))
-        } else {
-            w
-        });
-        let h_label = if row.section.preset == "aero" { "tube.chord" } else { "tube.height" };
-        f.push(number_field(c, &format!("{k}.height_mm"), &c.t(h_label), Unit::Mm, shown(row.section.height)));
-        f.push(number_field(c, &format!("{k}.wall_mm"), &c.t("tube.wall"), Unit::Mm, shown(row.section.wall)));
-        f.push(number_field(c, &format!("{k}.corner_radius_mm"), &c.t("tube.cornerRadius"), Unit::Mm, shown(row.section.corner)));
-        if row.node == Node::Station {
-            f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
-        }
-    }
-    let rows_after_first = p.rows.len().saturating_sub(1);
-    f.push(Field::new("add_station", c.t("tube.addStation"), Kind::Button, "").enabled(rows_after_first < MAX_STATION_ROWS));
 
     f.heading(&c.t("tube.bends"));
     for (i, b) in p.bends.iter().enumerate() {
@@ -1331,7 +1283,7 @@ fn add_station(app: &mut BikeCraftApp) {
     let middle = (left.0 + right.0) / 2.0;
     let n = count(&sel, &p, "rows.stations");
     let key = format!("n{n}");
-    let mut extra = vec![(format!("{key}.shape"), left.2.clone())];
+    let mut extra = vec![(format!("{key}.shape"), left.2.clone()), ("uniform".into(), "false".into())];
     let pos_unit = if p.nodes { Unit::Pct } else { Unit::Mm };
     extra.push((format!("{key}.pos"), format(units, pos_unit, middle)));
     let same = stored_kind(&left.2) == stored_kind(&right.2);
@@ -1349,6 +1301,7 @@ fn add_station(app: &mut BikeCraftApp) {
         |s| {
             reset_rows_if_stale(s, &base);
             s.insert("rows.stations".into(), (n + 1).to_string());
+            s.insert("station".into(), key);
         },
         &extra,
     );

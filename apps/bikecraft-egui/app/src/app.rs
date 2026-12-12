@@ -714,8 +714,11 @@ impl BikeCraftApp {
         // A fetched web table that failed: say so and keep the interface in English.
         while let Some((lang, _)) = i18n::take_failure() {
             if lang == self.settings.lang {
-                self.settings.lang = Lang::En;
-                self.toast(self.lang().f("language_load_failed", &[("language", lang.native_name())]), true);
+                self.settings.lang = if lang == Lang::En { Lang::It } else { Lang::En };
+                self.toast(
+                    self.lang().f("language_load_failed", &[("language", lang.native_name()), ("fallback", self.lang().native_name())]),
+                    true,
+                );
             }
         }
         let revision = i18n::revision();
@@ -757,7 +760,7 @@ impl BikeCraftApp {
                 if let (Some(family), Some(size)) = (starter.archetype, starter.size) {
                     let name = format!("metalStarter.{family}");
                     let help = format!("metalStarter.{family}Help");
-                    if Lang::En.has(&name) && Lang::En.has(&help) {
+                    if Lang::It.has(&name) && Lang::It.has(&help) {
                         return (id, lang.f(&name, &[("size", &size)]), lang.t(&help).to_owned());
                     }
                 }
@@ -1378,6 +1381,14 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        if key == "station" && self.panel().is_some_and(|p| p.cmd == "profile") {
+            if value == "add_station" {
+                self.form_action("add_station");
+            } else if let Some(p) = self.panel_mut() {
+                p.sel.insert(key.into(), value);
+            }
+            return;
+        }
         if key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension") {
             crate::forms::tubi::restructure(
                 self,
@@ -1389,6 +1400,9 @@ impl BikeCraftApp {
             return;
         }
         if let Some(p) = self.panel_mut() {
+            if key == "member" && p.cmd == "profile" {
+                p.sel.clear();
+            }
             p.sel.insert(key.to_owned(), value);
         }
         self.reset_draft();

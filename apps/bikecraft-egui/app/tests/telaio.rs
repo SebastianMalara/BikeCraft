@@ -657,3 +657,54 @@ fn tube_inspector_follows_trimmed_stock_and_keeps_the_reading_edit() {
     assert_eq!(a.panel().unwrap().draft[0], "150");
     apply_one(a);
 }
+
+#[test]
+fn reversed_stock_orders_the_chips_and_preserves_the_trimmed_station() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    set(a, "reference", "stock");
+    apply_one(a);
+    a.form_action("add_station");
+    set(a, "n0.pos", "600");
+    set(a, "n0.wall_mm", "1.2");
+    set(a, "reverse", "true");
+    set(a, "trim_start_mm", "50");
+    apply_one(a);
+    a.open_tube("down_tube");
+    let f = a.form().unwrap();
+    let Kind::Chips(opts) = &f.field("station").unwrap().kind else { panic!() };
+    let selected = opts.iter().find(|(k, _)| {
+        a.form_select("station", k.clone());
+        shown(a, "s") == "350.0 mm"
+    });
+    assert!(selected.is_some(), "{opts:?}");
+    assert_eq!(shown(a, "wall"), "1.2 mm");
+    a.form_action("edit_profile");
+    let start = a.lang().t("section.start");
+    let end = a.lang().t("section.end");
+    settle(&mut h);
+    let at = h.get_by_label("40%").rect().center();
+    let chip = |label: &str| h.query_all_by_label(label).map(|node| node.rect()).find(|r| r.y_range().contains(at.y)).unwrap().center().x;
+    assert!(chip(start) < at.x && at.x < chip(end));
+}
+
+#[test]
+fn inspector_uses_the_rolled_aero_outline() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    set(a, "uniform", "true");
+    set(a, "s0.shape", "aero");
+    set(a, "s0.height_mm", "54");
+    set(a, "roll_deg", "25");
+    apply_one(a);
+    a.open_tube("down_tube");
+    let f = a.form().unwrap();
+    let Kind::Diagram { svg, .. } = &f.field("section").unwrap().kind else { panic!() };
+    assert!(svg.contains("rotate(25)") && svg.matches("<polygon").count() == 2, "{svg}");
+}

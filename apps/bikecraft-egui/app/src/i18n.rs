@@ -9,14 +9,13 @@
 //!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`.
 //!
 //! The native app embeds every table in all six languages. The web build keeps the
-//! startup module small: it embeds the shell tables in Italian and English and Studio's
-//! table in Italian only. `build.rs` writes one file per other language with its merged
+//! startup module small: it embeds only the Italian tables. `build.rs` writes one file per other language with its merged
 //! shell table and Studio's table (`i18n/lang.<code>.json` next to the page). index.html
 //! fetches the active language's file while the module downloads and `main.rs` hands it
 //! to [`install`] before the first frame; [`ensure_loaded`] fetches another language's
 //! file when the user picks it. Until the text arrives, and when the download fails, lookups
-//! fall back to English; [`take_failure`] hands a failed load to the app, which shows a
-//! toast and switches the interface to English.
+//! fall back to English when loaded, otherwise Italian; [`take_failure`] hands a failed load to the app, which shows a
+//! toast and switches to English, or to Italian if English failed.
 //!
 //! Each table is parsed on first use of its language. Lookup order: the shell table, then
 //! Studio's table, both in the active language, then English, then Italian.
@@ -39,17 +38,17 @@ pub enum Lang {
 }
 
 /// The languages this build embeds; the web build fetches the others.
-const EMBEDDED: [bool; 6] = if cfg!(target_family = "wasm") { [true, true, false, false, false, false] } else { [true; 6] };
+const EMBEDDED: [bool; 6] = if cfg!(target_family = "wasm") { [true, false, false, false, false, false] } else { [true; 6] };
 
 macro_rules! shell_files {
     ($($file:literal),* $(,)?) => {
         /// The shell tables' file names: the shared one and one per U3 package. `build.rs`
-        /// writes the web build's Italian and English copies of every `shell*.json`.
+        /// writes the web build's Italian copies of every `shell*.json`.
         pub const SHELL_FILES: &[&str] = &[$($file),*];
         /// The embedded shell tables: (file, text).
         #[cfg(not(target_family = "wasm"))]
         pub const SHELL: &[(&str, &str)] = &[$(($file, include_str!(concat!("../assets/i18n/", $file)))),*];
-        /// The embedded shell tables: (file, text), Italian and English only.
+        /// The embedded shell tables: (file, text), Italian only.
         #[cfg(target_family = "wasm")]
         pub const SHELL: &[(&str, &str)] = &[$(($file, include_str!(concat!(env!("OUT_DIR"), "/i18n/", $file)))),*];
     };
@@ -407,13 +406,10 @@ mod tests {
     }
 
     #[test]
-    fn missing_web_table_falls_back_to_english() {
-        // The web build embeds the shell tables in Italian and English and Studio's table
-        // in Italian only. German tables that have not arrived yet, or whose download
-        // failed, must leave the interface readable.
+    fn missing_web_table_falls_back_to_loaded_english_or_embedded_italian() {
+        // Until English loads, both groups fall back to embedded Italian.
         let embedded = |l: Lang| match l {
             Lang::It => tables(l),
-            Lang::En => (shell(l), None),
             _ => (None, None),
         };
         assert!(Lang::De.lookup_with("preset.road", embedded).is_none());
@@ -422,8 +418,9 @@ mod tests {
         let with_english = |l: Lang| if l == Lang::En { tables(l) } else { embedded(l) };
         assert_eq!(Lang::De.t_with("preset.road", with_english), Lang::En.t("preset.road"));
         // Shell text (every package's file) falls back the same way.
-        assert_eq!(Lang::De.t_with("language_menu", embedded), "Interface language");
-        assert_eq!(Lang::De.t_with("drivetrainLab.fileError", embedded), Lang::En.t("drivetrainLab.fileError"));
+        assert_eq!(Lang::De.t_with("language_menu", embedded), Lang::It.t("language_menu"));
+        assert_eq!(Lang::De.t_with("language_menu", with_english), "Interface language");
+        assert_eq!(Lang::De.t_with("drivetrainLab.fileError", with_english), Lang::En.t("drivetrainLab.fileError"));
         // Once the tables are there, the language wins over the English fallback.
         assert_eq!(Lang::De.t_with("preset.road", tables), "Rennrad");
         assert_ne!(Lang::De.t_with("language_menu", tables), "Interface language");

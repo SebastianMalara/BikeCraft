@@ -519,3 +519,20 @@ def test_workshop_lists_centreline_tube_at_its_developed_length():
     assert down['stock']['code'] == 'CUSTOM'
     assert down['stock']['length_mm'] == pytest.approx(down['developed_length_mm'], abs=1e-9)
     assert down['stock']['trim_start_mm'] == down['stock']['trim_end_mm'] == 0
+
+
+def test_d_section_uses_the_same_closed_radial_loft_in_both_engines():
+    spec = FrameSpec(tube_overrides={'down_tube': stock('d')})
+    native = run('frame.solve', {'document': from_geometry(spec).model_dump(mode='json')})
+    tube = native['tubing']['down_tube']
+    assert tube['volume_mm3'] == pytest.approx(solve(spec)['tubing']['down_tube']['volume_mm3'])
+    section = tube['stations'][0]['section']
+    assert section['from_kind'] == section['to_kind'] == 'd'
+    for ring, inset in [('outer', 0), ('inner', section['wall_mm'])]:
+        points = section[ring]
+        assert len(points) == 128
+        # Flat base, elliptical crown, straight sides.
+        assert points[88][1] == pytest.approx(-20 + inset)
+        assert points[32][1] == pytest.approx(20 - inset)
+        assert points[120][0] == pytest.approx(15 - inset)
+        assert points[8][0] < 15 - inset

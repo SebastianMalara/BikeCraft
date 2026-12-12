@@ -10,6 +10,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
+use crate::forms::tubi::section;
 use crate::forms::{Behaviour, Kind};
 use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
 
@@ -531,6 +532,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             return;
         }
     }
+    let sketch = form.field("sketch").map(|_| section::sketch(app, ui, form, &draft));
+    let form = sketch.as_ref().unwrap_or(form);
+    let mut resize = None;
     let mut events = Vec::new();
     let mut photo_point = None;
     if form.field(crate::forms::trasmissione::GRID_FIELD).is_some() {
@@ -553,7 +557,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         ui.add_space(4.0);
     }
     for (i, (f, text)) in form.fields.iter().zip(draft.iter_mut()).enumerate() {
-        if form.window && f.key == WINDOW_APPLY {
+        if matches!(f.kind, Kind::Hidden) || form.window && f.key == WINDOW_APPLY {
             continue;
         }
         if f.key == crate::forms::trasmissione::GRID_FIELD {
@@ -566,11 +570,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let letter = f.letter.map(|l| l.to_string());
         ui.add_enabled_ui(f.enabled, |ui| match &f.kind {
+            Kind::Hidden => (),
             Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
             // A read-only row: the label takes all the room its value leaves.
             Kind::Info => widgets::value_row(ui, &f.label, &f.value, label_w),
             Kind::Number { unit, .. } => {
-                let invalid = !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                 let row = widgets::Row {
                     letter: letter.as_deref(),
                     label: &f.label,
@@ -595,8 +600,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Chips(options) => {
                 ui.horizontal_wrapped(|ui| {
                     for (value, label) in options {
-                        if ui.selectable_label(text == value, label).clicked() && text != value {
-                            events.push(FormEvent::Select(f.key.clone(), value.clone()));
+                        let active = if f.behaviour == Behaviour::Selector { &f.value } else { &*text };
+                        if ui.selectable_label(active == value, label).clicked() && active != value {
+                            if f.behaviour == Behaviour::Selector {
+                                events.push(FormEvent::Select(f.key.clone(), value.clone()));
+                            } else {
+                                *text = value.clone();
+                            }
                         }
                     }
                 });
@@ -680,7 +690,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
                         let target = Id::NULL.with(("form-field", &form.fields[index].key));
                         let center = img.min + vec2(x * img.width(), y * img.height());
-                        if badge(ui, id.with(letter), img, center, &letter.to_string(), ui.memory(|m| m.has_focus(target))) {
+                        let draggable = f.key == "sketch" && matches!(letter, 'W' | 'H');
+                        let response =
+                            badge(ui, id.with(letter), img, center, &letter.to_string(), ui.memory(|m| m.has_focus(target)), draggable);
+                        if draggable && (response.dragged() || response.drag_stopped()) {
+                            resize = section::resize(app, ui, &response, letter, index);
+                        }
+                        if response.clicked() {
                             focus_next_frame(app, ui, index);
                         }
                     }
@@ -694,10 +710,22 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 ui.add_space(4.0);
             }
         });
+        if let Some(reason) = &f.error {
+            ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
+        }
         if let Some(h) = &f.hint {
             ui.label(egui::RichText::new(h).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
         }
+    }
+    if let Some((index, value, commit)) = resize {
+        draft[index] = value;
+        if commit {
+            events.push(FormEvent::Apply);
+        }
+    }
+    if sketch.is_some() {
+        section::sync_fields(app, form, &mut draft);
     }
     if let Some(p) = app.panel_mut() {
         p.draft = draft;
@@ -857,12 +885,18 @@ fn focus_next_frame(app: &mut BikeCraftApp, ui: &Ui, index: usize) {
 }
 
 /// A keyboard-accessible 24 pt target shared by the frame schematics and SVGs.
-fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool) -> bool {
+fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool, draggable: bool) -> egui::Response {
     let t = theme::tokens(ui.ctx());
     let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
     let c = center.clamp(bounds.min + margin, bounds.max - margin);
     let r = Rect::from_center_size(c, vec2(24.0, 24.0));
-    let resp = ui.interact(r, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    let resp = ui.interact(r, id, if draggable { Sense::click_and_drag() } else { Sense::click() }).on_hover_cursor(if !draggable {
+        CursorIcon::PointingHand
+    } else if label == "W" {
+        CursorIcon::ResizeHorizontal
+    } else {
+        CursorIcon::ResizeVertical
+    });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let on = focused || resp.hovered();
     let p = ui.painter();
@@ -877,7 +911,7 @@ fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused
     if resp.has_focus() {
         p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));
     }
-    resp.clicked()
+    resp
 }
 
 /// A read-only line chart in the panel's width: a framed plot, one line per
@@ -966,7 +1000,7 @@ fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<
 fn form_height(form: &crate::forms::Form) -> f32 {
     let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
     for f in &form.fields {
-        if form.window && f.key == WINDOW_APPLY {
+        if matches!(f.kind, Kind::Hidden) || form.window && f.key == WINDOW_APPLY {
             continue;
         }
         if f.key == crate::forms::trasmissione::GRID_FIELD {
@@ -1114,7 +1148,7 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         c = c.clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
         let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
-        if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, &letter.to_string(), focused) {
+        if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, &letter.to_string(), focused, false).clicked() {
             clicked = Some(i);
         }
     }
@@ -1169,7 +1203,7 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect) -> Option<usize> {
     let mut clicked = None;
     for (i, (l, c)) in letters.iter().enumerate() {
         let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("primary-field", PRIMARY[i].key))));
-        if badge(ui, Id::NULL.with(("schematic-letter", *l)), rect, *c, l, focused) {
+        if badge(ui, Id::NULL.with(("schematic-letter", *l)), rect, *c, l, focused, false).clicked() {
             clicked = Some(i);
         }
     }

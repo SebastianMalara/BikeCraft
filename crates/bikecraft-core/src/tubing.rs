@@ -120,7 +120,7 @@ pub struct TubeOverride {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<TubeMaterial>,
 }
-const SECTION_KINDS: [&str; 4] = ["round", "oval", "rectangular", "aero"];
+const SECTION_KINDS: [&str; 5] = ["round", "oval", "rectangular", "aero", "d"];
 /// Why a station's section cannot be built, in words a user can act on.
 fn section_problem(kind: &str, width: f64, height: f64, wall: f64, corner: f64) -> Option<String> {
     let smaller = width.min(height);
@@ -193,9 +193,11 @@ impl TubeOverride {
             material: self.material,
         }
     }
-    /// Different section shapes along one tube join by a blended loft.
-    pub(crate) fn mixed(&self) -> bool {
-        self.stations.windows(2).any(|w| w[0].kind != w[1].kind)
+    /// Different shapes and D sections share the radial polygon loft.
+    fn radial_loft(&self) -> bool {
+        self.stations.iter().any(|s| s.kind == "d")
+            || self.centreline_stations.iter().any(|s| s.kind == "d")
+            || self.stations.windows(2).any(|w| w[0].kind != w[1].kind)
             || self
                 .centreline_stations
                 .windows(2)
@@ -516,6 +518,30 @@ fn contour(
         Ok((outer, inner, aa))
     }
 }
+impl Station {
+    /// Local outlines for a single draft station, before its neighbours
+    /// and the tube path are ready to solve.
+    pub fn preview(&self) -> CoreResult<Value> {
+        let (kind, w, h, t, r) = (
+            &self.kind,
+            self.width_mm,
+            self.height_mm,
+            self.wall_mm,
+            self.corner_radius_mm,
+        );
+        if let Some(reason) = section_problem(kind, w, h, t, r) {
+            return invalid_geometry(&reason);
+        }
+        let (outer, inner) = if kind == "d" {
+            outlines(self)
+        } else {
+            let (o, i, _) = contour(kind, w, h, t, r)?;
+            (o, i)
+        };
+        Ok(json!({"outer":outer,"inner":inner}))
+    }
+}
+
 /// Points on each outline of a blended (mixed-shape) tube plane (#181).
 pub const BLEND_POINTS: usize = 128;
 /// The steepest outline change allowed across a shape transition.
@@ -525,6 +551,16 @@ const BLEND_SLOPE: f64 = 1.;
 /// (c, s). Every preset contains the centre, so the ray meets it once.
 fn ray(kind: &str, width: f64, height: f64, wall: f64, corner: f64, c: f64, s: f64) -> f64 {
     let (a, b) = (width / 2., height / 2.);
+    // A D uses the upper half of the oval and the lower half of the box.
+    let kind = if kind == "d" {
+        if s > 0. {
+            "oval"
+        } else {
+            "rectangular"
+        }
+    } else {
+        kind
+    };
     match kind {
         "round" | "oval" => {
             let (a, b) = (a - wall, b - wall);
@@ -615,7 +651,7 @@ fn outline_error(station: &Station, outer: &[Q]) -> f64 {
     for i in 0..BLEND_POINTS {
         let (p, q) = (outer[i], outer[(i + 1) % BLEND_POINTS]);
         let mut probes: Vec<f64> = (1..8).map(|j| step * (i as f64 + j as f64 / 8.)).collect();
-        if k == "rectangular" {
+        if matches!(k, "rectangular" | "d") {
             for quadrant in 0..4 {
                 let corner = (h / 2.).atan2(w / 2.);
                 let angle = [corner, PI - corner, PI + corner, 2. * PI - corner][quadrant];
@@ -761,7 +797,7 @@ fn evaluate(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<Evaluat
     let height = a.height_mm + (b.height_mm - a.height_mm) * t;
     let wall = a.wall_mm + (b.wall_mm - a.wall_mm) * t;
     let corner = a.corner_radius_mm + (b.corner_radius_mm - a.corner_radius_mm) * t;
-    if stock.mixed() {
+    if stock.radial_loft() {
         return evaluate_blend(stock, seg, s, original, a, b, t, wall);
     }
     let (outer, inner, area) = contour(&a.kind, width, height, wall, corner)?;
@@ -1173,7 +1209,7 @@ pub fn resolve(declared: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     let (points, segments, length) = path(start, end, &declared.bends)?;
     let effective = declared.effective(length);
     let stock = &effective;
-    let mixed = stock.mixed();
+    let mixed = stock.radial_loft();
     if mixed {
         check_blend(stock)?;
     }
@@ -1184,7 +1220,7 @@ pub fn resolve(declared: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     for s in &stock.stations {
         let extent = if s.kind == "round" || s.kind == "oval" {
             s.width_mm.max(s.height_mm) / 2.
-        } else if s.kind == "rectangular" {
+        } else if matches!(s.kind.as_str(), "rectangular" | "d") {
             (s.width_mm / 2. - s.corner_radius_mm).hypot(s.height_mm / 2. - s.corner_radius_mm)
                 + s.corner_radius_mm
         } else {

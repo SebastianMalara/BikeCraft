@@ -10,7 +10,7 @@ class StrictModel(BaseModel):
 
 class TubeStation(StrictModel):
     s_mm: float = Field(ge=0)
-    kind: Literal['round', 'oval', 'rectangular', 'aero']
+    kind: Literal['round', 'oval', 'rectangular', 'aero', 'd']
     width_mm: float = Field(gt=0, le=200)
     height_mm: float = Field(gt=0, le=200)
     wall_mm: float = Field(gt=0)
@@ -57,7 +57,7 @@ class TubeBend(StrictModel):
 class TubeCentrelineStation(StrictModel):
     """A section authored at a node or extra position of the developed centreline (#181)."""
     at: float = Field(ge=0, le=1)
-    kind: Literal['round', 'oval', 'rectangular', 'aero']
+    kind: Literal['round', 'oval', 'rectangular', 'aero', 'd']
     width_mm: float = Field(gt=0, le=200)
     height_mm: float = Field(gt=0, le=200)
     wall_mm: float = Field(gt=0)
@@ -133,6 +133,9 @@ class TubeOverride(StrictModel):
         return TubeOverride.model_construct(
             stock_length_mm=length, trim_start_mm=0., reverse=False, roll_deg=self.roll_deg, source=self.source,
             stations=stations, centreline_stations=[], bends=self.bends, material=self.material)
+
+    def radial_loft(self):
+        return self.mixed() or any(s.kind == 'd' for s in self.centreline_stations or self.stations)
 
     def mixed(self):
         ss = self.centreline_stations or self.stations
@@ -256,6 +259,8 @@ BLEND_SLOPE = 1.
 def _ray(kind, width, height, wall, corner, c, s):
     """Distance from the section centre to a convex outline along (c, s)."""
     a, b = width/2, height/2
+    if kind == 'd':
+        kind = 'oval' if s > 0 else 'rectangular'
     if kind in ('round', 'oval'):
         a, b = a-wall, b-wall
         return a*b/math.hypot(b*c, a*s)
@@ -315,7 +320,7 @@ def _outline_error(key, outer):
     for i in range(BLEND_POINTS):
         p, q = outer[i], outer[(i+1) % BLEND_POINTS]
         probes = [step*(i+j/8) for j in range(1, 8)]
-        if kind == 'rectangular':
+        if kind in ('rectangular', 'd'):
             corner = math.atan2(h/2, w/2)
             for angle in (corner, math.pi-corner, math.pi+corner, 2*math.pi-corner):
                 if step*i < angle < step*(i+1):
@@ -431,7 +436,7 @@ def _evaluate_section(stock, segments, s):
     a,b=stock.stations[i:i+2]; t=(original-a.s_mm)/(b.s_mm-a.s_mm)
     lerp=lambda name: getattr(a,name)+(getattr(b,name)-getattr(a,name))*t
     width,height,wall,corner=[lerp(n) for n in ('width_mm','height_mm','wall_mm','corner_radius_mm')]
-    if stock.mixed():
+    if stock.radial_loft():
         return _evaluate_blend(stock, segments, s, original, a, b, t, wall)[0]
     outer,inner,area=_contour(a.kind,width,height,wall,corner)
     origin,tangent=_at(segments,s); u=[0,1,0]; v=_cross(tangent,u); roll=math.radians(stock.roll_deg)
@@ -640,12 +645,12 @@ def _unique(values):
 def resolve_tube(declared: TubeOverride,start,end):
     points,segments,length=_path(start,end,declared.bends)
     stock=declared.effective(length)
-    mixed=stock.mixed()
+    mixed=stock.radial_loft()
     if mixed:
         _check_blend(stock)
     if stock.trim_start_mm+length > stock.stock_length_mm+1e-8: raise ValueError('Tube stock is too short for the curved cut')
     max_extent=max(max(s.width_mm,s.height_mm)/2 if s.kind in ('round','oval') else
-                   math.hypot(s.width_mm/2-s.corner_radius_mm,s.height_mm/2-s.corner_radius_mm)+s.corner_radius_mm if s.kind=='rectangular' else
+                   math.hypot(s.width_mm/2-s.corner_radius_mm,s.height_mm/2-s.corner_radius_mm)+s.corner_radius_mm if s.kind in ('rectangular', 'd') else
                    s.height_mm/2
                    for s in stock.stations)
     if any(b.radius_mm<=max_extent+1e-8 for b in stock.bends): raise ValueError('Bend radius is too small for section envelope')

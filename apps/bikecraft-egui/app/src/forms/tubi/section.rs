@@ -13,7 +13,7 @@ pub(crate) fn station_label(c: &Ctx, at: f64) -> String {
     format!("{}%", format(c.units, Unit::Plain, at * 100.))
 }
 
-fn samples(c: &Ctx, id: &str, length: f64) -> Vec<(f64, Section)> {
+pub(super) fn samples(c: &Ctx, id: &str, length: f64) -> Vec<(f64, Section)> {
     let custom = &c.scene()["tubing"][id];
     let mut rows = Vec::new();
     if let Some(planes) = custom["stations"].as_array() {
@@ -211,4 +211,265 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         f.info(key, &c.t(key), method);
     }
     f
+}
+
+/// Keep all station fields in the draft for Apply, while presenting one set.
+/// The preview is built only by the UI, never while checking for pending edits.
+pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[String]) -> Form {
+    let c = super::super::ciclista::context(app);
+    let p = profile_model(&c);
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let stock = d.num("stock_length_mm", Unit::Mm).filter(|v| *v > 0.).unwrap_or(1.);
+    let reverse = !p.nodes && d.text("reverse").as_deref() == Some("true");
+    let trim = d.num("trim_start_mm", Unit::Mm).unwrap_or_default();
+    let length = c.scene()["tubing"][&p.member]["path"]["length_mm"].as_f64().unwrap_or(stock);
+    let wanted = c.sel("at", "0").parse::<f64>().unwrap_or_default();
+    let target = if p.nodes { wanted } else { (trim + wanted * length) / stock };
+    let mut positions = Vec::new();
+    for row in &p.rows {
+        let pos = match row.node {
+            Node::Start => 0.,
+            Node::Middle => 0.5,
+            Node::End => 1.,
+            Node::Station => {
+                let pos = d.num(&format!("{}.pos", row.key), if p.nodes { Unit::Pct } else { Unit::Mm }).unwrap_or_default();
+                if p.nodes {
+                    pos
+                } else {
+                    pos / stock
+                }
+            }
+        };
+        positions.push((if reverse { 1. - pos } else { pos }, row));
+    }
+    positions.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let selected = positions
+        .iter()
+        .position(|(_, r)| c.sel.get("station") == Some(&r.key))
+        .or_else(|| {
+            positions.iter().enumerate().min_by(|(_, a), (_, b)| (a.0 - target).abs().total_cmp(&(b.0 - target).abs())).map(|(i, _)| i)
+        })
+        .unwrap_or_default();
+    let Some((_, row)) = positions.get(selected) else { return form.clone() };
+    let key = &row.key;
+    let mut view = form.clone();
+    let mut options = Vec::new();
+    let mut rows = Vec::new();
+    let mut plane = Value::Null;
+    let mut error = None;
+    for &(at, r) in &positions {
+        let cache = egui::Id::NULL.with(("station", app.panel().unwrap().opened, &p.base, &r.key));
+        let check = validate(&d, r);
+        let mut label = station_label(&c, at);
+        let s = match check {
+            Ok((s, outline)) => {
+                if r.key == *key {
+                    plane = outline;
+                }
+                ui.data_mut(|m| m.insert_temp(cache, s.clone()));
+                s
+            }
+            Err(reason) => {
+                label.push_str(" !");
+                let last = ui.data(|m| m.get_temp::<Section>(cache)).unwrap_or_else(|| r.section.clone());
+                if r.key == *key {
+                    error = Some(reason);
+                    plane = last.outline().unwrap_or_default();
+                }
+                last
+            }
+        };
+        options.push((r.key.clone(), label));
+        rows.push((at.clamp(0., 1.), s));
+    }
+    if rows.len() <= MAX_STATION_ROWS && !c.locked() {
+        options.push(("add_station".into(), c.t("section.add")));
+    }
+    let s = &rows[selected].1;
+    let roll = d.num("roll_deg", Unit::Deg).unwrap_or_default();
+    let mut side = longitudinal(&rows, selected);
+    if !p.nodes {
+        let x = 10. + 240. * (trim / stock).clamp(0., 1.);
+        let width = (240. * length / stock).clamp(0., 250. - x);
+        side.truncate(side.len() - 6);
+        write!(side, r#"<path data-drawing-annotations="" stroke="black" stroke-width="3" d="M{x} 58h{width}"/></svg>"#).unwrap();
+    }
+    for f in &mut view.fields {
+        match f.key.as_str() {
+            "station" => {
+                f.kind = Kind::Chips(std::mem::take(&mut options));
+                f.value = key.clone();
+            }
+            "longitudinal" => {
+                if let Kind::Diagram { svg, .. } = &mut f.kind {
+                    *svg = std::mem::take(&mut side);
+                }
+            }
+            "sketch" => {
+                let marks = vec![('W', [0.85, 0.46]), ('H', [0.5, 0.07]), ('t', [0.13, 0.74]), ('r', [0.85, 0.12])];
+                f.kind = Kind::Diagram { svg: drawing(&c, s, &plane, roll), height: 218., marks };
+                f.hint = Some(c.t("section.resize"));
+                if error.is_some() {
+                    f.error = Some(c.t("section.last"));
+                }
+            }
+            _ => {
+                let Some((station, field)) = f.key.split_once('.') else { continue };
+                if !station.starts_with(['s', 'n']) || station.starts_with("nb") {
+                    continue;
+                }
+                if station != key {
+                    f.kind = Kind::Hidden;
+                    continue;
+                }
+                let preset = d.text(&format!("{key}.shape")).unwrap_or_default();
+                if field == "width_mm" {
+                    f.label = c.t(width_label(&preset));
+                } else if field == "height_mm" {
+                    f.label = c.t(if preset == "aero" { "tube.chord" } else { "tube.height" });
+                }
+                f.letter = match field {
+                    "width_mm" => Some('W'),
+                    "height_mm" => Some('H'),
+                    "wall_mm" => Some('t'),
+                    "corner_radius_mm" => Some('r'),
+                    _ => None,
+                };
+                if let Some((_, why)) = error.as_ref().filter(|(k, _)| *k == field) {
+                    f.error = Some(why.clone());
+                }
+            }
+        }
+    }
+    view
+}
+
+impl Section {
+    fn outline(&self) -> Result<Value, String> {
+        bikecraft_core::tubing::Station {
+            s_mm: 0.,
+            kind: stored_kind(&self.preset).into(),
+            width_mm: self.width,
+            height_mm: self.height,
+            wall_mm: self.wall,
+            corner_radius_mm: self.corner,
+        }
+        .preview()
+        .map_err(|e| e.message)
+    }
+}
+
+fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static str, String)> {
+    let lang = d.app.lang();
+    for (field, limit) in [("width_mm", 200.), ("height_mm", 200.), ("wall_mm", 100.), ("corner_radius_mm", 100.)] {
+        let value = d.num(&format!("{}.{field}", row.key), Unit::Mm);
+        if !value.is_some_and(|v| v <= limit && (v > 0. || (field == "corner_radius_mm" && v == 0.))) {
+            return Err((
+                field,
+                lang.f("geometry.range.closed", &[("field", lang.t("tube.section")), ("min", "0"), ("max", &ctx(d).mm(Some(limit)))]),
+            ));
+        }
+    }
+    let mut s = read_section(d, row).map_err(|e| ("width_mm", e))?;
+    if matches!(s.preset.as_str(), "round" | "square") {
+        s.height = s.width;
+    }
+    if stored_kind(&s.preset) != "rectangular" {
+        s.corner = 0.;
+    }
+    if 2. * s.wall >= s.width.min(s.height) {
+        return Err(("wall_mm", lang.t("section.bore").into()));
+    }
+    if s.preset == "aero" && s.height <= s.width + 0.1 {
+        return Err(("height_mm", lang.f("section.chord", &[("gap", &ctx(d).mm(Some(0.1)))])));
+    }
+    let outline = s.outline().map_err(|_| ("corner_radius_mm", lang.t("section.corner").into()))?;
+    Ok((s, outline))
+}
+
+fn snap(start: f64, delta: f64, shift: bool) -> f64 {
+    let step = if shift { 0.1 } else { 0.5 };
+    (((start + delta * 0.25) / step).round() * step).clamp(step, 200.)
+}
+
+/// Absolute displacement from press: independent of frame rate and snap changes.
+/// A clean drag is one project edit. Pending keyboard edits stay in the draft.
+pub(crate) fn resize(
+    app: &BikeCraftApp,
+    ui: &egui::Ui,
+    response: &egui::Response,
+    letter: char,
+    index: usize,
+) -> Option<(usize, String, bool)> {
+    let units = app.settings.units;
+    let id = response.id.with("resize");
+    if response.drag_started() {
+        let start = parse(units, Unit::Mm, app.panel()?.draft.get(index)?)?;
+        ui.data_mut(|m| m.insert_temp(id, (start, !app.panel_pending())));
+    }
+    let (start, clean) = ui.data(|m| m.get_temp::<(f64, bool)>(id))?;
+    if response.drag_stopped() {
+        return Some((index, app.panel()?.draft.get(index)?.clone(), clean));
+    }
+    let delta = response.total_drag_delta()?;
+    let value = snap(start, if letter == 'W' { delta.x } else { -delta.y } as f64, ui.input(|i| i.modifiers.shift));
+    let text = if units == crate::settings::Units::Inches { format!("{:.5}", units.show(value)) } else { units.format(value) };
+    ui.painter().text(
+        response.rect.center() + egui::vec2(0., 20.),
+        egui::Align2::CENTER_CENTER,
+        format!("{text} {}", units.suffix()),
+        egui::FontId::proportional(13.),
+        app.tokens.accent,
+    );
+    Some((index, text, false))
+}
+
+/// Linked axes for equal-sided presets. A deliberate independent height edit
+/// makes an oval or rectangle. Uniform sections share the same typed values.
+pub(crate) fn sync_fields(app: &BikeCraftApp, form: &Form, draft: &mut [String]) {
+    let before = &app.panel().unwrap().draft;
+    let Some(active) = form.field("station") else { return };
+    let index = |field: &str| form.fields.iter().position(|f| f.key == format!("{}.{field}", active.value)).unwrap();
+    let (shape, w, h, r) = (index("shape"), index("width_mm"), index("height_mm"), index("corner_radius_mm"));
+    let uniform = form.fields.iter().position(|f| f.key == "uniform").unwrap();
+    if draft == before {
+        return;
+    }
+    if before[r] != draft[r] && stored_kind(&draft[shape]) != "rectangular" {
+        draft[shape] = "rectangular".into();
+    }
+    if matches!(draft[shape].as_str(), "round" | "square") {
+        if before[h] != draft[h] && draft[h] != draft[w] {
+            draft[shape] = if draft[shape] == "round" { "oval" } else { "rectangular" }.into();
+        } else if before[w] != draft[w] || before[shape] != draft[shape] {
+            draft[h] = draft[w].clone();
+        }
+    }
+    if before[shape] != draft[shape] && draft[shape] == "aero" {
+        let units = app.settings.units;
+        let width = parse(units, Unit::Mm, &draft[w]).unwrap_or_default();
+        if parse(units, Unit::Mm, &draft[h]).unwrap_or_default() <= width + 0.1 {
+            draft[h] = units.format((1.5 * width).min(200.));
+        }
+    }
+    if draft[uniform] == "true" {
+        for suffix in ["shape", "width_mm", "height_mm", "wall_mm", "corner_radius_mm"] {
+            let from = index(suffix);
+            if draft[from] == before[from] && draft[uniform] == before[uniform] {
+                continue;
+            }
+            for (i, f) in form.fields.iter().enumerate() {
+                if f.key.split_once('.').is_some_and(|(_, field)| field == suffix) {
+                    draft[i] = draft[from].clone();
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn section_drag_snaps_in_millimetres() {
+    assert_eq!(snap(32., 9., false), 34.5);
+    assert!((snap(32., 9., true) - 34.3).abs() < 1e-8);
+    assert_eq!(snap(2., -30., false), 0.5);
 }

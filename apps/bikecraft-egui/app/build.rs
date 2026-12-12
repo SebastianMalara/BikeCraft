@@ -1,6 +1,6 @@
 //! Text tables for the web build (`src/i18n.rs`), written into `OUT_DIR`:
 //! - `i18n/shell*.json`: copies of the shell tables (`assets/i18n/shell*.json`) with
-//!   Italian and English only, which the wasm app embeds;
+//!   Italian only, which the wasm app embeds;
 //! - `web-i18n/lang.<code>.json` for every language but Italian: one file per language,
 //!   `{"shell": {key: text}, "studio": {key: text}}`, with every shell table merged (a
 //!   key in two shell files fails the build) and Studio's table, which the wasm app
@@ -14,7 +14,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-const EMBEDDED: [&str; 2] = ["it", "en"];
+const EMBEDDED: [&str; 1] = ["it"];
 const FETCHED: [&str; 5] = ["en", "de", "es", "fr", "pt"];
 
 fn read(path: &Path) -> Map<String, Value> {

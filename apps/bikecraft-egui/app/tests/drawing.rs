@@ -457,3 +457,35 @@ fn switching_tabs_during_a_drag_keeps_the_shown_and_saved_document_equal() {
     assert_eq!(d.document, *d.history.document(), "what is shown is what Save writes");
     assert!(!d.dirty());
 }
+
+#[test]
+fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_project();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    a.form_select("station", "s1".into());
+    settle(&mut h);
+    let count = steps(&mut h).len();
+    let at = h.get_by_label("W").rect().center();
+    let before = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().value.clone();
+    drag(&mut h, at, at + egui::vec2(-16., 0.));
+    assert_eq!(steps(&mut h).len(), count + 1);
+    let a = app(&mut h);
+    a.open_command("profile");
+    a.form_select("member", "down_tube".into());
+    a.form_select("station", "s1".into());
+    let f = a.form().unwrap();
+    let width = f.field("s1.width_mm").unwrap().value.parse::<f64>().unwrap();
+    assert_eq!(width, (before.parse::<f64>().unwrap() * 2.).round() / 2. - 4.);
+    let i = f.fields.iter().position(|f| f.key == "s1.wall_mm").unwrap();
+    let reason = a.lang().t("section.last");
+    a.panel_mut().unwrap().draft[i] = "20".into();
+    settle(&mut h);
+    assert!(width < 40., "{width}");
+    h.get_by_label(reason);
+    app(&mut h).close_panel();
+    assert_eq!(steps(&mut h).len(), count + 1);
+}
