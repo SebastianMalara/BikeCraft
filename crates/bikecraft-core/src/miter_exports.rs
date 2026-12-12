@@ -842,12 +842,12 @@ impl<'a> Template<'a> {
 
     fn direction(&self) -> &'static str {
         self.language.choose(
-            "Stampa fuori. Traccia un solo riferimento lungo tutto il tubo.",
-            "Printed side out. Scribe one seam along the whole tube.",
-            "Druck außen. Eine Bezugslinie über die volle Rohrlänge anreißen.",
-            "Impresión fuera. Marca una línea a lo largo de todo el tubo.",
-            "Impression dehors. Tracer un seul repère sur toute la longueur.",
-            "Impressão fora. Trace uma linha em todo o tubo.",
+            "Stampa fuori. Allinea i segni ALTO lungo il tubo, non la linguetta.",
+            "Printed side out. Align TOP along one seam, not the tab edge.",
+            "Druck außen. OBEN auf einer Linie ausrichten, nicht am Laschenrand.",
+            "Impresión fuera. Alinea ARRIBA en una sola línea, no en la pestaña.",
+            "Face imprimée dehors. Aligner les traits HAUT sur un axe, pas le rabat.",
+            "Impressão fora. Alinhe TOPO numa só linha, não na aba.",
         )
     }
 
@@ -975,20 +975,7 @@ impl<'a> Template<'a> {
             9.,
             format!("{od} + {paper} {} mm", l.number(crate::bench::PAPER_MM, 2)),
         );
-        label(
-            12.,
-            37.,
-            9.,
-            l.choose(
-                "LATO STAMPATO ALL’ESTERNO · Unisci su ALTO, non sul bordo della linguetta.",
-                "PRINTED SIDE OUT · Match the TOP lines, not the tab edge.",
-                "DRUCK AUSSEN · OBEN an OBEN, nicht am Laschenrand.",
-                "IMPRESIÓN FUERA · Une en ARRIBA, no en la pestaña.",
-                "FACE IMPRIMÉE DEHORS · Aligner les traits HAUT, pas la languette.",
-                "IMPRESSÃO FORA · Unir no TOPO, não na aba.",
-            )
-            .into(),
-        );
+        label(12., 37., 9., self.direction().into());
         label(
             12.,
             43.,
@@ -1089,12 +1076,7 @@ impl<'a> Template<'a> {
             notes.quarters[1] = self.sides[0].into();
             notes.quarters[3] = self.sides[1].into();
         }
-        label(
-            12.,
-            71.,
-            9.,
-            format!("{} · {}", self.header, self.direction()),
-        );
+        label(12., 70., 9., self.header.clone());
         if let Some(h) = self.braze() {
             label(
                 12.,
@@ -1457,10 +1439,15 @@ impl<'a> Template<'a> {
                     (line[0], TOP - 2. - step),
                     (line[1], TOP + depth + 10. + step),
                 ] {
+                    // The vertical gauge is at x = 9 alongside the lower labels.
+                    let (x, anchor) = if y > TOP && x < 1. {
+                        (12., "start")
+                    } else {
+                        (12. + x, "middle")
+                    };
                     let _ = write!(
                         svg,
-                        r#"<text x="{:.6}" y="{y}" text-anchor="middle">{word}</text>"#,
-                        12. + x
+                        r#"<text x="{x:.6}" y="{y}" text-anchor="{anchor}">{word}</text>"#
                     );
                 }
             }
@@ -1854,7 +1841,7 @@ impl<'a> Template<'a> {
         self.pdf_text(
             &mut content,
             MARGIN,
-            height - 67.,
+            height - 65.5,
             9.,
             &format!(
                 "{}  {stock} {}",
@@ -2008,8 +1995,10 @@ impl<'a> Template<'a> {
                 ] {
                     let x = project(point)[0];
                     if (MARGIN - 0.01..=MARGIN + view_w + 0.01).contains(&x) {
-                        let place = (x - 1.05 * word.len() as f64)
-                            .clamp(7., width - 7. - 2.4 * word.len() as f64);
+                        let place = (x - 1.05 * word.len() as f64).clamp(
+                            if y < top { 11. } else { 7. },
+                            width - 7. - 2.4 * word.len() as f64,
+                        );
                         self.pdf_text(&mut content, place, y, 9., word);
                     }
                 }
@@ -2288,6 +2277,30 @@ mod tests {
             let text = String::from_utf8_lossy(&bytes).to_uppercase();
             assert!(text.contains("D820D720B02065737472656D6974E0"), "{text}");
         }
+    }
+
+    #[test]
+    fn long_bend_notes_do_not_share_a_line_with_seam_instructions() {
+        let template = Template::new(
+            "Right chainstay",
+            false,
+            [0., 15., 30., 45., 60.],
+            [vec![[0., 0.], [60., 0.]], Vec::new()],
+            None,
+        )
+        .localized(Language::En, "chain_drive_dropout")
+        .with_guides([0., -1., 0.], "round", Some(314.4), true);
+        let notes = template.notes();
+        let row = |word: &str| {
+            notes
+                .labels
+                .iter()
+                .find(|(_, _, _, s)| s.contains(word))
+                .unwrap()
+                .1
+        };
+        assert!(row("Bend starts") - row("Printed side out") > 4.);
+        assert!(template.svg().contains(r#"text-anchor="start">TOP 0°"#));
     }
 
     #[test]

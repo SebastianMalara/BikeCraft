@@ -909,7 +909,7 @@ fn template_sheet(
                 if *ghost { "1.5 1" } else { "" },
             );
         }
-        draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 67., &ink.text);
+        draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 65.5, &ink.text);
     } else {
         draw_text(
             &mut svg,
@@ -1038,7 +1038,8 @@ fn template_sheet(
                 for (p, y) in [(line[0], TOP - 2. - step), (line[1], bottom + 4. + step)] {
                     let [x, _] = map(p);
                     if (MARGIN - 0.01..=right + 0.01).contains(&x) {
-                        let place = (x - text_width(word, 3.2) / 2.).clamp(7., right - 10.);
+                        let place = (x - text_width(word, 3.2) / 2.)
+                            .clamp(if y > TOP { 11. } else { 7. }, right - 10.);
                         draw_text(&mut svg, &Line::new(place, 3.2, word), y, &ink.text);
                     }
                 }
