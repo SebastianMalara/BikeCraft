@@ -76,6 +76,14 @@ const names = requests => requests.filter(p => /catalog|\/i18n\/|\/c\/[0-9a-f]{1
         if (shots) await sw.page.screenshot({ path: path.join(shots, 'switch-es.png') });
         const saved2 = await sw.page.evaluate(() => localStorage.getItem('bikecraft-settings'));
         assert.match(saved2 || '', /lang:\s*"?Es/i);
+        // English aliases are available on demand, even in a fresh non-English session.
+        assert.ok(!names(sw.seen.requests).includes('lang.en.json'));
+        await sw.page.mouse.click(825, top + 600);
+        await sw.page.keyboard.press('s');
+        await sw.page.keyboard.type('stock', { delay: 40 });
+        await sw.page.waitForFunction(() => performance.getEntriesByName('bikecraft-i18n-en-ready').length > 0, null, { timeout: 30_000 });
+        assert.equal(names(sw.seen.requests).filter(n => n === 'lang.en.json').length, 1);
+        if (shots) await sw.page.screenshot({ path: path.join(shots, 'search-en-from-es.png') });
         assert.deepEqual(sw.seen.errors, []);
         await sw.context.close();
         console.log('Startup fetched the catalogue and only the active language; the language switch works; no console errors.');

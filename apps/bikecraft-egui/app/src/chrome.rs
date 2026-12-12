@@ -268,6 +268,10 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     if resp.changed() {
         selected = 0;
     }
+    // Search also matches English command labels in every language.
+    if resp.gained_focus() || resp.changed() {
+        crate::i18n::ensure_loaded(crate::i18n::Lang::En, ui.ctx());
+    }
     let results = commands::search(&app.search, lang, 10);
     let open = (focused || resp.has_focus()) && !app.search.trim().is_empty();
     if !open {
