@@ -68,7 +68,7 @@ def installed_tools(prefix, env):
 
 
 def browser(source, evidence, url, env):
-    command('node', source / 'scripts/selfhost_smoke.cjs', env={
+    command('node', source / 'scripts/selfhost_egui_smoke.cjs', env={
         **env, 'BIKECRAFT_STUDIO_URL': url, 'BIKECRAFT_UX_ARTIFACTS': str(evidence)})
     return json.loads((evidence / 'result.json').read_text())
 

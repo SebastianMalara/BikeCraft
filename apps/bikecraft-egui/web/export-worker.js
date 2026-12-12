@@ -25,6 +25,12 @@ function load() {
   return ready;
 }
 
+function isFatal(error) {
+  return error instanceof WebAssembly.RuntimeError
+    || error instanceof WebAssembly.CompileError
+    || error instanceof WebAssembly.LinkError;
+}
+
 self.onmessage = async ({ data: { id, job } }) => {
   try {
     if (!loaded) self.postMessage({ id, stage: 'loading' });
@@ -33,6 +39,7 @@ self.onmessage = async ({ data: { id, job } }) => {
     const out = run(job);
     self.postMessage({ id, ok: true, bytes: out.buffer }, [out.buffer]);
   } catch (error) {
-    self.postMessage({ id, ok: false, error: String(error?.message ?? error) });
+    // A fatal error makes the page terminate this worker and start a new one.
+    self.postMessage({ id, ok: false, fatal: isFatal(error), error: String(error?.message ?? error) });
   }
 };

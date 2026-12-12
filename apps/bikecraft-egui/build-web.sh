@@ -19,12 +19,12 @@ out="$CARGO_TARGET_DIR/web-dist"
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
-cargo build -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+cargo build --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"
 # Built on its own so its features (no embedded fonts) stay apart from the app's.
-cargo build -p bikecraft-export-wasm --lib --profile release-wasm --target wasm32-unknown-unknown
+cargo build --locked -p bikecraft-export-wasm --lib --profile release-wasm --target wasm32-unknown-unknown
 [ -d "$gen/web-i18n" ] || { echo "build-web.sh: no web-i18n in the build output ($gen)" >&2; exit 1; }
 rm -rf "$out" && mkdir -p "$out"
 wasm-bindgen --target web --no-typescript --out-dir "$out" \

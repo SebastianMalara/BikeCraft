@@ -90,6 +90,10 @@ thread_local! {
     static STATE: RefCell<HashMap<u64, Compare>> = RefCell::default();
 }
 
+pub(crate) fn close_tab(id: u64) {
+    STATE.with(|state| state.borrow_mut().remove(&id));
+}
+
 fn with<R>(app: &BikeCraftApp, f: impl FnOnce(&mut Compare) -> R) -> R {
     STATE.with(|state| f(state.borrow_mut().entry(app.doc().id).or_default()))
 }
@@ -1044,6 +1048,31 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_a_project_releases_only_that_tabs_comparison() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        app.open_sample();
+        let closed_id = app.doc().id;
+        let reference = app.doc().document.clone();
+        set_reference(&app, Some(reference), "Saved revision".into(), None);
+        load_photo(&mut app, "reference.jpg", include_bytes!("../../tests/data/photo-16x8.jpg")).unwrap();
+        current(&app).unwrap();
+        with(&app, |c| assert!(c.reference.is_some() && c.photo.is_some() && c.cache.is_some()));
+
+        app.open_sample();
+        let remaining_id = app.doc().id;
+        current(&app).unwrap();
+        app.request_close(0);
+
+        assert_eq!(app.docs.len(), 1);
+        assert_eq!(app.doc().id, remaining_id);
+        STATE.with(|state| {
+            let state = state.borrow();
+            assert!(!state.contains_key(&closed_id), "the closed project still owns its Compare data");
+            assert!(state[&remaining_id].cache.is_some());
+        });
+    }
 
     #[test]
     fn base64_matches_the_standard_alphabet() {

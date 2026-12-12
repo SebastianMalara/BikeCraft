@@ -2,7 +2,9 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
+import time
 
 import pytest
 
@@ -926,6 +928,45 @@ def test_freecad_studio_step_download_and_format_boundaries(studio, tmp_path, mo
     Path(outputs['step']['path']).write_bytes(b'tampered')
     assert request(studio, 'GET', step['download'])[0] == 404
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_freecad_studio_prunes_old_direct_exports(studio, tmp_path, monkeypatch):
+    import bikecraft.freecad_export as exporter
+    import bikecraft.studio as module
+
+    monkeypatch.setattr(module, 'output_root', lambda: tmp_path)
+    _, initial = request(studio, 'GET', '/api/project')
+    payload = {'document': initial['document'], 'core': initial['core']}
+    token = initial['token']
+    generated = []
+
+    def build(snapshot, base):
+        folder = base / f'freecad-{len(generated)}'
+        folder.mkdir(parents=True)
+        file = folder / 'model.FCStd'
+        file.write_bytes(b'PK archive ' + str(len(generated)).encode())
+        generated.append(file)
+        return {'path': str(file), 'sha256': hashlib.sha256(file.read_bytes()).hexdigest(),
+                'document_sha256': hashlib.sha256(json.dumps(snapshot, sort_keys=True, separators=(',', ':'),
+                                                              allow_nan=False).encode()).hexdigest(),
+                'profile': 'frame', 'freecad_version': '1.1.4'}
+
+    monkeypatch.setattr(exporter, 'build_new_freecad', build)
+    code, old = request(studio, 'POST', '/api/freecad-build', payload, token)
+    assert code == 200, old
+    ancient = time.time() - 40 * 86400
+    os.utime(generated[0].parent, (ancient, ancient))
+    # An explicit CLI output outside the Studio directory is not pruned.
+    saved = tmp_path / 'freecad-saved'
+    saved.mkdir()
+    (saved / 'model.FCStd').write_bytes(b'CLI output')
+    code, recent = request(studio, 'POST', '/api/freecad-build', payload, token)
+    assert code == 200, recent
+    assert not generated[0].parent.exists()
+    assert request(studio, 'GET', old['download'])[0] == 404
+    assert generated[-1].parent.exists()
+    assert request(studio, 'GET', recent['download'], raw_response=True)[0] == 200
+    assert saved.is_dir() and (saved / 'model.FCStd').read_bytes() == b'CLI output'
 
 
 @pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD runtime')

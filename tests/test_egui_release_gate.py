@@ -28,5 +28,5 @@ def test_web_build_refuses_to_run_without_wasm_opt_in_the_gate(tmp_path):
 def test_release_gate_runs_the_egui_workspace():
     gate = (EGUI.parents[1] / 'scripts' / 'verify-local.sh').read_text()
     for step in ('cd apps/bikecraft-egui', 'cargo test --workspace --locked', '--target wasm32-unknown-unknown -- -D warnings',
-                 'BIKECRAFT_REQUIRE_WASM_OPT=1 ./build-web.sh', 'tools/check-startup-size.sh'):
+                 'scripts/release_online.py', '--no-deploy --expect-commit'):
         assert step in gate, step

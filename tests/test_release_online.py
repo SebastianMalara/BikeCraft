@@ -14,6 +14,7 @@ import pytest
 @pytest.fixture
 def release(monkeypatch, tmp_path):
     path = Path(__file__).resolve().parents[1] / 'scripts' / 'release_online.py'
+    monkeypatch.syspath_prepend(str(path.parent))
     spec = importlib.util.spec_from_file_location('release_online', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -27,10 +28,9 @@ def make_bundle(release, monkeypatch):
     bundle = release.BUNDLE
     bundle.mkdir()
     build = 'b' * 20
-    (bundle / 'version.json').write_text(json.dumps({'build_id': build, 'commit': 'a' * 40}))
-    (bundle / 'static-demo-config.json').write_text(json.dumps({'build_id': build}))
+    (bundle / 'version.json').write_text(json.dumps({'build_id': build, 'commit': 'a' * 40, 'studio': 'egui'}))
     (bundle / 'privacy-config.json').write_text(json.dumps({'hosting': {'logs_enabled': None}}))
-    (bundle / 'index.html').write_text(f'<meta name="bikecraft-build" content="{build}">')
+    (bundle / 'index.html').write_text(f'<meta name="bikecraft-build" content="{build}"><canvas id="bikecraft_canvas"></canvas>')
     manifest = {'source': {'commit': 'a' * 40, 'tracked_worktree_clean': True},
                 'build_id': build, 'privacy': {'complete': True}, 'files': []}
     for path in bundle.iterdir():
@@ -136,9 +136,9 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     proposal.write_text(json.dumps(original))
 
     def check_build(command, **kwargs):
-        assert command[1] == 'scripts/build_static_bundle.py'
+        if command[1] != 'scripts/stage_egui_online.py':
+            return
         path = Path(command[command.index('--privacy-config') + 1])
-        assert kwargs['env']['BIKECRAFT_EXPECT_PRIVACY_CONFIG'] == str(path)
         config = json.loads(path.read_text())
         assert config == {**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
                                                  'effective_at': day}}
@@ -151,14 +151,14 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
-@pytest.mark.parametrize('asset_available', [True, False])
-def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, asset_available):
+@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header'])
+def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
     wasm = b'\x00asm'
     cache = 'public, max-age=31536000, immutable'
     manifest['compiled_assets'] = [{'path': path, 'sha256': hashlib.sha256(wasm).hexdigest()}]
-    manifest['headers'] = {'values': {}, 'runtime_cache': cache}
+    manifest['headers'] = {'values': {'X-Frame-Options': 'DENY'}, 'runtime_cache': cache}
     (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
     browser_calls, requests, delays = [], [], []
 
@@ -166,14 +166,15 @@ def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, a
         suffix = url.removeprefix('https://release.example/')
         if suffix == path:
             requests.append(suffix)
-            if asset_available and len(requests) == 2:
+            if fault != 'missing_wasm' and len(requests) == 2:
                 return 200, {'content-type': 'application/wasm', 'cache-control': cache}, wasm
             return 404, {'content-type': 'text/html'}, b'<html>Missing</html>'
         if suffix == 'version.json':
             return 200, {}, (release.BUNDLE / suffix).read_bytes()
         if suffix == '':
-            return 200, {}, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
-        if suffix == 'privacy.html?lang=de':
+            headers = {} if fault == 'missing_security_header' else {'x-frame-options': 'DENY'}
+            return 200, headers, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
+        if suffix in ('privacy.html?lang=de', 'privacy?lang=de'):
             return 200, {}, b'<html>'
         assert suffix in ('_headers', 'api/project')
         return 404, {}, b''
@@ -181,7 +182,12 @@ def test_live_check_retries_a_missing_fingerprinted_wasm(release, monkeypatch, a
     monkeypatch.setattr(release, 'fetch', fetch)
     monkeypatch.setattr(release.time, 'sleep', delays.append)
     monkeypatch.setattr(release, 'run', lambda command, **kwargs: browser_calls.append(command))
-    if asset_available:
+    if fault == 'missing_security_header':
+        with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls and not requests
+        return
+    if fault is None:
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
     else:
@@ -213,6 +219,9 @@ def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
         assert mode == 'live-fails', 'no-deploy must never contact the live site'
         raise release.ReleaseError('live check failed')
     monkeypatch.setattr(release, 'check_live', live)
+    def staged(build, env):
+        release.run(['node', 'scripts/egui_release_smoke.cjs', 'http://127.0.0.1/', build], env=env)
+    monkeypatch.setattr(release, 'check_staged', staged)
     args = ['release_online.py', '--account-id', 'account']
     if mode != 'live-fails':
         args.append('--no-deploy')
@@ -223,9 +232,9 @@ def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
         env = kwargs['env']
         assert 'CLOUDFLARE_API_TOKEN' not in env
         assert env['PYTHONPATH'] == str(release.ROOT / 'src')
-        assert env['BIKECRAFT_CORE_BINARY'] == str(release.ROOT / 'target/release/bikecraft-core-cli')
-    assert '--build-core' in commands[0][0] and '--build-wasm' in commands[0][0]
-    assert any('scripts/online_host_parity.cjs' in command for command, _ in commands)
+        assert 'BIKECRAFT_CORE_BINARY' not in env
+    assert commands[0][0][1] == 'apps/bikecraft-egui/build-web.sh'
+    assert any('scripts/egui_release_smoke.cjs' in command for command, _ in commands)
     captured = capsys.readouterr()
     assert 'hosting.logs_enabled = null (unconfirmed)' in captured.out
     if mode == 'live-fails':

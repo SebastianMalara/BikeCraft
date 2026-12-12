@@ -30,7 +30,6 @@
   };
 </script>
 <script type="module">
-  import init from "./bikecraft.js";
   // Started before the module download so they arrive alongside it (main.rs waits for
   // them before the first frame): the component catalogue (deploy/stage-preview.sh
   // gives it its own fingerprinted, long-cached address) and the active language's
@@ -50,6 +49,7 @@
   window.bikecraftLang?.catch(() => {});
   // The app removes the loader when its first frame is drawn (window.bikecraftFirstFrame).
   try {
+    const { default: init } = await import("./bikecraft.js");
     await init();
   } catch (e) {
     window.bikecraftFailed(`BikeCraft could not start: ${e}. Reload the page to try again.`);

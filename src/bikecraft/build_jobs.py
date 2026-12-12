@@ -45,6 +45,15 @@ TIMEOUT_SECONDS = 300
 RETENTION_DAYS = 30
 
 
+def retention_days():
+    """Age limit for finished outputs; a bad or non-positive setting keeps the default."""
+    try:
+        days = float(os.environ.get('BIKECRAFT_JOB_RETENTION_DAYS') or RETENTION_DAYS)
+    except ValueError:
+        return RETENTION_DAYS
+    return days if math.isfinite(days) and days > 0 else RETENTION_DAYS
+
+
 def build_body_names(validation):
     checks = json.loads(validation.read_text())['native_roundtrip']['body_checks']
     return [check['body'] for check in checks]
@@ -109,13 +118,7 @@ class BuildJobs:
 
     def _prune(self):
         """Delete finished jobs untouched for the retention period (under the lock)."""
-        try:
-            days = float(os.environ.get('BIKECRAFT_JOB_RETENTION_DAYS') or RETENTION_DAYS)
-        except ValueError:
-            days = RETENTION_DAYS
-        if not (math.isfinite(days) and days > 0):  # '0' or 'nan' would delete fresh results
-            days = RETENTION_DAYS
-        cutoff = time.time() - days * 86400
+        cutoff = time.time() - retention_days() * 86400
         for folder in self.root.iterdir():
             if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir(): continue
             try:

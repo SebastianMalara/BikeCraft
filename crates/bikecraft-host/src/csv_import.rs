@@ -262,6 +262,20 @@ impl Iterator for Records<'_> {
     type Item = Result<Vec<String>, String>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        fn add_char(field: &mut String, length: &mut usize, ch: char) -> Result<(), String> {
+            if *length >= FIELD_LIMIT {
+                return Err(format!("field larger than field limit ({FIELD_LIMIT})"));
+            }
+            *length += 1;
+            field.push(ch);
+            Ok(())
+        }
+
+        fn push_field(record: &mut Vec<String>, field: &mut String, length: &mut usize) {
+            record.push(std::mem::take(field));
+            *length = 0;
+        }
+
         if self.done {
             return None;
         }
@@ -273,14 +287,6 @@ impl Iterator for Records<'_> {
             for c in line.chars().map(Some).chain([None]) {
                 let newline = matches!(c, Some('\n' | '\r'));
                 let end = c.is_none();
-                let mut add = |field: &mut String, ch: char| -> Result<(), String> {
-                    if length >= FIELD_LIMIT {
-                        return Err(format!("field larger than field limit ({FIELD_LIMIT})"));
-                    }
-                    length += 1;
-                    field.push(ch);
-                    Ok(())
-                };
                 if state == State::StartRecord {
                     if end {
                         break;
@@ -295,7 +301,7 @@ impl Iterator for Records<'_> {
                     match state {
                         State::StartField => {
                             if newline || end {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                                 state = if end {
                                     State::StartRecord
                                 } else {
@@ -304,25 +310,25 @@ impl Iterator for Records<'_> {
                             } else if c == Some('"') {
                                 state = State::InQuoted;
                             } else if c == Some(self.delimiter) {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                             } else {
-                                add(&mut field, c.unwrap())?;
+                                add_char(&mut field, &mut length, c.unwrap())?;
                                 state = State::InField;
                             }
                         }
                         State::InField => {
                             if newline || end {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                                 state = if end {
                                     State::StartRecord
                                 } else {
                                     State::EatCrnl
                                 };
                             } else if c == Some(self.delimiter) {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                                 state = State::StartField;
                             } else {
-                                add(&mut field, c.unwrap())?;
+                                add_char(&mut field, &mut length, c.unwrap())?;
                             }
                         }
                         State::InQuoted => {
@@ -330,19 +336,19 @@ impl Iterator for Records<'_> {
                                 if ch == '"' {
                                     state = State::QuoteInQuoted;
                                 } else {
-                                    add(&mut field, ch)?;
+                                    add_char(&mut field, &mut length, ch)?;
                                 }
                             }
                         }
                         State::QuoteInQuoted => {
                             if c == Some('"') {
-                                add(&mut field, '"')?;
+                                add_char(&mut field, &mut length, '"')?;
                                 state = State::InQuoted;
                             } else if c == Some(self.delimiter) {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                                 state = State::StartField;
                             } else if newline || end {
-                                record.push(std::mem::take(&mut field));
+                                push_field(&mut record, &mut field, &mut length);
                                 state = if end {
                                     State::StartRecord
                                 } else {
@@ -371,7 +377,6 @@ impl Iterator for Records<'_> {
             if state == State::StartRecord {
                 return Some(Ok(record));
             }
-            length = 0;
         }
         self.done = true;
         if !field.is_empty() || state == State::InQuoted {
@@ -1203,6 +1208,26 @@ mod tests {
         assert_eq!(
             validate_preset(&bad).unwrap_err().message,
             "Unit mm is not valid for head_angle"
+        );
+    }
+
+    #[test]
+    fn field_limit_applies_per_logical_field() {
+        // Three 50,000-character fields on one row exceed FIELD_LIMIT (131,072)
+        // combined, but each logical field fits.
+        let wide = "a".repeat(50_000);
+        let row = format!("{wide},{wide},{wide}\n");
+        let parsed = Records::new(&row, ',').collect::<Vec<_>>();
+        assert_eq!(parsed, vec![Ok(vec![wide.clone(), wide.clone(), wide])]);
+
+        // A single quoted field spread across physical lines must still fail
+        // once its total character count exceeds FIELD_LIMIT.
+        let line = "b".repeat(20_000);
+        let multiline = format!("\"{}\"\n", vec![line; 10].join("\n"));
+        let err = Records::new(&multiline, ',').next().unwrap().unwrap_err();
+        assert_eq!(
+            err,
+            format!("field larger than field limit ({FIELD_LIMIT})")
         );
     }
 }

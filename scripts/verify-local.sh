@@ -36,7 +36,7 @@ export BIKECRAFT_PYTHON="$BIKECRAFT_PY312"
 export BIKECRAFT_OUTPUT_DIR="$logs/output"
 export BIKECRAFT_STUDIO_URL="http://127.0.0.1:$port"
 export BIKECRAFT_UX_ARTIFACTS="$logs/ux"
-export CARGO_TARGET_DIR="$PWD/target"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 export BIKECRAFT_CORE_BINARY="$CARGO_TARGET_DIR/release/bikecraft-core-cli"
 unset BIKECRAFT_INTEGRATION BIKECRAFT_RUST_INTEGRATION
 mkdir -p "$BIKECRAFT_UX_ARTIFACTS"
@@ -68,14 +68,13 @@ echo "Verifying $revision. Logs at $logs"
 # startup module against its brotli budget.
 (
   cd apps/bikecraft-egui
-  export CARGO_TARGET_DIR="$PWD/target"
   cargo fmt --all -- --check
   cargo clippy --workspace --all-targets --locked -- -D warnings
   cargo clippy --workspace --locked --target wasm32-unknown-unknown -- -D warnings
   cargo test --workspace --locked
-  BIKECRAFT_REQUIRE_WASM_OPT=1 ./build-web.sh
-  tools/check-startup-size.sh "$CARGO_TARGET_DIR/web-dist"
 ) 2>&1 | tee "$logs/egui.log"
+BIKECRAFT_UX_ARTIFACTS="$logs/egui-ux" "$BIKECRAFT_PY312" scripts/release_online.py \
+  --no-deploy --expect-commit "$revision" 2>&1 | tee "$logs/online-stage.log"
 
 verify() {
   local name=$1

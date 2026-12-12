@@ -177,6 +177,39 @@ pub fn save(store: &mut dyn Store, document: &Value, note_text: &str, archived_a
     Ok((row, true))
 }
 
+/// Run the entire read/modify/write under the same exclusive lock in every tab.
+#[cfg(target_family = "wasm")]
+pub(crate) fn save_web(
+    document: Value,
+    note: String,
+    archived_at: String,
+    ctx: egui::Context,
+) -> std::sync::mpsc::Receiver<Result<(Row, bool), Error>> {
+    use wasm_bindgen::{closure::Closure, prelude::wasm_bindgen};
+
+    #[wasm_bindgen(inline_js = "
+        export async function lock_archive(key, save) {
+            return navigator.locks.request(key, save);
+        }
+    ")]
+    extern "C" {
+        fn lock_archive(key: &str, save: &Closure<dyn FnMut()>) -> js_sys::Promise;
+    }
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = tx.clone();
+        let save_revision = Closure::once(move || {
+            let _ = result.send(save(&mut crate::store::Local, &document, &note, archived_at));
+        });
+        if wasm_bindgen_futures::JsFuture::from(lock_archive(KEY, &save_revision)).await.is_err() {
+            let _ = tx.send(Err(Error::Unavailable));
+        }
+        ctx.request_repaint();
+    });
+    rx
+}
+
 /// Archived revisions whose name contains `query` (case-insensitive), newest first.
 pub fn list(store: &dyn Store, query: &str) -> Result<Vec<Row>, Error> {
     if query.encode_utf16().count() > QUERY_MAX {
