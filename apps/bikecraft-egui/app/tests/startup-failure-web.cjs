@@ -21,6 +21,15 @@ async function message(page) {
     try {
         const context = await browser.newContext({ viewport: { width: 1650, height: 962 } });
 
+        // The JavaScript glue download breaks (#281).
+        const noGlue = await context.newPage();
+        await noGlue.route(/bikecraft\.js$/, route => route.abort());
+        await noGlue.goto(base.href);
+        const glueFailed = await message(noGlue);
+        assert.match(glueFailed, /BikeCraft could not start/);
+        assert.equal(await noGlue.getAttribute('#loading', 'role'), 'alert');
+        if (shots) await noGlue.screenshot({ path: path.join(shots, 'glue-failed.png') });
+
         // The module download breaks.
         const broken = await context.newPage();
         await broken.route(/bikecraft_bg\.wasm/, route => route.abort());
