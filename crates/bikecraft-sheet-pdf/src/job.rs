@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -63,6 +63,9 @@ pub enum Job {
         seam: String,
         labels: Vec<[String; 4]>,
     },
+    /// #294: every miter template in one PDF ([`crate::miter_pack`]), laid out and
+    /// drawn in the worker so the startup module keeps no page code.
+    MiterPack { data: Value },
 }
 
 /// The envelope the worker receives: `{"version": VERSION, "job": {...}}`.
@@ -125,6 +128,7 @@ impl Job {
                 seam,
                 labels,
             } => crate::encode(&crate::workshop::label_sheets(&paper, &seam, &labels)),
+            Self::MiterPack { data } => crate::miter_pack::encode(data),
         }
     }
 

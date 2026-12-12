@@ -1,0 +1,1164 @@
+//! #294: every miter template in one PDF, drawn by the export worker.
+//!
+//! The app prepares one [`Pack`] as JSON: the contents rows in build order, the
+//! project's paper choice, the interface strings, and each template's 1:1
+//! geometry in millimetres (the core's `template_geometry`). This module lays the
+//! templates out on the paper exactly as the single-joint PDF does (same margins,
+//! 15 mm tile overlap, registration crosses and 100 mm bar), writes a contents
+//! page first, and puts the project, joint, tube, end, page and tile in the header
+//! of every page. The page drawing lives here, outside the startup module: the
+//! browser builds load it in the export worker on the first export.
+//!
+//! The layout is plain SVG pages (millimetres) handed to [`crate::encode_pages`],
+//! so the text uses the same DejaVu faces as every other export.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::Sheet;
+
+/// Templates can tile over several sheets; the pack is capped here.
+pub const MAX_PAGES: usize = 120;
+
+const MARGIN: f64 = 12.;
+/// Height of the page header; the template body starts below it.
+const TOP: f64 = 50.;
+/// Height of the footer (alignment note, 100 mm bar and its caption).
+const FOOTER: f64 = 33.;
+/// How much neighbouring tiles repeat, so crosses can be aligned.
+const OVERLAP: f64 = 15.;
+const LINE_STEP: f64 = 1.45;
+
+/// How many sheets the pack takes (tests and the progress card).
+pub fn page_count(data: Value) -> Result<usize, String> {
+    let pack: Pack =
+        serde_json::from_value(data).map_err(|e| format!("Invalid miter pack: {e}"))?;
+    Ok(pages(&pack)?.len())
+}
+
+/// One combined templates PDF.
+pub fn encode(data: Value) -> Result<Vec<u8>, String> {
+    let pack: Pack =
+        serde_json::from_value(data).map_err(|e| format!("Invalid miter pack: {e}"))?;
+    let pages = pages(&pack)?;
+    crate::encode_pages(&pages, MAX_PAGES)
+}
+
+/// The paper, the interface strings and the rows the app sends.
+#[derive(Deserialize, Serialize)]
+struct Pack {
+    project: String,
+    paper: String,
+    #[serde(default)]
+    ink: Option<[[u8; 3]; 3]>,
+    #[serde(default)]
+    notes: Vec<String>,
+    /// The interface language of the project: the page text below.
+    language: String,
+    rows: Vec<Row>,
+    templates: Vec<Template>,
+}
+
+/// The page text, in the project's language. Printed output follows the
+/// template PDFs the core writes, which keep their own translations too.
+struct Words {
+    title: &'static str,
+    contents: &'static str,
+    page: &'static str,
+    tile: &'static str,
+    print: &'static str,
+    print_check: &'static str,
+    align: &'static str,
+    joint: &'static str,
+    tube: &'static str,
+    end: &'static str,
+    pages: &'static str,
+    status: &'static str,
+    skipped: &'static str,
+    range: &'static str,
+    top: &'static str,
+    bottom: &'static str,
+    no_pages: &'static str,
+}
+
+fn words(language: &str) -> Words {
+    match language {
+        "en" => Words {
+            title: "All miter templates 1:1",
+            contents: "Contents",
+            page: "Page {page} of {total}",
+            tile: "Tile row {row} of {rows}, column {column} of {columns}",
+            print: "Print at 100% / Actual size. Turn off Fit to page.",
+            print_check: "Print check: 100 mm",
+            align: "Align crosses. Content overlap: {overlap} mm.",
+            joint: "Joint",
+            tube: "Tube",
+            end: "End",
+            pages: "Pages",
+            status: "Status",
+            skipped: "Skipped joints",
+            range: "{from}–{to}",
+            top: "TOP",
+            bottom: "BOTTOM",
+            no_pages: "—",
+        },
+        "de" => Words {
+            title: "Alle Ausklinkschablonen 1:1",
+            contents: "Inhalt",
+            page: "Seite {page} von {total}",
+            tile: "Kachel Zeile {row} von {rows}, Spalte {column} von {columns}",
+            print: "Bei 100 % drucken / Tatsächliche Größe. „An Seite anpassen“ ausschalten.",
+            print_check: "Druckkontrolle: 100 mm",
+            align: "Passkreuze ausrichten. Überlappung: {overlap} mm.",
+            joint: "Verbindung",
+            tube: "Rohr",
+            end: "Ende",
+            pages: "Seiten",
+            status: "Status",
+            skipped: "Übersprungene Verbindungen",
+            range: "{from}–{to}",
+            top: "OBEN",
+            bottom: "UNTEN",
+            no_pages: "—",
+        },
+        "es" => Words {
+            title: "Todas las plantillas de entallado 1:1",
+            contents: "Contenido",
+            page: "Página {page} de {total}",
+            tile: "Mosaico fila {row} de {rows}, columna {column} de {columns}",
+            print: "Imprimir al 100 % / Tamaño real. Desactiva «Ajustar a la página».",
+            print_check: "Control de impresión: 100 mm",
+            align: "Alinea las cruces. Solape del contenido: {overlap} mm.",
+            joint: "Unión",
+            tube: "Tubo",
+            end: "Extremo",
+            pages: "Páginas",
+            status: "Estado",
+            skipped: "Uniones omitidas",
+            range: "{from}–{to}",
+            top: "ARRIBA",
+            bottom: "ABAJO",
+            no_pages: "—",
+        },
+        "fr" => Words {
+            title: "Tous les gabarits de grugeage 1:1",
+            contents: "Sommaire",
+            page: "Page {page} sur {total}",
+            tile: "Tuile ligne {row} sur {rows}, colonne {column} sur {columns}",
+            print: "Imprimer à 100 % / Taille réelle. Désactivez « Ajuster à la page ».",
+            print_check: "Contrôle d’impression : 100 mm",
+            align: "Alignez les croix. Chevauchement : {overlap} mm.",
+            joint: "Jonction",
+            tube: "Tube",
+            end: "Extrémité",
+            pages: "Pages",
+            status: "État",
+            skipped: "Jonctions ignorées",
+            range: "{from}–{to}",
+            top: "HAUT",
+            bottom: "BAS",
+            no_pages: "—",
+        },
+        "pt" => Words {
+            title: "Todos os moldes de entalhe 1:1",
+            contents: "Conteúdo",
+            page: "Página {page} de {total}",
+            tile: "Mosaico linha {row} de {rows}, coluna {column} de {columns}",
+            print: "Imprimir a 100 % / Tamanho real. Desative «Ajustar à página».",
+            print_check: "Controlo de impressão: 100 mm",
+            align: "Alinhe as cruzes. Sobreposição: {overlap} mm.",
+            joint: "Junção",
+            tube: "Tubo",
+            end: "Extremidade",
+            pages: "Páginas",
+            status: "Estado",
+            skipped: "Junções ignoradas",
+            range: "{from}–{to}",
+            top: "TOPO",
+            bottom: "FUNDO",
+            no_pages: "—",
+        },
+        _ => Words {
+            title: "Tutte le dime intestature 1:1",
+            contents: "Contenuti",
+            page: "Pagina {page} di {total}",
+            tile: "Riquadro riga {row} di {rows}, colonna {column} di {columns}",
+            print: "Stampa al 100% / Dimensioni reali. Disattiva «Adatta alla pagina».",
+            print_check: "Controllo stampa: 100 mm",
+            align: "Allinea le croci. Sovrapposizione del contenuto: {overlap} mm.",
+            joint: "Giunzione",
+            tube: "Tubo",
+            end: "Estremità",
+            pages: "Pagine",
+            status: "Stato",
+            skipped: "Giunzioni saltate",
+            range: "{from}–{to}",
+            top: "ALTO",
+            bottom: "BASSO",
+            no_pages: "—",
+        },
+    }
+}
+
+/// One joint of the pack: every joint the window offers is a row.
+#[derive(Deserialize, Serialize)]
+struct Row {
+    joint: String,
+    tube: String,
+    spec: String,
+    end: String,
+    status: String,
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+/// One template to draw, and the row it belongs to.
+#[derive(Deserialize, Serialize)]
+struct Template {
+    row: usize,
+    joint: String,
+    tube: String,
+    end: String,
+    geometry: Geometry,
+}
+
+/// The core's `template_geometry`: 1:1 paths and their captions.
+#[derive(Deserialize, Serialize)]
+struct Geometry {
+    width: f64,
+    depth: f64,
+    clock: Vec<[[f64; 2]; 2]>,
+    outer: Vec<[f64; 2]>,
+    inner: Vec<[f64; 2]>,
+    #[serde(default)]
+    mark: Vec<[f64; 2]>,
+    #[serde(default)]
+    mark_caption: String,
+    #[serde(default)]
+    mark_at: Option<[f64; 2]>,
+    #[serde(default)]
+    hole_paths: Vec<Vec<[f64; 2]>>,
+    #[serde(default)]
+    hole_labels: Vec<HoleLabel>,
+    #[serde(default)]
+    flat: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+struct HoleLabel {
+    text: String,
+    x: f64,
+    y: f64,
+}
+
+/// One template tile on the paper.
+struct Plan {
+    row: usize,
+    column: usize,
+    line: usize,
+    columns: usize,
+    lines: usize,
+    origin: [f64; 2],
+}
+
+fn paper_size(id: &str) -> Result<[f64; 2], String> {
+    match id {
+        "a4" => Ok([210., 297.]),
+        "a3" => Ok([297., 420.]),
+        "letter" => Ok([215.9, 279.4]),
+        _ => Err(format!("Unknown paper size {id}")),
+    }
+}
+
+fn paper_label(id: &str) -> String {
+    match id {
+        "letter" => "Letter".into(),
+        other => other.to_uppercase(),
+    }
+}
+
+/// How many sheets `span` millimetres take at `space` per sheet.
+fn count(span: f64, space: f64) -> usize {
+    1 + ((span - space).max(0.) / (space - OVERLAP)).ceil() as usize
+}
+
+/// The tile plan of every template, in build order.
+fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
+    let paper = paper_size(&pack.paper)?;
+    let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
+    let mut seen = vec![false; pack.rows.len()];
+    let mut out = Vec::new();
+    for template in &pack.templates {
+        let Some(claimed) = seen.get_mut(template.row) else {
+            return Err("Invalid miter pack: a template has no contents row.".into());
+        };
+        if std::mem::replace(claimed, true) {
+            return Err("Invalid miter pack: two templates on one contents row.".into());
+        }
+        let columns = count(template.geometry.width, viewport[0]);
+        let lines = count(template.geometry.depth + 5., viewport[1]);
+        for index in 0..columns * lines {
+            let (column, line) = (index % columns, index / columns);
+            out.push(Plan {
+                row: template.row,
+                column,
+                line,
+                columns,
+                lines,
+                origin: [
+                    column as f64 * (viewport[0] - OVERLAP),
+                    line as f64 * (viewport[1] - OVERLAP),
+                ],
+            });
+        }
+    }
+    Ok((out, paper))
+}
+
+/// The contents page (or pages) and every template page.
+fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
+    let (plans, paper) = plans(pack)?;
+    if plans.is_empty() {
+        return Err("Nothing to print.".into());
+    }
+    // A row's page numbers need the contents page count, and the contents page
+    // count does not depend on the numbers themselves: lay it out once, then
+    // again with the first template page known.
+    let words = words(&pack.language);
+    let first = paginate(contents_blocks(pack, &words, &plans, 0), paper[1]);
+    let blocks = contents_blocks(pack, &words, &plans, first.len() + 1);
+    let contents_pages = paginate(blocks, paper[1]);
+    debug_assert_eq!(contents_pages.len(), first.len());
+    let total = contents_pages.len() + plans.len();
+
+    let ink = Ink::new(pack.ink);
+    let mut sheets = Vec::with_capacity(total);
+    for (index, blocks) in contents_pages.iter().enumerate() {
+        sheets.push(contents_sheet(
+            pack,
+            &words,
+            &ink,
+            paper,
+            index + 1,
+            total,
+            blocks,
+        ));
+    }
+    for (index, plan) in plans.iter().enumerate() {
+        sheets.push(template_sheet(
+            pack,
+            &words,
+            &ink,
+            paper,
+            plan,
+            contents_pages.len() + 1 + index,
+            total,
+        ));
+    }
+    Ok(sheets)
+}
+
+// ----- contents -------------------------------------------------------------------------------
+
+/// A line of the contents page, in millimetres from the left margin.
+#[derive(Clone)]
+struct Line {
+    x: f64,
+    right: Option<f64>,
+    size: f64,
+    text: String,
+    dim: bool,
+    bold: bool,
+}
+
+impl Line {
+    fn new(x: f64, size: f64, text: impl Into<String>) -> Self {
+        Self {
+            x,
+            right: None,
+            size,
+            text: text.into(),
+            dim: false,
+            bold: false,
+        }
+    }
+    fn right(mut self, right: f64) -> Self {
+        self.right = Some(right);
+        self
+    }
+    fn dim(mut self) -> Self {
+        self.dim = true;
+        self
+    }
+    fn bold(mut self) -> Self {
+        self.bold = true;
+        self
+    }
+    fn height(&self) -> f64 {
+        self.size * LINE_STEP
+    }
+}
+
+#[derive(Clone)]
+struct Block {
+    /// One entry per printed row; a table row has one line per column.
+    rows: Vec<Vec<Line>>,
+    /// The column titles, repeated when the table breaks across pages.
+    table_header: bool,
+    /// A table row (its header is repeated when the table continues).
+    table_row: bool,
+}
+
+impl Block {
+    fn line(line: Line) -> Self {
+        Self {
+            rows: vec![vec![line]],
+            table_header: false,
+            table_row: false,
+        }
+    }
+    fn header(lines: Vec<Line>) -> Self {
+        Self {
+            rows: vec![lines],
+            table_header: true,
+            table_row: false,
+        }
+    }
+    fn row(lines: Vec<Line>) -> Self {
+        Self {
+            rows: vec![lines],
+            table_header: false,
+            table_row: true,
+        }
+    }
+    fn height(&self) -> f64 {
+        self.rows.iter().map(|row| row_height(row)).sum()
+    }
+}
+
+fn row_height(row: &[Line]) -> f64 {
+    row.iter().map(Line::height).fold(0., f64::max)
+}
+
+/// Fit `text` in `width` millimetres at `size`, cutting it with an ellipsis.
+fn fit(text: &str, width: f64, size: f64) -> String {
+    if text_width(text, size) <= width {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for c in text.chars() {
+        let next = format!("{out}{c}…");
+        if text_width(&next, size) > width {
+            break;
+        }
+        out.push(c);
+    }
+    out.push('…');
+    out
+}
+
+/// Split `text` into lines of at most `width` millimetres.
+fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let next = if line.is_empty() {
+            word.to_string()
+        } else {
+            format!("{line} {word}")
+        };
+        if text_width(&next, size) <= width {
+            line = next;
+            continue;
+        }
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+        }
+        if text_width(word, size) <= width {
+            line = word.to_string();
+        } else {
+            // A word longer than the column: break it.
+            let mut piece = String::new();
+            for c in word.chars() {
+                if text_width(&format!("{piece}{c}"), size) > width && !piece.is_empty() {
+                    lines.push(std::mem::take(&mut piece));
+                }
+                piece.push(c);
+            }
+            line = piece;
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// A rough DejaVu Sans advance width: enough to keep text inside its column.
+fn text_width(text: &str, size: f64) -> f64 {
+    text.chars()
+        .map(|c| if c.is_whitespace() { 0.3 } else { 0.55 })
+        .sum::<f64>()
+        * size
+}
+
+/// Left edges of the table's columns: joint, tube (name and section), end,
+/// pages (right-aligned) and status.
+fn columns(paper: [f64; 2]) -> [f64; 5] {
+    let width = paper[0] - 2. * MARGIN;
+    [
+        MARGIN,
+        MARGIN + 0.36 * width,
+        MARGIN + 0.66 * width,
+        MARGIN + 0.79 * width,
+        MARGIN + 0.88 * width,
+    ]
+}
+
+fn contents_blocks(
+    pack: &Pack,
+    words: &Words,
+    plans: &[Plan],
+    first_template_page: usize,
+) -> Vec<Block> {
+    let paper = paper_size(&pack.paper).expect("validated paper");
+    let [x0, x1, x2, x3, x4] = columns(paper);
+    let width = paper[0] - 2. * MARGIN;
+    // Pages of each row: its template's first page and tile count.
+    let mut first_page = vec![None; pack.rows.len()];
+    let mut page_count = vec![0usize; pack.rows.len()];
+    let mut next = first_template_page;
+    for plan in plans {
+        first_page[plan.row].get_or_insert(next);
+        page_count[plan.row] += 1;
+        next += 1;
+    }
+    let mut blocks = vec![Block::header(vec![
+        Line::new(x0, 2.9, words.joint).dim().bold(),
+        Line::new(x1, 2.9, words.tube).dim().bold(),
+        Line::new(x2, 2.9, words.end).dim().bold(),
+        Line::new(x3, 2.9, words.pages).right(x4 - 2.).dim().bold(),
+        Line::new(x4, 2.9, words.status).dim().bold(),
+    ])];
+    for (index, row) in pack.rows.iter().enumerate() {
+        let pages = match (first_page[index], page_count[index]) {
+            (None, _) => words.no_pages.to_string(),
+            (Some(first), 1) => first.to_string(),
+            (Some(first), count) => words
+                .range
+                .replace("{from}", &first.to_string())
+                .replace("{to}", &(first + count - 1).to_string()),
+        };
+        let tube = if row.spec.is_empty() || row.spec == words.no_pages {
+            row.tube.clone()
+        } else {
+            format!("{} · {}", row.tube, row.spec)
+        };
+        blocks.push(Block::row(vec![
+            Line::new(x0, 2.8, fit(&row.joint, x1 - x0 - 3., 2.8)),
+            Line::new(x1, 2.8, fit(&tube, x2 - x1 - 3., 2.8)),
+            Line::new(x2, 2.8, fit(&row.end, x3 - x2 - 3., 2.8)),
+            Line::new(x3, 2.8, pages).right(x4 - 2.),
+            Line::new(x4, 2.8, fit(&row.status, width + MARGIN - x4, 2.8)),
+        ]));
+    }
+    // Skipped joints each with their reason in plain words.
+    let skipped: Vec<&Row> = pack
+        .rows
+        .iter()
+        .filter(|row| row.reason.is_some())
+        .collect();
+    if !skipped.is_empty() {
+        blocks.push(Block::line(Line::new(x0, 2.4, "")));
+        blocks.push(Block::line(Line::new(x0, 3.6, words.skipped).bold()));
+        for row in skipped {
+            blocks.push(Block::line(Line::new(x0, 3.2, row.joint.clone()).bold()));
+            for line in wrap(row.reason.as_deref().unwrap_or_default(), width, 3.0) {
+                blocks.push(Block::line(Line::new(x0, 3.0, line).dim()));
+            }
+        }
+    }
+    for note in &pack.notes {
+        blocks.extend(
+            wrap(note, width, 3.2)
+                .into_iter()
+                .map(|line| Block::line(Line::new(x0, 3.2, line))),
+        );
+    }
+    blocks
+}
+
+/// Split the blocks into pages, repeating the table header after a page break.
+fn paginate(blocks: Vec<Block>, paper_height: f64) -> Vec<Vec<Block>> {
+    let body = paper_height - TOP - FOOTER - 7.;
+    let table_header = blocks.iter().find(|block| block.table_header).cloned();
+    let mut pages: Vec<Vec<Block>> = vec![Vec::new()];
+    let mut used = 0f64;
+    for block in blocks {
+        if used > 0. && used + block.height() > body {
+            pages.push(Vec::new());
+            used = 0.;
+            if block.table_row {
+                if let Some(header) = &table_header {
+                    used += header.height();
+                    pages.last_mut().expect("a page").push(header.clone());
+                }
+            }
+        }
+        used += block.height();
+        pages.last_mut().expect("a page").push(block);
+    }
+    pages
+}
+
+/// What every page header needs: the pack, its language, the ink and the paper.
+struct Page<'a> {
+    pack: &'a Pack,
+    words: &'a Words,
+    ink: &'a Ink,
+    paper: [f64; 2],
+}
+
+fn contents_sheet(
+    pack: &Pack,
+    words: &Words,
+    ink: &Ink,
+    paper: [f64; 2],
+    page: usize,
+    total: usize,
+    blocks: &[Block],
+) -> Sheet {
+    let mut svg = String::new();
+    root(&mut svg, paper);
+    let title = if page == 1 {
+        words.title.to_string()
+    } else {
+        words.contents.to_string()
+    };
+    header(
+        &mut svg,
+        &Page {
+            pack,
+            words,
+            ink,
+            paper,
+        },
+        &title,
+        page,
+        total,
+    );
+    let mut y = TOP;
+    for block in blocks {
+        for row in &block.rows {
+            let baseline = y + row.iter().map(|line| line.size).fold(0., f64::max);
+            for line in row {
+                let color = if line.dim {
+                    ink.dim.as_str()
+                } else {
+                    ink.text.as_str()
+                };
+                draw_text(&mut svg, line, baseline, color);
+            }
+            y += row_height(row);
+        }
+    }
+    footer_note(&mut svg, ink, paper, words.print);
+    bar(&mut svg, ink, paper, words.print_check);
+    svg.push_str("</g></svg>");
+    Sheet {
+        svg,
+        page_mm: [paper[0] as f32, paper[1] as f32],
+    }
+}
+
+/// The first two lines of every page: the title, the project, the paper and the
+/// page number of the pack.
+fn header(svg: &mut String, page: &Page, title: &str, number: usize, total: usize) {
+    let right = page.paper[0] - MARGIN;
+    let text = page
+        .words
+        .page
+        .replace("{page}", &number.to_string())
+        .replace("{total}", &total.to_string());
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="17" font-size="4.6" fill="{}">{}</text>"#,
+        page.ink.text,
+        esc(title)
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="25" font-size="3.6" fill="{}">{}</text>"#,
+        page.ink.text,
+        esc(&format!(
+            "{} · {}",
+            page.pack.project,
+            paper_label(&page.pack.paper)
+        ))
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="32" font-size="3.2" fill="{}">{}</text>"#,
+        page.ink.dim,
+        esc(&text)
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{right}" y="17" font-size="5.2" fill="{}" text-anchor="end">1:1</text>"#,
+        page.ink.text
+    ));
+}
+
+fn template_sheet(
+    pack: &Pack,
+    words: &Words,
+    ink: &Ink,
+    paper: [f64; 2],
+    plan: &Plan,
+    page: usize,
+    total: usize,
+) -> Sheet {
+    let template = pack
+        .templates
+        .iter()
+        .find(|t| t.row == plan.row)
+        .expect("a template for the plan");
+    let mut svg = String::new();
+    root(&mut svg, paper);
+    let right = paper[0] - MARGIN;
+    let mut sub = words
+        .page
+        .replace("{page}", &page.to_string())
+        .replace("{total}", &total.to_string());
+    sub.push_str(&format!(" · {}", paper_label(&pack.paper)));
+    if plan.columns * plan.lines > 1 {
+        let tile = words
+            .tile
+            .replace("{row}", &(plan.line + 1).to_string())
+            .replace("{rows}", &plan.lines.to_string())
+            .replace("{column}", &(plan.column + 1).to_string())
+            .replace("{columns}", &plan.columns.to_string());
+        sub.push_str(&format!(" · {tile}"));
+    }
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="17" font-size="4.2" fill="{}">{}</text>"#,
+        ink.text,
+        esc(&pack.project)
+    ));
+    let title = [
+        template.joint.as_str(),
+        template.tube.as_str(),
+        template.end.as_str(),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty() && *part != words.no_pages)
+    .collect::<Vec<_>>()
+    .join(" · ");
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="25" font-size="3.6" fill="{}">{}</text>"#,
+        ink.text,
+        esc(&title)
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="32" font-size="3.2" fill="{}">{}</text>"#,
+        ink.dim,
+        esc(&sub)
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{right}" y="17" font-size="5.2" fill="{}" text-anchor="end">1:1</text>"#,
+        ink.text
+    ));
+
+    let geometry = &template.geometry;
+    let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
+    svg.push_str(&format!(
+        r#"<defs><clipPath id="sheet"><rect x="{MARGIN}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
+        viewport[0], viewport[1]
+    ));
+    let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], TOP + y - plan.origin[1]];
+    svg.push_str(r#"<g clip-path="url(#sheet)" fill="none">"#);
+    // The development's clock lines, the socket mark, the cut and the hole wraps.
+    if !geometry.flat {
+        for line in &geometry.clock {
+            path(&mut svg, &line.map(map), &ink.dim, 0.18, "1 1");
+        }
+    }
+    path(
+        &mut svg,
+        &geometry.outer.iter().copied().map(map).collect::<Vec<_>>(),
+        &ink.text,
+        0.27,
+        "",
+    );
+    path(
+        &mut svg,
+        &geometry.inner.iter().copied().map(map).collect::<Vec<_>>(),
+        &ink.text,
+        0.27,
+        "1.5 1",
+    );
+    if !geometry.mark.is_empty() {
+        path(
+            &mut svg,
+            &geometry.mark.iter().copied().map(map).collect::<Vec<_>>(),
+            &ink.mark,
+            0.27,
+            "4 1 1 1",
+        );
+    }
+    for outline in &geometry.hole_paths {
+        path(
+            &mut svg,
+            &outline.iter().copied().map(map).collect::<Vec<_>>(),
+            &ink.text,
+            0.22,
+            "",
+        );
+    }
+    for label in &geometry.hole_labels {
+        let [x, y] = map([label.x, label.y]);
+        if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
+            svg.push_str(&format!(
+                r#"<text x="{x:.3}" y="{y:.3}" font-size="2.8" fill="{}">{}</text>"#,
+                ink.mark,
+                esc(&label.text)
+            ));
+        }
+    }
+    if let Some(at) = geometry.mark_at {
+        let y = TOP + at[1] - plan.origin[1];
+        if (TOP..TOP + viewport[1]).contains(&y) {
+            svg.push_str(&format!(
+                r#"<text x="{:.3}" y="{:.3}" font-size="2.8" fill="{}">{}</text>"#,
+                MARGIN + 2.,
+                y + 1.,
+                ink.mark,
+                esc(&geometry.mark_caption)
+            ));
+        }
+    }
+    svg.push_str("</g>");
+    // Orientation labels, on the first tile only.
+    if plan.line == 0 && !geometry.flat {
+        for (index, label) in [(0, words.top), (2, words.bottom), (4, words.top)] {
+            let Some(line) = geometry.clock.get(index) else {
+                continue;
+            };
+            let x = MARGIN + line[0][0] - plan.origin[0];
+            if (MARGIN..MARGIN + viewport[0]).contains(&x) {
+                svg.push_str(&format!(
+                    r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
+                    x.clamp(MARGIN, paper[0] - MARGIN - 14.),
+                    TOP - 2.,
+                    ink.dim,
+                    esc(label)
+                ));
+            }
+        }
+    }
+    // Crosses where the next tile repeats, so neighbouring sheets line up.
+    if plan.columns * plan.lines > 1 {
+        svg.push_str(&format!(r#"<g stroke="{}" stroke-width="0.22">"#, ink.mark));
+        for [x, y] in tile_marks(plan, viewport).into_iter().map(map) {
+            svg.push_str(&format!(
+                r#"<path d="M{:.3} {y:.3} h4 M{x:.3} {:.3} v4"/>"#,
+                x - 2.,
+                y - 2.
+            ));
+        }
+        svg.push_str("</g>");
+        let note = words.align.replace("{overlap}", &format!("{OVERLAP:.0}"));
+        svg.push_str(&format!(
+            r#"<text x="{MARGIN}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
+            paper[1] - 26.,
+            ink.dim,
+            esc(&note)
+        ));
+    }
+    bar(&mut svg, ink, paper, words.print_check);
+    svg.push_str("</g></svg>");
+    Sheet {
+        svg,
+        page_mm: [paper[0] as f32, paper[1] as f32],
+    }
+}
+
+/// The registration crosses of a tile, in template coordinates.
+fn tile_marks(plan: &Plan, viewport: [f64; 2]) -> Vec<[f64; 2]> {
+    let [x, y] = plan.origin;
+    let [w, h] = viewport;
+    let mut marks = Vec::new();
+    for edge in [
+        plan.column.checked_sub(1).map(|_| x),
+        (plan.column + 1 < plan.columns).then_some(x + w - OVERLAP),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        marks.extend([
+            [edge + OVERLAP / 2., y + 6.],
+            [edge + OVERLAP / 2., y + h - 6.],
+        ]);
+    }
+    for edge in [
+        plan.line.checked_sub(1).map(|_| y),
+        (plan.line + 1 < plan.lines).then_some(y + h - OVERLAP),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        marks.extend([
+            [x + 6., edge + OVERLAP / 2.],
+            [x + w - 6., edge + OVERLAP / 2.],
+        ]);
+    }
+    marks
+}
+
+// ----- drawing --------------------------------------------------------------------------------
+
+struct Ink {
+    text: String,
+    dim: String,
+    mark: String,
+}
+
+impl Ink {
+    fn new(palette: Option<[[u8; 3]; 3]>) -> Self {
+        let [text, dim, mark] =
+            palette.unwrap_or([[0x17, 0x2d, 0x26], [0x6c, 0x77, 0x71], [0x1d, 0x4f, 0x91]]);
+        Self {
+            text: hex(text),
+            dim: hex(dim),
+            mark: hex(mark),
+        }
+    }
+}
+
+fn hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+fn root(svg: &mut String, [w, h]: [f64; 2]) {
+    svg.push_str(&format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><rect width="100%" height="100%" fill="white"/><g font-family="DejaVu Sans">"#
+    ));
+}
+
+fn draw_text(svg: &mut String, line: &Line, y: f64, color: &str) {
+    let (anchor, x) = match line.right {
+        Some(right) => (" text-anchor=\"end\"", right),
+        None => ("", line.x),
+    };
+    let weight = if line.bold {
+        r#" font-weight="bold""#
+    } else {
+        ""
+    };
+    svg.push_str(&format!(
+        r#"<text x="{x:.3}" y="{y:.3}" font-size="{:.2}" fill="{color}"{anchor}{weight}>{}</text>"#,
+        line.size,
+        esc(&line.text)
+    ));
+}
+
+/// A polyline in page millimetres.
+fn path(svg: &mut String, points: &[[f64; 2]], color: &str, width: f64, dash: &str) {
+    if points.len() < 2 {
+        return;
+    }
+    let mut d = String::new();
+    for (index, [x, y]) in points.iter().enumerate() {
+        if index == 0 {
+            d.push_str(&format!("M{x:.3} {y:.3}"));
+        } else {
+            d.push_str(&format!(" L{x:.3} {y:.3}"));
+        }
+    }
+    let dash = if dash.is_empty() {
+        String::new()
+    } else {
+        format!(r#" stroke-dasharray="{dash}""#)
+    };
+    svg.push_str(&format!(
+        r#"<path d="{d}" stroke="{color}" stroke-width="{width}"{dash}/>"#
+    ));
+}
+
+/// The print note at the bottom of a contents page.
+fn footer_note(svg: &mut String, ink: &Ink, paper: [f64; 2], note: &str) {
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="{:.3}" font-size="3.6" fill="{}">{}</text>"#,
+        paper[1] - 30.,
+        ink.text,
+        esc(note)
+    ));
+}
+
+/// The 100 mm check on every sheet.
+fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
+    let y = paper[1] - 19.;
+    svg.push_str(&format!(
+        r#"<path d="M{MARGIN} {y:.3} h100 M{MARGIN} {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
+        y - 2.,
+        MARGIN + 100.,
+        y - 2.,
+        ink.text
+    ));
+    svg.push_str(&format!(
+        r#"<text x="{MARGIN}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
+        paper[1] - 12.,
+        ink.text,
+        esc(label)
+    ));
+}
+
+fn esc(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn geometry(width: f64, depth: f64) -> Geometry {
+        Geometry {
+            width,
+            depth,
+            clock: vec![
+                [[0., 0.], [0., depth]],
+                [[width / 4., 0.], [width / 4., depth]],
+            ],
+            outer: vec![[0., 0.], [width, 0.], [width, depth]],
+            inner: vec![[0., 2.], [width, 2.]],
+            mark: Vec::new(),
+            mark_caption: String::new(),
+            mark_at: None,
+            hole_paths: Vec::new(),
+            hole_labels: Vec::new(),
+            flat: false,
+        }
+    }
+
+    fn pack(paper: &str, templates: Vec<(f64, f64)>) -> Pack {
+        let rows = (0..templates.len())
+            .map(|index| Row {
+                joint: format!("Joint {index}"),
+                tube: "Top tube".into(),
+                spec: "Ø 31.8 × 0.9 mm".into(),
+                end: "Head tube end".into(),
+                status: "Ready".into(),
+                reason: None,
+            })
+            .chain(std::iter::once(Row {
+                joint: "Seatstay → dropout".into(),
+                tube: "Left seatstay".into(),
+                spec: "Ø 14 × 0.7 mm".into(),
+                end: "Dropout end".into(),
+                status: "Skipped".into(),
+                reason: Some("The miter is incomplete. Check the mating cylinder.".into()),
+            }))
+            .collect();
+        let templates = templates
+            .into_iter()
+            .enumerate()
+            .map(|(index, (width, depth))| Template {
+                row: index,
+                joint: format!("Joint {index}"),
+                tube: "Top tube".into(),
+                end: "Head tube end".into(),
+                geometry: geometry(width, depth),
+            })
+            .collect();
+        Pack {
+            project: "Albarda M".into(),
+            paper: paper.into(),
+            ink: None,
+            notes: Vec::new(),
+            language: "en".into(),
+            rows,
+            templates,
+        }
+    }
+
+    #[test]
+    fn contents_is_the_first_page_and_page_numbers_match_the_tiles() {
+        let pack = pack("a4", vec![(120., 90.), (400., 300.)]);
+        let pages = pages(&pack).unwrap();
+        // A4: the 400 mm template takes 3 columns and the 300 mm one 2 rows.
+        assert_eq!(pages.len(), 1 + 1 + 6);
+        assert!(pages[0].svg.contains("All miter templates 1:1"));
+        assert!(pages[0]
+            .svg
+            .contains("Print at 100% / Actual size. Turn off Fit to page."));
+        assert!(pages[0].svg.contains("Seatstay → dropout"));
+        assert!(pages[0].svg.contains("The miter is incomplete."));
+        assert!(pages[0].svg.contains("Ø 31.8 × 0.9 mm"));
+        // The small template is page 2; the tiled one takes pages 3–8.
+        assert!(pages[1].svg.contains("Page 2 of 8"), "{}", pages[1].svg);
+        assert!(
+            pages[0].svg.contains(">2<"),
+            "the small template's page: {}",
+            pages[0].svg
+        );
+        assert!(pages[0].svg.contains("3–8"));
+        assert!(pages[7].svg.contains("Page 8 of 8"));
+        assert!(pages[2].svg.contains("Tile row 1 of 2, column 1 of 3"));
+        assert!(pages[3].svg.contains("column 2 of 3"));
+        // The registration crosses meet at their centre (the single PDF's shape).
+        assert!(
+            pages[2].svg.contains("M188.500 56.000 h4"),
+            "{}",
+            pages[2].svg
+        );
+        assert!(pages[2].svg.contains("M190.500 54.000 v4"));
+        assert!(pages[1].svg.contains("Top tube"));
+        assert!(pages[1].svg.contains("Head tube end"));
+    }
+
+    #[test]
+    fn a3_needs_fewer_tiles_and_every_page_keeps_the_100_mm_check() {
+        let a4 = pages(&pack("a4", vec![(400., 300.)])).unwrap();
+        let a3 = pages(&pack("a3", vec![(400., 300.)])).unwrap();
+        assert!(
+            a3.len() < a4.len(),
+            "A3 {} pages, A4 {}",
+            a3.len(),
+            a4.len()
+        );
+        for (index, sheet) in a4.iter().chain(&a3).enumerate() {
+            assert!(
+                sheet.svg.contains(r#"d="M12 "#) && sheet.svg.contains(" h100"),
+                "page {}: 100 mm bar",
+                index + 1
+            );
+            assert!(sheet.svg.contains("Print check: 100 mm"));
+        }
+        // The sheet is exactly the paper: that is what keeps 1:1 printing.
+        assert!(a4[0].svg.contains(r#"width="210mm" height="297mm""#));
+        assert!(a3[0].svg.contains(r#"width="297mm" height="420mm""#));
+    }
+
+    #[test]
+    fn a_pack_without_a_template_is_refused() {
+        let mut pack = pack("a4", vec![]);
+        pack.rows.clear();
+        assert!(pages(&pack).is_err());
+    }
+
+    #[test]
+    fn a_pack_encodes_as_one_pdf_with_the_contents_page_first() {
+        let pack = pack("a4", vec![(120., 90.), (400., 300.)]);
+        let data = serde_json::to_value(&pack).unwrap();
+        let bytes = encode(data).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
+        assert!(bytes.len() > 2_000);
+    }
+}

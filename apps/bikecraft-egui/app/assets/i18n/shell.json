@@ -2854,5 +2854,13 @@
     "es": "Triángulo trasero largo para estudiar el espacio para el equipaje.",
     "fr": "Bases longues pour étudier le dégagement des bagages.",
     "pt": "Triângulo traseiro longo para estudar o espaço para a bagagem."
+  },
+  "cmd.export_miter_pack": {
+    "it": "Dime intestature (PDF 1:1)",
+    "en": "Miter templates (PDF 1:1)",
+    "de": "Ausklinkschablonen (PDF 1:1)",
+    "es": "Plantillas de entallado (PDF 1:1)",
+    "fr": "Gabarits de grugeage (PDF 1:1)",
+    "pt": "Moldes de entalhe (PDF 1:1)"
   }
 }

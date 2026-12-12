@@ -5,6 +5,7 @@ pub use bag_tiles::{bag_a4_grid, encode_bag_a4};
 pub mod batch;
 pub mod dxf;
 pub mod job;
+pub mod miter_pack;
 pub mod table;
 
 pub mod raster;
@@ -115,17 +116,22 @@ fn page_error(index: usize, reason: impl std::fmt::Display) -> String {
 }
 
 pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
-    encode_bounded(sheets, 500.)
+    encode_bounded(sheets, 500., MAX_PAGES)
+}
+
+/// #294: the combined miter pack has more pages than a drawing export.
+pub(crate) fn encode_pages(sheets: &[Sheet], max_pages: usize) -> Result<Vec<u8>, String> {
+    encode_bounded(sheets, 500., max_pages)
 }
 
 /// The bag template is already an exact-size SVG; retain that physical size.
 pub fn encode_bag_template(sheet: Sheet) -> Result<Vec<u8>, String> {
-    encode_bounded(&[sheet], 2000.)
+    encode_bounded(&[sheet], 2000., MAX_PAGES)
 }
 
-fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
-    if !(1..=MAX_PAGES).contains(&sheets.len()) {
-        return Err(format!("Scegli da 1 a {MAX_PAGES} tavole per il PDF."));
+fn encode_bounded(sheets: &[Sheet], max_mm: f32, max_pages: usize) -> Result<Vec<u8>, String> {
+    if !(1..=max_pages).contains(&sheets.len()) {
+        return Err(format!("Scegli da 1 a {max_pages} tavole per il PDF."));
     }
     if sheets.iter().map(|sheet| sheet.svg.len()).sum::<usize>() > MAX_EXPORT_INPUT_BYTES {
         return Err("Le tavole superano il limite complessivo del PDF.".into());
@@ -141,7 +147,7 @@ fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
             .svg
             .replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
         let xml = roxmltree::Document::parse(&svg)
-            .map_err(|_| page_error(i, "La tavola SVG non è valida."))?;
+            .map_err(|e| page_error(i, format!("La tavola SVG non è valida: {e}")))?;
         let root = xml.root_element();
         let mm = |key| {
             root.attribute(key)

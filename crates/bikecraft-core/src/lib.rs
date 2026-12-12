@@ -470,6 +470,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "paper",
             "template_language",
             "template_palette",
+            "include_template_geometry",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
@@ -969,6 +970,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .as_bool()
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
+            let geometry = match p.get("include_template_geometry") {
+                None => false,
+                Some(value) => value
+                    .as_bool()
+                    .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
+            };
             let mut output = miter_exports::Options {
                 format: miter_exports::Export::parse(
                     p.get("template_format"),
@@ -977,6 +984,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 )?,
                 language: miter_exports::Language::parse(p.get("template_language"))?,
                 holes: Vec::new(),
+                geometry,
             };
             // #244: a gusset's flat 1:1 pattern.
             if let Some(id) = joint.strip_prefix("gusset:") {

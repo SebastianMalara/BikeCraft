@@ -262,6 +262,9 @@ pub(crate) fn flat_study(
         "gusset": item, "template_svg": template.svg(),
         "limitations": ["The pattern is the gusset's flat size at 1:1; a wrap is developed at mid-thickness. Fit and trim it on the tubes before brazing."],
     });
+    if output.geometry {
+        result["template_geometry"] = template.geometry();
+    }
     if let Some(format) = output.format {
         result["template_export"] = template.export(
             format,

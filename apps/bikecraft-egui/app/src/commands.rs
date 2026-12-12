@@ -293,6 +293,8 @@ pub const COMMANDS: &[Command] = &[
     rib!("export_dxf", "bc-export-dxf", Disegno, "esporta", "disegno", "U4"),
     rib!("export_png", "bc-export-raster", Disegno, "esporta", "disegno", "U4"),
     rib!("export_pdf", "bc-export-pdf", Disegno, "esporta", "disegno", "U4"),
+    // #294: every miter template in one PDF, next to the drawing exports.
+    rib!("export_miter_pack", "bc-miter", Disegno, "esporta", "disegno", "U4"),
     rib!("export_csv", "bc-export-csv", Disegno, "esporta", "dati", "U4"),
     rib!("export_components", "bc-export-components", Disegno, "esporta", "dati", "U4"),
     rib!("export_bom", "bc-export-bom", Disegno, "esporta", "dati", "U4"),

@@ -890,6 +890,48 @@ fn miter(doc: &Value, joint: &str, extra: Value, r: &Resources) -> Value {
     response["result"].clone()
 }
 
+/// #294: the pack's 1:1 geometry is opt-in and tiles like the single PDF.
+#[test]
+fn miter_template_geometry_is_opt_in_and_tiles_like_the_single_pdf() {
+    let doc = feature_frame();
+    let r = resources();
+    let plain = miter(&doc, "down_bb", json!({}), &r);
+    assert!(
+        plain["template_geometry"].is_null(),
+        "not sent unless asked"
+    );
+    let with = miter(
+        &doc,
+        "down_bb",
+        json!({"include_template_geometry": true}),
+        &r,
+    );
+    let geometry = &with["template_geometry"];
+    let width = geometry["width"].as_f64().unwrap();
+    let depth = geometry["depth"].as_f64().unwrap();
+    assert!(width > 0. && depth > 0.);
+    assert!(geometry["outer"].as_array().unwrap().len() > 10);
+    assert_eq!(geometry["clock"].as_array().unwrap().len(), 5);
+    // The single-template PDF's page count is the pack page count for the same
+    // paper: the worker uses the same viewport and overlap.
+    let export = miter(
+        &doc,
+        "down_bb",
+        json!({"template_format":"pdf","paper":"a4"}),
+        &r,
+    )["template_export"]
+        .clone();
+    let viewport = [210. - 24., 297. - 50. - 33.];
+    let tiles =
+        |span: f64, space: f64| 1 + ((span - space).max(0.) / (space - 15.)).ceil() as usize;
+    let expected = tiles(width, viewport[0]) * tiles(depth + 5., viewport[1]);
+    assert_eq!(
+        export["pages"],
+        json!(expected),
+        "geometry matches the exported pages"
+    );
+}
+
 fn decoded(export: &Value) -> String {
     use base64::Engine;
     let bytes = base64::engine::general_purpose::STANDARD
