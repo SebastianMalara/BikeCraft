@@ -666,7 +666,16 @@ fn pack_is_one_pdf_on_the_window_paper() {
     assert!(bytes.starts_with(b"%PDF"), "one PDF file");
     let data = officina::pack_preview(&a).unwrap();
     let pages = 1 + data["templates"].as_array().unwrap().iter().map(tile_count).sum::<usize>();
-    assert_eq!(bikecraft_sheet_pdf::miter_pack::page_count(data.clone()).unwrap(), pages, "contents page plus every tile");
+    // #293: the tube shop sheets follow the contents page.
+    let request = &data["shop_sheets"];
+    let catalog = bikecraft_core::Resources::from_catalog(&request["catalog"]).unwrap();
+    let shop = bikecraft_sheet_pdf::shop::sheets(&request["document"], &catalog, "en", [210., 297.], None).unwrap().len();
+    assert!(shop >= 2, "{shop} tube shop sheets");
+    assert_eq!(
+        bikecraft_sheet_pdf::miter_pack::page_count(data.clone()).unwrap(),
+        pages + shop,
+        "contents page, tube shop sheets and every tile"
+    );
     assert!(bytes.len() > 2_000, "one PDF with the templates");
     a.form_select("paper", "a3".into());
     let (name, a3) = file(&mut a, "pack");

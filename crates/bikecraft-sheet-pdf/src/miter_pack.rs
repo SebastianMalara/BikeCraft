@@ -57,6 +57,16 @@ struct Pack {
     language: String,
     rows: Vec<Row>,
     templates: Vec<Template>,
+    /// #293: the project for the tube shop sheets, printed right after the
+    /// contents page (the worker draws them; without the feature it skips them).
+    #[serde(default)]
+    shop_sheets: Option<ShopSheets>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct ShopSheets {
+    document: Value,
+    catalog: Value,
 }
 
 /// The page text, in the project's language. Printed output follows the
@@ -79,6 +89,7 @@ struct Words {
     top: &'static str,
     bottom: &'static str,
     no_pages: &'static str,
+    shop: &'static str,
 }
 
 fn words(language: &str) -> Words {
@@ -101,6 +112,7 @@ fn words(language: &str) -> Words {
             top: "TOP",
             bottom: "BOTTOM",
             no_pages: "—",
+            shop: "Tube shop sheets: pages {range}",
         },
         "de" => Words {
             title: "Alle Ausklinkschablonen 1:1",
@@ -120,6 +132,7 @@ fn words(language: &str) -> Words {
             top: "OBEN",
             bottom: "UNTEN",
             no_pages: "—",
+            shop: "Rohr-Werkstattblätter: Seiten {range}",
         },
         "es" => Words {
             title: "Todas las plantillas de entallado 1:1",
@@ -139,6 +152,7 @@ fn words(language: &str) -> Words {
             top: "ARRIBA",
             bottom: "ABAJO",
             no_pages: "—",
+            shop: "Hojas de taller de los tubos: páginas {range}",
         },
         "fr" => Words {
             title: "Tous les gabarits de grugeage 1:1",
@@ -158,6 +172,7 @@ fn words(language: &str) -> Words {
             top: "HAUT",
             bottom: "BAS",
             no_pages: "—",
+            shop: "Fiches d’atelier des tubes : pages {range}",
         },
         "pt" => Words {
             title: "Todos os moldes de entalhe 1:1",
@@ -177,6 +192,7 @@ fn words(language: &str) -> Words {
             top: "TOPO",
             bottom: "FUNDO",
             no_pages: "—",
+            shop: "Folhas de oficina dos tubos: páginas {range}",
         },
         _ => Words {
             title: "Tutte le dime intestature 1:1",
@@ -196,6 +212,7 @@ fn words(language: &str) -> Words {
             top: "ALTO",
             bottom: "BASSO",
             no_pages: "—",
+            shop: "Schede d’officina dei tubi: pagine {range}",
         },
     }
 }
@@ -321,15 +338,19 @@ fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
     if plans.is_empty() {
         return Err("Nothing to print.".into());
     }
+    let shop = shop_sheets(pack, paper);
     // A row's page numbers need the contents page count, and the contents page
     // count does not depend on the numbers themselves: lay it out once, then
-    // again with the first template page known.
+    // again with the first page after it known.
     let words = words(&pack.language);
-    let first = paginate(contents_blocks(pack, &words, &plans, 0), paper[1]);
-    let blocks = contents_blocks(pack, &words, &plans, first.len() + 1);
+    let first = paginate(
+        contents_blocks(pack, &words, &plans, 0, shop.len()),
+        paper[1],
+    );
+    let blocks = contents_blocks(pack, &words, &plans, first.len() + 1, shop.len());
     let contents_pages = paginate(blocks, paper[1]);
     debug_assert_eq!(contents_pages.len(), first.len());
-    let total = contents_pages.len() + plans.len();
+    let total = contents_pages.len() + shop.len() + plans.len();
 
     let ink = Ink::new(pack.ink);
     let mut sheets = Vec::with_capacity(total);
@@ -344,18 +365,56 @@ fn pages(pack: &Pack) -> Result<Vec<Sheet>, String> {
             blocks,
         ));
     }
-    for (index, plan) in plans.iter().enumerate() {
-        sheets.push(template_sheet(
-            pack,
-            &words,
-            &ink,
-            paper,
-            plan,
-            contents_pages.len() + 1 + index,
-            total,
-        ));
+    // #293: the tube shop sheets keep their own layout; they gain the pack's
+    // page number in the top right corner.
+    for mut sheet in shop {
+        let number = words
+            .page
+            .replace("{page}", &(sheets.len() + 1).to_string())
+            .replace("{total}", &total.to_string());
+        let end = sheet.svg.rfind("</svg>").unwrap_or(sheet.svg.len());
+        sheet.svg.insert_str(
+            end,
+            &format!(
+                r#"<text x="{}" y="8" font-size="3.2" font-family="DejaVu Sans" fill="{}" text-anchor="end">{}</text>"#,
+                paper[0] - MARGIN,
+                ink.dim,
+                esc(&number)
+            ),
+        );
+        sheets.push(sheet);
+    }
+    for plan in &plans {
+        let page = sheets.len() + 1;
+        sheets.push(template_sheet(pack, &words, &ink, paper, plan, page, total));
     }
     Ok(sheets)
+}
+
+/// #293: the tube shop sheets on the pack's paper. They are an addition to the
+/// templates: a project they cannot draw still gets its templates.
+#[cfg(feature = "shop-sheets")]
+fn shop_sheets(pack: &Pack, paper: [f64; 2]) -> Vec<Sheet> {
+    let Some(request) = &pack.shop_sheets else {
+        return Vec::new();
+    };
+    bikecraft_core::Resources::from_catalog(&request.catalog)
+        .map_err(|error| error.message)
+        .and_then(|resources| {
+            crate::shop::sheets(
+                &request.document,
+                &resources,
+                &pack.language,
+                paper.map(|mm| mm as f32),
+                None,
+            )
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(not(feature = "shop-sheets"))]
+fn shop_sheets(_: &Pack, _: [f64; 2]) -> Vec<Sheet> {
+    Vec::new()
 }
 
 // ----- contents -------------------------------------------------------------------------------
@@ -519,7 +578,8 @@ fn contents_blocks(
     pack: &Pack,
     words: &Words,
     plans: &[Plan],
-    first_template_page: usize,
+    after_contents: usize,
+    shop_pages: usize,
 ) -> Vec<Block> {
     let paper = paper_size(&pack.paper).expect("validated paper");
     let [x0, x1, x2, x3, x4] = columns(paper);
@@ -527,19 +587,34 @@ fn contents_blocks(
     // Pages of each row: its template's first page and tile count.
     let mut first_page = vec![None; pack.rows.len()];
     let mut page_count = vec![0usize; pack.rows.len()];
-    let mut next = first_template_page;
+    let mut next = after_contents + shop_pages;
     for plan in plans {
         first_page[plan.row].get_or_insert(next);
         page_count[plan.row] += 1;
         next += 1;
     }
-    let mut blocks = vec![Block::header(vec![
+    let mut blocks = Vec::new();
+    if shop_pages > 0 {
+        let range = if shop_pages == 1 {
+            after_contents.to_string()
+        } else {
+            words
+                .range
+                .replace("{from}", &after_contents.to_string())
+                .replace("{to}", &(after_contents + shop_pages - 1).to_string())
+        };
+        blocks.push(Block::line(
+            Line::new(x0, 3.2, words.shop.replace("{range}", &range)).bold(),
+        ));
+        blocks.push(Block::line(Line::new(x0, 2.4, "")));
+    }
+    blocks.push(Block::header(vec![
         Line::new(x0, 2.9, words.joint).dim().bold(),
         Line::new(x1, 2.9, words.tube).dim().bold(),
         Line::new(x2, 2.9, words.end).dim().bold(),
         Line::new(x3, 2.9, words.pages).right(x4 - 2.).dim().bold(),
         Line::new(x4, 2.9, words.status).dim().bold(),
-    ])];
+    ]));
     for (index, row) in pack.rows.iter().enumerate() {
         let pages = match (first_page[index], page_count[index]) {
             (None, _) => words.no_pages.to_string(),
@@ -1085,6 +1160,7 @@ mod tests {
             language: "en".into(),
             rows,
             templates,
+            shop_sheets: None,
         }
     }
 
@@ -1144,6 +1220,46 @@ mod tests {
         // The sheet is exactly the paper: that is what keeps 1:1 printing.
         assert!(a4[0].svg.contains(r#"width="210mm" height="297mm""#));
         assert!(a3[0].svg.contains(r#"width="297mm" height="420mm""#));
+    }
+
+    /// #293 in #294: the tube shop sheets follow the contents page, which
+    /// lists them, and the template pages shift after them.
+    #[cfg(feature = "shop-sheets")]
+    #[test]
+    fn shop_sheets_follow_the_contents_and_shift_the_template_pages() {
+        let mut pack = pack("a4", vec![(400., 300.)]);
+        let catalog = include_str!("../../../src/bikecraft/data/catalog.json");
+        let document = include_str!("../../../tests/fixtures/core_contract/v1/dropout_miters.json");
+        pack.shop_sheets = Some(ShopSheets {
+            document: serde_json::from_str(document).unwrap(),
+            catalog: serde_json::from_str(catalog).unwrap(),
+        });
+        let sheets = pages(&pack).unwrap();
+        let shop = sheets.len() - 1 - 6;
+        assert!(shop >= 2, "{shop} shop sheets");
+        let total = sheets.len();
+        let range = |from: usize, to: usize| format!("{from}–{to}");
+        assert!(sheets[0]
+            .svg
+            .contains(&format!("Tube shop sheets: pages {}", range(2, shop + 1))));
+        assert!(
+            sheets[0].svg.contains(&range(shop + 2, total)),
+            "template pages"
+        );
+        assert!(sheets[1].svg.contains("shop-100mm"));
+        assert!(sheets[1].svg.contains(&format!("Page 2 of {total}")));
+        assert!(sheets[shop + 1]
+            .svg
+            .contains(&format!("Page {} of {total}", shop + 2)));
+        assert!(sheets[total - 1]
+            .svg
+            .contains(&format!("Page {total} of {total}")));
+        assert!(crate::encode_pages(&sheets, MAX_PAGES)
+            .unwrap()
+            .starts_with(b"%PDF-"));
+        // A project the shop sheets cannot draw still gets its templates.
+        pack.shop_sheets.as_mut().unwrap().document = serde_json::json!({});
+        assert_eq!(pages(&pack).unwrap().len(), 1 + 6);
     }
 
     #[test]
