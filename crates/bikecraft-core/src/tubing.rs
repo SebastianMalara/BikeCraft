@@ -203,6 +203,16 @@ impl TubeOverride {
                 .windows(2)
                 .any(|w| w[0].kind != w[1].kind)
     }
+    /// Local plane at a developed station, in the same frame used by placement.
+    pub fn section_at(&self, start: P, end: P, station: f64) -> CoreResult<Value> {
+        self.validate()?;
+        let (_, segments, length) = path(start, end, &self.bends)?;
+        if !(0.0..=length).contains(&station) {
+            return invalid("Section outside the tube");
+        }
+        Ok(evaluate(&self.effective(length), &segments, station)?.value)
+    }
+
     pub fn validate(&self) -> CoreResult<()> {
         if !self.trim_start_mm.is_finite()
             || self.trim_start_mm < 0.

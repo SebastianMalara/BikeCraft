@@ -561,21 +561,31 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     }
     app.probe.parts = parts.iter().map(|(id, pts, _)| (id.clone(), pts.clone())).collect();
 
+    // Use the same feature keys and surface points as the drawing and 3D.
+    use crate::forms::features;
+    let project = |p: [f32; 3]| to_screen([p[0], -p[2]]);
+    let markers = features::markers(app);
+    features::paint(app, &painter, &markers, project);
+
     // Clicking a tube selects it (and opens its dimension); the empty canvas clears.
     let handles = handles(app, &to_screen, scale);
     if canvas_resp.clicked() {
         if let Some(p) = canvas_resp.interact_pointer_pos() {
-            let hit = parts
-                .iter()
-                .filter_map(|(id, pts, half)| {
-                    let dist = pts.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min);
-                    (dist <= half.max(5.0) + 2.0).then_some((dist, id.clone()))
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|(_, id)| id);
-            app.doc_mut().selected = hit.clone();
-            if let Some(id) = hit {
-                app.open_tube(&id);
+            if let Some(key) = features::hit(&markers, p, project) {
+                features::open(app, &key);
+            } else {
+                let hit = parts
+                    .iter()
+                    .filter_map(|(id, pts, half)| {
+                        let dist = pts.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min);
+                        (dist <= half.max(5.0) + 2.0).then_some((dist, id.clone()))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, id)| id);
+                app.doc_mut().selected = hit.clone();
+                if let Some(id) = hit {
+                    app.open_tube(&id);
+                }
             }
         }
     }

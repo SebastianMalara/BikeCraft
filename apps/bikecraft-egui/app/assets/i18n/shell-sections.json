@@ -166,5 +166,45 @@
     "es": "+ Añadir",
     "fr": "+ Ajouter",
     "pt": "+ Adicionar"
+  },
+  "section.view": {
+    "it": "Vista dall’inizio verso la fine",
+    "en": "Viewed from start towards end",
+    "de": "Blick vom Anfang zum Ende",
+    "es": "Vista desde el inicio hacia el final",
+    "fr": "Vue du début vers la fin",
+    "pt": "Vista do início para o fim"
+  },
+  "section.real": {
+    "it": "Foro reale",
+    "en": "Real hole",
+    "de": "Echte Bohrung",
+    "es": "Orificio real",
+    "fr": "Perçage réel",
+    "pt": "Furo real"
+  },
+  "section.marker": {
+    "it": "Solo indicatore, senza taglio in 3D",
+    "en": "Marker only: not cut in 3D",
+    "de": "Nur Markierung, kein Schnitt in 3D",
+    "es": "Solo marcador, sin corte en 3D",
+    "fr": "Repère seul, sans découpe en 3D",
+    "pt": "Apenas marcador, sem corte em 3D"
+  },
+  "section.normal": {
+    "it": "Normale",
+    "en": "Normal",
+    "de": "Normale",
+    "es": "Normal",
+    "fr": "Normale",
+    "pt": "Normal"
+  },
+  "section.axis": {
+    "it": "Asse utensile",
+    "en": "Tool axis",
+    "de": "Werkzeugachse",
+    "es": "Eje de herramienta",
+    "fr": "Axe de l’outil",
+    "pt": "Eixo da ferramenta"
   }
 }

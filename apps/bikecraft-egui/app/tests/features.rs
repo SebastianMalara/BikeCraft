@@ -299,6 +299,7 @@ fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
     add(a, "port-entry-down-tube");
     let id = "guida-1";
     assert!(guide(a, id).get("tool").is_none());
+    assert!(a.form().unwrap().field("r.axis").is_none());
     set(a, "tilt_along_deg", "30");
     set(a, "end_radius_mm", "2");
     assert!(a.apply_panel(), "{:?}", error(a));
@@ -312,6 +313,7 @@ fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
     let form = a.form().unwrap();
     let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
     assert_eq!(info("r.tool"), "30.0°");
+    assert!(form.field("r.axis").is_some());
     assert_eq!(info("r.cut"), "Planned CAD cut");
     // Out of range: refused before solving.
     set(a, "tilt_side_deg", "75");
@@ -430,4 +432,69 @@ fn a_frame_without_features_shows_and_adds_its_vents() {
     assert_eq!(a.doc().history.current(), before + 1);
     assert_eq!(a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len), proposed);
     assert_eq!(a.doc().drawing.scene["venting"]["proposed_vents"], json!([]));
+}
+
+#[test]
+fn project_click_selects_the_same_record_and_quarter_turn_as_the_hole_table() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "guide-top-tube");
+    assert_eq!(a.form().unwrap().field("r.status").unwrap().value, "Marker only: not cut in 3D");
+    add(a, "bottle-bosses-m5-64");
+    set(a, "angle_deg", "90");
+    assert!(a.apply_panel(), "{:?}", error(a));
+    let f = a.form().unwrap();
+    let field = f.field("r.section").unwrap();
+    assert_eq!(field.label, "Viewed from start towards end");
+    let forms::Kind::Diagram { svg, .. } = &field.kind else { panic!() };
+    assert!(svg.contains("cx=\"169.60\" cy=\"98.00\""), "{svg}");
+    assert_eq!(f.field("r.status").unwrap().value, "Real hole");
+    assert_eq!(solved(a, "mounts", "attacco-1")["placement"]["angle_deg"], 90.);
+    a.close_panel();
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = app(&mut h);
+    let at = features::markers(a).into_iter().find(|(k, _)| k == "m:attacco-1").unwrap().1;
+    let sheet = a.probe.sheet.unwrap();
+    let vb = a.doc().drawing.view_box;
+    let pos = sheet.min + egui::vec2(at[0] - vb[0], -at[2] - vb[1]) * (sheet.width() / vb[2]);
+    h.event(egui::Event::PointerMoved(pos));
+    h.step();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.step();
+    }
+    let panel = app(&mut h).panel().unwrap();
+    assert_eq!(panel.cmd, "features");
+    assert_eq!(panel.sel["item"], "m:attacco-1");
+}
+
+#[test]
+fn placement_follows_the_local_oval_and_names_a_flat_face() {
+    for (shape, angle) in [("oval", "90"), ("rectangular", "0")] {
+        let mut h = harness();
+        let a = app(&mut h);
+        a.open_command("profile");
+        a.form_select("member", "down_tube".into());
+        set(a, "s0.shape", shape);
+        set(a, "s0.width_mm", "30");
+        set(a, "s0.height_mm", "40");
+        set(a, "uniform", "true");
+        assert!(a.apply_panel(), "{:?}", error(a));
+        add(a, "bottle-bosses-m5-64");
+        set(a, "angle_deg", angle);
+        assert!(a.apply_panel(), "{:?}", error(a));
+        let f = a.form().unwrap();
+        let forms::Kind::Diagram { svg, .. } = &f.field("r.section").unwrap().kind else { panic!() };
+        if shape == "oval" {
+            // 30 × 40, so the 90° point is 15 × (112 / 50) to the right.
+            assert!(svg.contains("cx=\"163.60\" cy=\"98.00\""), "{svg}");
+            assert!(f.field("r.face").is_none());
+        } else {
+            assert_eq!(f.field("r.face").unwrap().value, Lang::En.t("features.face.top"));
+            assert_eq!(f.field("r.status").unwrap().value, "Marker only: not cut in 3D");
+            assert!(features::outlines(a).is_empty());
+        }
+    }
 }

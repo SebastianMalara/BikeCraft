@@ -6,6 +6,7 @@
 //! their references. The drawing and 3D markers ([`markers`], [`hit`],
 //! [`open`]) open this editor on the feature they show.
 
+use super::tubi::section;
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use egui::{Pos2, Stroke};
@@ -78,6 +79,17 @@ impl Item<'_> {
     fn tube(&self) -> &str {
         self.value["tube"].as_str().unwrap_or(if self.mount { "down_tube" } else { "" })
     }
+    /// Ports report the adapter's own limits. Bosses use the same host
+    /// and section restrictions. Guides and clips have no wall hole.
+    fn cuts_wall(&self) -> bool {
+        if self.mount {
+            matches!(self.tube(), "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell")
+                && matches!(self.report["placement"]["section_kind"].as_str(), Some("round" | "oval"))
+        } else {
+            self.report["tool"]["cut_limits"].as_array().is_some_and(Vec::is_empty)
+        }
+    }
+
     /// The saved placement, else the legacy position migrated to one that
     /// resolves to the same point (saving writes it).
     fn placement(&self) -> Value {
@@ -286,6 +298,19 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
         }
         _ => f.push(number(c, "angle_deg", "features.angle", Unit::Deg, Some(n("angle_deg").unwrap_or(0.0)))),
     }
+    let r = &item.report["placement"];
+    if let Some(svg) = section::placement(c, r) {
+        f.heading(&c.t("features.resolved"));
+        f.push(Field::new("r.section", c.t("section.view"), Kind::Diagram { svg, height: 200., marks: vec![] }, ""));
+        let status = c.t(if item.cuts_wall() { "section.real" } else { "section.marker" });
+        f.push(Field::new("r.status", "", Kind::Chips(vec![(status.clone(), status.clone())]), status));
+        if let Some(face) = r["face"].as_str() {
+            f.info("r.face", &c.t("features.face"), c.t(&format!("features.face.{face}")));
+        }
+        if let Some(angle) = item.report["tool"]["tool_angle_deg"].as_f64().filter(|v| *v > 1e-5) {
+            f.push(Field::new("r.axis", "", Kind::Diagram { svg: section::tool_view(c, angle), height: 92., marks: vec![] }, ""));
+        }
+    }
     let num = |key: &str| v[key].as_f64();
     if item.mount {
         f.heading(&c.t(&format!("features.type.{}", item.kind())));
@@ -336,7 +361,6 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
             f.push(number(c, "stand_off_mm", "cables.guide.standoff", Unit::Mm, num("stand_off_mm")));
         }
     }
-    let r = &item.report["placement"];
     if r.is_object() {
         f.heading(&c.t("features.resolved"));
         f.info("r.station", &c.t("features.station"), mm(c, &r["station_mm"]));
@@ -831,7 +855,7 @@ pub fn outlines(app: &BikeCraftApp) -> Vec<Vec<[f32; 3]>> {
         let points = hole["points_mm"].as_array().into_iter().flatten();
         out.push(points.filter_map(point).map(|p| p.map(|x| x as f32)).collect());
     }
-    for item in items(app) {
+    for item in items(app).into_iter().filter(Item::cuts_wall) {
         let r = item.report;
         if let Some(points) = r["tool"]["opening"]["points_mm"].as_array() {
             out.push(points.iter().filter_map(point).map(|p| p.map(|x| x as f32)).collect());
@@ -901,7 +925,11 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
     painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
     painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
     let units = app.settings.units;
-    let text = format!("{} · {} {}", item.id(), units.format(station), units.suffix());
+    let mut text = format!("{} · {} {}", item.id(), units.format(station), units.suffix());
+    if !item.cuts_wall() {
+        text.push_str(" · ");
+        text.push_str(app.lang().t("section.marker"));
+    }
     let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
     painter.text(a + offset * 1.6 + (b - a) / 2.0, egui::Align2::CENTER_CENTER, text, font, app.tokens.text);
 }
@@ -918,6 +946,8 @@ pub fn hit(markers: &[(String, [f32; 3])], at: Pos2, project: impl Fn([f32; 3]) 
 
 /// Open the Features editor on `key` (`m:<id>` or `g:<id>`).
 pub fn open(app: &mut BikeCraftApp, key: &str) {
-    app.open_command("features");
-    select(app, key.into());
+    if !app.panel_pending() {
+        app.open_command("features");
+        select(app, key.into());
+    }
 }

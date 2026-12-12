@@ -59,13 +59,17 @@ pub(super) fn samples(c: &Ctx, id: &str, length: f64) -> Vec<(f64, Section)> {
 
 /// Dimensions are in local axes. Both outlines use the same isotropic scale.
 /// The separate wall detail is always labelled with its magnification.
-fn drawing(c: &Ctx, s: &Section, plane: &Value, roll: f64) -> String {
+fn outline(s: &Section, plane: &Value, roll: f64) -> (String, f64) {
     let k = 112. / s.width.hypot(s.height);
     let (a, b, t) = (s.width * k / 2., s.height * k / 2., s.wall * k);
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 210" font-family="DejaVu Sans" font-size="12" text-anchor="middle"><g transform="translate(130 98) rotate({roll})"><path d="M-65 0H65 M0 -65V65" stroke="black" opacity=".45" stroke-dasharray="9 3 2 3"/>"#
     );
     for (name, fill, d) in [("outer", "black", 0.), ("inner", "white", t)] {
+        if t <= 0. {
+            write!(svg, r#"<ellipse rx="{a}" ry="{b}" fill="none" stroke="black"/>"#).unwrap();
+            break;
+        }
         if let Some(points) = plane[name].as_array().filter(|_| !matches!(s.preset.as_str(), "round" | "oval")) {
             write!(svg, r#"<polygon fill="{fill}" points=""#).unwrap();
             for p in points {
@@ -76,6 +80,12 @@ fn drawing(c: &Ctx, s: &Section, plane: &Value, roll: f64) -> String {
             write!(svg, r#"<ellipse rx="{}" ry="{}" fill="{fill}"/>"#, a - d, b - d).unwrap();
         }
     }
+    (svg, k)
+}
+
+fn drawing(c: &Ctx, s: &Section, plane: &Value, roll: f64) -> String {
+    let (mut svg, k) = outline(s, plane, roll);
+    let (a, b, t) = (s.width * k / 2., s.height * k / 2., s.wall * k);
     for (rotation, x, y, v) in [(0, a, b, s.width), (-90, b, a, s.height)] {
         let edge = y + 14.;
         let label = c.units.format(v);
@@ -294,6 +304,7 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
         side.truncate(side.len() - 6);
         write!(side, r#"<path data-drawing-annotations="" stroke="black" stroke-width="3" d="M{x} 58h{width}"/></svg>"#).unwrap();
     }
+    let preset = d.text(&format!("{key}.shape")).unwrap_or_default();
     for f in &mut view.fields {
         match f.key.as_str() {
             "station" => {
@@ -322,11 +333,10 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
                     f.kind = Kind::Hidden;
                     continue;
                 }
-                let preset = d.text(&format!("{key}.shape")).unwrap_or_default();
                 if field == "width_mm" {
-                    f.label = c.t(width_label(&preset));
+                    f.label = super::super::clean(&c.t(width_label(&preset)));
                 } else if field == "height_mm" {
-                    f.label = c.t(if preset == "aero" { "tube.chord" } else { "tube.height" });
+                    f.label = super::super::clean(&c.t(if preset == "aero" { "tube.chord" } else { "tube.height" }));
                 }
                 f.letter = match field {
                     "width_mm" => Some('W'),
@@ -472,4 +482,49 @@ fn section_drag_snaps_in_millimetres() {
     assert_eq!(snap(32., 9., false), 34.5);
     assert!((snap(32., 9., true) - 34.3).abs() < 1e-8);
     assert_eq!(snap(2., -30., false), 0.5);
+}
+
+/// Placement uses the projected top as zero and tangent × top as the
+/// positive quarter turn. Looking along the tube, that is clockwise.
+pub(crate) fn placement(c: &Ctx, r: &Value) -> Option<String> {
+    let host = r["host"].as_str()?;
+    let station = r["station_mm"].as_f64()?;
+    let angle = r["angle_deg"].as_f64()?;
+    let custom = &c.scene()["effective_geometry"]["tube_overrides"][host];
+    let (s, plane, roll, radius) = if custom.is_object() {
+        let stock: bikecraft_core::tubing::TubeOverride = serde_json::from_value(custom.clone()).ok()?;
+        let path = c.scene()["tubing"][host]["path"]["points"].as_array()?;
+        let point = |p: &Value| Some([p[0].as_f64()?, p[1].as_f64()?, p[2].as_f64()?]);
+        let plane = stock.section_at(point(path.first()?)?, point(path.last()?)?, station).ok()?;
+        let radial = point(&r["radial"])?;
+        let dot = |p: [f64; 3]| p.into_iter().zip(radial).map(|(x, y)| x * y).sum::<f64>();
+        let roll = angle + dot(point(&plane["axis_u"])?).atan2(dot(point(&plane["axis_v"])?)).to_degrees();
+        let radius = dot(point(&r["surface_mm"])?) - dot(point(&plane["origin_mm"])?);
+        (Section::of(&plane["section"]), plane, roll, radius)
+    } else {
+        let radius = r["perimeter_length_mm"].as_f64()? / std::f64::consts::TAU;
+        let d = &c.scene()["tube_details"][host];
+        let profile = d["profile"].as_array().and_then(|a| {
+            a.windows(2).find_map(|pair| {
+                let (a, b) = (pair[0][0].as_f64()?, pair[1][0].as_f64()?);
+                let (x, y) = (pair[0][1].as_f64()?, pair[1][1].as_f64()?);
+                (a <= station && station <= b && a < b).then(|| x + (y - x) * (station - a) / (b - a))
+            })
+        });
+        let wall = profile.or(d["wall"].as_f64()).or_else(|| Some(radius - d["bore"].as_f64()? / 2.)).unwrap_or_default();
+        (Section { width: 2. * radius, height: 2. * radius, wall, corner: 0., preset: "round".into() }, Value::Null, 0., radius)
+    };
+    let (mut svg, k) = outline(&s, &plane["section"], roll);
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let (x, y) = (130. + k * radius * sin, 98. - k * radius * cos);
+    write!(svg,r#"</g><text x="130" y="20">0°</text><path d="M130 27 A71 71 0 0 1 201 98" fill="none" stroke="black"/><path d="M201 99l-5 -9h9z"/><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M130 98L{x:.2} {y:.2}"/><circle cx="{x:.2}" cy="{y:.2}" r="5" data-theme="marker" stroke="white" fill="black"/><text x="130" y="191">{angle:.1}° · {}</text></svg>"#, c.mm(Some(station))).unwrap();
+    Some(svg)
+}
+
+pub(crate) fn tool_view(c: &Ctx, angle: f64) -> String {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 84" font-family="DejaVu Sans" font-size="12"><path d="M67 72V10" stroke="black" stroke-dasharray="4 2"/><path data-drawing-annotations="" d="M67 72V10" transform="rotate({angle} 67 72)" stroke="black" stroke-width="2"/><text x="75" y="12">{}</text><text x="133" y="55">{}</text><text x="133" y="72">{angle:.1}°</text></svg>"#,
+        c.t("section.normal"),
+        c.t("section.axis")
+    )
 }
