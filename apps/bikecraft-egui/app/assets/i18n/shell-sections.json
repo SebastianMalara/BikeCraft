@@ -206,5 +206,21 @@
     "es": "Eje de herramienta",
     "fr": "Axe de l’outil",
     "pt": "Eixo da ferramenta"
+  },
+  "section.myPart": {
+    "it": "Mia parte {part} · rev {revision}",
+    "en": "My part {part} · rev {revision}",
+    "de": "Mein Teil {part} · Rev. {revision}",
+    "es": "Mi pieza {part} · rev {revision}",
+    "fr": "Ma pièce {part} · rév. {revision}",
+    "pt": "Minha peça {part} · rev {revision}"
+  },
+  "section.materialUnknown": {
+    "it": "Materiale non indicato: nessuna stima della massa",
+    "en": "Material not stated: no mass estimate",
+    "de": "Werkstoff nicht angegeben: keine Massenschätzung",
+    "es": "Material no indicado: sin estimación de masa",
+    "fr": "Matériau non indiqué : pas d'estimation de masse",
+    "pt": "Material não indicado: sem estimativa de massa"
   }
 }

@@ -15,6 +15,8 @@ macro_rules! panel {
 
 use super::{no_action, no_instant};
 
+pub mod my_parts;
+
 pub const PANELS: &[Panel] = &[
     panel!("fork", fork, apply_mounted, no_instant, mount),
     panel!("headset", headset, apply_mounted, no_instant, mount),
@@ -29,7 +31,7 @@ pub const PANELS: &[Panel] = &[
     panel!("pump", pump, apply_accessory, no_instant, accessory_action),
     panel!("rack", rack, apply_accessory, no_instant, accessory_action),
     panel!("bags", bags, apply_accessory, no_instant, accessory_action),
-    panel!("from_catalog", catalog, unchanged, no_instant, catalog_action),
+    panel!("from_catalog", catalog, unchanged, catalog_instant, catalog_action),
     panel!("parts_library", library, apply_library, no_instant, library_action),
 ];
 
@@ -161,7 +163,16 @@ fn fork(c: &Ctx) -> Form {
         }
     }
     inspector(c, &mut form, &["fork", "suspension_fork"]);
+    pinned(c, &mut form, "fork");
+    action(c, &mut form, "mine.own.fork", "mine.addOwnFork");
     form
+}
+
+/// The pinned My parts revision of a slot's binding, with Update, Keep or Add.
+fn pinned(c: &Ctx, form: &mut Form, slot: &str) {
+    let binding = &c.app.doc().document["component_presets"][slot];
+    let (Some(reference), Some(digest)) = (binding["id"].as_str(), binding["part"]["digest"].as_str()) else { return };
+    my_parts::pinned_block(c, form, slot, reference, binding["part"]["revision"].as_u64(), &format!("{reference}@{digest}"));
 }
 
 fn headset(c: &Ctx) -> Form {
@@ -241,6 +252,12 @@ fn handlebar(c: &Ctx) -> Form {
 }
 
 fn mount(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "mine.own.fork" {
+        return my_parts::add_own(app, "fork");
+    }
+    if let Some(outcome) = my_parts::pinned_action(app, key) {
+        return outcome;
+    }
     // Studio's mountParts uses the assembly operation with no changes.
     let name = match key {
         "mount_front" => "assembly.front_end",
@@ -1620,6 +1637,14 @@ fn catalog_matches(doc: &Value, slot: &str, snapshot: &Value) -> bool {
 
 fn catalog(c: &Ctx) -> Form {
     let mut form = Form { window: true, ..Form::default() };
+    // Parts (#311): the catalog, or the user's own parts.
+    let view = c.sel("view", "catalog");
+    let views = vec![("catalog".into(), c.t("mine.view.catalog")), ("mine".into(), c.t("mine.view.mine"))];
+    form.push(Field::new("view", "", Kind::Chips(views), &view).behaviour(Behaviour::Selector));
+    if view == "mine" {
+        my_parts::build(c, &mut form);
+        return form;
+    }
     if !supported(c, &mut form) {
         return form;
     }
@@ -1662,6 +1687,7 @@ fn catalog(c: &Ctx) -> Form {
         let bound = if saved["catalog_version"] == 1 { Some(saved.clone()) } else { library_snapshot(saved, None) };
         if let Some(binding) = bound.as_ref() {
             form.info("mounted", &c.t("catalogPreset.component"), snapshot_name(binding));
+            pinned(c, &mut form, &selected_slot);
             if !catalog_matches(doc, &selected_slot, binding) {
                 action(c, &mut form, "catalog_restore", "catalogPreset.restore");
             }
@@ -1819,7 +1845,18 @@ fn catalog_gear_rows(app: &BikeCraftApp, slot: &str, snapshot: &Value) -> Result
     Ok(Some(rows))
 }
 
+/// The choices of the My parts view; the catalog view has none.
+fn catalog_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    my_parts::instant_choice(app, key, value)
+}
+
 fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if let Some(outcome) = my_parts::pinned_action(app, action) {
+        return outcome;
+    }
+    if action.starts_with("mine.") || action == crate::form_ui::WINDOW_APPLY {
+        return my_parts::action(app, action);
+    }
     // Studio's component-catalog use() applies the exact selected snapshot
     // and, where needed, the gear rows built for the current drivetrain.
     let p = app.panel().unwrap();

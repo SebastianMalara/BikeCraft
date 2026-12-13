@@ -215,8 +215,10 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
     // The shell consumes Esc first. An active editor normally just loses
     // focus there, so also honor the original event for the study window.
     if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
-        app.close_panel();
-        return;
+        app.dismiss_panel();
+        if app.panel().is_none() {
+            return;
+        }
     }
     // Remembered width and place (§3.7), clamped on screen.
     let screen = ctx.content_rect();
@@ -243,7 +245,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         }
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
-            app.close_panel();
+            app.dismiss_panel();
             return;
         }
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
@@ -282,7 +284,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
             apply_form_panel(app, form);
         }
         if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-            app.close_panel();
+            app.dismiss_panel();
         }
     });
 }

@@ -145,8 +145,15 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     if f.read_only || c.app.panel().and_then(|p| p.target) != Some("top_tube") {
         f.info("cc", &c.t("shop.cc"), mm(cc));
     }
-    let source =
-        code.map_or_else(|| c.t("section.custom"), |s| format!("{} · {}", c.t("section.catalog"), bikecraft_core::parts::label(s)));
+    // A pinned part names its library revision (#311); catalogue stock its code.
+    let revision = stock["revision"].as_u64();
+    let source = code.map_or_else(
+        || c.t("section.custom"),
+        |s| match (bikecraft_core::parts::split_pin(s), revision) {
+            (Some((reference, _)), Some(rev)) => c.lang.f("section.myPart", &[("part", reference), ("revision", &rev.to_string())]),
+            _ => format!("{} · {}", c.t("section.catalog"), bikecraft_core::parts::label(s)),
+        },
+    );
     f.heading(&format!("{} · {source}", part_label(c.lang, id)));
     let rows = length.filter(|v| *v > 0.).map(|l| samples(c, id, l)).unwrap_or_default();
     let pick = c.sel("station", "0");
@@ -203,11 +210,16 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
             let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
             (volume > 0.).then(|| volume * density / 1000.)
         });
-    let mut estimate = mass.map_or_else(missing, |v| c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]));
+    let mut estimate = match (mass, pinned.is_some() && material.is_none()) {
+        (Some(v), _) => c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]),
+        (None, true) => c.t("section.materialUnknown"),
+        (None, false) => missing(),
+    };
     if code.is_some() && mass.is_some() {
         let basis = match (pinned, material) {
             (Some(_), Some(m)) => c.t(&format!("tube.authored.material.{m}")),
-            _ => c.t("section.steel"),
+            (Some(_), None) => c.t("section.materialUnknown"),
+            (None, _) => c.t("section.steel"),
         };
         estimate.push_str(&format!(" · {basis}"));
     }

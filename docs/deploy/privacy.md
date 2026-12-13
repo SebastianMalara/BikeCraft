@@ -37,6 +37,7 @@ chiavi usate dal codice e dallo smoke browser contro lo storage osservato.
 | --- | --- | --- | --- |
 | `bikecraft:preferences:v1` | localStorage | Preferenze UI: lingua, vista, griglia, carta, unità, font, DPI. | Fino a cancellazione o modifica. |
 | `bikecraft:component-library:v1` | localStorage | Parti e componenti salvati dall'utente. | Fino a cancellazione/sostituzione. |
+| `bikecraft:parts:v1` | localStorage | My parts: the user's own tubes and forks (values, sources, private notes, drafts), the date of the last export and the number of changes since. At most 1 MB. Native editions keep the same data in a file on the computer. Exports for sharing leave the private notes out. | Until deleted or replaced. |
 | `bikecraft.construction.columns.v1` | localStorage | Colonne scelte per l'export costruzione. | Fino a cancellazione/nuova scelta. |
 | `bikecraft:visibility-defaults:v1` | localStorage | Visibilità predefinita delle parti del disegno. | Fino a cancellazione/ripristino. |
 | `bikecraft-static-demo-archive-v1` | localStorage | Revisioni di progetto, incluso il documento e i dati rider salvati nel progetto. Massimo 24 revisioni/4 MB. | Fino a cancellazione. |

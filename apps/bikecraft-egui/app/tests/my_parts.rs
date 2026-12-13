@@ -1,0 +1,771 @@
+//! #311: My parts in Parts (study §§1–2.6). The user's own straight tubes and
+//! forks: measured, saved as drafts and ready revisions in `bikecraft:parts:v1`,
+//! previewed and applied as one undo step, exported and imported with explicit
+//! conflict choices. Screen readers, touch and gloved use are not covered here.
+
+use std::{fs, path::Path};
+
+use bikecraft_egui::{
+    app::BikeCraftApp,
+    forms::{componenti::my_parts, Kind},
+    i18n::Lang,
+    io::{Msg, Purpose},
+    settings::Settings,
+    store::{Memory, Store, StoreError},
+};
+use egui::Vec2;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+
+const KEY: &str = my_parts::KEY;
+
+fn example(name: &str) -> Value {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+    serde_json::from_slice(&fs::read(dir.join(format!("{name}.json"))).unwrap()).unwrap()
+}
+
+fn fixture(name: &str) -> Value {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/parts/v1");
+    serde_json::from_slice(&fs::read(dir.join(name)).unwrap()).unwrap()
+}
+
+/// A clean profile: English, an empty store, the Albarda example open.
+fn app() -> BikeCraftApp {
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    a.store = Box::new(Memory::default());
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    a
+}
+
+fn t(key: &str) -> String {
+    Lang::En.t(key).to_owned()
+}
+
+fn open_mine(a: &mut BikeCraftApp) {
+    a.open_command("from_catalog");
+    a.form_select("view", "mine".into());
+}
+
+fn choose(a: &mut BikeCraftApp, key: &str, value: &str) {
+    a.form_select(key, value.into());
+}
+
+fn typ(a: &mut BikeCraftApp, key: &str, text: &str) {
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("no field {key}"));
+    a.panel_mut().unwrap().draft[i] = text.to_owned();
+}
+
+fn act(a: &mut BikeCraftApp, key: &str) {
+    assert!(a.form().unwrap().field(key).is_some(), "no button {key}");
+    a.form_action(key);
+}
+
+fn error(a: &BikeCraftApp) -> Option<String> {
+    a.panel().unwrap().error.clone()
+}
+
+fn sel(a: &BikeCraftApp, key: &str) -> Option<String> {
+    a.panel().unwrap().sel.get(key).cloned()
+}
+
+fn field(a: &BikeCraftApp, key: &str) -> bikecraft_egui::forms::Field {
+    a.form().unwrap().field(key).unwrap_or_else(|| panic!("no field {key}")).clone()
+}
+
+fn texts(a: &BikeCraftApp) -> Vec<String> {
+    let form = a.form().unwrap();
+    let mut out: Vec<String> = form.fields.iter().filter_map(|f| f.hint.clone()).collect();
+    out.extend(form.fields.iter().filter_map(|f| f.error.clone()));
+    out.extend(form.notes);
+    out
+}
+
+fn table(a: &BikeCraftApp, key: &str) -> Vec<Vec<String>> {
+    match &field(a, key).kind {
+        Kind::Table { rows, .. } => rows.clone(),
+        _ => panic!("{key} is not a table"),
+    }
+}
+
+fn library(a: &BikeCraftApp) -> my_parts::Library {
+    my_parts::load(a).unwrap()
+}
+
+fn stored(parts: &[Value]) -> String {
+    my_parts::Library { parts: parts.to_vec(), last_export: None, changes: 0 }.text()
+}
+
+fn only(a: &BikeCraftApp, status: &str) -> Value {
+    let lib = library(a);
+    let found: Vec<&Value> = lib.parts.iter().filter(|p| p["status"] == status).collect();
+    assert_eq!(found.len(), 1, "{status}: {:?}", lib.parts);
+    found[0].clone()
+}
+
+/// Start a new part in the My parts view.
+fn start(a: &mut BikeCraftApp, kind: &str, route: &str) {
+    open_mine(a);
+    choose(a, "mine.new_kind", kind);
+    choose(a, "mine.route", route);
+    act(a, "mine.start");
+    assert_eq!(error(a), None);
+}
+
+#[test]
+fn parts_and_saved_shapes_are_the_new_names() {
+    for (lang, parts, shapes) in [(Lang::En, "Parts", "Saved shapes"), (Lang::It, "Parti", "Forme salvate")] {
+        assert_eq!(lang.t("cmd.from_catalog"), parts);
+        assert_eq!(lang.t("cmd.parts_library"), shapes);
+    }
+    let mut a = app();
+    a.open_command("from_catalog");
+    // The catalog view is unchanged; My parts is the second view.
+    assert!(a.form().unwrap().field("slot").is_some());
+    choose(&mut a, "view", "mine");
+    assert!(texts(&a).contains(&t("mine.empty")), "{:?}", texts(&a));
+    assert!(texts(&a).contains(&t("mine.whereNative")));
+    assert_eq!(field(&a, "mine.lastExport").value, t("mine.never"));
+}
+
+/// Acceptance: measure a tube with calipers and a rule; the A and B ends and
+/// the unknown centre stay separate; each value cites its own source.
+#[test]
+fn a_tube_measured_with_calipers_and_a_rule_keeps_its_ends_and_centre_apart() {
+    let mut a = app();
+    start(&mut a, "tube", "measured");
+    assert_eq!(sel(&a, "mine.source").as_deref(), Some("m-1"), "the measured route starts with a measurement");
+    for (key, text) in [
+        ("src.title", "Calipers"),
+        ("src.instrument", "Digital calipers"),
+        ("src.method", "Three readings at each end"),
+        ("src.resolution_mm", "0,01"),
+        ("src.uncertainty_mm", "0.03"),
+        ("rec.maker", "Acme"),
+        ("rec.family", "Test 4130"),
+        ("rec.end_a", "Printed end"),
+        ("rec.material", "4130 steel"),
+    ] {
+        typ(&mut a, key, text);
+    }
+    choose(&mut a, "mine.profile", "butted");
+    // Diagram letters for the butted profile: A OD, B length, C–E walls, F–J zones.
+    assert_eq!(field(&a, "rec.od").letter, Some('A'));
+    assert_eq!(field(&a, "rec.thickness.1").letter, Some('D'));
+    assert!(matches!(field(&a, "mine.diagram").kind, Kind::Diagram { .. }));
+    typ(&mut a, "rec.od", "31,8");
+    typ(&mut a, "rec.thickness.0", "0.9");
+    typ(&mut a, "rec.thickness.2", "0.8");
+    // The rule is a second measurement, for the lengths.
+    choose(&mut a, "mine.source", "+measurement");
+    assert_eq!(sel(&a, "mine.source").as_deref(), Some("m-2"));
+    typ(&mut a, "src.title", "Rule");
+    typ(&mut a, "src.instrument", "Steel rule");
+    typ(&mut a, "src.method", "End to end");
+    for (key, text) in
+        [("rec.length", "750"), ("rec.lengths.0", "80"), ("rec.lengths.1", "40"), ("rec.lengths.3", "40"), ("rec.lengths.4", "100")]
+    {
+        typ(&mut a, key, text);
+    }
+    // Provenance beside the value: the calipers for the wall at end A.
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    let hint = field(&a, "rec.thickness.0").hint.unwrap();
+    assert!(hint.contains(&t("mine.badge.measured")) && hint.contains("Digital calipers"), "{hint}");
+    assert!(field(&a, "rec.thickness.1").hint.unwrap().contains(&t("mine.unknown")));
+    let draft = only(&a, "draft");
+    let r = &draft["record"];
+    assert_eq!(r["thickness"], json!([0.9, null, 0.8]), "ends apart, centre unknown");
+    assert_eq!(r["od"], json!(31.8));
+    assert!(r["printed"].get("od").is_none(), "a decimal comma is not a printed value: {r}");
+    assert_eq!(r["field_sources"]["thickness.0"], json!(["m-1"]));
+    assert_eq!(r["field_sources"]["thickness.2"], json!(["m-1"]));
+    assert_eq!(r["field_sources"]["length"], json!(["m-2"]));
+    assert_eq!(draft["sources"][0]["measurement"]["resolution_mm"], json!(0.01));
+    // Mark ready names what is missing, beside the fields.
+    act(&mut a, "mine.ready");
+    assert!(error(&a).is_some());
+    assert!(field(&a, "rec.thickness.1").error.is_some(), "{:?}", texts(&a));
+    act(&mut a, "mine.first");
+    let focus = a.panel().unwrap().focus.unwrap();
+    assert!(a.form().unwrap().fields[focus].error.is_some());
+    typ(&mut a, "rec.thickness.1", "0.6");
+    typ(&mut a, "rec.lengths.2", "490");
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), None, "{:?}", texts(&a));
+    let ready = only(&a, "ready");
+    assert_eq!((ready["revision"].clone(), ready["record"]["thickness"].clone()), (json!(1), json!([0.9, 0.6, 0.8])));
+    assert!(library(&a).parts.iter().all(|p| p["status"] == "ready"), "the draft goes when the revision is ready");
+    // The printable card: A4, not to scale, A/B and the values with their sources.
+    let (name, svg) = my_parts::card(Lang::En, "tube", Some(&ready));
+    assert!(name.starts_with("measurement-card-") && name.ends_with(".svg"));
+    for text in ["210mm", "297mm", "NOT TO SCALE", "Outside diameter", "31.8", "Calipers", "Rule", "Wall at end B"] {
+        assert!(svg.contains(text), "{text} missing from the card");
+    }
+    let (_, blank) = my_parts::card(Lang::It, "fork", None);
+    assert!(blank.contains("NON IN SCALA") && blank.contains("Asse – sede della ralla"));
+}
+
+/// Acceptance: fork spans, decimal comma or point, fractional inches; 1 1/8 in
+/// stays 28.575 mm unless the nominal 28.6 mm is chosen.
+#[test]
+fn fork_spans_accept_commas_and_fractions_and_keep_the_exact_inch() {
+    let mut a = app();
+    start(&mut a, "fork", "blank");
+    choose(&mut a, "mine.source", "+measurement");
+    typ(&mut a, "src.instrument", "Tape and square");
+    typ(&mut a, "src.method", "Axle centre to crown race seat");
+    typ(&mut a, "rec.brand", "Acme");
+    typ(&mut a, "rec.name", "Rigid 400");
+    choose(&mut a, "mine.datum", "axial");
+    typ(&mut a, "rec.dimensions_mm.axle_to_crown", "395,5");
+    typ(&mut a, "rec.dimensions_mm.offset", "45.0");
+    typ(&mut a, "rec.dimensions_mm.steerer_upper", "1 1/8 in");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    let r = only(&a, "draft")["record"].clone();
+    assert_eq!(r["dimensions_mm"]["axle_to_crown"], json!(395.5));
+    assert_eq!(r["dimensions_mm"]["steerer_upper"], json!(28.575), "1 1/8 in is 28.575 mm");
+    assert_eq!(r["printed"]["dimensions_mm.steerer_upper"], json!("1 1/8 in"));
+    assert_eq!(r["datums"]["dimensions_mm.axle_to_crown"], json!("axial"));
+    // Both spans side by side; the conversion is an explicit step.
+    let direct = bikecraft_core::parts::fork_direct_from_axial(395.5, 45.0);
+    assert_eq!(field(&a, "mine.direct").value, format!("{} mm", (direct * 100.).round() / 100.));
+    act(&mut a, "mine.ready");
+    assert!(field(&a, "rec.dimensions_mm.axle_to_crown").error.is_some(), "an axial reading is not ready: {:?}", texts(&a));
+    act(&mut a, "mine.convert");
+    act(&mut a, "mine.save");
+    let r = only(&a, "draft")["record"].clone();
+    assert!((r["dimensions_mm"]["axle_to_crown"].as_f64().unwrap() - direct).abs() < 1e-9);
+    assert!(r.get("datums").is_none() && r["derived"]["dimensions_mm.axle_to_crown"]["inputs"]["axial_mm"] == json!(395.5));
+    assert!(field(&a, "mine.axial").value.starts_with("395.5"), "the axial projection is shown back");
+    // Other spellings of the same inch, and the explicit nominal size.
+    for text in ["1-1/8\"", "1.125\"", "28,575 mm"] {
+        typ(&mut a, "rec.dimensions_mm.steerer_upper", text);
+        act(&mut a, "mine.save");
+        assert_eq!(only(&a, "draft")["record"]["dimensions_mm"]["steerer_upper"], json!(28.575), "{text}");
+    }
+    typ(&mut a, "rec.dimensions_mm.steerer_upper", "1 1/8 inch");
+    act(&mut a, "mine.save");
+    assert!(field(&a, "rec.dimensions_mm.steerer_upper").error.unwrap().contains("1 1/8 inch"), "unreadable text is shown back");
+    assert_eq!(only(&a, "draft")["draft_input"]["dimensions_mm.steerer_upper"], json!("1 1/8 inch"));
+    choose(&mut a, "mine.nominal", "28.6");
+    act(&mut a, "mine.save");
+    let saved = only(&a, "draft");
+    assert_eq!(saved["record"]["dimensions_mm"]["steerer_upper"], json!(28.6));
+    assert!(saved["record"]["printed"].get("dimensions_mm.steerer_upper").is_none());
+    assert!(saved.get("draft_input").is_none(), "{saved}");
+}
+
+/// Acceptance: save, resume and reopen in a clean profile; another window's
+/// newer revision is not overwritten.
+#[test]
+fn a_draft_resumes_and_a_ready_part_reopens_in_a_clean_profile() {
+    let mut a = app();
+    start(&mut a, "fork", "measured");
+    typ(&mut a, "rec.brand", "Acme");
+    typ(&mut a, "rec.dimensions_mm.offset", "47");
+    typ(&mut a, "env.private_notes", "Bought used, small dent");
+    act(&mut a, "mine.save");
+    let text = a.store.get(KEY).unwrap().unwrap();
+    // A new app on the same storage: the draft and its typed values come back.
+    let mut b = app();
+    b.store = Box::new(Memory([(KEY.to_owned(), text)].into()));
+    open_mine(&mut b);
+    let id = bikecraft_core::parts::part_id(&only(&b, "draft")).unwrap().to_owned();
+    assert_eq!(table(&b, "mine.parts")[0][2], t("mine.draft"));
+    choose(&mut b, "mine.pick", &format!("{id}|draft"));
+    act(&mut b, "mine.open");
+    assert_eq!(field(&b, "rec.dimensions_mm.offset").value, "47");
+    assert_eq!(field(&b, "env.private_notes").value, "Bought used, small dent");
+    // Ready, then a second revision: the ready one stays until the next passes.
+    let ready = fixture("fork-measured.bcpart.json");
+    b.store.set(KEY, &stored(std::slice::from_ref(&ready))).unwrap();
+    let fork_id = bikecraft_core::parts::part_id(&ready).unwrap().to_owned();
+    act(&mut b, "mine.close");
+    choose(&mut b, "mine.pick", &format!("{fork_id}|ready"));
+    act(&mut b, "mine.open");
+    assert_eq!(field(&b, "mine.summary").value, t("mine.noProblems"), "{:?}", texts(&b));
+    typ(&mut b, "rec.dimensions_mm.offset", "50");
+    act(&mut b, "mine.ready");
+    assert_eq!(error(&b), None, "{:?}", texts(&b));
+    assert_eq!(only(&b, "ready")["revision"], json!(4), "the fixture is at revision 3");
+    // Another window saves revision 5 meanwhile: Mark ready refuses to overwrite it.
+    let mut newer = only(&b, "ready");
+    newer["revision"] = json!(5);
+    b.store.set(KEY, &stored(&[newer])).unwrap();
+    typ(&mut b, "rec.dimensions_mm.offset", "51");
+    act(&mut b, "mine.ready");
+    assert_eq!(error(&b), Some(t("mine.changedElsewhere")));
+    assert_eq!(only(&b, "ready")["revision"], json!(5));
+}
+
+/// Acceptance: a failed write keeps the form and offers the draft as a file.
+#[test]
+fn a_failed_write_keeps_the_values_and_downloads_the_draft() {
+    struct Refusing(Memory);
+    impl Store for Refusing {
+        fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+            self.0.get(key)
+        }
+        fn set(&mut self, _: &str, _: &str) -> Result<(), StoreError> {
+            Err(StoreError::Full)
+        }
+    }
+    let mut a = app();
+    a.store = Box::new(Refusing(Memory::default()));
+    start(&mut a, "tube", "measured");
+    typ(&mut a, "rec.maker", "Acme");
+    typ(&mut a, "rec.od", "1 1/4 in");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), Some(t("mine.notSaved")));
+    assert!(texts(&a).contains(&t("mine.notSaved")));
+    assert_eq!(field(&a, "rec.od").value, "1 1/4 in", "the form keeps the values");
+    let (name, bytes) = my_parts::draft_file(&a).unwrap();
+    assert!(name.ends_with(".draft.bcpart.json"), "{name}");
+    let draft: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(draft["record"]["od"], json!(31.75));
+    assert_eq!(draft["record"]["maker"], "Acme");
+    act(&mut a, "mine.download_draft");
+    assert_eq!(error(&a), None);
+    // The storage works again: Retry saves the same values.
+    a.store = Box::new(Memory::default());
+    act(&mut a, "mine.retry");
+    assert_eq!(error(&a), None);
+    assert_eq!(only(&a, "draft")["record"]["od"], json!(31.75));
+    assert!(sel(&a, "mine.failed").is_none());
+}
+
+/// Acceptance: reverse asymmetric stock; the remaining butt and `butt_short`
+/// follow the physical end to the other joint. One undo step; private notes
+/// stay out of the project.
+#[test]
+fn reversed_asymmetric_stock_moves_butt_short_to_the_other_joint() {
+    let mut a = app();
+    let mut document = a.doc().document.clone();
+    document["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed", "socket_depth_mm": 60}});
+    assert!(a.load(document, None, "opened", true));
+    // The rough length the top tube needs, so both ends keep their butts.
+    let mut part = fixture("tube-measured-asymmetric.bcpart.json");
+    part["record"]["code"] = json!("acme-tt-asym-m2c5");
+    let mut long = part.clone();
+    long["record"]["length"] = json!(1000);
+    long["record"]["lengths"] = json!([20, 10, 800, 20, 150]);
+    let origin = bikecraft_core::parts::Origin::User;
+    let applied = bikecraft_core::parts::apply(&a.doc().document, "top_tube", &long, origin, &json!({}), a.engine.resources()).unwrap();
+    let report = a.engine.query("frame.workshop", json!({"document": applied["document"]})).unwrap();
+    let top = report["cutlist"]["members"].as_array().unwrap().iter().find(|m| m["id"] == "top_tube").unwrap().clone();
+    let used = top["stock"]["trim_start_mm"].as_f64().unwrap() + top["developed_length_mm"].as_f64().unwrap();
+    let rough = used.ceil() + 4.;
+    part["record"]["length"] = json!(rough);
+    part["record"]["lengths"] = json!([20, 10, rough - 20. - 10. - 150. - 20., 20, 150]);
+    part["private_notes"] = json!("Bought from a friend");
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", "acme-tt-asym-m2c5|ready");
+    act(&mut a, "mine.use");
+    assert_eq!(sel(&a, "mine.slot").as_deref().unwrap_or("top_tube"), "top_tube");
+    let short = |a: &BikeCraftApp| -> Vec<String> {
+        let notes = texts(a);
+        ["top_seat", "top_head"]
+            .into_iter()
+            .filter(|j| notes.iter().any(|n| n.contains(Lang::En.t(&format!("shop.jointLabels.{j}")))))
+            .map(str::to_owned)
+            .collect()
+    };
+    choose(&mut a, "mine.reverse", "false");
+    act(&mut a, "mine.review");
+    assert_eq!(error(&a), None, "{:?}", texts(&a));
+    assert!(texts(&a).iter().any(|n| n.starts_with("Start: end A")), "{:?}", texts(&a));
+    assert_eq!(short(&a), ["top_seat"], "end A (20 mm butt) at the seat joint: {:?}", texts(&a));
+    let rows = table(&a, "mine.changes");
+    assert!(rows.iter().any(|r| r[0] == t("mine.stock") && r[2] == "user:acme-tt-asym-m2c5"), "{rows:?}");
+    choose(&mut a, "mine.reverse", "true");
+    assert!(a.form().unwrap().field("mine.apply").is_none(), "a changed choice needs a new preview");
+    act(&mut a, "mine.review");
+    assert!(texts(&a).iter().any(|n| n.starts_with("Start: end B")), "{:?}", texts(&a));
+    assert_eq!(short(&a), ["top_head"], "reversed: end A at the head joint");
+    // Apply: one undo step, the reversed pinned copy, no private notes.
+    let steps = a.doc().history.steps().len();
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), None);
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    let geometry = &a.doc().document["geometry"];
+    assert_eq!(geometry["top_tube"]["reverse"], json!(true));
+    let code = geometry["top_tube"]["code"].as_str().unwrap();
+    assert!(code.starts_with("user:acme-tt-asym-m2c5@sha256:"));
+    assert!(!a.doc().document.to_string().contains("Bought from a friend"), "private notes stay in My parts");
+    let workshop = a.engine.query("frame.workshop", json!({"document": a.doc().document})).unwrap();
+    let joints: Vec<&Value> = workshop["cutlist"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "butt_short" && d["member"] == "top_tube")
+        .map(|d| &d["joint"])
+        .collect();
+    assert_eq!(joints, [&json!("top_head")]);
+    // The section inspector names the pinned revision and the material basis.
+    a.open_tube("top_tube");
+    let form = a.form().unwrap();
+    assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::Heading) && f.label.contains("My part user:acme-tt-asym-m2c5 · rev 1")));
+    assert!(form.field("mass").unwrap().value.ends_with(&t("tube.authored.material.steel")), "{}", form.field("mass").unwrap().value);
+    // The tube picker shows the revision and lists My tubes.
+    a.open_command("tube_catalog");
+    let Kind::Choice(options) = &field(&a, "top_tube").kind else { panic!() };
+    assert_eq!(options[0].1, "user:acme-tt-asym-m2c5 · rev 1");
+    assert_eq!(field(&a, "top_tube.supplier").value, "mine");
+    // Undo returns the catalog stock.
+    a.go_to(a.doc().history.current() - 1);
+    assert!(!a.doc().document["geometry"]["top_tube"]["code"].as_str().unwrap().starts_with("user:"));
+}
+
+/// Acceptance: titanium and steel tubes of equal size show their material
+/// assumption; a part with no material flags the unknown density.
+#[test]
+fn equal_titanium_and_steel_tubes_differ_by_material_and_unknown_is_flagged() {
+    let mut masses = Vec::new();
+    for (material, basis) in [("4130 steel", Some("steel")), ("3Al-2.5V titanium", Some("titanium")), ("", None)] {
+        let mut a = app();
+        let mut part = fixture("tube-datasheet.bcpart.json");
+        if material.is_empty() {
+            part["record"].as_object_mut().unwrap().remove("material");
+        } else {
+            part["record"]["material"] = json!(material);
+        }
+        a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+        let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+        // Through the tube picker: My tubes, applied with the footer Apply.
+        a.open_command("tube_catalog");
+        choose(&mut a, "top_tube.supplier", "mine");
+        typ(&mut a, "top_tube", &format!("mine:{id}"));
+        assert!(a.apply_panel(), "{:?}", error(&a));
+        a.open_tube("top_tube");
+        let mass = a.form().unwrap().field("mass").unwrap().value.clone();
+        match basis {
+            Some(m) => assert!(mass.ends_with(&t(&format!("tube.authored.material.{m}"))), "{mass}"),
+            None => assert_eq!(mass, t("section.materialUnknown")),
+        }
+        masses.push(mass);
+    }
+    let grams = |s: &str| s.split_whitespace().find_map(|w| w.parse::<f64>().ok()).unwrap();
+    let (steel, titanium) = (grams(&masses[0]), grams(&masses[1]));
+    assert!((titanium / steel - 4.43 / 7.85).abs() < 0.02, "{masses:?}");
+}
+
+/// A newer revision in My parts: the project keeps its copy until Update.
+#[test]
+fn a_newer_library_revision_offers_update_and_keep() {
+    let mut a = app();
+    let part = fixture("tube-datasheet.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    a.open_command("tube_catalog");
+    typ(&mut a, "top_tube", &format!("mine:{id}"));
+    assert!(a.apply_panel());
+    let mut newer = part.clone();
+    newer["revision"] = json!(2);
+    newer["record"]["label"] = json!("Second batch");
+    a.store.set(KEY, &stored(&[newer])).unwrap();
+    a.open_command("tube_catalog");
+    assert!(texts(&a).contains(&Lang::En.f("mine.newerRev", &[("from", "1"), ("to", "2")])), "{:?}", texts(&a));
+    let pin = a.doc().document["geometry"]["top_tube"]["code"].as_str().unwrap().to_owned();
+    act(&mut a, "mine.keep.top_tube|2");
+    assert!(!texts(&a).contains(&Lang::En.f("mine.newerRev", &[("from", "1"), ("to", "2")])), "Keep hides the offer");
+    assert_eq!(a.doc().document["geometry"]["top_tube"]["code"], json!(pin));
+    a.close_panel();
+    a.open_command("tube_catalog");
+    act(&mut a, &format!("mine.update.top_tube|{id}"));
+    assert_eq!(error(&a), None);
+    assert_eq!(a.doc().document["geometry"]["top_tube"]["revision"], json!(2));
+    // A project part the library does not hold can be added.
+    a.store = Box::new(Memory::default());
+    a.close_panel();
+    a.open_command("tube_catalog");
+    let pin = a.doc().document["geometry"]["top_tube"]["code"].as_str().unwrap().to_owned();
+    act(&mut a, &format!("mine.addcopy.top_tube|{pin}"));
+    assert_eq!(only(&a, "ready")["revision"], json!(2));
+}
+
+type State = Option<BikeCraftApp>;
+
+fn harness() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Settings::default() }, false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let a = h.state_mut().as_mut().unwrap();
+    a.store = Box::new(Memory::default());
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    h
+}
+
+fn import(h: &mut Harness<'static, State>, bytes: Vec<u8>) {
+    let a = h.state_mut().as_mut().unwrap();
+    a.tx.send(Msg::Opened { purpose: Purpose::Panel("mine.import"), label: "parts.bcparts.json".into(), path: None, bytes }).unwrap();
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+/// Acceptance: import conflicts (Keep mine, Use imported, Keep both), Undo,
+/// and private notes left out of a share export.
+#[test]
+fn import_offers_keep_mine_use_imported_keep_both_and_undo() {
+    let mut h = harness();
+    let a = h.state_mut().as_mut().unwrap();
+    let mut mine = fixture("fork-measured.bcpart.json");
+    mine["private_notes"] = json!("Serial 12345, receipt in the drawer");
+    let id = bikecraft_core::parts::part_id(&mine).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&mine))).unwrap();
+    open_mine(a);
+    // Share leaves private notes out; backup keeps them.
+    let (_, share) = my_parts::export(a, false).unwrap();
+    let (_, backup) = my_parts::export(a, true).unwrap();
+    assert!(!String::from_utf8_lossy(&share).contains("Serial 12345"));
+    assert!(String::from_utf8_lossy(&backup).contains("Serial 12345"));
+    let bundle: Value = serde_json::from_slice(&share).unwrap();
+    assert_eq!(bundle["purpose"], "share");
+    assert_eq!(bikecraft_core::parts::validate_bundle(&bundle, bikecraft_core::parts::Profile::Local)["valid"], true);
+    act(a, "mine.export");
+    assert_eq!(library(a).last_export.as_deref(), Some(bikecraft_egui::app::date(bikecraft_egui::app::unix_now()).as_str()));
+    // Their file: a newer revision of the same fork and a new tube.
+    let mut theirs = bundle["parts"][0].clone();
+    theirs["revision"] = json!(4);
+    theirs["record"]["dimensions_mm"]["offset"] = json!(52);
+    let tube = fixture("tube-datasheet.bcpart.json");
+    let file =
+        json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"share","parts":[theirs, tube, {"format":"bikecraft.part"}]});
+    let bytes = serde_json::to_vec(&file).unwrap();
+    let before = a.store.get(KEY).unwrap();
+    for (choice, revisions, count) in [("keep_mine", vec![3], 2), ("use_imported", vec![4], 2), ("keep_both", vec![3, 4], 3)] {
+        import(&mut h, bytes.clone());
+        let a = h.state_mut().as_mut().unwrap();
+        let rows = table(a, "mine.importRows");
+        let states: Vec<&str> = rows.iter().map(|r| r[1].as_str()).collect();
+        assert_eq!(states, [t("mine.import.conflict"), t("mine.import.new"), t("mine.import.invalid")], "{rows:?}");
+        assert_eq!(field(a, "mine.conflict.0").value, "keep_mine", "Keep mine is the default");
+        choose(a, "mine.conflict.0", choice);
+        act(a, "mine.import_apply");
+        assert_eq!(error(a), None);
+        let lib = library(a);
+        assert_eq!(lib.parts.len(), count, "{choice}");
+        let mut forks: Vec<u64> = lib.parts.iter().filter(|p| p["type"] == "component").map(|p| p["revision"].as_u64().unwrap()).collect();
+        forks.sort();
+        assert_eq!(forks, revisions, "{choice}");
+        // Private notes of mine survive Keep mine and Keep both.
+        if choice != "use_imported" {
+            assert!(lib.parts.iter().any(|p| p["private_notes"] == "Serial 12345, receipt in the drawer"));
+        }
+        if choice == "keep_both" {
+            let copy = lib.parts.iter().find(|p| p["revision"] == 4).unwrap();
+            assert_ne!(bikecraft_core::parts::part_id(copy), Some(id.as_str()));
+            assert_eq!(copy["derived_from"]["catalog_id"], format!("user:{id}"));
+        }
+        // Undo puts the library back as it was.
+        act(a, "mine.undo");
+        assert_eq!(a.store.get(KEY).unwrap(), before, "{choice}");
+    }
+    // A file that holds no parts is refused without touching the library.
+    import(&mut h, b"{\"format\":\"something\"}".to_vec());
+    let a = h.state_mut().as_mut().unwrap();
+    assert_eq!(error(a), Some(t("mine.notParts")));
+    assert_eq!(a.store.get(KEY).unwrap(), before);
+}
+
+/// Closing a window with unsaved work asks first; Apply there saves the draft.
+#[test]
+fn closing_with_unsaved_work_asks_and_apply_saves_the_draft() {
+    let mut a = app();
+    start(&mut a, "tube", "blank");
+    choose(&mut a, "mine.profile", "butted");
+    a.dismiss_panel();
+    assert_eq!(a.pending_cmd, Some("dismiss"), "a folded change asks before closing");
+    assert!(a.panel().is_some());
+    a.pending_cmd = None;
+    // Back to the list refuses while there is unsaved work; Discard leaves it.
+    typ(&mut a, "rec.maker", "Acme");
+    act(&mut a, "mine.close");
+    assert_eq!(error(&a), Some(t("mine.saveOrDiscard")));
+    // The question's Apply (as on opening another command) saves the draft.
+    a.open_command("fork");
+    assert!(a.pending_cmd.is_some());
+    assert!(a.apply_panel());
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+    a.pending_cmd = None;
+    a.dismiss_panel();
+    assert!(a.panel().is_none(), "saved work closes at once");
+}
+
+/// The Fork card's Add your own fork starts from the mounted fork's values.
+#[test]
+fn add_your_own_fork_starts_from_the_mounted_fork() {
+    let mut a = app();
+    a.open_command("fork");
+    act(&mut a, "mine.own.fork");
+    assert_eq!(a.panel().unwrap().cmd, "from_catalog");
+    let offset = bikecraft_egui::engine::geometry(&a.doc().document)["fork_offset"].as_f64().unwrap();
+    let shown = field(&a, "rec.dimensions_mm.offset").value;
+    assert_eq!(shown.parse::<f64>().unwrap(), (offset * 1000.).round() / 1000.);
+    assert!(field(&a, "rec.dimensions_mm.offset").hint.unwrap().contains(&t("mine.badge.design")));
+}
+
+/// Acceptance: the cut list labels and the miter wraps of a pinned tube print
+/// on A4, A3 and Letter (page content not checked by eye here).
+#[test]
+fn a_pinned_tube_prints_labels_and_wraps_on_each_paper() {
+    let mut a = app();
+    let part = fixture("tube-measured-asymmetric.bcpart.json");
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    a.open_command("tube_catalog");
+    typ(&mut a, "down_tube", &format!("mine:{}", bikecraft_core::parts::part_id(&part).unwrap()));
+    assert!(a.apply_panel(), "{:?}", error(&a));
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    for paper in ["a4", "letter"] {
+        a.form_select("labels.paper", paper.into());
+        let (_, pdf) = bikecraft_egui::forms::officina::export_bytes(&mut a, "labels").unwrap().unwrap();
+        assert!(pdf.starts_with(b"%PDF"), "labels {paper}");
+    }
+    a.open_command("miter_templates");
+    a.form_select("joint", "down_head".into());
+    a.form_action("compute");
+    assert_eq!(error(&a), None);
+    for paper in ["a4", "a3", "letter"] {
+        a.form_select("format", "pdf".into());
+        a.form_select("paper", paper.into());
+        let (name, pdf) = bikecraft_egui::forms::officina::export_bytes(&mut a, "download").unwrap().unwrap();
+        assert!(pdf.starts_with(b"%PDF") && name.ends_with(&format!("{paper}.pdf")), "{name}");
+    }
+}
+
+/// A copy keeps the catalog's facts and citations; an edited value loses the
+/// stale citation (Source needed) until a source is chosen, and typing the
+/// original back restores it.
+#[test]
+fn an_edited_copy_loses_its_stale_citation() {
+    let mut a = app();
+    let tube = a.engine.tubes()[0].clone();
+    open_mine(&mut a);
+    choose(&mut a, "mine.route", "copy");
+    choose(&mut a, "mine.copy", &tube.code);
+    act(&mut a, "mine.start");
+    assert_eq!(error(&a), None);
+    let od = field(&a, "rec.od");
+    assert!(od.hint.unwrap().contains(&t("mine.badge.document")), "the copy cites the catalogue");
+    assert_eq!(sel(&a, "mine.source"), None, "no source for new values yet");
+    typ(&mut a, "rec.od", "36");
+    typ(&mut a, "rec.end_a", "Logo end");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    let draft = only(&a, "draft");
+    assert_eq!(draft["record"]["field_sources"]["od"], json!(["source-needed"]));
+    assert_eq!(draft["derived_from"]["catalog_id"], json!(tube.code));
+    assert!(field(&a, "rec.od").hint.unwrap().contains(&t("mine.sourceNeeded")));
+    act(&mut a, "mine.ready");
+    assert!(error(&a).is_some(), "a value without a source is not ready");
+    assert!(field(&a, "rec.od").error.is_some(), "{:?}", texts(&a));
+    // The original value back: the catalogue citation returns.
+    typ(&mut a, "rec.od", &tube.od.to_string());
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), None, "{:?}", texts(&a));
+    let ready = only(&a, "ready");
+    assert!(ready["record"]["field_sources"].get("od").is_none(), "{}", ready["record"]);
+    // A chosen source is cited by the next edit.
+    choose(&mut a, "mine.source", "+document");
+    typ(&mut a, "rec.od", "35.5");
+    act(&mut a, "mine.save");
+    let id = sel(&a, "mine.source").unwrap();
+    assert_eq!(only(&a, "draft")["record"]["field_sources"]["od"], json!([id]));
+}
+
+/// Undo of a delete never brings an older library back over a later save.
+#[test]
+fn undo_is_dropped_once_the_library_changes_again() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.delete");
+    assert!(library(&a).parts.is_empty());
+    assert!(a.form().unwrap().field("mine.undo").is_some());
+    // A new draft is saved: Undo would now wipe it, so it is gone.
+    choose(&mut a, "mine.new_kind", "tube");
+    act(&mut a, "mine.start");
+    typ(&mut a, "rec.maker", "Acme");
+    act(&mut a, "mine.save");
+    act(&mut a, "mine.close");
+    assert!(a.form().unwrap().field("mine.undo").is_none());
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+}
+
+/// Mark ready never drops text it could not read, even in an optional field.
+#[test]
+fn mark_ready_keeps_unread_text_and_refuses() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.open");
+    typ(&mut a, "rec.mass_g", "about 700");
+    act(&mut a, "mine.ready");
+    assert!(error(&a).is_some(), "unread text is not ready");
+    let mass = field(&a, "rec.mass_g");
+    assert_eq!(mass.value, "about 700");
+    assert!(mass.error.unwrap().contains("about 700"));
+    assert_eq!(only(&a, "ready")["revision"], fork["revision"], "nothing saved");
+}
+
+/// Review and use takes the ready revision; a resumed draft is saved as the
+/// next ready revision before the preview, so the project gets what is shown.
+#[test]
+fn review_and_use_previews_what_the_form_shows() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    let mut draft = fork.clone();
+    draft["status"] = json!("draft");
+    draft["revision"] = json!(4);
+    draft["record"]["dimensions_mm"]["offset"] = json!(50);
+    a.store.set(KEY, &stored(&[fork.clone(), draft])).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.use");
+    assert_eq!(field(&a, "rec.dimensions_mm.offset").value, "45", "the ready revision");
+    assert_eq!(only(&a, "ready")["revision"], json!(3), "an unchanged ready part is not saved again");
+    let offset =
+        |a: &BikeCraftApp| table(a, "mine.changes").into_iter().find(|r| r[0] == t("geometry.field.fork_offset")).unwrap()[2].clone();
+    assert_eq!(offset(&a), "45 mm");
+    act(&mut a, "mine.close");
+    choose(&mut a, "mine.pick", &format!("{id}|draft"));
+    act(&mut a, "mine.open");
+    assert_eq!(field(&a, "rec.dimensions_mm.offset").value, "50", "Edit resumes the draft");
+    act(&mut a, "mine.review");
+    assert_eq!(error(&a), None, "{:?}", texts(&a));
+    assert_eq!(only(&a, "ready")["revision"], json!(4));
+    assert_eq!(offset(&a), "50 mm");
+}
+
+/// A typed trim survives a choice made after it.
+#[test]
+fn a_typed_trim_survives_the_next_choice() {
+    let mut a = app();
+    let part = fixture("tube-measured-asymmetric.bcpart.json");
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{}|ready", bikecraft_core::parts::part_id(&part).unwrap()));
+    act(&mut a, "mine.open");
+    choose(&mut a, "mine.slot", "down_tube");
+    typ(&mut a, "mine.trim", "12,5");
+    choose(&mut a, "mine.reverse", "true");
+    assert_eq!(field(&a, "mine.trim").value, "12,5");
+    act(&mut a, "mine.review");
+    let trim = table(&a, "mine.changes").into_iter().find(|r| r[0] == t("mine.trim")).unwrap();
+    assert_eq!(trim[2], "12.5 mm");
+}

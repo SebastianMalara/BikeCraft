@@ -15,7 +15,7 @@ use crate::app::BikeCraftApp;
 use crate::forms::{format, parse};
 
 pub const PANELS: &[Panel] = &[
-    Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: no_action },
+    Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: catalog_action },
     Panel { cmd: "profile", frame_lock: true, build: profile, apply: apply_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "sections", frame_lock: true, build: sections, apply: apply_fields, instant: no_instant, action: no_action },
     Panel { cmd: "sleeves", frame_lock: true, build: sleeves, apply: apply_sleeves, instant: no_instant, action: no_action },
@@ -136,30 +136,75 @@ fn chainstays(c: &Ctx) -> Form {
 }
 
 fn tube_catalog(c: &Ctx) -> Form {
+    use super::componenti::my_parts;
     let mut f = Form { schematic: true, highlight: vec![("seat_top", "head_top"), ("bb", "head_bottom")], ..Default::default() };
     let tubes = c.app.engine.tubes();
     let mut suppliers: Vec<String> = tubes.iter().map(|t| t.supplier.clone()).filter(|s| !s.is_empty()).collect();
     suppliers.sort();
     suppliers.dedup();
+    // My tubes (#311): the library's ready tubes, as `mine:<id>`.
+    let library = my_parts::load(c.app).unwrap_or_default();
+    let mine: Vec<(String, String)> = library
+        .ready_tubes()
+        .filter_map(|p| {
+            let id = bikecraft_core::parts::part_id(p)?;
+            let rev = p["revision"].to_string();
+            Some((
+                format!("mine:{id}"),
+                format!("{} · {} · {}", my_parts::name(p), my_parts::tube_summary(p), c.lang.f("mine.rev", &[("revision", &rev)])),
+            ))
+        })
+        .collect();
     for (member, anchor) in [("top_tube", Anchor::Between("seat_top", "head_top")), ("down_tube", Anchor::Between("bb", "head_bottom"))] {
         f.heading(&c.t(&format!("geometry.field.{member}")));
-        let code = c.geometry()[member]["code"].as_str().unwrap_or("").to_string();
-        let own = tubes.iter().find(|t| t.code == code).map(|t| t.supplier.clone()).unwrap_or_default();
+        let assigned = &c.geometry()[member];
+        let code = assigned["code"].as_str().unwrap_or("").to_string();
+        let pinned = bikecraft_core::parts::split_pin(&code);
+        let own = if pinned.is_some() {
+            "mine".into()
+        } else {
+            tubes.iter().find(|t| t.code == code).map(|t| t.supplier.clone()).unwrap_or_default()
+        };
         let supplier = c.sel(&format!("{member}.supplier"), &own);
         let mut sup: Vec<(String, String)> = vec![(String::new(), "—".into())];
+        sup.push(("mine".into(), c.t("mine.myTubes")));
         sup.extend(suppliers.iter().map(|s| (s.clone(), s.clone())));
         f.push(c.choice(&format!("{member}.supplier"), "catalog.tubeSupplier", sup, &supplier).behaviour(Behaviour::Selector));
-        let mut codes: Vec<(String, String)> = tubes
-            .iter()
-            .filter(|t| supplier.is_empty() || t.supplier == supplier || t.code == code)
-            .map(|t| (t.code.clone(), format!("{} · {} · Ø{:.1}", t.code, t.family, t.od)))
-            .collect();
+        let mut codes: Vec<(String, String)> = if supplier == "mine" {
+            mine.clone()
+        } else {
+            tubes
+                .iter()
+                .filter(|t| supplier.is_empty() || t.supplier == supplier || t.code == code)
+                .map(|t| (t.code.clone(), format!("{} · {} · Ø{:.1}", t.code, t.family, t.od)))
+                .collect()
+        };
         if !code.is_empty() && !codes.iter().any(|(k, _)| *k == code) {
-            codes.insert(0, (code.clone(), code.clone()));
+            // The pinned copy reads as its reference and the revision in use.
+            let label = match (pinned, assigned["revision"].as_u64()) {
+                (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("mine.rev", &[("revision", &rev.to_string())])),
+                _ => code.clone(),
+            };
+            codes.insert(0, (code.clone(), label));
+        }
+        if supplier == "mine" && mine.is_empty() {
+            f.notes.push(c.t("mine.noTubes"));
         }
         f.push(c.choice(member, "catalog.tubeCode", codes, &code).at(anchor));
+        if let Some((reference, _)) = pinned {
+            my_parts::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
+        }
+        f.push(Field::new(format!("mine.own.{member}"), c.t("mine.addOwnTube"), Kind::Button, ""));
     }
     f
+}
+
+fn catalog_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    use super::componenti::my_parts;
+    if let Some(member) = key.strip_prefix("mine.own.") {
+        return my_parts::add_own(app, member);
+    }
+    my_parts::pinned_action(app, key).unwrap_or(Ok(None))
 }
 
 /// The wall at a tube's start, from its butting profile (`[[s, wall], …]`).
@@ -489,16 +534,29 @@ fn apply_fields(d: &Draft) -> Outcome {
 }
 
 fn apply_catalog(d: &Draft) -> Outcome {
-    let pairs: Vec<(&str, Value)> = d
+    let chosen: Vec<(&str, &str)> = d
         .edits
         .iter()
         .filter(|(f, _)| f.key == "top_tube" || f.key == "down_tube")
-        .map(|(f, v)| (f.key.as_str(), json!({"code": v, "trim_start": 0, "reverse": false})))
+        .filter_map(|(f, v)| Some((f.key.as_str(), v.as_str()?)))
         .collect();
-    if pairs.is_empty() {
+    let pairs: Vec<(&str, Value)> = chosen
+        .iter()
+        .filter(|(_, v)| !v.starts_with("mine:"))
+        .map(|(k, v)| (*k, json!({"code": v, "trim_start": 0, "reverse": false})))
+        .collect();
+    if chosen.is_empty() {
         return Ok(None);
     }
-    d.engine().set_fields(d.doc(), d.scene(), &pairs, false).map(Some)
+    let mut doc = if pairs.is_empty() { d.doc().clone() } else { d.engine().set_fields(d.doc(), d.scene(), &pairs, false)? };
+    // A tube of My parts goes in through part.apply: the project pins a copy.
+    for (slot, value) in chosen {
+        let Some(id) = value.strip_prefix("mine:") else { continue };
+        let part = super::componenti::my_parts::ready(d.app, id).ok_or_else(|| d.app.lang().t("mine.gone").to_string())?;
+        let payload = json!({"document":doc,"slot":slot,"part":part,"origin":"user","trim_start":0,"reverse":false});
+        doc = d.engine().operation("part.apply", payload)?;
+    }
+    Ok(Some(doc))
 }
 
 fn apply_sleeves(d: &Draft) -> Outcome {

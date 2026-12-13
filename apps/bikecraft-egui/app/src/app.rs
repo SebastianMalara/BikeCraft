@@ -1183,7 +1183,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() {
+        if self.panel_pending() || crate::forms::componenti::my_parts::dirty(self) {
             self.pending_cmd = Some(cmd);
             return;
         }
@@ -1211,7 +1211,8 @@ impl BikeCraftApp {
     /// asks first while it has edits it has not applied, as opening another
     /// command does; every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
-        if self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending() {
+        let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
+        if study || crate::forms::componenti::my_parts::dirty(self) {
             self.pending_reading = None;
             self.pending_cmd = Some(DISMISS);
         } else {
@@ -1378,6 +1379,19 @@ impl BikeCraftApp {
     fn apply_form(&mut self) -> bool {
         let Some(p) = self.panel() else { return false };
         let (cmd, sel, draft) = (p.cmd, p.sel.clone(), p.draft.clone());
+        if cmd == "from_catalog" {
+            // My parts saves its draft; the catalog view has nothing to apply.
+            if !crate::forms::componenti::my_parts::dirty(self) {
+                return true;
+            }
+            return match crate::forms::action(self, cmd, crate::form_ui::WINDOW_APPLY) {
+                Ok(_) => true,
+                Err(e) => {
+                    self.set_panel_error(Some(e));
+                    false
+                }
+            };
+        }
         let form = crate::forms::build(self, cmd, &sel);
         if draft.len() != form.fields.len() {
             self.reset_draft();
@@ -1398,6 +1412,11 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        if (key == "view" || key.starts_with("mine.")) && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
+            // My parts folds the typed values into its working copy first.
+            self.form_instant(key, &value);
+            return;
+        }
         if key == "station" && self.panel().is_some_and(|p| p.cmd == "profile") {
             if value == "add_station" {
                 self.form_action("add_station");

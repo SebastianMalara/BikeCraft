@@ -64,7 +64,8 @@ pub struct Files(pub std::path::PathBuf);
 #[cfg(not(target_family = "wasm"))]
 impl Files {
     fn path(&self, key: &str) -> std::path::PathBuf {
-        self.0.join(format!("{key}.json"))
+        // Windows file names cannot hold ':' (`bikecraft:parts:v1`).
+        self.0.join(format!("{}.json", key.replace(':', "_")))
     }
 }
 
@@ -81,7 +82,7 @@ impl Store for Files {
     fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
         std::fs::create_dir_all(&self.0).map_err(|_| StoreError::Unavailable)?;
         // Write beside, then rename: a crash never leaves half a record.
-        let tmp = self.0.join(format!("{key}.json.tmp"));
+        let tmp = self.path(key).with_extension("json.tmp");
         std::fs::write(&tmp, value).map_err(|_| StoreError::Full)?;
         std::fs::rename(&tmp, self.path(key)).map_err(|_| StoreError::Full)
     }

@@ -296,12 +296,12 @@
     "pt": "Dados neste dispositivo"
   },
   "settings.storedHint": {
-    "it": "Preferenze, disposizione dei pannelli e progetti recenti sono salvati solo su questo dispositivo (nel browser per la versione Online).",
-    "en": "Preferences, panel layout and recent projects are stored only on this device (in the browser for the Online edition).",
-    "de": "Einstellungen, Bedienfeldanordnung und zuletzt verwendete Projekte werden nur auf diesem Gerät gespeichert (im Browser bei der Online-Ausgabe).",
-    "es": "Las preferencias, la disposición de los paneles y los proyectos recientes se guardan solo en este dispositivo (en el navegador en la edición Online).",
-    "fr": "Les préférences, la disposition des panneaux et les projets récents sont enregistrés uniquement sur cet appareil (dans le navigateur pour l’édition Online).",
-    "pt": "As preferências, a disposição dos painéis e os projetos recentes são guardados apenas neste dispositivo (no navegador na edição Online)."
+    "it": "Preferenze, disposizione dei pannelli, progetti recenti e le mie parti sono salvati solo su questo dispositivo (nel browser per la versione Online). Esporta le mie parti da Parti per averne un backup.",
+    "en": "Preferences, panel layout, recent projects and My parts are stored only on this device (in the browser for the Online edition). Export My parts from Parts to keep a backup.",
+    "de": "Einstellungen, Bedienfeldanordnung, zuletzt verwendete Projekte und Meine Teile werden nur auf diesem Gerät gespeichert (im Browser bei der Online-Ausgabe). Exportiere Meine Teile unter Teile als Sicherung.",
+    "es": "Las preferencias, la disposición de los paneles, los proyectos recientes y Mis piezas se guardan solo en este dispositivo (en el navegador en la edición Online). Exporta Mis piezas desde Piezas para tener una copia.",
+    "fr": "Les préférences, la disposition des panneaux, les projets récents et Mes pièces sont enregistrés uniquement sur cet appareil (dans le navigateur pour l’édition Online). Exportez Mes pièces depuis Pièces pour garder une sauvegarde.",
+    "pt": "As preferências, a disposição dos painéis, os projetos recentes e as minhas peças são guardados apenas neste dispositivo (no navegador na edição Online). Exporte as minhas peças em Peças para ter uma cópia."
   },
   "settings.clearRecent": {
     "it": "Cancella progetti recenti",
