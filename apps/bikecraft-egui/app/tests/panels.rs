@@ -792,6 +792,42 @@ fn chainstay_plan_drag_snaps_rejects_and_cancels_then_commits_one_step() {
 }
 
 #[test]
+fn chainstay_plan_camera_stays_fixed_through_a_bend_drag() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let camera = a.doc().plan_view.unwrap();
+    let origin = a.probe.handles[0].center();
+    let start = bend(a)["offset_y_mm"].as_f64().unwrap();
+    let point = origin + Vec2::new(0.0, 5.0 * camera.scale);
+
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, point, false);
+    assert!(app(&mut h).drag.is_some());
+    wheel(&mut h, point, 100.0);
+    h.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: Vec2::new(45.0, 20.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Trackpad,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    let ctx = h.ctx.clone();
+    app(&mut h).run(bikecraft_egui::io::Action::ZoomIn, &ctx);
+    app(&mut h).run(bikecraft_egui::io::Action::FitView, &ctx);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.doc().plan_view, Some(camera));
+    assert_eq!(bend(a)["offset_y_mm"], start - 5.0);
+    assert!(a.probe.handles[0].center().distance(point) < 0.1);
+
+    plan_press(&mut h, point, false);
+    wheel(&mut h, point, 100.0);
+    assert!(app(&mut h).doc().plan_view.unwrap().scale > camera.scale);
+}
+
+#[test]
 fn chainstay_plan_keeps_pending_fields_and_the_separate_camera() {
     let mut h = harness(Vec2::new(1650.0, 962.0));
     plan_fixture(&mut h);

@@ -1725,6 +1725,11 @@ impl BikeCraftApp {
         if needs_doc && !self.has_doc() {
             return;
         }
+        if matches!(action, Action::FitView | Action::ZoomIn | Action::ZoomOut)
+            && matches!(&self.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. }))
+        {
+            return;
+        }
         match action {
             Action::Home => {
                 self.screen = if self.screen == Screen::Home && self.has_doc() { Screen::Work } else { Screen::Home };

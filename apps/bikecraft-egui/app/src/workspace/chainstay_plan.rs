@@ -4,11 +4,49 @@ use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf};
 use crate::forms::tubi::plan;
 use bikecraft_presentation::stay_plane::{self, Plan};
 use bikecraft_ui_kit::theme;
-use egui::{Align2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{pos2, vec2, Align2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui};
 use serde_json::Value;
 use std::sync::Arc;
 
-type CachedPlan = ((u64, u64, bool), Option<Arc<Plan>>);
+type CachedPlan = ((u64, u64, bool), Option<Arc<CanvasPlan>>);
+
+struct CanvasPlan {
+    projection: Plan,
+    image: Option<PlanImage>,
+}
+
+/// A fixed drawing-space image moves with the camera without being rasterised again.
+struct PlanImage {
+    bounds: [f32; 4],
+    svg: String,
+}
+
+impl PlanImage {
+    fn new(markup: &str, options: &usvg::Options<'_>) -> Option<Self> {
+        // With no viewBox, the SVG's canvas coordinates are the plan's coordinates.
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">{markup}</svg>"#);
+        let tree = usvg::Tree::from_str(&svg, options).ok()?;
+        let bbox = tree.root().abs_layer_bounding_box();
+        let bounds = [bbox.x(), bbox.y(), bbox.width(), bbox.height()];
+        let [x, y, w, h] = bounds;
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">{markup}</svg>"#);
+        Some(Self { bounds, svg })
+    }
+
+    fn paint(&self, app: &BikeCraftApp, ui: &Ui, work: Rect, xf: ViewXf) {
+        let ppp = ui.pixels_per_point();
+        let max_side = ui.input(|i| i.max_texture_side) as f32;
+        let pixels = |points: f32| (points * ppp).round().clamp(1.0, max_side) as u32;
+        let Ok(texture) =
+            crate::preview::svg_texture(ui.ctx(), app.engine.svg_options(), &self.svg, pixels(work.width()), pixels(work.height()))
+        else {
+            return;
+        };
+        let rect = xf.to_screen(work, self.bounds);
+        let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+        ui.painter().with_clip_rect(work).image(texture.id(), rect, uv, Color32::WHITE);
+    }
+}
 
 pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, free: Rect, covered: &[Rect]) {
     let side = plan::selected_side(app);
@@ -20,9 +58,10 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         i.multi_touch().is_some() || i.events.iter().any(|e| matches!(e, egui::Event::Touch { phase: egui::TouchPhase::Cancel, .. }))
     });
     let (pos, down, space) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.key_down(Key::Space)));
+    let bend_drag = matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. }));
     if touch_navigation {
         app.cancel_drag();
-    } else if matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. })) {
+    } else if bend_drag {
         if let Some(pos) = pos {
             drag_to(app, ui.ctx(), pos, 1.0); // Plan drags retain their start scale.
         }
@@ -31,7 +70,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
     }
 
-    let Some(projection) = projection(app, ui, side == "drive") else {
+    let Some(plan) = projection(app, ui, side == "drive") else {
         let painter = ui.painter().with_clip_rect(free);
         let title = banner(&painter, free, free.top() + 8.0, title, ink, app.tokens.drawing.bg);
         let scene = &app.doc().drawing.scene;
@@ -39,23 +78,18 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner(&painter, free, title.bottom() + 5.0, lang.t(unavailable), ink, app.tokens.drawing.bg);
         return;
     };
+    let projection = &plan.projection;
     let half = projection.half_width as f32 + 22.0;
     let start = projection.axle_x as f32 - 40.0;
     let content = [start, -half, projection.end_x as f32 + 36.0 - start, 2.0 * half];
-    navigate(app, ui, work, covered, 2);
+    if !bend_drag || touch_navigation {
+        navigate(app, ui, work, covered, 2);
+    }
     let xf = *app.doc_mut().plan_view.get_or_insert_with(|| ViewXf::fit(content, fit_area.shrink2(vec2(12.0, 28.0)), work));
     let to_screen = |[x, y]: [f32; 2]| work.center() + vec2((x - xf.center[0]) * xf.scale, (y - xf.center[1]) * xf.scale);
-    let [x, y, w, h] = xf.visible(work);
-    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">{}</svg>"#, projection.markup);
-    let ppp = ui.ctx().pixels_per_point();
-    if let Ok(texture) = crate::preview::svg_texture(
-        ui.ctx(),
-        app.engine.svg_options(),
-        &svg,
-        (work.width() * ppp).round() as u32,
-        (work.height() * ppp).round() as u32,
-    ) {
-        egui::Image::new(&texture).paint_at(ui, work);
+    ui.painter().rect_filled(work, 0.0, app.tokens.drawing.bg);
+    if let Some(image) = &plan.image {
+        image.paint(app, ui, work, xf);
     }
     // Top-down projection uses -Y as drawing Y, keeping the rear axle on the left.
     let painter = ui.painter().with_clip_rect(free);
@@ -201,7 +235,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
 }
 
-fn projection(app: &BikeCraftApp, ui: &Ui, drive: bool) -> Option<Arc<Plan>> {
+fn projection(app: &BikeCraftApp, ui: &Ui, drive: bool) -> Option<Arc<CanvasPlan>> {
     let key = (app.doc().id, app.generation, drive);
     let id = Id::NULL.with("chainstay-plan");
     if let Some((cached_key, plan)) = ui.ctx().data(|d| d.get_temp::<CachedPlan>(id)) {
@@ -209,7 +243,10 @@ fn projection(app: &BikeCraftApp, ui: &Ui, drive: bool) -> Option<Arc<Plan>> {
             return plan;
         }
     }
-    let result = stay_plane::plan(&app.doc().document, app.engine.resources(), true, drive).ok().map(Arc::new);
+    let result = stay_plane::plan(&app.doc().document, app.engine.resources(), true, drive).ok().map(|projection| {
+        let image = PlanImage::new(&projection.markup, app.engine.svg_options());
+        Arc::new(CanvasPlan { projection, image })
+    });
     ui.ctx().data_mut(|d| d.insert_temp(id, (key, result.clone())));
     result
 }
