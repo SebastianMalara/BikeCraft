@@ -408,11 +408,6 @@ mod tests {
     fn bench_frame() -> BikeCraftApp {
         let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
         app.new_from_starter("metal_endurance_road_m");
-        // The stock road starter's 35 mm top tube overhangs its 34.9 mm
-        // seat tube. Use a host that admits a complete top_seat template.
-        let mut doc = app.doc().document.clone();
-        doc["geometry"]["seat_od"] = json!(36.);
-        app.commit(doc, "seat_od", "");
         app
     }
 

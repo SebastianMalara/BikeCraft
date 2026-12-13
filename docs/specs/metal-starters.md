@@ -130,17 +130,22 @@ Standover is the ground-to-top height at mid-chord on the top tube.
   widths are 68 mm except trail at 73 mm. These are nominal fit envelopes
   with BikeCraft's default shell and hub proxies.
 - **Construction.** Top/down stocks use the plain-round BikeCraft nominal
-  catalog entries. Aluminium uses 35×1 and 38×1 mm with a 34.9×1.5 mm
+  catalog entries. Aluminium uses 34.9×1 and 38×1 mm with a 34.9×1.5 mm
   seat tube. Steel uses 28.6×0.9 and 35×1 mm with a 28.6×0.9 mm seat
-  tube. The sizes are study sections drawn from the existing round-stock
-  system. Tubular stays use BikeCraft's editable nominal junctions and
-  standard study sections, 19×0.9 mm chainstays and 16×0.8 mm seatstays.
+  tube. The equal top and seat diameters give a saddle that touches
+  the seat tube tangentially on both sides. Tubular stays use BikeCraft's
+  editable nominal junctions and standard study sections, 19×0.9 mm
+  chainstays and 16×0.8 mm seatstays.
   Aluminium gravel lowers the seatstay junction by 45 mm. Gravel, trail,
   bikepacking and touring have mirrored stay bends with a 100 mm centreline radius.
-  Chainstay bends are at 25% of the chord from the BB, with 10, 20, 15 and 10 mm
-  outward displacement respectively. Seatstay bends are at 48% from the seat
-  junction, with 16, 32, 18 and 15 mm displacement respectively. These BikeCraft
-  choices follow the nominal tyre crossings and provide extra clearance.
+  Chainstay centres start 12 mm inboard of the BB shell ends. Seatstay centres
+  start 8 mm from the frame plane on aluminium and 6 mm on steel. This leaves
+  the starting sections inside the mating tubes for full cuts. Chainstay
+  bends sit at 25% of the chord from the BB. To keep more than 6 mm of tyre
+  clearance, the seatstay bends sit at 25% from the seat joint on gravel,
+  trail and bikepacking. Touring retains 48%. Outward displacement is
+  10, 20, 15 and 10 mm for chainstays and 16, 32, 18 and 15 mm for seatstays,
+  respectively.
   Trail lowers the top tube by using 48 mm and 65 mm head and seat axial insets.
   The remaining junction, shell, wall and stay dimensions use the
   documented BikeCraft design defaults. See the [core models](../../src/bikecraft/models.py)

@@ -34,7 +34,7 @@ impl Target {
     }
 
     /// Append the parameter spans of `point + t * direction`, `t` in `range`,
-    /// that lie inside the envelope.
+    /// that lie inside the envelope. A side tangency has a zero-length span.
     pub fn intersection(
         &self,
         point: Vector,
@@ -79,6 +79,18 @@ impl Target {
             }
         } else {
             let discriminant = b * b - a * c;
+            // Equal round tubes touch at the sides of the saddle. The
+            // double root cuts no volume, but it is a point on the wrap.
+            // Bound cancellation in b² - ac, including the subtraction in c.
+            let roundoff = 32. * f64::EPSILON * (b * b + a * (dot(p, p) + r * r));
+            if a > 0. && discriminant.abs() <= roundoff {
+                let t = -b / a;
+                if t >= span.start - EPS && t <= span.end + EPS {
+                    let t = t.clamp(span.start, span.end);
+                    hits.push(t..t);
+                }
+                return;
+            }
             if discriminant > 0. {
                 let q = -b - discriminant.sqrt().copysign(b);
                 insert(q / a);

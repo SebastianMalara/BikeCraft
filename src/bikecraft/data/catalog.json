@@ -11200,6 +11200,26 @@
       "transition_model": "linear_assumption"
     },
     {
+      "code": "nominal/34.9x1x750",
+      "family": "plain",
+      "od": 34.9,
+      "length": 750,
+      "thickness": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lengths": [
+        0,
+        0,
+        750,
+        0,
+        0
+      ],
+      "source_id": "tubes-133-nominal-round",
+      "transition_model": "linear_assumption"
+    },
+    {
       "code": "nominal/35x1x750",
       "family": "plain",
       "od": 35,
@@ -108336,7 +108356,7 @@
     "dedacciai-zero-2017": 14,
     "tubes-133-dedacciai-aluminium-2017": 17,
     "tubes-133-dedacciai-titanium-2024": 9,
-    "tubes-133-nominal-round": 20,
+    "tubes-133-nominal-round": 21,
     "tubes-133-reynolds-oem-2019": 99
   },
   "bent_stay_counts_by_source": {

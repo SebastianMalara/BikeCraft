@@ -210,11 +210,13 @@ pub fn new_in(
         dims.extend(size.geometry.clone());
         Value::Object(dims)
     } else {
-        presets_data()
+        let mut dims = presets_data()
             .into_iter()
             .find(|x| x.0 == preset)
             .ok_or_else(|| err("Unknown project preset"))?
-            .3
+            .3;
+        dims["top_tube"] = json!({"code":"nominal/28.6x0.9x650"});
+        dims
     };
     g["name"] = json!(name.map(str::trim).unwrap_or(label));
     g["source_id"] = json!(if metal.is_some() {

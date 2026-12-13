@@ -786,8 +786,8 @@ fn starter_frame_tube_purchase_list() {
     let num = |r: &Vec<String>, c: &str| r[col(c)].parse::<f64>().unwrap_or_else(|_| panic!("{c} of {:?}", r));
     // Main tubes from the catalog stock, with their size, butting and stock length.
     let top = row("top_tube");
-    assert_eq!(top[col("stock_code")], "nominal/35x1x750");
-    assert_eq!(num(top, "od_mm"), 35.0);
+    assert_eq!(top[col("stock_code")], "nominal/34.9x1x750");
+    assert_eq!(num(top, "od_mm"), 34.9);
     assert_eq!(num(top, "stock_length_mm"), 750.0);
     assert_eq!(top[col("stock_fits")], "yes");
     assert!((num(top, "cut_length_mm") - num(top, "developed_length_mm") - 20.0).abs() < 0.11, "10 mm per end");

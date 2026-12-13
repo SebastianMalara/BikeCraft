@@ -29,7 +29,7 @@ def test_tube_scope_counts_cover_every_source():
         'dedacciai-zero-2017': 14,
         'tubes-133-dedacciai-aluminium-2017': 17,
         'tubes-133-dedacciai-titanium-2024': 9,
-        'tubes-133-nominal-round': 20,
+        'tubes-133-nominal-round': 21,
         'tubes-133-reynolds-oem-2019': 99,
     }
     catalog['tube_counts_by_source'] = dict(actual, **{'columbus-2021': 31})
