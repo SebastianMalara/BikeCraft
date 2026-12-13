@@ -1895,3 +1895,38 @@ fn no_material_over_a_pinned_tube_is_reported() {
         .collect();
     assert!(codes.contains(&"unknown_material"), "{codes:?}");
 }
+
+/// #311 UX check: the material is read in the app's languages, so a tube
+/// typed as "Acciaio" gets a mass like one typed as "steel".
+#[test]
+fn material_names_are_read_in_every_language() {
+    let family = |text: &str| tube_material(&json!({ "material": text }));
+    for steel in [
+        "Acciaio",
+        "Stahl",
+        "Acero",
+        "Acier",
+        "Aço",
+        "acciaio al carbonio",
+        "acier carbone",
+        "4130 steel",
+    ] {
+        assert_eq!(family(steel), Some("steel"), "{steel}");
+    }
+    for aluminium in [
+        "Alluminio",
+        "Aluminium",
+        "Aluminio",
+        "Alumínio",
+        "Aluminum 6061",
+    ] {
+        assert_eq!(family(aluminium), Some("aluminium"), "{aluminium}");
+    }
+    for titanium in ["Titanio", "Titan", "Titane", "Titânio"] {
+        assert_eq!(family(titanium), Some("titanium"), "{titanium}");
+    }
+    for carbon in ["Carbonio", "Carbono", "Carbone", "carbon fibre"] {
+        assert_eq!(family(carbon), Some("carbon"), "{carbon}");
+    }
+    assert_eq!(family("Mystery alloy"), None);
+}

@@ -121,15 +121,19 @@ pub fn split_pin(key: &str) -> Option<(&str, &str)> {
 /// The material family of a tube record's free-text `material` (steel,
 /// aluminium, titanium or carbon), for joining checks and mass. `None` when
 /// the text names none of them: callers report it rather than assume steel.
+/// The names are read in the app's languages too ("Acciaio", "Stahl", "Aço").
 pub fn tube_material(record: &Value) -> Option<&'static str> {
     let text = record["material"].as_str()?.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| text.contains(w));
-    // Steel first: "carbon steel" is steel.
-    if has(&["steel", "crmo", "cr-mo", "chromoly", "4130", "4140"]) {
+    // Steel first: "carbon steel" (and "acciaio al carbonio") is steel.
+    if has(&[
+        "steel", "crmo", "cr-mo", "chromoly", "4130", "4140", "acciai", "stahl", "acero", "acier",
+        "aço",
+    ]) {
         Some("steel")
-    } else if has(&["titan", "3al-2.5v", "6al-4v"]) {
+    } else if has(&["titan", "titân", "3al-2.5v", "6al-4v"]) {
         Some("titanium")
-    } else if has(&["alumin", "6061", "7005", "7075"]) {
+    } else if has(&["alumin", "allumin", "alumín", "6061", "7005", "7075"]) {
         Some("aluminium")
     } else if has(&["carbon"]) {
         Some("carbon")
