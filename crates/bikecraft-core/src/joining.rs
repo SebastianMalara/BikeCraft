@@ -409,8 +409,7 @@ pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option
             } else {
                 &spec.down_tube.code
             };
-            resources
-                .tube(code)
+            crate::parts::stock(spec, code, resources)
                 .ok()
                 .and_then(|t| catalog_material(&t.source_id))
         }

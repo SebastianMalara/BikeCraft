@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bikecraft.app/schemas/bikecraft.part/v1.json",
+  "title": "bikecraft.part v1",
+  "description": "One real part with its sources. This schema covers the structure every profile accepts, drafts included; readiness, units and physical rules are checked by the validator (docs/specs/parts-format-v1.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "type", "status", "revision", "record", "sources"],
+  "properties": {
+    "format": {"const": "bikecraft.part"},
+    "format_version": {"const": 1},
+    "type": {"enum": ["tube", "component"]},
+    "status": {"enum": ["draft", "ready"]},
+    "revision": {"type": "integer", "minimum": 1},
+    "updated_on": {"$ref": "#/$defs/date"},
+    "licence": {"enum": ["private", "CC0-1.0"]},
+    "derived_from": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["catalog_id", "catalog_digest"],
+      "properties": {"catalog_id": {"$ref": "#/$defs/text"}, "catalog_digest": {"$ref": "#/$defs/text"}}
+    },
+    "upstream": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["catalog_id", "release"],
+      "properties": {"catalog_id": {"$ref": "#/$defs/text"}, "release": {"$ref": "#/$defs/text"}}
+    },
+    "declaration": {"$ref": "#/$defs/declaration"},
+    "private_notes": {"type": ["string", "null"]},
+    "draft_input": {"type": ["object", "null"], "additionalProperties": {"type": "string"}},
+    "sources": {"type": "array", "items": {"$ref": "#/$defs/source"}},
+    "record": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "tube"}}}, "then": {"properties": {"record": {"$ref": "#/$defs/tube"}}}},
+    {"if": {"properties": {"type": {"const": "component"}}}, "then": {"properties": {"record": {"$ref": "#/$defs/component"}}}}
+  ],
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "mm": {"type": "number"},
+    "unknown_mm": {"type": ["number", "null"]},
+    "citations": {"type": "object", "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}},
+    "printed": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 80}},
+    "declaration": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["text_version", "accepted_on"],
+      "properties": {"text_version": {"$ref": "#/$defs/text"}, "accepted_on": {"$ref": "#/$defs/date"}}
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["document", "measurement", "design"]},
+        "title": {"type": "string"},
+        "reviewed_on": {"$ref": "#/$defs/date"},
+        "url": {"type": ["string", "null"]},
+        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "filename": {"type": ["string", "null"], "pattern": "^[^/\\\\]*$", "description": "The file name only; local folders stay out of parts."},
+        "page_numbering": {"type": ["string", "null"]},
+        "redistribution": {"type": ["string", "null"]},
+        "tube_supplier": {"type": ["string", "null"], "description": "Free text, any maker."},
+        "catalog_year": {"type": ["integer", "null"], "minimum": 1900},
+        "catalog_status": {"enum": ["current", "archived", null]},
+        "official": {"type": ["boolean", "null"]},
+        "publisher": {"type": ["string", "null"]},
+        "published_on": {"anyOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]},
+        "edition": {"type": ["string", "null"]},
+        "measurement": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "instrument": {"type": "string"},
+            "method": {"type": "string"},
+            "resolution_mm": {"type": "number", "exclusiveMinimum": 0},
+            "uncertainty_mm": {"type": "number", "exclusiveMinimum": 0},
+            "datum": {"type": "string"}
+          }
+        }
+      }
+    },
+    "tube": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {"$ref": "#/$defs/text"},
+        "family": {"type": "string"},
+        "maker": {"type": ["string", "null"]},
+        "label": {"type": ["string", "null"]},
+        "od": {"$ref": "#/$defs/unknown_mm"},
+        "length": {"$ref": "#/$defs/unknown_mm"},
+        "thickness": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/unknown_mm"}},
+        "lengths": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/unknown_mm"}},
+        "source_id": {"type": "string"},
+        "source_page": {"type": ["integer", "null"], "minimum": 1},
+        "transition_model": {"const": "linear_assumption"},
+        "end_a": {"type": "string"},
+        "material": {"type": ["string", "null"]},
+        "mass_g": {"$ref": "#/$defs/unknown_mm"},
+        "sku": {"type": ["string", "null"]},
+        "field_sources": {"$ref": "#/$defs/citations"},
+        "printed": {"$ref": "#/$defs/printed"},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["frame", "fork", "handlebar", "headset", "yoke", "dropout", "brake_lever", "brake_rotor", "rim_brake_caliper", "disc_brake_caliper", "hub", "crankset", "bb_shell", "stem", "seatpost", "cassette", "internal_drive", "front_derailleur", "rear_derailleur", "belt", "belt_sprocket", "chain"]},
+        "brand": {"type": "string"},
+        "name": {"type": "string"},
+        "model": {"type": ["string", "null"]},
+        "variant": {"type": ["string", "null"]},
+        "sku": {"type": ["string", "null"]},
+        "source_ids": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "geometry_status": {"enum": ["metadata_only", "published_dimensions_only", "published_geometry_only", null]},
+        "geometry_quality": {"enum": ["metadata", "envelope", "dimensioned", null]},
+        "field_sources": {"$ref": "#/$defs/citations"},
+        "unofficial_values": {"type": "object"},
+        "envelope_mm": {"type": ["array", "null"], "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+        "dimensions_mm": {"type": "object", "additionalProperties": {"$ref": "#/$defs/unknown_mm"}},
+        "angles_deg": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},
+        "interfaces": {"type": "object", "additionalProperties": {"type": "string"}},
+        "drivetrain": {"type": ["object", "null"]},
+        "material": {"type": ["string", "null"]},
+        "mass_g": {"$ref": "#/$defs/unknown_mm"},
+        "mass_conditions": {"type": ["string", "null"]},
+        "conflicts": {"type": "array"},
+        "clearance_claims": {"type": "array", "items": {"type": "string"}},
+        "compatibility_conditions": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "array", "items": {"type": "string"}},
+        "printed": {"$ref": "#/$defs/printed"},
+        "datums": {"type": "object", "additionalProperties": {"enum": ["direct", "axial"]}},
+        "derived": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["formula", "inputs"],
+            "properties": {"formula": {"const": "direct_from_axial"}, "inputs": {"type": "object", "additionalProperties": {"type": "number"}}}
+          }
+        }
+      }
+    }
+  }
+}

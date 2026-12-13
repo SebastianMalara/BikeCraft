@@ -123,6 +123,11 @@ pub struct FrameSpec {
     /// How the joints are made (#232); absent means "method not set".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joining: Option<crate::joining::Joining>,
+    /// Parts the project pins (#310), `<reference>@<digest>` → `{origin, part}`.
+    /// A tube assignment whose code is a pin key is cut from that copy
+    /// ([`crate::parts::stock`]), so the project needs no library.
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    pub parts_used: serde_json::Map<String, Value>,
     pub source_id: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -190,6 +195,7 @@ impl Default for FrameSpec {
             front_cargo: None,
             tandem_variant: None,
             joining: None,
+            parts_used: Default::default(),
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -448,6 +454,7 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
     let mut spec: FrameSpec =
         serde_json::from_value(value).map_err(|e| CoreError::validation(e.to_string()))?;
     spec.validate()?;
+    crate::parts::check_used(&spec.parts_used)?;
     if let Some(custom) = spec
         .tube_overrides
         .get("seat_tube")

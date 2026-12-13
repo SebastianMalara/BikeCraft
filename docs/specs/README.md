@@ -6,6 +6,7 @@ Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle
 | --- | --- |
 | [Componenti parametrici](parametric-components.md) | Famiglie generabili, preset, parametri, attacchi e prima implementazione. |
 | [Libreria e catalogo componenti](component-library.md) | Preset riutilizzabili, provenienza, qualità e limiti della verifica asset. |
+| [Parts format v1](parts-format-v1.md) | User and Community parts: file formats, validation profiles and codes, pinning in projects. |
 | [Issue backlog](../planning/BACKLOG.md) | Feature scope and acceptance criteria. |
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
 | [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Core nativo, parità Python/Rust, confini e integrazioni successive. |

@@ -1,0 +1,83 @@
+{
+  "description": "Each file fails validation under profile with at least this code at this path (docs/specs/parts-format-v1.md).",
+  "cases": [
+    {
+      "file": "wall-too-thick.bcpart.json",
+      "profile": "local",
+      "code": "wall_too_thick",
+      "path": "/record/thickness/1"
+    },
+    {
+      "file": "zones-sum.bcpart.json",
+      "profile": "local",
+      "code": "zones_sum",
+      "path": "/record/lengths"
+    },
+    {
+      "file": "assumed-internal-wall.bcpart.json",
+      "profile": "contribution",
+      "code": "assumed_internal_wall",
+      "path": "/record/thickness/1"
+    },
+    {
+      "file": "design-centre-wall.bcpart.json",
+      "profile": "contribution",
+      "code": "design_source",
+      "path": "/sources/5"
+    },
+    {
+      "file": "axial-span.bcpart.json",
+      "profile": "local",
+      "code": "axial_span",
+      "path": "/record/dimensions_mm/axle_to_crown"
+    },
+    {
+      "file": "newer-format.bcpart.json",
+      "profile": "draft",
+      "code": "newer_format",
+      "path": "/format_version"
+    },
+    {
+      "file": "unknown-source.bcpart.json",
+      "profile": "local",
+      "code": "unknown_source",
+      "path": "/record/field_sources/dimensions_mm.offset"
+    },
+    {
+      "file": "private-notes-in-contribution.bcpart.json",
+      "profile": "contribution",
+      "code": "private_data",
+      "path": "/private_notes"
+    },
+    {
+      "file": "kind-not-supported.bcpart.json",
+      "profile": "local",
+      "code": "kind_not_supported",
+      "path": "/record/kind"
+    },
+    {
+      "file": "reserved-separator.bcpart.json",
+      "profile": "draft",
+      "code": "invalid_id",
+      "path": "/record/id"
+    },
+    {
+      "file": "unknown-field.bcpart.json",
+      "profile": "draft",
+      "code": "unknown_field",
+      "path": "/record/colour"
+    },
+    {
+      "file": "unknown-wall.bcpart.json",
+      "profile": "local",
+      "code": "unknown_wall",
+      "path": "/record/thickness/1"
+    },
+    {
+      "file": "source-folder-path.bcpart.json",
+      "profile": "draft",
+      "code": "invalid_value",
+      "path": "/sources/0/filename"
+    }
+  ]
+}

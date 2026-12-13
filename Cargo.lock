@@ -167,6 +167,7 @@ dependencies = [
  "base64",
  "bikecraft-cad",
  "bikecraft-stock",
+ "jsonschema",
  "pdf-writer 0.14.0",
  "serde",
  "serde_json",

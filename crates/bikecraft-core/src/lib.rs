@@ -55,6 +55,7 @@ mod miter_exports;
 pub use miter_exports::encode_template_file;
 pub use miter_exports::prepared_template_file;
 mod miters;
+pub mod parts;
 pub use bb_shell::standards as bb_standards;
 pub use cables::schedule_clock;
 
@@ -334,6 +335,9 @@ pub const OPERATIONS: &[&str] = &[
     "component.apply",
     "component.catalog_apply",
     "component.inspect",
+    "part.validate",
+    "part.kinds",
+    "part.apply",
     "tube.cut",
 ];
 
@@ -666,6 +670,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.catalog_apply" => &["document", "slot", "snapshot", "gear_rows"],
         "component.inspect" => &["document"],
+        "part.validate" => &["part", "bundle", "profile"],
+        "part.kinds" => &["kind"],
+        "part.apply" => &[
+            "document",
+            "slot",
+            "part",
+            "origin",
+            "trim_start",
+            "reverse",
+            "gear_rows",
+        ],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         "frame.workshop" => &["document", "setup", "fillers", "stock"],
         "frame.miter_cnc" => &[
@@ -1666,6 +1681,60 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     json!({"preset":component_library::extract(document,slot,string("id")?,string("name")?,revision)?}),
                 )
             }
+        }
+        "part.validate" => {
+            let profile = match p.get("profile") {
+                None => parts::Profile::Local,
+                Some(v) => v.as_str().and_then(parts::Profile::parse).ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/payload/profile",
+                        "Expected draft, local or contribution",
+                    )
+                })?,
+            };
+            match (p.get("part"), p.get("bundle")) {
+                (Some(part), None) => Ok(serde_json::to_value(parts::validate(part, profile))
+                    .expect("serializable report")),
+                (None, Some(bundle)) => Ok(parts::validate_bundle(bundle, profile)),
+                _ => Err(CoreError::new(
+                    "validation_error",
+                    "/payload",
+                    "Give either part or bundle",
+                )),
+            }
+        }
+        "part.kinds" => {
+            let kind = match p.get("kind") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_str().ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/kind", "Expected string")
+                })?),
+            };
+            parts::kinds_json(kind)
+        }
+        "part.apply" => {
+            let slot = member(p, "slot")?.as_str().ok_or_else(|| {
+                CoreError::new("validation_error", "/payload/slot", "Expected string")
+            })?;
+            let origin = match p.get("origin") {
+                None => parts::Origin::User,
+                Some(v) => v.as_str().and_then(parts::Origin::parse).ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/payload/origin",
+                        "Expected user or community",
+                    )
+                })?,
+            };
+            parts::apply(
+                object_member(p, "document")?,
+                slot,
+                object_member(p, "part")?,
+                origin,
+                p,
+                resources,
+            )
         }
         "tube.cut" => {
             let code = member(p, "code")?.as_str().ok_or_else(|| {

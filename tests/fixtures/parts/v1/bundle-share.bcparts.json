@@ -1,0 +1,133 @@
+{
+  "format": "bikecraft.parts-bundle",
+  "format_version": 1,
+  "purpose": "share",
+  "bikecraft_version": "1.6.1",
+  "parts": [
+    {
+      "format": "bikecraft.part",
+      "format_version": 1,
+      "type": "component",
+      "status": "ready",
+      "revision": 3,
+      "updated_on": "2026-12-13",
+      "licence": "private",
+      "derived_from": null,
+      "record": {
+        "id": "own-lugged-steel-fork-395-45-k7q2",
+        "kind": "fork",
+        "brand": "Own build",
+        "name": "Lugged steel fork 395/45",
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "source_ids": [
+          "m-2026-12-13",
+          "c-2026-12-13"
+        ],
+        "dimensions_mm": {
+          "axle_to_crown": 395.0,
+          "offset": 45.0,
+          "steerer_upper": 28.6
+        },
+        "field_sources": {
+          "dimensions_mm.axle_to_crown": [
+            "m-2026-12-13"
+          ],
+          "dimensions_mm.offset": [
+            "m-2026-12-13"
+          ],
+          "dimensions_mm.steerer_upper": [
+            "c-2026-12-13"
+          ]
+        },
+        "printed": {
+          "dimensions_mm.steerer_upper": "1 1/8 in"
+        }
+      },
+      "sources": [
+        {
+          "id": "m-2026-12-13",
+          "kind": "measurement",
+          "title": "Own measurement",
+          "reviewed_on": "2026-12-13",
+          "measurement": {
+            "instrument": "Steel rule",
+            "resolution_mm": 0.5,
+            "uncertainty_mm": 1.0,
+            "method": "Direct axle centre to crown race seat centre, offset perpendicular to steerer axis"
+          }
+        },
+        {
+          "id": "c-2026-12-13",
+          "kind": "measurement",
+          "title": "Steerer OD",
+          "reviewed_on": "2026-12-13",
+          "measurement": {
+            "instrument": "Digital calipers",
+            "resolution_mm": 0.01,
+            "uncertainty_mm": 0.05,
+            "method": "Outside diameter at upper clamp"
+          }
+        }
+      ]
+    },
+    {
+      "format": "bikecraft.part",
+      "format_version": 1,
+      "type": "tube",
+      "status": "ready",
+      "revision": 1,
+      "updated_on": "2026-12-13",
+      "licence": "private",
+      "derived_from": null,
+      "record": {
+        "code": "acme-tt-286-08-05-08-x7p4",
+        "family": "Acme 4130 double-butted",
+        "od": 28.6,
+        "length": 700,
+        "thickness": [
+          0.8,
+          0.5,
+          0.8
+        ],
+        "lengths": [
+          80,
+          40,
+          460,
+          40,
+          80
+        ],
+        "source_id": "acme-2025",
+        "source_page": 4,
+        "transition_model": "linear_assumption",
+        "end_a": "Marked end",
+        "field_sources": {
+          "od": [
+            "acme-2025"
+          ],
+          "length": [
+            "acme-2025"
+          ],
+          "thickness": [
+            "acme-2025"
+          ],
+          "lengths": [
+            "acme-2025"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "id": "acme-2025",
+          "kind": "document",
+          "title": "Acme tubing catalogue 2025",
+          "url": "https://example.com/acme-2025.pdf",
+          "page_numbering": "PDF page 4",
+          "reviewed_on": "2026-12-13",
+          "official": true,
+          "tube_supplier": "Acme"
+        }
+      ]
+    }
+  ]
+}
