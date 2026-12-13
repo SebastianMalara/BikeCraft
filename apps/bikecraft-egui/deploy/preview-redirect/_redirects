@@ -1,0 +1,3 @@
+# The egui preview is retired: production Online serves the egui Studio.
+# Every path of the preview Worker answers 301 to production's start page.
+/* https://bikecraft-online.jebysblog.workers.dev/ 301

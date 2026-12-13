@@ -2,22 +2,22 @@
 // Use the Online release's Wrangler version and set CLOUDFLARE_ACCOUNT_ID
 // and CLOUDFLARE_API_TOKEN in the deployment command's environment.
 //
-// From apps/bikecraft-egui, run CARGO_BUILD_JOBS=3 nice -n 10 ./build-web.sh.
-// Then stage the preview from the same directory with deploy/stage-preview.sh
-// (default output target/preview-dist): the page, the language files, and a
-// fingerprinted folder a/<hash>/ with the main module, its glue and snippets,
-// the export worker and module, and the DejaVu faces (U5). The last three staged
-// folders stay, so tabs on an older shell keep their own worker and module.
-// Deploy with npx --yes wrangler@4.168.0 deploy --config deploy/wrangler.preview.jsonc
-// The internal rewrite serves / without an HTML redirect. Cloudflare negotiates
-// compression for the .wasm file itself.
+// Retired: production Online (the root wrangler.jsonc) now serves the egui
+// Studio, so this Worker publishes only deploy/preview-redirect/, whose
+// _redirects answers every path with a 301 to production's start page.
+// Deploy from apps/bikecraft-egui with
+//   npx --yes wrangler@4.168.0 deploy --config deploy/wrangler.preview.jsonc
+//
+// deploy/stage-preview.sh still stages a local preview build (default output
+// target/preview-dist) and is the staging step of the production bundle
+// (scripts/stage_egui_online.py).
 {
   "name": "bikecraft-egui-preview",
   "compatibility_date": "2026-11-30",
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
-    "directory": "../target/preview-dist",
+    "directory": "./preview-redirect",
     "html_handling": "none",
     "not_found_handling": "404-page"
   }
