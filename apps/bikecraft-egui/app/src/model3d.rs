@@ -508,6 +508,11 @@ pub(crate) fn cause_panel(message: &str) -> Option<(&'static str, &'static str)>
     })
 }
 
+fn open_label(lang: crate::i18n::Lang, cmd: &'static str) -> String {
+    let panel = crate::commands::find(cmd).map_or(cmd, |c| c.label(lang));
+    lang.f("cad.open", &[("panel", panel)])
+}
+
 /// The card in place of the model (#268): what is missing from the 3D model
 /// and why, in the interface language, with a button to the panel that changes
 /// each cause. Other errors show the core's message under a general line. The
@@ -531,8 +536,7 @@ fn refusal(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) -> Rect {
         );
         if let Some((text, cmd)) = st.error.as_deref().and_then(cause_panel) {
             ui.add(egui::Label::new(egui::RichText::new(lang.t(text)).size(size::FONT_BODY).color(t.text)).wrap());
-            let panel = crate::commands::find(cmd).map_or(cmd, |c| c.label(lang));
-            if widgets::wide_button(ui, &lang.f("cad.open", &[("panel", panel)]), true).clicked() {
+            if widgets::wide_button(ui, &open_label(lang, cmd), true).clicked() {
                 open = Some(cmd);
             }
         } else {
@@ -690,9 +694,27 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
         }
     }
     let note = crate::forms::modello::omitted_note(app.lang(), &model.omitted);
+    let mut targets = Vec::new();
+    for omission in &model.omitted {
+        let cmd = match omission.as_str() {
+            "sliding_dropouts" | "dropout_plates" => "rear_triangle",
+            "seat_sleeve" | "seat_sleeve_lower" => "sleeves",
+            _ => continue,
+        };
+        if !targets.contains(&cmd) {
+            targets.push(cmd);
+        }
+    }
     let mut room = fit_area;
     if note.is_some() {
-        room.min.y += (room.height() / 3.0).min(76.0);
+        let height = if targets.is_empty() {
+            76.0
+        } else if room.width() < 400.0 {
+            160.0
+        } else {
+            112.0
+        };
+        room.min.y += (room.height() / 3.0).min(height);
     }
     let overlay = Overlay::layout(room, app.doc().model.section.on);
     let mut blocked = covered.to_vec();
@@ -758,6 +780,15 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
         egui::Frame::new().fill(t.panel).inner_margin(6).corner_radius(size::RADIUS_MD).show(&mut child, |ui| {
             egui::ScrollArea::vertical().id_salt("cad-omissions").auto_shrink([false, true]).show(ui, |ui| {
                 ui.add(egui::Label::new(egui::RichText::new(note).color(t.text)).wrap());
+                if !targets.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        for cmd in targets {
+                            if ui.button(open_label(app.lang(), cmd)).clicked() {
+                                app.open_command(cmd);
+                            }
+                        }
+                    });
+                }
             });
         });
     }
