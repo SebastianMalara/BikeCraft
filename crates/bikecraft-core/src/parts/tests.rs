@@ -371,7 +371,8 @@ fn traceable_caliper_values_are_accepted_for_sharing() {
     surveyed["sources"].as_array_mut().unwrap().push(json!({"id":"m-survey","kind":"measurement",
         "title":"Ultrasonic wall survey","reviewed_on":"2026-12-13","official":false,
         "measurement":{"instrument":"Ultrasonic thickness gauge","resolution_mm":0.01,"uncertainty_mm":0.03,
-        "method":"Wall every 20 mm along the top line"}}));
+        "method":"Wall every 20 mm along the top line",
+        "covers":["thickness.1","lengths.1","lengths.2","lengths.3"]}}));
     for field in ["thickness.1", "lengths.1", "lengths.2", "lengths.3"] {
         surveyed["record"]["field_sources"][field] = json!(["m-survey"]);
     }
@@ -450,10 +451,9 @@ fn two_slots_sharing_stock_reopen_without_the_library() {
     };
     let before = outputs(doc);
     assert_eq!(outputs(&reopened), before);
-    assert_eq!(
-        before["tubes"]["top_tube"]["stock"]["code"],
-        "user:acme-tt-286-08-05-08-x7p4"
-    );
+    // The stock code is the full pin, so cut lists never merge revisions.
+    assert_eq!(before["tubes"]["top_tube"]["stock"]["code"], key);
+    assert_eq!(label(key), "user:acme-tt-286-08-05-08-x7p4");
     // Hosts that call the core directly (Studio drawing, PDF sheets) read the
     // pinned stock from the geometry, with no extra step.
     let direct = crate::assembly::solve(doc, &resources).unwrap();
@@ -893,4 +893,488 @@ fn lengths_read_as_typed_or_printed() {
         .unwrap_err()
         .contains("divides by zero"));
     assert!(parse_length("395 axial").is_err());
+}
+
+// Review of #310: one test per reproduced finding.
+
+/// A plain 2000 mm tube of `od`, as two revisions of one user part.
+fn plain_tube(od: f64, revision: u64) -> Value {
+    let mut tube = part("tube-datasheet.bcpart.json");
+    tube["revision"] = json!(revision);
+    let record = &mut tube["record"];
+    record["od"] = json!(od);
+    record["length"] = json!(2000);
+    record["thickness"] = json!([0.9, 0.9, 0.9]);
+    record["lengths"] = json!([0, 0, 2000, 0, 0]);
+    tube
+}
+
+#[test]
+fn two_revisions_of_one_id_are_cut_from_separate_bars() {
+    let resources = resources();
+    let assembly = read("core_contract/v1/assembly_flat.json");
+    let top = apply_part(
+        &assembly,
+        "top_tube",
+        &plain_tube(28.6, 1),
+        json!({}),
+        &resources,
+    );
+    let both = apply_part(
+        &top["document"],
+        "down_tube",
+        &plain_tube(31.8, 2),
+        json!({}),
+        &resources,
+    );
+    let report = run(
+        "frame.workshop",
+        json!({"document":both["document"],"stock":{"kerf_mm":3,"pieces":[]}}),
+        &resources,
+    );
+    let code = |id: &str| {
+        report["cutlist"]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == id)
+            .unwrap()["stock"]["code"]
+            .clone()
+    };
+    assert_eq!(code("top_tube"), top["pin"]);
+    assert_eq!(code("down_tube"), both["pin"]);
+    // Each bar holds one diameter: the two tubes never share stock.
+    #[cfg(feature = "stock-plan")]
+    {
+        let bars = report["stock_plan"]["pieces"].as_array().unwrap();
+        for bar in bars {
+            let members: Vec<&str> = bar["cuts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c["member"].as_str().unwrap())
+                .collect();
+            assert!(
+                !(members.contains(&"top_tube") && members.contains(&"down_tube")),
+                "{bar}"
+            );
+        }
+        let specs: Vec<&Value> = bars.iter().map(|b| &b["spec"]).collect();
+        assert!(specs.contains(&&top["pin"]) && specs.contains(&&both["pin"]));
+    }
+}
+
+#[test]
+fn a_pinned_titanium_tube_keeps_its_joining_checks() {
+    let resources = resources();
+    let mut tube = part("tube-datasheet.bcpart.json");
+    tube["record"]["material"] = json!("Titanium 3Al-2.5V");
+    let road = read("core_contract/v1/road.json");
+    let doc = apply_part(&road, "top_tube", &tube, json!({}), &resources)["document"].clone();
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    assert_eq!(
+        crate::joining::material(&spec, "top_tube", &resources),
+        Some("titanium")
+    );
+    let brazed = json!({"default": {"method": "fillet_brazed"}});
+    let err = crate::joining::apply(&doc, Some(&brazed), &resources).unwrap_err();
+    assert!(
+        err.message.contains("fillet_brazed cannot join titanium"),
+        "{}",
+        err.message
+    );
+    // A material the table does not know is reported, never assumed to be steel,
+    // and does not block the edit.
+    tube["record"]["material"] = json!("Mystery alloy");
+    let doc = apply_part(&road, "top_tube", &tube, json!({}), &resources)["document"].clone();
+    let report = crate::joining::apply(&doc, Some(&brazed), &resources).unwrap();
+    let codes: Vec<&str> = report["joining"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .collect();
+    assert!(codes.contains(&"unknown_material"), "{codes:?}");
+    assert!(!codes.contains(&"incompatible_material"), "{codes:?}");
+}
+
+#[test]
+fn apply_refuses_slots_where_the_tube_would_not_change() {
+    let resources = resources();
+    let tube = part("tube-datasheet.bcpart.json");
+    let refused = |document: &Value| {
+        let response = crate::execute(
+            &json!({"contract_version":1,"operation":"part.apply",
+                "payload":{"document":document,"slot":"top_tube","part":tube}}),
+            &resources,
+        );
+        assert_eq!(response["ok"], false, "{response}");
+        response["errors"][0]["message"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    // A custom profile wins over the stock when solving.
+    let road = read("core_contract/v1/road.json");
+    let station =
+        |s: f64| json!({"s_mm":s,"kind":"round","width_mm":31.8,"height_mm":31.8,"wall_mm":0.9});
+    let profile = json!({"source":"Drawn by hand","stock_length_mm":1000,"stations":[station(0.), station(1000.)]});
+    let custom = run(
+        "project.geometry",
+        json!({"document":road,"changes":{"tube_overrides":{"top_tube":profile}}}),
+        &resources,
+    )["document"]
+        .clone();
+    assert!(refused(&custom).contains("custom profile"));
+    // An omitted member is not solved at all.
+    let long_john = crate::special_frames::apply(
+        &json!({"family":"long_john","variant":"branched"}),
+        &resources,
+    )
+    .unwrap();
+    assert!(refused(&long_john["document"]).contains("no top_tube"));
+}
+
+#[test]
+fn reversing_a_zero_transition_keeps_the_physical_wall() {
+    let tube = crate::models::Tube {
+        code: "STEP".into(),
+        family: "Step".into(),
+        od: 31.8,
+        length: 750.,
+        thickness: [0.9, 0.6, 0.8],
+        lengths: [80., 40., 530., 0., 100.],
+        source_id: "s".into(),
+        source_page: None,
+        transition_model: "linear_assumption".into(),
+    };
+    let profile = crate::catalog::trimmed_profile(&tube, 100., 0., true).unwrap();
+    // 50 mm from end B lies in end B's 0.8 mm zone, not halfway into 0.6.
+    let wall_at = |x: f64| {
+        profile
+            .windows(2)
+            .find(|p| p[0].0 <= x && x <= p[1].0)
+            .map(|p| p[0].1 + (p[1].1 - p[0].1) * (x - p[0].0) / (p[1].0 - p[0].0))
+            .unwrap()
+    };
+    assert!((wall_at(50.) - 0.8).abs() < 1e-12, "{profile:?}");
+    // The format refuses the step itself; a plain tube keeps its zero zones.
+    let mut stepped = part("tube-measured-asymmetric.bcpart.json");
+    stepped["record"]["lengths"] = json!([80, 40, 530, 0, 100]);
+    let report = validate(&stepped, Profile::Local);
+    assert!(report
+        .errors
+        .iter()
+        .any(|i| i.code == "zero_transition" && i.path == "/record/lengths/3"));
+    let plain = plain_tube(28.6, 1);
+    assert!(validate(&plain, Profile::Local).valid);
+}
+
+#[test]
+fn local_paths_and_credentials_stay_out_of_source_links() {
+    let tube = part("tube-datasheet.bcpart.json");
+    let schema = jsonschema::validator_for(&json_schema("part").unwrap()).unwrap();
+    for (url, code) in [
+        ("file:///Users/someone/Private/fork.pdf", "invalid_value"),
+        ("C:\\Parts\\fork.pdf", "invalid_value"),
+        ("https://name:secret@example.com/acme.pdf", "url_token"),
+        (
+            "https://example.com/acme.pdf?X-Amz-Signature=abc",
+            "url_token",
+        ),
+    ] {
+        let mut copy = tube.clone();
+        copy["sources"][0]["url"] = json!(url);
+        let report = validate(&copy, Profile::Local);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.code == code && i.path == "/sources/0/url"),
+            "{url}: {:?}",
+            report.errors
+        );
+        if code == "invalid_value" {
+            assert!(!schema.is_valid(&copy), "{url}");
+        }
+    }
+}
+
+#[test]
+fn a_pinned_copy_must_stay_a_ready_portable_part() {
+    let resources = resources();
+    let applied = apply_part(
+        &read("core_contract/v1/road.json"),
+        "top_tube",
+        &part("tube-datasheet.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    let key = applied["pin"].as_str().unwrap();
+    for (field, value) in [
+        ("private_notes", json!("not for the project")),
+        ("draft_input", json!({"od":"28,6"})),
+        ("status", json!("draft")),
+        ("format_version", json!(2)),
+    ] {
+        let mut doc = applied["document"].clone();
+        doc["geometry"]["parts_used"][key]["part"][field] = value;
+        let response = crate::execute(
+            &json!({"contract_version":1,"operation":"document.normalize","payload":{"document":doc}}),
+            &resources,
+        );
+        assert_eq!(response["ok"], false, "{field}");
+        assert!(response["errors"][0]["path"]
+            .as_str()
+            .unwrap()
+            .starts_with("/geometry/parts_used/"));
+    }
+}
+
+#[test]
+fn a_pinned_fork_preset_follows_its_copy() {
+    let resources = resources();
+    let applied = apply_part(
+        &read("core_contract/v1/road.json"),
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    let doc = applied["document"].clone();
+    let binding = doc["component_presets"]["fork"].clone();
+    assert_eq!(pinned_binding(&doc, &binding).unwrap(), binding);
+    // A preset edited by hand no longer opens.
+    let mut tampered = doc.clone();
+    tampered["component_presets"]["fork"]["parameters"]["fork_length"] = json!(410);
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"document.normalize","payload":{"document":tampered}}),
+        &resources,
+    );
+    assert_eq!(response["ok"], false);
+    assert_eq!(response["errors"][0]["path"], "/component_presets/fork");
+    // Restoring rebuilds the preset from the pinned copy, not from the stored one.
+    assert_eq!(
+        pinned_binding(&tampered, &tampered["component_presets"]["fork"]).unwrap(),
+        binding
+    );
+    // The current geometry stays free to adjust.
+    let adjusted = run(
+        "project.geometry",
+        json!({"document":doc,"changes":{"fork_length":400}}),
+        &resources,
+    );
+    assert_eq!(adjusted["document"]["component_presets"]["fork"], binding);
+    // A components template carries the copy its preset names.
+    let template = run(
+        "project.template.extract",
+        json!({"document":doc,"kind":"components"}),
+        &resources,
+    )["template"]
+        .clone();
+    let target = read("core_contract/v1/assembly_flat.json");
+    let moved = run(
+        "project.template.apply",
+        json!({"document":target,"template":template}),
+        &resources,
+    )["document"]
+        .clone();
+    assert_eq!(moved["component_presets"]["fork"], binding);
+    assert_eq!(
+        parts_used(&moved).unwrap().keys().collect::<Vec<_>>(),
+        [applied["pin"].as_str().unwrap()]
+    );
+    // A geometry template keeps the target's pinned fork.
+    let geometry = run(
+        "project.template.extract",
+        json!({"document":target,"kind":"geometry"}),
+        &resources,
+    )["template"]
+        .clone();
+    let kept = run(
+        "project.template.apply",
+        json!({"document":moved,"template":geometry}),
+        &resources,
+    )["document"]
+        .clone();
+    assert_eq!(kept["component_presets"]["fork"], binding);
+    assert!(parts_used(&kept)
+        .unwrap()
+        .contains_key(applied["pin"].as_str().unwrap()));
+}
+
+#[test]
+fn end_readings_do_not_cover_the_interior() {
+    let mut tube = part("negative/assumed-internal-wall.bcpart.json");
+    let sources = &mut tube["record"]["field_sources"];
+    sources["thickness.1"] = json!(["m-end-a"]);
+    for field in ["lengths.1", "lengths.2", "lengths.3"] {
+        sources[field] = json!(["m-rule"]);
+    }
+    let report = validate(&tube, Profile::Contribution);
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|i| i.code == "assumed_internal_wall" && i.path == "/record/thickness/1"),
+        "{:?}",
+        report.errors
+    );
+    // A covers list must name dotted fields.
+    tube["sources"][2]["measurement"]["covers"] = json!("thickness.1");
+    let report = validate(&tube, Profile::Draft);
+    assert!(report
+        .errors
+        .iter()
+        .any(|i| i.code == "invalid_type" && i.path == "/sources/2/measurement/covers"));
+}
+
+#[test]
+fn contributions_refuse_contact_details_in_measurement_details() {
+    let mut tube = part("tube-measured-asymmetric.bcpart.json");
+    tube["sources"][1]["measurement"]["method"] = json!("Ask mario@example.org for the readings");
+    let report = validate(&tube, Profile::Contribution);
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|i| i.code == "personal_data" && i.path == "/sources/1/measurement/method"),
+        "{:?}",
+        report.errors
+    );
+    assert!(validate(&tube, Profile::Local).valid);
+}
+
+#[test]
+fn a_new_revision_with_the_same_values_keeps_each_slot_revision() {
+    let resources = resources();
+    let rev1 = part("tube-datasheet.bcpart.json");
+    let mut doc = read("core_contract/v1/assembly_flat.json");
+    for slot in ["top_tube", "down_tube"] {
+        doc = apply_part(&doc, slot, &rev1, json!({}), &resources)["document"].clone();
+    }
+    let frame_mass =
+        json!({"components":{"frame":{"basis":"measured","source":"Hanging scale","mass_g":1800}}});
+    doc = run(
+        "assembly.mass_properties",
+        json!({"document":doc,"changes":frame_mass}),
+        &resources,
+    )["document"]
+        .clone();
+    let status = |doc: &Value| {
+        run("assembly.solve", json!({"document":doc}), &resources)["mass_properties"]["inventory"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "frame")
+            .unwrap()["status"]
+            .clone()
+    };
+    assert_eq!(status(&doc), "current");
+    // Revision 2 changes only the private notes: same digest, same copy.
+    let mut rev2 = rev1.clone();
+    rev2["revision"] = json!(2);
+    rev2["private_notes"] = json!("Moved to the blue rack");
+    let updated = apply_part(&doc, "top_tube", &rev2, json!({}), &resources);
+    let doc = &updated["document"];
+    let geometry = &doc["frame"]["geometry"];
+    assert_eq!(geometry["top_tube"]["revision"], 2);
+    assert_eq!(geometry["down_tube"]["revision"], 1);
+    let used = parts_used(doc).unwrap();
+    assert_eq!(used.len(), 1);
+    assert_eq!(
+        used[updated["pin"].as_str().unwrap()]["part"]["revision"],
+        1
+    );
+    // Provenance alone does not make a filled-in mass stale.
+    assert_eq!(status(doc), "current");
+}
+
+#[test]
+fn ids_are_unique_across_part_types_and_catalog_hosts() {
+    let tube = part("tube-datasheet.bcpart.json");
+    let mut fork = part("fork-measured.bcpart.json");
+    fork["record"]["id"] = tube["record"]["code"].clone();
+    let bundle = json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"share",
+        "parts":[tube, fork]});
+    let report = validate_bundle(&bundle, Profile::Local);
+    assert!(report["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["code"] == "duplicate_id"));
+    // Studio and WebAssembly load catalogs through Resources, with the CLI's rule.
+    for (list, field) in [("tubes", "code"), ("components", "id")] {
+        let mut shadow = catalog();
+        shadow[list][0][field] = json!("user:shadow");
+        let error = Resources::from_catalog(&shadow).unwrap_err();
+        assert!(error.message.contains("':'"), "{}", error.message);
+    }
+}
+
+#[test]
+fn the_validator_rejects_what_the_schemas_reject() {
+    let schema = jsonschema::validator_for(&json_schema("part").unwrap()).unwrap();
+    let fork = part("fork-measured.bcpart.json");
+    let mut cases = Vec::new();
+    let mut envelope = fork.clone();
+    envelope["record"]["envelope_mm"] = json!("120 x 40 x 30");
+    cases.push((envelope, "/record/envelope_mm"));
+    let mut kind = fork.clone();
+    kind["status"] = json!("draft");
+    kind["record"]["kind"] = json!(7);
+    cases.push((kind, "/record/kind"));
+    let mut derived = fork.clone();
+    derived["record"]["derived"] = json!({"dimensions_mm.axle_to_crown": 42});
+    cases.push((derived, "/record/derived/dimensions_mm.axle_to_crown"));
+    for (case, path) in cases {
+        assert!(!schema.is_valid(&case), "{path}");
+        let report = validate(&case, Profile::Draft);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.code == "invalid_type" && i.path == path),
+            "{path}: {:?}",
+            report.errors
+        );
+    }
+    let mut formula = fork.clone();
+    formula["record"]["derived"] =
+        json!({"dimensions_mm.axle_to_crown": {"formula":"guess","inputs":{}}});
+    assert!(!schema.is_valid(&formula));
+    let path = "/record/derived/dimensions_mm.axle_to_crown/formula";
+    let report = validate(&formula, Profile::Draft);
+    assert!(report
+        .errors
+        .iter()
+        .any(|i| i.code == "invalid_value" && i.path == path));
+    let bundle = json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"share",
+        "declaration":42,"parts":[]});
+    let report = validate_bundle(&bundle, Profile::Local);
+    assert_eq!(report["errors"][0]["code"], "invalid_type");
+    assert_eq!(report["errors"][0]["path"], "/declaration");
+    // Every issue carries advice, also when the rule has no specific one.
+    let mut thin = part("tube-datasheet.bcpart.json");
+    thin["record"]["thickness"][1] = json!(0);
+    let report = validate(&thin, Profile::Local);
+    let issue = report
+        .errors
+        .iter()
+        .find(|i| i.code == "not_positive")
+        .unwrap();
+    assert!(!issue.fix.is_empty());
+    assert!(serde_json::to_value(issue).unwrap()["fix"].is_string());
+}
+
+#[test]
+fn a_negative_axial_reading_is_refused() {
+    let mut axial = part("negative/axial-span.bcpart.json");
+    axial["record"]["dimensions_mm"]["axle_to_crown"] = json!(-395);
+    assert!(convert_axial_span(&axial).is_err());
+    // A derivation that claims a negative input does not verify either.
+    let mut converted = convert_axial_span(&part("negative/axial-span.bcpart.json")).unwrap();
+    converted["record"]["derived"]["dimensions_mm.axle_to_crown"]["inputs"]["axial_mm"] =
+        json!(-395.0);
+    assert!(codes(&validate(&converted, Profile::Local)).contains(&"derived_mismatch"));
 }

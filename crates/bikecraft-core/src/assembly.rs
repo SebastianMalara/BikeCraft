@@ -410,6 +410,12 @@ impl Assembly {
         if self.component_presets.values().any(|v| !v.is_object()) {
             return Err(CoreError::validation("Component bindings must be objects"));
         }
+        crate::parts::check_bindings(
+            self.frame["geometry"]
+                .get("parts_used")
+                .and_then(Value::as_object),
+            &self.component_presets,
+        )?;
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         crate::accessories::validate(&self.accessories)?;

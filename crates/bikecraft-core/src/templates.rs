@@ -1,6 +1,6 @@
 //! Reusable, typed snapshots of independent portions of a project.
 use crate::{
-    annotations, appearance, assembly, documents, geometry, models, CoreError, CoreResult,
+    annotations, appearance, assembly, documents, geometry, models, parts, CoreError, CoreResult,
     Resources,
 };
 use serde::{Deserialize, Serialize};
@@ -69,12 +69,34 @@ fn geometry_data(frame: &Value) -> Value {
     json!({"geometry":without_identity("geometry"), "evidence":without_identity("evidence")})
 }
 
+/// The component part of an assembly, with the pinned copies its bindings
+/// name (`parts_used`), so the template applies without the library.
 fn components(document: &Value) -> Map<String, Value> {
     let mut result = document.as_object().unwrap().clone();
     for field in ["assembly_version", "frame", "mass_properties"] {
         result.remove(field);
     }
+    let pins = parts::binding_pins(document);
+    if !pins.is_empty() {
+        result.insert("parts_used".into(), Value::Object(pins));
+    }
     result
+}
+
+/// Add pinned copies to the frame geometry of `document`. A key already
+/// there has the same values (one digest) and keeps its copy.
+fn add_pins(document: &mut Value, pins: Map<String, Value>) {
+    if pins.is_empty() {
+        return;
+    }
+    let geometry = &mut frame_mut(document)["geometry"];
+    if !geometry["parts_used"].is_object() {
+        geometry["parts_used"] = json!({});
+    }
+    let used = geometry["parts_used"].as_object_mut().unwrap();
+    for (key, pin) in pins {
+        used.entry(key).or_insert(pin);
+    }
 }
 
 fn require_rider_assembly(document: &Value) -> CoreResult<()> {
@@ -118,6 +140,8 @@ pub fn extract(document: &Value, requested_kind: &Value) -> CoreResult<Value> {
 }
 
 fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
+    // The component bindings stay: keep the pinned copies they name.
+    let kept = parts::binding_pins(document);
     let section = frame_mut(document);
     let fields = data
         .as_object()
@@ -181,6 +205,8 @@ fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
         ));
     }
     *section = candidate;
+    add_pins(document, kept);
+    parts::prune(document);
     Ok(())
 }
 
@@ -206,7 +232,7 @@ pub fn apply(document: &Value, template: &Value, resources: &Resources) -> CoreR
         }
         Kind::Geometry => apply_geometry(&mut document, &template.data)?,
         Kind::Components => {
-            let parts = template
+            let fields = template
                 .data
                 .as_object()
                 .filter(|data| {
@@ -216,14 +242,22 @@ pub fn apply(document: &Value, template: &Value, resources: &Resources) -> CoreR
                             .any(|key| data.contains_key(*key))
                 })
                 .ok_or_else(|| CoreError::validation("Template componenti non valido."))?;
-            let mut candidate = parts.clone();
+            let mut candidate = fields.clone();
+            let pins = match candidate.remove("parts_used") {
+                Some(Value::Object(pins)) => pins,
+                None => Map::new(),
+                Some(_) => return Err(CoreError::validation("Template componenti non valido.")),
+            };
             candidate.insert("assembly_version".into(), json!(1));
             candidate.insert("frame".into(), frame(&document).clone());
             candidate.insert(
                 "mass_properties".into(),
                 document["mass_properties"].clone(),
             );
-            document = assembly::normalize(&Value::Object(candidate))?;
+            let mut candidate = Value::Object(candidate);
+            add_pins(&mut candidate, pins);
+            document = assembly::normalize(&candidate)?;
+            parts::prune(&mut document);
         }
         Kind::Appearance => return appearance::apply(&document, &template.data),
         Kind::Rider => {

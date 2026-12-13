@@ -267,7 +267,7 @@ fn step_through_joints(
     let od = if let Some(stock) = spec.tube_overrides.get("top_tube") {
         stock.stations[0].height_mm
     } else {
-        crate::parts::stock(spec, &spec.top_tube.code, resources)?.od
+        crate::parts::stock(Some(&spec.parts_used), &spec.top_tube.code, resources)?.od
     };
     let axis = unit(down)?;
     let normal = [-axis[2], 0., axis[0]];
@@ -414,7 +414,7 @@ fn solve_with_seat_policy(
             tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":custom["volume_mm3"],"trim_start":custom["trim_start_mm"],"trim_end":custom["trim_end_mm"]}));
             tubing.insert(name.into(), custom);
         } else {
-            let stock = crate::parts::stock(spec, &assignment.code, resources)?;
+            let stock = crate::parts::stock(Some(&spec.parts_used), &assignment.code, resources)?;
             let profile =
                 trimmed_profile(&stock, length, assignment.trim_start, assignment.reverse)?;
             let volume = tube_volume(&stock, &profile)?;

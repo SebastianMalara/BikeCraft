@@ -159,8 +159,12 @@ impl Resources {
         )
         .map_err(|e| CoreError::validation(e.to_string()))?;
         let mut record_ids = std::collections::HashSet::new();
+        // Same separator rule as the CLI catalog validator: ':' is reserved
+        // for user: and catalog: references (#310 review).
+        let reserved = |id: &str| catalog::reserved_separator(id).map_err(CoreError::validation);
         for tube in &tubes {
             tube.validate()?;
+            reserved(&tube.code)?;
             if !record_ids.insert(tube.code.as_str()) {
                 return Err(CoreError::validation("Duplicate tube code"));
             }
@@ -194,6 +198,7 @@ impl Resources {
                     .as_str()
                     .filter(|s| !s.is_empty())
                     .ok_or_else(|| CoreError::validation("Catalog component requires an id"))?;
+                reserved(id)?;
                 if !record_ids.insert(id) {
                     return Err(CoreError::validation(format!(
                         "Duplicate catalog record ID: {id}"

@@ -720,3 +720,27 @@ fn bend_hint_applies_only_to_the_seat_tube() {
     a.form_select("member", "seat_tube".into());
     assert_eq!(a.form().unwrap().field("add_bend").unwrap().hint.as_deref(), Some(a.lang().t("tube.bendSeatHint")));
 }
+
+#[test]
+fn a_pinned_tube_keeps_its_section_and_mass() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.settings.lang = bikecraft_egui::i18n::Lang::En;
+    let mut part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+    part["record"]["material"] = json!("4130 steel");
+    let applied =
+        bikecraft_core::parts::apply(&doc(a), "top_tube", &part, bikecraft_core::parts::Origin::User, &json!({}), a.engine.resources())
+            .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    // The inspector reads the pinned stock and its stated material.
+    a.open_tube("top_tube");
+    let mass = shown(a, "mass");
+    assert!(mass.contains("estimate") && mass.ends_with(&a.lang().t("tube.authored.material.steel")), "{mass}");
+    a.close_panel();
+    // A material edit starts from the pinned section, not from a 35 × 0.8 default.
+    a.open_command("material");
+    set(a, "mat.top_tube", "titanium");
+    apply_one(a);
+    let section = &override_of(a, "top_tube")["centreline_stations"][1];
+    assert_eq!((section["width_mm"].as_f64(), section["wall_mm"].as_f64()), (Some(28.6), Some(0.5)));
+}

@@ -217,7 +217,11 @@ pub(super) fn comparison(ctx: &Ctx, form: &mut Form, result: &Value) {
             } else {
                 ctx.t("inventory.buy")
             };
-            rows.push(vec![member_label(ctx.lang, member), piece["spec"].as_str().unwrap_or_default().into(), status]);
+            rows.push(vec![
+                member_label(ctx.lang, member),
+                bikecraft_core::parts::label(piece["spec"].as_str().unwrap_or_default()).into(),
+                status,
+            ]);
         }
     }
     let columns = ["shop.tube", "shop.spec", "shop.sourceCol"].map(|k| ctx.t(k)).to_vec();

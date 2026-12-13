@@ -48,14 +48,21 @@ Every source has an `id`, a `title` and a `reviewed_on` date. `kind` is one of:
 
 - **`document`** (the default): a datasheet, catalog, drawing or web page.
   It is located again by `url`, `page_numbering` or `filename` (the file
-  name only: a folder is refused, so local paths never travel). A document may
+  name only: a folder is refused, so local paths never travel). `url` is a
+  web address starting with `http://` or `https://`, in every profile: a
+  `file:` URL or a drive path is refused, and so is a link that carries a
+  user name, password, access token or signature (`url_token`). A document may
   also carry `sha256`, `publisher`, `published_on`, `edition`,
   `redistribution`, `catalog_year`, `catalog_status` (`current` or
   `archived`) and `official`. `tube_supplier` names the maker of tube stock
   as free text.
 - **`measurement`**: a reading the user took. `measurement` holds
-  `{instrument, method, resolution_mm, uncertainty_mm, datum}`. A measured
-  value is accepted, and it is shown as measured, not as published.
+  `{instrument, method, resolution_mm, uncertainty_mm, datum, covers}`. A
+  measured value is accepted, and it is shown as measured, not as published.
+  `covers` lists the record values the reading covers, as dotted fields
+  (`["thickness.1", "lengths.2"]`); a thickness survey along the tube names
+  the zones it read. An end-face reading or an overall length covers only
+  what it names.
 - **`design`**: a value the user chose ("my design value"). It is accepted for
   local use. It is never shared.
 
@@ -72,6 +79,15 @@ end A first), `source_id`, `source_page` and `transition_model`. It adds:
 - `notes`.
 
 Unknown values are `null`. A draft keeps them, and a ready part cannot have any.
+
+A wall changes along a taper. A ready tube whose transition zone (`lengths.1`
+or `lengths.3`) is 0 mm between two different walls is refused with
+`zero_transition`; equal walls with zero-length zones stay a plain tube.
+
+`material` is free text. Joining checks and mass read its family (steel,
+aluminium, titanium or carbon) from it: `parts::tube_material(record)`. A
+pinned tube whose material names none of them gets the joining diagnostic
+`unknown_material`, which is reported and never assumed to be steel.
 
 ### Component record
 
@@ -98,7 +114,10 @@ reading as its input.
 `purpose` is `backup`, `share` or `contribution`. A contribution bundle
 validates each part under the contribution profile and holds at most 20 parts.
 Two parts with the same id give `duplicate_id` if their digests differ, and
-`duplicate_part` (a warning) if they are the same part.
+`duplicate_part` (a warning) if they are the same part. Tubes and components
+share one namespace (both become `user:<id>`), so a tube and a fork with one
+id conflict too. A bundle's `declaration`, when present, has the same form
+as a part's.
 
 ### Digest
 
@@ -122,9 +141,14 @@ parts::validate(&part, Profile::Local) -> Report { valid, profile, digest, error
 parts::validate_bundle(&bundle, Profile::Local) -> {valid, profile, errors, warnings, parts: [Report]}
 ```
 
-Every issue is `{code, path, message, fix}`. `path` is a JSON pointer into
-the file. `code` and `path` are the contract: hosts translate the English
+Every issue is `{code, path, message, fix}`; `fix` is always filled, with
+the rule's own advice or the default of its code. `path` is a JSON pointer
+into the file. `code` and `path` are the contract: hosts translate the English
 `message` and `fix` and match on `code`.
+
+The structure the JSON Schemas fix (types, enumerations, array lengths) is
+checked in every profile, drafts included, with `invalid_type` or
+`invalid_value` at the exact path.
 
 ### Profiles
 
@@ -132,7 +156,7 @@ the file. `code` and `path` are the contract: hosts translate the English
 | --- | --- | --- |
 | `draft` | Half-filled parts and agent drafts | Wrong JSON types, unknown fields, wrong or newer format. Readiness problems are warnings, so a draft always saves. |
 | `local` | Parts used in projects | All of the above, plus every readiness problem. |
-| `contribution` | Records offered to the Community catalog | `local`, plus the public rules: CC0 and the declaration, no design sources, `official` set explicitly, https links with a page and no tokens, stated measurement uncertainty, plain text with no personal data, no private notes or draft input, 32 KB at most, and evidence for internal walls. |
+| `contribution` | Records offered to the Community catalog | `local`, plus the public rules: CC0 and the declaration, no design sources, `official` set explicitly, https links with a page, stated measurement uncertainty, plain text with no personal data (measurement details included), no private notes or draft input, 32 KB at most, and evidence for internal walls. |
 
 ### Codes
 
@@ -142,7 +166,8 @@ the file. `code` and `path` are the contract: hosts translate the English
 | `newer_format` | all | Made by a newer BikeCraft; not read |
 | `unknown_field` | all | A field the format does not define |
 | `invalid_type` | all | Wrong JSON type, or wrong array length |
-| `invalid_value` | all | A value outside its enumeration or form (dates, hashes, datums, a folder in `filename`; `official` on a measurement in contributions) |
+| `invalid_value` | all | A value outside its enumeration or form (dates, hashes, datums, a folder in `filename`, a `url` that is not a web address; `official` on a measurement in contributions) |
+| `url_token` | all | A link carries a user name, password, access token or signature |
 | `invalid_id` | all for ids containing `:`, otherwise local | Ids are lowercase letters, digits and hyphens. `:` is reserved for `user:` and `catalog:` references. |
 | `duplicate_source` | all | A source id is defined or cited twice |
 | `unknown_kind` | all | Not a catalog kind |
@@ -156,8 +181,9 @@ the file. `code` and `path` are the contract: hosts translate the English
 | `unknown_wall`, `unknown_zone` | local | A wall or zone length is still `null` |
 | `wall_too_thick` | local | Twice the wall reaches the outside diameter |
 | `zones_sum` | local | The zone lengths do not add up to the tube length |
+| `zero_transition` | local | A 0 mm transition zone between two different walls |
 | `axial_span` | local | The fork's axle-to-crown was read axially and has not been converted |
-| `derived_mismatch` | local | A recorded derivation does not reproduce the stored value |
+| `derived_mismatch` | local | A recorded derivation does not reproduce the stored value, or its axial input is not above zero |
 | `impossible_value` | local | The fork offset is not below its axle-to-crown span |
 | `licence` | contribution | Not CC0 |
 | `declaration_missing` | contribution | No contributor declaration |
@@ -165,13 +191,13 @@ the file. `code` and `path` are the contract: hosts translate the English
 | `official_unset` | contribution | A source does not say whether it is official |
 | `source_locator_missing` | contribution (warning in all) | A document has no https link and page or section (warning: no locator at all) |
 | `uncertainty_missing` | contribution (warning in all) | A measurement lacks resolution or uncertainty |
-| `insecure_url`, `url_token` | contribution | A link is not https, or carries a token or signature |
+| `insecure_url` | contribution | A link is not https |
 | `private_data` | contribution | `private_notes` or `draft_input` present |
 | `text_too_long`, `html_in_text`, `embedded_file`, `personal_data` | contribution | Public text rules |
-| `assumed_internal_wall` | contribution | The centre wall (and, for butted stock, zones 2–4) is not backed by a document, or by measurements cited for that index. End readings support only the ends. |
+| `assumed_internal_wall` | contribution | The centre wall (and, for butted stock, zones 2–4) is not backed by a document, or by measurements cited for that index whose `covers` names it. End readings support only the ends. |
 | `too_large` | contribution | Part over 32 KB |
 | `too_many_parts` | contribution bundle | More than 20 parts |
-| `duplicate_id` | bundle | Two different parts with one id |
+| `duplicate_id` | bundle | Two different parts with one id, tube or component |
 | `printed_differs` | warning | Printed text and stored value disagree |
 | `unusual_value` | warning | Outside the usual range of the kind table |
 | `wall_profile_unverified` | warning | The centre wall is a design value; mass and cuts are estimates |
@@ -226,23 +252,41 @@ geometry refuse `parts_used` until the CLI and MCP phase (#312) adds it.
   catalog namespace).
 - `part` is the portable copy: the envelope without `private_notes` and
   `draft_input`. Source file names carry no folder (see Sources).
-- Whenever the geometry is read, the core checks each key and each entry,
-  and that the copy still matches its digest. A changed copy is refused.
+- Whenever the geometry is read, the core checks each key and each entry:
+  the copy must still be a ready part under `local` (so also its format and
+  status), carry no `private_notes` or `draft_input`, and match its digest. A
+  changed copy is refused.
 
-A pinned tube assignment uses the pin key as its `code`. The cut list, miters
-and templates name the stock by its reference (`user:acme-tt-286-700`).
-`parts::stock(spec, code, resources)` returns the stock an assignment names:
-the pinned copy, or the catalog tube. Studio can use it where it shows stock
-details.
+A pinned tube assignment uses the pin key as its `code`, and so does the
+stock in the solved tubes, the cut list and the stock plan: two revisions of
+one id are different stock and never share a bar. People read the stock by
+its reference (`user:acme-tt-286-700`): `parts::label(code)`, used by the
+sheets, miter templates and Studio tables.
+`parts::stock(parts_used, code, resources)` returns the stock an assignment
+names: the pinned copy, or the catalog tube. Studio uses it for the tube
+inspector, the default profile draft and bends.
+
+`part.apply` refuses a tube slot the frame omits, or one that has a custom
+profile (`tube_overrides`): the solver would keep the old tube. Remove the
+custom profile first.
 
 A component binding carries the reference as `id` and
-`part: {origin, revision, digest}` next to the usual snapshot fields.
+`part: {origin, revision, digest}` next to the usual snapshot fields. When
+an assembly is read, each such binding must equal what its pinned copy gives
+(`parts::pinned_binding`), so a preset edited by hand is refused; restoring
+the preset rebuilds it from the copy. The current geometry stays free to
+adjust. A components template carries the copies its bindings name, and a
+geometry template keeps the target's copies that its bindings name.
 
-Each slot pins the revision it was given. Updating a part on one slot adds a
-new key and leaves the other slots on their revision. `parts::prune` drops
-pins nothing refers to any more; `part.apply` calls it. Other edits, such as
-choosing a catalog tube for a slot, leave the old copy until the next
-`part.apply`. The copy is then unused but valid.
+Each slot keeps the revision it was given. A tube assignment records it as
+`revision`; a binding in `part.revision`. Updating a part on one slot with
+other values adds a new key and leaves the other slots on theirs. A new
+revision with the same values (one digest) keeps the copy already pinned and
+changes only that slot's `revision`. Mass records compare the physical
+geometry only: pinned copies and slot revisions do not make a filled-in mass
+stale. `parts::prune` drops pins nothing refers to any more; `part.apply`
+calls it. Other edits, such as choosing a catalog tube for a slot, leave the
+old copy until the next `part.apply`. The copy is then unused but valid.
 
 A project with `parts_used` reopens without the library: the cut list,
 miters and mass come from the pinned copies.
@@ -271,7 +315,9 @@ positions. The evidence stays with the physical end.
 `bikecraft_core::catalog::validate(catalog)` is the curated catalog
 validator, moved from the CLI so that every host shares it. Catalog tube
 codes, component ids and bent stay codes cannot contain `:`, which is
-reserved for references.
+reserved for references. `Resources::from_catalog`, which Studio and
+WebAssembly load catalogs through, applies the same rule to tube codes and
+component ids.
 
 ## Fixtures and tests
 

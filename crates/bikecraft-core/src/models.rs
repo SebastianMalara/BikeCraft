@@ -48,6 +48,11 @@ pub struct TubeAssignment {
     pub trim_start: f64,
     #[serde(default)]
     pub reverse: bool,
+    /// The library revision this slot was set from, for a pinned part. Two
+    /// revisions with one digest share the pinned copy; each slot keeps its
+    /// own revision (#310 review).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 
 fn is_zero(value: &f64) -> bool {
@@ -178,11 +183,13 @@ impl Default for FrameSpec {
                 code: "ZONL12670".into(),
                 trim_start: 15.,
                 reverse: false,
+                revision: None,
             },
             down_tube: TubeAssignment {
                 code: "ZONA12750".into(),
                 trim_start: 10.,
                 reverse: false,
+                revision: None,
             },
             tube_overrides: Default::default(),
             seat_sleeve: None,

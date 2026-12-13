@@ -382,7 +382,16 @@ fn json_equal(a: &Value, b: &Value) -> bool {
 }
 fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
-    geometry.as_object_mut().unwrap().remove("name");
+    let fields = geometry.as_object_mut().unwrap();
+    fields.remove("name");
+    // Pinned copies and the revision a slot was set from are provenance:
+    // the stock code (its digest) already carries the physical values.
+    fields.remove("parts_used");
+    for slot in ["top_tube", "down_tube"] {
+        if let Some(assignment) = fields.get_mut(slot).and_then(Value::as_object_mut) {
+            assignment.remove("revision");
+        }
+    }
     let mut result = json!({"geometry":geometry,"wheels":doc["wheels"],"generator_revisions":{"geometry":"0.4.0","wheels":"0.1.0"}});
     if ["fork", "headset", "spacers", "stem", "handlebar"].contains(&id) {
         result["front_end"] = doc["front_end"].clone();

@@ -1154,7 +1154,9 @@ pub(crate) fn drawings(
         else {
             continue;
         };
-        let stock = row["stock"]["code"].as_str();
+        let stock = row["stock"]["code"]
+            .as_str()
+            .map(bikecraft_core::parts::label);
         let material = joining::material(&spec, role, resources).map_or_else(
             || {
                 [

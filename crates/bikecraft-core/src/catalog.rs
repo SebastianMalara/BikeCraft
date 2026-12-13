@@ -33,10 +33,12 @@ pub fn trimmed_profile(
         return Err(CoreError::geometry("Tube stations must be finite"));
     }
     if reverse {
+        // Keep the physical order: coincident stations of a step must not be
+        // reordered by wall (#310 review).
         for s in &mut stations {
             s.0 = tube.length - s.0;
         }
-        stations.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        stations.reverse();
     }
     let at = |x: f64| {
         for pair in stations.windows(2) {
@@ -101,7 +103,7 @@ pub fn cut(
 }
 // Catalog validation, moved from the CLI so every host and the parts
 // library share one validator (#310).
-fn reserved_separator(id: &str) -> Result<(), String> {
+pub(crate) fn reserved_separator(id: &str) -> Result<(), String> {
     if id.contains(':') {
         return Err(format!("Catalog IDs cannot contain ':': {id}"));
     }

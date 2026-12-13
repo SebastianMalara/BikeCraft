@@ -58,7 +58,7 @@
         "kind": {"enum": ["document", "measurement", "design"]},
         "title": {"type": "string"},
         "reviewed_on": {"$ref": "#/$defs/date"},
-        "url": {"type": ["string", "null"]},
+        "url": {"type": ["string", "null"], "pattern": "^(https?://|$)", "description": "A web address; a file on the device goes in filename. Credentials and access tokens are refused by the validator."},
         "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
         "filename": {"type": ["string", "null"], "pattern": "^[^/\\\\]*$", "description": "The file name only; local folders stay out of parts."},
         "page_numbering": {"type": ["string", "null"]},
@@ -78,7 +78,8 @@
             "method": {"type": "string"},
             "resolution_mm": {"type": "number", "exclusiveMinimum": 0},
             "uncertainty_mm": {"type": "number", "exclusiveMinimum": 0},
-            "datum": {"type": "string"}
+            "datum": {"type": "string"},
+            "covers": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "The record values the reading covers, as dotted fields such as thickness.1."}
           }
         }
       }

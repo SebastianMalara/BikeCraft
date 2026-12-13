@@ -1835,7 +1835,10 @@ fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             .cloned(),
         "catalog_restore" => {
             let saved = &doc["component_presets"][slot];
-            if saved["catalog_version"] == 1 {
+            if saved.get("part").is_some() {
+                // A pinned part restores from the project's copy, not the preset.
+                bikecraft_core::parts::pinned_binding(doc, saved)
+            } else if saved["catalog_version"] == 1 {
                 Some(saved.clone())
             } else {
                 library_snapshot(saved, None)

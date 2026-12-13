@@ -802,7 +802,9 @@ struct Profile {
 fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     let spec = &c.scene()["effective_geometry"];
     let code = spec[role]["code"].as_str().unwrap_or("");
-    let tube = c.app.engine.resources().tubes.iter().find(|t| t.code == code);
+    // The stock the slot uses, a pinned part's copy included.
+    let stock = bikecraft_core::parts::stock(spec["parts_used"].as_object(), code, c.app.engine.resources()).ok();
+    let tube = stock.as_deref();
     let (diameter, wall) = if role == "seat_tube" {
         (spec["seat_od"].as_f64().unwrap_or(28.6), spec["seat_wall"].as_f64().unwrap_or(0.9))
     } else {

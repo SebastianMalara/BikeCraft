@@ -45,8 +45,25 @@ pub struct Issue {
     pub code: &'static str,
     pub path: String,
     pub message: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
+    /// Always filled: the specific advice, else the default of the code.
     pub fix: String,
+}
+
+/// The advice of an issue that has no more specific one.
+fn default_fix(code: &str) -> &'static str {
+    match code {
+        "invalid_type" => "Use the type the format gives this field.",
+        "invalid_value" => "Use a value the format allows here.",
+        "not_positive" => "Enter a value above zero.",
+        "missing_field" => "Fill it in before marking the part ready.",
+        "unknown_source" => "Add the source to sources, or cite one that is listed.",
+        "duplicate_source" => "Keep one of the two.",
+        "unknown_path" => "Use the dotted field name, for example thickness.1.",
+        "unknown_kind" => "Use one of the part kinds.",
+        "wrong_format" => "Open a BikeCraft part or parts bundle.",
+        "impossible_value" => "Check the value and its datum.",
+        _ => "Correct this value, then validate again.",
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -71,7 +88,12 @@ impl Check {
             code,
             path: path.into(),
             message,
-            fix: fix.into(),
+            fix: if fix.is_empty() {
+                default_fix(code)
+            } else {
+                fix
+            }
+            .into(),
         };
         if error {
             self.errors.push(issue);
@@ -228,6 +250,7 @@ const MEASUREMENT_FIELDS: &[&str] = &[
     "resolution_mm",
     "uncertainty_mm",
     "datum",
+    "covers",
 ];
 
 /// The kind of each well-formed source, by id.
@@ -357,7 +380,7 @@ fn check_sources<'a>(c: &mut Check, sources: &'a Value) -> BTreeMap<&'a str, &'a
             );
         }
         let url = nonempty(s, "url");
-        if let Some(url) = url.filter(|_| c.public_text()) {
+        if let Some(url) = url {
             check_url(c, url, &format!("{base}/url"));
         }
         let measurement = s.get("measurement").filter(|v| !v.is_null());
@@ -466,6 +489,25 @@ fn check_measurement(c: &mut Check, measurement: Option<&Value>, base: &str) {
     required_text(c, m, "instrument", base, "The instrument");
     required_text(c, m, "method", base, "The method");
     optional_string(c, m, "datum", base);
+    if c.public_text() {
+        for key in ["instrument", "method", "datum"] {
+            if let Some(text) = m.get(key).and_then(Value::as_str) {
+                check_text(c, text, &pointer(base, key));
+            }
+        }
+    }
+    // The record values the reading covers, as dotted fields (thickness.1).
+    if m.get("covers").is_some_and(|v| {
+        !v.as_array()
+            .is_some_and(|l| l.iter().all(|f| f.as_str().is_some_and(|f| !f.is_empty())))
+    }) {
+        c.error(
+            "invalid_type",
+            &pointer(base, "covers"),
+            "covers lists the dotted fields the reading covers.",
+            "For example [\"thickness.1\", \"lengths.2\"].",
+        );
+    }
     for key in ["resolution_mm", "uncertainty_mm"] {
         match m.get(key).filter(|v| !v.is_null()) {
             Some(v) if v.as_f64().is_some_and(|x| x.is_finite() && x > 0.) => {}
@@ -498,37 +540,57 @@ fn check_measurement(c: &mut Check, measurement: Option<&Value>, base: &str) {
     }
 }
 
+/// A source link, every profile: a web address without credentials. Local
+/// paths (`file:`, `C:\…`) would travel into projects and bundles. A shared
+/// link also uses https.
 fn check_url(c: &mut Check, url: &str, path: &str) {
-    if !url.starts_with("https://") {
+    // Same pattern as the JSON Schema: `^https?://`.
+    let lower = url.to_ascii_lowercase();
+    let Some(rest) = ["https://", "http://"]
+        .iter()
+        .find_map(|p| url.starts_with(p).then(|| &lower[p.len()..]))
+    else {
         c.error(
+            "invalid_value",
+            path,
+            "url is a web address starting with https://.",
+            "For a file on this device, put its name only in filename.",
+        );
+        return;
+    };
+    if !url.starts_with("https://") {
+        c.public(
             "insecure_url",
             path,
             "Shared links use https.",
             "Use the https address of the document.",
         );
     }
-    let lower = url.to_ascii_lowercase();
-    let query = lower.split_once('?').map_or("", |(_, q)| q);
-    if query.split('&').any(|pair| {
-        let key = pair.split('=').next().unwrap_or("");
-        matches!(
-            key,
-            "token"
-                | "access_token"
-                | "auth"
-                | "key"
-                | "signature"
-                | "sig"
-                | "x-amz-signature"
-                | "x-amz-credential"
-                | "x-goog-signature"
-                | "expires"
-        )
-    }) {
+    // `user:password@host` before the host, or a token in the query.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let query = rest.split_once('?').map_or("", |(_, q)| q);
+    if authority.contains('@')
+        || query.split('&').any(|pair| {
+            let key = pair.split('=').next().unwrap_or("");
+            matches!(
+                key,
+                "token"
+                    | "access_token"
+                    | "auth"
+                    | "key"
+                    | "signature"
+                    | "sig"
+                    | "x-amz-signature"
+                    | "x-amz-credential"
+                    | "x-goog-signature"
+                    | "expires"
+            )
+        })
+    {
         c.error(
             "url_token",
             path,
-            "The link carries an access token or signature.",
+            "The link carries a user name, password, access token or signature.",
             "Use the public address without credentials.",
         );
     }
@@ -845,6 +907,7 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
     optional_string(c, r, "material", "/record");
     optional_string(c, r, "sku", "/record");
     optional_string(c, r, "maker", "/record");
+    optional_string(c, r, "source_id", "/record");
     let source_id = nonempty(r, "source_id");
     match source_id {
         Some(id) if !sources.contains_key(id) => c.ready(
@@ -968,6 +1031,20 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
                 _ => {}
             }
         }
+        // A wall changes along a taper: a 0 mm transition between two walls
+        // is a step no drawn tube has (equal walls stay a plain tube).
+        for (zone, before, after) in [(1, 0, 1), (3, 1, 2)] {
+            let wall = |i: usize| walls.as_ref().and_then(|w| w[i]);
+            if zones[zone] == Some(0.) && wall(before).zip(wall(after)).is_some_and(|(a, b)| a != b)
+            {
+                c.ready(
+                    "zero_transition",
+                    &format!("/record/lengths/{zone}"),
+                    format!("Zone {} changes the wall over 0 mm.", zone + 1),
+                    "Enter the taper length from the drawing or the survey.",
+                );
+            }
+        }
         if let (Some(length), Some(sum)) = (length, zones.iter().copied().sum::<Option<f64>>()) {
             if (sum - length).abs() > 0.01 {
                 let (sum, length) = (super::trim(sum), super::trim(length));
@@ -996,6 +1073,16 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
         fields.extend(["lengths.1", "lengths.2", "lengths.3"]);
     }
     let index_cited = |field: &str| r.get("field_sources").and_then(|f| f.get(field)).is_some();
+    // A reading supports a zone only when its `covers` names that field: an
+    // end face or the overall length says nothing of the interior.
+    let covers = |id: &str, field: &str| {
+        source_list.as_array().into_iter().flatten().any(|s| {
+            s["id"] == id
+                && s["measurement"]["covers"]
+                    .as_array()
+                    .is_some_and(|l| l.iter().any(|f| f.as_str() == Some(field)))
+        })
+    };
     for field in fields {
         let cited = tube_citations(record, field);
         let kinds: Vec<&str> = cited
@@ -1012,7 +1099,11 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
             );
         }
         let supported = kinds.contains(&"document")
-            || (index_cited(field) && kinds.iter().all(|k| *k == "measurement"));
+            || (index_cited(field)
+                && !cited.is_empty()
+                && cited
+                    .iter()
+                    .all(|id| sources.get(id) == Some(&"measurement") && covers(id, field)));
         if design || !supported {
             c.public(
                 "assumed_internal_wall",
@@ -1184,9 +1275,9 @@ fn check_component(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>
     };
     unknown_fields(c, r, COMPONENT_FIELDS, "/record");
     check_id(c, r, "id");
-    let kind = match r.get("kind").and_then(Value::as_str) {
-        Some(k) if CATALOG_KINDS.contains(&k) => Some(k),
-        Some(k) => {
+    let kind = match r.get("kind").filter(|v| !v.is_null()) {
+        Some(Value::String(k)) if CATALOG_KINDS.contains(&k.as_str()) => Some(k.as_str()),
+        Some(Value::String(k)) => {
             c.error(
                 "unknown_kind",
                 "/record/kind",
@@ -1195,11 +1286,51 @@ fn check_component(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>
             );
             None
         }
+        Some(_) => {
+            c.error("invalid_type", "/record/kind", "The kind must be text.", "");
+            None
+        }
         None => {
             c.ready("missing_field", "/record/kind", "The kind is missing.", "");
             None
         }
     };
+    // Structure the JSON Schema fixes, checked in every profile.
+    let envelope = r.get("envelope_mm").filter(|v| !v.is_null());
+    if envelope.is_some_and(|v| {
+        !v.as_array().is_some_and(|a| {
+            a.len() == 3 && a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite))
+        })
+    }) {
+        c.error(
+            "invalid_type",
+            "/record/envelope_mm",
+            "envelope_mm lists three sizes in mm.",
+            "Write it like [120, 40, 30], or leave it out.",
+        );
+    }
+    for (key, object) in [
+        ("unofficial_values", true),
+        ("drivetrain", true),
+        ("conflicts", false),
+    ] {
+        let value = r.get(key).filter(|v| !v.is_null());
+        if value.is_some_and(|v| {
+            if object {
+                !v.is_object()
+            } else {
+                !v.is_array()
+            }
+        }) {
+            let what = if object { "an object" } else { "a list" };
+            c.error(
+                "invalid_type",
+                &pointer("/record", key),
+                format!("{key} must be {what}."),
+                "",
+            );
+        }
+    }
     let entry = kind.and_then(kinds::kind);
     if let Some(k) = kind.filter(|_| entry.is_none_or(|e| !e.authoring)) {
         let phase = entry.map_or(String::new(), |e| {
@@ -1414,7 +1545,7 @@ fn check_fork(c: &mut Check, r: &Map<String, Value>, kind: Option<&str>) {
                 (Some("fork"), "dimensions_mm.axle_to_crown", Some("direct")) => {}
                 (Some("fork"), "dimensions_mm.axle_to_crown", Some("axial")) => {
                     let fix = match (span, offset) {
-                        (Some(axial), Some(offset)) => format!(
+                        (Some(axial), Some(offset)) if axial > 0. => format!(
                             "Convert it explicitly: with {} mm offset the direct span is {:.2} mm. The conversion keeps {} mm axial as its input.",
                             super::trim(offset),
                             kinds::fork_direct_from_axial(axial, offset),
@@ -1451,20 +1582,44 @@ fn check_fork(c: &mut Check, r: &Map<String, Value>, kind: Option<&str>) {
         for (field, entry) in map {
             let path = pointer("/record/derived", field);
             let inputs = &entry["inputs"];
+            let well_formed = entry.as_object().is_some_and(|e| {
+                e.keys().all(|k| k == "formula" || k == "inputs")
+                    && e.get("formula").is_some_and(Value::is_string)
+                    && inputs
+                        .as_object()
+                        .is_some_and(|i| i.values().all(Value::is_number))
+            });
+            if !well_formed {
+                c.error(
+                    "invalid_type",
+                    &path,
+                    "A derivation is {formula, inputs} with numeric inputs.",
+                    "",
+                );
+                continue;
+            }
+            if entry["formula"] != "direct_from_axial" {
+                c.error(
+                    "invalid_value",
+                    &pointer(&path, "formula"),
+                    "The only formula is direct_from_axial.",
+                    "",
+                );
+                continue;
+            }
             let ok = kind == Some("fork")
                 && field == "dimensions_mm.axle_to_crown"
-                && entry["formula"] == "direct_from_axial"
-                && entry
-                    .as_object()
-                    .is_some_and(|e| e.keys().all(|k| k == "formula" || k == "inputs"))
                 && match (
                     inputs["axial_mm"].as_f64(),
                     inputs["offset_mm"].as_f64(),
                     span,
                     offset,
                 ) {
+                    // An axial reading is a positive length: hypot would turn
+                    // -395 into a valid-looking +397.56.
                     (Some(axial), Some(input_offset), Some(span), Some(offset)) => {
-                        (input_offset - offset).abs() < 1e-9
+                        axial > 0.
+                            && (input_offset - offset).abs() < 1e-9
                             && (kinds::fork_direct_from_axial(axial, offset) - span).abs() < 0.005
                     }
                     _ => false,
@@ -1505,6 +1660,25 @@ fn check_object<'a>(
         None => c.error("invalid_type", path, "Expected an object.", ""),
     }
     object
+}
+
+/// The contributor declaration of a part or bundle, when present: true if
+/// there is one.
+fn check_declaration(c: &mut Check, object: &Map<String, Value>) -> bool {
+    let Some(d) = object.get("declaration").filter(|v| !v.is_null()) else {
+        return false;
+    };
+    if let Some(o) = check_object(c, d, "/declaration", &["text_version", "accepted_on"]) {
+        required_text(
+            c,
+            o,
+            "text_version",
+            "/declaration",
+            "The declaration text version",
+        );
+        check_date(c, o, "accepted_on", "/declaration", true);
+    }
+    true
 }
 
 const PART_FIELDS: &[&str] = &[
@@ -1622,25 +1796,13 @@ fn check_part(c: &mut Check, part: &Value) {
             }
         }
     }
-    match p.get("declaration").filter(|v| !v.is_null()) {
-        Some(d) => {
-            if let Some(o) = check_object(c, d, "/declaration", &["text_version", "accepted_on"]) {
-                required_text(
-                    c,
-                    o,
-                    "text_version",
-                    "/declaration",
-                    "The declaration text version",
-                );
-                check_date(c, o, "accepted_on", "/declaration", true);
-            }
-        }
-        None => c.public(
+    if !check_declaration(c, p) {
+        c.public(
             "declaration_missing",
             "/declaration",
             "A shared part needs the contributor declaration.",
             "Review the four statements and accept them.",
-        ),
+        );
     }
     optional_string(c, p, "private_notes", "");
     if nonempty(p, "private_notes").is_some() {
@@ -1766,6 +1928,7 @@ pub fn validate_bundle(bundle: &Value, profile: Profile) -> Value {
         for key in ["bikecraft_version", "catalog_digest"] {
             optional_string(&mut c, b, key, "");
         }
+        check_declaration(&mut c, b);
         if purpose == Some("contribution") {
             c.profile = Profile::Contribution;
         }
@@ -1785,14 +1948,13 @@ pub fn validate_bundle(bundle: &Value, profile: Profile) -> Value {
                 "Split it into several contributions.",
             );
         }
-        let mut ids: BTreeMap<String, Option<String>> = BTreeMap::new();
+        // Tubes and components share one namespace: both become `user:<id>`.
+        let mut ids: BTreeMap<&str, Option<String>> = BTreeMap::new();
         for (index, part) in parts.iter().enumerate() {
             let report = validate(part, profile);
             valid &= report.valid;
-            let record = &part["record"];
-            let id = record["id"].as_str().or(record["code"].as_str());
-            if let Some(id) = id {
-                match ids.insert(format!("{}:{id}", part["type"]), report.digest.clone()) {
+            if let Some(id) = super::part_id(part) {
+                match ids.insert(id, report.digest.clone()) {
                     Some(previous) if previous == report.digest => c.warn(
                         "duplicate_part",
                         &format!("/parts/{index}"),

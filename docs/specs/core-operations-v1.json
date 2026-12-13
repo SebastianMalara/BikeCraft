@@ -429,7 +429,7 @@
       "fixtures": ["road.json", "assembly_flat.json"],
       "independent_proof": "A user fork and the catalog fork with the same values give identical geometry, a 395 mm direct span with 45 mm offset projects to 392.43 mm, and two slots sharing stock reopen without the library with the cut list, miters and mass of a catalog twin.",
       "proof_suite": "crates/bikecraft-core/src/parts/tests.rs",
-      "tests": ["a_user_fork_and_a_catalog_fork_give_identical_geometry", "a_direct_395_mm_span_with_45_mm_offset_projects_to_392_43_mm", "an_axial_reading_requires_an_explicit_conversion", "reversing_asymmetric_stock_preserves_end_citations", "two_slots_sharing_stock_reopen_without_the_library", "updating_one_slot_leaves_the_other_pinned", "a_changed_pinned_copy_is_refused_on_reopen", "old_projects_and_the_catalog_are_unchanged"],
+      "tests": ["a_user_fork_and_a_catalog_fork_give_identical_geometry", "a_direct_395_mm_span_with_45_mm_offset_projects_to_392_43_mm", "an_axial_reading_requires_an_explicit_conversion", "reversing_asymmetric_stock_preserves_end_citations", "two_slots_sharing_stock_reopen_without_the_library", "updating_one_slot_leaves_the_other_pinned", "a_changed_pinned_copy_is_refused_on_reopen", "old_projects_and_the_catalog_are_unchanged", "two_revisions_of_one_id_are_cut_from_separate_bars", "apply_refuses_slots_where_the_tube_would_not_change", "a_pinned_copy_must_stay_a_ready_portable_part", "a_pinned_fork_preset_follows_its_copy", "a_new_revision_with_the_same_values_keeps_each_slot_revision"],
       "comparison": ["exact", "length_mm_absolute"]
     },
     {

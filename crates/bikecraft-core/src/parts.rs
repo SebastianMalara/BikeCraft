@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
-use crate::models::{FrameSpec, Tube};
+use crate::models::Tube;
 use crate::{assembly, component_catalog, CoreError, CoreResult, Resources};
 
 mod kinds;
@@ -118,6 +118,32 @@ pub fn split_pin(key: &str) -> Option<(&str, &str)> {
     .then_some((reference, digest))
 }
 
+/// The material family of a tube record's free-text `material` (steel,
+/// aluminium, titanium or carbon), for joining checks and mass. `None` when
+/// the text names none of them: callers report it rather than assume steel.
+pub fn tube_material(record: &Value) -> Option<&'static str> {
+    let text = record["material"].as_str()?.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| text.contains(w));
+    // Steel first: "carbon steel" is steel.
+    if has(&["steel", "crmo", "cr-mo", "chromoly", "4130", "4140"]) {
+        Some("steel")
+    } else if has(&["titan", "3al-2.5v", "6al-4v"]) {
+        Some("titanium")
+    } else if has(&["alumin", "6061", "7005", "7075"]) {
+        Some("aluminium")
+    } else if has(&["carbon"]) {
+        Some("carbon")
+    } else {
+        None
+    }
+}
+
+/// A stock code as people read it: `user:<id>` for a pin key, the code
+/// itself otherwise. Matching stock always uses the full code.
+pub fn label(code: &str) -> &str {
+    split_pin(code).map_or(code, |(reference, _)| reference)
+}
+
 /// The envelope as a project keeps it: private notes and the draft buffer
 /// stay in the library.
 pub fn portable(part: &Value) -> Value {
@@ -164,8 +190,10 @@ fn pin_error(key: &str, message: impl Into<String>) -> CoreError {
 }
 
 /// Check pinned parts whenever a frame geometry is read
-/// (`models::frame_spec`): well-formed keys, `{origin, part}` entries and an
-/// unchanged digest. A copy edited by hand is refused.
+/// (`models::frame_spec`): well-formed keys, `{origin, part}` entries, a
+/// portable copy that is still a ready part (`local` profile, so also its
+/// format and status) and an unchanged digest. A copy edited by hand is
+/// refused.
 pub(crate) fn check_used(map: &Map<String, Value>) -> CoreResult<()> {
     for (key, entry) in map {
         let (reference, pinned) =
@@ -180,7 +208,26 @@ pub(crate) fn check_used(map: &Map<String, Value>) -> CoreResult<()> {
             .and_then(Origin::parse)
             .ok_or_else(|| pin_error(key, "origin is user or community"))?;
         let part = entry.get("part").unwrap_or(&Value::Null);
-        if digest(part).as_deref() != Some(pinned) {
+        if ["private_notes", "draft_input"]
+            .iter()
+            .any(|k| part.get(k).is_some())
+        {
+            return Err(pin_error(
+                key,
+                "A pinned copy leaves private notes and draft input in the library",
+            ));
+        }
+        let report = validate(part, Profile::Local);
+        if let Some(first) = report.errors.first() {
+            return Err(pin_error(
+                key,
+                format!(
+                    "The pinned part is not a ready part: {} ({} at {})",
+                    first.message, first.code, first.path
+                ),
+            ));
+        }
+        if report.digest.as_deref() != Some(pinned) {
             return Err(pin_error(
                 key,
                 "The pinned part no longer matches its digest",
@@ -204,10 +251,9 @@ fn tube_from(key: &str, part: &Value) -> CoreResult<Tube> {
     };
     let invalid = || pin_error(key, "The pinned tube is incomplete");
     let tube = Tube {
-        // Outputs name the stock by its reference; the pin stays in geometry.
-        code: split_pin(key)
-            .map_or(key, |(reference, _)| reference)
-            .into(),
+        // The full key: two revisions of one id are different stock, so cut
+        // lists and stock plans match on it. Display through `label`.
+        code: key.into(),
         family: record["family"].as_str().unwrap_or_default().into(),
         od: record["od"].as_f64().ok_or_else(invalid)?,
         length: record["length"].as_f64().ok_or_else(invalid)?,
@@ -229,21 +275,125 @@ fn tube_from(key: &str, part: &Value) -> CoreResult<Tube> {
 }
 
 /// The stock a tube assignment names: the project's pinned copy for a pin key
-/// (`user:<id>@sha256:<hex>`), otherwise the catalog tube.
+/// (`user:<id>@sha256:<hex>`), otherwise the catalog tube. `parts_used` is
+/// the project's map ([`parts_used`] of a document, or `FrameSpec::parts_used`).
 pub fn stock<'a>(
-    spec: &FrameSpec,
+    parts_used: Option<&Map<String, Value>>,
     code: &str,
     resources: &'a Resources,
 ) -> CoreResult<Cow<'a, Tube>> {
     if split_pin(code).is_none() {
         return resources.tube(code).map(Cow::Borrowed);
     }
-    let entry = spec.parts_used.get(code).ok_or_else(|| {
+    let entry = parts_used.and_then(|m| m.get(code)).ok_or_else(|| {
         CoreError::geometry(format!(
             "Pinned tube {code} is not in this project's parts_used"
         ))
     })?;
     tube_from(code, &entry["part"]).map(Cow::Owned)
+}
+
+/// The `parts_used` key a component binding names: `<id>@<digest>`.
+fn binding_key(binding: &Value) -> Option<String> {
+    Some(format!(
+        "{}@{}",
+        binding["id"].as_str()?,
+        binding["part"]["digest"].as_str()?
+    ))
+}
+
+/// The binding a pinned component part gives: the shared record-to-project
+/// mapping ([`reference_snapshots`]), its reference as `id` and `part` as
+/// `{origin, revision, digest}`.
+fn binding_from(part: &Value, reference: &str, meta: Value) -> Option<Value> {
+    let sources: BTreeMap<&str, &Value> = part["sources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| Some((s["id"].as_str()?, s)))
+        .collect();
+    let mut snapshot = reference_snapshots(&part["record"], &sources)
+        .into_iter()
+        .next()?;
+    snapshot["id"] = json!(reference);
+    snapshot["part"] = meta;
+    Some(snapshot)
+}
+
+/// The binding to restore for a slot that names a pinned part, rebuilt from
+/// the project's pinned copy rather than read from the stored preset.
+/// `None` when the binding names no pinned part.
+pub fn pinned_binding(document: &Value, binding: &Value) -> Option<Value> {
+    let pin = parts_used(document)?.get(&binding_key(binding)?)?;
+    binding_from(
+        &pin["part"],
+        binding["id"].as_str()?,
+        binding["part"].clone(),
+    )
+}
+
+/// The pinned copies the component bindings of `document` refer to.
+pub(crate) fn binding_pins(document: &Value) -> Map<String, Value> {
+    let used = parts_used(document);
+    document["component_presets"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter_map(binding_key)
+        .filter_map(|key| Some((key.clone(), used?.get(&key)?.clone())))
+        .collect()
+}
+
+/// Assembly validation: a binding that names a pinned part must match what
+/// its pinned copy gives, so a preset edited by hand cannot restore other
+/// values. The current geometry stays free to adjust.
+pub(crate) fn check_bindings(
+    parts_used: Option<&Map<String, Value>>,
+    presets: &BTreeMap<String, Value>,
+) -> CoreResult<()> {
+    for (slot, binding) in presets {
+        let Some(meta) = binding.get("part") else {
+            continue;
+        };
+        let error = |message: &str| {
+            CoreError::new(
+                "validation_error",
+                format!("/component_presets/{slot}"),
+                message,
+            )
+        };
+        let well_formed = meta.as_object().is_some_and(|m| {
+            m.keys()
+                .all(|k| matches!(k.as_str(), "origin" | "revision" | "digest"))
+                && m.get("origin")
+                    .and_then(Value::as_str)
+                    .and_then(Origin::parse)
+                    .is_some()
+                && m.get("revision")
+                    .and_then(Value::as_u64)
+                    .is_some_and(|r| r >= 1)
+        });
+        let key = binding_key(binding)
+            .filter(|_| well_formed)
+            .ok_or_else(|| {
+                error("part is {origin, revision, digest} next to a user: or catalog: id")
+            })?;
+        let pin = parts_used
+            .and_then(|m| m.get(&key))
+            .filter(|pin| pin["origin"] == meta["origin"])
+            .ok_or_else(|| error("The pinned copy of this part is missing from parts_used"))?;
+        let expected = binding_from(
+            &pin["part"],
+            binding["id"].as_str().unwrap_or_default(),
+            meta.clone(),
+        );
+        if expected.as_ref().map(crate::json::canonical) != Some(crate::json::canonical(binding)) {
+            return Err(error(
+                "The preset no longer matches its pinned copy; restore it from the part",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Drop pinned copies no tube assignment or binding refers to.
@@ -255,17 +405,13 @@ pub fn prune(document: &mut Value) {
             used.push(code.into());
         }
     }
-    for binding in document["component_presets"]
-        .as_object()
-        .into_iter()
-        .flat_map(|m| m.values())
-    {
-        if let (Some(id), Some(digest)) =
-            (binding["id"].as_str(), binding["part"]["digest"].as_str())
-        {
-            used.push(format!("{id}@{digest}"));
-        }
-    }
+    used.extend(
+        document["component_presets"]
+            .as_object()
+            .into_iter()
+            .flat_map(|m| m.values())
+            .filter_map(binding_key),
+    );
     let Some(geometry) = frame_of_mut(document)
         .get_mut("geometry")
         .and_then(Value::as_object_mut)
@@ -338,7 +484,7 @@ pub fn apply(
         ));
     }
     // The project must read before it is changed (and before `insert_pin`).
-    crate::models::frame_spec(&frame_of(document)["geometry"])
+    let spec = crate::models::frame_spec(&frame_of(document)["geometry"])
         .map_err(|e| CoreError::new("validation_error", "/payload/document", e.message))?;
     let digest = report.digest.expect("a valid part has a digest");
     let reference = format!(
@@ -347,8 +493,34 @@ pub fn apply(
         part_id(part).unwrap_or_default()
     );
     let key = format!("{reference}@{digest}");
-    let pin = json!({"origin":origin.as_str(),"part":portable(part)});
+    // One digest, one copy: another revision with the same values keeps the
+    // copy already pinned, and each slot records its own revision.
+    let pin = spec
+        .parts_used
+        .get(&key)
+        .cloned()
+        .unwrap_or_else(|| json!({"origin":origin.as_str(),"part":portable(part)}));
     let mut next = if entry.record == "tube" {
+        // Solving skips an omitted member and keeps a custom profile over
+        // the stock: the part would be pinned without changing the tube.
+        let present = match slot {
+            "top_tube" => spec.has_top_tube(),
+            _ => spec.has_down_tube(),
+        };
+        if !present {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/slot",
+                format!("This frame has no {slot}"),
+            ));
+        }
+        if spec.tube_overrides.contains_key(slot) {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/slot",
+                format!("{slot} has a custom profile; remove it before mounting a stock tube"),
+            ));
+        }
         let mut doc = document.clone();
         insert_pin(&mut doc, &key, pin);
         let current = &frame_of(&doc)["geometry"][slot];
@@ -375,22 +547,13 @@ pub fn apply(
                 )
             })
         };
-        let assignment = json!({"code":key,"trim_start":pick("trim_start", json!(0.))?,"reverse":pick("reverse", json!(false))?});
+        let assignment = json!({"code":key,"trim_start":pick("trim_start", json!(0.))?,"reverse":pick("reverse", json!(false))?,"revision":part["revision"]});
         assembly::apply_geometry(&doc, &json!({"changes":{(slot):assignment}}), resources)?
     } else {
-        let sources: BTreeMap<&str, &Value> = part["sources"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| Some((s["id"].as_str()?, s)))
-            .collect();
-        let mut snapshot = reference_snapshots(&part["record"], &sources)
-            .into_iter()
-            .next()
+        // The binding comes from the pinned copy, as `check_bindings` rebuilds it.
+        let meta = json!({"origin":origin.as_str(),"revision":part["revision"],"digest":digest});
+        let snapshot = binding_from(&pin["part"], &reference, meta)
             .ok_or_else(|| refuse("The part has no value that maps to the project"))?;
-        snapshot["id"] = json!(reference);
-        snapshot["part"] =
-            json!({"origin":origin.as_str(),"revision":part["revision"],"digest":digest});
         let gear_rows = options.get("gear_rows").unwrap_or(&Value::Null);
         let mut result = component_catalog::apply(document, slot, &snapshot, gear_rows, resources)?;
         let mut doc = result["document"].take();
@@ -432,6 +595,12 @@ pub fn convert_axial_span(part: &Value) -> CoreResult<Value> {
             "The conversion needs the axial length and the offset",
         ));
     };
+    // hypot would turn a negative reading into a plausible positive span.
+    if !(axial > 0. && offset >= 0.) {
+        return Err(refuse(
+            "The axial length must be above zero and the offset zero or more",
+        ));
+    }
     let mut part = part.clone();
     let record = &mut part["record"];
     record["dimensions_mm"]["axle_to_crown"] = json!(fork_direct_from_axial(axial, offset));
