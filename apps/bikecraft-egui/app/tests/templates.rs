@@ -298,3 +298,16 @@ fn keyboard_focus_cycles_in_the_dialog_and_returns_to_search() {
         assert!(h.ctx.memory(|m| m.has_focus(search)), "{dialog}");
     }
 }
+
+#[test]
+fn missing_geometry_field_is_localized_and_clears_on_import() {
+    let mut h = session();
+    let a = app(&mut h);
+    a.open_sample();
+    a.open_templates();
+    a.template_file("broken.json".into(), br#"{"template_version":1,"kind":"geometry","data":{"geometry":{}}}"#.to_vec());
+    assert!(!a.apply_template());
+    assert_eq!(a.templates.as_ref().unwrap().error.as_deref(), Some("The geometry template is missing the evidence field."));
+    a.template_file("next.json".into(), br#"{"template_version":1,"kind":"notes","data":{}}"#.to_vec());
+    assert!(a.templates.as_ref().unwrap().error.is_none());
+}

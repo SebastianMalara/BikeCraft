@@ -86,7 +86,7 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> Option<(usize, bool)> {
         }
         // × with the countdown ring.
         let c = pos2(r.right() - 18.0, r.top() + 19.0);
-        let close = Rect::from_center_size(c, vec2(22.0, 22.0));
+        let close = Rect::from_center_size(c, vec2(24.0, 24.0));
         let resp = ui
             .interact(close, Id::NULL.with(("toast-close", i, item.text)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);

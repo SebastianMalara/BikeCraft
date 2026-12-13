@@ -526,7 +526,7 @@ impl Engine {
     }
 
     /// The document as the solver normalises it (what Studio keeps after an edit).
-    fn settle(&self, document: &Value) -> Result<Value, String> {
+    pub(crate) fn settle(&self, document: &Value) -> Result<Value, String> {
         let solved = bikecraft_presentation::preview(document, "side", &self.resources).map_err(|e| e.message.clone())?;
         Ok(solved["document"].clone())
     }

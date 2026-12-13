@@ -121,14 +121,20 @@ fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
     let section = frame_mut(document);
     let fields = data
         .as_object()
-        .filter(|object| object.len() == 2)
         .ok_or_else(|| CoreError::validation("Template geometria non valido."))?;
     let before = section["geometry"].clone();
     let mut candidate = section.clone();
     for key in ["geometry", "evidence"] {
         let mut group = fields
             .get(key)
-            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                CoreError::new(
+                    "template_missing_field",
+                    format!("/payload/template/data/{key}"),
+                    format!("The geometry template is missing the {key} field."),
+                )
+            })?
+            .as_object()
             .cloned()
             .ok_or_else(|| CoreError::validation("Template geometria non valido."))?;
         if group.contains_key("name") || group.contains_key("source_id") {
@@ -142,6 +148,9 @@ fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
             }
         }
         candidate[key] = Value::Object(group);
+    }
+    if fields.len() != 2 {
+        return Err(CoreError::validation("Template geometria non valido."));
     }
     candidate = documents::load_document(&candidate)?;
     let after = &candidate["geometry"];
