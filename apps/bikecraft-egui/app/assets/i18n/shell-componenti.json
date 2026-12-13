@@ -558,5 +558,13 @@
     "fr": "Ma pièce {part} · rév. {revision}",
     "it": "Mia parte {part} · rev {revision}",
     "pt": "Minha peça {part} · rev {revision}"
+  },
+  "componenti.savedShapesHint": {
+    "de": "Gespeicherte Formen sind gezeichnete Bauteilformen für Projekte. Gemessene Rohre und Gabeln findest du unter Teile → Meine Teile.",
+    "en": "Saved shapes are drawn component shapes for projects. Tubes and forks you measured are in Parts → My parts.",
+    "es": "Las formas guardadas son siluetas de componentes para los proyectos. Los tubos y horquillas que mediste están en Piezas → Mis piezas.",
+    "fr": "Les formes enregistrées sont des silhouettes de composants pour les projets. Les tubes et fourches que tu as mesurés sont dans Pièces → Mes pièces.",
+    "it": "Le forme salvate sono sagome di componenti per i progetti. I tubi e le forcelle che hai misurato sono in Parti → Le mie parti.",
+    "pt": "As formas guardadas são silhuetas de componentes para os projetos. Os tubos e forquetas que mediste estão em Peças → As minhas peças."
   }
 }

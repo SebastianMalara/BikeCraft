@@ -419,7 +419,7 @@ fn open_editor(app: &mut BikeCraftApp, part: Value, base: Option<u64>, orig: Opt
     set_sel(app, "mine.source", source);
     // The choices of the previous part do not carry over; the slot does, when
     // it takes this kind of part (see [`slot_for`]).
-    for key in ["mine.preview", "mine.failed", "mine.import", "mine.profile", "mine.trim", "mine.reverse"] {
+    for key in ["mine.preview", "mine.failed", "mine.import", "mine.profile", "mine.trim", "mine.reverse", "mine.checked"] {
         set_sel(app, key, None);
     }
 }
@@ -660,6 +660,9 @@ pub fn build(c: &Ctx, form: &mut Form) {
     if !c.app.store.persistent(KEY) {
         form.notes.push(c.t("mine.sessionOnly"));
     }
+    // My parts saves with its own buttons; the window only closes.
+    form.read_only = true;
+    form.bench = true;
     if let Some(edit) = edit_state(c.sel) {
         editor(c, form, &edit, &library);
     } else {
@@ -705,26 +708,38 @@ fn list(c: &Ctx, form: &mut Form, library: &Library, used: usize) {
             .behaviour(Behaviour::Selector),
     );
     let shown: Vec<&Value> = library.parts.iter().filter(|p| filter == "all" || (filter == "tube") == (p["type"] == "tube")).collect();
-    let rows = shown.iter().map(|p| vec![name(p), kind_text(c, p), status_text(c, p), string(p, "updated_on").into()]).collect();
-    table(c, form, "mine.parts", "mine.title", &["mine.name", "mine.kind", "mine.status", "mine.updated"], rows);
+    let keys: Vec<String> = shown.iter().map(|p| format!("{}|{}", id_of(p), string(p, "status"))).collect();
+    let pick = c.sel("mine.pick", "");
+    let picked = keys.iter().position(|k| *k == pick);
     if shown.is_empty() {
-        form.notes.push(c.t("mine.empty"));
+        // Where the list would be, not under the whole form.
+        form.fields.last_mut().unwrap().hint = Some(c.t("mine.empty"));
     } else {
+        // A row of the table picks the part, like the list under it.
+        let rows = shown.iter().map(|p| vec![name(p), kind_text(c, p), status_text(c, p), string(p, "updated_on").into()]).collect();
+        let columns = ["mine.name", "mine.kind", "mine.status", "mine.updated"].iter().map(|k| c.t(k)).collect();
+        let value = picked.map_or(String::new(), |i| i.to_string());
+        form.push(instant(Field::new("mine.row", c.t("mine.title"), Kind::Table { columns, rows }, value)));
         let mut options = vec![(String::new(), c.t("catalogPreset.choose"))];
-        options.extend(shown.iter().map(|p| {
-            let id = parts::part_id(p).unwrap_or_default();
-            (format!("{id}|{}", string(p, "status")), format!("{} · {}", name(p), status_text(c, p)))
-        }));
-        let pick = c.sel("mine.pick", "");
-        let pick = if options.iter().any(|(k, _)| *k == pick) { pick } else { String::new() };
+        options.extend(keys.iter().zip(&shown).map(|(k, p)| (k.clone(), format!("{} · {}", name(p), status_text(c, p)))));
+        let pick = if picked.is_some() { pick } else { String::new() };
         form.push(Field::new("mine.pick", c.t("mine.part"), Kind::Choice(options), &pick).behaviour(Behaviour::Selector));
-        if !pick.is_empty() {
+        if let Some(part) = picked.map(|i| shown[i]) {
             button(c, form, "mine.open", "mine.edit");
             if pick.ends_with("|ready") {
                 button(c, form, "mine.use", "mine.reviewUse");
             }
             button(c, form, "mine.card", "mine.card");
-            form.push(Field::new("mine.delete", c.t("mine.delete"), Kind::Button, "").hint(c.t("mine.deleteHint")));
+            // Deleting names the part and asks once more; Undo stays.
+            let title = name(part);
+            let named = [("name", title.as_str())];
+            if c.sel("mine.confirm", "") == pick {
+                let sure = c.lang.f("mine.deleteSure", &named);
+                form.push(Field::new("mine.delete_yes", sure, Kind::Button, "").hint(c.t("mine.deleteHint")));
+                button(c, form, "mine.delete_no", "mine.deleteNo");
+            } else {
+                form.push(Field::new("mine.delete", c.lang.f("mine.deleteNamed", &named), Kind::Button, ""));
+            }
         }
     }
     if let Some(undo) = c.sel.get("mine.undo_label") {
@@ -776,27 +791,35 @@ fn import_preview(c: &Ctx, form: &mut Form) {
     let Ok(preview) = serde_json::from_str::<Value>(&c.sel("mine.import", "")) else { return };
     form.heading(&c.lang.f("mine.importFrom", &[("file", string(&preview, "file"))]));
     let rows = preview["rows"].as_array().map_or(&[][..], Vec::as_slice);
-    let mut valid = 0;
+    // What Import would change: new parts, and conflicts not kept as mine.
+    let mut changes = 0;
     let mut lines = Vec::new();
     for (i, row) in rows.iter().enumerate() {
         let state = string(row, "state");
-        if state != "invalid" {
-            valid += 1;
-        }
         lines.push(vec![string(row, "name").into(), c.t(&format!("mine.import.{state}")), string(row, "detail").into()]);
+        let chosen = c.sel(&format!("mine.conflict.{i}"), "keep_mine");
+        if state == "new" || state == "conflict" && chosen != "keep_mine" {
+            changes += 1;
+        }
         if state == "conflict" {
             let options = ["keep_mine", "use_imported", "keep_both"].iter().map(|v| ((*v).into(), c.t(&format!("mine.{v}")))).collect();
-            let chosen = c.sel(&format!("mine.conflict.{i}"), "keep_mine");
+            // Both revisions and the values they disagree on, side by side.
+            let mut hint =
+                vec![c.lang.f("mine.revisions", &[("mine", &row["mine_rev"].to_string()), ("theirs", &row["their_rev"].to_string())])];
+            let diff: Vec<String> = row["diff"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
+            hint.push(if diff.is_empty() { c.t("mine.sameValues") } else { diff.join("\n") });
             form.push(
-                instant(Field::new(format!("mine.conflict.{i}"), string(row, "name"), Kind::Choice(options), chosen))
-                    .hint(c.lang.f("mine.revisions", &[("mine", &row["mine_rev"].to_string()), ("theirs", &row["their_rev"].to_string())])),
+                instant(Field::new(format!("mine.conflict.{i}"), string(row, "name"), Kind::Choice(options), chosen)).hint(hint.join("\n")),
             );
         }
     }
     table(c, form, "mine.importRows", "mine.import", &["mine.name", "mine.status", "mine.detail"], lines);
-    form.push(
-        Field::new("mine.import_apply", c.lang.f("mine.importN", &[("count", &valid.to_string())]), Kind::Button, "").enabled(valid > 0),
-    );
+    let label = match changes {
+        0 => c.t("mine.nothingToImport"),
+        1 => c.t("mine.importOne"),
+        n => c.lang.f("mine.importN", &[("count", &n.to_string())]),
+    };
+    form.push(Field::new("mine.import_apply", label, Kind::Button, "").enabled(changes > 0));
     button(c, form, "mine.import_cancel", "cancel");
 }
 
@@ -854,42 +877,51 @@ fn editor(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
     } else {
         fork_fields(c, form, part);
     }
-    form.push(
-        Field::new("env.private_notes", c.t("mine.privateNotes"), Kind::Text, string(part, "private_notes")).hint(c.t("mine.privateHint")),
-    );
+    let notes = Field::new("env.private_notes", c.t("mine.privateNotes"), Kind::Text, string(part, "private_notes"));
+    form.push(instant(notes).hint(c.t("mine.privateHint")));
     // Problems beside their fields; the rest in the summary (study §2.3, 5).
-    let mut problems = 0;
-    let mut first = None;
+    // A value not given yet is marked once Mark ready (or Go to the first
+    // problem) asks for it: a new part does not open full of errors.
+    let checked = c.sel("mine.checked", "") == "1";
+    let mut flagged = BTreeSet::new();
     let mut loose = Vec::new();
+    let at_field = |form: &Form, path: &str| {
+        let key = field_of(path, plain_profile, source_index);
+        key.and_then(|k| form.fields.iter().position(|f| f.key == k))
+    };
     for issue in &report.errors {
-        let message = issue_text(c, issue);
-        let key = field_of(&issue.path, plain_profile, source_index);
-        match key.as_deref().and_then(|k| form.fields.iter().position(|f| f.key == k)) {
-            Some(i) => {
-                if form.fields[i].error.is_none() {
-                    form.fields[i].error = Some(message);
-                    problems += 1;
-                    first = first.or(Some(i));
-                }
-            }
-            None => {
-                problems += 1;
-                loose.push(message);
-            }
+        let message = issue_text(c, part, issue);
+        match at_field(form, &issue.path) {
+            Some(i) if flagged.insert(i) && (checked || !form.fields[i].value.trim().is_empty()) => form.fields[i].error = Some(message),
+            Some(_) => {}
+            None => loose.push(message),
         }
     }
-    for f in &mut form.fields {
+    for (i, f) in form.fields.iter_mut().enumerate() {
         if let Some(raw) = f.key.strip_prefix("rec.").and_then(|path| part["draft_input"][path].as_str()) {
             f.error = Some(c.lang.f("mine.cannotRead", &[("text", raw)]));
+            flagged.insert(i);
         }
     }
-    let summary = if problems == 0 { c.t("mine.noProblems") } else { c.lang.f("mine.problems", &[("count", &problems.to_string())]) };
-    form.info("mine.summary", &c.t("mine.check"), summary);
-    form.notes.extend(loose);
+    // A warning sits on its value's line; Mark ready still works.
     for warning in report.warnings.iter().filter(|w| w.code != "uncertainty_missing" || !tube) {
-        form.notes.push(issue_text(c, warning));
+        let text = issue_text(c, part, warning);
+        match at_field(form, &warning.path) {
+            Some(i) => form.fields[i].hint = Some(form.fields[i].hint.take().map_or(text.clone(), |h| format!("{text} · {h}"))),
+            None => form.notes.push(text),
+        }
     }
-    if first.is_some() {
+    let problems = flagged.len() + loose.len();
+    let summary = match problems {
+        0 => c.t("mine.noProblems"),
+        1 => c.t("mine.oneProblem"),
+        n => c.lang.f("mine.problems", &[("count", &n.to_string())]),
+    };
+    form.info("mine.summary", &c.t("mine.check"), summary);
+    if checked && !loose.is_empty() {
+        form.fields.last_mut().unwrap().error = Some(loose.join("\n"));
+    }
+    if problems > 0 {
         button(c, form, "mine.first", "mine.firstProblem");
     }
     button(c, form, "mine.save", "mine.saveDraft");
@@ -916,12 +948,12 @@ fn sources_block(c: &Ctx, form: &mut Form, part: &Value) {
     form.push(instant(Field::new("mine.source", c.t("mine.source"), Kind::Choice(options), &current)).hint(c.t("mine.sourceHint")));
     let Some(s) = part["sources"].as_array().into_iter().flatten().find(|s| s["id"] == current.as_str()) else { return };
     let text = |key: &str, label: &str, value: &Value| {
-        Field::new(
+        instant(Field::new(
             format!("src.{key}"),
             c.t(label),
             Kind::Text,
             value.as_f64().map(num).or(value.as_str().map(str::to_owned)).unwrap_or_default(),
-        )
+        ))
     };
     form.push(text("title", "mine.src.title", &s["title"]));
     match s["kind"].as_str() {
@@ -945,7 +977,8 @@ fn value_field(c: &Ctx, part: &Value, path: &str, letter: Option<char>) -> Field
     let record = &part["record"];
     let label_path = path.rsplit('.').next().unwrap_or(path);
     let key = format!("mine.field.{}", if path.starts_with("thickness") || path.starts_with("lengths") { path } else { label_path });
-    let mut f = Field::new(format!("rec.{path}"), c.t(&key), Kind::Text, shown(part, path));
+    // Read when the typing is done: its conversion and check show at once.
+    let mut f = instant(Field::new(format!("rec.{path}"), c.t(&key), Kind::Text, shown(part, path)));
     if let Some(l) = letter {
         f = f.letter(l);
     }
@@ -961,7 +994,9 @@ fn value_field(c: &Ctx, part: &Value, path: &str, letter: Option<char>) -> Field
     } else if !TUBE_TEXT.contains(&path) && !FORK_TEXT.contains(&path) && path != "mass_g" {
         hint.push(c.t("mine.unknown"));
     }
-    let datum = format!("mine.datum.{label_path}");
+    // Read axially, the span is taken along the steerer axis.
+    let axial = path == "dimensions_mm.axle_to_crown" && record["datums"][path] == "axial";
+    let datum = format!("mine.datum.{label_path}{}", if axial { "_axial" } else { "" });
     if known(c.lang, &datum) {
         hint.push(c.t(&datum));
     }
@@ -1006,23 +1041,9 @@ fn tube_fields(c: &Ctx, form: &mut Form, part: &Value, plain_profile: bool) {
         form.push(value_field(c, part, path, None));
     }
     form.heading(&c.t("mine.dimensions"));
-    let marks = if plain_profile {
-        vec![('A', [0.08, 0.32]), ('B', [0.5, 0.86]), ('C', [0.5, 0.18])]
-    } else {
-        vec![
-            ('A', [0.04, 0.32]),
-            ('B', [0.5, 0.92]),
-            ('C', [0.08, 0.12]),
-            ('D', [0.5, 0.12]),
-            ('E', [0.92, 0.12]),
-            ('F', [0.08, 0.72]),
-            ('G', [0.2, 0.72]),
-            ('H', [0.5, 0.72]),
-            ('I', [0.8, 0.72]),
-            ('J', [0.92, 0.72]),
-        ]
-    };
-    form.push(Field::new("mine.diagram", "", Kind::Diagram { svg: tube_svg(plain_profile, true), height: 150., marks }, ""));
+    let ends = ["A", "B"].map(|end| c.lang.f("mine.end", &[("end", end)]));
+    let svg = tube_svg(plain_profile, true, [&ends[0], &ends[1]]);
+    form.push(Field::new("mine.diagram", "", Kind::Diagram { svg, height: 150., marks: tube_marks(plain_profile) }, ""));
     let profile = if plain_profile { "plain" } else { "butted" };
     let options = vec![("plain".into(), c.t("mine.plain")), ("butted".into(), c.t("mine.butted"))];
     form.push(instant(Field::new("mine.profile", c.t("mine.profile"), Kind::Choice(options), profile)));
@@ -1037,13 +1058,6 @@ fn tube_fields(c: &Ctx, form: &mut Form, part: &Value, plain_profile: bool) {
         for (i, l) in ['F', 'G', 'H', 'I', 'J'].into_iter().enumerate() {
             form.push(value_field(c, part, &format!("lengths.{i}"), Some(l)));
         }
-        let r = &part["record"];
-        let sum: Option<f64> = (0..5).map(|i| r["lengths"][i].as_f64()).sum();
-        if let (Some(sum), Some(length)) = (sum, r["length"].as_f64()) {
-            if (sum - length).abs() > 1e-6 {
-                form.notes.push(c.lang.f("mine.unaccounted", &[("sum", &num(sum)), ("length", &num(length)), ("gap", &num(length - sum))]));
-            }
-        }
     }
     form.push(value_field(c, part, "mass_g", None));
 }
@@ -1054,10 +1068,9 @@ fn fork_fields(c: &Ctx, form: &mut Form, part: &Value) {
         form.push(value_field(c, part, path, None));
     }
     form.heading(&c.t("mine.dimensions"));
-    let marks = vec![('A', [0.42, 0.52]), ('B', [0.74, 0.8]), ('C', [0.3, 0.08])];
-    form.push(Field::new("mine.diagram", "", Kind::Diagram { svg: fork_svg(true), height: 170., marks }, ""));
     let record = &part["record"];
     let axial = record["datums"]["dimensions_mm.axle_to_crown"] == "axial";
+    form.push(Field::new("mine.diagram", "", Kind::Diagram { svg: fork_svg(true, axial), height: 190., marks: fork_marks(axial) }, ""));
     let options = vec![("direct".into(), c.t("mine.datum.direct")), ("axial".into(), c.t("mine.datum.axial"))];
     form.push(instant(Field::new("mine.datum", c.t("mine.spanDatum"), Kind::Choice(options), if axial { "axial" } else { "direct" })));
     form.push(value_field(c, part, "dimensions_mm.axle_to_crown", Some('A')));
@@ -1100,14 +1113,25 @@ fn field_of(path: &str, plain_profile: bool, source: Option<usize>) -> Option<St
         };
         return Some(format!("rec.{dotted}"));
     }
+    if path == "/sources" {
+        return Some("mine.source".into());
+    }
     let rest = path.strip_prefix("/sources/")?;
     let (index, tail) = rest.split_once('/').unwrap_or((rest, ""));
-    (index.parse::<usize>().ok() == source).then(|| format!("src.{}", tail.rsplit('/').next().unwrap_or("title")))
+    // The measurement as a whole (no instrument, no method) is its instrument's line.
+    let tail = if tail == "measurement" { "instrument" } else { tail.rsplit('/').next().unwrap_or("title") };
+    (index.parse::<usize>().ok() == source).then(|| format!("src.{tail}"))
 }
 
-fn issue_text(c: &Ctx, issue: &parts::Issue) -> String {
+fn issue_text(c: &Ctx, part: &Value, issue: &parts::Issue) -> String {
     if issue.code == "unknown_source" && issue.message.contains(NEEDED) {
         return c.t("mine.sourceNeeded");
+    }
+    if issue.code == "zones_sum" {
+        let r = &part["record"];
+        let sum: f64 = (0..5).filter_map(|i| r["lengths"][i].as_f64()).sum();
+        let length = r["length"].as_f64().unwrap_or_default();
+        return c.lang.f("mine.unaccounted", &[("sum", &num(sum)), ("length", &num(length)), ("gap", &num(length - sum))]);
     }
     let key = format!("mine.issue.{}", issue.code);
     if known(c.lang, &key) {
@@ -1123,7 +1147,7 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
     form.heading(&c.t("mine.reviewUse"));
     let slots = slots_for(part);
     let slot = slot_for(part, c.sel);
-    let options = slots.iter().map(|s| ((*s).into(), crate::workspace::part_label(c.lang, s))).collect();
+    let options = slots.iter().map(|s| ((*s).into(), slot_label(c.lang, s))).collect();
     form.push(instant(Field::new("mine.slot", c.t("mine.slot"), Kind::Choice(options), &slot)));
     if tube {
         let geometry = c.geometry();
@@ -1133,16 +1157,11 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
         form.push(Field::new("mine.trim", c.t("mine.trim"), Kind::Text, trim).hint(c.t("mine.trimHint")));
     }
     let ready = parts::part_id(part).and_then(|id| library.find(id, "ready"));
-    if ready.is_none() {
-        form.notes.push(c.t("mine.readyFirst"));
-    }
-    button(c, form, "mine.review", "mine.review");
+    let review = Field::new("mine.review", c.t("mine.review"), Kind::Button, "");
+    form.push(if ready.is_none() { review.hint(c.t("mine.readyFirst")) } else { review });
     let Ok(preview) = serde_json::from_str::<Value>(&c.sel("mine.preview", "")) else { return };
     if preview["fingerprint"] != fingerprint(c.app, &slot, &edit["part"], c.sel) {
         return;
-    }
-    for note in preview["notes"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        form.notes.push(note.into());
     }
     let rows: Vec<Vec<String>> = preview["rows"]
         .as_array()
@@ -1150,10 +1169,25 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
         .flatten()
         .map(|r| r.as_array().into_iter().flatten().map(|v| v.as_str().unwrap_or_default().to_owned()).collect())
         .collect();
-    table(c, form, "mine.changes", "library.preview", &["componenti.dimension", "componenti.before", "componenti.after"], rows);
+    let columns = ["componenti.dimension", "componenti.before", "componenti.after"].iter().map(|k| c.t(k)).collect();
+    // What needs care in red under the table, the rest beside it.
+    let lines = |key: &str| preview[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join("\n");
+    let mut changes = Field::new("mine.changes", c.t("library.preview"), Kind::Table { columns, rows }, "");
+    changes.error = Some(lines("warnings")).filter(|w| !w.is_empty());
+    changes.hint = Some(lines("notes")).filter(|n| !n.is_empty());
+    form.push(changes);
     if preview["ok"] == true {
-        let label = c.lang.f("mine.applyTo", &[("slot", &crate::workspace::part_label(c.lang, &slot))]);
+        let label = c.lang.f("mine.applyTo", &[("slot", &slot_label(c.lang, &slot))]);
         form.push(Field::new("mine.apply", label, Kind::Button, ""));
+    }
+}
+
+/// A slot as the project names it; the fork is the part itself.
+fn slot_label(lang: crate::i18n::Lang, slot: &str) -> String {
+    if slot == "fork" {
+        lang.t("mine.kind.fork").into()
+    } else {
+        crate::workspace::part_label(lang, slot)
     }
 }
 
@@ -1237,6 +1271,17 @@ pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
             edit["dirty"] = json!(true);
             set_sel(app, "mine.edit", Some(edit.to_string()));
         }
+        // Typed text: the fold above took it.
+        (k, _) if k.starts_with("rec.") || k.starts_with("src.") || k.starts_with("env.") => {}
+        // A row of the list picks its part.
+        ("mine.row", _) => {
+            let library = load(app)?;
+            let filter = sel.get("mine.filter").map_or("all", String::as_str);
+            let mut shown = library.parts.iter().filter(|p| filter == "all" || (filter == "tube") == (p["type"] == "tube"));
+            let pick = shown.nth(value.parse().unwrap_or(usize::MAX)).map(|p| format!("{}|{}", id_of(p), string(p, "status")));
+            set_sel(app, "mine.pick", pick);
+            set_sel(app, "mine.confirm", None);
+        }
         _ => set_sel(app, key, Some(value.into())),
     }
     app.reset_draft();
@@ -1266,7 +1311,10 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 return run(app, "mine.review");
             }
         }
-        "mine.delete" => {
+        "mine.delete" => set_sel(app, "mine.confirm", sel.get("mine.pick").cloned()),
+        "mine.delete_no" => set_sel(app, "mine.confirm", None),
+        "mine.delete_yes" => {
+            set_sel(app, "mine.confirm", None);
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
             let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
             let (_held, mut library) = fresh(app)?;
@@ -1337,13 +1385,7 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
             set_sel(app, "mine.preview", None);
             set_sel(app, "mine.failed", None);
         }
-        "mine.first" => {
-            if let Some(i) = app.form().and_then(|f| f.fields.iter().position(|f| f.error.is_some())) {
-                if let Some(p) = app.panel_mut() {
-                    p.focus = Some(i);
-                }
-            }
-        }
+        "mine.first" => show_problems(app),
         crate::form_ui::WINDOW_APPLY | "mine.save" => save(app, false)?,
         // Retry repeats what failed: Mark ready stays Mark ready.
         "mine.retry" => save(app, sel.get("mine.failed").is_some_and(|f| f == "ready"))?,
@@ -1368,11 +1410,25 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 save(app, true)?;
             }
             preview(app)?;
+            // The preview is at the end of the form: bring it into view.
+            let at = app.form().and_then(|f| f.fields.iter().position(|f| f.key == "mine.changes"));
+            if let Some(p) = app.panel_mut() {
+                p.focus = at;
+            }
         }
         "mine.apply" => return apply(app),
         _ => {}
     }
     Ok(None)
+}
+
+/// Mark every problem, values not given yet too, and bring the first into view.
+fn show_problems(app: &mut BikeCraftApp) {
+    set_sel(app, "mine.checked", Some("1".into()));
+    let first = app.form().and_then(|f| f.fields.iter().position(|f| f.error.is_some()));
+    if let Some(p) = app.panel_mut() {
+        p.focus = first;
+    }
 }
 
 /// Open the editor on the stored part `id`: its `wanted` copy, else `status`.
@@ -1481,7 +1537,9 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
         let report = parts::validate(&part, Profile::Local);
         if unread > 0 || !report.valid {
             set_sel(app, "mine.edit", Some(edit.to_string()));
-            return Err(app.lang().f("mine.problems", &[("count", &(report.errors.len() + unread).to_string())]));
+            // The count is the form's summary; the problems show on their values.
+            show_problems(app);
+            return Err(t(app, "mine.notReady"));
         }
         // Only the draft this copy came from becomes the revision; another
         // window's draft stays.
@@ -1607,9 +1665,43 @@ fn classify(app: &BikeCraftApp, incoming: Vec<Value>, library: &Library) -> Vec<
                     row["state"] = json!("conflict");
                     row["mine_rev"] = mine["revision"].clone();
                     row["their_rev"] = row["part"]["revision"].clone();
+                    row["diff"] = json!(differences(app.lang(), &mine["record"], &row["part"]["record"]));
                 }
             }
             row
+        })
+        .collect()
+}
+
+/// The values two records disagree on, as "Outside diameter: 28.6 → 31.8".
+/// Citations and printed text are not values: they are left out.
+fn differences(lang: crate::i18n::Lang, mine: &Value, theirs: &Value) -> Vec<String> {
+    fn leaves(path: String, v: &Value, out: &mut BTreeMap<String, String>) {
+        match v {
+            Value::Object(m) => m.iter().for_each(|(k, v)| leaves(if path.is_empty() { k.clone() } else { format!("{path}.{k}") }, v, out)),
+            Value::Array(a) => a.iter().enumerate().for_each(|(i, v)| leaves(format!("{path}.{i}"), v, out)),
+            Value::Null => {}
+            Value::Number(n) => drop(out.insert(path, n.as_f64().map_or_else(|| n.to_string(), num))),
+            Value::String(text) => drop(out.insert(path, text.clone())),
+            Value::Bool(b) => drop(out.insert(path, b.to_string())),
+        }
+    }
+    let (mut a, mut b) = (BTreeMap::new(), BTreeMap::new());
+    leaves(String::new(), mine, &mut a);
+    leaves(String::new(), theirs, &mut b);
+    let skip = ["field_sources", "printed", "derived", "datums", "source_id", "source_ids"];
+    let paths: BTreeSet<&String> = a.keys().chain(b.keys()).filter(|p| !skip.contains(&p.split('.').next().unwrap_or(p))).collect();
+    let none = "—".to_owned();
+    paths
+        .into_iter()
+        .filter(|p| a.get(*p) != b.get(*p))
+        .map(|p| {
+            let key = format!(
+                "mine.field.{}",
+                if p.starts_with("thickness") || p.starts_with("lengths") { p } else { p.rsplit('.').next().unwrap_or(p) }
+            );
+            let label = if known(lang, &key) { lang.t(&key).to_owned() } else { p.clone() };
+            format!("{label}: {} → {}", a.get(p).unwrap_or(&none), b.get(p).unwrap_or(&none))
         })
         .collect()
 }
@@ -1666,7 +1758,8 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
     let slot = slot_for(&edit["part"], &sel);
     let payload = apply_payload(app, &part, &slot, &sel)?;
     let lang = app.lang();
-    let mut notes = Vec::new();
+    // Warnings need care before Apply; notes only inform.
+    let (mut warnings, mut notes) = (Vec::new(), Vec::new());
     let mut rows = Vec::new();
     let doc = app.doc().document.clone();
     let mut ok = true;
@@ -1674,7 +1767,7 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
         Err(e) => {
             ok = false;
             let geometry = crate::engine::geometry(&doc);
-            notes.push(if tube && geometry["tube_overrides"][&slot].is_object() { lang.t("mine.override").to_owned() } else { e });
+            warnings.push(if tube && geometry["tube_overrides"][&slot].is_object() { lang.t("mine.override").to_owned() } else { e });
         }
         Ok(result) => {
             let after = &result["document"];
@@ -1709,7 +1802,7 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
                         .flatten()
                         .filter(|d| d["code"] == "butt_short" && d["member"] == slot.as_str());
                     for d in shorts {
-                        notes.push(crate::forms::officina::cut_diagnostic(lang, d));
+                        warnings.push(crate::forms::officina::cut_diagnostic(lang, d));
                     }
                 }
                 let ends = parts::tube_ends(&part, g(after, "reverse") == true);
@@ -1734,7 +1827,7 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
                 }
                 let suspension = &doc["front_end"]["suspension"];
                 if suspension.is_object() && !after["front_end"]["suspension"].is_object() {
-                    notes.push(lang.f(
+                    warnings.push(lang.f(
                         "mine.suspensionRemoved",
                         &[("travel", &mm(&suspension["travel_mm"])), ("compression", &mm(&suspension["compression_mm"]))],
                     ));
@@ -1746,7 +1839,8 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
     }
     // The revision shown: Apply mounts this one or asks for a new preview.
     let shown = json!([part["revision"], parts::digest(&part)]);
-    let report = json!({"fingerprint":fingerprint(app, &slot, &edit["part"], &sel),"shown":shown,"rows":rows,"notes":notes,"ok":ok});
+    let report = json!({"fingerprint":fingerprint(app, &slot, &edit["part"], &sel),"shown":shown,"rows":rows,
+        "warnings":warnings,"notes":notes,"ok":ok});
     set_sel(app, "mine.preview", Some(report.to_string()));
     Ok(())
 }
@@ -1882,46 +1976,90 @@ fn add_copy(app: &mut BikeCraftApp, pin: &str, revision: u64) -> Result<(), Stri
 
 // ----- drawings ------------------------------------------------------------------------------
 
-/// A straight tube with ends A and B, its walls and zones (not to scale).
-fn tube_svg(plain_profile: bool, light: bool) -> String {
+fn xml(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// The badges of the tube drawing, as fractions of its width and height:
+/// A the outside diameter, B the length, then the walls and the zones.
+fn tube_marks(plain_profile: bool) -> Vec<(char, [f32; 2])> {
+    if plain_profile {
+        return vec![('A', [0.035, 0.37]), ('B', [0.5, 0.92]), ('C', [0.5, 0.12])];
+    }
+    vec![
+        ('A', [0.035, 0.37]),
+        ('B', [0.5, 0.92]),
+        ('C', [0.14, 0.12]),
+        ('D', [0.5, 0.12]),
+        ('E', [0.86, 0.12]),
+        ('F', [0.1325, 0.72]),
+        ('G', [0.215, 0.72]),
+        ('H', [0.5, 0.72]),
+        ('I', [0.785, 0.72]),
+        ('J', [0.8675, 0.72]),
+    ]
+}
+
+/// The badges of the fork drawing: A the span (along the blade, or along the
+/// steerer axis when read axially), B the offset, C the steerer.
+fn fork_marks(axial: bool) -> Vec<(char, [f32; 2])> {
+    vec![('A', if axial { [0.42, 0.68] } else { [0.6, 0.484] }), ('B', [0.651, 0.898]), ('C', [0.3, 0.08])]
+}
+
+/// A straight tube, its ends named in words so they are not read as the
+/// lettered measures, with its walls and zones (not to scale).
+fn tube_svg(plain_profile: bool, light: bool, ends: [&str; 2]) -> String {
     let ink = if light { "#1f2933" } else { "#111" };
     let mut s = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 150' font-family='sans-serif' font-size='11' fill='none' stroke='{ink}'>\
-         <rect x='20' y='35' width='360' height='40' stroke-width='1.5'/>\
-         <text x='8' y='60' fill='{ink}' stroke='none' font-weight='bold'>A</text><text x='386' y='60' fill='{ink}' stroke='none' font-weight='bold'>B</text>\
-         <line x1='20' y1='118' x2='380' y2='118' stroke-dasharray='3 3'/>"
+         <rect x='34' y='35' width='332' height='40' stroke-width='1.5'/>\
+         <text x='40' y='62' fill='{ink}' stroke='none'>{}</text><text x='360' y='62' text-anchor='end' fill='{ink}' stroke='none'>{}</text>\
+         <line x1='34' y1='118' x2='366' y2='118' stroke-dasharray='3 3'/>",
+        xml(ends[0]),
+        xml(ends[1])
     );
     if plain_profile {
-        s.push_str("<rect x='20' y='35' width='360' height='6' fill='#c9d2dc'/>");
+        s.push_str("<rect x='34' y='35' width='332' height='6' fill='#c9d2dc'/>");
     } else {
-        for (x0, x1, h) in [(20., 60., 8.), (60., 90., 6.), (90., 310., 4.), (310., 340., 6.), (340., 380., 8.)] {
+        for (x0, x1, h) in [(34., 72., 8.), (72., 100., 6.), (100., 300., 4.), (300., 328., 6.), (328., 366., 8.)] {
             s.push_str(&format!("<rect x='{x0}' y='35' width='{}' height='{h}' fill='#c9d2dc'/>", x1 - x0));
             s.push_str(&format!("<line x1='{x0}' y1='80' x2='{x0}' y2='112' stroke-width='0.6'/>"));
         }
+        s.push_str("<line x1='366' y1='80' x2='366' y2='112' stroke-width='0.6'/>");
     }
     s.push_str("</svg>");
     s
 }
 
-/// A rigid fork from the side: A axle to crown race seat, B offset, C steerer.
-fn fork_svg(light: bool) -> String {
+/// A rigid fork from the side: steerer, blade and axle, with the span beside
+/// the blade (direct) or beside the steerer axis (axial) and the offset
+/// square to that axis.
+fn fork_svg(light: bool, axial: bool) -> String {
     let ink = if light { "#1f2933" } else { "#111" };
+    // The steerer axis runs through the crown race seat (120,70); its foot
+    // under the axle (210,150) is (170,170).
+    let span = if axial {
+        "<line x1='109' y1='75' x2='159' y2='175'/><line x1='120' y1='70' x2='107' y2='76' stroke-dasharray='none'/>\
+         <line x1='170' y1='170' x2='157' y2='176' stroke-dasharray='none'/>"
+    } else {
+        "<line x1='129' y1='60' x2='219' y2='140'/><line x1='120' y1='70' x2='131' y2='58' stroke-dasharray='none'/>\
+         <line x1='210' y1='150' x2='221' y2='138' stroke-dasharray='none'/>"
+    };
     format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 170' font-family='sans-serif' font-size='11' fill='none' stroke='{ink}'>\
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 190' font-family='sans-serif' font-size='11' fill='none' stroke='{ink}'>\
+         <line x1='60' y1='-50' x2='215' y2='260' stroke-dasharray='6 4' stroke-width='0.6'/>\
          <line x1='90' y1='10' x2='120' y2='70' stroke-width='6'/>\
          <line x1='120' y1='70' x2='210' y2='150' stroke-width='3'/>\
          <circle cx='210' cy='150' r='4'/>\
-         <line x1='120' y1='70' x2='210' y2='150' stroke-dasharray='4 3' stroke='#2563eb'/>\
-         <line x1='60' y1='-50' x2='200' y2='230' stroke-dasharray='6 4' stroke-width='0.6'/>\
-         <line x1='210' y1='150' x2='158' y2='176' stroke='#2563eb'/>\
+         <g stroke='#2563eb' stroke-dasharray='4 3'>{span}</g>\
+         <line x1='210' y1='150' x2='170' y2='170' stroke='#2563eb'/>\
          </svg>"
     )
 }
 
-/// The printable measurement card (study §2.6, 5): A4, not to scale, with the
-/// A/B marks, units and room to write. Filled when a part is given.
+/// The printable measurement card (study §2.6, 5): A4, not to scale, the
+/// drawing with its letters, units and room to write. Filled when a part is given.
 pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (String, String) {
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let title = lang.t(if kind == "tube" { "mine.cardTube" } else { "mine.cardFork" });
     let mut svg = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' width='210mm' height='297mm' viewBox='0 0 210 297' font-family='sans-serif'>\
@@ -1929,13 +2067,33 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
          <text x='15' y='20' font-size='7' font-weight='bold'>{}</text>\
          <text x='195' y='20' font-size='5' text-anchor='end' font-weight='bold'>{}</text>\
          <text x='15' y='28' font-size='3.5'>{}</text>",
-        esc(title),
-        esc(lang.t("mine.notToScale")),
-        esc(&part.map_or_else(|| lang.t("mine.cardBlank").to_owned(), name))
+        xml(title),
+        xml(lang.t("mine.notToScale")),
+        xml(&part.map_or_else(|| lang.t("mine.cardBlank").to_owned(), name))
     );
-    let drawing = if kind == "tube" { tube_svg(false, false) } else { fork_svg(false) };
-    let inner = drawing.split_once('>').map_or("", |(_, rest)| rest).trim_end_matches("</svg>");
-    svg.push_str(&format!("<g transform='translate(15 34) scale(0.45)'>{inner}</g>"));
+    // The drawing keeps its own strokes and view: a nested svg, clipped to
+    // its box, with the letters of the table on it.
+    let axial = part.is_some_and(|p| p["record"]["datums"]["dimensions_mm.axle_to_crown"] == "axial");
+    let ends = ["A", "B"].map(|end| lang.f("mine.end", &[("end", end)]));
+    let (drawing, marks, [w, h]) = if kind == "tube" {
+        (tube_svg(false, false, [&ends[0], &ends[1]]), tube_marks(false), [400., 150.])
+    } else {
+        (fork_svg(false, axial), fork_marks(axial), [300., 190.])
+    };
+    let mut drawing = drawing.replacen("<svg ", "<svg x='15' y='34' width='180' height='70' ", 1);
+    let letters: String = marks
+        .iter()
+        .map(|(letter, [x, y])| {
+            let (x, y) = (x * w, y * h);
+            format!(
+                "<circle cx='{x}' cy='{y}' r='9' fill='#2563eb' stroke='none'/>\
+                 <text x='{x}' y='{}' text-anchor='middle' font-size='12' font-weight='bold' fill='white' stroke='none'>{letter}</text>",
+                y + 4.
+            )
+        })
+        .collect();
+    drawing.insert_str(drawing.len() - "</svg>".len(), &letters);
+    svg.push_str(&drawing);
     let rows: Vec<(char, &str)> = if kind == "tube" {
         vec![
             ('A', "od"),
@@ -1954,8 +2112,9 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
     };
     let mut y = 118.;
     for (head, x) in [(lang.t("mine.cardValue"), 60.), (lang.t("mine.cardUnit"), 120.), (lang.t("mine.cardSource"), 140.)] {
-        svg.push_str(&format!("<text x='{x}' y='{}' font-size='3.2' font-weight='bold'>{}</text>", y - 6., esc(head)));
+        svg.push_str(&format!("<text x='{x}' y='{}' font-size='3.2' font-weight='bold'>{}</text>", y - 6., xml(head)));
     }
+    let mut measured: Vec<&Value> = Vec::new();
     for (letter, path) in rows {
         let key = format!(
             "mine.field.{}",
@@ -1964,32 +2123,57 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
         // The unit column says mm: the number in mm, not the text as written
         // ("1 1/8 in" prints 28.575).
         let value = part.and_then(|p| at(&p["record"], path).as_f64()).map(num).unwrap_or_default();
-        let source = part.map(|p| {
-            parts_cited(&p["record"], path)
-                .iter()
-                .filter_map(|id| p["sources"].as_array()?.iter().find(|s| s["id"] == id.as_str()))
-                .map(|s| string(s, "title").to_owned())
-                .collect::<Vec<_>>()
-                .join(", ")
-        });
+        let sources: Vec<&Value> = part
+            .map(|p| {
+                parts_cited(&p["record"], path)
+                    .iter()
+                    .filter_map(|id| p["sources"].as_array()?.iter().find(|s| s["id"] == id.as_str()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for s in sources.iter().copied().filter(|s| s["kind"] == "measurement") {
+            if !measured.iter().any(|m| m["id"] == s["id"]) {
+                measured.push(s);
+            }
+        }
+        let source = sources.iter().map(|s| string(s, "title")).collect::<Vec<_>>().join(", ");
         svg.push_str(&format!(
             "<text x='15' y='{y}' font-size='3.6' font-weight='bold'>{letter}</text><text x='22' y='{y}' font-size='3.2'>{}</text>\
              <text x='60' y='{y}' font-size='3.6'>{}</text><line x1='58' y1='{l}' x2='115' y2='{l}' stroke='#888' stroke-width='0.2'/>\
              <text x='120' y='{y}' font-size='3.2'>mm</text><text x='140' y='{y}' font-size='2.8'>{}</text>\
              <line x1='138' y1='{l}' x2='195' y2='{l}' stroke='#888' stroke-width='0.2'/>",
-            esc(lang.t(&key)),
-            esc(&value),
-            esc(&source.unwrap_or_default()),
+            xml(lang.t(&key)),
+            xml(&value),
+            xml(&source),
             l = y + 1.5
         ));
         y += 11.;
     }
+    // Every measurement the values cite: instruments, resolutions and days,
+    // each written once ("Digital calipers / Steel rule").
+    let joined = |each: &dyn Fn(&Value) -> Option<String>, line: &str| {
+        let mut all: Vec<String> = Vec::new();
+        for text in measured.iter().filter_map(|s| each(s)).filter(|t| !t.is_empty()) {
+            if !all.contains(&text) {
+                all.push(text);
+            }
+        }
+        if all.is_empty() {
+            line.to_owned()
+        } else {
+            all.join(" / ")
+        }
+    };
+    let instrument = joined(&|s| s["measurement"]["instrument"].as_str().map(str::to_owned), "______________");
+    let resolution = joined(&|s| s["measurement"]["resolution_mm"].as_f64().map(|r| format!("{} mm", num(r))), "________");
+    let date = joined(&|s| s["reviewed_on"].as_str().map(str::to_owned), "__________");
+    let line = lang.f("mine.cardInstrument", &[("instrument", &instrument), ("resolution", &resolution), ("date", &date)]);
     svg.push_str(&format!(
         "<text x='15' y='{}' font-size='3'>{}</text><text x='15' y='{}' font-size='3'>{}</text></svg>",
         y + 6.,
-        esc(lang.t("mine.cardInstrument")),
+        xml(&line),
         y + 16.,
-        esc(lang.t("mine.cardNotes"))
+        xml(lang.t("mine.cardNotes"))
     ));
     let id = part.and_then(parts::part_id).filter(|id| !id.is_empty()).unwrap_or(kind);
     (format!("measurement-card-{id}.svg"), svg)

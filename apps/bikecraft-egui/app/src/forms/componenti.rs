@@ -2086,7 +2086,10 @@ fn library(c: &Ctx) -> Form {
         return form;
     }
     let mode = c.sel("library_mode", "parts");
-    form.push(selector(c, "library_mode", "componenti.mode", translated(c, LIBRARY_MODES), "parts"));
+    // Measured tubes and forks are another library: say where.
+    form.push(
+        selector(c, "library_mode", "componenti.mode", translated(c, LIBRARY_MODES), "parts").hint(c.t("componenti.savedShapesHint")),
+    );
     if mode == "placement" {
         placement_form(c, &mut form);
         return form;

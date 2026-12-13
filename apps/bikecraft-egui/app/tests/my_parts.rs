@@ -60,6 +60,12 @@ fn act(a: &mut BikeCraftApp, key: &str) {
     a.form_action(key);
 }
 
+/// Delete the picked part: the button names it and asks once more.
+fn delete(a: &mut BikeCraftApp) {
+    act(a, "mine.delete");
+    act(a, "mine.delete_yes");
+}
+
 fn error(a: &BikeCraftApp) -> Option<String> {
     a.panel().unwrap().error.clone()
 }
@@ -201,8 +207,24 @@ fn a_tube_measured_with_calipers_and_a_rule_keeps_its_ends_and_centre_apart() {
     for text in ["210mm", "297mm", "NOT TO SCALE", "Outside diameter", "31.8", "Calipers", "Rule", "Wall at end B"] {
         assert!(svg.contains(text), "{text} missing from the card");
     }
+    // #311 UX check: the drawing keeps its outline strokes, carries the
+    // table's letters, and a filled card names the measuring instruments.
+    assert!(svg.contains("<svg x='15' y='34' width='180' height='70' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 150'"));
+    assert!(svg.contains("font-size='11' fill='none' stroke='#111'"), "the tube is outlined, not a black block");
+    for letter in 'A'..='J' {
+        assert!(svg.contains(&format!("fill='white' stroke='none'>{letter}</text>")), "letter {letter} on the drawing");
+    }
+    let today = bikecraft_egui::app::date(bikecraft_egui::app::unix_now());
+    // Both instruments the rows cite, each day once.
+    let line =
+        Lang::En.f("mine.cardInstrument", &[("instrument", "Digital calipers / Steel rule"), ("resolution", "0.01 mm"), ("date", &today)]);
+    assert!(svg.contains(&line), "{line}");
     let (_, blank) = my_parts::card(Lang::It, "fork", None);
     assert!(blank.contains("NON IN SCALA") && blank.contains("Asse – sede della ralla"));
+    assert!(blank.contains("Strumento: ______________") && blank.contains("viewBox='0 0 300 190'"));
+    for letter in ['A', 'B', 'C'] {
+        assert!(blank.contains(&format!("fill='white' stroke='none'>{letter}</text>")), "fork letter {letter}");
+    }
 }
 
 /// A long name still gives an id that fits the 80-byte stock reference.
@@ -288,7 +310,7 @@ fn a_draft_resumes_and_a_ready_part_reopens_in_a_clean_profile() {
     b.store = Box::new(Memory([(KEY.to_owned(), text)].into()));
     open_mine(&mut b);
     let id = bikecraft_core::parts::part_id(&only(&b, "draft")).unwrap().to_owned();
-    assert_eq!(table(&b, "mine.parts")[0][2], t("mine.draft"));
+    assert_eq!(table(&b, "mine.row")[0][2], t("mine.draft"));
     choose(&mut b, "mine.pick", &format!("{id}|draft"));
     act(&mut b, "mine.open");
     assert_eq!(field(&b, "rec.dimensions_mm.offset").value, "47");
@@ -569,7 +591,13 @@ fn import_offers_keep_mine_use_imported_keep_both_and_undo() {
         let states: Vec<&str> = rows.iter().map(|r| r[1].as_str()).collect();
         assert_eq!(states, [t("mine.import.conflict"), t("mine.import.new"), t("mine.import.invalid")], "{rows:?}");
         assert_eq!(field(a, "mine.conflict.0").value, "keep_mine", "Keep mine is the default");
+        // The conflict shows the values that differ; Import counts what changes.
+        let hint = field(a, "mine.conflict.0").hint.unwrap();
+        assert!(hint.contains(&format!("{}: ", t("mine.field.offset"))) && hint.contains("→ 52"), "{hint}");
+        assert_eq!(field(a, "mine.import_apply").label, t("mine.importOne"), "only the new tube changes");
         choose(a, "mine.conflict.0", choice);
+        let changes = if choice == "keep_mine" { t("mine.importOne") } else { Lang::En.f("mine.importN", &[("count", "2")]) };
+        assert_eq!(field(a, "mine.import_apply").label, changes);
         act(a, "mine.import_apply");
         assert_eq!(error(a), None);
         let lib = library(a);
@@ -712,7 +740,7 @@ fn undo_is_dropped_once_the_library_changes_again() {
     a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
     open_mine(&mut a);
     choose(&mut a, "mine.pick", &format!("{id}|ready"));
-    act(&mut a, "mine.delete");
+    delete(&mut a);
     assert!(library(&a).parts.is_empty());
     assert!(a.form().unwrap().field("mine.undo").is_some());
     // A new draft is saved: Undo would now wipe it, so it is gone.
@@ -842,7 +870,7 @@ fn the_library_is_read_again_only_when_it_changes() {
     // Our own write is kept as written, with no read.
     let id = bikecraft_core::parts::part_id(&newer).unwrap().to_owned();
     choose(&mut a, "mine.pick", &format!("{id}|ready"));
-    act(&mut a, "mine.delete");
+    delete(&mut a);
     assert_eq!(error(&a), None);
     assert!(library(&a).parts.is_empty());
     assert_eq!(shared.borrow().reads, 3, "a change reads the store itself, never the copy kept");
@@ -883,7 +911,7 @@ fn undo_is_refused_once_another_window_wrote() {
     let (mut a, mut b, _) = two_windows(std::slice::from_ref(&fork));
     open_mine(&mut a);
     choose(&mut a, "mine.pick", &format!("{id}|ready"));
-    act(&mut a, "mine.delete");
+    delete(&mut a);
     assert!(a.form().unwrap().field("mine.undo").is_some());
     start(&mut b, "tube", "blank");
     typ(&mut b, "rec.maker", "Acme");
@@ -898,7 +926,7 @@ fn undo_is_refused_once_another_window_wrote() {
     // With nothing written in between, Undo still works.
     let new_id = bikecraft_core::parts::part_id(&only(&a, "draft")).unwrap().to_owned();
     choose(&mut a, "mine.pick", &format!("{new_id}|draft"));
-    act(&mut a, "mine.delete");
+    delete(&mut a);
     act(&mut a, "mine.undo");
     assert_eq!(error(&a), None);
     assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
@@ -1191,7 +1219,7 @@ fn import_checks_the_library_again_and_the_file_itself() {
     assert_eq!(error(a), None);
     act(a, "mine.close");
     choose(a, "mine.pick", &format!("{id}|draft"));
-    act(a, "mine.delete");
+    delete(a);
     assert!(library(a).parts.iter().all(|p| p["status"] == "ready"));
 }
 
@@ -1386,4 +1414,142 @@ fn update_shows_the_suspension_it_removes_first() {
     assert_eq!(error(&a), None);
     assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert!(!a.doc().document["front_end"]["suspension"].is_object());
+}
+
+/// #311 UX check: a new part opens without red; Mark ready marks what is
+/// missing in the user's language, beside its value, and the counts agree.
+#[test]
+fn a_new_part_is_quiet_until_mark_ready_and_speaks_the_language() {
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    a.store = Box::new(Memory::default());
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    open_mine(&mut a);
+    choose(&mut a, "mine.new_kind", "tube");
+    choose(&mut a, "mine.route", "measured");
+    act(&mut a, "mine.start");
+    let form = a.form().unwrap();
+    assert!(form.read_only && form.bench, "My parts closes and has bench-size buttons");
+    assert!(form.fields.iter().all(|f| f.error.is_none()), "{:?}", texts(&a));
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), Some(Lang::It.t("mine.notReady").to_owned()));
+    let form = a.form().unwrap();
+    let marked: Vec<&String> = form.fields.iter().filter_map(|f| f.error.as_ref()).collect();
+    assert!(marked.len() > 3, "{marked:?}");
+    for text in &marked {
+        assert!(!text.contains("unknown") && !text.contains("missing"), "English left in: {text}");
+    }
+    let summary = Lang::It.f("mine.problems", &[("count", &marked.len().to_string())]);
+    assert_eq!(field(&a, "mine.summary").value, summary, "the summary counts the marked values");
+    assert_eq!(form.fields[a.panel().unwrap().focus.unwrap()].error, Some(marked[0].clone()), "the first problem comes into view");
+    // A value read when the typing ends: its conversion shows at once.
+    typ(&mut a, "rec.od", "1 1/8 in");
+    a.form_instant("rec.od", "1 1/8 in");
+    assert!(field(&a, "rec.od").hint.unwrap().contains("= 28.575 mm"), "{:?}", field(&a, "rec.od").hint);
+    // Zones that do not add up say by how much; an odd length says so beside it.
+    typ(&mut a, "rec.length", "0,9");
+    a.form_instant("rec.length", "0,9");
+    assert!(field(&a, "rec.length").hint.unwrap().contains(Lang::It.t("mine.issue.unusual_value")));
+    for (key, text) in [("rec.length", "600"), ("rec.lengths.0", "100"), ("rec.lengths.1", "50"), ("rec.lengths.2", "300")] {
+        typ(&mut a, key, text);
+        a.form_instant(key, text);
+    }
+    typ(&mut a, "rec.lengths.3", "50");
+    a.form_instant("rec.lengths.3", "50");
+    typ(&mut a, "rec.lengths.4", "98");
+    a.form_instant("rec.lengths.4", "98");
+    let gap = Lang::It.f("mine.unaccounted", &[("sum", "598"), ("length", "600"), ("gap", "2")]);
+    assert_eq!(field(&a, "rec.lengths.2").error, Some(gap));
+}
+
+/// #311 UX check: one problem is said in the singular.
+#[test]
+fn one_problem_is_one() {
+    let mut a = app();
+    start(&mut a, "fork", "measured");
+    for (key, text) in [
+        ("src.title", "Calipers"),
+        ("src.instrument", "Digital calipers"),
+        ("src.method", "Three readings"),
+        ("rec.brand", "Acme"),
+        ("rec.name", "Rigid"),
+        ("rec.dimensions_mm.axle_to_crown", "395"),
+        ("rec.dimensions_mm.offset", "45"),
+    ] {
+        typ(&mut a, key, text);
+    }
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None, "{:?}", texts(&a));
+    assert_eq!(field(&a, "mine.summary").value, t("mine.oneProblem"), "{:?}", texts(&a));
+}
+
+/// #311 UX check: a row of the list picks its part; Delete names it and asks
+/// once more; the fork slot reads as a fork and Review and use shows its preview.
+#[test]
+fn a_row_picks_delete_asks_and_the_fork_preview_comes_into_view() {
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    a.store = Box::new(Memory::default());
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    a.form_instant("mine.row", "0");
+    assert_eq!(sel(&a, "mine.pick"), Some(format!("{id}|ready")));
+    assert_eq!(field(&a, "mine.row").value, "0", "the picked row is highlighted");
+    let name = my_parts::name(&fork);
+    assert_eq!(field(&a, "mine.delete").label, Lang::It.f("mine.deleteNamed", &[("name", &name)]));
+    act(&mut a, "mine.delete");
+    assert_eq!(library(&a).parts.len(), 1, "nothing goes before the second click");
+    a.form_instant("mine.row", "0");
+    assert!(a.form().unwrap().field("mine.delete_yes").is_none(), "a row click drops the pending question");
+    act(&mut a, "mine.delete");
+    act(&mut a, "mine.delete_no");
+    assert!(a.form().unwrap().field("mine.delete_yes").is_none());
+    act(&mut a, "mine.use");
+    assert_eq!(error(&a), None);
+    let Kind::Choice(options) = field(&a, "mine.slot").kind else { panic!("slot is a choice") };
+    assert_eq!(options, [("fork".to_owned(), "Forcella".to_owned())]);
+    let form = a.form().unwrap();
+    let at = form.fields.iter().position(|f| f.key == "mine.changes").unwrap();
+    assert_eq!(a.panel().unwrap().focus, Some(at), "the preview comes into view");
+    assert_eq!(field(&a, "mine.apply").label, Lang::It.f("mine.applyTo", &[("slot", "Forcella")]));
+}
+
+/// #311 UX check: in the window, Tab starts in the content (not on the move
+/// bar, the resize grips or ×), each field it reaches comes into view, and a
+/// value typed there is read when Tab leaves it.
+#[test]
+fn tab_walks_the_editor_in_view_and_reads_each_value_on_leaving() {
+    let mut h = harness();
+    start(h.state_mut().as_mut().unwrap(), "tube", "measured");
+    for _ in 0..3 {
+        h.step();
+    }
+    let window = h.state().as_ref().unwrap().probe.window.expect("the Parts window is drawn");
+    let body = egui::Rect::from_min_max(egui::pos2(window.left(), window.top() + 40.0), egui::pos2(window.right(), window.bottom() - 44.0));
+    let mut typed = false;
+    let mut after = 0;
+    for step in 0..40 {
+        if typed {
+            after += 1;
+            if after > 3 {
+                break;
+            }
+        }
+        h.key_press(egui::Key::Tab);
+        // The scroll is animated: let it finish.
+        for _ in 0..20 {
+            h.step();
+        }
+        let focused = h.ctx.memory(|m| m.focused()).expect("Tab keeps the focus in the window");
+        let rect = h.ctx.read_response(focused).expect("a drawn control").rect;
+        assert!(body.contains_rect(rect), "step {step}: {rect:?} outside {body:?}");
+        // The outside diameter, typed and left with Tab: its conversion shows.
+        if focused == egui::Id::NULL.with(("form-field", "rec.od")) && !typed {
+            typ(h.state_mut().as_mut().unwrap(), "rec.od", "1 1/8 in");
+            typed = true;
+        }
+    }
+    assert!(typed, "Tab reached the outside diameter");
+    assert!(field(h.state().as_ref().unwrap(), "rec.od").hint.unwrap().contains("= 28.575 mm"));
 }

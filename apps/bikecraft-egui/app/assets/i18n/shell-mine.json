@@ -400,12 +400,12 @@
     "pt": "Detalhe"
   },
   "mine.importN": {
-    "de": "{count} gültige Teile importieren",
-    "en": "Import {count} valid parts",
-    "es": "Importar {count} piezas válidas",
-    "fr": "Importer {count} pièces valides",
-    "it": "Importa {count} parti valide",
-    "pt": "Importar {count} peças válidas"
+    "de": "{count} Teile importieren",
+    "en": "Import {count} parts",
+    "es": "Importar {count} piezas",
+    "fr": "Importer {count} pièces",
+    "it": "Importa {count} parti",
+    "pt": "Importar {count} peças"
   },
   "mine.imported": {
     "de": "Teile importiert",
@@ -1496,12 +1496,12 @@
     "pt": "Fonte"
   },
   "mine.cardInstrument": {
-    "de": "Messgerät: ______________  Auflösung: ________  Datum: __________",
-    "en": "Instrument: ______________  Resolution: ________  Date: __________",
-    "es": "Instrumento: ______________  Resolución: ________  Fecha: __________",
-    "fr": "Instrument : ______________  Résolution : ________  Date : __________",
-    "it": "Strumento: ______________  Risoluzione: ________  Data: __________",
-    "pt": "Instrumento: ______________  Resolução: ________  Data: __________"
+    "de": "Messgerät: {instrument}  Auflösung: {resolution}  Datum: {date}",
+    "en": "Instrument: {instrument}  Resolution: {resolution}  Date: {date}",
+    "es": "Instrumento: {instrument}  Resolución: {resolution}  Fecha: {date}",
+    "fr": "Instrument : {instrument}  Résolution : {resolution}  Date : {date}",
+    "it": "Strumento: {instrument}  Risoluzione: {resolution}  Data: {date}",
+    "pt": "Instrumento: {instrument}  Resolução: {resolution}  Data: {date}"
   },
   "mine.cardNotes": {
     "de": "Notizen:",
@@ -1614,5 +1614,197 @@
     "fr": "Mes pièces ont changé depuis l'aperçu. Vérifiez à nouveau les lignes, puis importez.",
     "it": "Le mie parti sono cambiate dall'anteprima. Ricontrolla le righe, poi importa.",
     "pt": "As minhas peças mudaram desde a pré-visualização. Verifique de novo as linhas e depois importe."
+  },
+  "mine.end": {
+    "de": "Ende {end}",
+    "en": "end {end}",
+    "es": "extremo {end}",
+    "fr": "extrémité {end}",
+    "it": "estremità {end}",
+    "pt": "ponta {end}"
+  },
+  "mine.datum.axle_to_crown_axial": {
+    "de": "Entlang der Schaftachse, vom Konussitz bis zum Lot auf die Achsmitte.",
+    "en": "Along the steerer axis, from the crown race seat to the point square to the axle centre.",
+    "es": "A lo largo del eje de la dirección, desde el asiento de la pista de corona hasta el punto perpendicular al centro del eje.",
+    "fr": "Le long de l'axe du pivot, du siège de cuvette de té jusqu'au point à l'équerre du centre de l'axe.",
+    "it": "Lungo l'asse del cannotto, dalla sede della ralla al punto in perpendicolare col centro dell'asse.",
+    "pt": "Ao longo do eixo do tubo de direção, da sede da pista da coroa até ao ponto perpendicular ao centro do eixo."
+  },
+  "mine.oneProblem": {
+    "de": "1 Problem vor „Als fertig markieren“ zu beheben",
+    "en": "1 problem to fix before Mark ready",
+    "es": "1 problema que corregir antes de Marcar lista",
+    "fr": "1 problème à corriger avant Marquer prête",
+    "it": "1 problema da correggere prima di Segna pronta",
+    "pt": "1 problema a corrigir antes de Marcar pronta"
+  },
+  "mine.notReady": {
+    "de": "Noch nicht fertig: Korrigiere die rot markierten Werte.",
+    "en": "Not ready yet: fix the values marked in red.",
+    "es": "Aún no está lista: corrige los valores marcados en rojo.",
+    "fr": "Pas encore prête : corrige les valeurs marquées en rouge.",
+    "it": "Non ancora pronta: correggi i valori segnati in rosso.",
+    "pt": "Ainda não está pronta: corrige os valores marcados a vermelho."
+  },
+  "mine.deleteNamed": {
+    "de": "„{name}“ löschen …",
+    "en": "Delete “{name}”…",
+    "es": "Eliminar «{name}»…",
+    "fr": "Supprimer « {name} »…",
+    "it": "Elimina “{name}”…",
+    "pt": "Eliminar “{name}”…"
+  },
+  "mine.deleteSure": {
+    "de": "Ja, „{name}“ löschen",
+    "en": "Yes, delete “{name}”",
+    "es": "Sí, eliminar «{name}»",
+    "fr": "Oui, supprimer « {name} »",
+    "it": "Sì, elimina “{name}”",
+    "pt": "Sim, eliminar “{name}”"
+  },
+  "mine.deleteNo": {
+    "de": "Behalten",
+    "en": "Keep it",
+    "es": "Conservarla",
+    "fr": "La garder",
+    "it": "Tienila",
+    "pt": "Mantê-la"
+  },
+  "mine.sameValues": {
+    "de": "Gleiche Werte: Nur Quellen oder Notizen unterscheiden sich.",
+    "en": "Same values: only the sources or notes differ.",
+    "es": "Mismos valores: solo cambian las fuentes o las notas.",
+    "fr": "Mêmes valeurs : seules les sources ou les notes diffèrent.",
+    "it": "Stessi valori: cambiano solo le fonti o le note.",
+    "pt": "Mesmos valores: só mudam as fontes ou as notas."
+  },
+  "mine.nothingToImport": {
+    "de": "Nichts zu importieren",
+    "en": "Nothing to import",
+    "es": "Nada que importar",
+    "fr": "Rien à importer",
+    "it": "Niente da importare",
+    "pt": "Nada a importar"
+  },
+  "mine.issue.unknown_wall": {
+    "de": "Wand unbekannt: messen, ein Dokument angeben oder einen Konstruktionswert eintragen.",
+    "en": "Wall not known: measure it, cite a document or enter a design value.",
+    "es": "Pared desconocida: mídela, cita un documento o pon un valor de diseño.",
+    "fr": "Paroi inconnue : mesure-la, cite un document ou saisis une valeur de conception.",
+    "it": "Parete non nota: misurala, cita un documento o indica un valore di progetto.",
+    "pt": "Parede desconhecida: mede-a, cita um documento ou indica um valor de projeto."
+  },
+  "mine.issue.unknown_zone": {
+    "de": "Zonenlänge unbekannt: aus einer Zeichnung oder Messung übernehmen.",
+    "en": "Zone length not known: take it from a drawing or a survey.",
+    "es": "Longitud de zona desconocida: tómala de un plano o de una medición.",
+    "fr": "Longueur de zone inconnue : prends-la d'un plan ou d'un relevé.",
+    "it": "Lunghezza della zona non nota: prendila da un disegno o da un rilievo.",
+    "pt": "Comprimento da zona desconhecido: tira-o de um desenho ou de um levantamento."
+  },
+  "mine.issue.not_positive": {
+    "de": "Muss größer als null sein",
+    "en": "Must be above zero",
+    "es": "Debe ser mayor que cero",
+    "fr": "Doit être supérieur à zéro",
+    "it": "Deve essere maggiore di zero",
+    "pt": "Tem de ser maior que zero"
+  },
+  "mine.issue.unusual_value": {
+    "de": "Ungewöhnlich für diesen Wert: Bezug und Einheit prüfen.",
+    "en": "Unusual for this value: check the datum and the unit.",
+    "es": "Inusual para este valor: revisa la referencia y la unidad.",
+    "fr": "Inhabituel pour cette valeur : vérifie la référence et l'unité.",
+    "it": "Insolito per questo valore: controlla il riferimento e l'unità.",
+    "pt": "Invulgar para este valor: verifica a referência e a unidade."
+  },
+  "mine.issue.zero_transition": {
+    "de": "Die Wand ändert sich auf 0 mm: Länge des Übergangs eintragen.",
+    "en": "The wall changes over 0 mm: enter the taper length.",
+    "es": "La pared cambia en 0 mm: indica la longitud de la transición.",
+    "fr": "La paroi change sur 0 mm : saisis la longueur de la transition.",
+    "it": "La parete cambia in 0 mm: indica la lunghezza della rastremazione.",
+    "pt": "A parede muda em 0 mm: indica o comprimento da transição."
+  },
+  "mine.issue.impossible_value": {
+    "de": "Dieser Vorlauf passt nicht zu diesem Achse–Konus-Maß: beide Messungen prüfen.",
+    "en": "This offset cannot fit this axle-to-crown span: check both readings.",
+    "es": "Este avance no cabe en esta distancia eje–corona: revisa ambas lecturas.",
+    "fr": "Ce déport ne tient pas dans cette distance axe–té : vérifie les deux lectures.",
+    "it": "Questo offset non sta in questa distanza asse–testa: controlla entrambe le letture.",
+    "pt": "Este avanço não cabe nesta distância eixo–coroa: verifica as duas leituras."
+  },
+  "mine.issue.derived_mismatch": {
+    "de": "Die Umrechnung stimmt nicht mehr: aus der Messung neu umrechnen.",
+    "en": "The conversion no longer matches: convert again from the reading.",
+    "es": "La conversión ya no coincide: vuelve a convertir desde la lectura.",
+    "fr": "La conversion ne correspond plus : reconvertis depuis la lecture.",
+    "it": "La conversione non corrisponde più: riconverti dalla lettura.",
+    "pt": "A conversão já não corresponde: converte de novo a partir da leitura."
+  },
+  "mine.issue.printed_differs": {
+    "de": "Die Zahl weicht vom geschriebenen Text ab: Abschrift prüfen.",
+    "en": "The number differs from the text as written: check the transcription.",
+    "es": "El número no coincide con el texto escrito: revisa la transcripción.",
+    "fr": "Le nombre diffère du texte écrit : vérifie la transcription.",
+    "it": "Il numero non corrisponde al testo scritto: controlla la trascrizione.",
+    "pt": "O número difere do texto escrito: verifica a transcrição."
+  },
+  "mine.issue.wall_profile_unverified": {
+    "de": "Die Mittelwand ist ein Konstruktionswert, keine Messung: Masse und Schnitte sind Schätzungen.",
+    "en": "The centre wall is a design value, not a reading: mass and cuts are estimates.",
+    "es": "La pared central es un valor de diseño, no una lectura: masa y cortes son estimaciones.",
+    "fr": "La paroi centrale est une valeur de conception, pas une lecture : masse et coupes sont des estimations.",
+    "it": "La parete centrale è un valore di progetto, non una lettura: massa e tagli sono stime.",
+    "pt": "A parede central é um valor de projeto, não uma leitura: massa e cortes são estimativas."
+  },
+  "mine.issue.uncertainty_missing": {
+    "de": "Auflösung und Unsicherheit der Messung in mm ergänzen.",
+    "en": "Add the resolution and the uncertainty of the measurement, in mm.",
+    "es": "Añade la resolución y la incertidumbre de la medida, en mm.",
+    "fr": "Ajoute la résolution et l'incertitude de la mesure, en mm.",
+    "it": "Aggiungi risoluzione e incertezza della misura, in mm.",
+    "pt": "Acrescenta a resolução e a incerteza da medição, em mm."
+  },
+  "mine.issue.source_locator_missing": {
+    "de": "Das Dokument hat keinen Link, keine Seite und keinen Dateinamen: angeben, wo der Wert nachzulesen ist.",
+    "en": "The document has no link, page or file name: add where the value can be read again.",
+    "es": "El documento no tiene enlace, página ni nombre de archivo: indica dónde volver a leer el valor.",
+    "fr": "Le document n'a ni lien, ni page, ni nom de fichier : indique où relire la valeur.",
+    "it": "Il documento non ha link, pagina o nome file: indica dove rileggere il valore.",
+    "pt": "O documento não tem ligação, página nem nome de ficheiro: indica onde voltar a ler o valor."
+  },
+  "mine.issue.invalid_value": {
+    "de": "Dieser Wert ist hier nicht gültig",
+    "en": "This value is not valid here",
+    "es": "Este valor no es válido aquí",
+    "fr": "Cette valeur n'est pas valable ici",
+    "it": "Questo valore non è valido qui",
+    "pt": "Este valor não é válido aqui"
+  },
+  "mine.issue.invalid_type": {
+    "de": "Dieser Wert ist hier nicht gültig",
+    "en": "This value is not valid here",
+    "es": "Este valor no es válido aquí",
+    "fr": "Cette valeur n'est pas valable ici",
+    "it": "Questo valore non è valido qui",
+    "pt": "Este valor não é válido aqui"
+  },
+  "mine.issue.unknown_source": {
+    "de": "Wähle die Quelle dieses Werts",
+    "en": "Choose the source of this value",
+    "es": "Elige la fuente de este valor",
+    "fr": "Choisis la source de cette valeur",
+    "it": "Scegli la fonte di questo valore",
+    "pt": "Escolhe a fonte deste valor"
+  },
+  "mine.importOne": {
+    "de": "1 Teil importieren",
+    "en": "Import 1 part",
+    "es": "Importar 1 pieza",
+    "fr": "Importer 1 pièce",
+    "it": "Importa 1 parte",
+    "pt": "Importar 1 peça"
   }
 }

@@ -23,10 +23,10 @@ const MODULE = 'bikecraft-parts-module';
 // puts a band above it): Try again in the failed My parts view, Catalogue in
 // the loaded My parts view, then My parts in the shorter catalogue view.
 const RETRY = { x: 824, y: 481 };
-const CATALOG_CHIP = { x: 508, y: 209 };
+const CATALOG_CHIP = { x: 508, y: 158 };
 const MINE_CHIP = { x: 588, y: 416 };
 // Start in the loaded My parts view: opens the editor, through the module's actions.
-const START = { x: 824, y: 455 };
+const START = { x: 824, y: 434 };
 // A text field of a new part's editor (Instrument of a tube, Brand of a fork).
 const TUBE_FIELD = { x: 902, y: 358 };
 const FORK_FIELD = { x: 902, y: 400 };
