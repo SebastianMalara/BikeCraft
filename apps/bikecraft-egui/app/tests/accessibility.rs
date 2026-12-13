@@ -64,6 +64,13 @@ fn templates_and_notifications() {
         assert!(h.get_by_role_and_label(Role::Dialog, lang.t("template.title")).accesskit_node().is_modal());
         let kind = h.get_by_role_and_label(Role::ComboBox, lang.t("template.kind"));
         assert_eq!(kind.accesskit_node().data().is_expanded(), Some(false));
+        kind.click_accesskit();
+        settle(&mut h);
+        h.get_by_role_and_label(Role::ListBoxOption, lang.t("template.kind.geometry")).click_accesskit();
+        settle(&mut h);
+        let kind = h.get_by_role_and_label(Role::ComboBox, lang.t("template.kind"));
+        assert_eq!(kind.accesskit_node().data().is_expanded(), Some(false));
+        assert!(kind.is_focused());
         assert!(h.get_by_role_and_label(Role::Button, lang.t("template.apply")).accesskit_node().is_disabled());
         app(&mut h).template_file("bad.json".into(), vec![]);
         settle(&mut h);
@@ -186,12 +193,13 @@ fn dimensions_focus_values_and_feedback() {
         assert_eq!(geometry.accesskit_node().data().is_expanded(), Some(true));
         app(&mut h).open_command("primary");
         settle(&mut h);
-        h.get_by_role_and_label(Role::Region, lang.t("cmd.primary"));
+        assert!(h.get_by_role_and_label(Role::Region, lang.t("cmd.primary")).is_focused());
+        assert!(!h.ctx.text_edit_focused());
         for key in ["view", "geometry.reference.entry"] {
             h.get_by_role_and_label(Role::RadioGroup, lang.t(key));
         }
         let reach = lang.t("field.reach");
-        assert!(h.get_by_role_and_label(Role::TextInput, reach).is_focused());
+        assert!(!h.get_by_role_and_label(Role::TextInput, reach).is_focused());
         for text in ["abc", "", "NaN"] {
             app(&mut h).panel_mut().unwrap().draft[0] = text.into();
             settle(&mut h);

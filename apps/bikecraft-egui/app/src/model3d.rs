@@ -875,7 +875,7 @@ fn is_wheel(unit: egui::MouseWheelUnit, delta: Vec2, source: egui::MouseWheelSou
 
 fn interact(app: &mut BikeCraftApp, ui: &Ui, work: Rect, blocked: &[Rect], model: &Model) {
     let resp = ui.interact(work, Id::NULL.with("canvas-3d"), Sense::click_and_drag());
-    let typing = ui.ctx().egui_wants_keyboard_input();
+    let typing = ui.ctx().text_edit_focused();
     let space = !typing && ui.input(|i| i.key_down(egui::Key::Space));
     let shift = ui.input(|i| i.modifiers.shift);
     let wheel_zooms = app.settings.wheel == WheelMode::Zoom;

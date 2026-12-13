@@ -239,7 +239,11 @@ fn middle_and_space_drag_pan_and_keyboard_zooms() {
     // A plain left drag on the canvas does not pan.
     drag(&mut h, PointerButton::Primary);
     assert_eq!(app(&mut h).doc().views[0].unwrap(), v);
-    // Space + left drag pans.
+    // Space + left drag pans with the newly opened panel focused.
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    assert!(h.ctx.egui_wants_keyboard_input());
+    assert!(!h.ctx.text_edit_focused());
     h.event(Event::Key { key: Key::Space, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE });
     drag(&mut h, PointerButton::Primary);
     h.event(Event::Key { key: Key::Space, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE });

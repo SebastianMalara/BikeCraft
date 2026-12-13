@@ -8,6 +8,9 @@ const path = require("node:path");
 
 async function check(browser, lang, theme) {
   const page = await browser.newPage({ viewport: { width: 1650, height: 962 } });
+  const mac = await page.evaluate(() => /Mac/.test(navigator.userAgent) && !/like Mac/.test(navigator.userAgent));
+  const command = mac ? "Meta" : "Control";
+  const prefix = mac ? "⌘" : "Ctrl+";
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   const ax = await page.context().newCDPSession(page);
@@ -114,7 +117,7 @@ async function check(browser, lang, theme) {
   await by("button", "geometry").and(page.locator('[aria-expanded=true]')).waitFor();
   const toolsTop = () => page.locator("#server-tools").evaluateAll(([panel]) => panel?.getBoundingClientRect().top);
   const initialTop = await toolsTop();
-  const shortcut = (key, letter) => page.getByRole("button", { name: t(key) + " (Ctrl+" + letter + ")", exact: true });
+  const shortcut = (key, letter) => page.getByRole("button", { name: t(key) + " (" + prefix + letter + ")", exact: true });
   assert.ok(await shortcut("open", "O").isEnabled());
   assert.ok(await shortcut("save", "S").isEnabled());
   assert.ok(await shortcut("undo", "Z").isDisabled());
@@ -137,6 +140,8 @@ async function check(browser, lang, theme) {
   assert.equal(find("combobox", "template.kind").value.value, t("template.kind.project"));
   await activate(geometry);
   await page.waitForFunction(name => document.querySelector('[role=dialog] [role=combobox]')?.textContent === name, t("template.kind.geometry"));
+  await by("combobox", "template.kind").and(page.locator('[aria-expanded=false]')).waitFor();
+  await geometry.waitFor({state: "detached"});
   await snap("geometry");
   const [file] = await Promise.all([page.waitForEvent("download"), press("template.download")]);
   const data = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
@@ -147,7 +152,8 @@ async function check(browser, lang, theme) {
   assert.ok(await by("button", "template.apply").isEnabled());
   await snap("loaded");
   await press("template.apply");
-  await page.waitForFunction(() => document.querySelector('[role=status][aria-live=polite]').textContent.includes("Ctrl+Z"));
+  await page.waitForFunction(key => document.querySelector('[role=status][aria-live=polite]').textContent.includes(key),
+    mac ? "Command+Z" : "Ctrl+Z");
   assert.ok(await shortcut("undo", "Z").isEnabled());
   const undo = by("button", "undo");
   await undo.focus();
@@ -160,19 +166,30 @@ async function check(browser, lang, theme) {
   }), "Self-hosted tools cover Undo");
   assert.equal(await toolsTop(), initialTop, "Self-hosted tools moved when Undo appeared");
   await snap("applied");
-  await activate(undo);
+  await press("cmd.primary");
+  const primaryRegion = by("region", "cmd.primary");
+  const primaryHasFocus = async () => {
+    await page.waitForFunction(id => document.querySelector("canvas").getAttribute("aria-activedescendant") === id, await primaryRegion.getAttribute("id"));
+    assert.equal(await page.locator("input:focus").count(), 0);
+  };
+  await primaryHasFocus();
+  await page.keyboard.press(command + "+z");
   await status(t("undo"));
   await snap("undo");
   await activate(by("combobox", "language_menu"));
   const next = lang === "en" ? "Italiano" : "English";
-  await page.getByRole("option", {name: next, exact: true}).waitFor();
+  const language = page.getByRole("option", {name: next, exact: true});
+  await language.focus();
+  await page.waitForFunction(id => document.querySelector("canvas").getAttribute("aria-activedescendant") === id, await language.getAttribute("id"));
   await snap("languages");
-  await activate(page.getByRole("option", {name: next, exact: true}));
+  await page.keyboard.press("Enter");
   await page.waitForFunction(code => document.documentElement.lang === code, lang === "en" ? "it" : "en");
+  await language.waitFor({state: "detached"});
+  assert.equal(await page.locator('#studio-tree [role=combobox][aria-expanded=true]').count(), 0);
   await snap("switched");
 
   await open("");
-  await activate(page.getByRole("button", { name: t("settings") + " (Ctrl+,)", exact: true }));
+  await activate(shortcut("settings", ","));
   await by("dialog", "settings").waitFor({state: "attached"});
   find = await inspect("settings");
   find("dialog", "settings");
@@ -187,7 +204,7 @@ async function check(browser, lang, theme) {
   await tabCycle("cut-list");
 
   async function invalidDimension(key, tag) {
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press(command + "+a");
     await page.keyboard.type("abc");
     await page.waitForFunction(() => document.activeElement.getAttribute("aria-invalid") === "true" && document.activeElement.value === "abc");
     const field = (await inspect(tag))("textbox", key);
@@ -205,13 +222,18 @@ async function check(browser, lang, theme) {
 
   await open("");
   await press("cmd.primary");
-  await page.waitForFunction(() => document.activeElement.matches("input:focus") && document.activeElement.value === "375.3");
+  await primaryHasFocus();
   find = await inspect("primary");
   find("region", "cmd.primary");
   find("radiogroup", "geometry.reference.entry");
   find("radiogroup", "view");
-  assert.equal(property(find("textbox", "field.reach"), "focused"), true);
-  const reach = page.locator("#" + await active());
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(id => {
+    const focused = document.querySelector("canvas").getAttribute("aria-activedescendant");
+    return focused !== id && document.getElementById(id).contains(document.getElementById(focused));
+  }, await primaryRegion.getAttribute("id"));
+  const reach = by("textbox", "field.reach").and(page.locator("#studio-tree input"));
+  const reachId = await reach.getAttribute("id");
   const rect = await reach.boundingBox();
   await page.mouse.click(rect.x + 8, rect.y + 8);
   find = await inspect("reach");
@@ -226,13 +248,24 @@ async function check(browser, lang, theme) {
 
   // Commit an edit with Enter on the proxy itself, before focus returns to the canvas.
   assert.ok(await shortcut("undo", "Z").isDisabled());
-  await reach.fill("411");
-  await page.waitForFunction(id => !document.getElementById(id).hasAttribute("aria-invalid"), await reach.getAttribute("id"));
+  const proxy = page.locator("#" + reachId);
+  await proxy.fill("411");
+  await page.waitForFunction(id => !document.getElementById(id).hasAttribute("aria-invalid"), reachId);
+  await proxy.press(command + "+z");
+  await page.waitForFunction(id => document.getElementById(id).value === "abc" && document.getElementById(id).hasAttribute("aria-invalid"), reachId);
+  assert.ok(await shortcut("undo", "Z").isDisabled());
+  await snap("field-undo");
+  await proxy.press(command + "+Shift+z");
+  await page.waitForFunction(id => document.getElementById(id).value === "411" && !document.getElementById(id).hasAttribute("aria-invalid"), reachId);
   await snap("reach-edited");
-  await reach.press("Enter");
+  await proxy.press("Enter");
   await shortcut("undo", "Z").and(page.locator(":enabled")).waitFor();
   await status(t("primary_applied"));
   await snap("reach-applied");
+  await proxy.press(command + "+z");
+  await status(t("undo"));
+  await page.waitForFunction(id => document.getElementById(id).value === "375.3", reachId);
+  await snap("document-undo");
 
   for (const [format, key] of [["pdf", "sheet.downloadPdf"], ["svg", "sheet.downloadSvg"], ["dxf", "export.dxf"], ["png", "export.downloadImage"]]) {
     await open("export_" + format);
