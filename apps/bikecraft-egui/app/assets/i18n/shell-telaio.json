@@ -424,12 +424,12 @@
   "pt": "A carregar a vista em planta…"
  },
  "plan.loadFailed": {
-  "it": "Impossibile caricare la vista in pianta. Controlla la connessione, poi fai clic qui per riprovare.",
-  "en": "The plan view could not be loaded. Check the connection, then click here to try again.",
-  "de": "Die Draufsicht konnte nicht geladen werden. Prüfen Sie die Verbindung und klicken Sie dann hier, um es erneut zu versuchen.",
-  "es": "No se pudo cargar la vista en planta. Comprueba la conexión y haz clic aquí para volver a intentarlo.",
-  "fr": "Impossible de charger la vue en plan. Vérifiez la connexion, puis cliquez ici pour réessayer.",
-  "pt": "Não foi possível carregar a vista em planta. Verifique a ligação e clique aqui para tentar novamente."
+  "it": "Impossibile caricare la vista in pianta. Controlla la connessione e riprova.",
+  "en": "The plan view could not be loaded. Check the connection and try again.",
+  "de": "Die Draufsicht konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+  "es": "No se pudo cargar la vista en planta. Comprueba la conexión y vuelve a intentarlo.",
+  "fr": "Impossible de charger la vue en plan. Vérifiez la connexion et réessayez.",
+  "pt": "Não foi possível carregar a vista em planta. Verifique a ligação e tente novamente."
  },
  "plan.nominalTyre": {
   "it": "Pneumatico posteriore (nominale)",
