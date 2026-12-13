@@ -763,6 +763,15 @@ fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
     assert_eq!(model(app(&mut h)).omitted, ["sliding_dropouts", "seat_sleeve"]);
     let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e lato trasmissione), Manicotto superiore.";
     h.get_by_label(note);
+    for cmd in ["rear_triangle", "sleeves"] {
+        let panel = bikecraft_egui::commands::find(cmd).unwrap().label(Lang::It);
+        h.get_by_label(&Lang::It.f("cad.open", &[("panel", panel)])).click();
+        settle(&mut h);
+        assert_eq!(app(&mut h).panel().unwrap().cmd, cmd);
+        assert_eq!(app(&mut h).workspace, 2);
+        app(&mut h).close_panel();
+        settle(&mut h);
+    }
     app(&mut h).commit(example(EXAMPLE), "edit", "");
     settle(&mut h);
     assert!(model(app(&mut h)).omitted.is_empty());

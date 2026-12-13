@@ -162,7 +162,7 @@ const UNAVAILABLE: Translation = [
     "indisponível",
 ];
 
-fn title(id: &str, language: Language) -> &'static str {
+pub(super) fn title(id: &str, language: Language) -> &'static str {
     READINGS
         .iter()
         .find(|row| row.0 == id)
@@ -621,6 +621,19 @@ mod tests {
             let xml = roxmltree::Document::parse(svg).unwrap();
             let plan = crate::stay_plane::plan(&doc, &resources, view == "top", true).unwrap();
             assert_eq!(plan.gaps.len(), if view == "top" { 4 } else { 2 });
+            if view == "top" {
+                let sheet = crate::sheet::from_payload(
+                    &json!({"document":doc,"view":"top","show_components":true}),
+                    &resources,
+                )
+                .unwrap();
+                let svg = sheet["svg"].as_str().unwrap();
+                let key = svg.split_once("data-stay-key").unwrap().1;
+                assert!(key.contains("BB 68.0 mm"));
+                for gap in &plan.gaps {
+                    assert!(key.contains(&format!("{:.2} mm", gap.lower)));
+                }
+            }
             for gap in plan.gaps {
                 let key = if gap.ring { "chainring_gap" } else { id };
                 let side = if gap.drive { "drive" } else { "left" };

@@ -89,7 +89,7 @@ impl Index {
 }
 
 fn table(t: &Table) -> Result<Vec<u8>, String> {
-    super::encode(&super::table::pages(t))
+    super::encode(&super::table::pages(t)?)
 }
 
 pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archive, String> {

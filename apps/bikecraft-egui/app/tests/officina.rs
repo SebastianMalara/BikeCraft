@@ -1107,7 +1107,7 @@ fn joint_sheet_lists_the_workshop_report_and_exports_a_pdf() {
     for (warn, note) in &sheet.notes {
         assert!(notes.contains(&if *warn { format!("⚠ {note}") } else { note.clone() }), "{note}");
     }
-    let sheets = sheet_pdf::table::pages(&sheet);
+    let sheets = sheet_pdf::table::pages(&sheet).unwrap();
     assert_eq!(sheets.len(), 1);
     assert!(sheets[0].svg.contains(">Albarda 3 M - reference · Joint sheet<"));
     let (_, pdf) = Export::encode(name, Job::Table { table: sheet }).into_bytes().unwrap();
@@ -1281,7 +1281,7 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         for text in [warning, "Fixture-A", "shift_right_linked", "+15.0°", &revision] {
             assert!(table.notes.iter().any(|(_, note)| note.contains(text)), "{text}: {:?}", table.notes);
         }
-        let pages = sheet_pdf::table::pages(&table);
+        let pages = sheet_pdf::table::pages(&table).unwrap();
         assert!(sheet_pdf::encode(&pages).unwrap().starts_with(b"%PDF-"));
         compute_miter(&mut a, "miters", "down_head");
         let preview = officina::miter_preview_svg(&a).unwrap();
@@ -1357,5 +1357,34 @@ fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
                 "{family} {label}"
             );
         }
+    }
+}
+
+#[test]
+fn italian_joint_headers_fit_their_printed_columns() {
+    let mut a = app(Lang::It);
+    open(&mut a, example("albarda-m"));
+    a.open_command("cut_list");
+    a.form_select("view", "joints".into());
+    let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
+    assert_eq!(table.widths.iter().sum::<f64>(), 180.);
+    let font = ttf_parser::Face::parse(include_bytes!("../../../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf"), 0).unwrap();
+    let pages = sheet_pdf::table::pages(&table).unwrap();
+    let page = pages[0].svg.split_once("</text>").unwrap().1;
+    assert!(page.contains(">accoppiamento<") && page.contains(">sovrapposizione<"));
+    let mut x = 15.;
+    for width in table.widths {
+        let prefix = format!("<text x=\"{x}\" ");
+        let mut lines = 0;
+        for text in page.split(&prefix).skip(1).take_while(|t| t.split('>').next().unwrap().contains("font-weight")) {
+            let line = text.split_once('>').unwrap().1.split('<').next().unwrap();
+            let advance: f64 = line.chars().map(|c| f64::from(font.glyph_hor_advance(font.glyph_index(c).unwrap()).unwrap())).sum();
+            let size: f64 = text.split_once("font-size=\"").unwrap().1.split('"').next().unwrap().parse().unwrap();
+            assert!(size >= 3.2);
+            assert!(size * advance / f64::from(font.units_per_em()) <= width - 2., "{line} overflows {width} mm");
+            lines += 1;
+        }
+        assert!(lines > 0);
+        x += width;
     }
 }

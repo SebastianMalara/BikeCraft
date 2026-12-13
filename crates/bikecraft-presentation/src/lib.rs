@@ -3,6 +3,7 @@ mod annotations;
 mod appearance;
 pub mod builder_readings;
 mod cable_drawing;
+pub use cable_drawing::boss_cuts_wall;
 pub mod comparison;
 pub mod component_edit;
 pub mod component_export;
@@ -2294,9 +2295,6 @@ fn render(
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
-        m.push_str(r#"<g data-view-part="dimensions">"#);
-        write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {value}</text>",spec.bb_width/2.+25.).unwrap();
-        m.push_str("</g>");
         let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
@@ -2351,7 +2349,45 @@ fn render(
             let label_base = (spec.rear_old / 2. + 24.).max(spec.bb_width / 2. + 44.);
             half = half.max(plan_chainline(&mut m, drive, rear[0], label_base, style));
         }
-        [x0, -half, x1 - x0, 2. * half]
+        // Keep the printed dimensions below the entire crank and pedal projection.
+        let mut bottom = half;
+        let bb_y = if style.scale.is_some() {
+            half
+        } else {
+            spec.bb_width / 2. + 25.
+        };
+        m.push_str(r##"<g data-view-part="dimensions" data-stay-key="true" fill="#324539" font-family="system-ui">"##);
+        write!(
+            m,
+            r#"<text x="0" y="{bb_y:.3}" text-anchor="middle" font-size="{font}">BB {value}</text>"#
+        )
+        .unwrap();
+        if style.scale.is_some() {
+            for (id, ring) in [("chainstay_tire_gap", false), ("chainring_gap", true)] {
+                let mut line = builder_readings::title(id, style.language).to_owned();
+                let mut found = false;
+                for (role, side) in [("chain_left", "L"), ("chain_drive", "D")] {
+                    if let Some(row) = builder_readings::stay_gap(g, role, ring) {
+                        found = true;
+                        write!(line, " · {side} {}", style.length(n(&row["lower_mm"]), 2)).unwrap();
+                    }
+                }
+                if found {
+                    bottom += font * 1.3;
+                    write!(
+                        m,
+                        r#"<text x="{}" y="{bottom}" font-size="{}">{}</text>"#,
+                        x0 + font,
+                        font * 0.8,
+                        esc(&line)
+                    )
+                    .unwrap();
+                }
+            }
+            bottom += font * 0.5;
+        }
+        m.push_str("</g>");
+        [x0, -half, x1 - x0, half + bottom]
     };
     layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
@@ -4187,6 +4223,93 @@ mod tests {
             assert!(result["svg"].as_str().unwrap().contains(expected));
             assert!(result["ground"].is_object());
             assert!(result["front_end"].is_object());
+        }
+    }
+
+    #[test]
+    fn printed_ports_distinguish_the_drive_clock_from_the_wrap_angle() {
+        let resources = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/cad_features/feature-frame.json"
+        ))
+        .unwrap();
+        doc["cables"]["guides"][0]["placement"]["angle_deg"] = json!(90);
+        let stations = [0, 450, 900].map(|s| json!({"s_mm":s,"kind":"rectangular","width_mm":30,"height_mm":40,"wall_mm":1,"corner_radius_mm":0}));
+        doc["frame"]["geometry"]["tube_overrides"] =
+            json!({"down_tube":{"stock_length_mm":900,"source":"Bench","stations":stations}});
+        let drawing = sheet::from_payload(
+            &json!({"document":doc,"view":"side","settings":{"language":"en"}}),
+            &resources,
+        )
+        .unwrap();
+        let svg = drawing["svg"].as_str().unwrap();
+        let (schedule, holes) = svg.split_once("data-hole-table").unwrap();
+        let schedule = schedule.split_once("data-cable-schedule").unwrap().1;
+        assert!(!svg.contains("NaN"));
+        let clock = schedule.split_once("From drive side (°)</text>").unwrap().1;
+        // The BB shell runs along the drive axis, so there is no drive-side zero.
+        let values: Vec<_> = clock
+            .split("</text>")
+            .take(3)
+            .map(|s| s.rsplit_once('>').unwrap().1)
+            .collect();
+        assert_eq!(values, ["0.0", "-90.0", "—"]);
+        for text in ["From TOP ·", "use for wrap", ">90.0<", ">150.0<", ">drain<"] {
+            assert!(holes.contains(text), "{text}");
+        }
+        let scale = drawing["sheet"]["scale"].as_f64().unwrap();
+        let xml = roxmltree::Document::parse(svg).unwrap();
+        for key in ["data-cable-schedule", "data-hole-table"] {
+            let group = xml.descendants().find(|n| n.has_attribute(key)).unwrap();
+            let size = group
+                .attribute("font-size")
+                .unwrap()
+                .parse::<f64>()
+                .unwrap();
+            assert!(size / scale >= 2.5);
+        }
+        assert!(holes.contains("bottle_boss_2"));
+        assert_eq!(holes.matches(">Marker<").count(), 2);
+        assert!(holes.contains(">CAD cut<"));
+    }
+
+    #[test]
+    fn stay_schedules_fit_a4_and_keep_the_same_top_angle_on_both_wraps() {
+        let r = resources();
+        let mut frame: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/rear_miters.json"
+        ))
+        .unwrap();
+        let stays = &mut frame["geometry"]["rear_triangle"]["stays"];
+        stays["chain_left"]["bends"] = json!([{"fraction":0.5,"offset_y_mm":15,"radius_mm":150}]);
+        stays["chain_drive"]["section"] = json!({"stations":[
+            {"from_tip_mm":0,"side_mm":18,"plan_mm":14},
+            {"from_tip_mm":450,"side_mm":24,"plan_mm":18}]});
+        let port = |host: &str, length| {
+            json!({"id":host.replace('_',"-"),"kind":"port","tube":host,
+            "length_mm":length,"width_mm":4,"channels":1,"stand_off_mm":0,
+            "placement":{"reference":"start","offset_mm":197,"around":"angle","angle_deg":65},
+            "tool":{"tilt_along_deg":15,"slot_angle_deg":20}})
+        };
+        let doc = assembly::set_cables(
+            &frame,
+            &json!({"guides":[port("chain_left",4),port("chain_drive",9)],"routes":[]}),
+            &r,
+        )
+        .unwrap();
+        for language in ["it", "en", "de", "fr", "es", "pt"] {
+            let sheet = sheet::from_payload(
+                &json!({"document":doc,"settings":{"language":language}}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{language}: {e:?}"));
+            let (schedule, holes) = sheet["svg"]
+                .as_str()
+                .unwrap()
+                .split_once("data-hole-table")
+                .unwrap();
+            assert!(schedule.contains(">153.5<") && schedule.contains(">156.4<"));
+            assert_eq!(holes.matches(">65.0<").count(), 2);
         }
     }
 }

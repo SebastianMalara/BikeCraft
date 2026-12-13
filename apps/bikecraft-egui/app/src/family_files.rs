@@ -176,8 +176,7 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
-    let (columns, rows, notes) = officina::joint_sheet(lang, &shop, &hash);
-    let joints = Table { title: title("joints.sheet"), columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    let joints = officina::joint_table(lang, &shop, &hash);
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![

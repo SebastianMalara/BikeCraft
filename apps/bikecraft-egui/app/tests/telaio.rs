@@ -635,14 +635,16 @@ fn tube_inspector_follows_trimmed_stock_and_keeps_the_reading_edit() {
     let Kind::Chips(opts) = &start.field("station").unwrap().kind else { panic!() };
     assert!(opts.iter().any(|(_, label)| label == "Middle"));
     assert!(shown(a, "mass").contains("estimate"));
-    assert!(shown(a, "finished_mm").ends_with(" mm"));
+    assert_eq!(shown(a, "finished_mm"), "622.2 mm");
+    assert_eq!(shown(a, "rough_cut_mm"), "633.0 mm");
     a.form_select("station", opts.last().unwrap().0.clone());
     assert_eq!(shown(a, "wall"), mm(&profile.last().unwrap()[1]));
     assert_ne!(a.form().unwrap().field("longitudinal").unwrap().kind, start.field("longitudinal").unwrap().kind);
     assert!(!a.panel_pending());
     a.settings.units = bikecraft_egui::settings::Units::Inches;
     a.reset_draft();
-    for key in ["s", "outside", "wall", "cc", "finished_mm", "cut_mm", "butting"] {
+    assert_eq!(shown(a, "rough_cut_mm"), "24.92 in");
+    for key in ["s", "outside", "wall", "cc", "finished_mm", "butting"] {
         assert!(shown(a, key).ends_with(" in"), "{key} {}", shown(a, key));
     }
     a.form_action("edit_profile");

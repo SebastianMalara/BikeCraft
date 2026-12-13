@@ -276,9 +276,12 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     set(&mut app, "mounting", "platform");
     set(&mut app, "lateral_offset_mm", "7");
     set(&mut app, "fore_aft_reference", "heel");
+    let readings = |a: &BikeCraftApp| guide(a, &["fore_aft_mm", "lateral_offset_mm"]);
+    assert_eq!(app.form().unwrap().field("shoe_guide").unwrap().label, Lang::En.t("riderGuide.platform"));
+    assert!(matches!(app.form().unwrap().field("cleat_stack_mm").unwrap().kind, Kind::Hidden));
     let preview = readings(&app);
     assert!(preview.contains("175.0 mm") && preview.contains("95.0 mm"), "{preview}");
-    assert!(preview.contains("0.0 mm") && preview.contains("243.0 mm"), "{preview}");
+    assert!(!preview.contains("Cleat") && preview.contains("243.0 mm"), "{preview}");
     assert!(app.apply_panel());
     let feet = &app.doc().drawing.scene["drivetrain"]["pedal_fit"]["feet"];
     let lateral = |side: &str| feet[side]["pedal_axis_point_mm"][1].as_f64().unwrap();
@@ -287,7 +290,7 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     set(&mut app, "lateral_offset_mm", "-");
     assert!(!readings(&app).contains("243.0 mm"));
     set(&mut app, "mounting", "none");
-    assert!(!readings(&app).contains("175.0 mm"));
+    assert!(matches!(app.form().unwrap().field("shoe_guide").unwrap().kind, Kind::Info));
 }
 
 #[test]

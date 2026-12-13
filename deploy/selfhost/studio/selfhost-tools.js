@@ -178,8 +178,49 @@
             if (panel.open) run(() => refresh());
         });
     };
+    // Cache the private rack for synchronous inspector reads. Serialize writes
+    // and keep a failed draft exportable without overwriting a newer tab.
+    const stockUrl = '/api/tenant/stock';
+    let stock, version, saving = false, failed = false;
+    if (named) {
+        request(stockUrl, {}).then(data => {
+            version = data.version;
+            stock = JSON.stringify(data['bikecraft.stock.v1']);
+            wake?.();
+        }).catch(() => { failed = true; wake?.(); });
+        window.addEventListener('beforeunload', event => {
+            if (saving || (failed && stock !== undefined)) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        });
+    }
+    async function flushStock() {
+        saving = true;
+        try {
+            let sent;
+            do {
+                sent = stock;
+                const result = await request(stockUrl, {version, update: JSON.parse(sent)});
+                version = result.version;
+            } while (sent !== stock);
+        } catch {
+            failed = true;
+        } finally {
+            saving = false;
+            wake?.();
+        }
+    }
     window.bikecraftServerTools = {
         named,
+        getStock() { return stock; },
+        stockFailed() { return failed; },
+        setStock(value) {
+            if (stock === undefined || failed) return false;
+            stock = value;
+            if (!saving) flushStock();
+            return true;
+        },
         connect(repaint) {
             wake = repaint;
             render().catch(() => {

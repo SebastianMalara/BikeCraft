@@ -932,14 +932,9 @@ pub(crate) fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &s
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let on = focused || resp.hovered();
     let p = ui.painter();
-    p.circle_filled(c, 9.0, if on { t.drawing.handle } else { t.accent_soft });
-    p.text(
-        c,
-        Align2::CENTER_CENTER,
-        label,
-        theme::font_semibold(size::FONT_SMALL),
-        if on { t.drawing.handle_ink } else { t.drawing.handle },
-    );
+    let (fill, ink) = t.badge_colors(on);
+    p.circle_filled(c, 9.0, fill);
+    p.text(c, Align2::CENTER_CENTER, label, theme::font_semibold(size::FONT_SMALL), ink);
     if resp.has_focus() {
         p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));
     }

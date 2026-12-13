@@ -17,9 +17,10 @@ pub struct Table {
 }
 
 const BOTTOM: f64 = 282.;
-const NOTE_MM: f64 = 180.;
-/// The width of an average DejaVu Sans character at the 2.8 mm font size.
-const CHAR_MM: f64 = 1.6;
+const CONTENT_MM: f64 = 180.;
+const TABLE_MM: f64 = 3.2;
+const WARNING_MM: f64 = 4.;
+const LEADING_MM: f64 = 1.4;
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -27,91 +28,190 @@ fn esc(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// `text` in lines of at most `width` millimetres, broken between words.
-fn wrap(text: &str, width: f64) -> Vec<String> {
-    let chars = (width / CHAR_MM).max(1.) as usize;
-    let mut lines = vec![String::new()];
-    for word in text.split(' ') {
-        let line = lines.last_mut().expect("one line");
-        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > chars {
-            lines.push(word.to_owned());
-        } else {
-            if !line.is_empty() {
+/// Measure the same face the PDF embeds. Prefer word boundaries, but a long
+/// identifier or translated heading must also stay inside its column.
+fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<String> {
+    let em = font.units_per_em();
+    let advance = |c| {
+        let units = font
+            .glyph_index(c)
+            .and_then(|id| font.glyph_hor_advance(id))
+            .unwrap_or(em);
+        size * f64::from(units) / f64::from(em)
+    };
+    let space = advance(' ');
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut used = 0.;
+    for word in text.split_whitespace() {
+        let length: f64 = word.chars().map(advance).sum();
+        if !line.is_empty() {
+            if used + space + length > width {
+                lines.push(std::mem::take(&mut line));
+                used = 0.;
+            } else {
                 line.push(' ');
+                used += space;
             }
+        }
+        if length <= width {
             line.push_str(word);
+            used += length;
+        } else {
+            for c in word.chars() {
+                let w = advance(c);
+                if used + w > width && !line.is_empty() {
+                    lines.push(std::mem::take(&mut line));
+                    used = 0.;
+                }
+                line.push(c);
+                used += w;
+            }
         }
     }
+    lines.push(line);
     lines
 }
 
-/// The SVG pages, a new page whenever the next row or note would pass the
-/// bottom margin. Cells and notes wrap within their width.
-pub fn pages(table: &Table) -> Vec<Sheet> {
+/// Keep each row or note on one page when it fits. A longer block can
+/// continue across pages without losing lines below the bottom margin.
+pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
+    let font = ttf_parser::Face::parse(crate::fonts()?.0, 0)
+        .map_err(|_| "I font del disegno non sono validi.")?;
+    let mut header = r##"<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><rect width="210" height="297" fill="white"/><g font-family="DejaVu Sans" fill="#1c302a">"##.to_owned();
+    let mut top = 20.;
+    for line in wrap(&font, &table.title, CONTENT_MM, 5.) {
+        header += &format!(
+            r#"<text x="15" y="{top}" font-size="5" font-weight="600">{}</text>"#,
+            esc(&line)
+        );
+        top += 6.;
+    }
+    top += 4.;
+    if top + WARNING_MM + LEADING_MM > BOTTOM {
+        return Err("La tavola supera il limite di dimensione.".into());
+    }
     let mut pages = Vec::new();
-    let mut svg = String::new();
-    let mut y = BOTTOM;
-    // One block of lines: (x, lines) per cell, `gap` mm below it.
+    let mut svg = header.clone();
+    let mut y = top;
     let mut block = |cells: Vec<(f64, Vec<String>)>, bold: bool, gap: f64, size: f64| {
-        let lines = cells.iter().map(|c| c.1.len()).max().unwrap_or(0) as f64;
-        if y + (size + 1.4) * lines > BOTTOM {
-            if !svg.is_empty() {
-                pages.push(std::mem::take(&mut svg) + "</g></svg>");
-            }
-            svg = format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><rect width="210" height="297" fill="white"/><g font-family="DejaVu Sans" font-size="2.8" fill="#1c302a"><text x="15" y="20" font-size="5" font-weight="600">{}</text>"##,
-                esc(&table.title)
-            );
-            y = 30.;
-        }
+        let lines = cells.iter().map(|c| c.1.len()).max().unwrap_or(0);
+        let step = size + LEADING_MM;
+        let height = step * lines as f64;
+        let move_block = y + height > BOTTOM && top + height <= BOTTOM;
         let weight = if bold { r#" font-weight="600""# } else { "" };
-        for (x, lines) in cells {
-            for (i, line) in lines.iter().enumerate() {
-                svg += &format!(
-                    r#"<text x="{x}" y="{:.1}" font-size="{size}"{weight}>{}</text>"#,
-                    y + (size + 1.4) * (i + 1) as f64,
-                    esc(line)
-                );
+        for i in 0..lines {
+            if y + step > BOTTOM || (i == 0 && move_block) {
+                if pages.len() + 1 >= crate::MAX_PAGES {
+                    return Err(format!(
+                        "Scegli da 1 a {} tavole per il PDF.",
+                        crate::MAX_PAGES
+                    ));
+                }
+                svg += "</g></svg>";
+                pages.push(Sheet {
+                    svg: std::mem::replace(&mut svg, header.clone()),
+                    page_mm: [210., 297.],
+                });
+                y = top;
+            }
+            y += step;
+            for (x, lines) in &cells {
+                if let Some(line) = lines.get(i) {
+                    svg += &format!(
+                        r#"<text x="{x}" y="{y:.1}" font-size="{size}"{weight}>{}</text>"#,
+                        esc(line)
+                    );
+                }
             }
         }
-        y += (size + 1.4) * lines + gap;
+        y += gap;
+        Ok(())
     };
     for (i, row) in std::iter::once(&table.columns)
         .chain(&table.rows)
         .enumerate()
     {
         let mut x = 15.;
-        let cells = (row.iter().zip(&table.widths))
+        let cells = row
+            .iter()
+            .zip(&table.widths)
             .map(|(cell, w)| {
                 x += w;
-                (x - w, wrap(cell, w - 2.))
+                (x - w, wrap(&font, cell, w - 2., TABLE_MM))
             })
             .collect();
-        block(cells, i == 0, 1.3, 2.8);
+        let gap = if i == table.rows.len() { 4.3 } else { 1.3 };
+        block(cells, i == 0, gap, TABLE_MM)?;
     }
-    block(Vec::new(), false, 3., 2.8);
     for (warn, note) in &table.notes {
-        let size = if *warn { 4.0 } else { 3.2 };
+        let size = if *warn { WARNING_MM } else { TABLE_MM };
         block(
-            vec![(15., wrap(note, NOTE_MM * 2.8 / size))],
+            vec![(15., wrap(&font, note, CONTENT_MM, size))],
             *warn,
             0.8,
             size,
-        );
+        )?;
     }
-    pages.push(svg + "</g></svg>");
-    pages
-        .into_iter()
-        .map(|svg| Sheet {
-            svg,
-            page_mm: [210., 297.],
-        })
-        .collect()
+    pages.push(Sheet {
+        svg: svg + "</g></svg>",
+        page_mm: [210., 297.],
+    });
+    Ok(pages)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_breaks_follow_printed_width_and_split_oversize_tokens() {
+        let table = Table {
+            title: "Test".into(),
+            columns: vec!["ID".into()],
+            widths: vec![13.],
+            rows: vec![
+                vec!["WWW WWW".into()],
+                vec!["iiii iiii".into()],
+                vec!["É".repeat(12)],
+            ],
+            notes: vec![],
+        };
+        let pages = pages(&table).unwrap();
+        let svg = &pages[0].svg;
+        assert_eq!(svg.matches(">WWW<").count(), 2);
+        assert!(svg.contains(">iiii iiii<"));
+        assert!(!svg.contains(&"É".repeat(12)));
+        assert_eq!(svg.matches('É').count(), 12);
+        assert!(svg.contains(r#"font-size="3.2""#));
+    }
+
+    #[test]
+    fn one_oversize_cell_continues_below_the_repeated_title() {
+        let table = Table {
+            title: "Test".into(),
+            columns: vec!["ID".into()],
+            widths: vec![13.],
+            rows: vec![vec!["W".repeat(240)]],
+            notes: vec![],
+        };
+        let pages = pages(&table).unwrap();
+        assert_eq!(pages.len(), 2);
+        for page in &pages {
+            assert!(page.svg.contains(">WWW<") && page.svg.contains(">Test<"));
+            let doc = roxmltree::Document::parse(&page.svg).unwrap();
+            for node in doc.descendants().filter(|n| n.has_tag_name("text")) {
+                assert!(node.attribute("y").unwrap().parse::<f64>().unwrap() <= BOTTOM);
+            }
+        }
+        assert_eq!(
+            pages
+                .iter()
+                .map(|p| p.svg.matches(">WWW<").count())
+                .sum::<usize>(),
+            80
+        );
+    }
 
     #[test]
     fn long_tables_continue_on_new_pages_with_the_title() {
@@ -124,18 +224,20 @@ mod tests {
                 .collect(),
             notes: vec![(true, "word ".repeat(60)), (false, "last".into())],
         };
-        let pages = pages(&table);
+        let pages = pages(&table).unwrap();
         assert_eq!(pages.len(), 2);
         assert!(pages
             .iter()
             .all(|p| p.svg.contains("Frame &lt;A&gt; &amp; B") && p.svg.ends_with("</g></svg>")));
         assert!(pages[0].svg.contains(">j0<") && pages[1].svg.contains(">j59<"));
-        // The bold 4 mm warning wraps at 78 characters per line.
-        assert_eq!(pages[1].svg.matches(r#"font-weight="600">word"#).count(), 4);
-        // A long cell wraps within its column.
-        assert_eq!(
-            wrap("Down tube → bottom bracket and seat tube", 42.),
-            ["Down tube → bottom bracket", "and seat tube"]
+        // All the words in the larger warning survive line wrapping.
+        assert_eq!(pages[1].svg.matches("word").count(), 60);
+        assert!(
+            pages[1]
+                .svg
+                .matches(r#"font-size="4" font-weight="600">word"#)
+                .count()
+                > 1
         );
         assert!(pages[1].svg.contains(">last<"));
         assert!(crate::encode(&pages).unwrap().starts_with(b"%PDF-"));

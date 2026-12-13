@@ -22,7 +22,10 @@ pub const INVALID: &str = "Invalid stock pieces or saw kerf";
 pub struct Part {
     pub member: String,
     pub spec: String,
+    /// Saw blank, including the workshop's rounded filing allowance.
     pub cut_mm: f64,
+    /// Distance from each saw cut to the finished tip, in stock orientation.
+    pub filing_mm: [f64; 2],
     pub lead_mm: [f64; 2],
     pub reversed: bool,
     pub fixed: bool,
@@ -39,6 +42,8 @@ struct Cut<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     from_mm: Option<f64>,
     to_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    finished_mm: Option<[f64; 2]>,
     reversed: bool,
 }
 
@@ -69,10 +74,14 @@ pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
     for m in members.as_array().into_iter().flatten() {
         let id = m["id"].as_str().unwrap_or_default().to_owned();
         let lengths = &m["lengths"];
-        let cut_mm = lengths["cut_mm"]
+        let tip_span = lengths["cut_mm"]
             .as_f64()
             .or_else(|| m["developed_length_mm"].as_f64())
             .unwrap_or(0.);
+        let cut_mm = lengths["rough_cut_mm"]
+            .as_f64()
+            .unwrap_or(tip_span)
+            .max(tip_span);
         let s = &m["stock"];
         let (Some(code), Some(stock_mm)) = (s["code"].as_str(), s["length_mm"].as_f64()) else {
             unplanned.push((id, cut_mm));
@@ -91,6 +100,18 @@ pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
             }
         };
         let trim = |k: &str| s[k].as_f64().unwrap_or(0.);
+        // Preserve the finished trim datum. A square end needs no filing.
+        // Leave the rounding surplus at the far end of the stock.
+        let extra = cut_mm - tip_span;
+        let near = usize::from(s["reversed"] == true);
+        let allowance = lengths["filing_allowance_mm"].as_f64().unwrap_or(extra);
+        let before = if m["cuts"][near]["kind"] == "square" {
+            0.
+        } else if m["cuts"][1 - near]["kind"] == "square" {
+            allowance
+        } else {
+            allowance / 2.
+        };
         parts.push(Part {
             member: id,
             spec: match code {
@@ -98,6 +119,7 @@ pub fn parts(members: &Value) -> (Vec<Part>, Vec<(String, f64)>) {
                 _ => code.to_owned(),
             },
             cut_mm,
+            filing_mm: [before, extra - before],
             lead_mm: [
                 trim("trim_start_mm") + shallow(0),
                 trim("trim_end_mm") + shallow(1),
@@ -123,7 +145,11 @@ fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
             if !piece.cuts.is_empty() || part.stock_mm.is_some_and(|l| (l - length).abs() > 0.5) {
                 return false;
             }
-            part.lead_mm[usize::from(part.reversed)]
+            let start = part.lead_mm[usize::from(part.reversed)] - part.filing_mm[0];
+            if start < -EPS {
+                return false;
+            }
+            start.max(0.)
         } else {
             piece.cuts.last().map_or(0., |c| c.to_mm + kerf)
         };
@@ -133,9 +159,13 @@ fn place<'a>(pieces: &mut [Row<'a>], part: &'a Part, kerf: f64) -> bool {
                 member: &part.member,
                 from_mm: Some(from),
                 to_mm: from + part.cut_mm,
+                finished_mm: (part.filing_mm != [0.; 2]).then_some([
+                    from + part.filing_mm[0],
+                    from + part.cut_mm - part.filing_mm[1],
+                ]),
                 reversed: part.reversed,
             });
-            if part.separate {
+            if part.separate || part.fixed {
                 piece.separate = true;
             }
         }
@@ -232,6 +262,7 @@ pub fn plan_parts(
             member,
             from_mm: None,
             to_mm: cut,
+            finished_mm: None,
             reversed: false,
         }],
         offcut_mm: None,
@@ -473,6 +504,7 @@ mod tests {
                         member: p["member"].as_str().unwrap().into(),
                         spec: spec.into(),
                         cut_mm: p["cut_mm"].as_f64().unwrap(),
+                        filing_mm: [0.; 2],
                         lead_mm: [
                             p["trim_start_mm"].as_f64().unwrap(),
                             p["trim_end_mm"].as_f64().unwrap(),
@@ -542,6 +574,7 @@ mod tests {
             member: member.into(),
             spec: "PLAIN".into(),
             cut_mm: cut,
+            filing_mm: [0.; 2],
             lead_mm: [0.; 2],
             reversed: false,
             fixed: false,
@@ -580,6 +613,33 @@ mod tests {
         ] {
             assert!(plan_parts("p", &[], &[], &bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn saw_cuts_reserve_filing_and_kerf_without_moving_fixed_tips() {
+        let mut member = json!({"id":"down_tube","lengths":{"cut_mm":622.19,"rough_cut_mm":633.,"filing_allowance_mm":10.},
+            "stock":{"code":"ZONA12750","length_mm":750.,"fixed_layout":true,"trim_start_mm":16.24,"trim_end_mm":111.57}});
+        let stock = json!({"kerf_mm":2.5,"pieces":[{"spec":"ZONA12750","length_mm":750.}]});
+        for (reversed, tip) in [(false, 16.24), (true, 111.57)] {
+            member["stock"]["reversed"] = json!(reversed);
+            let (plan, _) = plan("p", &json!([member]), &stock).unwrap();
+            let piece = &plan["pieces"][0];
+            let cut = &piece["cuts"][0];
+            let start = cut["from_mm"].as_f64().unwrap();
+            assert!((start - tip + 5.).abs() < EPS);
+            assert_eq!(cut["to_mm"], start + 633.);
+            assert_eq!(cut["finished_mm"][0], tip);
+            assert!(
+                (piece["offcut_mm"].as_f64().unwrap() - (750. - start - 633. - 2.5)).abs() < EPS
+            );
+        }
+        member["stock"]["fixed_layout"] = json!(false);
+        let result = run(
+            &json!({"project":"p","members":[member],"kerf_mm":2.5,"hand":[["ZONA12750","635"]]}),
+        )
+        .unwrap();
+        let result: Value = serde_json::from_slice(&result).unwrap();
+        assert_eq!(result["short_mm"]["down_tube"], 0.5);
     }
 
     #[test]
@@ -675,6 +735,7 @@ mod tests {
             member: member.into(),
             spec: "PLAIN".into(),
             cut_mm,
+            filing_mm: [0.; 2],
             lead_mm: [0.; 2],
             reversed: false,
             fixed: false,
@@ -685,6 +746,7 @@ mod tests {
             member: member.into(),
             spec: "BUTTED".into(),
             cut_mm,
+            filing_mm: [0.; 2],
             lead_mm: [10., 0.],
             reversed: false,
             fixed: true,

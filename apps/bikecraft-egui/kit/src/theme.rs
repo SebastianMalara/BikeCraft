@@ -260,6 +260,28 @@ impl Tokens {
         t
     }
 
+    /// Keep small letters legible on both the diagram and the matching field.
+    pub fn badge_colors(&self, active: bool) -> (Color32, Color32) {
+        if active {
+            self.primary_colors(false, false)
+        } else {
+            (self.accent_soft, self.text)
+        }
+    }
+
+    pub(crate) fn primary_colors(&self, hovered: bool, down: bool) -> (Color32, Color32) {
+        // The dark theme uses brighter accents. Keep the fill opaque even on hover.
+        let (ink, shade) = if self.dark { (Color32::BLACK, Color32::WHITE) } else { (self.on_accent, Color32::BLACK) };
+        let amount = if down {
+            0.15
+        } else if hovered {
+            0.07
+        } else {
+            0.0
+        };
+        (mix(self.accent, shade, amount), ink)
+    }
+
     /// The workshop SVG signals edge contact in amber.
     pub fn svg_ink(&self, source: [u8; 3], drawing: &DrawingTokens) -> Color32 {
         match source {
@@ -513,14 +535,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn primary_light_blue_meets_text_contrast_on_both_surfaces() {
+    fn badges_and_primary_buttons_meet_small_text_contrast() {
         let t = Tokens::new(false, Accent::Blue);
         let luminance = |c: Color32| {
             let rgba = egui::Rgba::from(c);
             0.2126 * rgba.r() + 0.7152 * rgba.g() + 0.0722 * rgba.b()
         };
-        for lighter in [t.on_accent, rgb(250, 251, 252)] {
-            assert!((luminance(lighter) + 0.05) / (luminance(t.accent) + 0.05) >= 4.5);
+        assert!((luminance(rgb(250, 251, 252)) + 0.05) / (luminance(t.accent) + 0.05) >= 4.5);
+        for accent in Accent::ALL {
+            for dark in [false, true] {
+                let t = Tokens::new(dark, accent);
+                for (fill, ink) in
+                    [t.badge_colors(false), t.badge_colors(true), t.primary_colors(true, false), t.primary_colors(true, true)]
+                {
+                    let (a, b) = (luminance(fill), luminance(ink));
+                    assert_eq!(fill.a(), 255);
+                    assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5, "{accent:?} dark={dark} {fill:?} {ink:?}");
+                }
+            }
         }
     }
 

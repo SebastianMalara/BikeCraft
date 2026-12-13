@@ -116,7 +116,7 @@ impl Job {
     pub fn run(self) -> Result<Vec<u8>, String> {
         match self {
             Self::Pdf { sheets } => crate::encode(&sheets),
-            Self::Table { table } => crate::encode(&table::pages(&table)),
+            Self::Table { table } => crate::encode(&table::pages(&table)?),
             Self::BagTemplate { sheet } => crate::encode_bag_template(sheet),
             Self::BagA4 { sheet } => crate::encode_bag_a4(&sheet).map(|(bytes, _)| bytes),
             Self::Raster {

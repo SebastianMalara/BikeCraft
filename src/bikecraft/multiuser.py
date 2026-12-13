@@ -82,6 +82,13 @@ MIGRATIONS = (
     ALTER TABLE revisions ADD COLUMN note TEXT;
     ALTER TABLE revisions ADD COLUMN changes TEXT
     """,
+    """
+    CREATE TABLE workshop_stock (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id),
+        version INTEGER NOT NULL,
+        document BLOB NOT NULL
+    )
+    """,
 )
 
 
@@ -358,6 +365,38 @@ class MultiUserStore:
                            (actor.id, raw))
             row = db.execute('SELECT document FROM profiles WHERE user_id=?', (actor.id,)).fetchone()
             return {'profile': json.loads(row['document']) if row else None}
+
+    def stock(self, actor, update=_UNSET, version=None):
+        """One private rack per account. Reject stale tabs before replacing it."""
+        writing = update is not _UNSET
+        if writing:
+            if type(version) is not int or not isinstance(update, list) or len(update) > 500:
+                raise PublicInputError('Invalid stock.')
+            total = 0
+            for row in update:
+                if not isinstance(row, list) or len(row) != 4 or not all(isinstance(v, str) for v in row):
+                    raise PublicInputError('Invalid stock row.')
+                spec, length, qty, location = row
+                if (not spec.strip() or max(len(spec.encode()), len(location.encode())) > 80
+                        or any(c in spec + location for c in '\r\n') or ';' in location
+                        or not re.fullmatch(r'[0-9]+(?:[.][0-9]+)?', length) or not 1 <= float(length) <= 10000
+                        or not re.fullmatch(r'[0-9]+', qty) or not 1 <= int(qty) <= 100):
+                    raise PublicInputError('Invalid stock row.')
+                total += int(qty)
+            if total > 500:
+                raise PublicInputError('Too many stock pieces.')
+        with self.database(write=writing) as db:
+            self._active(db, actor)
+            row = db.execute('SELECT version, document FROM workshop_stock WHERE user_id=?', (actor.id,)).fetchone()
+            current = row['version'] if row else 0
+            if writing:
+                if version != current:
+                    raise Conflict('Stock changed. Reload the rack.')
+                db.execute('INSERT INTO workshop_stock VALUES (?,?,?) ON CONFLICT(user_id) '
+                           'DO UPDATE SET version=excluded.version, document=excluded.document',
+                           (actor.id, current + 1, _encode(update)))
+                return {'version': current + 1}
+            return {'version': current, 'bikecraft.stock.v1': json.loads(row['document']) if row else []}
 
     def library(self, actor, update=None, version=None):
         raw = None

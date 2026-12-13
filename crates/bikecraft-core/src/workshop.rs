@@ -1669,9 +1669,17 @@ mod tests {
         };
         let cut = &bought["cuts"][0];
         let from = number(&down["stock"]["trim_start_mm"]) + shallow(down, 0);
-        assert!((number(&cut["from_mm"]) - from).abs() < 1e-9);
-        assert!((number(&cut["to_mm"]) - from - number(&down["lengths"]["cut_mm"])).abs() < 1e-9);
+        assert!((number(&cut["finished_mm"][0]) - from).abs() < 1e-9);
+        assert!(
+            (number(&cut["finished_mm"][1]) - from - number(&down["lengths"]["cut_mm"])).abs()
+                < 1e-9
+        );
         assert!((number(&bought["offcut_mm"]) - (750. - number(&cut["to_mm"]) - 3.)).abs() < 1e-9);
+        assert!((number(&cut["from_mm"]) - (from - 5.)).abs() < 1e-9);
+        assert_eq!(
+            number(&cut["to_mm"]) - number(&cut["from_mm"]),
+            number(&down["lengths"]["rough_cut_mm"])
+        );
         // The reversed top tube runs from the stock end: its end trim comes first.
         let cut = &piece("H2.1")["cuts"][0];
         assert_eq!(cut["reversed"], true);

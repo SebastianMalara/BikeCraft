@@ -1029,10 +1029,14 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
-    let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, &report, app.doc().history.revision());
-    let table = Table { title, columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    let table = joint_table(lang, &report, app.doc().history.revision());
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
+}
+
+pub(crate) fn joint_table(lang: Lang, report: &Value, revision: &str) -> Table {
+    let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
+    let (columns, rows, notes) = joint_sheet(lang, report, revision);
+    Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
 }
 
 fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, String> {

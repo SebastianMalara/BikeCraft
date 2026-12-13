@@ -223,7 +223,7 @@ def test_migration_from_132_is_private_atomic_and_idempotent(tmp_path):
     assert backup.stat().st_mode & 0o777 == 0o600
     with closing(sqlite3.connect(backup)) as database:
         assert database.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
-        assert database.execute('PRAGMA user_version').fetchone()[0] == 2
+        assert database.execute('PRAGMA user_version').fetchone()[0] == 3
         assert database.execute('SELECT count(*) FROM credentials').fetchone()[0] == 0
         assert database.execute('SELECT count(*) FROM revisions').fetchone()[0] == 1
 
@@ -439,3 +439,21 @@ def test_overlapping_sign_ins_wait_instead_of_failing(tmp_path):
     results.append(access._limited(lambda: 'signed in'))
     first.join(5)
     assert results == ['signed in', 'signed in']
+
+
+def test_stock_reloads_privately_and_rejects_stale_or_invalid_replacements(workspace):
+    _, _, server, alice, bob, _ = workspace
+    rack = [['ZONA12750', '750', '1', 'Rack B'], ['ZONL12670', '670', '2', '']]
+    path = 'tenant/stock'
+    key = 'bikecraft.stock.v1'
+    assert alice.post(path, {'update': rack, 'version': 0}) == {'version': 1}
+    assert bob.post(path, {}) == {'version': 0, key: []}
+    bob.post(path, {'update': rack[:1], 'version': 0})
+    alice.post(path, {'update': [], 'version': 0}, status=409)
+    for bad in [['bad'], ['X', '5_00', '1', ''], ['X', '500', '1_0', '']]:
+        alice.post(path, {'update': rack + [bad], 'version': 1}, status=422)
+    alice.post(path, {}, extra={'X-BikeCraft-Account': 'bob'}, status=401)
+    reopened = Client(server, ORIGIN, 'alice')
+    reopened.sign_in(ALICE)
+    assert reopened.post(path, {}) == {'version': 1, key: rack}
+    assert bob.post(path, {})[key] == rack[:1]

@@ -128,12 +128,12 @@
     "pt": "A comprar"
   },
   "shop.cuts": {
-    "it": "Tagli (mm dall’inizio barra)",
-    "en": "Cuts (mm from the stock start)",
-    "de": "Schnitte (mm ab Stangenanfang)",
-    "es": "Cortes (mm desde el inicio)",
-    "fr": "Coupes (mm depuis le début)",
-    "pt": "Cortes (mm desde o início)"
+    "it": "Tagli grezzi (mm dall’inizio barra)",
+    "en": "Saw cuts (mm from stock start)",
+    "de": "Sägeschnitte (mm ab Stangenanfang)",
+    "es": "Cortes de sierra (mm desde el inicio)",
+    "fr": "Traits de scie (mm depuis le début)",
+    "pt": "Cortes de serra (mm desde o início)"
   },
   "shop.offcut": {
     "it": "Sfrido",
@@ -335,13 +335,21 @@
     "fr": "Vérifiez spec,length_mm,quantity,location. Longueur de 1 à 10000 mm, quantité de 1 à 100, maximum 500 tubes. Spécification et emplacement de 80 octets maximum chacun. Évitez les points-virgules dans l’emplacement.",
     "pt": "Verifique spec,length_mm,quantity,location. Comprimento de 1 a 10000 mm, quantidade de 1 a 100, máximo de 500 tubos. Especificação e local até 80 bytes cada. Evite ponto e vírgula no local."
   },
+  "inventory.unsaved": {
+    "it": "Magazzino non salvato. Esporta il CSV prima di ricaricare Studio.",
+    "en": "Stock was not saved. Export a CSV before reloading Studio.",
+    "de": "Bestand nicht gespeichert. Vor dem Neuladen von Studio als CSV exportieren.",
+    "es": "Inventario sin guardar. Exporta un CSV antes de recargar Studio.",
+    "fr": "Stock non enregistré. Exportez un CSV avant de recharger Studio.",
+    "pt": "Estoque não salvo. Exporte um CSV antes de recarregar o Studio."
+  },
   "inventory.storage": {
-    "it": "Impossibile leggere o salvare il magazzino locale.",
-    "en": "Could not read or save local stock.",
-    "de": "Lokaler Bestand kann nicht gelesen oder gespeichert werden.",
-    "es": "No se puede leer o guardar el inventario local.",
-    "fr": "Impossible de lire ou d’enregistrer le stock local.",
-    "pt": "Não foi possível ler ou guardar o inventário local."
+    "it": "Impossibile leggere o salvare il magazzino.",
+    "en": "Could not read or save stock.",
+    "de": "Bestand kann nicht gelesen oder gespeichert werden.",
+    "es": "No se puede leer o guardar el inventario.",
+    "fr": "Impossible de lire ou d’enregistrer le stock.",
+    "pt": "Não foi possível ler ou guardar o inventário."
   },
   "inventory.from": {
     "it": "Dal magazzino: {length}",
