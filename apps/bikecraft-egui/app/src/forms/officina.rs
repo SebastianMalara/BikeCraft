@@ -1031,7 +1031,7 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
     let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
     let (columns, rows, notes) = joint_sheet(lang, &report, app.doc().history.revision());
-    let table = Table { title, columns, widths: vec![44., 32., 16., 16., 18., 54.], rows, notes };
+    let table = Table { title, columns, widths: vec![39., 30., 25., 18., 30., 38.], rows, notes };
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 

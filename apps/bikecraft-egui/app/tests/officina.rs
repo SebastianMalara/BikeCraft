@@ -1285,3 +1285,29 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         assert!(preview.contains(warning) && preview.contains(&revision));
     }
 }
+
+#[test]
+fn italian_joint_headers_fit_their_printed_columns() {
+    let mut a = app(Lang::It);
+    open(&mut a, example("albarda-m"));
+    a.open_command("cut_list");
+    a.form_select("view", "joints".into());
+    let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
+    assert_eq!(table.widths.iter().sum::<f64>(), 180.);
+    let font = ttf_parser::Face::parse(include_bytes!("../../../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf"), 0).unwrap();
+    let pages = sheet_pdf::table::pages(&table);
+    let page = pages[0].svg.split_once("</text>").unwrap().1;
+    let mut x = 15.;
+    for width in table.widths {
+        let prefix = format!("<text x=\"{x}\" ");
+        let mut lines = 0;
+        for text in page.split(&prefix).skip(1).take_while(|t| t.split('>').next().unwrap().contains("font-weight")) {
+            let line = text.split_once('>').unwrap().1.split('<').next().unwrap();
+            let advance: f64 = line.chars().map(|c| f64::from(font.glyph_hor_advance(font.glyph_index(c).unwrap()).unwrap())).sum();
+            assert!(2.8 * advance / f64::from(font.units_per_em()) < width, "{line} overflows {width} mm");
+            lines += 1;
+        }
+        assert!(lines > 0);
+        x += width;
+    }
+}
