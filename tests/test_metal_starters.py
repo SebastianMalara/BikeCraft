@@ -41,6 +41,9 @@ def test_metal_starter_geometry_and_evidence_round_trip(preset, family):
         entry = document['evidence'][field]
         assert entry['basis'] == 'assumed'
         assert entry['reference'].endswith('/metal-starters.md') and entry['note']
+    steel = family in ('steel_bikepacking', 'loaded_touring')
+    assert spec['seat_od'] == (28.6 if steel else 34.9)
+    assert spec['top_tube']['code'] == ('nominal/28.6x0.9x650' if steel else 'nominal/34.9x1x750')
     expected_bsd = 584 if family == 'loaded_touring' else 622
     assert spec['front_bsd'] == spec['rear_bsd'] == expected_bsd
     if family == 'trail_hardtail':

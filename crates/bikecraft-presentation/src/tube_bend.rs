@@ -685,7 +685,9 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        let doc = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let mut doc = bikecraft_core::projects::new("road", None, &res).unwrap();
+        // Exercise the butt transitions even when the starter has a plain tube.
+        doc["geometry"]["top_tube"]["code"] = json!("nominal/28.6x0.9/0.6/0.9x650");
         let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
         let mut command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
         let curved = change(&command, &res).unwrap();

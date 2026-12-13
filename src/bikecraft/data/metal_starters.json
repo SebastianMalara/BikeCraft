@@ -52,7 +52,7 @@
         "seat_od": 34.9,
         "seat_wall": 1.5,
         "top_tube": {
-          "code": "nominal/35x1x750"
+          "code": "nominal/34.9x1x750"
         },
         "down_tube": {
           "code": "nominal/38x1x750"
@@ -122,7 +122,7 @@
         "seat_od": 34.9,
         "seat_wall": 1.5,
         "top_tube": {
-          "code": "nominal/35x1x750"
+          "code": "nominal/34.9x1x750"
         },
         "down_tube": {
           "code": "nominal/38x1x750"
@@ -137,7 +137,7 @@
             "chain_left": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, 26.0, 0],
+              "start_offset_mm": [-15, 22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -151,7 +151,7 @@
             "chain_drive": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, -26.0, 0],
+              "start_offset_mm": [-15, -22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -165,12 +165,12 @@
             "seat_left": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, 17.45, 0],
+              "start_offset_mm": [0, 8, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": 16,
                   "radius_mm": 100
                 }
@@ -180,12 +180,12 @@
             "seat_drive": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, -17.45, 0],
+              "start_offset_mm": [0, -8, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": -16,
                   "radius_mm": 100
                 }
@@ -259,7 +259,7 @@
         "seat_od": 34.9,
         "seat_wall": 1.5,
         "top_tube": {
-          "code": "nominal/35x1x750"
+          "code": "nominal/34.9x1x750"
         },
         "down_tube": {
           "code": "nominal/38x1x750"
@@ -275,7 +275,7 @@
             "chain_left": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, 28.5, 0],
+              "start_offset_mm": [-15, 24.5, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -289,7 +289,7 @@
             "chain_drive": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, -28.5, 0],
+              "start_offset_mm": [-15, -24.5, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -303,12 +303,12 @@
             "seat_left": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, 17.45, 0],
+              "start_offset_mm": [0, 8, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": 32,
                   "radius_mm": 100
                 }
@@ -318,12 +318,12 @@
             "seat_drive": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, -17.45, 0],
+              "start_offset_mm": [0, -8, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": -32,
                   "radius_mm": 100
                 }
@@ -397,7 +397,7 @@
         "seat_od": 34.9,
         "seat_wall": 1.5,
         "top_tube": {
-          "code": "nominal/35x1x750"
+          "code": "nominal/34.9x1x750"
         },
         "down_tube": {
           "code": "nominal/38x1x750"
@@ -481,7 +481,7 @@
             "chain_left": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, 26.0, 0],
+              "start_offset_mm": [-15, 22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -495,7 +495,7 @@
             "chain_drive": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, -26.0, 0],
+              "start_offset_mm": [-15, -22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -509,12 +509,12 @@
             "seat_left": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, 14.3, 0],
+              "start_offset_mm": [0, 6, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": 18,
                   "radius_mm": 100
                 }
@@ -524,12 +524,12 @@
             "seat_drive": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, -14.3, 0],
+              "start_offset_mm": [0, -6, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
                 {
-                  "fraction": 0.48,
+                  "fraction": 0.25,
                   "offset_y_mm": -18,
                   "radius_mm": 100
                 }
@@ -617,7 +617,7 @@
             "chain_left": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, 26.0, 0],
+              "start_offset_mm": [-15, 22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -631,7 +631,7 @@
             "chain_drive": {
               "diameter_mm": 19,
               "wall_mm": 0.9,
-              "start_offset_mm": [-15, -26.0, 0],
+              "start_offset_mm": [-15, -22, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -645,7 +645,7 @@
             "seat_left": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, 14.3, 0],
+              "start_offset_mm": [0, 6, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [
@@ -660,7 +660,7 @@
             "seat_drive": {
               "diameter_mm": 16,
               "wall_mm": 0.8,
-              "start_offset_mm": [0, -14.3, 0],
+              "start_offset_mm": [0, -6, 0],
               "end_offset_mm": [18, 0, 0],
               "end_on_dropout": true,
               "bends": [

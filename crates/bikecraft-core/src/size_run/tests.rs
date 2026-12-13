@@ -24,6 +24,47 @@ fn apply(mut p: Value, res: &Resources) -> Value {
 }
 
 #[test]
+fn every_starter_has_complete_miters() {
+    let res = resources();
+    for preset in projects::presets(&res).unwrap().as_array().unwrap() {
+        let id = preset["id"].as_str().unwrap();
+        let doc = projects::new(id, None, &res).unwrap();
+        let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+        let frame = crate::geometry::solve(&spec, &res).unwrap();
+        let mut joints = vec![
+            "top_seat",
+            "top_head",
+            "down_head",
+            "down_bb",
+            "down_bb_seat",
+            "seat_bb",
+        ];
+        if spec.rear_triangle.is_some() {
+            joints.extend([
+                "chain_left_bb",
+                "chain_drive_bb",
+                "seat_left_seat",
+                "seat_drive_seat",
+            ]);
+        }
+        for joint in joints {
+            let report = crate::miters::study_resolved(
+                &spec,
+                &frame,
+                joint,
+                None,
+                false,
+                Default::default(),
+                false,
+            )
+            .unwrap();
+            assert_eq!(report["missing_generators"], 0, "{id} {joint}");
+            assert_ne!(report["status"], "incomplete", "{id} {joint}");
+        }
+    }
+}
+
+#[test]
 fn endurance_run_checks_ground_and_independent_rider_measurements() {
     let res = resources();
     let mut p = preview("m", &res);
@@ -43,6 +84,11 @@ fn endurance_run_checks_ground_and_independent_rider_measurements() {
         let r = &rows[i];
         assert_eq!(r["label"], name);
         assert!(r["error"].is_null(), "{}", r["error"]);
+        assert!(
+            warning(r, "cut_incomplete").is_none(),
+            "{name} {}",
+            r["warnings"]
+        );
         assert_eq!(r["repeated"], i == 0 || i == 4);
         for (k, v) in [
             ("head_length", head),
@@ -208,7 +254,11 @@ fn loose_templates_and_cut_lists_identify_the_selected_member() {
     let mark = format!("Ridge / S (-1) / r{}", &hash[..12]);
     let shop = crate::dispatch("frame.workshop", &json!({"document":doc}), &res).unwrap();
     assert!(shop["cutlist_csv"].as_str().unwrap().contains(&mark));
-    assert!(shop["cutlist"]["diagnostics"]
+    // An oversized top tube must still withhold the incomplete wrap.
+    let mut invalid = doc.clone();
+    invalid["geometry"]["top_tube"]["code"] = json!("nominal/35x1x750");
+    let blocked = crate::dispatch("frame.workshop", &json!({"document":invalid}), &res).unwrap();
+    assert!(blocked["cutlist"]["diagnostics"]
         .as_array()
         .unwrap()
         .iter()
@@ -216,7 +266,7 @@ fn loose_templates_and_cut_lists_identify_the_selected_member() {
             && d["member"] == "top_tube"
             && d["joint"] == "top_seat"));
     for fmt in ["pdf", "dxf"] {
-        let payload = json!({"document":doc,"joint":"top_head","template_format":fmt});
+        let payload = json!({"document":doc,"joint":"top_seat","template_format":fmt});
         let miter = crate::dispatch("frame.miter", &payload, &res).unwrap();
         assert!(miter["template_svg"].as_str().unwrap().contains(&mark));
         let out = &miter["template_export"];

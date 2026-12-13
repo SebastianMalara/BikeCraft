@@ -95,6 +95,7 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
         dimensions = {**family['geometry'], **size['geometry']}
     else:
         _, _, dimensions = _PRESETS[preset]
+        dimensions = {**dimensions, 'top_tube': {'code': 'nominal/28.6x0.9x650'}}
     label = starter_title(preset, 'en' if language is None else language)
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise ValueError('Project name must be nonblank text')

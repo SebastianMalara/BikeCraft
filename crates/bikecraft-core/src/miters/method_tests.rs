@@ -54,6 +54,32 @@ fn machine() -> Value {
 }
 
 #[test]
+fn equal_round_tubes_have_a_full_saddle_with_two_side_tangencies() {
+    for (diameter, code) in [(28.6, "nominal/28.6x0.9x650"), (31.8, "CRMM12640")] {
+        let mut frame = spec(Value::Null);
+        frame.seat_bend_offset = 0.;
+        frame.seat_od = diameter;
+        frame.top_tube.code = code.into();
+        frame.top_tube.trim_start = 0.;
+        let report = run(&frame, "top_seat", Some(Export::Dxf));
+        assert_eq!(report["missing_generators"], 0, "{diameter}");
+        assert_eq!(report["status"], "lateral_contact");
+        assert!(report["template_svg"].is_string());
+        assert!(report["template_export"]["content_base64"].is_string());
+        let outer = axials(&report, "outer");
+        for i in [STEPS / 4, 3 * STEPS / 4] {
+            assert!(outer[i].abs() < EPS);
+            assert!(outer[i - 1] > EPS && outer[i + 1] > EPS);
+        }
+        // A genuine gap at the sides must still block the wrap.
+        frame.seat_od -= 0.001;
+        let miss = run(&frame, "top_seat", None);
+        assert_eq!(miss["status"], "incomplete");
+        assert!(miss["template_svg"].is_null());
+    }
+}
+
+#[test]
 fn a_fit_up_gap_offsets_the_cut_to_the_clearance_cylinder() {
     let gap = 0.3;
     let legacy = run(&spec(Value::Null), "top_head", None);

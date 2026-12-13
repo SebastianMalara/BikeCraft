@@ -44,8 +44,8 @@
     "rear_tire_height": 35.0,
     "rear_tire_width": 35.0,
     "top_tube": {
-     "code": "ZONL12670",
-     "trim_start": 15.0,
+     "code": "nominal/28.6x0.9x650",
+     "trim_start": 0.0,
      "reverse": false
     },
     "down_tube": {
