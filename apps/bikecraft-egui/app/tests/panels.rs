@@ -699,3 +699,169 @@ fn size_run_arrows_reveal_the_selected_size_on_a_short_screen() {
     assert!(size.is_focused(), "{:?}", size.rect());
     assert!((68.0..285.0).contains(&size.rect().center().y), "{:?}", size.rect());
 }
+
+fn plan_fixture(h: &mut Harness<'static, State>) {
+    let a = app(h);
+    let doc = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(a.load(doc, None, "test", false));
+    settle(h);
+    run(h, "chainstays");
+    let a = app(h);
+    a.form_action("add_bend");
+    a.form_select("diagram_view", "plan".into());
+    settle(h);
+    assert_eq!(app(h).probe.handles.len(), 1);
+}
+
+fn plan_press(h: &mut Harness<'static, State>, at: Pos2, pressed: bool) {
+    h.event(Event::PointerMoved(at));
+    h.step();
+    h.event(Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+    h.step();
+}
+
+fn plan_motion(h: &mut Harness<'static, State>, at: Pos2, shift: bool) {
+    h.input_mut().events.extend([
+        Event::ModifiersChanged(if shift { Modifiers::SHIFT } else { Modifiers::NONE }),
+        Event::PointerMoved(at),
+    ]);
+    settle(h);
+}
+
+fn bend(a: &BikeCraftApp) -> &serde_json::Value {
+    &bikecraft_egui::engine::geometry(&a.doc().document)["rear_triangle"]["stays"]["chain_drive"]["bends"][0]
+}
+
+#[test]
+fn chainstay_plan_drag_snaps_rejects_and_cancels_then_commits_one_step() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let original = a.doc().document.clone();
+    let history = a.doc().history.steps().len();
+    let side_view = a.doc().views[0];
+    let hit = a.probe.handles[0];
+    assert!(hit.width() >= 24.0 && hit.height() >= 24.0);
+    let origin = hit.center();
+    let scale = a.doc().plan_view.unwrap().scale;
+    let start = bend(a)["offset_y_mm"].as_f64().unwrap();
+    let candidate = origin + Vec2::new(50.0, 2.26 * scale);
+
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, origin + Vec2::new(50.0, 0.0), false);
+    assert_eq!(app(&mut h).doc().document, original, "horizontal pointer travel changes nothing");
+    plan_motion(&mut h, candidate, false);
+    let a = app(&mut h);
+    assert_eq!(bend(a)["offset_y_mm"], start - 2.5);
+    assert_eq!(a.doc().history.steps().len(), history);
+    plan_motion(&mut h, candidate, true);
+    assert_eq!(bend(app(&mut h))["offset_y_mm"], start - 2.3);
+
+    let valid = app(&mut h).doc().document.clone();
+    plan_motion(&mut h, origin + Vec2::new(50.0, 300.0 * scale), false);
+    let a = app(&mut h);
+    assert!(a.drag.as_ref().and_then(|d| d.rejection.as_ref()).is_some(), "limit appears while the pointer is down");
+    assert_eq!(a.doc().document, valid);
+
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert!(a.drag.is_none());
+    assert_eq!(a.doc().document, original);
+    assert_eq!(a.panel().unwrap().cmd, "chainstays");
+    assert_eq!(a.panel().unwrap().sel["diagram_view"], "plan");
+    plan_press(&mut h, candidate, false);
+    assert_eq!(app(&mut h).doc().history.steps().len(), history);
+
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, candidate, false);
+    plan_press(&mut h, candidate, false);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(bend(a)["offset_y_mm"], start - 2.5);
+    assert_eq!(a.doc().history.steps().len(), history + 1);
+    assert_eq!(a.doc().views[0], side_view);
+    assert_eq!(a.form().unwrap().field("bend:0:offset_y_mm").unwrap().value, "-12.5");
+    let page = bikecraft_egui::sheet::render_project(&a.engine, &a.doc().document, &Default::default(),
+        bikecraft_egui::sheet::View::Chainstay, Lang::En, true, "Chainstays".into()).unwrap();
+    let old_page = bikecraft_egui::sheet::render_project(&a.engine, &original, &Default::default(),
+        bikecraft_egui::sheet::View::Chainstay, Lang::En, true, "Chainstays".into()).unwrap();
+    assert_ne!(page.svg, old_page.svg, "the plan sheet reflects the new geometry");
+    a.go_to(history - 1);
+    assert_eq!(a.doc().document, original);
+}
+
+#[test]
+fn chainstay_plan_keeps_pending_fields_and_the_separate_camera() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let side_camera = a.doc().views[0];
+    let original = a.doc().document.clone();
+    let origin = a.probe.handles[0].center();
+    let form = a.form().unwrap();
+    let wall = form.fields.iter().position(|f| f.key == "wall_mm").unwrap();
+    a.panel_mut().unwrap().draft[wall] = "1.25".into();
+    settle(&mut h);
+    assert!(app(&mut h).probe.handles.is_empty());
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, origin + Vec2::new(4.0, 25.0), false);
+    plan_press(&mut h, origin + Vec2::new(4.0, 25.0), false);
+    wheel(&mut h, origin, 100.0);
+    let a = app(&mut h);
+    let plan_camera = a.doc().plan_view;
+    assert_eq!(a.doc().document, original);
+    assert_eq!(a.panel().unwrap().draft[wall], "1.25");
+    a.form_select("diagram_view", "side".into());
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().views[0], side_camera);
+    app(&mut h).form_select("diagram_view", "plan".into());
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.doc().plan_view, plan_camera);
+    assert_eq!(a.panel().unwrap().draft[wall], "1.25");
+}
+
+#[test]
+fn chainstay_plan_handle_nudges_with_the_keyboard() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let at = app(&mut h).probe.handles[0].center();
+    plan_press(&mut h, at, true);
+    plan_press(&mut h, at, false);
+    let original = bend(app(&mut h))["offset_y_mm"].as_f64().unwrap();
+    h.key_press(egui::Key::ArrowDown);
+    settle(&mut h);
+    assert_eq!(bend(app(&mut h))["offset_y_mm"], original - 0.5);
+    let id = egui::Id::NULL.with(("plan-bend", app(&mut h).doc().id, "bend:chainstay_drive:0"));
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "focus stays on the bend after an edit");
+    h.key_down_modifiers(Modifiers::SHIFT, egui::Key::ArrowUp);
+    h.step();
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "focus stays on the bend during a fine nudge");
+    h.key_up_modifiers(Modifiers::SHIFT, egui::Key::ArrowUp);
+    settle(&mut h);
+    assert_eq!(bend(app(&mut h))["offset_y_mm"], original - 0.4);
+}
+
+#[test]
+fn chainstay_plan_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_PLAN_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut h = harness_with(Vec2::new(1650.0, 962.0), true);
+    plan_fixture(&mut h);
+    let save = |h: &mut Harness<'static, State>, name: &str| {
+        h.render().expect("headless render").save(format!("{dir}/{name}.png")).unwrap();
+    };
+    save(&mut h, "269-plan-before");
+    let a = app(&mut h);
+    let origin = a.probe.handles[0].center();
+    let scale = a.doc().plan_view.unwrap().scale;
+    let destination = origin + Vec2::new(0.0, 12.5 * scale);
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, destination, false);
+    assert!(app(&mut h).drag.is_some());
+    save(&mut h, "269-plan-during");
+    plan_press(&mut h, destination, false);
+    settle(&mut h);
+    save(&mut h, "269-plan-after");
+}

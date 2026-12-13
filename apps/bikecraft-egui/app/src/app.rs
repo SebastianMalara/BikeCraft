@@ -262,6 +262,8 @@ pub enum DragTarget {
     Lane { id: &'static str, axis: [f64; 2], spacing: f64, min: i64, max: i64 },
     /// Move a drawing node (its id).
     Node(String),
+    /// Edit one signed chainstay bend offset along the plan's Y axis.
+    PlanBend { id: String, scale: f32, ghost: Vec<[f32; 2]> },
 }
 
 /// A drag in progress on the drawing. Every step re-solves from `base`, so the
@@ -279,6 +281,7 @@ pub struct Drag {
     pub last: Option<[f64; 2]>,
     /// Some value along the way could not be solved; the last valid one stays.
     pub limited: bool,
+    pub rejection: Option<String>,
 }
 
 /// Zoom limits of the canvas, in points per drawing millimetre.
@@ -395,6 +398,7 @@ pub struct Doc {
     pub prepared: Vec<raster::Prepared>,
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
     pub views: [Option<ViewXf>; 2],
+    pub plan_view: Option<ViewXf>,
     pub panel: Option<ParamPanel>,
     pub paused_run: Option<Box<crate::size_run::Editor>>,
     /// The selected tube (an `editable_parts` id), highlighted on the drawing.
@@ -714,6 +718,7 @@ impl BikeCraftApp {
             ctx.set_zoom_factor(self.settings.ui_scale);
             for d in &mut self.docs {
                 d.views = [None; 2];
+                d.plan_view = None;
             }
         }
         // A fetched web table that failed: say so and keep the interface in English.
@@ -877,6 +882,7 @@ impl BikeCraftApp {
             prepared: raster::prepare(&drawing),
             drawing,
             views: [None; 2],
+            plan_view: None,
             panel: None,
             paused_run: None,
             selected: None,
@@ -916,10 +922,12 @@ impl BikeCraftApp {
 
     /// Drop a drag in progress and put back the committed document it was changing,
     /// so the drawing never shows geometry that the history (and Save) lacks.
-    fn cancel_drag(&mut self) {
-        if self.drag.take().is_some() && self.has_doc() && self.doc().document != *self.doc().history.document() {
-            self.doc_mut().document = self.doc().history.document().clone();
-            self.redraw();
+    pub(crate) fn cancel_drag(&mut self) {
+        if let Some(drag) = self.drag.take() {
+            if self.has_doc() && self.doc().document != drag.base {
+                self.doc_mut().document = drag.base;
+                self.redraw();
+            }
         }
     }
 
@@ -1010,6 +1018,7 @@ impl BikeCraftApp {
 
     /// Undo or redo to history step `index`.
     pub fn go_to(&mut self, index: usize) {
+        self.cancel_drag();
         let d = self.doc_mut();
         if d.history.go_to(index) {
             d.document = d.history.document().clone();
@@ -1220,6 +1229,7 @@ impl BikeCraftApp {
     }
 
     pub fn close_panel(&mut self) {
+        self.cancel_drag();
         self.cancel_pick();
         if self.has_doc() {
             self.doc_mut().panel = None;
@@ -1229,6 +1239,7 @@ impl BikeCraftApp {
 
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
+        self.cancel_drag();
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             if !self.panel_pending() {
@@ -1406,6 +1417,16 @@ impl BikeCraftApp {
             }
             return;
         }
+        if key == "diagram_view" && self.panel().is_some_and(|p| p.cmd == "chainstays") {
+            self.cancel_drag();
+            if value == "plan" {
+                self.view3d = false;
+            }
+        }
+        if key == "side" && self.panel().is_some_and(|p| p.cmd == "chainstays") && self.panel_pending() {
+            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            return;
+        }
         if key == "diagram_view" || (key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension")) {
             crate::forms::tubi::restructure(
                 self,
@@ -1427,7 +1448,12 @@ impl BikeCraftApp {
 
     /// An instant field of a form panel (mode, lock, reference) changed.
     pub fn form_instant(&mut self, key: &str, value: &str) {
+        self.cancel_drag();
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        if cmd == "chainstays" && key == "per_side" && self.panel_pending() {
+            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            return;
+        }
         match crate::forms::instant(self, cmd, key, value) {
             Ok(Some((next, detail))) => self.commit(next, cmd, &detail),
             Ok(None) => self.reset_draft(),
@@ -1493,6 +1519,7 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
+        self.cancel_drag();
         if key == "edit_profile" {
             if self.panel_pending() {
                 return;
@@ -1597,8 +1624,10 @@ impl BikeCraftApp {
     pub fn view_mut(&mut self) -> Option<&mut ViewXf> {
         let ws = self.workspace;
         let view3d = self.view3d;
+        let plan = crate::forms::tubi::plan::active(self);
         let d = self.docs.get_mut(self.active)?;
         match ws {
+            0 if plan => d.plan_view.as_mut(),
             0 if !view3d => d.views[0].as_mut(),
             1 => d.views[1].as_mut(),
             _ => None,
@@ -1619,6 +1648,9 @@ impl BikeCraftApp {
     /// Switch workspace. A panel of the workspace left behind closes, unless it
     /// holds typed values: then it waits, hidden, until its workspace returns.
     pub fn set_workspace(&mut self, i: usize) {
+        if self.workspace != i {
+            self.cancel_drag();
+        }
         self.workspace = i.min(WORKSPACES.len() - 1);
         if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_pending() {
             self.close_panel();
@@ -1757,6 +1789,8 @@ impl BikeCraftApp {
                 self.screen = Screen::Work;
                 if self.shows_3d() {
                     self.doc_mut().model.request_fit();
+                } else if crate::forms::tubi::plan::active(self) {
+                    self.doc_mut().plan_view = None;
                 } else {
                     self.doc_mut().views = [None; 2];
                 }
@@ -2263,8 +2297,18 @@ impl BikeCraftApp {
             self.run(Action::ZoomIn, ctx);
         }
         // An open list or menu takes Esc first and closes itself; the window under it stays.
-        if !egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::Escape))) {
-            if self.prompt.is_some() {
+        if (self.drag.is_some() || !egui::Popup::is_any_open(ctx))
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)
+                || i.consume_key(Modifiers::SHIFT, Key::Escape))
+        {
+            if let Some(drag) = &self.drag {
+                let bend = matches!(drag.target, DragTarget::PlanBend { .. });
+                self.cancel_drag();
+                ctx.data_mut(|d| d.remove::<String>(egui::Id::NULL.with("component-drag-error")));
+                if bend {
+                    self.toast(self.lang().t("plan.cancelled"), false);
+                }
+            } else if self.prompt.is_some() {
                 self.prompt = None;
                 self.close_after_save = None;
             } else if self.settings_open {

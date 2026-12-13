@@ -17,6 +17,8 @@ use crate::raster;
 use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
 
+mod chainstay_plan;
+
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     apply_pending_component(app, ui.ctx());
     let t = app.tokens;
@@ -114,14 +116,19 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     if ws.id == "progetto" {
         covered.push(view_bar);
     }
+    let plan = crate::forms::tubi::plan::active(app);
+    if !plan && matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. })) {
+        app.cancel_drag();
+    }
     match (ws.id, app.view3d) {
+        ("progetto", false) if plan => chainstay_plan::show(app, ui, work, fit_area, layout.free, &covered),
         ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free, &covered),
         // The U4 canvases: the 3D view (also Progetto's 2D/3D switch, Q92) and the sheet.
         ("progetto", true) | ("3d", _) => crate::model3d::show(app, ui, work, fit_area, &covered),
         _ => crate::sheet::show(app, ui, work, fit_area, &covered),
     }
     if ws.id == "progetto" {
-        view_bar_ui(app, ui, view_bar);
+        view_bar_ui(app, ui, view_bar, plan);
         app.probe.view_bar = Some(view_bar);
     }
 
@@ -166,7 +173,7 @@ fn is_wheel(unit: egui::MouseWheelUnit, delta: egui::Vec2, source: egui::MouseWh
 /// Canvas navigation (the view no longer follows the panels, so the user moves it):
 /// mouse wheel or pinch zoom around the pointer (⌘/Ctrl + wheel too), two-finger
 /// scroll pans, and so does dragging with the middle button or with Space held.
-/// `view` is the document view to move: 0 Progetto, 1 Disegno. Over `covered`
+/// `view` is the document view to move: 0 Project, 1 Drawing, 2 Chainstay plan. Over `covered`
 /// (panels, view bar, bottom bar) and over any window, menu or popup above the
 /// canvas the wheel and drags are left to them.
 pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[Rect], view: usize) -> egui::Response {
@@ -174,7 +181,8 @@ pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[R
     let typing = ui.ctx().egui_wants_keyboard_input();
     let space = !typing && ui.input(|i| i.key_down(egui::Key::Space));
     let wheel_zooms = app.settings.wheel == WheelMode::Zoom;
-    let hover = ui.input(|i| i.pointer.hover_pos());
+    let touch = ui.input(|i| i.multi_touch()).filter(|_| view == 2);
+    let hover = touch.map(|m| m.center_pos).or_else(|| ui.input(|i| i.pointer.hover_pos()));
     let pointer = hover.unwrap_or(work.center());
     let on_canvas = |p: egui::Pos2| {
         work.contains(p) && !covered.iter().any(|r| r.contains(p)) && ui.ctx().layer_id_at(p).is_none_or(|l| l == ui.layer_id())
@@ -188,6 +196,9 @@ pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[R
         ui.input(|i| {
             // Pinch, and ⌘/Ctrl + wheel (egui folds both into the zoom delta).
             zoom *= i.zoom_delta();
+            if let Some(touch) = touch {
+                pan += touch.translation_delta;
+            }
             for e in &i.events {
                 let egui::Event::MouseWheel { unit, delta, source, modifiers, .. } = e else { continue };
                 if modifiers.command || modifiers.ctrl || modifiers.mac_cmd {
@@ -210,10 +221,11 @@ pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[R
             }
         });
     }
-    let grabbing =
-        from_canvas && (resp.dragged_by(egui::PointerButton::Middle) || (space && resp.dragged_by(egui::PointerButton::Primary)));
-    if grabbing {
-        pan += resp.drag_delta();
+    let grabbing = from_canvas && (resp.dragged_by(egui::PointerButton::Middle)
+        || (space && resp.dragged_by(egui::PointerButton::Primary)));
+    let plan_middle = view == 2 && from_canvas && ui.input(|i| i.pointer.button_down(egui::PointerButton::Middle));
+    if grabbing || plan_middle {
+        pan += if plan_middle { ui.input(|i| i.pointer.delta()) } else { resp.drag_delta() };
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     } else if space && free {
         ui.ctx().set_cursor_icon(CursorIcon::Grab);
@@ -221,7 +233,9 @@ pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[R
     if (zoom - 1.0).abs() < 1e-4 && pan == egui::Vec2::ZERO {
         return resp;
     }
-    if let Some(v) = app.doc_mut().views[view].as_mut() {
+    let doc = app.doc_mut();
+    let camera = if view == 2 { &mut doc.plan_view } else { &mut doc.views[view] };
+    if let Some(v) = camera.as_mut() {
         if (zoom - 1.0).abs() >= 1e-4 {
             v.zoom_at(work, pointer, zoom);
         }
@@ -889,6 +903,10 @@ fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<eg
         .collect()
 }
 
+fn handle_size(ui: &Ui) -> f32 {
+    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) { 44.0 } else { 24.0 }
+}
+
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
     let d = app.doc();
     app.drag = Some(Drag {
@@ -900,6 +918,7 @@ fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, val
         scene: d.drawing.scene.clone(),
         last: None,
         limited: false,
+        rejection: None,
     });
 }
 
@@ -932,6 +951,11 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
             }
             return;
         }
+        DragTarget::PlanBend { scale, .. } => {
+            let step = if ctx.input(|i| i.modifiers.shift) { 0.1 } else { 0.5 };
+            let travel = -f64::from(delta.y) / f64::from(*scale);
+            [drag.start_value + (travel / step).round() * step, 0.0]
+        }
         DragTarget::Node(_) => {
             [(drag.start_xy[0] + delta.x / scale.max(1e-3)) as f64, (drag.start_xy[1] + delta.y / scale.max(1e-3)) as f64]
         }
@@ -943,27 +967,38 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
     let result = match &drag.target {
         DragTarget::Reading(id) => app.engine.set_reading(&drag.base, &drag.scene, id, next[0]),
         DragTarget::Node(id) => app.engine.move_node(&drag.base, &drag.scene, id, next),
+        DragTarget::PlanBend { id, .. } => {
+            if next[0] == drag.start_value { Ok(drag.base.clone()) }
+            else { app.engine.move_plan_bend(&drag.base, &drag.scene, id, next[0]) }
+        }
         DragTarget::Lane { .. } => return,
     };
     let drag = app.drag.as_mut().expect("drag");
     drag.last = Some(next);
+    let plan = matches!(&drag.target, DragTarget::PlanBend { .. });
     match result {
         // A value the solver cannot reach keeps the last valid drawing; the user
         // hears about it once, when the drag ends.
         Ok(doc) => {
+            drag.rejection = None;
             if component {
                 ctx.data_mut(|d| d.remove::<String>(Id::NULL.with("component-drag-error")));
             }
-            app.doc_mut().document = doc;
-            app.redraw();
+            if app.doc().document != doc {
+                app.doc_mut().document = doc;
+                app.redraw();
+            }
         }
         Err(error) => {
             drag.limited = true;
-            if component {
+            if plan {
+                drag.rejection = Some(error);
+            } else if component {
                 ctx.data_mut(|d| d.insert_temp(Id::NULL.with("component-drag-error"), error));
             }
         }
     }
+    if plan { ctx.request_repaint(); }
 }
 
 /// End the drag: one undo step for the whole gesture, if anything changed.
@@ -1001,7 +1036,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         } else if drag.limited {
             app.toast(lang.t("dim_limited"), false);
         }
-    } else if drag.limited {
+    } else if drag.limited && !matches!(drag.target, DragTarget::PlanBend { .. }) {
         app.toast(lang.t("dim_limited"), false);
     }
     let doc = app.doc().document.clone();
@@ -1014,6 +1049,9 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
             format!("{} {}", sd::code(id), app.value_text(id, v))
         }
         DragTarget::Lane { id, .. } => sd::code(id).to_string(),
+        DragTarget::PlanBend { id, .. } => {
+            return chainstay_plan::commit(app, doc, id, drag.start_value);
+        }
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
@@ -1025,7 +1063,8 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
     app.commit(doc, kind, &detail);
 }
 
-fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
+fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, plan: bool) {
+    let rect = if plan { Rect::from_center_size(rect.center(), vec2(48.0, rect.height())) } else { rect };
     let t = app.tokens;
     widgets::paint_card(ui, rect, &t);
     let mut child = ui
@@ -1033,12 +1072,14 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let lang = app.lang();
     child.spacing_mut().item_spacing.x = 4.0;
     // Q92: glance at the frame in 3D without leaving Progetto (placeholder until U4).
-    widgets::segmented(
-        &mut child,
-        Id::NULL.with("view-2d3d"),
-        &mut app.view3d,
-        &[(false, lang.t("view_2d").into()), (true, lang.t("view_3d").into())],
-    );
+    if !plan {
+        widgets::segmented(
+            &mut child,
+            Id::NULL.with("view-2d3d"),
+            &mut app.view3d,
+            &[(false, lang.t("view_2d").into()), (true, lang.t("view_3d").into())],
+        );
+    }
     // Fit view: the only control that moves the view (§3.7 rule 2).
     let fit = Rect::from_center_size(pos2(rect.right() - 24.0, rect.center().y), vec2(28.0, 28.0));
     let tip = format!("{} (⌘0)", lang.t("fit_view"));

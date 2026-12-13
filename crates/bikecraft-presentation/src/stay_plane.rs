@@ -126,6 +126,9 @@ pub struct Plan {
     pub bb_width: f64,
     pub ring: Option<(usize, bool)>,
     pub gaps: Vec<Gap>,
+    /// Projected bend vertices indexed in the order from the front attachment.
+    pub bend_vertices: Vec<Option<[f32; 2]>>,
+    pub centerline: Vec<[f32; 2]>,
 }
 
 pub struct Gap {
@@ -134,6 +137,12 @@ pub struct Gap {
     pub at: [f64; 2],
     pub lower: f64,
     pub upper: f64,
+}
+
+/// The same clearance interval used by the drawing sheet, in millimetres.
+pub fn clearance(scene: &Value, role: &str, ring: bool) -> Option<[f64; 2]> {
+    super::builder_readings::stay_gap(scene, role, ring)
+        .map(|row| [n(&row["lower_mm"]), n(&row["upper_mm"])])
 }
 
 pub fn plan(
@@ -239,6 +248,28 @@ pub fn plan(
         )
         .unwrap();
     }
+    let selected = &rear["stays"][format!("{family}_{}", if drive { "drive" } else { "left" })];
+    let project = |point: &Value| {
+        let [x, y, _] = p(point);
+        [x as f32, -y as f32]
+    };
+    let bend_vertices = selected["segments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, s)| s["kind"] == "arc")
+        .map(|(index, arc)| {
+            (selected["catalog_tube"].is_null() && super::tube_bend::projects_as_curve(arc, false))
+                .then(|| project(&selected["points"][(index + 1) / 2]))
+        })
+        .collect();
+    let centerline = selected["samples"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(project)
+        .collect();
     Ok(Plan {
         markup,
         axle_x,
@@ -248,6 +279,8 @@ pub fn plan(
         bb_width: spec.bb_width,
         ring,
         gaps,
+        bend_vertices,
+        centerline,
     })
 }
 
@@ -354,6 +387,58 @@ mod tests {
         add["document"]["frame"]["constraints"]["frame_locked"] = json!(true);
         assert!(tube_bend::change(&add, &res).is_err());
     }
+    #[test]
+    fn exact_chainstay_plan_offset_preserves_the_other_bend_parameters() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/rear_clearance_assumed_29.json"
+        ))
+        .unwrap();
+        let rear = "/frame/geometry/rear_triangle";
+        let stays = doc.pointer_mut(rear).unwrap();
+        stays["stays"]["chain_drive"]["bends"] = json!([{
+            "offset_y_mm": -10.0, "offset_z_mm": 4.0, "fraction": 0.53, "radius_mm": 100.0,
+        }]);
+        mirror(stays, "chain_drive");
+        let start = preview(&doc, "top", &res).unwrap();
+        let c = &start["controls"];
+        let values = json!({"reach":c["reach"], "stack":c["stack"], "chainstay":c["chainstay"], "bb_drop":c["bb_drop"]});
+        let make_input = |doc: &Value, offset: f64| {
+            json!({"document":doc,"view":"top","node":"bend:chainstay_drive:0",
+                "values":values,"target":[500., 500.],"lateral_offset_mm":offset})
+        };
+        let moved = direct_edit::preview(&make_input(&doc, -12.1), &res).unwrap();
+        let updated = moved["document"].pointer(rear).unwrap();
+        let before = doc.pointer(rear).unwrap();
+        let drive = &updated["stays"]["chain_drive"]["bends"][0];
+        let untouched = &before["stays"]["chain_drive"]["bends"][0];
+        for field in ["fraction", "radius_mm", "offset_z_mm"] {
+            assert_eq!(drive[field], untouched[field]);
+        }
+        assert_eq!(drive["offset_y_mm"], -12.1);
+        assert_eq!(
+            updated["stays"]["chain_left"]["bends"][0]["offset_y_mm"],
+            12.1
+        );
+        assert_eq!(moved["chain_out_of_plane"], true);
+
+        doc.pointer_mut(rear).unwrap()["chain_stays_per_side"] = json!(true);
+        let solo = direct_edit::preview(&make_input(&doc, -11.5), &res).unwrap();
+        let updated = solo["document"].pointer(rear).unwrap();
+        assert_eq!(
+            updated["stays"]["chain_left"],
+            doc.pointer(rear).unwrap()["stays"]["chain_left"]
+        );
+        assert!(direct_edit::preview(&make_input(&doc, -201.0), &res).is_err());
+        let mut side = make_input(&doc, -11.5);
+        side["view"] = json!("side");
+        assert!(direct_edit::preview(&side, &res).is_err());
+    }
+
     #[test]
     fn chain_plane_edits_share_the_analytic_path_and_obey_locks() {
         check_stay_plane("top", "chain");
