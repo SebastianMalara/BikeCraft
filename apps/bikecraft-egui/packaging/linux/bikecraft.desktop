@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BikeCraft
+Comment=Design bicycle frames
+Exec=bikecraft %f
+Icon=bikecraft
+Terminal=false
+Categories=Graphics;Engineering;
+MimeType=application/x-bikecad-project;
