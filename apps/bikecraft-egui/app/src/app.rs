@@ -938,6 +938,9 @@ impl BikeCraftApp {
     }
 
     pub fn switch_to(&mut self, i: usize) {
+        // A change waiting for the library's lock keeps its tab until it has
+        // run or is stopped.
+        let i = if crate::forms::componenti::deferred::parked(self) { self.active } else { i };
         if i < self.docs.len() && i != self.active {
             self.cancel_drag();
             self.active = i;
@@ -953,6 +956,10 @@ impl BikeCraftApp {
     /// Close tab `i`, asking first when it has unsaved changes.
     pub fn request_close(&mut self, i: usize) {
         let Some((id, dirty)) = self.docs.get(i).map(|d| (d.id, d.dirty())) else { return };
+        // Another tab waits for the change in view to run or be stopped.
+        if i != self.active && crate::forms::componenti::deferred::parked(self) {
+            return;
+        }
         // My parts' unsaved work, or a change waiting for the library, is in
         // the panel, not the project: the panel asks or waits first, and the
         // tab closes on the next ×.
@@ -1636,7 +1643,9 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
-        if crate::forms::componenti::deferred::parked(self) {
+        // While a change waits, only what the frozen form leaves on works
+        // (Try again of a failed load).
+        if crate::forms::componenti::deferred::parked(self) && !self.form().is_some_and(|f| f.field(key).is_some_and(|f| f.enabled)) {
             return;
         }
         if key == "edit_profile" {

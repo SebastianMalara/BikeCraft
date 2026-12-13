@@ -109,13 +109,14 @@ pub fn parked(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| p.sel.contains_key(PENDING))
 }
 
-/// A waiting change shows as such: every field off, and why.
+/// A waiting change shows as such: every field off but Try again of a failed
+/// load, and why.
 pub fn freeze(c: &Ctx, form: &mut Form) {
     if !c.sel.contains_key(PENDING) {
         return;
     }
     for f in &mut form.fields {
-        f.enabled = false;
+        f.enabled = f.key == "parts.retry";
     }
     // Until My parts is here, its loading note says why.
     if ready(c.app) {
@@ -237,9 +238,11 @@ pub fn dirty(app: &BikeCraftApp) -> bool {
 }
 
 /// Whether panel `p`, in any tab, holds My parts work that closing its tab
-/// would lose: a change waiting for the lock, or the editor's unsaved values.
+/// would lose: a change waiting for the lock, or the editor's unsaved values,
+/// typed ones included.
 pub fn unsaved(p: &ParamPanel) -> bool {
-    p.sel.contains_key(PENDING) || editing(p).is_some_and(|edit| edit["dirty"] == true)
+    let typed = p.draft.iter().zip(&p.draft_base).any(|(d, base)| d.trim() != base.trim());
+    p.sel.contains_key(PENDING) || editing(p).is_some_and(|edit| edit["dirty"] == true || typed)
 }
 
 /// The panel selector of an action asked for before My parts was here, or

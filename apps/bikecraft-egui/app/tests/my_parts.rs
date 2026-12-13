@@ -648,6 +648,11 @@ fn closing_with_unsaved_work_asks_and_apply_saves_the_draft() {
     a.pending_cmd = None;
     a.dismiss_panel();
     assert!(a.panel().is_none(), "saved work closes at once");
+    // Typed and still in the field (⌘W from inside it): the tab asks too.
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", "Acme");
+    a.request_close(0);
+    assert_eq!((a.docs.len(), a.pending_cmd), (1, Some("dismiss")));
 }
 
 /// The Fork card's Add your own fork starts from the mounted fork's values.
@@ -1972,4 +1977,50 @@ fn esc_on_the_pending_question_keeps_the_typed_value() {
     assert_eq!((a.pending_cmd, a.panel().map(|p| p.cmd)), (None, Some("fork")));
     let i = a.form().unwrap().fields.iter().position(|f| f.key == "fork_offset").unwrap();
     assert_eq!(a.panel().unwrap().draft[i], "48", "the typed value stays");
+}
+
+/// Review round 4, #33: while a change waits for the lock its tab stays in
+/// view: switching to or closing another tab waits, and the destination asked
+/// meanwhile is kept.
+#[test]
+fn a_waiting_change_keeps_its_tab() {
+    use bikecraft_egui::forms::componenti::deferred;
+    use bikecraft_egui::store::Files;
+    let dir = std::env::temp_dir().join(format!("bikecraft-tab-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let mut a = app();
+    a.store = Box::new(Files(dir.clone()));
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    a.switch_to(0);
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", "Acme");
+    let other = Files(dir.clone()).hold(KEY).unwrap();
+    act(&mut a, "mine.save");
+    a.dismiss_panel();
+    a.switch_to(1);
+    a.request_close(1);
+    assert_eq!((a.active, a.docs.len(), a.pending_cmd), (0, 2, Some("dismiss")));
+    drop(other);
+    deferred::frame(&mut a, &egui::Context::default());
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+    assert!(a.panel().is_none(), "then it closes");
+    a.switch_to(1);
+    assert_eq!(a.active, 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Review round 4, #34: a load that failed while Add your own waited for it
+/// keeps Try again on; the start still waits (the web smoke runs it).
+#[test]
+fn a_failed_load_keeps_try_again_while_the_start_waits() {
+    use bikecraft_egui::forms::{componenti::deferred, Ctx, Field, Form};
+    let a = app();
+    let sel = [("parts.pending".to_owned(), "mine.start".to_owned())].into();
+    let c = Ctx { lang: Lang::En, units: a.settings.units, app: &a, sel: &sel };
+    let mut form = Form::default();
+    form.push(Field::new("parts.retry", "Try again", Kind::Button, ""));
+    form.push(Field::new("view", "View", Kind::Button, ""));
+    deferred::freeze(&c, &mut form);
+    assert!(form.field("parts.retry").unwrap().enabled);
+    assert!(!form.field("view").unwrap().enabled);
 }

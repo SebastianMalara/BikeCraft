@@ -147,10 +147,16 @@ const typing = page => page.evaluate(() => document.activeElement && document.ac
         await marked(t.page, 'bikecraft-parts-en-ready');
         await t.context.close();
 
-        // Add your own fork before the module is here: the editor opens once it is.
-        const c = await open(browser, '?lang=en&screen=work&panel=fork', route => setTimeout(() => route.continue(), 2500));
+        // Add your own fork before the module is here: its load fails, Try
+        // again stays on, and the editor opens once the module is here.
+        let coldFail = true;
+        const c = await open(browser, '?lang=en&screen=work&panel=fork', route => (coldFail ? route.abort() : setTimeout(() => route.continue(), 2500)));
         await c.page.waitForTimeout(500);
         await click(c.page, ADD_FORK);
+        await c.page.waitForTimeout(1000);
+        await shot(c.page, 'cold-fork-failed.png');
+        coldFail = false;
+        await click(c.page, RETRY);
         assert.equal(await c.page.evaluate(n => performance.getEntriesByName(n).length, MODULE), 0, 'clicked while loading');
         await marked(c.page, MODULE);
         await c.page.waitForTimeout(800);
@@ -176,7 +182,7 @@ const typing = page => page.evaluate(() => document.activeElement && document.ac
         await other.evaluate(() => window.release());
         await c.page.waitForFunction(k => (localStorage.getItem(k) || '').includes('Acme'), KEY, { timeout: 5000 });
         await shot(c.page, 'saved-after-lock.png');
-        assert.deepEqual(c.seen.errors, []);
+        assert.deepEqual(c.seen.errors.filter(e => !/Failed to load resource|ERR_FAILED|net::/.test(e)), []);
         await c.context.close();
         console.log('parts-web: ok');
     } finally {
