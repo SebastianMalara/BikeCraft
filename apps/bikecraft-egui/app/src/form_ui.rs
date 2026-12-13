@@ -537,7 +537,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
-        app.reset_draft();
+        // Fields came or went (My parts arrived, a newer revision appeared).
+        app.refresh_draft();
         draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
         if draft.len() != form.fields.len() {
             return;

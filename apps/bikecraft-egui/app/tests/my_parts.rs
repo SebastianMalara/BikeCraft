@@ -1276,3 +1276,80 @@ fn a_change_starts_from_the_stored_library() {
     assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
     let _ = fs::remove_dir_all(dir);
 }
+
+/// Review finding 19: changing one tube's supplier keeps the other tube's
+/// pick, and Apply sets both in one step, in either order.
+#[test]
+fn a_supplier_change_keeps_the_other_tubes_pick() {
+    for mine_first in [true, false] {
+        let mut a = app();
+        let part = fixture("tube-datasheet.bcpart.json");
+        let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+        a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+        let down = a.doc().document["geometry"]["down_tube"]["code"].as_str().unwrap().to_owned();
+        // Long enough for the down tube.
+        let length = |code: &str| bikecraft_core::parts::stock(None, code, a.engine.resources()).unwrap().length;
+        let tubes = a.engine.tubes();
+        let other = tubes
+            .iter()
+            .filter(|t| t.code != down && !t.supplier.is_empty())
+            .max_by(|x, y| length(&x.code).total_cmp(&length(&y.code)))
+            .unwrap()
+            .clone();
+        a.open_command("tube_catalog");
+        for step in if mine_first { [0, 1] } else { [1, 0] } {
+            if step == 0 {
+                choose(&mut a, "top_tube.supplier", "mine");
+                typ(&mut a, "top_tube", &format!("mine:{id}"));
+            } else {
+                choose(&mut a, "down_tube.supplier", &other.supplier);
+                typ(&mut a, "down_tube", &other.code);
+            }
+        }
+        let steps = a.doc().history.steps().len();
+        assert!(a.apply_panel(), "{:?}", error(&a));
+        assert_eq!(a.doc().history.steps().len(), steps + 1, "one step");
+        let geometry = &a.doc().document["geometry"];
+        assert!(geometry["top_tube"]["code"].as_str().unwrap().starts_with(&format!("user:{id}@")), "mine first: {mine_first}");
+        assert_eq!(geometry["down_tube"]["code"], json!(other.code), "mine first: {mine_first}");
+    }
+}
+
+/// Review finding 20: texts or fields that arrive while a pick is open keep it.
+#[test]
+fn late_texts_and_fields_keep_what_is_typed() {
+    let mut h = harness();
+    let a = h.state_mut().as_mut().unwrap();
+    let part = fixture("tube-datasheet.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    a.open_command("tube_catalog");
+    typ(a, "top_tube", &format!("mine:{id}"));
+    assert!(a.apply_panel());
+    let down = a.doc().document["geometry"]["down_tube"]["code"].as_str().unwrap().to_owned();
+    let other = a.engine.tubes().iter().find(|t| t.code != down).unwrap().code.clone();
+    a.open_command("tube_catalog");
+    h.step();
+    let a = h.state_mut().as_mut().unwrap();
+    typ(a, "down_tube", &other);
+    // A text table arrives (as a fetched language or My parts' texts do).
+    let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+    h.step();
+    let a = h.state_mut().as_mut().unwrap();
+    assert_eq!(field_draft(a, "down_tube"), other, "after the texts");
+    // A newer revision appears: Update and Keep join the form.
+    let mut newer = part.clone();
+    newer["revision"] = json!(2);
+    newer["record"]["label"] = json!("Second batch");
+    a.store.set(KEY, &stored(&[newer])).unwrap();
+    h.step();
+    let a = h.state_mut().as_mut().unwrap();
+    assert!(a.form().unwrap().field(&format!("mine.update.top_tube|{id}")).is_some());
+    assert_eq!(field_draft(a, "down_tube"), other, "after the new fields");
+}
+
+/// The text in the open panel for a field (what is typed or picked).
+fn field_draft(a: &BikeCraftApp, key: &str) -> String {
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
+    a.panel().unwrap().draft[i].clone()
+}

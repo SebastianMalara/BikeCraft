@@ -171,6 +171,10 @@ pub struct ParamPanel {
     pub target: Option<&'static str>,
     /// Typed text per field of the primary-dimensions form, in display units.
     pub draft: Vec<String>,
+    /// A form panel's field keys and shown texts when `draft` was last reset:
+    /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
+    pub draft_keys: Vec<String>,
+    pub draft_base: Vec<String>,
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
@@ -754,7 +758,8 @@ impl BikeCraftApp {
         for i in 0..self.docs.len() {
             self.redraw_doc(i);
         }
-        self.reset_draft();
+        // Texts that arrive late (a fetched language, My parts) keep what is typed.
+        self.refresh_draft();
     }
 
     /// Starter projects (id, name, description) in the interface language: Studio's
@@ -1062,13 +1067,48 @@ impl BikeCraftApp {
     }
 
     fn panel_texts(&self) -> Vec<String> {
+        self.panel_fields().1
+    }
+
+    /// The open panel's field keys (forms only) and shown texts.
+    fn panel_fields(&self) -> (Vec<String>, Vec<String>) {
         match self.panel() {
-            Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| self.field_text(f)).collect(),
+            Some(p) if p.cmd == "primary" => (Vec::new(), PRIMARY.iter().map(|f| self.field_text(f)).collect()),
             Some(ParamPanel { cmd: "dimension", target: Some(id), sel, .. }) if !sel.contains_key("member") => {
-                vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
+                (Vec::new(), vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))])
             }
-            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| f.value).collect()).unwrap_or_default(),
-            None => Vec::new(),
+            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| (f.key, f.value)).unzip()).unwrap_or_default(),
+            None => Default::default(),
+        }
+    }
+
+    /// [`Self::reset_draft`] for a form that changed under the typing (a
+    /// filter, or texts and fields that arrived later): what was typed or
+    /// picked stays on its field while the form has it, a choice while it
+    /// still offers it.
+    pub fn refresh_draft(&mut self) {
+        let edits: Vec<(String, String)> = self
+            .panel()
+            .map(|p| {
+                let typed = p.draft_keys.iter().zip(&p.draft_base).zip(&p.draft);
+                typed.filter(|((_, base), text)| base.trim() != text.trim()).map(|((key, _), text)| (key.clone(), text.clone())).collect()
+            })
+            .unwrap_or_default();
+        self.reset_draft();
+        if edits.is_empty() {
+            return;
+        }
+        let Some(form) = self.form() else { return };
+        let Some(p) = self.panel_mut() else { return };
+        for (key, text) in edits {
+            let Some(i) = form.fields.iter().position(|f| f.key == key) else { continue };
+            let offered = match &form.fields[i].kind {
+                crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options) => options.iter().any(|(v, _)| *v == text),
+                _ => true,
+            };
+            if let (true, Some(draft)) = (offered, p.draft.get_mut(i)) {
+                *draft = text;
+            }
         }
     }
 
@@ -1076,7 +1116,7 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        let texts = self.panel_texts();
+        let (keys, texts) = self.panel_fields();
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
@@ -1089,6 +1129,8 @@ impl BikeCraftApp {
                 };
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
+            p.draft_keys = keys;
+            p.draft_base = texts.clone();
             p.draft = texts;
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
@@ -1445,7 +1487,12 @@ impl BikeCraftApp {
             }
             p.sel.insert(key.to_owned(), value);
         }
-        self.reset_draft();
+        // A supplier only filters the list: the other tube's pick stays.
+        if key.ends_with(".supplier") {
+            self.refresh_draft();
+        } else {
+            self.reset_draft();
+        }
     }
 
     /// An instant field of a form panel (mode, lock, reference) changed.
