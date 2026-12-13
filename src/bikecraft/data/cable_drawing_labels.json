@@ -226,12 +226,12 @@
     "Posição (mm)"
   ],
   "clock": [
-    "Angolo (°)",
-    "Clock (°)",
-    "Winkel (°)",
-    "Ángulo (°)",
-    "Angle (°)",
-    "Ângulo (°)"
+    "Dal lato trasmissione (°)",
+    "From drive side (°)",
+    "Ab Antriebsseite (°)",
+    "Desde la transmisión (°)",
+    "Depuis le côté chaîne (°)",
+    "Do lado da transmissão (°)"
   ],
   "size": [
     "Asola (mm)",
@@ -354,12 +354,20 @@
     "Tipo"
   ],
   "angle": [
-    "Angolo dall’alto (°)",
-    "Angle from top (°)",
-    "Winkel von oben (°)",
-    "Ángulo desde arriba (°)",
-    "Angle depuis le haut (°)",
-    "Ângulo a partir do topo (°)"
+    "Da ALTO ·",
+    "From TOP ·",
+    "Ab OBEN ·",
+    "Desde ARRIBA ·",
+    "Depuis le HAUT ·",
+    "A partir do TOPO ·"
+  ],
+  "use_for_wrap": [
+    "usa per la dima (°)",
+    "use for wrap (°)",
+    "für die Schablone (°)",
+    "para la plantilla (°)",
+    "pour le gabarit (°)",
+    "para o gabarito (°)"
   ],
   "thread": [
     "Filetto",

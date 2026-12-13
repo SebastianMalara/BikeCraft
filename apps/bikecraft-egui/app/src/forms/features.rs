@@ -90,8 +90,7 @@ impl Item<'_> {
     fn cuts_wall(&self) -> bool {
         if self.mount {
             self.report["tube_hole_mm"].is_number()
-                && matches!(self.tube(), "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell")
-                && matches!(self.report["placement"]["section_kind"].as_str(), Some("round" | "oval"))
+                && bikecraft_presentation::boss_cuts_wall(self.tube(), &self.report["placement"]["section_kind"])
         } else {
             self.report["tool"]["cut_limits"].as_array().is_some_and(Vec::is_empty)
         }
@@ -959,7 +958,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 // ----- markers (drawing and 3D) ----------------------------------------------------------
 
 /// Each feature's resolved surface points (one per boss), model millimetres.
-pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3])> {
+pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3], bool)> {
     let point = |v: &Value| Some([v[0].as_f64()? as f32, v[1].as_f64()? as f32, v[2].as_f64()? as f32]);
     let mut out = Vec::new();
     for item in items(app) {
@@ -968,7 +967,7 @@ pub fn markers(app: &BikeCraftApp) -> Vec<(String, [f32; 3])> {
         if points.is_empty() {
             points.extend(point(&item.report["placement"]["surface_mm"]));
         }
-        out.extend(points.into_iter().map(|p| (item.key.clone(), p)));
+        out.extend(points.into_iter().map(|p| (item.key.clone(), p, item.cuts_wall())));
     }
     out
 }
@@ -1040,13 +1039,18 @@ const HIT_RADIUS: f32 = 8.0;
 
 /// Paint the markers through `project` (model millimetres to the screen); the
 /// selected feature of an open Features panel is drawn larger.
-pub fn paint(app: &BikeCraftApp, painter: &egui::Painter, markers: &[(String, [f32; 3])], project: impl Fn([f32; 3]) -> Pos2) {
+pub fn paint(app: &BikeCraftApp, painter: &egui::Painter, markers: &[(String, [f32; 3], bool)], project: impl Fn([f32; 3]) -> Pos2) {
     let t = app.tokens;
     let chosen = app.panel().filter(|p| p.cmd == "features").and_then(|p| p.sel.get("item").cloned());
-    for (key, p) in markers {
+    for (key, p, cut) in markers {
         let at = project(*p);
         let r = if chosen.as_ref() == Some(key) { MARKER_RADIUS * 1.6 } else { MARKER_RADIUS };
-        painter.circle(at, r, t.accent.gamma_multiply(0.85), Stroke::new(1.0, t.on_accent));
+        if *cut {
+            painter.circle(at, r, t.accent.gamma_multiply(0.85), Stroke::new(1.0, t.on_accent));
+        } else {
+            painter.circle_stroke(at, r + 1., Stroke::new(3., t.on_accent));
+            painter.circle_stroke(at, r + 1., Stroke::new(1.5, t.accent));
+        }
     }
     if let Some(item) = chosen.and_then(|key| items(app).into_iter().find(|i| i.key == key)) {
         position_dimension(app, painter, &item, &project);
@@ -1083,10 +1087,10 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
 }
 
 /// The feature whose marker is under `at`, if any.
-pub fn hit(markers: &[(String, [f32; 3])], at: Pos2, project: impl Fn([f32; 3]) -> Pos2) -> Option<String> {
+pub fn hit(markers: &[(String, [f32; 3], bool)], at: Pos2, project: impl Fn([f32; 3]) -> Pos2) -> Option<String> {
     markers
         .iter()
-        .map(|(key, p)| (key, project(*p).distance(at)))
+        .map(|(key, p, _)| (key, project(*p).distance(at)))
         .filter(|(_, d)| *d <= HIT_RADIUS)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(key, _)| key.clone())

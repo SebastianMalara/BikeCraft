@@ -268,8 +268,9 @@ fn markers_open_the_editor_and_the_tree_groups_features_by_tube() {
     let markers = features::markers(a);
     // Two bosses, one port, one guide.
     assert_eq!(markers.len(), 4, "{markers:?}");
+    assert_eq!(markers.iter().filter(|m| m.2).count(), 3);
     let surface = point(&solved(a, "guides", "guida-1")["placement"]["surface_mm"]);
-    let at = markers.iter().find(|(k, _)| k == "g:guida-1").unwrap().1;
+    let at = markers.iter().find(|(k, ..)| k == "g:guida-1").unwrap().1;
     assert_eq!(at.map(f64::from), surface.map(|v| f64::from(v as f32)));
 
     // A side projection: the marker under the pointer wins; elsewhere, none.
@@ -455,7 +456,7 @@ fn project_click_selects_the_same_record_and_quarter_turn_as_the_hole_table() {
         h.step();
     }
     let a = app(&mut h);
-    let at = features::markers(a).into_iter().find(|(k, _)| k == "m:attacco-1").unwrap().1;
+    let at = features::markers(a).into_iter().find(|(k, ..)| k == "m:attacco-1").unwrap().1;
     let sheet = a.probe.sheet.unwrap();
     let vb = a.doc().drawing.view_box;
     let pos = sheet.min + egui::vec2(at[0] - vb[0], -at[2] - vb[1]) * (sheet.width() / vb[2]);
@@ -505,7 +506,7 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
     let a = app(&mut h);
     add(a, "down-tube-shifters");
     let id = "attacco-1";
-    assert_eq!(features::markers(a).iter().filter(|(k, _)| k == "m:attacco-1").count(), 2);
+    assert_eq!(features::markers(a).iter().filter(|(k, ..)| k == "m:attacco-1").count(), 2);
     assert!(features::outlines(a).is_empty());
     assert!(a.form().unwrap().field("r.section").is_some());
     set(a, "from_head", "135");

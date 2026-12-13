@@ -74,13 +74,19 @@ fn label(key: &str) -> Cell {
         .cloned()
         .unwrap_or_else(|| raw(key))
 }
-fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) {
+fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) -> usize {
     let (visible, attrs) = drawing_copy(style, value.each_ref().map(String::as_str), "text");
     write!(
         svg,
         r#"<text x="{x:.2}" y="{y:.2}"{attrs}>{visible}</text>"#
     )
     .unwrap();
+    // A printed sheet only needs room for its own language.
+    if style.scale.is_none() {
+        value.iter().map(|s| s.chars().count()).max().unwrap()
+    } else {
+        visible.chars().count()
+    }
 }
 
 /// Lays out a table of localized cells from `y` and returns the next free line.
@@ -98,8 +104,9 @@ fn table(
     for i in 0..rows[0].len() {
         let mut width = 0;
         for (j, row) in rows.iter().enumerate() {
-            cell(svg, left, y + j as f64 * line_height, style, &row[i]);
-            width = width.max(row[i].iter().map(|s| s.chars().count()).max().unwrap());
+            if !row[i][0].is_empty() {
+                width = width.max(cell(svg, left, y + j as f64 * line_height, style, &row[i]));
+            }
         }
         left += (width as f64 * 0.68 + 1.) * font;
     }
@@ -107,16 +114,20 @@ fn table(
     y + rows.len() as f64 * line_height
 }
 
-/// A port's schedule clock: a legacy port's own, a placed port's from its
-/// resolved guide, so the column keeps one convention (0 on the drive side).
-fn clock(layout: &Value, hole: &Value) -> f64 {
-    hole["clock_deg"].as_f64().unwrap_or_else(|| {
-        let guides = layout["guides"].as_array().into_iter().flatten();
-        let guide = guides.into_iter().find(|g| g["id"] == hole["id"]);
-        guide
-            .and_then(|g| bikecraft_core::schedule_clock(&g["placement"]))
-            .unwrap_or(f64::NAN)
-    })
+/// Hosts and sections supported by the boss preview in Studio and its drawings.
+pub fn boss_cuts_wall(host: &str, section: &Value) -> bool {
+    matches!(
+        host,
+        "top_tube" | "down_tube" | "seat_tube" | "head_tube" | "bb_shell"
+    ) && matches!(section.as_str(), Some("round" | "oval"))
+}
+
+fn angle(degrees: Option<f64>) -> Cell {
+    raw(&degrees.map_or("—".into(), |a| format!("{a:.1}")))
+}
+
+fn schedule_font(style: Style) -> f64 {
+    style.scale.map_or(11., |scale| 2.7 * f64::from(scale))
 }
 
 /// Slot length × width, plus the end radius when it is not a full round
@@ -164,7 +175,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     if holes.is_empty() && !internal && !clip_on && !failed && classified.is_empty() {
         return;
     }
-    let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
+    let font = schedule_font(style);
     let line_height = font * 1.5;
     let x = bounds[0] + 12.;
     let mut y = bounds[1] + bounds[3] + line_height;
@@ -187,6 +198,13 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
         .map(label)
         .to_vec()];
         for h in holes {
+            let clock = h["clock_deg"].as_f64().or_else(|| {
+                let guide = layout["guides"]
+                    .as_array()?
+                    .iter()
+                    .find(|g| g["id"] == h["id"])?;
+                bikecraft_core::schedule_clock(&guide["placement"])
+            });
             let refs = h["routes"].as_array().unwrap();
             let tool = &h["tool"];
             let empty = [Value::Null];
@@ -202,7 +220,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                     label(r["routing"].as_str().unwrap_or("—")),
                     label(h["tube"].as_str().unwrap()),
                     raw(&format!("{:.1}", n(&h["station_mm"]))),
-                    raw(&format!("{:.1}", clock(layout, h))),
+                    angle(clock),
                     raw(&tool["tool_angle_deg"]
                         .as_f64()
                         .map_or("—".into(), |a| format!("{a:.1}°"))),
@@ -261,12 +279,15 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
     if holes.is_empty() && pairs.is_empty() {
         return;
     }
-    let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
+    let font = schedule_font(style);
     let mut rows = vec![[
-        "hole", "type", "tube", "station", "angle", "size", "thread", "tool",
+        "hole", "type", "tube", "station", "angle", "size", "thread", "tool", "status",
     ]
     .map(label)
     .to_vec()];
+    let mut second_line = vec![raw(""); rows[0].len()];
+    second_line[4] = label("use_for_wrap");
+    rows.push(second_line);
     let number =
         |v: &Value, unit: &str| v.as_f64().map_or("—".into(), |x| format!("{x:.1}{unit}"));
     for h in &holes {
@@ -282,13 +303,25 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
             label(kind),
             label(h["host"].as_str().unwrap_or("")),
             raw(&number(&h["station_mm"], "")),
-            raw(&number(&h["angle_deg"], "")),
+            angle(h["angle_deg"].as_f64()),
             raw(&h["diameter_mm"].as_f64().map_or_else(
                 || format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"])),
                 |d| format!("Ø{d}"),
             )),
             raw(&h["thread"].as_str().unwrap_or("—").replace('_', " ")),
             raw(&number(&h["tool_angle_deg"], "°")),
+            match kind {
+                "boss"
+                    if !boss_cuts_wall(
+                        h["host"].as_str().unwrap_or_default(),
+                        &h["section_kind"],
+                    ) =>
+                {
+                    label("marker_only")
+                }
+                "boss" | "slot" | "relief" => label("cad_cut"),
+                _ => label(h["port_status"].as_str().unwrap_or("—")),
+            },
         ]);
     }
     if !pairs.is_empty() {
@@ -299,13 +332,14 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
             let at = &b["placement"];
             rows.push(vec![
                 raw(at["feature_id"].as_str().unwrap_or_default()),
-                label("braze_only"),
+                label("boss"),
                 label("down_tube"),
                 raw(&number(&at["station_mm"], "")),
                 raw(&number(&at["angle_deg"], "°")),
                 raw("—"),
                 raw("M5"),
                 raw("—"),
+                label("braze_only"),
             ]);
         }
     }

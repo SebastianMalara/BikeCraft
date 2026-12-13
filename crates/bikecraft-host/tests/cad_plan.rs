@@ -656,7 +656,8 @@ fn drawing_sheet_lists_the_holes_to_drill() {
         "M5",
         "10 × 5",
         "30.0°",
-        "Angolo dall’alto (°)",
+        "Da ALTO ·",
+        "usa per la dima (°)",
     ] {
         assert!(table.contains(text), "{text}");
     }

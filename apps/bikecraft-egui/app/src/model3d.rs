@@ -775,6 +775,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     crate::forms::features::paint_outlines(app, &painter, |p| view.project(p).0);
     let markers = crate::forms::features::markers(app);
     crate::forms::features::paint(app, &painter, &markers, |p| view.project(p).0);
+    if markers.iter().any(|m| !m.2) {
+        let at = room.left_bottom() + vec2(16., -18. - if overlay.slider.is_some() { 56. } else { 0. });
+        painter.circle_stroke(at, 4.5, Stroke::new(1.5, t.accent));
+        painter.text(at + vec2(10., 0.), Align2::LEFT_CENTER, app.lang().t("section.marker"), theme::font(size::FONT_SMALL), t.text);
+    }
     if let Some(note) = note {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(banner.shrink(6.0)));
         egui::Frame::new().fill(t.panel).inner_margin(6).corner_radius(size::RADIUS_MD).show(&mut child, |ui| {
