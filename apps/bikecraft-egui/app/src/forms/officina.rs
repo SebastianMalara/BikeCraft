@@ -743,7 +743,8 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
                 || "—".into(),
                 |n| {
                     let mm = format!("{n:.1}");
-                    let mm = if lang == Lang::En { mm } else { mm.replace('.', ",") };
+                    let mm = if mm == "-0.0" { "0.0" } else { &mm };
+                    let mm = if lang == Lang::En { mm.to_owned() } else { mm.replace('.', ",") };
                     format!("{mm} mm")
                 },
             )
@@ -2590,7 +2591,12 @@ mod tests {
             "id":"shift", "hardware":{"routing":"exposed"},
             "station_mm":112.47, "edges_mm":[-21.26, 13.0], "spacing_mm":4.24,
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
-                "contact":true, "gap_mm":-3.46, "lever_deg":10.25, "steering_deg":-2.}
+            "contact":true, "gap_mm":-3.46, "lever_deg":10.25, "steering_deg":-2.}
+        },{
+            "id":"touching", "hardware":{"routing":"exposed"},
+            "station_mm":212., "edges_mm":[-0.0, -0.04], "spacing_mm":-0.04,
+            "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
+                "contact":true, "gap_mm":-0.04, "lever_deg":10., "steering_deg":-2.}
         }]});
         let table = joint_table(Lang::It, &report, "abcdef012345");
         let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
@@ -2598,7 +2604,9 @@ mod tests {
         for value in ["112,5 mm", "-21,3 mm", "13,0 mm", "4,2 mm", "-3,5 mm"] {
             assert!(svg.contains(value), "{value}: {svg}");
         }
-        assert_eq!(report["trunnions"][0]["edges_mm"][0], -21.26);
+        assert!(svg.contains("R 0,0 mm / L 0,0 mm"), "{svg}");
+        assert!(!svg.contains("-0,0 mm"), "{svg}");
+        assert!(table.notes.iter().any(|(warning, note)| *warning && note == "Luce minima 0,0 mm"));
     }
 
     /// #240: the printed plan lists the same pieces, sources, stock and offcuts

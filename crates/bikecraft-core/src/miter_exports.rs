@@ -2353,8 +2353,19 @@ mod tests {
 
     #[test]
     fn loose_size_wraps_keep_the_s_and_xl_revisions_together() {
-        for size in ["S (-1)", "XL (2)"] {
-            let project = format!("Endurance Workshop Frame / {size}");
+        let long = "Endurance Workshop Frame / YYYYYYYYYYYYYYY (2)";
+        for (project, expected) in [
+            ("Ridge / S (-1)", vec!["Ridge / S (-1) / r0123456789ab"]),
+            (
+                "Endurance Workshop Frame / S (-1)",
+                vec!["Endurance Workshop Frame / S (-1)", "r0123456789ab"],
+            ),
+            (
+                "Endurance Workshop Frame / XL (2)",
+                vec!["Endurance Workshop Frame / XL (2)", "r0123456789ab"],
+            ),
+            (long, vec![&long[..38], "YYYY (2) / r0123456789ab"]),
+        ] {
             let stamp = format!("{project} / r0123456789ab");
             let template = Template::drill("Drill", Language::En, 80., false).identified(
                 &Options {
@@ -2365,11 +2376,10 @@ mod tests {
                 "drill:bb_shell",
                 Default::default(),
             );
-            assert_eq!(
-                template.folio(),
-                [project, "r0123456789ab".into(), "2026-12-13".into()]
-            );
-            assert!(template.svg().contains(">r0123456789ab</text>"));
+            let mut expected = expected;
+            expected.push("2026-12-13");
+            assert_eq!(template.folio(), expected);
+            assert!(template.svg().contains("r0123456789ab</text>"));
         }
     }
 

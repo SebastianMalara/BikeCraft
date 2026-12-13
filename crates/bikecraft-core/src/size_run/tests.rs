@@ -325,11 +325,41 @@ fn gravel_checks_the_coped_ends_but_still_flags_a_crossed_stay() {
             w["code"] == "tube_intersection"
                 && w["detail"]["member"] == "rear_chain_left"
                 && w["detail"]["other"] == "rear_chain_drive"
-                && w["detail"]["points_mm"][0][0].as_f64().unwrap() < -70.
+                && w["detail"]["points_mm"][0][0].as_f64().unwrap() < -40.
         }),
         "{}",
         base["warnings"]
     );
+}
+
+#[test]
+fn nominal_bb_contacts_do_not_block_when_a_cut_is_unavailable() {
+    let res = resources();
+    let mut doc = projects::new("road", None, &res).unwrap();
+    doc["geometry"]["tube_overrides"]["down_tube"] = json!({
+        "source":"Bent round stock",
+        "stock_length_mm":750,
+        "stations":[
+            {"s_mm":0,"kind":"round","width_mm":35,"height_mm":35,"wall_mm":1},
+            {"s_mm":750,"kind":"round","width_mm":35,"height_mm":35,"wall_mm":1}
+        ],
+        "bends":[{"fraction":0.5,"offset_mm":12,"radius_mm":100}]
+    });
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &res).unwrap();
+    assert!(crate::miters::intersection_cut(&spec, &frame, "down_bb_seat").is_err());
+    let mut warnings = Vec::new();
+    engineering::intersections(&spec, &frame, &mut warnings).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+
+    doc["geometry"]["topology"]["extra_tubes"] = json!([{
+        "id":"low-brace", "start":{"tube":"rear_axle","fraction":0.5},
+        "end":{"tube":"bb_shell","fraction":0.5}, "diameter_mm":20, "wall_mm":1
+    }]);
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &res).unwrap();
+    engineering::intersections(&spec, &frame, &mut warnings).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 #[test]

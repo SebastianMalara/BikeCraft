@@ -315,13 +315,13 @@ pub(super) fn study(
             oval: true,
             ..section
         }
-        .developed_generators(up, side)
+        .developed_generators(up, side, true)
     } else if curved {
         (0..=STEPS)
             .map(|i| (TAU * i as f64 / STEPS as f64, 0.))
             .collect()
     } else {
-        section.developed_generators(up, side)
+        section.developed_generators(up, side, true)
     };
     let flat_limit = if curved && render_svg {
         match &target {
