@@ -42,10 +42,17 @@ fn catalog_profile(spec: &FrameSpec, id: &str, res: &Resources) -> CoreResult<Va
         Some(page) => format!("{code} · {} · p. {page}", stock.source_id),
         None => format!("{code} · {}", stock.source_id),
     };
-    Ok(
-        json!({"stock_length_mm":stock.length,"trim_start_mm":assignment.trim_start,"roll_deg":0.,"reverse":assignment.reverse,
-      "source":source,"stations":stations,"bends":[]}),
-    )
+    let mut profile = json!({"stock_length_mm":stock.length,"trim_start_mm":assignment.trim_start,"roll_deg":0.,"reverse":assignment.reverse,
+      "source":source,"stations":stations,"bends":[]});
+    // A pinned part declares its material: the bent profile keeps it, so the
+    // joining checks and the mass estimate survive the first bend.
+    let pinned = spec.parts_used.get(&assignment.code);
+    if let Some(material) =
+        pinned.and_then(|pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]))
+    {
+        profile["material"] = json!(material);
+    }
+    Ok(profile)
 }
 
 fn edit_bends(
@@ -752,6 +759,63 @@ mod tests {
         command["remove"] = json!(0);
         let straight = change(&command, &res).unwrap();
         assert!(straight["document"]["geometry"]["tube_overrides"]["top_tube"].is_null());
+    }
+
+    #[test]
+    fn a_bent_pinned_tube_keeps_its_declared_material() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        part["record"]["material"] = json!("Titanium 3Al-2.5V");
+        let road = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let options = json!({});
+        let origin = bikecraft_core::parts::Origin::User;
+        let doc = bikecraft_core::parts::apply(&road, "top_tube", &part, origin, &options, &res)
+            .unwrap()["document"]
+            .clone();
+        let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
+        let mut command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
+        let brazed = json!({"default": {"method": "fillet_brazed"}});
+        let refuses_brazing = |doc: &Value| {
+            let err = bikecraft_core::joining::apply(doc, Some(&brazed), &res).unwrap_err();
+            assert!(
+                err.message.contains("fillet_brazed cannot join titanium"),
+                "{}",
+                err.message
+            );
+        };
+        // The first bend copies the declared titanium into the profile: brazing
+        // is still refused and the mass is still estimated with titanium.
+        let curved = change(&command, &res).unwrap()["document"].clone();
+        assert_eq!(
+            curved["geometry"]["tube_overrides"]["top_tube"]["material"],
+            "titanium"
+        );
+        refuses_brazing(&curved);
+        let tubing = &crate::preview(&curved, "side", &res).unwrap()["tubing"]["top_tube"];
+        assert_eq!(
+            (
+                tubing["material"].as_str(),
+                tubing["assumed_density_g_cm3"].as_f64()
+            ),
+            (Some("titanium"), Some(4.51))
+        );
+        assert!(
+            tubing["estimated_mass_g"].as_f64().is_some_and(|g| g > 0.),
+            "{tubing}"
+        );
+        // Removing the last bend still recognises the faithful copy.
+        command["document"] = curved;
+        command["remove"] = json!(0);
+        let straight = change(&command, &res).unwrap()["document"].clone();
+        assert!(straight["geometry"]["tube_overrides"]["top_tube"].is_null());
+        refuses_brazing(&straight);
     }
 }
 

@@ -815,19 +815,26 @@ fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
 }
 
+/// [`default_tube_draft`] at the stations of the tube's actual wall profile,
+/// as trimmed and oriented: a butted stock keeps its butts.
+fn trimmed_tube_draft(c: &Ctx, member: &str) -> Value {
+    let mut draft = default_tube_draft(c, member);
+    if let Some(length) = c.scene()["tube_details"][member]["profile"].as_array().and_then(|a| a.last()?[0].as_f64()).filter(|v| *v > 0.) {
+        let rows = section::samples(c, member, length);
+        draft["centreline_stations"] = Value::Array(rows.into_iter().map(|(at, s)| station("at", at, &s)).collect());
+    }
+    draft
+}
+
 fn profile_model(c: &Ctx) -> Profile {
     let member = profile_member(c);
     let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
-    let mut draft = if current.is_object() { current.clone() } else { default_tube_draft(c, &member) };
     // Editing from the inspector starts from the actual trimmed wall profile.
-    if !current.is_object() && c.sel.contains_key("at") {
-        if let Some(length) =
-            c.scene()["tube_details"][&member]["profile"].as_array().and_then(|a| a.last()?[0].as_f64()).filter(|v| *v > 0.)
-        {
-            let rows = section::samples(c, &member, length);
-            draft["centreline_stations"] = Value::Array(rows.into_iter().map(|(at, s)| station("at", at, &s)).collect());
-        }
-    }
+    let draft = match () {
+        _ if current.is_object() => current.clone(),
+        _ if c.sel.contains_key("at") => trimmed_tube_draft(c, &member),
+        _ => default_tube_draft(c, &member),
+    };
     let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());
     let nodes = centre.is_some();
     let stations: Vec<Value> = centre.or(draft["stations"].as_array()).cloned().unwrap_or_default();
@@ -1448,8 +1455,9 @@ fn material(c: &Ctx) -> Form {
 }
 
 /// The material choices as one `project.geometry` edit: each changed main tube's
-/// override with its material (Studio's default draft when the tube has none yet,
-/// as the tube editor sends it), and the fitted extra tubes' topology.
+/// override with its material (when the tube has none yet, the stations of its
+/// trimmed wall profile, so a material never changes the walls), and the fitted
+/// extra tubes' topology.
 fn apply_material(d: &Draft) -> Outcome {
     let c = ctx(d);
     let scene = d.scene();
@@ -1462,7 +1470,7 @@ fn apply_material(d: &Draft) -> Outcome {
             let mut o = match overrides.get(member) {
                 Some(o) => o.clone(),
                 None if value.is_empty() => continue,
-                None => default_tube_draft(&c, member),
+                None => trimmed_tube_draft(&c, member),
             };
             match o.as_object_mut() {
                 Some(m) if value.is_empty() => {

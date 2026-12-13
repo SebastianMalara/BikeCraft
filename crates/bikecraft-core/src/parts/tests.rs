@@ -1144,15 +1144,23 @@ fn a_pinned_fork_preset_follows_its_copy() {
     let doc = applied["document"].clone();
     let binding = doc["component_presets"]["fork"].clone();
     assert_eq!(pinned_binding(&doc, &binding).unwrap(), binding);
-    // A preset edited by hand no longer opens.
+    // A preset edited by hand no longer opens, nor one whose link was dropped
+    // (#310 review 8).
     let mut tampered = doc.clone();
     tampered["component_presets"]["fork"]["parameters"]["fork_length"] = json!(410);
-    let response = crate::execute(
-        &json!({"contract_version":1,"operation":"document.normalize","payload":{"document":tampered}}),
-        &resources,
-    );
-    assert_eq!(response["ok"], false);
-    assert_eq!(response["errors"][0]["path"], "/component_presets/fork");
+    let mut unlinked = tampered.clone();
+    unlinked["component_presets"]["fork"]
+        .as_object_mut()
+        .unwrap()
+        .remove("part");
+    for document in [&tampered, &unlinked] {
+        let response = crate::execute(
+            &json!({"contract_version":1,"operation":"document.normalize","payload":{"document":document}}),
+            &resources,
+        );
+        assert_eq!(response["ok"], false);
+        assert_eq!(response["errors"][0]["path"], "/component_presets/fork");
+    }
     // Restoring rebuilds the preset from the pinned copy, not from the stored one.
     assert_eq!(
         pinned_binding(&tampered, &tampered["component_presets"]["fork"]).unwrap(),
@@ -1203,6 +1211,112 @@ fn a_pinned_fork_preset_follows_its_copy() {
         .contains_key(applied["pin"].as_str().unwrap()));
 }
 
+/// #310 review 19: a geometry template carries only the tubes' pinned copies,
+/// and applies on a locked frame whose fork names a copy the template lacks,
+/// or that still holds a copy nothing uses.
+#[test]
+fn a_geometry_template_leaves_the_component_copies_to_the_project() {
+    let resources = resources();
+    let assembly = read("core_contract/v1/assembly_flat.json");
+    let tube = apply_part(
+        &assembly,
+        "top_tube",
+        &part("tube-datasheet.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    let fork = apply_part(
+        &tube["document"],
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    let mut doc = fork["document"].clone();
+    let (tube_pin, fork_pin) = (tube["pin"].as_str().unwrap(), fork["pin"].as_str().unwrap());
+    assert!(parts_used(&doc).unwrap().contains_key(fork_pin));
+    let unused = apply_part(
+        &assembly,
+        "top_tube",
+        &plain_tube(28.6, 1),
+        json!({}),
+        &resources,
+    );
+    let key = unused["pin"].as_str().unwrap();
+    insert_pin(
+        &mut doc,
+        key,
+        parts_used(&unused["document"]).unwrap()[key].clone(),
+    );
+    doc["frame"]["constraints"]["frame_locked"] = json!(true);
+    let template = run(
+        "project.template.extract",
+        json!({"document":doc,"kind":"geometry"}),
+        &resources,
+    )["template"]
+        .clone();
+    let carried = template["data"]["geometry"]["parts_used"]
+        .as_object()
+        .unwrap();
+    assert_eq!(carried.keys().collect::<Vec<_>>(), [tube_pin]);
+    let applied = run(
+        "project.template.apply",
+        json!({"document":doc,"template":template}),
+        &resources,
+    )["document"]
+        .clone();
+    assert_eq!(
+        applied["component_presets"]["fork"],
+        doc["component_presets"]["fork"]
+    );
+    let mut kept: Vec<_> = parts_used(&applied).unwrap().keys().collect();
+    kept.sort();
+    let mut expected = [tube_pin, fork_pin];
+    expected.sort();
+    assert_eq!(kept, expected);
+}
+
+/// #310 review 17: the public catalog apply refuses a pinned preset whose copy
+/// the project lacks, instead of returning a project that no longer opens.
+#[test]
+fn catalog_apply_needs_the_copy_a_pinned_preset_names() {
+    let resources = resources();
+    let applied = apply_part(
+        &read("core_contract/v1/road.json"),
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    let snapshot = applied["document"]["component_presets"]["fork"].clone();
+    let catalog_apply = |document: &Value| {
+        crate::execute(
+            &json!({"contract_version":1,"operation":"component.catalog_apply",
+                "payload":{"document":document,"slot":"fork","snapshot":snapshot}}),
+            &resources,
+        )
+    };
+    let target = read("core_contract/v1/assembly_flat.json");
+    let refused = catalog_apply(&target);
+    assert_eq!(refused["ok"], false, "{refused}");
+    assert_eq!(refused["errors"][0]["path"], "/payload/snapshot");
+    // With the copy in the project, the same snapshot applies and reopens.
+    let mut with_copy = target.clone();
+    let key = applied["pin"].as_str().unwrap();
+    insert_pin(
+        &mut with_copy,
+        key,
+        parts_used(&applied["document"]).unwrap()[key].clone(),
+    );
+    let done = catalog_apply(&with_copy);
+    assert_eq!(done["ok"], true, "{done}");
+    run(
+        "document.normalize",
+        json!({"document":done["result"]["document"]}),
+        &resources,
+    );
+}
+
 #[test]
 fn end_readings_do_not_cover_the_interior() {
     let mut tube = part("negative/assumed-internal-wall.bcpart.json");
@@ -1243,6 +1357,79 @@ fn contributions_refuse_contact_details_in_measurement_details() {
         report.errors
     );
     assert!(validate(&tube, Profile::Local).valid);
+}
+
+/// #310 review 10: a reading covers values of its record, and a link carries
+/// no token in its fragment either.
+#[test]
+fn covers_names_record_values_and_fragments_carry_no_token() {
+    let mut tube = part("tube-measured-asymmetric.bcpart.json");
+    tube["sources"][1]["measurement"]["covers"] = json!(["od", "mario@example.org"]);
+    let report = validate(&tube, Profile::Contribution);
+    for code in ["unknown_path", "personal_data"] {
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.code == code && i.path == "/sources/1/measurement/covers/1"),
+            "{code}: {:?}",
+            report.errors
+        );
+    }
+    assert!(!validate(&tube, Profile::Local).valid);
+    tube["sources"][1]["measurement"]["covers"] = json!(["od"]);
+    assert!(validate(&tube, Profile::Local).valid);
+    let mut fork = part("fork-measured.bcpart.json");
+    fork["sources"][0]["measurement"]["covers"] = json!(["dimensions_mm.offset", "offset"]);
+    let report = validate(&fork, Profile::Local);
+    let unknown: Vec<_> = report
+        .errors
+        .iter()
+        .filter(|i| i.code == "unknown_path")
+        .map(|i| i.path.as_str())
+        .collect();
+    assert_eq!(unknown, ["/sources/0/measurement/covers/1"]);
+    for (url, token) in [
+        ("https://example.com/acme.pdf#access_token=abc", true),
+        ("https://example.com/acme.pdf?page=2#token=abc", true),
+        ("https://example.com/acme.pdf#page=3", false),
+    ] {
+        let mut copy = part("tube-datasheet.bcpart.json");
+        copy["sources"][0]["url"] = json!(url);
+        let report = validate(&copy, Profile::Local);
+        let found = report
+            .errors
+            .iter()
+            .any(|i| i.code == "url_token" && i.path == "/sources/0/url");
+        assert_eq!(found, token, "{url}: {:?}", report.errors);
+    }
+}
+
+/// #310 review 13: like the JSON Schema, a null `conflicts` or
+/// `unofficial_values` is the wrong type in every profile.
+#[test]
+fn null_conflicts_and_unofficial_values_are_wrong_types() {
+    let schema = jsonschema::validator_for(&json_schema("part").unwrap()).unwrap();
+    for key in ["unofficial_values", "conflicts"] {
+        let mut fork = part("fork-measured.bcpart.json");
+        fork["record"][key] = Value::Null;
+        assert!(!schema.is_valid(&fork), "{key}");
+        for profile in [Profile::Draft, Profile::Local, Profile::Contribution] {
+            let report = validate(&fork, profile);
+            assert!(
+                report
+                    .errors
+                    .iter()
+                    .any(|i| i.code == "invalid_type" && i.path == format!("/record/{key}")),
+                "{key} {profile:?}: {:?}",
+                report.errors
+            );
+        }
+    }
+    let mut fork = part("fork-measured.bcpart.json");
+    fork["record"]["drivetrain"] = Value::Null;
+    assert!(schema.is_valid(&fork));
+    assert!(validate(&fork, Profile::Local).valid);
 }
 
 #[test]
@@ -1288,6 +1475,18 @@ fn a_new_revision_with_the_same_values_keeps_each_slot_revision() {
     );
     // Provenance alone does not make a filled-in mass stale.
     assert_eq!(status(doc), "current");
+    // Neither does a corrected source title, though the digest and so the
+    // stock key change (#310 review 18). A different diameter does.
+    let mut retitled = rev1.clone();
+    retitled["revision"] = json!(3);
+    retitled["sources"][0]["title"] = json!("Acme tubing catalogue 2025, corrected");
+    let fixed = apply_part(doc, "top_tube", &retitled, json!({}), &resources);
+    assert_ne!(fixed["pin"], updated["pin"]);
+    assert_eq!(status(&fixed["document"]), "current");
+    let mut wider = rev1.clone();
+    wider["record"]["od"] = json!(31.8);
+    let wider = apply_part(doc, "top_tube", &wider, json!({}), &resources);
+    assert_eq!(status(&wider["document"]), "stale");
 }
 
 #[test]

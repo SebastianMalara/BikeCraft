@@ -277,16 +277,19 @@ fn material_changes_update_the_mass_reading() {
     let tube = &a.doc().drawing.scene["tubing"]["down_tube"];
     assert_eq!(tube["material"], "steel");
     let steel = tube["estimated_mass_g"].as_f64().expect("a mass");
-    // Parity: Studio's tube editor sends its default draft with the material.
-    let mut draft = {
-        let scene = a.engine.side(&before, "it").unwrap().scene;
-        let code = scene["effective_geometry"]["down_tube"]["code"].as_str().unwrap().to_string();
-        let t = a.engine.resources().tubes.iter().find(|t| t.code == code).unwrap();
-        let s = |at: f64| json!({"kind": "round", "width_mm": t.od, "height_mm": t.od, "wall_mm": t.thickness[1], "corner_radius_mm": 0.0, "at": at});
-        json!({"roll_deg": 0.0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [s(0.0), s(0.5), s(1.0)]})
-    };
-    draft["material"] = json!("steel");
-    assert_eq!(bytes(&doc(a)), bytes(&studio_overrides(a, &before, json!({"down_tube": draft}))));
+    // The material goes on a profile at the stations of the trimmed stock: the
+    // butted catalog tube keeps its 0.7 mm butts and 0.5 mm centre (#310 review).
+    let scene = a.engine.side(&before, "it").unwrap().scene;
+    let walls = |profile: &Value| -> Vec<f64> { profile.as_array().unwrap().iter().map(|s| s[1].as_f64().unwrap()).collect() };
+    let stock = walls(&scene["tube_details"]["down_tube"]["profile"]);
+    let stations = &override_of(a, "down_tube")["centreline_stations"];
+    let stated: Vec<f64> = stations.as_array().unwrap().iter().map(|s| s["wall_mm"].as_f64().unwrap()).collect();
+    let thinnest = |w: &[f64]| w.iter().copied().fold(f64::INFINITY, f64::min);
+    assert_eq!((stated[0], stated[stated.len() - 1], thinnest(&stated)), (stock[0], stock[stock.len() - 1], thinnest(&stock)));
+    assert_eq!((stock[0], thinnest(&stock)), (0.7, 0.5), "{stock:?}");
+    let solved = walls(&a.doc().drawing.scene["tube_details"]["down_tube"]["profile"]);
+    assert_eq!((solved[0], solved[solved.len() - 1]), (stock[0], stock[stock.len() - 1]), "{solved:?}");
+    assert_eq!(override_of(a, "down_tube")["material"], "steel");
     // The panel's table shows the mass.
     let form = a.form().unwrap();
     let Kind::Table { rows, .. } = &form.field("masses").unwrap().kind else { panic!() };
@@ -737,10 +740,22 @@ fn a_pinned_tube_keeps_its_section_and_mass() {
     let mass = shown(a, "mass");
     assert!(mass.contains("estimate") && mass.ends_with(&a.lang().t("tube.authored.material.steel")), "{mass}");
     a.close_panel();
-    // A material edit starts from the pinned section, not from a 35 × 0.8 default.
+    // A material edit starts from the pinned section, not from a 35 × 0.8 default,
+    // and keeps the walls of the trimmed stock: the butts stay 0.8 mm.
+    let walls = |a: &BikeCraftApp| -> Vec<f64> {
+        let profile = &a.doc().drawing.scene["tube_details"]["top_tube"]["profile"];
+        profile.as_array().unwrap().iter().map(|s| s[1].as_f64().unwrap()).collect()
+    };
+    let thinnest = |walls: &[f64]| walls.iter().copied().fold(f64::INFINITY, f64::min);
+    let before = walls(a);
+    assert_eq!((before[0], thinnest(&before)), (0.8, 0.5), "{before:?}");
     a.open_command("material");
     set(a, "mat.top_tube", "titanium");
     apply_one(a);
-    let section = &override_of(a, "top_tube")["centreline_stations"][1];
-    assert_eq!((section["width_mm"].as_f64(), section["wall_mm"].as_f64()), (Some(28.6), Some(0.5)));
+    let stations = override_of(a, "top_tube")["centreline_stations"].as_array().unwrap().clone();
+    assert!(stations.iter().all(|s| s["width_mm"].as_f64() == Some(28.6)), "{stations:?}");
+    let stated: Vec<f64> = stations.iter().map(|s| s["wall_mm"].as_f64().unwrap()).collect();
+    assert_eq!((stated[0], thinnest(&stated)), (0.8, 0.5), "{stated:?}");
+    let after = walls(a);
+    assert_eq!((after[0], after[after.len() - 1], thinnest(&after)), (before[0], before[before.len() - 1], 0.5), "{after:?}");
 }

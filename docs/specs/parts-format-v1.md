@@ -51,7 +51,8 @@ Every source has an `id`, a `title` and a `reviewed_on` date. `kind` is one of:
   name only: a folder is refused, so local paths never travel). `url` is a
   web address starting with `http://` or `https://`, in every profile: a
   `file:` URL or a drive path is refused, and so is a link that carries a
-  user name, password, access token or signature (`url_token`). A document may
+  user name, password, access token or signature, in the query or in the
+  `#` fragment (`url_token`). A document may
   also carry `sha256`, `publisher`, `published_on`, `edition`,
   `redistribution`, `catalog_year`, `catalog_status` (`current` or
   `archived`) and `official`. `tube_supplier` names the maker of tube stock
@@ -62,7 +63,8 @@ Every source has an `id`, a `title` and a `reviewed_on` date. `kind` is one of:
   `covers` lists the record values the reading covers, as dotted fields
   (`["thickness.1", "lengths.2"]`); a thickness survey along the tube names
   the zones it read. An end-face reading or an overall length covers only
-  what it names.
+  what it names. Each entry names a value of the record (`unknown_path`), and
+  a contribution checks it as shared text.
 - **`design`**: a value the user chose ("my design value"). It is accepted for
   local use. It is never shared.
 
@@ -165,7 +167,7 @@ checked in every profile, drafts included, with `invalid_type` or
 | `wrong_format` | all | Not a `bikecraft.part` / `bikecraft.parts-bundle` file |
 | `newer_format` | all | Made by a newer BikeCraft; not read |
 | `unknown_field` | all | A field the format does not define |
-| `invalid_type` | all | Wrong JSON type, or wrong array length |
+| `invalid_type` | all | Wrong JSON type, or wrong array length (a null `conflicts` or `unofficial_values` too; only `drivetrain` and `envelope_mm` may be null) |
 | `invalid_value` | all | A value outside its enumeration or form (dates, hashes, datums, a folder in `filename`, a `url` that is not a web address; `official` on a measurement in contributions) |
 | `url_token` | all | A link carries a user name, password, access token or signature |
 | `invalid_id` | all for ids containing `:`, otherwise local | Ids are lowercase letters, digits and hyphens. `:` is reserved for `user:` and `catalog:` references. |
@@ -259,7 +261,9 @@ geometry refuse `parts_used` until the CLI and MCP phase (#312) adds it.
 
 A pinned tube assignment uses the pin key as its `code`, and so does the
 stock in the solved tubes, the cut list and the stock plan: two revisions of
-one id are different stock and never share a bar. People read the stock by
+one id are different stock and never share a bar. The 80-character limit of
+a stock spec in hand counts the reference, not the `@sha256:` digest
+(`bikecraft_stock::spec_fits`). People read the stock by
 its reference (`user:acme-tt-286-700`): `parts::label(code)`, used by the
 sheets, miter templates and Studio tables.
 `parts::stock(parts_used, code, resources)` returns the stock an assignment
@@ -274,16 +278,23 @@ A component binding carries the reference as `id` and
 `part: {origin, revision, digest}` next to the usual snapshot fields. When
 an assembly is read, each such binding must equal what its pinned copy gives
 (`parts::pinned_binding`), so a preset edited by hand is refused; restoring
-the preset rebuilds it from the copy. The current geometry stays free to
-adjust. A components template carries the copies its bindings name, and a
-geometry template keeps the target's copies that its bindings name.
+the preset rebuilds it from the copy. A `catalog_version: 1` preset whose id
+holds the reserved `:` needs that `part` link, so the check cannot be
+skipped by removing it. `component.catalog_apply` refuses a pinned snapshot
+whose copy the project lacks. The current geometry stays free to adjust. A
+components template carries the copies its bindings name. A geometry
+template carries only the tubes' copies; applying it keeps the target's
+component copies, and a locked frame compares the geometry with them in
+place.
 
 Each slot keeps the revision it was given. A tube assignment records it as
 `revision`; a binding in `part.revision`. Updating a part on one slot with
 other values adds a new key and leaves the other slots on theirs. A new
 revision with the same values (one digest) keeps the copy already pinned and
 changes only that slot's `revision`. Mass records compare the physical
-geometry only: pinned copies and slot revisions do not make a filled-in mass
+geometry only: a pinned tube counts by its physical values (diameter,
+length, walls, zones, transition, material), so a new revision that changes
+only a source title, and the slot revisions, do not make a filled-in mass
 stale. `parts::prune` drops pins nothing refers to any more; `part.apply`
 calls it. Other edits, such as choosing a catalog tube for a slot, leave the
 old copy until the next `part.apply`. The copy is then unused but valid.

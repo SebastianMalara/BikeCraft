@@ -59,7 +59,11 @@ fn annotation_group(document: &Value, notes: bool) -> impl Iterator<Item = &Valu
         .filter(move |row| (row["kind"] == "note") == notes)
 }
 
+/// The frame dimensions and their evidence. Only the tubes' pinned copies go
+/// along: the component copies belong to the project's bindings.
 fn geometry_data(frame: &Value) -> Value {
+    let mut frame = frame.clone();
+    parts::prune(&mut frame);
     let without_identity = |field: &str| {
         let mut object = frame[field].as_object().unwrap().clone();
         object.remove("name");
@@ -189,8 +193,15 @@ fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
             "Il template deve contenere tutte le quote del telaio.",
         ));
     }
+    // Pinned copies are not dimensions: a tube's code already names its
+    // digest, and a template carries neither component copies nor unused ones.
+    let dimensions = |geometry: &Value| {
+        let mut geometry = geometry.clone();
+        geometry.as_object_mut().unwrap().remove("parts_used");
+        geometry
+    };
     let constraints = &section["constraints"];
-    if (constraints["frame_locked"] == true && before != *after)
+    if (constraints["frame_locked"] == true && dimensions(&before) != dimensions(after))
         || constraints["locked_fields"]
             .as_array()
             .unwrap()

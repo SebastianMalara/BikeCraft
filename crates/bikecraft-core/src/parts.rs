@@ -346,21 +346,30 @@ pub(crate) fn binding_pins(document: &Value) -> Map<String, Value> {
 
 /// Assembly validation: a binding that names a pinned part must match what
 /// its pinned copy gives, so a preset edited by hand cannot restore other
-/// values. The current geometry stays free to adjust.
+/// values. A catalog snapshot whose id holds the reserved `:` names a pinned
+/// part, so it needs that link. The current geometry stays free to adjust.
 pub(crate) fn check_bindings(
     parts_used: Option<&Map<String, Value>>,
     presets: &BTreeMap<String, Value>,
 ) -> CoreResult<()> {
     for (slot, binding) in presets {
-        let Some(meta) = binding.get("part") else {
-            continue;
-        };
         let error = |message: &str| {
             CoreError::new(
                 "validation_error",
                 format!("/component_presets/{slot}"),
                 message,
             )
+        };
+        let Some(meta) = binding.get("part") else {
+            // Catalog ids never hold `:` (`catalog::reserved_separator`).
+            if binding["catalog_version"] == 1
+                && binding["id"].as_str().is_some_and(|id| id.contains(':'))
+            {
+                return Err(error(
+                    "A user: or catalog: preset needs its part link to the pinned copy",
+                ));
+            }
+            continue;
         };
         let well_formed = meta.as_object().is_some_and(|m| {
             m.keys()

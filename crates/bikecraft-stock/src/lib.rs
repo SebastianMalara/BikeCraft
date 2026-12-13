@@ -181,6 +181,19 @@ pub fn plan(project: &str, members: &Value, stock: &Value) -> Result<(Value, Str
     plan_parts(project, &parts, &unplanned, stock)
 }
 
+/// Whether `spec` fits one stock line: up to 80 bytes, or the full key of a
+/// pinned part (`user:<id>@sha256:<64 hex>`), whose reference keeps that
+/// limit. Plans match pinned stock on the full key, so it cannot be shortened.
+pub fn spec_fits(spec: &str) -> bool {
+    let reference = match spec.rsplit_once("@sha256:") {
+        Some((reference, hex)) if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            reference
+        }
+        _ => spec,
+    };
+    !spec.trim().is_empty() && reference.len() <= 80
+}
+
 /// [`plan`] of given parts; `unplanned` are the members without stock.
 pub fn plan_parts(
     project: &str,
@@ -215,7 +228,7 @@ pub fn plan_parts(
         };
         let length = p["length_mm"].as_f64().unwrap_or(0.);
         if !only(p, &["spec", "length_mm", "quantity", "id", "location"])
-            || !line("spec")
+            || !p["spec"].as_str().is_some_and(spec_fits)
             || ["id", "location"]
                 .iter()
                 .any(|k| !p[*k].is_null() && !line(k))
@@ -640,6 +653,32 @@ mod tests {
         .unwrap();
         let result: Value = serde_json::from_slice(&result).unwrap();
         assert_eq!(result["short_mm"]["down_tube"], 0.5);
+    }
+
+    /// A pinned tube's stock code is its full key, longer than 80 bytes: a bar
+    /// of it in hand is accepted and cut, and a longer free text is not.
+    #[test]
+    fn a_pinned_tube_key_in_hand_is_cut_from_the_bar() {
+        let key = format!("user:acme-tt-286-08-05-08-x7p4@sha256:{}", "ab".repeat(32));
+        assert!(key.len() > 80 && spec_fits(&key));
+        assert!(
+            !spec_fits(&"x".repeat(81))
+                && !spec_fits(&format!("{}@sha256:{}", "u".repeat(81), "ab".repeat(32)))
+        );
+        let request = json!({
+            "members": [{"id":"top_tube", "lengths":{"cut_mm":560},
+                         "stock":{"code":key,"length_mm":700}}],
+            "hand": [[key, "700 @ Rack A"]],
+            "kerf_mm": 2.5
+        });
+        let out: Value = serde_json::from_slice(&run(&request).unwrap()).unwrap();
+        let piece = &out["plan"]["pieces"][0];
+        assert_eq!(
+            (piece["source"].as_str(), piece["spec"].as_str()),
+            (Some("hand"), Some(key.as_str())),
+            "{out}"
+        );
+        assert_eq!(piece["cuts"][0]["member"], "top_tube");
     }
 
     #[test]

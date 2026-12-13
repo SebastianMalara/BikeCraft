@@ -1,7 +1,7 @@
 //! Explicit mass evidence and bounded static loads; never infer from CAD proxies.
 use crate::{models::coerce_number, CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "mass_support.rs"]
@@ -384,12 +384,31 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
     let fields = geometry.as_object_mut().unwrap();
     fields.remove("name");
-    // Pinned copies and the revision a slot was set from are provenance:
-    // the stock code (its digest) already carries the physical values.
-    fields.remove("parts_used");
+    // Pinned copies and the revision a slot was set from are provenance. A
+    // pinned tube compares by its physical values: its key's digest also
+    // covers sources, and correcting a source title changes no mass.
+    let pins = fields.remove("parts_used");
     for slot in ["top_tube", "down_tube"] {
         if let Some(assignment) = fields.get_mut(slot).and_then(Value::as_object_mut) {
             assignment.remove("revision");
+            let pinned = assignment
+                .get("code")
+                .and_then(Value::as_str)
+                .and_then(|code| pins.as_ref()?.get(code));
+            if let Some(record) = pinned.map(|pin| &pin["part"]["record"]) {
+                let physical: Map<String, Value> = [
+                    "od",
+                    "length",
+                    "thickness",
+                    "lengths",
+                    "transition_model",
+                    "material",
+                ]
+                .into_iter()
+                .filter_map(|key| Some((key.to_owned(), record.get(key)?.clone())))
+                .collect();
+                assignment.insert("code".into(), Value::Object(physical));
+            }
         }
     }
     let mut result = json!({"geometry":geometry,"wheels":doc["wheels"],"generator_revisions":{"geometry":"0.4.0","wheels":"0.1.0"}});

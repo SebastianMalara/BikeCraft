@@ -1663,13 +1663,24 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             let document = object_member(p, "document")?;
             let slot = string("slot")?;
             if operation == "component.catalog_apply" {
-                component_catalog::apply(
+                let result = component_catalog::apply(
                     document,
                     slot,
                     object_member(p, "snapshot")?,
                     &p["gear_rows"],
                     resources,
-                )
+                )?;
+                // A snapshot naming a pinned part needs that copy in this
+                // project: refuse it here rather than return a project that
+                // no longer opens. `part.apply` adds the copy itself.
+                let presets = result["document"]["component_presets"]
+                    .as_object()
+                    .map(|m| m.clone().into_iter().collect())
+                    .unwrap_or_default();
+                parts::check_bindings(parts::parts_used(&result["document"]), &presets).map_err(
+                    |e| CoreError::new("validation_error", "/payload/snapshot", e.message),
+                )?;
+                Ok(result)
             } else if operation == "component.apply" {
                 component_library::apply(document, slot, object_member(p, "preset")?, resources)
             } else {

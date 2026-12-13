@@ -495,6 +495,12 @@ fn check_measurement(c: &mut Check, measurement: Option<&Value>, base: &str) {
                 check_text(c, text, &pointer(base, key));
             }
         }
+        let covers = m.get("covers").and_then(Value::as_array);
+        for (index, field) in covers.into_iter().flatten().enumerate() {
+            if let Some(text) = field.as_str() {
+                check_text(c, text, &format!("{base}/covers/{index}"));
+            }
+        }
     }
     // The record values the reading covers, as dotted fields (thickness.1).
     if m.get("covers").is_some_and(|v| {
@@ -566,11 +572,12 @@ fn check_url(c: &mut Check, url: &str, path: &str) {
             "Use the https address of the document.",
         );
     }
-    // `user:password@host` before the host, or a token in the query.
+    // `user:password@host` before the host, or a token in the query or the
+    // fragment (`#access_token=…`).
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let query = rest.split_once('?').map_or("", |(_, q)| q);
+    let params = rest.split_once(['?', '#']).map_or("", |(_, q)| q);
     if authority.contains('@')
-        || query.split('&').any(|pair| {
+        || params.split(['&', '?', '#']).any(|pair| {
             let key = pair.split('=').next().unwrap_or("");
             matches!(
                 key,
@@ -643,6 +650,24 @@ fn check_text(c: &mut Check, text: &str, path: &str) {
             "Shared text cannot contain e-mail addresses or phone numbers.",
             "Remove them; credit goes on the commit.",
         );
+    }
+}
+
+/// Each reading's `covers` names a value of this record, like a citation.
+fn check_covers(c: &mut Check, sources: &Value, known: &dyn Fn(&str) -> bool) {
+    for (index, source) in sources.as_array().into_iter().flatten().enumerate() {
+        let covers = source["measurement"]["covers"].as_array();
+        for (entry, field) in covers.into_iter().flatten().enumerate() {
+            // A non-text entry is reported by check_measurement.
+            if let Some(field) = field.as_str().filter(|f| !known(f)) {
+                c.ready(
+                    "unknown_path",
+                    &format!("/sources/{index}/measurement/covers/{entry}"),
+                    format!("covers names {field}, which is not a value of this record."),
+                    "Use the dotted field name, for example thickness.1.",
+                );
+            }
+        }
     }
 }
 
@@ -1060,6 +1085,7 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
     let known = |field: &str| tube_field(field) && super::field_value(r, field).is_some();
     check_citations(c, r, "field_sources", sources, &known);
     check_printed(c, r, &known);
+    check_covers(c, source_list, &known);
     check_text_fields(c, r);
     // §2.4, §3.3: the centre wall cannot be inferred from the ends.
     let butted = walls
@@ -1263,7 +1289,12 @@ fn number_map(c: &mut Check, r: &Map<String, Value>, key: &str, kind: Option<&ki
     }
 }
 
-fn check_component(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>) {
+fn check_component(
+    c: &mut Check,
+    record: &Value,
+    sources: &BTreeMap<&str, &str>,
+    source_list: &Value,
+) {
     let Some(r) = record.as_object() else {
         c.error(
             "invalid_type",
@@ -1314,7 +1345,8 @@ fn check_component(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>
         ("drivetrain", true),
         ("conflicts", false),
     ] {
-        let value = r.get(key).filter(|v| !v.is_null());
+        // Only drivetrain may be null in the schema.
+        let value = r.get(key).filter(|v| !v.is_null() || key != "drivetrain");
         if value.is_some_and(|v| {
             if object {
                 !v.is_object()
@@ -1444,6 +1476,7 @@ fn check_component(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>
     let known = |field: &str| super::field_value(r, field).is_some();
     check_citations(c, r, "field_sources", &cited, &known);
     check_printed(c, r, &known);
+    check_covers(c, source_list, &known);
     check_text_fields(c, r);
     for key in ["unofficial_values", "conflicts"] {
         // Only their source references are checked here; the curated catalog
@@ -1837,7 +1870,7 @@ fn check_part(c: &mut Check, part: &Value) {
     match (kind, p.get("record").filter(|v| !v.is_null())) {
         (_, None) => c.ready("missing_field", "/record", "The part has no record.", ""),
         (Some("tube"), Some(record)) => check_tube(c, record, &by_id, sources),
-        (Some("component"), Some(record)) => check_component(c, record, &by_id),
+        (Some("component"), Some(record)) => check_component(c, record, &by_id, sources),
         _ => {}
     }
     if p.get("status").and_then(Value::as_str) == Some("draft") && c.profile != Profile::Draft {
