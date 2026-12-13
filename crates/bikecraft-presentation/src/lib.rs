@@ -2295,9 +2295,6 @@ fn render(
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
-        m.push_str(r#"<g data-view-part="dimensions">"#);
-        write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {value}</text>",spec.bb_width/2.+25.).unwrap();
-        m.push_str("</g>");
         let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
@@ -2352,7 +2349,45 @@ fn render(
             let label_base = (spec.rear_old / 2. + 24.).max(spec.bb_width / 2. + 44.);
             half = half.max(plan_chainline(&mut m, drive, rear[0], label_base, style));
         }
-        [x0, -half, x1 - x0, 2. * half]
+        // Keep the printed dimensions below the entire crank and pedal projection.
+        let mut bottom = half;
+        let bb_y = if style.scale.is_some() {
+            half
+        } else {
+            spec.bb_width / 2. + 25.
+        };
+        m.push_str(r##"<g data-view-part="dimensions" data-stay-key="true" fill="#324539" font-family="system-ui">"##);
+        write!(
+            m,
+            r#"<text x="0" y="{bb_y:.3}" text-anchor="middle" font-size="{font}">BB {value}</text>"#
+        )
+        .unwrap();
+        if style.scale.is_some() {
+            for (id, ring) in [("chainstay_tire_gap", false), ("chainring_gap", true)] {
+                let mut line = builder_readings::title(id, style.language).to_owned();
+                let mut found = false;
+                for (role, side) in [("chain_left", "L"), ("chain_drive", "D")] {
+                    if let Some(row) = builder_readings::stay_gap(g, role, ring) {
+                        found = true;
+                        write!(line, " · {side} {}", style.length(n(&row["lower_mm"]), 2)).unwrap();
+                    }
+                }
+                if found {
+                    bottom += font * 1.3;
+                    write!(
+                        m,
+                        r#"<text x="{}" y="{bottom}" font-size="{}">{}</text>"#,
+                        x0 + font,
+                        font * 0.8,
+                        esc(&line)
+                    )
+                    .unwrap();
+                }
+            }
+            bottom += font * 0.5;
+        }
+        m.push_str("</g>");
+        [x0, -half, x1 - x0, half + bottom]
     };
     layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
