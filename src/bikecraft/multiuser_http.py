@@ -139,7 +139,7 @@ class MultiUserAccess:
             return False
         try:
             limits = handler.headers.get_all('Content-Length', [])
-            limit = 512_512 if path.startswith(('/api/archive/', '/api/mcp/')) or path == '/api/tenant/library' else 8192
+            limit = 512_512 if path.startswith(('/api/archive/', '/api/mcp/')) or path in ('/api/tenant/library', '/api/tenant/stock') else 8192
             if len(limits) != 1 or handler.headers.get_all('Transfer-Encoding', []):
                 raise PublicInputError('Invalid request body.')
             try:
@@ -200,6 +200,10 @@ class MultiUserAccess:
             '/api/account/enable': ('username', 'enabled'),
             '/api/account/issue-reset': ('username', 'code'),
         }
+        if path == '/api/tenant/stock':
+            if set(payload) not in (set(), {'update', 'version'}):
+                raise PublicInputError('Invalid stock request.')
+            return store.stock(actor, **payload)
         if path == '/api/tenant/profile':
             if set(payload) == {'update'}:
                 return store.profile(actor, update=payload['update'])

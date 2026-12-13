@@ -4,7 +4,36 @@
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
+use crate::store::{Memory, Store, StoreError};
 use crate::BikeCraftApp;
+
+/// Keep browser-only records out of shared local storage on a named host.
+#[derive(Default)]
+pub struct AccountStore(Memory);
+
+impl Store for AccountStore {
+    fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+        if key != "bikecraft.stock.v1" {
+            return self.0.get(key);
+        }
+        tools().and_then(|host| call(&host, "getStock", &JsValue::UNDEFINED)?.as_string()).map(Some).ok_or(StoreError::Unavailable)
+    }
+
+    fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        if key != "bikecraft.stock.v1" {
+            return self.0.set(key, value);
+        }
+        tools()
+            .and_then(|host| call(&host, "setStock", &value.into())?.as_bool())
+            .filter(|ok| *ok)
+            .map(|_| ())
+            .ok_or(StoreError::Unavailable)
+    }
+}
+
+pub fn stock_failed() -> bool {
+    tools().and_then(|host| call(&host, "stockFailed", &JsValue::UNDEFINED)?.as_bool()).unwrap_or(false)
+}
 
 fn tools() -> Option<JsValue> {
     let window = web_sys::window()?;
