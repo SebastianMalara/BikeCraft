@@ -77,14 +77,8 @@ fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool) -
     let hovered = resp.hovered() && enabled;
     let (fill, stroke, ink) = match kind {
         Kind::Primary => {
-            let f = if down {
-                t.accent.gamma_multiply(0.85)
-            } else if hovered {
-                t.accent.gamma_multiply(0.93)
-            } else {
-                t.accent
-            };
-            (f, Stroke::NONE, t.on_accent)
+            let (fill, ink) = t.primary_colors(hovered, down);
+            (fill, Stroke::NONE, ink)
         }
         Kind::Secondary => (if hovered { t.hover } else { t.field }, Stroke::new(1.0, t.control_border), t.text),
         Kind::Quiet => (if hovered { t.hover } else { theme::NO_FILL }, Stroke::NONE, t.text),
@@ -201,7 +195,7 @@ pub fn row_label(ui: &mut Ui, id: Id, letter: Option<&str>, focused: bool, label
     let control_top = if stacked { label_rect.bottom() + 2.0 } else { top };
     if let Some(l) = letter {
         let badge = Rect::from_center_size(pos2(left + 9.0, label_top + first / 2.0), vec2(18.0, 18.0));
-        let (fill, ink) = if focused { (t.accent, t.on_accent) } else { (t.accent_soft, t.accent) };
+        let (fill, ink) = t.badge_colors(focused);
         ui.painter().rect_filled(badge, CornerRadius::same(9), fill);
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, l, theme::font_semibold(size::FONT_SMALL), ink);
     }
