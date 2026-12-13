@@ -97,6 +97,10 @@ import replacement. Projects retain their pinned copies.
 `parts validate --json` returns the core validation report.
 CLI exit codes are `0` for success, `1` for validation or incomplete review,
 `2` for usage or I/O errors, and `3` for conflicts or stale revisions.
+An unreadable or invalid library file is skipped and reported by filename on
+standard error (the MCP server log). Operations on other parts keep their
+usual exit codes. A command that targets the unreadable file exits with
+`2` and preserves the file for repair.
 For details on fields and bundle format, see [Parts format v1](specs/parts-format-v1.md).
 
 | Rust MCP tool | Input | Result |

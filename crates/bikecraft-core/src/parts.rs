@@ -448,6 +448,29 @@ fn refuse(message: impl Into<String>) -> CoreError {
     CoreError::new("validation_error", "/payload/part", message)
 }
 
+/// Check that a stock selection can change one of the supported tube slots.
+pub fn check_stock_slot(spec: &crate::models::FrameSpec, slot: &str) -> CoreResult<()> {
+    let present = match slot {
+        "top_tube" => spec.has_top_tube(),
+        "down_tube" => spec.has_down_tube(),
+        _ => {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/slot",
+                "A stock tube fits top_tube or down_tube",
+            ))
+        }
+    };
+    let message = if !present {
+        format!("This frame has no {slot}")
+    } else if spec.tube_overrides.contains_key(slot) {
+        format!("{slot} has a custom profile; remove it before mounting a stock tube")
+    } else {
+        return Ok(());
+    };
+    Err(CoreError::new("validation_error", "/payload/slot", message))
+}
+
 /// Mount a ready part on `slot` and pin its portable copy.
 ///
 /// - A tube goes to `top_tube` or `down_tube`. `options` may set
@@ -510,26 +533,7 @@ pub fn apply(
         .cloned()
         .unwrap_or_else(|| json!({"origin":origin.as_str(),"part":portable(part)}));
     let mut next = if entry.record == "tube" {
-        // Solving skips an omitted member and keeps a custom profile over
-        // the stock: the part would be pinned without changing the tube.
-        let present = match slot {
-            "top_tube" => spec.has_top_tube(),
-            _ => spec.has_down_tube(),
-        };
-        if !present {
-            return Err(CoreError::new(
-                "validation_error",
-                "/payload/slot",
-                format!("This frame has no {slot}"),
-            ));
-        }
-        if spec.tube_overrides.contains_key(slot) {
-            return Err(CoreError::new(
-                "validation_error",
-                "/payload/slot",
-                format!("{slot} has a custom profile; remove it before mounting a stock tube"),
-            ));
-        }
+        check_stock_slot(&spec, slot)?;
         let mut doc = document.clone();
         insert_pin(&mut doc, &key, pin);
         let current = &frame_of(&doc)["geometry"][slot];

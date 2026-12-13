@@ -8,7 +8,7 @@ use bikecraft_host::parts::{self as library, Conflict};
 use clap::{Subcommand, ValueEnum};
 use serde_json::{json, Value};
 
-use super::{date, missing, store::atomic_json, user_id, Error, Parts, Result};
+use super::{date, since_epoch, store::atomic_json, user_id, Error, Parts, Result};
 use crate::{print_json, read_json};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -303,7 +303,7 @@ pub fn run(parts: Parts<'_>, command: Command) -> Result<i32> {
         } => {
             let id = user_id(&reference)?;
             parts.0.parts_store.access(true, |library| {
-                let part = library.records.get(id).ok_or_else(missing)?;
+                let part = library.get(id)?;
                 require_revision(part, revision)?;
                 library.delete(id, part)?;
                 Ok(())
@@ -402,10 +402,7 @@ pub(super) fn transfer_status(report: &Value) -> i32 {
 }
 
 fn generated_id(kind: &str) -> String {
-    format!(
-        "{kind}-{:x}",
-        time::OffsetDateTime::now_utc().unix_timestamp_nanos()
-    )
+    format!("{kind}-{:x}", since_epoch().as_nanos())
 }
 
 fn blank(kind: &parts::Kind, id: String) -> Value {
@@ -555,7 +552,7 @@ fn confirm(
         return Ok(1);
     }
     let result = parts.0.parts_store.access(true, |library| {
-        let current = library.records.get(id).ok_or_else(missing)?;
+        let current = library.get(id)?;
         require_revision(current, checked_revision)?;
         if *current != part {
             return Err(Error::conflict(

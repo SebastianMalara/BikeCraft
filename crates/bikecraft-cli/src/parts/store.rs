@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     env, fs,
     fs::{File, OpenOptions},
     io::{self, Write},
@@ -10,7 +11,7 @@ use bikecraft_host::parts::Records;
 use serde_json::Value;
 use tempfile::NamedTempFile;
 
-use super::{Error, Result};
+use super::{missing, Error, Result};
 
 const SUFFIX: &str = ".bcpart.json";
 const IMPORT_JOURNAL: &str = ".import-pending.json";
@@ -21,6 +22,7 @@ pub struct Store(pub Option<PathBuf>);
 pub struct Library<'a> {
     root: &'a Path,
     pub records: Records,
+    unreadable: BTreeMap<String, String>,
 }
 
 impl Store {
@@ -47,6 +49,7 @@ impl Store {
             return action(Library {
                 root: &root,
                 records: Records::new(),
+                unreadable: BTreeMap::new(),
             });
         }
 
@@ -61,33 +64,74 @@ impl Store {
         lock.lock()?;
         recover(&root)?;
         let mut records = Records::new();
+        let mut unreadable = BTreeMap::new();
         for entry in fs::read_dir(&root)? {
             let entry = entry?;
             let filename = entry.file_name();
-            let Some(id) = filename.to_str().and_then(|name| name.strip_suffix(SUFFIX)) else {
+            let filename = filename.to_string_lossy();
+            let Some(id) = filename.strip_suffix(SUFFIX) else {
                 continue;
             };
-            if !parts::is_slug(id) || !entry.file_type()?.is_file() {
-                return Err(Error::usage(
-                    "The parts directory contains an invalid part file entry.",
-                ));
+            let part = if parts::is_slug(id) {
+                read(&entry.path()).and_then(|part| {
+                    if parts::validate(&part, Profile::Draft).valid
+                        && parts::part_id(&part) == Some(id)
+                    {
+                        Ok(part)
+                    } else {
+                        Err(Error::usage(
+                            "The part is invalid or does not match its filename.",
+                        ))
+                    }
+                })
+            } else {
+                Err(Error::usage("The filename needs a lowercase part id."))
+            };
+            match part {
+                Ok(part) => {
+                    records.insert(id.to_owned(), part);
+                }
+                Err(error) => {
+                    let message = format!("Cannot use part file {filename:?}. {}", error.message);
+                    eprintln!("Warning: {message}");
+                    unreadable.insert(id.to_owned(), message);
+                }
             }
-            let part = read(&entry.path())?;
-            if !parts::validate(&part, Profile::Draft).valid || parts::part_id(&part) != Some(id) {
-                return Err(Error::usage(
-                    "A stored part is invalid or does not match its filename.",
-                ));
-            }
-            records.insert(id.to_owned(), part);
         }
         action(Library {
             root: &root,
             records,
+            unreadable,
         })
     }
 }
 
 impl Library<'_> {
+    pub fn ensure_readable(&self, id: &str) -> Result<()> {
+        if let Some(message) = self.unreadable.get(id) {
+            return Err(Error::usage(message));
+        }
+        if !self.records.contains_key(id) {
+            // On case-insensitive file systems a differently cased name can
+            // resolve to the same path. Preserve it even if it was skipped.
+            match fs::symlink_metadata(part_path(self.root, id)) {
+                Ok(_) => {
+                    return Err(Error::usage(format!(
+                        "Cannot use part file {id}{SUFFIX}. Check its filename."
+                    )))
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
+
+    pub fn get(&self, id: &str) -> Result<&Value> {
+        self.ensure_readable(id)?;
+        self.records.get(id).ok_or_else(missing)
+    }
+
     pub fn next_revision(&self, id: &str) -> Result<u64> {
         let current = self
             .records

@@ -1,7 +1,10 @@
 mod commands;
 mod store;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use bikecraft_core::parts::{self, Profile, FORMAT_VERSION, PART_FORMAT};
 use bikecraft_host::parts::{self as library, Conflict};
@@ -38,8 +41,11 @@ impl Error {
 }
 
 impl From<std::io::Error> for Error {
-    fn from(_: std::io::Error) -> Self {
-        Self::usage("Cannot access the configured parts storage or output file.")
+    fn from(error: std::io::Error) -> Self {
+        Self::usage(format!(
+            "Cannot access the configured parts storage or output file ({})",
+            error.kind()
+        ))
     }
 }
 
@@ -64,9 +70,14 @@ fn user_id(reference: &str) -> Result<&str> {
         .ok_or_else(|| Error::usage("A user reference is user:<lowercase-id>."))
 }
 
+fn since_epoch() -> Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+}
+
 fn date() -> String {
-    let (year, month, day) = time::OffsetDateTime::now_utc().to_calendar_date();
-    format!("{year:04}-{:02}-{day:02}", u8::from(month))
+    bikecraft_host::utc_date(since_epoch().as_secs())
 }
 
 fn missing() -> Error {
@@ -83,9 +94,9 @@ impl Parts<'_> {
     fn get(&self, reference: &str) -> Result<Value> {
         if reference.starts_with("user:") {
             let id = user_id(reference)?;
-            self.0.parts_store.access(false, |mut library| {
-                library.records.remove(id).ok_or_else(missing)
-            })
+            self.0
+                .parts_store
+                .access(false, |library| Ok(library.get(id)?.clone()))
         } else {
             Ok(self.catalog_part(reference)?.0)
         }
@@ -171,6 +182,7 @@ impl Parts<'_> {
             }
         }
         self.0.parts_store.access(true, |library| {
+            library.ensure_readable(&id)?;
             match (expected, library.records.get(&id)) {
                 (Some((_, revision)), Some(current)) if current["status"] == "draft"
                     && current["revision"].as_u64() == Some(revision) => {}
@@ -200,6 +212,9 @@ impl Parts<'_> {
         self.0.parts_store.access(!preview, |library| {
             let mut plan =
                 library::plan_import(input, &library.records, conflict, drafts_only, skip_invalid);
+            for id in plan.writes.keys() {
+                library.ensure_readable(id)?;
+            }
             if !preview {
                 let date = date();
                 for (id, part) in &mut plan.writes {
@@ -231,9 +246,7 @@ impl Parts<'_> {
             if all {
                 return Ok(library.records.into_values().collect::<Vec<_>>());
             }
-            ids.iter()
-                .map(|id| library.records.get(*id).cloned().ok_or_else(missing))
-                .collect()
+            ids.iter().map(|id| library.get(id).cloned()).collect()
         })?;
         for part in &mut records {
             if purpose != "backup" {
@@ -288,6 +301,10 @@ impl Parts<'_> {
                     ));
                 }
                 let frame = document.get("frame").unwrap_or(document);
+                let spec = bikecraft_core::models::frame_spec(&frame["geometry"])
+                    .map_err(|_| Error::new(1, "The project frame geometry could not be read."))?;
+                parts::check_stock_slot(&spec, slot)
+                    .map_err(|error| Error::new(1, error.message))?;
                 let current = &frame["geometry"][slot];
                 let assignment = json!({
                     "code":record["code"],

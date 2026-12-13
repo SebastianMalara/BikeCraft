@@ -578,3 +578,104 @@ fn cli_and_mcp_enforce_revised_part_rules() {
         refusal.trim()
     );
 }
+
+#[test]
+fn catalog_tubes_refuse_custom_profiles_and_omitted_slots() {
+    let temp = tempfile::tempdir().unwrap();
+    let cli = Cli::new(temp.path());
+    let mut mcp = Mcp::new(&cli);
+    let station =
+        |s| json!({"s_mm":s,"kind":"round","width_mm":31.8,"height_mm":31.8,"wall_mm":0.9});
+    let mut custom = document();
+    custom["geometry"]["tube_overrides"] = json!({"top_tube":{
+        "source":"Synthetic drawing","stock_length_mm":1000,"stations":[station(0),station(1000)]
+    }});
+    let mut omitted = document();
+    omitted["geometry"]["topology"] = json!({"omit_top_tube":true});
+    for (doc, expected) in [(custom, "custom profile"), (omitted, "no top_tube")] {
+        let path = temp.path().join("frame.json");
+        fs::write(&path, doc.to_string()).unwrap();
+        let output = cli
+            .command()
+            .args(["parts", "apply"])
+            .arg(path)
+            .args(["catalog:SLFG11600", "top_tube"])
+            .output()
+            .unwrap();
+        check_status(&output, 1);
+        let refusal = String::from_utf8_lossy(&output.stderr);
+        assert!(refusal.contains(expected), "{refusal}");
+        assert_eq!(
+            mcp.call(
+                "part_apply",
+                json!({"document":doc,"ref":"catalog:SLFG11600","slot":"top_tube"}),
+                true
+            ),
+            refusal.trim()
+        );
+    }
+}
+
+#[test]
+fn corrupt_part_is_reported_without_hiding_healthy_parts() {
+    let temp = tempfile::tempdir().unwrap();
+    let cli = Cli::new(temp.path());
+    cli.call(
+        &["new", "--kind", "fork", "--file", "-"],
+        Some(&datasheet_draft()),
+        0,
+    );
+    let before = cli.show();
+    let name = "broken-fork.bcpart.json";
+    let path = cli.0.join(name);
+    let corrupt = b"{not json";
+    fs::write(&path, corrupt).unwrap();
+
+    let listed = cli
+        .command()
+        .args(["parts", "list", "--json"])
+        .output()
+        .unwrap();
+    check_status(&listed, 0);
+    let rows: Value = serde_json::from_slice(&listed.stdout).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["ref"], FORK);
+    let warning = String::from_utf8_lossy(&listed.stderr);
+    assert!(warning.contains(name), "{warning}");
+    assert!(
+        !warning.contains(temp.path().to_str().unwrap()),
+        "{warning}"
+    );
+    assert_eq!(cli.show(), before);
+    for args in [
+        &["parts", "show", "user:broken-fork", "--json"][..],
+        &["parts", "new", "--kind", "fork", "--id", "broken-fork"][..],
+        &["parts", "delete", "user:broken-fork"][..],
+    ] {
+        let error = cli.command().args(args).output().unwrap();
+        check_status(&error, 2);
+        assert!(String::from_utf8_lossy(&error.stderr).contains(name));
+    }
+
+    let mut replacement = before;
+    replacement["record"]["id"] = json!("broken-fork");
+    cli.call(
+        &["import", "-", "--on-conflict", "replace", "--dry-run"],
+        Some(&replacement),
+        2,
+    );
+    cli.call(
+        &["import", "-", "--on-conflict", "replace"],
+        Some(&replacement),
+        2,
+    );
+    assert_eq!(fs::read(path).unwrap(), corrupt);
+    assert!(!cli.0.join(".import-pending.json").exists());
+
+    let mut mcp = Mcp::new(&cli);
+    assert_eq!(mcp.call("parts_list", json!({}), false), rows);
+    let error = mcp.call("parts_get", json!({"ref":"user:broken-fork"}), true);
+    let error = error.as_str().unwrap();
+    assert!(error.contains(name));
+    assert!(!error.contains(temp.path().to_str().unwrap()));
+}
