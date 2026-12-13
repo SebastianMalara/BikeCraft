@@ -835,7 +835,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 hashlib.sha256(data).hexdigest()!=target['artifact_sha256'] or
                                 ('document' in target and hashlib.sha256(target['document'].read_bytes()).hexdigest()!=target['document_sha256'])):
                             raise JobNotFound('Artefatto non disponibile.')
-                    self.send_data(200, data, "application/octet-stream", filename=path.name)
+                    filename = "model-coped.step" if isinstance(target, dict) and target.get("coped") else path.name
+                    self.send_data(200, data, "application/octet-stream", filename=filename)
                 except JobNotFound:
                     self.reply(404, {"error":"Artefatto non disponibile."})
                 except BuildValidationError:
@@ -1114,8 +1115,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 if self.path == "/api/step-build":
                     # Direct STEP with the optional OCP backend: no FreeCAD,
                     # SolidCraft or other CAD process, and no fallback to one.
-                    if set(payload) != {'document', 'core'}:
-                        raise PublicInputError('L’esportazione STEP accetta solo documento e versione del motore.')
+                    cope = payload.get('cope_tube_ends', False)
+                    if set(payload) - {'cope_tube_ends'} != {'document', 'core'} or type(cope) is not bool:
+                        raise PublicInputError('STEP expects document, core and an optional boolean cope_tube_ends.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
                             or payload['core'] != resource_metadata['core']):
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
@@ -1132,7 +1134,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         root = self.cad_root() / 'step-studio'
                         prune_direct_exports(root, artifacts)
                         try:
-                            result = step_ocp.build_new_step(document, root)
+                            result = step_ocp.build_new_step(document, root, cope)
                         except step_ocp.StepBackendUnavailable:
                             self.reply(503, {'code':'step_unavailable', 'install':step_ocp.INSTALL_HINT,
                                              'error':'Backend STEP diretto non installato. Installa con '
@@ -1161,7 +1163,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 or result.get('profile') not in step_ocp.SUPPORTED_PLAN_PROFILES):
                             raise ArtifactRejected('Artefatto STEP non valido.')
                         url = f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}/step-ocp"
-                        artifacts[url] = {'step':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
+                        artifacts[url] = {'step':True, 'coped':cope, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'], 'document_sha256':result['document_sha256'],
                                          'profile':result['profile'], 'backend':'ocp', 'ocp_version':result['ocp_version'],
                                          'solid_count':result['solid_count'], 'body_kinds':result['body_kinds'],

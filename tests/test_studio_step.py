@@ -204,7 +204,7 @@ def test_step_route_builds_verified_step_and_serves_hash_checked_download(studio
 
 
 def direct_step_build(created):
-    def build(snapshot, root):
+    def build(snapshot, root, cope):
         folder = Path(root) / f'step-ocp-export-{len(created)}'
         folder.mkdir(parents=True)
         file = folder / 'model.step'
@@ -361,3 +361,29 @@ def test_partial_download_discloses_the_built_omissions(studio, output):
     code, _, data = request(studio, 'GET', reply['download'], raw_response=True)
     assert code == 200 and b'Partial model. Omitted: seat_sleeve' in data
     assert hashlib.sha256(data).hexdigest() == reply['sha256']
+
+
+@requires_native
+@requires_ocp
+def test_step_route_copes_only_when_requested(studio, output):
+    _, initial = request(studio, 'GET', '/api/project')
+    document = json.loads((ROOT / 'examples/albarda-custom-m.json').read_text())
+    payload = {'document': document, 'core': initial['core']}
+
+    def export(**options):
+        return request(studio, 'POST', '/api/step-build', {**payload, **options}, initial['token'])
+
+    for invalid in [None, 1, 'false']:
+        assert export(cope_tube_ends=invalid)[0] == 422
+    code, reply = export(cope_tube_ends=True)
+    assert code == 200, reply
+    assert reply['body_kinds']['fitted_tube'] == 2
+    assert b'model-coped.step' in request(studio, 'GET', reply['download'], raw_response=True)[1]
+    assert 'fitted_tube' not in export()[1]['body_kinds']
+
+    # The native plan cannot cope a non-round section. Never substitute plain stock.
+    document['geometry']['tube_overrides'] = {'down_tube': {
+        'source': 'Oval', 'stock_length_mm': 900,
+        'stations': [dict(kind='oval', s_mm=s, width_mm=40, height_mm=35, wall_mm=1) for s in (0, 900)]}}
+    code, reply = export(cope_tube_ends=True)
+    assert code == 422 and 'cope' in reply['error'] and 'download' not in reply, reply

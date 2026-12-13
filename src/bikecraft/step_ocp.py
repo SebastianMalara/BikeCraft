@@ -295,8 +295,8 @@ def _validate_revolution(name, label, body):
 def _validate_fitted_tube(name, label, body):
     stock = _validate_revolution(name, label, body)
     cuts = body.get('cuts')
-    if not isinstance(cuts, list) or len(cuts) != 2:
-        _unsupported(f'{label}: fitted stock requires two finite mating envelopes.')
+    if not isinstance(cuts, list) or not cuts:
+        _unsupported(f'{label}: fitted stock requires finite mating envelopes.')
     envelopes = []
     for cut in cuts:
         if not isinstance(cut, dict):
@@ -1389,7 +1389,7 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
     }
 
 
-def plan_from_document(document: object) -> dict:
+def plan_from_document(document: object, cope_tube_ends: bool = False) -> dict:
     """Resolve a saved BikeCraft document to its CAD plan.
 
     The plan adapter is the existing pure Python/JSON resolution used by the
@@ -1405,6 +1405,16 @@ def plan_from_document(document: object) -> dict:
         unsupported = [label for field, label in labels.items() if geometry.get(field)]
         if unsupported:
             _unsupported('Direct STEP cannot export ' + ' and '.join(unsupported) + '.')
+    if cope_tube_ends:
+        from . import native_runtime
+        try:
+            plan = native_runtime.run('project.cad_plan', {'document': document, 'cope_tube_ends': True})
+        except native_runtime.NativeCoreError as exc:
+            raise UnsupportedStepData(f'Cannot cope tube ends: {exc}') from exc
+        tubes = [body for body in plan['bodies'] if body['name'] in ('top_tube', 'down_tube')]
+        if not tubes or any(body['kind'] != 'fitted_tube' for body in tubes):
+            _unsupported('Cannot cope tube ends for this project. ' + ' '.join(plan.get('limitations', [])))
+        return plan
     from .freecad_plan import make_freecad_plan
 
     try:
@@ -1491,11 +1501,11 @@ def export_step(source: object, destination: str | os.PathLike[str]) -> dict:
     raise UnsupportedStepData('Direct STEP accepts a BikeCraft CAD plan or a saved project document.')
 
 
-def build_new_step(document: object, root: str | os.PathLike[str]) -> dict:
+def build_new_step(document: object, root: str | os.PathLike[str], cope_tube_ends: bool = False) -> dict:
     """Export ``document`` into a fresh private folder under ``root``."""
     from tempfile import mkdtemp
 
-    plan = plan_from_document(document)
+    plan = plan_from_document(document, cope_tube_ends)
     validate_plan(plan)
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
