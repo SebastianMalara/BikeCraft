@@ -49,16 +49,7 @@ export function connect(action) {
       } else if (n.role === "checkbox") {
         if (event === "change") action(BigInt(id), "click", "");
       } else if (event === "click") action(BigInt(id), "click", "");
-      else if (event === "input") {
-        const history = target.editHistory;
-        if (history && history.value !== target.value) {
-          history.undo.push(history.value);
-          if (history.undo.length > 100) history.undo.shift();
-          history.redo.length = 0;
-          history.value = target.value;
-        }
-        action(BigInt(id), "input", target.value);
-      }
+      else if (event === "input") action(BigInt(id), "input", target.value);
     });
   }
   // eframe listens on the canvas. Moving focus cannot retarget the original
@@ -69,22 +60,6 @@ export function connect(action) {
     const history = (ctrlKey || metaKey) && !altKey && key.toLowerCase() === "z";
     if (!["Enter", "Tab", "Escape"].includes(key) && !history) return;
     event.preventDefault();
-    const { target } = event;
-    if (history && target.matches("input:not([type=checkbox]),textarea")) {
-      // Keep history local to the proxy. The browser's undo stack can edit
-      // a different input, and these edits reach egui as whole-value updates.
-      const edit = target.editHistory;
-      const from = shiftKey ? edit.redo : edit.undo;
-      const to = shiftKey ? edit.undo : edit.redo;
-      const id = BigInt(target.dataset.node);
-      if (from.length) {
-        to.push(edit.value);
-        target.value = edit.value = from.pop();
-        action(id, "input", edit.value);
-        return;
-      }
-      action(id, "document-history", "");
-    }
     canvas.focus({ preventScroll: true });
     canvas.dispatchEvent(new KeyboardEvent("keydown", {
       key, code, ctrlKey, metaKey, altKey, shiftKey, repeat, bubbles: true, cancelable: true,
@@ -101,7 +76,7 @@ function configure(el, n) {
   } else {
     attr(el, "role", role === "text" ? null : role);
     attr(el, "aria-disabled", n.disabled || null);
-    if (["radio", "tab", "option", "link", "menuitem", "slider", "combobox"].includes(role)) el.tabIndex = -1;
+    if (["radio", "tab", "option", "link", "menuitem", "slider", "combobox", "region"].includes(role)) el.tabIndex = -1;
   }
   attr(el, "aria-label", n.label || (!n.labels.length && role === "combobox" ? value : null));
   attr(el, "aria-labelledby", n.labels.map(domId).join(" "));
@@ -127,10 +102,7 @@ function configure(el, n) {
     el.indeterminate = toggled === "mixed";
   } else if (el.matches("input,textarea")) {
     if (role === "password") el.type = "password";
-    if (!el.editHistory || el.value !== (value ?? "")) {
-      el.value = value ?? "";
-      el.editHistory = { value: el.value, undo: [], redo: [] };
-    }
+    if (el.value !== (value ?? "")) el.value = value ?? "";
   } else if (role === "combobox") {
     attr(el, "aria-haspopup", "listbox");
     text(el, value || "");
@@ -140,13 +112,6 @@ function configure(el, n) {
 }
 
 const tags = { button: "button", checkbox: "input", textbox: "input", password: "input", textarea: "textarea" };
-
-export function reset_edit_history() {
-  for (const el of elements.values()) {
-    const history = el.editHistory;
-    if (history) history.undo.length = history.redo.length = 0;
-  }
-}
 
 export function update(delta) {
   const [root, focus, lang, zoom, changes] = JSON.parse(delta);
@@ -242,6 +207,12 @@ function restoreBuffer({ target }) {
   mirrored = null;
 }
 document.addEventListener("beforeinput", restoreBuffer, true);
+document.addEventListener("keydown", event => {
+  if (event.target === canvas.nextElementSibling && !event.isComposing &&
+      (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z") {
+    event.preventDefault();
+  }
+}, true);
 document.addEventListener("compositionstart", event => {
   if (event.target !== canvas.nextElementSibling) return;
   restoreBuffer(event);

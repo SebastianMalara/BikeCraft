@@ -11,7 +11,6 @@ use wasm_bindgen::prelude::*;
 extern "C" {
     fn connect(callback: JsValue);
     fn update(delta: &str);
-    pub fn reset_edit_history();
 }
 
 #[derive(Default)]
@@ -32,10 +31,6 @@ pub fn install(ctx: &Context) {
     ctx.add_plugin(bridge);
     let ctx = ctx.clone();
     let action = Closure::wrap(Box::new(move |id: u64, kind: String, value: String| {
-        if kind == "document-history" {
-            ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, DocumentHistory));
-            return;
-        }
         let (action, data) = match kind.as_str() {
             "click" => (Action::Click, None),
             "focus" => (Action::Focus, None),
@@ -47,13 +42,6 @@ pub fn install(ctx: &Context) {
         ctx.request_repaint();
     }) as Box<dyn FnMut(u64, String, String)>);
     connect(action.into_js_value());
-}
-
-#[derive(Clone, Copy, Default)]
-struct DocumentHistory;
-
-pub fn take_document_history(ctx: &Context) -> bool {
-    ctx.data_mut(|d| d.remove_temp::<DocumentHistory>(egui::Id::NULL).is_some())
 }
 
 // JSON numbers cannot represent all egui ids. Keep them as strings until
@@ -152,8 +140,36 @@ impl Plugin for Bridge {
         "BikeCraft accessibility"
     }
 
-    fn input_hook(&mut self, _: &Context, input: &mut RawInput) {
-        input.events.append(&mut self.events.lock().unwrap());
+    fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        let mut queued = std::mem::take(&mut *self.events.lock().unwrap());
+        for event in &queued {
+            let Event::AccessKitActionRequest(ActionRequest {
+                action: Action::SetValue,
+                target_node,
+                data: Some(ActionData::Value(value)),
+                ..
+            }) = event
+            else {
+                continue;
+            };
+            let Some(node) = self.previous.get(target_node) else { continue };
+            if node.role() == Role::PasswordInput {
+                continue;
+            }
+            let previous = node.value().unwrap_or_default();
+            if value.as_ref() == previous {
+                continue;
+            }
+            // These IDs came from egui's AccessKit tree. SetValue runs before
+            // TextEdit takes its undo snapshot, so save the replaced text here.
+            let id = unsafe { egui::Id::from_high_entropy_bits(target_node.0) };
+            if let Some(mut state) = egui::TextEdit::load_state(ctx, id) {
+                let mut undoer = state.undoer();
+                undoer.add_undo(&(state.cursor.char_range().unwrap_or_default(), previous.to_owned()));
+                state.set_undoer(undoer);
+            }
+        }
+        input.events.append(&mut queued);
     }
 
     fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {

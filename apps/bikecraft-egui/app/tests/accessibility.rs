@@ -215,3 +215,54 @@ fn dimensions_focus_values_and_feedback() {
         assert_eq!(h.get_by_role(Role::Status).accesskit_node().label().as_deref(), Some(lang.t("primary_applied")));
     }
 }
+
+#[test]
+fn text_undo_starts_at_the_committed_value_and_then_reaches_document_history() {
+    use egui::{Event, Key, Modifiers};
+
+    let mut h = studio(Lang::En);
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let focus = |h: &mut Studio, key| {
+        h.get_by_role_and_label(Role::TextInput, Lang::En.t(key)).focus();
+        settle(h);
+    };
+    let type_value = |h: &mut Studio, value: &str| {
+        h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+        h.event(Event::Text(value.into()));
+        settle(h);
+    };
+    focus(&mut h, "field.reach");
+    type_value(&mut h, "411");
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    let committed = app(&mut h).reading_value("reach");
+
+    focus(&mut h, "field.reach");
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(Event::Text("430".into()));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().draft[0].parse::<f64>().unwrap(), 411.);
+    assert_eq!(app(&mut h).reading_value("reach"), committed);
+
+    type_value(&mut h, "425");
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().draft[0].parse::<f64>().unwrap(), 411.);
+    assert_eq!(app(&mut h).reading_value("reach"), committed);
+
+    app(&mut h).settings_open = true;
+    settle(&mut h);
+    focus(&mut h, "settings.search");
+    app(&mut h).tx.send(bikecraft_egui::io::Msg::Command("undo".into())).unwrap();
+    settle(&mut h);
+    assert_eq!(app(&mut h).reading_value("reach"), committed);
+
+    app(&mut h).settings_open = false;
+    settle(&mut h);
+    focus(&mut h, "field.stack");
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().draft[0], "375.3");
+}
