@@ -236,9 +236,9 @@ A project pins every part it uses in its frame geometry: `geometry` of a
 frame document, or `frame.geometry` of an assembly. The geometry already
 carries custom stock (`tube_overrides`). Every host that reads the geometry
 gets the pinned stock too, including Studio drawing, templates, size runs and
-PDF sheets. The MCP tool schemas in `crates/bikecraft-cli/src/tools.json`
-still mirror the Python reference `FrameSpec`, so MCP tools that take a frame
-geometry refuse `parts_used` until the CLI and MCP phase (#312) adds it.
+PDF sheets. The Rust MCP frame schema accepts these snapshots and the tube
+assignment revisions. The core checks the copies when it reads the project. See the [CLI and MCP review
+flow](../MCP.md#local-parts-library-rust-cli-and-mcp).
 
 ```json
 "geometry": {

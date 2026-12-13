@@ -30,6 +30,7 @@ pub enum Adapter {
     Bom,
     Connectivity,
     FrontStack,
+    Parts,
 }
 
 #[derive(Deserialize)]
@@ -147,6 +148,9 @@ impl Registry {
                     .into());
             }
             return Err(INVALID_ARGUMENTS.into());
+        }
+        if matches!(entry.adapter, Adapter::Parts) {
+            return crate::parts::mcp_call(engine, name, payload.into());
         }
         adapters::call(engine, name, &entry.operation, entry.adapter, payload)
             .map_err(str::to_owned)

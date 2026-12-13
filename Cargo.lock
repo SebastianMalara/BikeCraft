@@ -152,12 +152,14 @@ dependencies = [
  "base64",
  "bikecraft-core",
  "bikecraft-core-cli",
+ "bikecraft-host",
  "clap",
  "icu_casemap",
  "jsonschema",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]

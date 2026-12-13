@@ -147,7 +147,7 @@ fn is_date(text: &str) -> bool {
 
 /// Lowercase letters, digits and single hyphens, as user and Community ids.
 /// At most 75 bytes, so `user:<id>` fits the 80-byte stock reference.
-pub(super) fn is_slug(id: &str) -> bool {
+pub fn is_slug(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 75
         && !id.starts_with('-')
@@ -868,7 +868,7 @@ fn tube_field(field: &str) -> bool {
 
 /// Sources cited for one tube value: the index entry, else the array entry,
 /// else the record's `source_id` (legacy tubes inherit it).
-pub(super) fn tube_citations<'a>(record: &'a Value, field: &str) -> Vec<&'a str> {
+pub fn tube_citations<'a>(record: &'a Value, field: &str) -> Vec<&'a str> {
     let sources = &record["field_sources"];
     let array = field.split_once('.').map_or(field, |(a, _)| a);
     let list = sources

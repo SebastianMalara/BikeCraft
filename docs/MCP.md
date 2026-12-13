@@ -23,6 +23,111 @@ Esempio per un client che accetta `mcpServers`: sostituire **entrambi** i percor
 
 Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONPATH` lega il processo a quel checkout anche se la venv è stata installata in modalità editable da un’altra copia. Non viene applicata automaticamente alle impostazioni personali del client. Il server è stato verificato con un client MCP reale via stdio.
 
+## Local parts library (Rust CLI and MCP)
+
+Build the Rust CLI with `cargo build --release --locked -p bikecraft-cli`.
+Configure the client to launch the resulting `bikecraft` binary over stdio,
+with arguments `["--parts-dir", "/path/to/library", "mcp"]`. The library
+directory is selected by `--parts-dir`, then `BIKECRAFT_PARTS_DIR`, then
+`~/Documents/BikeCraft/Parts`. CLI and MCP use the same directory and keep
+one `<id>.bcpart.json` per record. MCP clients exchange JSON values and
+references. The launch configuration controls the directory.
+
+### Review a datasheet draft
+
+1. Use `parts_kinds` with `kind: "fork"` or `"tube"` to get units, datums,
+   required fields and project mappings. Create a [v1 part envelope](specs/parts-format-v1.md)
+   with the printed reading in `record.printed`, the parsed value and its
+   citation in `record.field_sources`. Attach the document title, page or
+   section, URL or bare filename, official status and hash if available.
+   Use separate source entries for fields on different pages. Document URLs
+   use HTTP or HTTPS and carry no credentials. For a measurement, use
+   `measurement.covers` to list measured values present in the record,
+   such as `thickness.1`. Unknown fields are warnings while drafting and
+   block confirmation. Leave missing facts absent or null.
+2. Run `parts_validate` with the `local` profile to find readiness errors.
+   Call `parts_draft_create` or run
+   `bikecraft parts new --kind fork --file draft.bcpart.json`. A draft may
+   retain missing values. Use `parts_draft_update` with the current
+   revision to repair it from MCP.
+3. Find it with `bikecraft parts list --status draft` and inspect it with
+   `bikecraft parts show user:my-fork`. To edit, save the envelope with
+   `show user:my-fork --json`, then run
+   `bikecraft parts update user:my-fork --revision 1 --file repaired.bcpart.json`
+   using the actual revision. Add `--convert-axial` when the supplied
+   envelope marks axle-to-crown as axial and records its offset.
+4. Run `bikecraft parts confirm user:my-fork` in a terminal. The review
+   groups values by their cited sources and shows the original text, parsed
+   value, units, page and any recorded conversion or conflict. Acknowledge
+   each geometry driver, conversion and conflict individually. Acknowledgements
+   for other fields are grouped by source. Missing required facts block
+   confirmation. For a script operated by the reviewer, `show --json --review`
+   returns the current revision and check tokens. Pass the revision and
+   each reviewed token as a separate `--check` to `confirm --json`.
+   Changed evidence invalidates the affected tokens.
+5. Filter by `status: "ready"` when choosing user parts for a project. The
+   CLI `bikecraft parts apply project.json user:my-fork fork` and MCP
+   `part_apply` both return a proposed `document`, `changes` and
+   `warnings`. Review the proposal before saving it. A reference can
+   also be `catalog:<id>` or a bare catalog ID. Choose `variant` when
+   a curated component has several project variants. Project tool schemas
+   accept the `geometry.parts_used` snapshots and tube assignment revisions
+   carried by proposals. A pinned tube keeps its digest as part of its stock
+   key and uses its declared material. Pass the full key as `stock.pieces[].spec`
+   in `frame_workshop` to match stock in hand. A stock tube can be applied to
+   an existing slot after removing any custom profile for that slot. A
+   pinned preset carries its `part` link and the corresponding project
+   copy. Use `part_apply` to mount the part in another project and pin its
+   copy there.
+
+### Transfer and storage
+
+Export with `bikecraft parts export user:my-fork -o my-parts.bcparts.json`
+or supply `--all`. Download the MCP export's `bundle` as JSON with the
+returned filename, then import that file into Studio's My parts library.
+Export a file from Studio to move it back. Browser profiles keep separate
+libraries. Use `--backup` only for personal backups that carry private notes
+and draft inputs. Ordinary sharing leaves those fields out.
+
+Use `bikecraft parts import my-parts.bcparts.json --dry-run` to preview
+validation, local and incoming records, and conflicts. The CLI keeps identical
+facts and their local notes. Pass `--on-conflict keep|replace|both` for changed
+facts and `--skip-invalid` to import the valid entries from a structurally
+valid bundle. Without it, invalid entries stop the batch. MCP imports create
+drafts and protect ready records from replacement. A CLI delete moves a
+record to `.deleted/`, which also keeps the previous revision after an
+import replacement. Projects retain their pinned copies.
+
+`parts kinds --json-schema` prints the envelope schema.
+`parts validate --json` returns the core validation report.
+CLI exit codes are `0` for success, `1` for validation or incomplete review,
+`2` for usage or I/O errors, and `3` for conflicts or stale revisions.
+An unreadable or invalid library file is skipped and reported by filename on
+standard error (the MCP server log). Operations on other parts keep their
+usual exit codes. A command that targets the unreadable file exits with
+`2` and preserves the file for repair.
+For details on fields and bundle format, see [Parts format v1](specs/parts-format-v1.md).
+
+| Rust MCP tool | Input | Result |
+| --- | --- | --- |
+| `parts_kinds` | `kind?` | Fields, units and datums |
+| `parts_list` | `kind?`, `status?`, `query?` | Summaries with references, revisions and digests |
+| `parts_get` | `ref` | Part envelope |
+| `parts_validate` | One of `part`, `bundle`, `ref`, with optional `profile` | Validation report |
+| `parts_draft_create` | `part` | New draft reference, revision and validation |
+| `parts_draft_update` | `ref`, `revision`, `part` | Updated draft or conflict |
+| `parts_export` | `refs`, `purpose?` (`share` or `contribution`) | Bundle, filename and optional contribution validation |
+| `parts_import_preview` | `bundle`, `on_conflict?` | Proposed action for each entry |
+| `parts_import` | `bundle`, `on_conflict?` | Import result; saved records are drafts |
+| `part_apply` | `document`, `ref`, `slot`, `variant?`, `trim_start?`, `reverse?`, `gear_rows?` | Proposed project and diff |
+
+MCP contribution exports are unsigned previews. The CLI's
+`parts export --contribution` validates the public copy and asks the person
+running it to accept the contributor declaration before writing the file.
+The Rust MCP tool list contains draft and transfer operations. Confirmation,
+deletion and declaration acceptance are local CLI actions. Publication is a
+separate workflow.
+
 ## Strumenti
 
 | Strumento | Input principale | Risultato |

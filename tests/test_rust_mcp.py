@@ -222,8 +222,15 @@ async def golden_cases(python):
     return cases, extra
 
 
+RUST_PARTS_TOOLS = {
+    "parts_kinds", "parts_list", "parts_get", "parts_validate",
+    "parts_draft_create", "parts_draft_update", "parts_export",
+    "parts_import_preview", "parts_import", "part_apply",
+}
+
+
 @pytest.mark.asyncio
-async def test_every_registered_tool_has_a_python_stdio_golden(binaries):
+async def test_shared_tools_match_the_python_stdio_golden(binaries):
     failures = []
     async with (
         session(sys.executable, ["-c", "from bikecraft.server import mcp; mcp.run()"], python_env(binaries)) as python,
@@ -232,10 +239,20 @@ async def test_every_registered_tool_has_a_python_stdio_golden(binaries):
         expected = {tool.name: tool for tool in (await python.list_tools()).tools}
         actual = {tool.name: tool for tool in (await rust.list_tools()).tools}
         cases, extra = await golden_cases(python)
-        assert actual.keys() == cases.keys()
-        for name, tool in actual.items():
+        assert actual.keys() == cases.keys() | RUST_PARTS_TOOLS
+        for name in cases:
+            tool = actual[name]
             reference = expected[name]
-            assert tool.model_dump(exclude={"description"}) == reference.model_dump(exclude={"description"}), name
+            schema = tool.model_dump(exclude={"description"})
+            # The Rust tools can read frames carrying portable parts snapshots.
+            # The Python server remains the reference for the shared inputs.
+            definitions = schema["inputSchema"].get("$defs", {})
+            if "FrameSpec" in definitions:
+                assert definitions["FrameSpec"]["properties"].pop("parts_used")["type"] == "object"
+            if "TubeAssignment" in definitions:
+                revision = definitions["TubeAssignment"]["properties"].pop("revision")
+                assert revision["type"] == ["integer", "null"]
+            assert schema == reference.model_dump(exclude={"description"}), name
             assert cleandoc(tool.description) == cleandoc(reference.description), name
         for name, arguments in [*cases.items(), *extra]:
             py_result = await python.call_tool(name, arguments)
