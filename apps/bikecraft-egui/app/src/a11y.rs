@@ -4,10 +4,17 @@ use egui::{Context, Id, Ui};
 
 use crate::app::{mac, BikeCraftApp, ToastKind};
 
-pub fn heading(ui: &Ui, id: Id, title: &str) {
+pub fn bounds(r: egui::Rect) -> egui::accesskit::Rect {
+    egui::accesskit::Rect::new(r.left().into(), r.top().into(), r.right().into(), r.bottom().into())
+}
+
+pub fn heading(ui: &Ui, response: &egui::Response, title: &str) {
+    let id = response.id;
     let ctx = ui.ctx();
     if ctx
         .accesskit_node_builder(id, |n| {
+            // Painted headers use hover-only responses, which have no default bounds.
+            n.set_bounds(bounds(response.rect));
             n.set_role(Role::Heading);
             n.set_level(2);
             n.set_label(title);
@@ -63,6 +70,10 @@ impl Announcements {
         announce(&mut self.status, message);
     }
 
+    pub fn alert(&mut self, message: &str) {
+        announce(&mut self.alert, message);
+    }
+
     pub fn retry(&mut self) {
         self.previous_error.clear();
     }
@@ -86,7 +97,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     if error != live.previous_error {
         error.clone_into(&mut live.previous_error);
         if !error.is_empty() {
-            announce(&mut live.alert, error);
+            live.alert(error);
         }
     }
     if status != live.previous_status {
@@ -107,7 +118,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     if std::mem::take(&mut live.toast) {
         if let Some(t) = app.toasts.last() {
             if t.kind == ToastKind::Error {
-                announce(&mut live.alert, &t.text);
+                live.alert(&t.text);
             } else if t.undo.is_some() {
                 let shortcut = if mac(ctx) { "Command+Z" } else { "Ctrl+Z" };
                 live.status(&format!("{} {}: {shortcut}", t.text, lang.t("undo")));

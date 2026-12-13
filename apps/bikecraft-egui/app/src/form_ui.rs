@@ -158,6 +158,13 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     );
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+    if is_primary {
+        child.ctx().accesskit_node_builder(child.unique_id(), |n| {
+            n.set_bounds(crate::a11y::bounds(body));
+            n.set_role(egui::Role::Region);
+            n.set_label(title);
+        });
+    }
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);
     // Each opening scrolls on its own: a new command starts at its first field.
@@ -410,15 +417,35 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {
     }
 }
 
+fn dimension_field(app: &BikeCraftApp, ui: &mut Ui, id: Id, mut row: widgets::Row<'_>, text: &mut String) -> bool {
+    let label = row.label;
+    let invalid = crate::forms::parse(app.settings.units, crate::forms::Unit::Plain, text).is_none();
+    row.invalid = invalid;
+    let out = widgets::number_row(ui, id, row, text);
+    if invalid {
+        ui.ctx().accesskit_node_builder(id, |n| {
+            n.set_description(app.lang().f("field_invalid", &[("field", label), ("text", text.trim())]));
+        });
+    }
+    out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
 fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let t = app.tokens;
     let lang = app.lang();
     let start = ui.cursor().top();
     // Studio's reference select: the ground (default) or the frame axes.
     let mut frame = app.reference_frame;
-    ui.label(egui::RichText::new(lang.t("geometry.reference.entry")).size(size::FONT_SMALL).color(t.text_dim));
+    let reference = ui.label(egui::RichText::new(lang.t("geometry.reference.entry")).size(size::FONT_SMALL).color(t.text_dim));
     let options = [(false, lang.t("geometry.reference.ground").to_string()), (true, lang.t("geometry.reference.frame").to_string())];
-    widgets::segmented(ui, Id::NULL.with("primary-reference"), &mut frame, &options);
+    ui.scope(|ui| {
+        widgets::segmented(ui, Id::NULL.with("primary-reference"), &mut frame, &options);
+        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+            n.set_bounds(crate::a11y::bounds(ui.min_rect()));
+            n.set_role(egui::Role::RadioGroup);
+            n.push_labelled_by(reference.id.accesskit_id());
+        });
+    });
     if frame != app.reference_frame {
         app.set_reference(frame);
     }
@@ -460,10 +487,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
         let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
-        let out = widgets::number_row(ui, id, row, text);
-        if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            commit = true;
-        }
+        commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
     }
     if let Some(p) = app.panel_mut() {
@@ -508,8 +532,7 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     };
     let mut commit = false;
     if editable {
-        let out = widgets::number_row(ui, field, row, &mut draft);
-        commit = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        commit = dimension_field(app, ui, field, row, &mut draft);
     } else {
         widgets::value_row(ui, row.label, &format!("{draft} {unit}"), label_w);
     }

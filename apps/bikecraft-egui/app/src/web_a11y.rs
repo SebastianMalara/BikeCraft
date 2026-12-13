@@ -58,6 +58,8 @@ struct Widget<'a> {
     label: Option<&'a str>,
     value: Option<&'a str>,
     numeric: Option<f64>,
+    min: Option<f64>,
+    max: Option<f64>,
     description: Option<&'a str>,
     labels: Vec<String>,
     descriptions: Vec<String>,
@@ -75,7 +77,7 @@ struct Widget<'a> {
 
 fn widget(id: NodeId, n: &Node) -> Widget<'_> {
     let role = match n.role() {
-        Role::Button | Role::DefaultButton => "button",
+        Role::Button | Role::DefaultButton | Role::DisclosureTriangle => "button",
         Role::CheckBox => "checkbox",
         Role::RadioButton => "radio",
         Role::RadioGroup => "radiogroup",
@@ -92,6 +94,7 @@ fn widget(id: NodeId, n: &Node) -> Widget<'_> {
         Role::Dialog if n.is_modal() => "dialog",
         Role::Heading => "heading",
         Role::Group => "group",
+        Role::Region => "region",
         Role::Table => "table",
         Role::Row => "row",
         Role::ColumnHeader => "columnheader",
@@ -110,6 +113,8 @@ fn widget(id: NodeId, n: &Node) -> Widget<'_> {
         label: n.label(),
         value: n.value(),
         numeric: n.numeric_value(),
+        min: n.min_numeric_value(),
+        max: n.max_numeric_value(),
         description: n.description(),
         labels: ids(n.labelled_by()),
         descriptions: ids(n.described_by()),

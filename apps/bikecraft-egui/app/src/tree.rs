@@ -205,7 +205,8 @@ fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str,
 
 fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (Rect, egui::Response) {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, true, open, label));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::DisclosureTriangle, true, label));
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
     if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.hover);
     }

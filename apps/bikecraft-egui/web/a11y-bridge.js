@@ -52,13 +52,17 @@ export function connect(action) {
       else if (event === "input") action(BigInt(id), "input", target.value);
     });
   }
-  // An AT can focus a proxy directly. Return navigation and shortcuts to
-  // eframe before its document key handler runs. Keep normal input editing.
+  // eframe listens on the canvas. Moving focus cannot retarget the original
+  // keydown. Keep text editing and IME composition on the proxy.
   tree.addEventListener("keydown", event => {
-    if (event.key === "Tab" || event.key === "Escape" || event.key === "Enter" ||
-        event.ctrlKey || event.metaKey || !event.target.matches("input,textarea")) {
-      canvas.focus({ preventScroll: true });
-    }
+    if (event.defaultPrevented || event.isComposing) return;
+    const { key, code, ctrlKey, metaKey, altKey, shiftKey, repeat } = event;
+    if (!["Enter", "Tab", "Escape"].includes(key) && !((ctrlKey || metaKey) && key.toLowerCase() === "z")) return;
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    canvas.dispatchEvent(new KeyboardEvent("keydown", {
+      key, code, ctrlKey, metaKey, altKey, shiftKey, repeat, bubbles: true, cancelable: true,
+    }));
   }, true);
 }
 
@@ -79,12 +83,13 @@ function configure(el, n) {
   attr(el, "aria-description", n.description);
   attr(el, "aria-invalid", n.invalid || null);
   attr(el, "aria-readonly", n.readonly || null);
-  attr(el, "aria-modal", n.modal || null);
   attr(el, "aria-busy", n.busy || null);
   attr(el, "aria-level", n.level);
   attr(el, "aria-expanded", n.expanded ?? (role === "combobox" ? false : null));
   attr(el, "aria-selected", n.selected ?? (role === "tab" ? toggled : null));
   if (role === "slider") {
+    attr(el, "aria-valuemin", n.min);
+    attr(el, "aria-valuemax", n.max);
     attr(el, "aria-valuenow", n.numeric);
     attr(el, "aria-valuetext", value);
   }
@@ -133,11 +138,6 @@ export function update(delta) {
 
   const shown = new Set();
   const bounds = canvas.getBoundingClientRect();
-  // Self-hosted places a separate HTML control over the canvas. Its default
-  // position covers the toast's Undo and Close buttons. Use the same bounds
-  // as the mirror, including zoom, to keep those buttons reachable.
-  const tools = document.getElementById("server-tools");
-  const avoid = tools && !tools.hidden && !tools.open ? [] : null;
   const positions = new Map();
   function render(id, parent) {
     const n = nodes.get(id);
@@ -163,7 +163,6 @@ export function update(delta) {
     if (n.rect) {
       const [x, y, w, h] = n.rect;
       const box = [bounds.left + x * zoom, bounds.top + y * zoom, w * zoom, h * zoom];
-      if (avoid && n.role === "button") avoid.push(box);
       const css = "position:fixed;box-sizing:border-box;margin:0;padding:0;left:" + box[0] +
         "px;top:" + box[1] + "px;width:" + box[2] + "px;height:" + box[3] + "px";
       if (el.box !== css) {
@@ -175,10 +174,12 @@ export function update(delta) {
     if (parent.children[at] !== el) parent.insertBefore(el, parent.children[at] || null);
     positions.set(parent, at + 1);
     if (n.role === "combobox") attr(el, "aria-controls", n.expanded && popup ? domId(popup) : null);
-    for (const child of n.children) render(child, el);
+    // The listbox is a logical child of the combo. Put it outside so its
+    // selected option is not counted twice in the value.
+    for (const child of n.children) render(child, n.role === "combobox" ? tree : el);
   }
   render(modal || root, tree);
-  // A ComboBox popup is a separate egui layer, outside its modal.
+  // Keep an open popup reachable even inside a modal.
   if (modal && popup) render(popup, tree);
   for (const [id, el] of elements) {
     if (!shown.has(id)) {
@@ -187,27 +188,31 @@ export function update(delta) {
     }
   }
 
-  if (tools) {
-    // Offsets do not include the previous translation.
-    let shift = 0;
-    if (avoid) {
-      const { offsetLeft: left, offsetTop: top, offsetHeight: height } = tools;
-      for (const [x, y, w, h] of avoid.sort((a, b) => b[1] - a[1])) {
-        if (x + w > left && y < top + shift + height && y + h > top + shift) {
-          shift = Math.max(-top, y - 10 - height - top);
-        }
-      }
-    }
-    tools.style.translate = shift ? "0 " + shift + "px" : "";
-  }
   const current = elements.get(focus);
   attr(canvas, "aria-activedescendant", current?.id);
-  syncAgent();
+  // eframe may clear its IME buffer just after this output hook.
+  queueMicrotask(syncAgent);
 }
 
 // eframe focuses the text agent after the output hook, without necessarily
 // producing a new tree. Keep just one accessible copy of the active editor.
-let activeEditor;
+let activeEditor, mirrored, buffer;
+let composing = false;
+// eframe diffs a short IME buffer against its previous contents. Restore it
+// before the browser inserts text so a supplied value isn't typed twice.
+function restoreBuffer({ target }) {
+  if (target !== canvas.nextElementSibling || mirrored == null) return;
+  if (target.value === mirrored) target.value = buffer;
+  mirrored = null;
+}
+document.addEventListener("beforeinput", restoreBuffer, true);
+document.addEventListener("compositionstart", event => {
+  if (event.target !== canvas.nextElementSibling) return;
+  restoreBuffer(event);
+  composing = true;
+}, true);
+document.addEventListener("compositionend", () => { composing = false; });
+document.addEventListener("keyup", () => { if (activeEditor) syncAgent(); });
 function syncAgent() {
   const agent = canvas.nextElementSibling;
   if (agent?.matches('input[type="text"]')) {
@@ -216,6 +221,18 @@ function syncAgent() {
     if (activeEditor && activeEditor !== editor) activeEditor.removeAttribute("aria-hidden");
     activeEditor = editor;
     if (editor) attr(editor, "aria-hidden", true);
+    if (!editor) {
+      buffer = mirrored = null;
+      composing = false;
+    } else if (!composing && editor.type !== "password") {
+      // The single-line agent strips newlines. Preserve word boundaries
+      // and compare the same value that the browser will return.
+      const value = editor.value.replace(/[\r\n]/g, " ");
+      if (agent.value !== value) {
+        if (agent.value !== mirrored) buffer = agent.value;
+        agent.value = mirrored = value;
+      }
+    }
     attr(agent, "aria-hidden", editor ? null : true);
     for (const key of ["aria-label", "aria-labelledby", "aria-describedby", "aria-invalid", "aria-description"]) {
       attr(agent, key, editor?.getAttribute(key));

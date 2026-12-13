@@ -207,6 +207,14 @@
     "fr": "Appliquer à {name}",
     "pt": "Aplicar a {name}"
   },
+  "template_loaded": {
+    "it": "Il template «{file}» è pronto per essere applicato.",
+    "en": "The template “{file}” is ready to apply.",
+    "de": "Die Vorlage „{file}“ kann jetzt angewendet werden.",
+    "es": "La plantilla «{file}» está lista para aplicarse.",
+    "fr": "Le modèle « {file} » est prêt à être appliqué.",
+    "pt": "O modelo «{file}» está pronto para ser aplicado."
+  },
   "template_saved": {
     "it": "Template «{kind}» pronto da scaricare.",
     "en": "“{kind}” template ready to download.",

@@ -194,7 +194,14 @@ pub struct ParamPanel {
 impl ParamPanel {
     fn new(cmd: &'static str, target: Option<&'static str>, workspace: usize) -> Self {
         static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
+        Self {
+            cmd,
+            target,
+            workspace,
+            focus: (cmd == "primary").then_some(0),
+            opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            ..Default::default()
+        }
     }
 }
 
@@ -1259,7 +1266,7 @@ impl BikeCraftApp {
             if text.trim() == self.field_text(f) {
                 continue;
             }
-            let Ok(v) = text.trim().replace(',', ".").parse::<f64>() else {
+            let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, text) else {
                 let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
                 if let Some(p) = self.panel_mut() {
                     p.error = Some(msg);
@@ -1278,6 +1285,7 @@ impl BikeCraftApp {
                 let detail: Vec<&str> =
                     changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
                 self.commit(next, "params", &detail.join(" "));
+                self.announcements.status(lang.t("primary_applied"));
                 true
             }
             Err(e) => {
@@ -1544,7 +1552,7 @@ impl BikeCraftApp {
             return true;
         }
         let name = lang.t(bikecraft_presentation::standard_dimensions::message(id));
-        let Ok(v) = text.replace(',', ".").parse::<f64>() else {
+        let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, &text) else {
             let msg = lang.f("field_invalid", &[("field", name), ("text", &text)]);
             if let Some(p) = self.panel_mut() {
                 p.error = Some(msg);
@@ -1557,6 +1565,7 @@ impl BikeCraftApp {
             Ok(next) => {
                 let detail = format!("{} {}", bikecraft_presentation::standard_dimensions::code(id), self.value_text(id, value));
                 self.commit(next, "dimension", &detail);
+                self.announcements.status(lang.t("fit.applied"));
                 true
             }
             Err(e) => {

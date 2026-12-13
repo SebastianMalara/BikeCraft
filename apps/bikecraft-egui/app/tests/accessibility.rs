@@ -77,6 +77,8 @@ fn templates_and_notifications() {
         let data = templates::extract(&a.engine, &source, "geometry").unwrap();
         a.template_file("geometry.json".into(), templates::file_bytes(&data));
         settle(&mut h);
+        let loaded = lang.f("template_loaded", &[("file", "geometry.json")]);
+        assert_eq!(h.get_by_role(Role::Status).accesskit_node().label().as_deref(), Some(loaded.as_str()));
         let apply = h.get_by_role_and_label(Role::Button, lang.t("template.apply"));
         assert!(!apply.accesskit_node().is_disabled());
         apply.click_accesskit();
@@ -173,5 +175,35 @@ fn project_fields_and_workshop_table() {
         for role in [Role::Table, Role::Row, Role::ColumnHeader, Role::Cell] {
             assert!(h.query_all_by_role(role).next().is_some(), "{role:?}");
         }
+    }
+}
+
+#[test]
+fn dimensions_focus_values_and_feedback() {
+    for lang in [Lang::En, Lang::It] {
+        let mut h = studio(lang);
+        let geometry = h.get_by_role_and_label(Role::DisclosureTriangle, lang.t("geometry"));
+        assert_eq!(geometry.accesskit_node().data().is_expanded(), Some(true));
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        h.get_by_role_and_label(Role::Region, lang.t("cmd.primary"));
+        for key in ["view", "geometry.reference.entry"] {
+            h.get_by_role_and_label(Role::RadioGroup, lang.t(key));
+        }
+        let reach = lang.t("field.reach");
+        assert!(h.get_by_role_and_label(Role::TextInput, reach).is_focused());
+        for text in ["abc", "", "NaN"] {
+            app(&mut h).panel_mut().unwrap().draft[0] = text.into();
+            settle(&mut h);
+            let input = h.get_by_role_and_label(Role::TextInput, reach).accesskit_node();
+            assert_eq!(input.data().invalid(), Some(Invalid::True));
+            assert_eq!(input.description().unwrap(), lang.f("field_invalid", &[("field", reach), ("text", text)]));
+            assert!(!app(&mut h).apply_panel());
+        }
+        app(&mut h).panel_mut().unwrap().draft[0] = "411,5".into();
+        assert!(app(&mut h).apply_panel());
+        settle(&mut h);
+        assert!(h.get_by_role_and_label(Role::TextInput, reach).accesskit_node().data().invalid().is_none());
+        assert_eq!(h.get_by_role(Role::Status).accesskit_node().label().as_deref(), Some(lang.t("primary_applied")));
     }
 }

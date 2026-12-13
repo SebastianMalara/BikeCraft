@@ -49,6 +49,11 @@ pub fn named_account() -> bool {
     tools().and_then(|tools| Reflect::get(&tools, &"named".into()).ok()).and_then(|named| named.as_bool()).unwrap_or(false)
 }
 
+/// CSS pixels reserved below notifications for the host's fixed controls.
+pub fn toast_inset() -> f32 {
+    tools().and_then(|host| call(&host, "toastInset", &JsValue::UNDEFINED)?.as_f64()).unwrap_or_default() as f32
+}
+
 pub fn open_tools(save_template: bool) -> bool {
     tools().is_some_and(|tools| call(&tools, "open", &JsValue::from_bool(save_template)).is_some())
 }

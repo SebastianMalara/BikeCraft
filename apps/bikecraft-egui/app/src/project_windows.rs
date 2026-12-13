@@ -392,7 +392,7 @@ impl BikeCraftApp {
             Ok(template) => {
                 let w = self.templates.get_or_insert_with(TemplatesWindow::default);
                 w.error = None;
-                self.announcements.status(&label);
+                self.announcements.status(&lang.f("template_loaded", &[("file", &label)]));
                 w.candidate = Some((label, template));
             }
             Err(e) => {
