@@ -176,7 +176,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
             f.info(key, &c.t(label), missing());
         }
     }
-    for (key, label) in [("finished_mm", "shop.finishedLength"), ("cut_mm", "section.cut")] {
+    for (key, label) in [("finished_mm", "shop.finishedLength"), ("rough_cut_mm", "section.cut")] {
         f.info(key, &c.t(label), mm(m["lengths"][key].as_f64()));
     }
     let mut walls = rows.iter().map(|(_, s)| c.units.format(s.wall)).collect::<Vec<_>>();
