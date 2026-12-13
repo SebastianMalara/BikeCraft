@@ -2,10 +2,12 @@
 // parts/bikecraft_parts_bg.<hash>.wasm and its texts into i18n/parts.<code>.json
 // (app/src/forms/componenti/deferred.rs). This checks that neither is requested
 // at startup or by the catalogue view of Parts, that opening My parts loads both,
-// that a failed load shows Try again and that it then loads, and that once loaded
-// My parts opens again offline and starts a new part (a call into a module slot
-// that is not filled would throw). Serve build-web.sh's web-dist, then run with
-// NODE_PATH pointing to Playwright:
+// that a failed load (of the module or of the texts) shows Try again and that it
+// then loads, that once loaded My parts opens again offline and starts a new part
+// (a call into a module slot that is not filled would throw), and that Add your
+// own fork clicked before the module is here opens the editor once it is. Each
+// click is checked: the window changes, and the editor takes typing. Serve
+// build-web.sh's web-dist, then run with NODE_PATH pointing to Playwright:
 //   node app/tests/parts-web.cjs http://127.0.0.1:8796/ [screenshot-dir]
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -25,6 +27,11 @@ const CATALOG_CHIP = { x: 508, y: 209 };
 const MINE_CHIP = { x: 588, y: 416 };
 // Start in the loaded My parts view: opens the editor, through the module's actions.
 const START = { x: 824, y: 455 };
+// A text field of a new part's editor (Instrument of a tube, Brand of a fork).
+const TUBE_FIELD = { x: 902, y: 358 };
+const FORK_FIELD = { x: 902, y: 400 };
+// Add your own fork in the Fork card.
+const ADD_FORK = { x: 1502, y: 384 };
 
 async function open(browser, query, route) {
     const context = await browser.newContext({ viewport: { width: 1650, height: 962 }, deviceScaleFactor: 1 });
@@ -45,11 +52,15 @@ async function open(browser, query, route) {
 const marked = (page, name) => page.waitForFunction(n => performance.getEntriesByName(n).length > 0, name, { timeout: 30_000 });
 const parts = seen => seen.requests.filter(p => lazy.test(p)).map(p => p.replace(/.*\/(parts\/)?/, ''));
 const shot = async (page, name) => shots && page.screenshot({ path: path.join(shots, name) });
+const top = page => page.evaluate(() => document.getElementById('bikecraft_canvas').getBoundingClientRect().top);
 const click = async (page, at) => {
-    const top = await page.evaluate(() => document.getElementById('bikecraft_canvas').getBoundingClientRect().top);
-    await page.mouse.click(at.x, top + at.y);
+    await page.mouse.click(at.x, (await top(page)) + at.y);
     await page.waitForTimeout(400);
 };
+// The Parts window's area, to see that a click changed the view.
+const area = async page => page.screenshot({ clip: { x: 460, y: (await top(page)) + 60, width: 730, height: 840 } });
+// egui focuses its hidden text input when a text field takes the keyboard.
+const typing = page => page.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT');
 
 (async () => {
     if (shots) await fs.mkdir(shots, { recursive: true });
@@ -94,18 +105,55 @@ const click = async (page, at) => {
         // Loaded once, My parts opens again offline with no request.
         await s.context.setOffline(true);
         const before = s.seen.requests.length;
+        const loaded = await area(s.page);
         await click(s.page, CATALOG_CHIP);
         await shot(s.page, 'offline-catalog.png');
+        const catalog = await area(s.page);
+        assert.ok(!catalog.equals(loaded), 'the Catalogue chip opened the catalogue');
         await click(s.page, MINE_CHIP);
         await s.page.waitForTimeout(500);
         await shot(s.page, 'mine-offline.png');
+        const mine = await area(s.page);
+        assert.ok(!mine.equals(catalog), 'the My parts chip opened My parts');
         assert.deepEqual(s.seen.requests.slice(before).filter(p => lazy.test(p)), []);
         await click(s.page, START);
         await s.page.waitForTimeout(500);
         await shot(s.page, 'mine-editor.png');
+        assert.ok(!(await area(s.page)).equals(mine), 'Start opened the editor');
+        assert.equal(await typing(s.page), false);
+        await click(s.page, TUBE_FIELD);
+        assert.equal(await typing(s.page), true, 'the editor has a text field there');
         // The aborted request is logged by the browser as an error; nothing else.
         assert.deepEqual(s.seen.errors.filter(e => !/Failed to load resource|ERR_FAILED|net::/.test(e)), []);
         await s.context.close();
+
+        // The texts fail on their own: the same Try again loads them.
+        let textsFail = true;
+        const t = await open(browser, '?lang=en&screen=work&panel=from_catalog&view=mine');
+        await t.context.route(/\/i18n\/parts\.en\.json$/, route => (textsFail ? route.abort() : route.continue()));
+        await t.page.reload();
+        await t.page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120_000 });
+        await marked(t.page, MODULE);
+        await t.page.waitForTimeout(1000);
+        await shot(t.page, 'texts-failed.png');
+        assert.ok(t.seen.warnings.some(w => w.includes('parts.en.json')), t.seen.warnings.join('\n'));
+        textsFail = false;
+        await click(t.page, RETRY);
+        await marked(t.page, 'bikecraft-parts-en-ready');
+        await t.context.close();
+
+        // Add your own fork before the module is here: the editor opens once it is.
+        const c = await open(browser, '?lang=en&screen=work&panel=fork', route => setTimeout(() => route.continue(), 2500));
+        await c.page.waitForTimeout(500);
+        await click(c.page, ADD_FORK);
+        assert.equal(await c.page.evaluate(n => performance.getEntriesByName(n).length, MODULE), 0, 'clicked while loading');
+        await marked(c.page, MODULE);
+        await c.page.waitForTimeout(800);
+        await shot(c.page, 'cold-fork-editor.png');
+        await click(c.page, FORK_FIELD);
+        assert.equal(await typing(c.page), true, 'the fork editor opened by itself');
+        assert.deepEqual(c.seen.errors, []);
+        await c.context.close();
         console.log('parts-web: ok');
     } finally {
         await browser.close();
