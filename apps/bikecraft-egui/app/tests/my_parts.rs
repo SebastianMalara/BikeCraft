@@ -205,6 +205,22 @@ fn a_tube_measured_with_calipers_and_a_rule_keeps_its_ends_and_centre_apart() {
     assert!(blank.contains("NON IN SCALA") && blank.contains("Asse – sede della ralla"));
 }
 
+/// A long name still gives an id that fits the 80-byte stock reference.
+#[test]
+fn a_long_name_gives_an_id_within_the_stock_reference() {
+    let mut a = app();
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", &"Workshop ".repeat(8));
+    typ(&mut a, "rec.family", &"Lightweight ".repeat(5));
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    let draft = only(&a, "draft");
+    let id = draft["record"]["code"].as_str().unwrap();
+    assert!(id.len() <= 75, "{id}");
+    let report = bikecraft_core::parts::validate(&draft, bikecraft_core::parts::Profile::Local);
+    assert!(report.errors.iter().all(|i| i.code != "invalid_id"), "{:?}", report.errors);
+}
+
 /// Acceptance: fork spans, decimal comma or point, fractional inches; 1 1/8 in
 /// stays 28.575 mm unless the nominal 28.6 mm is chosen.
 #[test]

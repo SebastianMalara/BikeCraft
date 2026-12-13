@@ -1782,3 +1782,116 @@ fn tube_defaults_keep_existing_measured_mass_current() {
     assert_ne!(nullable["pin"], implicit["pin"]);
     assert_eq!(status(&nullable["document"]), "current");
 }
+
+/// #310 final review 1: e-mail addresses inside interfaces, conflicts and
+/// unofficial values are personal data in a contribution too.
+#[test]
+fn shared_text_nested_in_interfaces_and_conflicts_has_no_email() {
+    for (key, value, path) in [
+        (
+            "interfaces",
+            json!({"steerer": "mario@example.org"}),
+            "/record/interfaces/steerer",
+        ),
+        (
+            "conflicts",
+            json!([{"note": "ask mario@example.org"}]),
+            "/record/conflicts/0/note",
+        ),
+        (
+            "unofficial_values",
+            json!({"rake": {"by": "mario@example.org"}}),
+            "/record/unofficial_values/rake/by",
+        ),
+    ] {
+        let mut fork = part("fork-measured.bcpart.json");
+        fork["record"][key] = value;
+        let report = validate(&fork, Profile::Contribution);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.code == "personal_data" && i.path == path),
+            "{key}: {:?}",
+            report.errors
+        );
+    }
+}
+
+/// #310 final review 3: `user:<id>` fits the 80-byte stock reference.
+#[test]
+fn a_user_id_fits_the_stock_reference() {
+    for (len, valid) in [(75, true), (76, false)] {
+        let mut fork = part("fork-measured.bcpart.json");
+        let id = "a".repeat(len);
+        fork["record"]["id"] = json!(id);
+        assert_eq!(
+            !codes(&validate(&fork, Profile::Local)).contains(&"invalid_id"),
+            valid,
+            "{len}"
+        );
+        #[cfg(feature = "stock-plan")]
+        assert_eq!(
+            bikecraft_stock::spec_fits(&format!("user:{id}@sha256:{}", "0".repeat(64))),
+            valid,
+            "{len}"
+        );
+    }
+}
+
+/// #310 final review 5: reading a document refuses a pinned part of a kind
+/// that cannot be authored yet, as `apply` does.
+#[test]
+fn reading_refuses_a_pinned_kind_that_cannot_be_authored() {
+    let resources = resources();
+    let doc = apply_part(
+        &read("core_contract/v1/road.json"),
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    )["document"]
+        .clone();
+    let mut used = parts_used(&doc).unwrap().clone();
+    for pin in used.values_mut() {
+        pin["part"]["record"]["kind"] = json!("stem");
+    }
+    let presets = BTreeMap::from([("stem".to_owned(), doc["component_presets"]["fork"].clone())]);
+    let error = check_bindings(Some(&used), &presets).unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("cannot be used in this component slot"),
+        "{}",
+        error.message
+    );
+}
+
+/// #310 final review 6: a custom profile set to no material over a pinned
+/// titanium tube reports the unknown material instead of skipping the check.
+#[test]
+fn no_material_over_a_pinned_tube_is_reported() {
+    let resources = resources();
+    let mut tube = part("tube-datasheet.bcpart.json");
+    tube["record"]["material"] = json!("Titanium 3Al-2.5V");
+    let road = read("core_contract/v1/road.json");
+    let doc = apply_part(&road, "top_tube", &tube, json!({}), &resources)["document"].clone();
+    let station =
+        |s: f64| json!({"s_mm":s,"kind":"round","width_mm":31.8,"height_mm":31.8,"wall_mm":0.9});
+    let profile = json!({"source":"Drawn by hand","stock_length_mm":1000,"stations":[station(0.), station(1000.)]});
+    let custom = run(
+        "project.geometry",
+        json!({"document":doc,"changes":{"tube_overrides":{"top_tube":profile}}}),
+        &resources,
+    )["document"]
+        .clone();
+    let brazed = json!({"default": {"method": "fillet_brazed"}});
+    let report = crate::joining::apply(&custom, Some(&brazed), &resources).unwrap();
+    let codes: Vec<&str> = report["joining"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .collect();
+    assert!(codes.contains(&"unknown_material"), "{codes:?}");
+}

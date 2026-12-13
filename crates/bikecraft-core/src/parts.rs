@@ -411,12 +411,15 @@ pub(crate) fn check_bindings(
             .filter(|pin| pin["origin"] == meta["origin"])
             .ok_or_else(|| error("The pinned copy of this part is missing from parts_used"))?;
         let part = &pin["part"];
+        // As `apply`: a kind that cannot be authored yet is refused too.
         if !part["record"]["kind"]
             .as_str()
             .and_then(kind)
-            .is_some_and(|entry| entry.slots.contains(&slot.as_str()))
+            .is_some_and(|entry| entry.authoring && entry.slots.contains(&slot.as_str()))
         {
-            return Err(error("The pinned part does not fit this component slot"));
+            return Err(error(
+                "The pinned part cannot be used in this component slot",
+            ));
         }
         let expected = binding_from(
             part,

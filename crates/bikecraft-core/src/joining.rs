@@ -578,14 +578,13 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                 }
                 row.diagnostics = incompatibilities(method, &row);
                 for member in &row.members {
-                    // A bend keeps the stock assignment, even when its part has
-                    // no material we can copy into the custom profile.
-                    if spec.tube_overrides.get(member).is_none_or(|t| t.material.is_none())
-                        && pinned_record(spec, member)
-                            .is_some_and(|r| crate::parts::tube_material(r).is_none())
+                    // A pinned part with no known material, or a custom profile
+                    // set to none over one, is never assumed to be steel.
+                    if pinned_record(spec, member).is_some()
+                        && material(spec, member, resources).is_none()
                     {
                         row.diagnostics.push(json!({"joint": row.id, "code": UNKNOWN_MATERIAL,
-                            "message": format!("{}: the {member} part states no known material, so its compatibility is not checked", row.id)}));
+                            "message": format!("{}: the {member} has no known material, so its compatibility is not checked", row.id)}));
                     }
                 }
             }

@@ -171,11 +171,11 @@ fn slug(words: &str) -> String {
         s = s.replace("--", "-");
     }
     let s = s.trim_matches('-');
-    s.chars().take(80).collect::<String>().trim_end_matches('-').to_owned()
+    s.chars().take(70).collect::<String>().trim_end_matches('-').to_owned()
 }
 
 /// A new id: the name's slug and a four-character suffix that neither the
-/// library nor the catalog uses (study §1.4).
+/// library nor the catalog uses (study §1.4), within the 75 bytes of an id.
 fn new_id(app: &BikeCraftApp, part: &Value, library: &Library) -> String {
     let r = &part["record"];
     let words = if part["type"] == "tube" {

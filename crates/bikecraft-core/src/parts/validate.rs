@@ -146,9 +146,10 @@ fn is_date(text: &str) -> bool {
 }
 
 /// Lowercase letters, digits and single hyphens, as user and Community ids.
+/// At most 75 bytes, so `user:<id>` fits the 80-byte stock reference.
 pub(super) fn is_slug(id: &str) -> bool {
     !id.is_empty()
-        && id.len() <= 120
+        && id.len() <= 75
         && !id.starts_with('-')
         && !id.ends_with('-')
         && !id.contains("--")
@@ -665,6 +666,23 @@ fn check_contact(c: &mut Check, text: &str, path: &str, check_phone: bool) {
             "Shared text cannot contain e-mail addresses or phone numbers.",
             "Remove them; credit goes on the commit.",
         );
+    }
+}
+
+fn check_nested_contact(c: &mut Check, value: &Value, path: &str) {
+    match value {
+        Value::String(text) => check_contact(c, text, path, false),
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                check_nested_contact(c, item, &format!("{path}/{index}"));
+            }
+        }
+        Value::Object(map) => {
+            for (key, item) in map {
+                check_nested_contact(c, item, &pointer(path, key));
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1199,7 +1217,7 @@ fn check_id(c: &mut Check, r: &Map<String, Value>, key: &str) {
             "invalid_id",
             &path,
             format!("{id} is not a part id."),
-            "Use lowercase letters, digits and hyphens, for example own-steel-fork-395-k7q2.",
+            "Use up to 75 lowercase letters, digits and hyphens, for example own-steel-fork-395-k7q2.",
         ),
         Some(v) if !v.is_null() => c.error("invalid_type", &path, "The id must be text.", ""),
         _ => c.ready("missing_field", &path, "The part has no id.", ""),
@@ -1227,6 +1245,13 @@ fn check_text_fields(c: &mut Check, r: &Map<String, Value>) {
         ] {
             if let Some(text) = r.get(key).and_then(Value::as_str) {
                 check_text(c, text, &pointer("/record", key));
+            }
+        }
+        // Text nested in these maps and lists is shared too; numbers in them
+        // are values, so only e-mail addresses are looked for.
+        for key in ["interfaces", "conflicts", "unofficial_values"] {
+            if let Some(value) = r.get(key) {
+                check_nested_contact(c, value, &pointer("/record", key));
             }
         }
     }
