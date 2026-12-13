@@ -47,8 +47,8 @@
         });
     }
 
-    async function documentToSend() {
-        const raw = await exchange('');
+    async function documentToSend(request = '') {
+        const raw = await exchange(request);
         if (!raw) throw new Error(copy[2]);
         return JSON.parse(raw);
     }
@@ -130,8 +130,8 @@
     }
 
     async function cad(route) {
-        const document = await documentToSend();
-        const result = await withSession(route, host => ({document, core: host.core}));
+        const payload = route === '/api/step-build' ? await documentToSend('step') : {document: await documentToSend()};
+        const result = await withSession(route, host => ({...payload, core: host.core}));
         if (!/^\/download\/[A-Za-z0-9_-]+\/(?:step-ocp|freecad)$/.test(result.download)) throw new Error(copy[4]);
         const download = window.document.createElement('a');
         download.href = result.download;

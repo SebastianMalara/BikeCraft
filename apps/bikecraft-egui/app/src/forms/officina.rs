@@ -1091,6 +1091,10 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
 }
 
 pub(crate) fn scene_joints(lang: Lang, scene: &Value, document: &Value) -> Vec<(String, String)> {
+    joint_choices(lang, scene, document, true)
+}
+
+fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) -> Vec<(String, String)> {
     let topology = &scene["effective_geometry"]["topology"];
     let mut out: Vec<(String, String)> = MAIN_JOINTS
         .iter()
@@ -1116,13 +1120,22 @@ pub(crate) fn scene_joints(lang: Lang, scene: &Value, document: &Value) -> Vec<(
     let g = &scene["effective_geometry"];
     if g["tandem_variant"].is_string() || document["geometry"]["tandem_variant"].is_string() {
         if let Some((_, label)) = out.iter_mut().find(|(id, _)| id == "seat_bb") {
-            *label = format!("{stoker} · {} · {}", stock(&g["seat_od"], &g["seat_wall"]), lang.t("miter.pack.end.bb"));
+            let bb = lang.t("miter.pack.end.bb");
+            *label = if show_stock {
+                format!("{stoker} · {} · {bb}", stock(&g["seat_od"], &g["seat_wall"]))
+            } else {
+                format!("{stoker} → {bb}")
+            };
         }
     }
     let mut extra = |id: &str, dimensions: String| {
         for end in ["start", "end"] {
             let name = if id == "stoker-seat" { stoker } else { id };
-            out.push((format!("extra:{id}:{end}"), format!("{name} · {} · {dimensions}", lang.t(&format!("cables.guide.{end}")))));
+            let mut label = format!("{name} · {}", lang.t(&format!("cables.guide.{end}")));
+            if show_stock {
+                label.push_str(&format!(" · {dimensions}"));
+            }
+            out.push((format!("extra:{id}:{end}"), label));
         }
     };
     for tube in array(&topology["extra_tubes"]) {
@@ -1286,8 +1299,9 @@ fn miter_error(lang: Lang, e: &str) -> String {
         ("No finite mating surface", "miter.noHost"),
         ("declared hood cylinder", "miter.hoodHint"),
         ("Unsupported mating section", "miter.hostShape"),
-        ("Miter development requires", "miter.error.development"),
+        ("constant round outside diameter for this bottom bracket wrap", "miter.error.seatSource"),
         ("round seat target", "miter.error.seat"),
+        ("Miter development requires", "miter.error.development"),
         ("straight mating stay segment", "miter.error.stay"),
         ("curved mating stay segment end", "miter.error.curvedEdge"),
         ("may reach a mating stay segment end", "miter.error.straightEdge"),
@@ -1306,6 +1320,12 @@ fn miter(ctx: &Ctx) -> Form {
     }
     push_pack(ctx, &mut form);
     form
+}
+
+fn paper_wrap(lang: Lang, nominal: &Value) -> String {
+    let Some(mm) = nominal.as_f64() else { return "—".into() };
+    let paper = bikecraft_presentation::standard_dimensions::number(bikecraft_core::bench::paper_wrap_mm(mm), 1, lang.code());
+    lang.f("miter.paperWrap", &[("paper", &paper), ("nominal", &number(lang, nominal))])
 }
 
 fn miter_body(ctx: &Ctx) -> Form {
@@ -1398,7 +1418,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     }
     if joint.starts_with("drill:") {
         form.push(compute);
-        let wrap = number(lang, &result["wrap_mm"]);
+        let wrap = paper_wrap(lang, &result["wrap_mm"]);
         let text = match array(&result["holes"]) {
             [hole] => lang.f("miter.drill.single", &[("wrap", &wrap), ("hole", hole["caption"].as_str().unwrap_or_default())]),
             holes => lang.f("miter.drill.summary", &[("wrap", &wrap), ("holes", &holes.len().to_string())]),
@@ -1472,7 +1492,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     let development = if conical {
         lang.f("miter.measure.sector", &[("angle", &number(lang, &section["sector_angle_deg"]))])
     } else {
-        lang.f("miter.measure.wrap", &[("wrap", &number(lang, &result["wrap_mm"]))])
+        paper_wrap(lang, &result["wrap_mm"])
     };
     let depth = lang.f("miter.measure.depth", &[("low", &low), ("high", &high)]);
     let text = [source, target_text, development, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -1676,7 +1696,7 @@ fn print_date() -> String {
 
 /// Every joint the window offers, in build order.
 pub fn pack_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let mut joints = scene_joints(pack_language(app), &app.doc().drawing.scene, &app.doc().document);
+    let mut joints = joint_choices(pack_language(app), &app.doc().drawing.scene, &app.doc().document, false);
     // Keep the two ends of each extra together in declaration order.
     joints.sort_by_key(|(id, _)| match bikecraft_core::bench::order(id) {
         (9, _) => (9, 0),
@@ -1701,7 +1721,7 @@ struct PackRun {
     templates: Vec<Value>,
     notes: Vec<String>,
     /// Features already printed on this member's end wraps.
-    marked: BTreeMap<String, std::collections::BTreeSet<String>>,
+    marked: BTreeMap<String, BTreeMap<String, usize>>,
     /// The study head diameters, when the head-tube override is set.
     head: Option<[f64; 2]>,
 }
@@ -1896,7 +1916,11 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     let lang = run.lang;
     let payload = pack_request(lang, joint, run.head);
     let result = template_study(app, "pack_joint", &payload, &run.document, &run.revision)?;
-    let (tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    let (mut tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    if joint == "seat_bb" && run.document["geometry"]["tandem_variant"].is_string() {
+        tube = lang.t("tandem.connectivity.tandem_stoker_seat").into();
+    }
+    let mut end_rows = Vec::new();
     let (status, reason) = match result {
         Ok(mut report) if !report["template_geometry"].is_null() => {
             let holes = array(&report["holes"]);
@@ -1907,11 +1931,16 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
             if joint.starts_with("drill:")
                 && skipped.is_none()
                 && !holes.is_empty()
-                && holes.iter().all(|h| h["id"].as_str().is_some_and(|id| marked.contains(id)))
+                && holes.iter().all(|h| h["id"].as_str().is_some_and(|id| marked.contains_key(id)))
             {
-                ("miter.pack.skipped", Some(lang.t("miter.onEnds").into()))
+                end_rows.extend(holes.iter().filter_map(|h| marked.get(h["id"].as_str()?).copied()));
+                end_rows.sort_unstable();
+                end_rows.dedup();
+                ("miter.onEndWrap", None)
             } else {
-                marked.extend(holes.iter().filter_map(|h| h["id"].as_str().map(str::to_owned)));
+                for id in holes.iter().filter_map(|h| h["id"].as_str()) {
+                    marked.entry(id.into()).or_insert(index);
+                }
                 let status = if let Some(reason) = skipped {
                     run.notes.push(format!("{label} · {reason}"));
                     "miter.drill.partial"
@@ -1930,7 +1959,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
         Err(error) => ("miter.pack.skipped", Some(miter_error(lang, &error))),
     };
     run.rows.push(json!({
-        "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason,
+        "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason, "end_rows": end_rows,
     }));
     Some(())
 }
@@ -2036,7 +2065,11 @@ fn pack_spec(lang: Lang, source: &Value) -> String {
     }
     let section = &source["outside_section"];
     if let (Some(width), Some(height)) = (section["width_mm"].as_f64(), section["height_mm"].as_f64()) {
-        return lang.f("miter.pack.specSection", &[("width", &number(lang, &json!(width))), ("height", &number(lang, &json!(height)))]);
+        let mut height = decimal(lang, height);
+        if let Some(wall) = wall {
+            height.push_str(&format!(" × {}", decimal(lang, wall)));
+        }
+        return lang.f("miter.pack.specSection", &[("width", &decimal(lang, width)), ("height", &height)]);
     }
     dash()
 }

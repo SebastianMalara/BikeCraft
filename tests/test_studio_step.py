@@ -204,7 +204,7 @@ def test_step_route_builds_verified_step_and_serves_hash_checked_download(studio
 
 
 def direct_step_build(created):
-    def build(snapshot, root):
+    def build(snapshot, root, cope):
         folder = Path(root) / f'step-ocp-export-{len(created)}'
         folder.mkdir(parents=True)
         file = folder / 'model.step'
@@ -361,3 +361,104 @@ def test_partial_download_discloses_the_built_omissions(studio, output):
     code, _, data = request(studio, 'GET', reply['download'], raw_response=True)
     assert code == 200 and b'Partial model. Omitted: seat_sleeve' in data
     assert hashlib.sha256(data).hexdigest() == reply['sha256']
+
+
+@requires_native
+@requires_ocp
+def test_step_route_copes_only_when_requested(studio, output):
+    _, initial = request(studio, 'GET', '/api/project')
+    document = json.loads((ROOT / 'examples/albarda-custom-m.json').read_text())
+    payload = {'document': document, 'core': initial['core']}
+
+    def export(**options):
+        return request(studio, 'POST', '/api/step-build', {**payload, **options}, initial['token'])
+
+    for invalid in [None, 1, 'false']:
+        assert export(cope_tube_ends=invalid)[0] == 422
+    code, reply = export(cope_tube_ends=True)
+    assert code == 200, reply
+    assert reply['body_kinds']['fitted_tube'] == 2
+    assert b'model-coped.step' in request(studio, 'GET', reply['download'], raw_response=True)[1]
+    assert 'fitted_tube' not in export()[1]['body_kinds']
+
+    # The native plan cannot cope a non-round section. Never substitute plain stock.
+    document['geometry']['tube_overrides'] = {'down_tube': {
+        'source': 'Oval', 'stock_length_mm': 900,
+        'stations': [dict(kind='oval', s_mm=s, width_mm=40, height_mm=35, wall_mm=1) for s in (0, 900)]}}
+    code, reply = export(cope_tube_ends=True)
+    assert code == 422 and 'cope' in reply['error'] and 'download' not in reply, reply
+
+
+@requires_native
+@requires_ocp
+def test_step_download_drills_both_stays_at_port_centres(output):
+    from urllib.request import Request, urlopen
+
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.TopAbs import TopAbs_IN, TopAbs_OUT
+    from bikecraft.studio import make_server
+
+    doc = json.loads((ROOT / 'tests/fixtures/cad_features/feature-frame.json').read_text())
+    doc['frame'] = json.loads((ROOT / 'tests/fixtures/core_contract/v1/rear_miters.json').read_text())
+    doc['accessories'] = []
+    stays = doc['frame']['geometry']['rear_triangle']['stays']
+    stays['chain_left']['bends'] = [dict(fraction=.5, offset_y_mm=15, radius_mm=150)]
+    stays['chain_drive']['section'] = dict(stations=[dict(from_tip_mm=0, side_mm=18, plan_mm=14),
+                                                   dict(from_tip_mm=450, side_mm=24, plan_mm=18)])
+    doc['cables'] = dict(routes=[], guides=[
+        dict(id=host.replace('_', '-'), kind='port', tube=host, length_mm=length, width_mm=4,
+             channels=1, stand_off_mm=0, tool=dict(tilt_along_deg=15, slot_angle_deg=20),
+             placement=dict(reference='start', offset_mm=197, around='angle', angle_deg=65))
+        for host, length in [('chain_left', 4), ('chain_drive', 9)]])
+    solved = native_runtime.run('assembly.solve', {'document': doc, 'space': 'ground'})
+    ocp = step_ocp._load_ocp()
+
+    def download(document, name):
+        payload = json.dumps({'document': document, 'core': initial['core']}).encode()
+        headers = {'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']}
+        with urlopen(Request(url + '/api/step-build', payload, headers)) as response:
+            result = json.load(response)
+        path = output / name
+        with urlopen(url + result['download']) as response:
+            path.write_bytes(response.read())
+        reader = ocp['STEPControl_Reader']()
+        assert reader.ReadFile(str(path)) == ocp['IFSelect_RetDone']
+        assert reader.TransferRoots()
+        solids = step_ocp._solids(ocp, reader.OneShape())
+        assert len(solids) == 17
+        return solids
+
+    with make_server(doc['frame'], 0) as server:
+        url = f'http://127.0.0.1:{server.server_port}'
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with urlopen(url + '/api/project') as response:
+                initial = json.load(response)
+            stock = download({**doc, 'cables': None}, 'plain.step')
+            cut = download(doc, 'ports.step')
+        finally:
+            server.shutdown()
+    measurements = [step_ocp._measure(ocp, solid, 'cut', True) for solid in cut]
+    for guide in solved['cables']['guides']:
+        centre = guide['placement']['surface_mm']
+        axis = guide['tool']['tool_axis']
+        point = ocp['gp_Pnt'](*(c - .4 * a for c, a in zip(centre, axis)))
+        def state(solid):
+            return BRepClass3d_SolidClassifier(solid, point, 1e-6).State()
+        before, = [solid for solid in stock if state(solid) == TopAbs_IN]
+        assert all(state(solid) == TopAbs_OUT for solid in cut)
+        base = step_ocp._measure(ocp, before, 'stock', True)
+        after, = [m for m in measurements if all(c == pytest.approx(b, abs=.001)
+                  for c, b in zip(m['bbox_mm'], base['bbox_mm']))]
+        assert 5 < base['volume_mm3'] - after['volume_mm3'] < 60
+
+
+@requires_native
+def test_step_rejects_routes_and_non_port_guides_by_name():
+    doc = json.loads((ROOT / 'tests/fixtures/cad_features/feature-frame.json').read_text())
+    doc['cables']['routes'] = [{}]
+    with pytest.raises(step_ocp.UnsupportedStepData, match='routes'):
+        step_ocp.plan_from_document(doc)
+    doc['cables']['routes'] = []
+    with pytest.raises(step_ocp.UnsupportedStepData, match='port guides'):
+        step_ocp.plan_from_document(doc)

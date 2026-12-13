@@ -18,6 +18,7 @@ pub const MAX_BYTES: usize = 1_000_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     TooLarge,
+    MissingField(String),
     Json,
     Invalid,
     /// A visibility or sheet template: it applies to the drawing settings.
@@ -29,6 +30,7 @@ pub enum Error {
 impl Error {
     pub fn message(&self, lang: crate::i18n::Lang) -> String {
         match self {
+            Self::MissingField(field) => lang.f("template_missing_field", &[("field", field)]),
             Self::TooLarge => lang.t("template.tooLarge").to_string(),
             Self::Json => lang.t("template.invalidJson").to_string(),
             Self::Invalid => lang.t("template.invalid").to_string(),
@@ -86,7 +88,14 @@ pub fn file_bytes(template: &Value) -> Vec<u8> {
 
 /// `document` with `template` applied (the whole group it names is replaced).
 pub fn apply(engine: &Engine, document: &Value, template: &Value) -> Result<Value, Error> {
-    engine.operation("project.template.apply", json!({"document": document, "template": template})).map_err(Error::Core)
+    let result = bikecraft_core::templates::apply(document, template, engine.resources()).map_err(|e| {
+        if e.code == "template_missing_field" {
+            Error::MissingField(e.path.rsplit('/').next().unwrap_or_default().into())
+        } else {
+            Error::Core(e.message)
+        }
+    })?;
+    engine.settle(&result["document"]).map_err(Error::Core)
 }
 
 #[cfg(test)]

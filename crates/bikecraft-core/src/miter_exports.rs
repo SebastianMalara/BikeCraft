@@ -61,6 +61,16 @@ impl Language {
     }
 
     pub(crate) fn label<'a>(self, joint: &str, original: &'a str) -> &'a str {
+        if joint == "stoker_bb" {
+            return self.choose(
+                "Piantone posteriore → movimento",
+                "Stoker seat tube → bottom bracket",
+                "Stoker-Sitzrohr → Tretlagergehäuse",
+                "Tubo de sillín trasero → caja del pedalier",
+                "Tube de selle arrière → boîtier de pédalier",
+                "Tubo do selim traseiro → caixa do movimento pedaleiro",
+            );
+        }
         if matches!(self, Self::It) {
             return original;
         }
@@ -904,6 +914,13 @@ impl<'a> Template<'a> {
             ""
         };
         label(12., 14., 14., format!("{}{drive}", tube.to_uppercase()));
+        if let Some(id) = self
+            .joint
+            .strip_prefix("extra:")
+            .and_then(|s| s.split(':').next())
+        {
+            label(112., 14., 9., id.into());
+        }
         if !side.is_empty() {
             label(155., 14., 20., side.into());
             notes.strokes.push((
@@ -1185,8 +1202,7 @@ impl<'a> Template<'a> {
         if self.flat || self.width <= 0. {
             return p;
         }
-        let extra = std::f64::consts::TAU * PAPER_MM;
-        let factor = (self.width + extra) / self.width;
+        let factor = crate::bench::paper_wrap_mm(self.width) / self.width;
         let convert = |point: &mut Point| {
             if let Some([od, _]) = self.cone_diameters {
                 // Add t to the radius of every parallel, keeping the angle of
@@ -1277,7 +1293,7 @@ impl<'a> Template<'a> {
             .iter()
             .map(|hole| {
                 let [x, y] = hole.label(self.width);
-                json!({"text":hole.caption[1], "x":x, "y":y})
+                json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})
             })
             .collect();
         json!({

@@ -137,7 +137,7 @@ fn number(v: &Value) -> f64 {
 }
 
 /// The size, thread and tool angle a hole's caption shows.
-fn caption(row: &Value, ascii: bool) -> String {
+fn caption(row: &Value, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
         let side = if row["side"] == "right" { "R" } else { "L" };
         return format!(
@@ -168,6 +168,12 @@ fn caption(row: &Value, ascii: bool) -> String {
     if let Some(a) = row["tool_angle_deg"].as_f64().filter(|a| *a > 0.05) {
         text += &format!("{angle}{a:.1}{degree}");
     }
+    if row["length_mm"] != row["width_mm"] {
+        if let Some(rotation) = row["slot_angle_deg"].as_f64() {
+            let slot = language.choose("asola", "slot", "Langloch", "ranura", "fente", "rasgo");
+            text += &format!(" {slot} {rotation:.1}{degree}");
+        }
+    }
     if let Some(clock) = row["angle_deg"].as_f64() {
         text += &format!(" {clock:.1}{degree}");
     }
@@ -184,7 +190,12 @@ fn top(row: &Value) -> Option<(Vector, Vector)> {
 
 /// Place the rows on `wrap`; rows whose seam does not match the wrap's
 /// (a host whose top seam differs, such as a near-vertical one) are skipped.
-pub(crate) fn place(rows: &[&Value], wrap: &Wrap, from_start: bool) -> Vec<WrapHole> {
+pub(crate) fn place(
+    rows: &[&Value],
+    wrap: &Wrap,
+    from_start: bool,
+    language: Language,
+) -> Vec<WrapHole> {
     let mut out = Vec::new();
     for row in rows {
         let (Ok(at), Some((t, top))) = (vector(&row["surface_mm"]), top(row)) else {
@@ -263,7 +274,7 @@ pub(crate) fn place(rows: &[&Value], wrap: &Wrap, from_start: bool) -> Vec<WrapH
             angle_deg: number(&row["angle_deg"]),
             outlines,
             radius,
-            caption: [caption(row, false), caption(row, true)],
+            caption: [caption(row, false, language), caption(row, true, language)],
         });
     }
     out
@@ -297,7 +308,7 @@ pub(crate) fn valid_host(host: &str) -> bool {
     ) || crate::topology::valid_member_id(host.strip_prefix("extra_tube_").unwrap_or(host))
 }
 
-fn host_name(language: Language, host: &str) -> &str {
+pub(crate) fn host_name(language: Language, host: &str) -> &str {
     match host {
         "top_tube" => language.choose(
             "Orizzontale",
@@ -362,6 +373,81 @@ fn host_name(language: Language, host: &str) -> &str {
             "Tirante izquierdo",
             "Hauban gauche",
             "Escora superior esquerda",
+        ),
+        "stoker-upper" => language.choose(
+            "Orizzontale posteriore",
+            "Stoker top tube",
+            "Stoker-Oberrohr",
+            "Tubo superior trasero",
+            "Tube supérieur arrière",
+            "Tubo superior traseiro",
+        ),
+        "timing-boom" => language.choose(
+            "Tubo di sincronizzazione",
+            "Timing boom",
+            "Synchronrohr",
+            "Tubo de sincronización",
+            "Tube de synchronisation",
+            "Tubo de sincronização",
+        ),
+        "output-arm" => language.choose(
+            "Braccio di sterzo",
+            "Steering arm",
+            "Lenkhebel",
+            "Brazo de dirección",
+            "Bras de direction",
+            "Braço de direção",
+        ),
+        "steering-rod" => language.choose(
+            "Asta di sterzo",
+            "Steering rod",
+            "Lenkstange",
+            "Barra de dirección",
+            "Biellette de direction",
+            "Barra de direção",
+        ),
+        "captain-seat" => language.choose(
+            "Piantone anteriore",
+            "Captain seat tube",
+            "Kapitän-Sitzrohr",
+            "Tubo de sillín delantero",
+            "Tube de selle avant",
+            "Tubo do selim dianteiro",
+        ),
+        "stoker-seat" => language.choose(
+            "Piantone posteriore",
+            "Stoker seat tube",
+            "Stoker-Sitzrohr",
+            "Tubo de sillín trasero",
+            "Tube de selle arrière",
+            "Tubo do selim traseiro",
+        ),
+        "captain-bb" => language.choose(
+            "Movimento anteriore",
+            "Captain BB",
+            "Vorderes Tretlager",
+            "Pedalier delantero",
+            "Pédalier avant",
+            "Movimento dianteiro",
+        ),
+        "steering-column" => language.choose(
+            "Colonna sterzo",
+            "Steering column",
+            "Lenksäule",
+            "Columna de dirección",
+            "Colonne de direction",
+            "Coluna de direção",
+        ),
+        "cargo-spine" => language.choose(
+            "Trave di carico",
+            "Cargo spine",
+            "Lastenträger",
+            "Viga de carga",
+            "Poutre de charge",
+            "Viga de carga",
+        ),
+        "brace" => language.choose(
+            "Rinforzo", "Brace", "Strebe", "Refuerzo", "Renfort", "Reforço",
         ),
         "bb_shell" => language.choose(
             "Scatola movimento",
@@ -428,7 +514,7 @@ pub(crate) fn drill_study(
     let (fits, skipped): (Vec<&Value>, Vec<&Value>) = rows
         .iter()
         .partition(|r| (number(&r["perimeter_length_mm"]) - length).abs() <= 0.5);
-    let holes = place(&fits, &wrap, datum == "start");
+    let holes = place(&fits, &wrap, datum == "start", output.language);
     let language = output.language;
     let braze = holes.iter().any(|h| h.braze.is_some());
     let label = if braze {

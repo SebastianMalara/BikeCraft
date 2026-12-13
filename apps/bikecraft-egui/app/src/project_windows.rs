@@ -50,13 +50,14 @@ pub struct TemplatesWindow {
     pub kind: &'static str,
     /// A template file read for **Apply template**: name and contents.
     pub candidate: Option<(String, Value)>,
+    save_error: Option<String>,
     pub status: String,
     pub error: Option<String>,
 }
 
 impl Default for TemplatesWindow {
     fn default() -> Self {
-        Self { kind: "project", candidate: None, status: String::new(), error: None }
+        Self { kind: "project", candidate: None, save_error: None, status: String::new(), error: None }
     }
 }
 
@@ -350,7 +351,6 @@ impl BikeCraftApp {
 
     fn template_error(&mut self, message: String) {
         let w = self.templates.get_or_insert_with(TemplatesWindow::default);
-        w.status.clear();
         w.error = Some(message);
     }
 
@@ -370,13 +370,15 @@ impl BikeCraftApp {
         match result {
             Ok(Some(bytes)) => {
                 let w = self.templates.get_or_insert_with(TemplatesWindow::default);
-                w.error = None;
+                w.save_error = None;
                 w.status = lang.f("template_saved", &[("kind", &template_kind_label(lang, kind))]);
                 Ok(Some(bytes))
             }
             Ok(None) => Ok(None),
             Err(e) => {
-                self.template_error(e.clone());
+                let w = self.templates.get_or_insert_with(TemplatesWindow::default);
+                w.status.clear();
+                w.save_error = Some(e.clone());
                 Err(e)
             }
         }
@@ -531,6 +533,9 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
                     }
                 });
+                if let Some(e) = &w.error {
+                    ui.label(RichText::new(e).color(t.error));
+                }
                 if let Some((_, template)) = &w.candidate {
                     let kind = template["kind"].as_str().unwrap_or("");
                     let description = if kind == "project" {
@@ -573,8 +578,10 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         save = true;
                     }
                 });
-            }
-            if let Some(e) = &w.error {
+                if let Some(e) = &w.save_error {
+                    ui.label(RichText::new(e).color(t.error));
+                }
+            } else if let Some(e) = &w.error {
                 ui.label(RichText::new(e).color(t.error));
             }
             if !w.status.is_empty() {

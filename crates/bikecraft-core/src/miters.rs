@@ -770,8 +770,10 @@ fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
             section["kind"] != "round"
                 || (section["width_mm"].as_f64().expect("resolved width") - first).abs() > EPS
         }) {
-            return Err(CoreError::geometry(
-                "Miter development requires a round seat target of constant outer diameter",
+            return Err(CoreError::new(
+                "miter_seat_source",
+                "/payload/document/geometry/tube_overrides/seat_tube",
+                "The seat tube needs a constant round outside diameter for this bottom bracket wrap.",
             ));
         }
         let segments = custom["path"]["segments"]
@@ -1426,6 +1428,8 @@ fn study_output(
         sampled = Some(std::rc::Rc::<[wrap::Plane]>::from(planes));
         Ok(envelope)
     };
+    let extra_label;
+    let mut label = label;
     let (start, end, diameters) = if let Some((t, end)) = extra {
         let anchor = spec.topology.as_ref().and_then(|topology| {
             let tube = topology.extra_tubes.iter().find(|r| t["id"] == r.id)?;
@@ -1437,6 +1441,30 @@ fn study_output(
             Some(topology.mating_host(&tube.id, attachment))
         });
         let host = t[format!("{end}_host")].as_str().or(anchor).unwrap_or("");
+        let id = t["id"].as_str().unwrap();
+        let name = crate::hole_wrap::host_name(language, id);
+        let name = if name == id {
+            language.choose(
+                "Tubo aggiuntivo",
+                "Extra tube",
+                "Zusatzrohr",
+                "Tubo adicional",
+                "Tube supplémentaire",
+                "Tubo adicional",
+            )
+        } else {
+            name
+        };
+        let host_id = if host == "seat_tube" && spec.tandem_variant.is_some() {
+            "stoker-seat"
+        } else {
+            host.strip_prefix("rear_").unwrap_or(host)
+        };
+        extra_label = format!(
+            "{name} → {}",
+            crate::hole_wrap::host_name(language, host_id)
+        );
+        label = &extra_label;
         host_surface(host, None)?
     } else if bridge {
         let (family, _) = role.split_once('_').unwrap();
@@ -1791,7 +1819,7 @@ fn study_output(
                 })
             })
             .collect();
-        crate::hole_wrap::place(&rows, &wrap, false)
+        crate::hole_wrap::place(&rows, &wrap, false, language)
     } else {
         Vec::new()
     };
@@ -1823,7 +1851,14 @@ fn study_output(
     }
     let template = template.map(|value| {
         value
-            .localized(language, joint)
+            .localized(
+                language,
+                if joint == "seat_bb" && spec.tandem_variant.is_some() {
+                    "stoker_bb"
+                } else {
+                    joint
+                },
+            )
             .with_holes(holes.clone())
             .with_guides(side, shape, bend, proxy)
             .identified(&output, joint, view)

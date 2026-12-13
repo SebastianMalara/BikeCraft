@@ -35,9 +35,15 @@ pub fn connect(ctx: &egui::Context) -> Option<Closure<dyn FnMut()>> {
 pub fn frame(app: &mut BikeCraftApp) {
     let Some(tools) = tools() else { return };
     let Some(request) = call(&tools, "take", &JsValue::UNDEFINED).and_then(|value| value.as_string()) else { return };
-    let result = if request.is_empty() {
+    let result = if request.is_empty() || request == "step" {
         if app.has_doc() && !app.panel_pending() {
-            JsValue::from_str(&app.doc().document.to_string())
+            let document = &app.doc().document;
+            if request == "step" {
+                let cope = crate::forms::genera::cope(app);
+                JsValue::from_str(&format!(r#"{{"document":{document},"cope_tube_ends":{cope}}}"#))
+            } else {
+                JsValue::from_str(&document.to_string())
+            }
         } else {
             JsValue::NULL
         }

@@ -1,4 +1,12 @@
 {
+  "template_missing_field": {
+    "it": "Nel template geometria manca il campo {field}.",
+    "en": "The geometry template is missing the {field} field.",
+    "de": "In der Geometrievorlage fehlt das Feld {field}.",
+    "es": "Falta el campo {field} en la plantilla de geometría.",
+    "fr": "Le champ {field} manque dans le modèle de géométrie.",
+    "pt": "Falta o campo {field} no modelo de geometria."
+  },
   "revisions": {
     "it": "Revisioni",
     "en": "Revisions",

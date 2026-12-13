@@ -990,11 +990,14 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
     compute_miter(&mut a, "miter_templates", "drill:chain_drive");
     let svg = preview_field(&a).unwrap();
     assert!(svg.contains(&label.to_uppercase()));
+    assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 60.3 mm") && t.contains("nominal 59.69 mm")));
     assert!(svg.contains("rack_boss_1") && svg.contains("Ø5") && svg.contains("65.0°"));
     assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();
     let row = pack["rows"].as_array().unwrap().iter().find(|r| r["joint"] == label).unwrap();
-    assert_eq!(row["reason"], a.lang().t("miter.onEnds"));
+    assert_eq!(row["status"], "On end wrap");
+    assert!(row["end_rows"][0].is_number());
+    assert!(row["reason"].is_null());
     assert!(pack["templates"].as_array().unwrap().iter().all(|t| t["joint"] != label));
 }
 
@@ -1283,5 +1286,76 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         compute_miter(&mut a, "miters", "down_head");
         let preview = officina::miter_preview_svg(&a).unwrap();
         assert!(preview.contains(warning) && preview.contains(&revision));
+    }
+}
+
+#[test]
+fn tandem_contents_keep_stock_in_the_tube_column() {
+    let mut a = app(Lang::En);
+    let tandem = studio(&a.engine, "project.special_frame.apply", json!({"family":"tandem","variant":"mixte"}));
+    open(&mut a, tandem["document"].clone());
+    a.open_command("miter_templates");
+    let pack = officina::pack_preview(&a).unwrap();
+    let first = &pack["rows"][0];
+    assert_eq!(first["tube"], "Stoker seat tube");
+    assert!(!first["joint"].as_str().unwrap().contains("mm"));
+    assert!(first["spec"].as_str().unwrap().contains("mm"));
+    assert!(pack["templates"][0]["geometry"].to_string().contains("STOKER SEAT TUBE"));
+}
+
+#[test]
+fn oval_seat_explains_the_bottom_bracket_requirement() {
+    let mut a = app(Lang::En);
+    let mut doc = studio(&a.engine, "project.new", json!({"preset":"road"}))["document"].clone();
+    doc["geometry"]["tube_overrides"]["seat_tube"] = json!({"source":"Oval","stock_length_mm":900,
+        "stations":[{"kind":"oval","s_mm":0,"width_mm":32,"height_mm":28,"wall_mm":1},
+                    {"kind":"oval","s_mm":900,"width_mm":32,"height_mm":28,"wall_mm":1}]});
+    open(&mut a, doc);
+    a.open_command("miter_templates");
+    assert_eq!(
+        a.form().unwrap().field("joint").unwrap().unavailable["seat_bb"],
+        "The seat tube needs a constant round outside diameter for this bottom bracket wrap."
+    );
+}
+
+#[test]
+fn print_preview_and_curved_bridge_stock() {
+    let mut a = app(Lang::En);
+    let mut doc: Value =
+        serde_json::from_str(include_str!("../../../../crates/bikecraft-host/tests/fixtures/cad/oval-bridges.json")).unwrap();
+    let bridge = &mut doc["geometry"]["rear_triangle"]["bridges"]["seat_bridge"];
+    bridge["diameter_mm"] = json!(12);
+    bridge["rise_mm"] = json!(6);
+    open(&mut a, doc);
+    compute_miter(&mut a, "miter_templates", "seat_bb");
+    assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 90.5 mm") && t.contains("nominal 89.85 mm")), "{:?}", texts(&a));
+    compute_miter(&mut a, "miter_templates", "seat_bridge_drive");
+    let svg = preview_field(&a).unwrap();
+    assert!(svg.contains("Wall 1.2") && svg.contains("12.0 × 10.0"));
+    let pack = officina::pack_preview(&a).unwrap();
+    assert!(pack["rows"].as_array().unwrap().iter().any(|r| r["spec"].as_str().unwrap().contains("12 × 10 × 1.2")));
+}
+
+#[test]
+fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
+    for (family, id, first, second) in
+        [("tandem", "timing-boom", "BB shell", "Captain BB"), ("long_john", "output-arm", "Steering column", "Steering rod")]
+    {
+        let mut a = app(Lang::En);
+        let project = studio(&a.engine, "project.special_frame.apply", json!({"family":family,"variant":"diamond"}));
+        open(&mut a, project["document"].clone());
+        a.open_command("miter_templates");
+        let pack = officina::pack_preview(&a).unwrap();
+        for (end, host) in [(1, first), (2, second)] {
+            let label = format!("End {end} · {host}");
+            assert!(
+                pack["templates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|t| t["tube"] == id && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
+                "{family} {label}"
+            );
+        }
     }
 }
