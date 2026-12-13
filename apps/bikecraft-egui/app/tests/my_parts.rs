@@ -544,8 +544,8 @@ fn import_offers_keep_mine_use_imported_keep_both_and_undo() {
     a.store.set(KEY, &stored(std::slice::from_ref(&mine))).unwrap();
     open_mine(a);
     // Share leaves private notes out; backup keeps them.
-    let (_, share) = my_parts::export(a, false).unwrap();
-    let (_, backup) = my_parts::export(a, true).unwrap();
+    let (_, share) = my_parts::bundle(&library(a), false).unwrap();
+    let (_, backup) = my_parts::bundle(&library(a), true).unwrap();
     assert!(!String::from_utf8_lossy(&share).contains("Serial 12345"));
     assert!(String::from_utf8_lossy(&backup).contains("Serial 12345"));
     let bundle: Value = serde_json::from_slice(&share).unwrap();
@@ -1352,4 +1352,38 @@ fn late_texts_and_fields_keep_what_is_typed() {
 fn field_draft(a: &BikeCraftApp, key: &str) -> String {
     let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
     a.panel().unwrap().draft[i].clone()
+}
+
+/// Review finding 7: Update of a pinned fork shows the suspension it takes
+/// away before anything changes; Apply then takes it away in one step.
+#[test]
+fn update_shows_the_suspension_it_removes_first() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.use");
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), None);
+    let mut document = a.doc().document.clone();
+    document["front_end"]["suspension"] = json!({"travel_mm": 63, "compression_mm": 15});
+    assert!(a.load(document, None, "opened", true));
+    let mut newer = fork.clone();
+    newer["revision"] = json!(4);
+    newer["record"]["dimensions_mm"]["offset"] = json!(47);
+    a.store.set(KEY, &stored(&[newer])).unwrap();
+    a.close_panel();
+    a.open_command("fork");
+    act(&mut a, &format!("mine.update.fork|{id}"));
+    assert_eq!(error(&a), None);
+    assert!(a.doc().document["front_end"]["suspension"].is_object(), "nothing changes before Apply");
+    let removed = Lang::En.f("mine.suspensionRemoved", &[("travel", "63 mm"), ("compression", "15 mm")]);
+    assert!(texts(&a).contains(&removed), "{:?}", texts(&a));
+    let steps = a.doc().history.steps().len();
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), None);
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    assert!(!a.doc().document["front_end"]["suspension"].is_object());
 }

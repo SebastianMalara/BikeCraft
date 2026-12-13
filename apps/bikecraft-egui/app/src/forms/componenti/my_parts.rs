@@ -1537,11 +1537,7 @@ pub fn draft_file(app: &BikeCraftApp) -> Option<(String, Vec<u8>)> {
 
 /// My parts as a `.bcparts.json` bundle. Without `private`, a share copy:
 /// no private notes or unfinished input (study §1.1, §2.6).
-pub fn export(app: &BikeCraftApp, private: bool) -> Result<(String, Vec<u8>), String> {
-    bundle(&*load(app)?, private)
-}
-
-fn bundle(library: &Library, private: bool) -> Result<(String, Vec<u8>), String> {
+pub fn bundle(library: &Library, private: bool) -> Result<(String, Vec<u8>), String> {
     let parts: Vec<Value> = library.parts.iter().map(|p| if private { p.clone() } else { parts::portable(p) }).collect();
     let bundle = json!({"format":parts::BUNDLE_FORMAT,"format_version":1,"purpose":if private {"backup"} else {"share"},"parts":parts});
     let name = if private { "my-parts-backup.bcparts.json" } else { "my-parts.bcparts.json" };

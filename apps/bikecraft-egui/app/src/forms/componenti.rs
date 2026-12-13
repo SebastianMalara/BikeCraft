@@ -258,6 +258,9 @@ fn mount(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == "mine.own.fork" {
         return deferred::add_own(app, "fork");
     }
+    if key == "parts.retry" {
+        return deferred::action(app, key);
+    }
     if let Some(outcome) = deferred::pinned_action(app, key) {
         return outcome;
     }
