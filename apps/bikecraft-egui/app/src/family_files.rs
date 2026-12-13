@@ -47,48 +47,25 @@ pub fn identify(doc: &Value, mut export: Export) -> Export {
     export
 }
 
-fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> Table {
+fn check_label(lang: crate::i18n::Lang, code: &str) -> &'static str {
+    let name = match code {
+        "toe_overlap" => "hit",
+        "toe_indeterminate" => "unknown",
+        "height_out_of_range" => "range",
+        "standover_shortfall" => "short",
+        name => name,
+    };
+    let key = format!("run.{name}");
+    if lang.has(&key) {
+        lang.t(&key)
+    } else {
+        lang.t("run.review")
+    }
+}
+
+fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> (Table, String) {
     let doc = &app.doc().document;
     let lang = app.lang();
-    let mut rows = Vec::new();
-    for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
-        if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
-            continue;
-        }
-        let d = if m["id"] == frame(doc)["size_family"]["active"] { single(doc) } else { m["document"].clone() };
-        let mut row = vec![m["label"].as_str().unwrap().to_string()];
-        let hash = revision(&d);
-        let assembly = d.get("assembly_version").is_some();
-        let op = if assembly { "assembly.solve" } else { "frame.solve" };
-        let Ok(solved) = app.engine.query(op, json!({"document":d,"space":"ground"})) else {
-            row.resize(6, "—".into());
-            row.extend([hash[..12].into(), lang.t("run.failed").into()]);
-            rows.push(row);
-            continue;
-        };
-        let metrics = &solved.get("geometry").unwrap_or(&solved)["ground_metrics"];
-        for v in [
-            &metrics["stack_mm"],
-            &metrics["reach_mm"],
-            &frame(&d)["geometry"]["seat_length"],
-            &frame(&d)["geometry"]["head_length"],
-            &metrics["standover_mm"],
-        ] {
-            row.push(v.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}")));
-        }
-        row.push(hash[..12].into());
-        row.push(if m["revision"] == hash {
-            let checks = m["checks"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
-            if checks.is_empty() {
-                lang.t("run.review").into()
-            } else {
-                checks.join(", ")
-            }
-        } else {
-            lang.t("run.unchecked").into()
-        });
-        rows.push(row);
-    }
     let mut columns = [
         lang.t("run.size"),
         "Stack mm",
@@ -104,24 +81,67 @@ fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> Table {
     for title in &mut columns[3..6] {
         title.push_str(" mm");
     }
-    Table {
-        title: format!("{} · mm", lang.t("run.table")),
-        columns,
-        widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
-        rows,
-        notes: vec![],
+    let mut csv = String::new();
+    bikecraft_core::write_csv_row(&mut csv, columns.iter().cloned());
+    let mut rows = Vec::new();
+    for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
+        if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
+            continue;
+        }
+        let d = if m["id"] == frame(doc)["size_family"]["active"] { single(doc) } else { m["document"].clone() };
+        let mut row = vec![m["label"].as_str().unwrap().to_string()];
+        let hash = revision(&d);
+        let assembly = d.get("assembly_version").is_some();
+        let op = if assembly { "assembly.solve" } else { "frame.solve" };
+        let Ok(solved) = app.engine.query(op, json!({"document":d,"space":"ground"})) else {
+            row.resize(6, "—".into());
+            row.extend([hash[..12].into(), lang.t("run.failed").into()]);
+            bikecraft_core::write_csv_row(&mut csv, row.iter().cloned());
+            rows.push(row);
+            continue;
+        };
+        let metrics = &solved.get("geometry").unwrap_or(&solved)["ground_metrics"];
+        for v in [
+            &metrics["stack_mm"],
+            &metrics["reach_mm"],
+            &frame(&d)["geometry"]["seat_length"],
+            &frame(&d)["geometry"]["head_length"],
+            &metrics["standover_mm"],
+        ] {
+            row.push(v.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}")));
+        }
+        row.push(hash[..12].into());
+        let checks = m["checks"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
+        let (codes, status) = if m["revision"] != hash {
+            let text = lang.t("run.unchecked").to_owned();
+            (text.clone(), text)
+        } else if checks.is_empty() {
+            let text = lang.t("run.review").to_owned();
+            (text.clone(), text)
+        } else {
+            (checks.join(", "), checks.iter().map(|code| check_label(lang, code)).collect::<Vec<_>>().join(", "))
+        };
+        bikecraft_core::write_csv_row(&mut csv, row.iter().cloned().chain([codes]));
+        row.push(status);
+        rows.push(row);
     }
+    (
+        Table {
+            title: format!("{} · mm", lang.t("run.table")),
+            columns,
+            widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
+            rows,
+            notes: vec![],
+        },
+        csv,
+    )
 }
 
 fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
-    let table = family_table(app, None);
+    let (table, csv) = family_table(app, None);
     if pdf {
         Ok(Export::encode("family.pdf", Job::Table { table }))
     } else {
-        let mut csv = String::new();
-        for row in std::iter::once(table.columns).chain(table.rows) {
-            bikecraft_core::write_csv_row(&mut csv, row);
-        }
         Ok(Export::ready("family.csv", csv))
     }
 }
@@ -287,13 +307,15 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
         "a3" | "letter" => options.paper,
         _ => "a4".into(),
     };
+    let (table, csv) = family_table(app, Some(ids));
     let package = family::Package {
         document: app.doc().document.clone(),
         members,
         lang: lang.code().into(),
         seam: format!("0° {}", lang.t("shop.labelSeam")),
         paper,
-        table: family_table(app, Some(ids)),
+        table,
+        csv,
         plan_columns: officina::plan_columns(lang),
         plan_title: lang.t("shop.plan").into(),
         kerf_label: lang.t("shop.kerf").into(),
@@ -405,6 +427,9 @@ mod tests {
         app.doc_mut().sheet.selected_sizes = vec![-2, 2];
         let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
         assert_eq!(package.members.len(), 2);
+        assert!(package.csv.contains("toe_unchecked"));
+        assert!(package.table.rows[0][7].contains(app.lang().t("run.toe_unchecked")));
+        assert!(!package.table.rows[0][7].contains('_'));
         for (entry, id, label) in [(&package.members[0], -2, "XS"), (&package.members[1], 2, "XL")] {
             let page = &entry.files.as_ref().unwrap().drawing;
             let member = activate(&app.doc().document, id).unwrap();

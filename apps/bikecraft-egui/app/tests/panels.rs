@@ -650,3 +650,37 @@ fn size_run_asks_for_missing_custom_frame_inputs() {
     run(&mut h, "size_run");
     h.get_by_label("Enter the base size and choose a family or enter the steps in mm.");
 }
+
+#[test]
+fn size_run_duplicate_can_be_corrected_without_refocusing() {
+    let mut h = project(Vec2::new(1650., 962.), "metal_endurance_road_m");
+    run(&mut h, "size_run");
+    h.key_press(egui::Key::ArrowDown);
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::TextInput, "Size").click();
+    settle(&mut h);
+    h.event(Event::Text("M".into()));
+    settle(&mut h);
+    h.get_by_label("Duplicate or invalid size. Choose a unique name.");
+    h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+    h.event(Event::Text("53".into()));
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Button, "Create 4 sizes").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["size_family"]["rules"]["rows"]["-1"]["label"], "53");
+}
+
+#[test]
+fn size_run_arrows_reveal_the_selected_size_on_a_short_screen() {
+    let mut h = project(Vec2::new(640., 360.), "metal_endurance_road_m");
+    run(&mut h, "size_run");
+    h.key_press(egui::Key::ArrowDown);
+    for _ in 0..24 {
+        h.step();
+    }
+    let size = h.get_by_role_and_label(egui::Role::Button, "S");
+    assert!(size.is_focused(), "{:?}", size.rect());
+    assert!((68.0..285.0).contains(&size.rect().center().y), "{:?}", size.rect());
+}

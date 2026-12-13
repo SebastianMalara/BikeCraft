@@ -45,6 +45,7 @@ pub struct Package {
     pub seam: String,
     pub paper: String,
     pub table: Table,
+    pub csv: String,
     pub plan_columns: Vec<String>,
     pub plan_title: String,
     pub kerf_label: String,
@@ -57,6 +58,14 @@ struct Index {
 }
 
 impl Index {
+    fn new() -> Self {
+        Self {
+            zip: ZipWriter::new(Cursor::new(Vec::new())),
+            files: vec![],
+            skipped: vec![],
+        }
+    }
+
     fn write(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
@@ -88,6 +97,43 @@ impl Index {
     }
 }
 
+/// Preserve the complete rules and member metadata, replacing embedded
+/// documents with paths. The active size lives inline, including any edits.
+pub fn recovery(mut document: Value, limit: usize) -> Result<Vec<u8>, String> {
+    let frame = if document.get("frame").is_some() {
+        &mut document["frame"]
+    } else {
+        &mut document
+    };
+    let mut family = frame
+        .as_object_mut()
+        .and_then(|f| f.remove("size_family"))
+        .ok_or("Missing size family")?;
+    let active = family["active"].as_i64().ok_or("Missing active size")?;
+    let mut index = Index::new();
+    for member in family["members"].as_array_mut().ok_or("Missing sizes")? {
+        let id = member["id"].as_i64().ok_or("Missing size ID")?;
+        let project = if id == active {
+            &document
+        } else {
+            &member["document"]
+        };
+        let bytes = bikecraft_core::json::canonical(project);
+        if !project.is_object() || bytes.len() > limit {
+            return Err(format!("{}: project too large or missing", member["label"]));
+        }
+        let name = format!("size_{id}.json");
+        index.write(&name, bytes.as_bytes())?;
+        member.as_object_mut().unwrap().remove("document");
+        member["file"] = json!(name);
+    }
+    index.write(
+        "manifest.json",
+        bikecraft_core::json::pretty(&family).as_bytes(),
+    )?;
+    Ok(index.zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
 fn table(t: &Table) -> Result<Vec<u8>, String> {
     super::encode(&super::table::pages(t))
 }
@@ -100,19 +146,12 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         seam,
         paper,
         table: summary,
+        csv,
         plan_columns,
         plan_title,
         kerf_label,
     } = package;
-    let mut index = Index {
-        zip: ZipWriter::new(Cursor::new(Vec::new())),
-        files: vec![],
-        skipped: vec![],
-    };
-    let mut csv = String::new();
-    for row in std::iter::once(&summary.columns).chain(&summary.rows) {
-        bikecraft_core::write_csv_row(&mut csv, row.iter().cloned());
-    }
+    let mut index = Index::new();
     let family = json!({"status":"review","revision":revision(&document)});
     index.add(&family, "family.csv", Ok(csv.into_bytes()))?;
     index.add(&family, "family.pdf", table(&summary))?;
@@ -248,4 +287,31 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         bytes: index.zip.finish().map_err(|e| e.to_string())?.into_inner(),
         manifest,
     })
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    #[test]
+    fn recovery_keeps_the_active_assembly_and_rules_without_nested_families() {
+        let base = json!({"geometry":{"name":"M"}});
+        let doc = json!({"assembly_version":1,"frame":{"geometry":{"name":"Hand edit"},
+            "size_family":{"version":1,"base":0,"active":1,"rules":{"base":"M"},
+                "members":[{"id":0,"label":"M","document":base},{"id":1,"label":"../L"}]}}});
+        assert!(recovery(doc.clone(), 10).is_err());
+        let bytes = recovery(doc.clone(), 512_000).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        assert_eq!(zip.len(), 3);
+        let mut read =
+            |file: &str| serde_json::from_reader::<_, Value>(zip.by_name(file).unwrap()).unwrap();
+        let manifest = read("manifest.json");
+        assert_eq!(manifest["rules"]["base"], "M");
+        assert_eq!(manifest["active"], 1);
+        for (i, expected) in [base, size_run::single(&doc)].iter().enumerate() {
+            let member = &manifest["members"][i];
+            assert!(member.get("document").is_none());
+            assert_eq!(member["file"], format!("size_{i}.json"));
+            assert_eq!(&read(member["file"].as_str().unwrap()), expected);
+        }
+    }
 }
