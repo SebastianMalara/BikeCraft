@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-bikecad-project">
+    <comment>BikeCAD project</comment>
+    <comment xml:lang="it">Progetto BikeCAD</comment>
+    <icon name="bikecraft"/>
+    <glob pattern="*.bcad"/>
+  </mime-type>
+</mime-info>

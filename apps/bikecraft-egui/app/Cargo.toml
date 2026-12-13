@@ -1,5 +1,6 @@
 [package]
 name = "bikecraft-egui"
+default-run = "bikecraft"
 description = "BikeCraft desktop and Online app in egui (U2 Progetto core)"
 version.workspace = true
 edition.workspace = true
@@ -10,11 +11,17 @@ publish.workspace = true
 name = "bikecraft"
 path = "src/main.rs"
 
+[[bin]]
+name = "bikecraft-linux"
+path = "../packaging/linux/main.rs"
+required-features = ["linux-package"]
+
 [lib]
 name = "bikecraft_egui"
 path = "src/lib.rs"
 
 [features]
+linux-package = ["step-source"]
 step-source = ["bikecraft-host/step-source"]
 
 [dependencies]
