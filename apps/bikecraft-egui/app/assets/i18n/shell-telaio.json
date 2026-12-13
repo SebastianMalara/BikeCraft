@@ -415,6 +415,22 @@
   "fr": "Appliquez ou annulez les modifications du panneau avant de continuer.",
   "pt": "Aplique ou cancele as alterações pendentes no painel antes de continuar."
  },
+ "plan.loading": {
+  "it": "Caricamento della vista in pianta…",
+  "en": "Loading the plan view…",
+  "de": "Draufsicht wird geladen…",
+  "es": "Cargando la vista en planta…",
+  "fr": "Chargement de la vue en plan…",
+  "pt": "A carregar a vista em planta…"
+ },
+ "plan.loadFailed": {
+  "it": "Impossibile caricare la vista in pianta. Controlla la connessione, poi fai clic qui per riprovare.",
+  "en": "The plan view could not be loaded. Check the connection, then click here to try again.",
+  "de": "Die Draufsicht konnte nicht geladen werden. Prüfen Sie die Verbindung und klicken Sie dann hier, um es erneut zu versuchen.",
+  "es": "No se pudo cargar la vista en planta. Comprueba la conexión y haz clic aquí para volver a intentarlo.",
+  "fr": "Impossible de charger la vue en plan. Vérifiez la connexion, puis cliquez ici pour réessayer.",
+  "pt": "Não foi possível carregar a vista em planta. Verifique a ligação e clique aqui para tentar novamente."
+ },
  "plan.nominalTyre": {
   "it": "Pneumatico posteriore (nominale)",
   "en": "Rear tyre (nominal)",

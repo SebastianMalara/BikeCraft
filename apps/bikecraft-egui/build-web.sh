@@ -12,6 +12,8 @@
 # My parts (#311) loads on first use too: wasm-split (binaryen) moves every
 # function whose name holds `my_parts` into parts/bikecraft_parts_bg.<hash>.wasm, and
 # its texts go to i18n/parts.<code>.json (app/src/forms/componenti/deferred.rs).
+# The chainstay plan view (#269, `chainstay_plan`) moves to the same module and
+# loads when the view first opens (app/src/workspace/plan_door.rs).
 set -e
 cd "$(dirname "$0")"
 for tool in wasm-opt wasm-split; do
@@ -55,16 +57,18 @@ parts_wasm="$out/parts/bikecraft_parts_bg.wasm"
 features="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue"
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command -v wasm-split >/dev/null; then
   # Split before optimising, while the functions still have their names. Only
-  # deferred.rs may call My parts: a call from elsewhere would run before the
-  # module is there, so it fails the build.
+  # deferred.rs may call My parts, and only plan_door.rs the plan view: a call
+  # from elsewhere would run before the module is there, so it fails the build.
   graph="$out/call-graph.dot"
+  lazy='my_parts|chainstay_plan'
   # shellcheck disable=SC2086
   wasm-opt -q "$wasm" $features --print-call-graph > "$graph"
-  sed -n 's/^  "\([^"]*my_parts[^"]*\)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
-  calls=$(grep -e '" -> "[^"]*my_parts' "$graph" | grep -v -e '^  "[^"]*my_parts[^"]*" ->' -e '^  "[^"]*componenti::deferred::[^"]*" ->' || true)
-  if [ -n "$calls" ] || [ ! -s "$out/parts.txt" ]; then
-    echo "build-web.sh: My parts must be called only from app/src/forms/componenti/deferred.rs:" >&2
-    echo "${calls:-no my_parts functions found}" >&2
+  sed -En 's/^  "([^"]*('"$lazy"')[^"]*)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
+  calls=$(grep -E '" -> "[^"]*('"$lazy"')' "$graph" |
+    grep -v -E '^  "[^"]*('"$lazy"'|componenti::deferred::|workspace::plan_door::)[^"]*" ->' || true)
+  if [ -n "$calls" ] || ! grep -q my_parts "$out/parts.txt" || ! grep -q chainstay_plan "$out/parts.txt"; then
+    echo "build-web.sh: My parts and the plan view must be called only from app/src/forms/componenti/deferred.rs and app/src/workspace/plan_door.rs:" >&2
+    echo "${calls:-no my_parts or chainstay_plan functions found}" >&2
     exit 1
   fi
   mkdir -p "$out/parts"

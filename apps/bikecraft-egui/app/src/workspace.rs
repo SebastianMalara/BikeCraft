@@ -18,7 +18,8 @@ use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
 
 mod chainstay_plan;
-pub(crate) use chainstay_plan::clear_nudges as clear_plan_nudges;
+mod plan_door;
+pub(crate) use plan_door::clear_nudges as clear_plan_nudges;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     apply_pending_component(app, ui.ctx());
@@ -122,7 +123,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         app.cancel_drag();
     }
     match (ws.id, app.view3d) {
-        ("progetto", false) if plan => chainstay_plan::show(app, ui, work, fit_area, layout.free, &covered),
+        ("progetto", false) if plan => plan_door::show(app, ui, work, fit_area, layout.free, &covered),
         ("progetto", false) => drawing_view(app, ui, work, fit_area, layout.free, &covered),
         // The U4 canvases: the 3D view (also Progetto's 2D/3D switch, Q92) and the sheet.
         ("progetto", true) | ("3d", _) => crate::model3d::show(app, ui, work, fit_area, &covered),
@@ -1075,7 +1076,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         }
         DragTarget::Lane { id, .. } => sd::code(id).to_string(),
         DragTarget::PlanBend { id, .. } => {
-            return chainstay_plan::commit(app, doc, id, drag.start_value);
+            return plan_door::commit(app, doc, id, drag.start_value);
         }
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;

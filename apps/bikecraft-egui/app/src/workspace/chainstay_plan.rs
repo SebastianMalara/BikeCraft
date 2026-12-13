@@ -1,4 +1,5 @@
 //! Project's overhead view uses the same stay projection as the drawing sheet.
+//! Online it loads on first use: only `plan_door.rs` may call in here.
 use super::{drag_to, finish_drag, handle_size, navigate, start_drag};
 use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf};
 use crate::forms::tubi::plan;
@@ -60,10 +61,12 @@ fn nudge_group_id() -> Id {
     Id::NULL.with("plan-bend-nudges")
 }
 
+#[inline(never)]
 pub(crate) fn clear_nudges(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<NudgeGroup>(nudge_group_id()));
 }
 
+#[inline(never)]
 pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, free: Rect, covered: &[Rect]) {
     let side = plan::selected_side(app);
     let role = format!("chain_{side}");
@@ -311,6 +314,7 @@ fn length(units: crate::settings::Units, mm: f64) -> String {
     format!("{:.*} {}", precision, units.show(mm), units.suffix())
 }
 
+#[inline(never)]
 pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f64) {
     record_bend(app, document, id, from, false);
 }

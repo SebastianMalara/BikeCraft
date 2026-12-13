@@ -384,6 +384,13 @@ failed download shows Try again. Projects that use a part open without them: the
 pinned copy is in the project. Native builds link everything in.
 `app/tests/parts-web.cjs` checks this in the browser.
 
+The chainstay plan view (#269, `chainstay_plan`) moves to the same module, to
+keep the startup module under its budget. It needs no texts of its own: the
+first time Project shows the plan view, `app/src/workspace/plan_door.rs` starts
+the module's load and shows a note until it is here (a failed download says so;
+clicking the note tries again). Only `plan_door.rs` may call into
+`chainstay_plan`.
+
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 
 Project › Studies › Other › **Suspension kinematics** (`kinematics`, also found

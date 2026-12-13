@@ -15,10 +15,10 @@ use super::my_parts;
 use crate::app::{BikeCraftApp, ParamPanel};
 use crate::forms::{Ctx, Field, Form, Kind, Outcome};
 
-/// Where My parts stands; natively always ready.
+/// Where My parts (or the second module alone) stands; natively always ready.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-enum Status {
+pub(crate) enum Status {
     Ready,
     Loading,
     Failed,
@@ -37,6 +37,29 @@ fn status(app: &BikeCraftApp) -> Status {
 
 fn ready(app: &BikeCraftApp) -> bool {
     status(app) == Status::Ready
+}
+
+/// The second module alone, for the other code that loads with it (the
+/// chainstay plan view, `workspace/plan_door.rs`); the first ask starts the load.
+pub(crate) fn module_status() -> Status {
+    #[cfg(target_family = "wasm")]
+    return web::module_status();
+    #[cfg(not(target_family = "wasm"))]
+    Status::Ready
+}
+
+/// Whether the second module is here, without starting its load.
+pub(crate) fn module_here() -> bool {
+    #[cfg(target_family = "wasm")]
+    return web::module_here();
+    #[cfg(not(target_family = "wasm"))]
+    true
+}
+
+/// Try the second module again after a failed load.
+pub(crate) fn retry_module() {
+    #[cfg(target_family = "wasm")]
+    web::retry();
 }
 
 /// The loading note, or the failure with Try again, in place of My parts.
@@ -375,6 +398,21 @@ export function parts_warn(text) {
             (Load::Failed, _) | (_, Load::Failed) => Status::Failed,
             _ => Status::Loading,
         }
+    }
+
+    pub fn module_status() -> Status {
+        if MODULE.get() == Load::Idle {
+            load_module();
+        }
+        match MODULE.get() {
+            Load::Ready => Status::Ready,
+            Load::Failed => Status::Failed,
+            _ => Status::Loading,
+        }
+    }
+
+    pub fn module_here() -> bool {
+        MODULE.get() == Load::Ready
     }
 
     /// Try again after a failure: the next [`status`] starts the loads anew.
