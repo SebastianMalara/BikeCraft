@@ -2,7 +2,8 @@
 
 Build both unsigned packages from a clean Git checkout. Use the pinned Rust
 toolchain, a C/C++ toolchain, CMake, Ninja, `curl`, `binutils`, `dpkg-dev`,
-`desktop-file-utils`, `util-linux` and the [AppImage packaging tools]. Set
+`desktop-file-utils`, `util-linux`, `rsvg-convert` (Ubuntu’s `librsvg2-bin`)
+and the [AppImage packaging tools]. Set
 `APPIMAGETOOL` to the `appimagetool` executable (or leave it on `PATH`) and
 `APPIMAGE_RUNTIME` to the x86_64 type 2 runtime file. Check both downloads
 against the digests from their respective releases.

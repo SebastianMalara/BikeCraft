@@ -75,10 +75,11 @@ check_checkout
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 package="$stage/BikeCraft.AppDir"
 binary="$package/usr/bin/bikecraft"
-icon_path=usr/share/icons/hicolor/scalable/apps/bikecraft.svg
+icon_path=usr/share/icons/hicolor/256x256/apps/bikecraft.png
 install -Dm755 "$CARGO_TARGET_DIR/$target/release/bikecraft-linux" "$binary"
 strip --strip-unneeded "$binary"
-install -Dm644 "$macos/icon.svg" "$package/$icon_path"
+mkdir -p "$package/$(dirname "$icon_path")"
+rsvg-convert -w 256 -h 256 "$macos/icon.svg" -o "$package/$icon_path"
 install -Dm644 "$here/bikecraft.desktop" "$package/usr/share/applications/bikecraft.desktop"
 install -Dm644 "$here/bikecraft.xml" "$package/usr/share/mime/packages/bikecraft.xml"
 desktop-file-validate "$package/usr/share/applications/bikecraft.desktop"
@@ -137,8 +138,8 @@ dpkg-deb --root-owner-group --build "$package" "$stage/$deb"
 rm -r "$package/DEBIAN"
 ln -s usr/bin/bikecraft "$package/AppRun"
 ln -s usr/share/applications/bikecraft.desktop "$package/bikecraft.desktop"
-ln -s "$icon_path" "$package/bikecraft.svg"
-ln -s bikecraft.svg "$package/.DirIcon"
+ln -s "$icon_path" "$package/bikecraft.png"
+ln -s bikecraft.png "$package/.DirIcon"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$appimagetool" --no-appstream \
     --runtime-file "$runtime" --mksquashfs-opt -processors --mksquashfs-opt "$CARGO_BUILD_JOBS" \
     "$package" "$stage/$appimage"
