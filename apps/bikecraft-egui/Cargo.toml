@@ -37,7 +37,3 @@ codegen-units = 1
 opt-level = 1
 [profile.test.package."*"]
 opt-level = 2
-
-# Keep the geometry solver compact in the Online startup module.
-[profile.release-wasm.package.bikecraft-core]
-opt-level = "z"
