@@ -41,11 +41,13 @@ import socket
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 from build_static_bundle import rust_remap_env
+from stage_egui_online import RETIRED_STUDIO
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "dist" / "bikecraft-online"
@@ -272,6 +274,15 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
     if fetch(base + "privacy?lang=de")[0] != 200:
         raise ReleaseError("The stable /privacy address did not reach the notice.")
     print(f"privacy.html?lang=de: {status} {location or ''} (language parameter kept)".rstrip())
+
+    # The retired web Studio's paths answer 301 to the start page, which answers 200 above.
+    for path in RETIRED_STUDIO:
+        sample = path.lstrip("/").replace("*", "0000/studio.js")
+        status, headers, _ = fetch(base + sample, follow=False)
+        location = urllib.parse.urljoin(base + sample, headers.get("location", ""))
+        if status != 301 or location != base:
+            raise ReleaseError(f"/{sample} answers {status} to {location!r}, expected 301 to {base}")
+    print(f"Retired Studio: {len(RETIRED_STUDIO)} paths answer 301 to the start page")
 
     run(["node", "scripts/egui_release_smoke.cjs", base, build], env=node_env)
 

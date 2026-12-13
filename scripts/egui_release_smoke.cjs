@@ -59,7 +59,7 @@ async function exercise(page) {
 
     await command(page, 'primary dimensions');
     await shot(page, '02-dimensions');
-    await click(page, 1570, 418); // Reach field.
+    await click(page, 1510, 291); // Reach field.
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
     await page.keyboard.type('391');
@@ -80,7 +80,7 @@ async function exercise(page) {
 
     await command(page, 'pdf');
     await shot(page, '05-pdf-panel');
-    const pdf = await download(page, 1430, 546, 90000);
+    const pdf = await download(page, 1501, 562, 90000); // Download PDF.
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
     assert.ok(assets.some(asset => asset.endsWith('/export/bikecraft_export_bg.wasm')), 'export module did not load');
     await shot(page, '06-first-export');

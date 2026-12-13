@@ -151,7 +151,7 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
-@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header'])
+@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
@@ -176,12 +176,26 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             return 200, headers, b'<html>' + (release.BUNDLE / 'index.html').read_bytes()
         if suffix in ('privacy.html?lang=de', 'privacy?lang=de'):
             return 200, {}, b'<html>'
+        if suffix in retired:
+            retired_seen.append(suffix)
+            assert kwargs == {'follow': False}
+            if fault == 'retired_studio_served' and suffix == 'static-demo-config.json':
+                return 200, {}, b'{}'
+            # Cloudflare answers with a relative Location.
+            return 301, {'location': '/'}, b''
         assert suffix in ('_headers', 'api/project')
         return 404, {}, b''
 
+    retired = [p.lstrip('/').replace('*', '0000/studio.js') for p in release.RETIRED_STUDIO]
+    retired_seen = []
     monkeypatch.setattr(release, 'fetch', fetch)
     monkeypatch.setattr(release.time, 'sleep', delays.append)
     monkeypatch.setattr(release, 'run', lambda command, **kwargs: browser_calls.append(command))
+    if fault == 'retired_studio_served':
+        with pytest.raises(release.ReleaseError, match='/static-demo-config.json answers 200'):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
+        return
     if fault == 'missing_security_header':
         with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
@@ -190,6 +204,7 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
     if fault is None:
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
+        assert retired_seen == retired and 'index.html' in retired and '_studio/0000/studio.js' in retired
     else:
         with pytest.raises(release.ReleaseError, match='bikecraft_sheet_pdf_bg.wasm: status 404'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)

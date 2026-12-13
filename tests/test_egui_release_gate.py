@@ -1,6 +1,8 @@
 """The egui app's release gate (#253): startup budget script and wasm-opt guard."""
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
@@ -23,6 +25,16 @@ def test_web_build_refuses_to_run_without_wasm_opt_in_the_gate(tmp_path):
     env = {'PATH': '/usr/bin:/bin', 'BIKECRAFT_REQUIRE_WASM_OPT': '1', 'CARGO_TARGET_DIR': str(tmp_path)}
     result = subprocess.run(['sh', str(EGUI / 'build-web.sh')], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 1 and 'WARNING: wasm-opt' in result.stderr
+
+
+def test_retired_preview_worker_redirects_every_path_to_production():
+    deploy = EGUI / 'deploy'
+    config = json.loads(re.sub(r'^\s*//.*$', '', (deploy / 'wrangler.preview.jsonc').read_text(), flags=re.M))
+    assert config['name'] == 'bikecraft-egui-preview'
+    assert (deploy / config['assets']['directory']).resolve() == deploy / 'preview-redirect'
+    rules = [line.split() for line in (deploy / 'preview-redirect' / '_redirects').read_text().splitlines()
+             if line.strip() and not line.startswith('#')]
+    assert rules == [['/*', 'https://bikecraft-online.jebysblog.workers.dev/', '301']]
 
 
 def test_release_gate_runs_the_egui_workspace():

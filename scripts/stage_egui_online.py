@@ -16,6 +16,13 @@ from egui_stage_headers import response_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "dist/bikecraft-online"
+# The retired web Studio (Online 1.6.1 and earlier) served these paths from this
+# Worker. Each answers 301 to the egui Studio's start page. Cloudflare keeps the
+# request's own query string on the Location; no rule adds one. "/" itself is the
+# egui page (an internal 200 rewrite), so no redirect leads back to a redirect.
+RETIRED_STUDIO = ("/index.html", "/index", "/favicon.svg", "/README.txt", "/serve-static.mjs",
+                  "/static-demo-config.json", "/bikecraft-static-manifest.json", "/miter-cnc-example.json",
+                  "/miter-cnc-drill-example.json", "/_studio/*")
 
 
 def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
@@ -41,6 +48,8 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         with (out / "_redirects").open("a", encoding="utf-8") as redirects:
             for page in ("privacy", "guide", "guide-en", "guide-de", "guide-es", "guide-fr", "guide-pt"):
                 redirects.write(f"/{page} /{page}.html 200\n")
+            for path in RETIRED_STUDIO:
+                redirects.write(f"{path} / 301\n")
         build = build_id(out, commit)
         index = out / "index.html"
         html = index.read_text(encoding="utf-8")

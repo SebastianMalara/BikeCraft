@@ -165,6 +165,33 @@ traffico è diviso tra più versioni il comando si ferma prima del deploy. La pr
 versione (`72d07f94-55ae-4412-87d2-ecc2583ef2fd`) non ha una versione
 precedente a cui tornare.
 
+### Retired web Studio and egui preview
+
+Online serves only the egui Studio. The web Studio of Online 1.6.1 and
+earlier is retired. Its paths answer 301 to the start page `/`. The list is
+`RETIRED_STUDIO` in `scripts/stage_egui_online.py`: `/index.html`, `/index`,
+`/favicon.svg`, `/README.txt`, `/serve-static.mjs`,
+`/static-demo-config.json`, `/bikecraft-static-manifest.json`,
+`/miter-cnc-example.json`, `/miter-cnc-drill-example.json` and everything
+under `/_studio/`. The other files that 1.6.1 served (guides, privacy page,
+licences, `version.json`) are also part of the egui bundle. Cloudflare
+keeps the request's own query string on the `Location` header. No rule adds
+one, and `/` itself answers 200 through the internal rewrite, so a redirect
+never leads to another redirect. The release driver checks every path, both
+locally and on the live address.
+
+The old Studio's project archive (`localStorage` key
+`bikecraft-static-demo-archive-v1`) opens in the egui Studio on the same
+address. The egui Studio reads that key in the same format and never deletes
+it.
+
+The egui preview Worker (`bikecraft-egui-preview`,
+`apps/bikecraft-egui/deploy/wrangler.preview.jsonc`) publishes only
+`apps/bikecraft-egui/deploy/preview-redirect/`. Every path there answers 301
+to `https://bikecraft-online.jebysblog.workers.dev/`. Deploy it from
+`apps/bikecraft-egui` with
+`npx --yes wrangler@4.168.0 deploy --config deploy/wrangler.preview.jsonc`.
+
 ### Primo rilascio
 
 16 novembre 2026: build `9dd8d991585e6cff420d` del commit `515c229`, versione
