@@ -18,6 +18,13 @@ pub enum StoreError {
 pub trait Store {
     fn get(&self, key: &str) -> Result<Option<String>, StoreError>;
     fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError>;
+    /// For callers that keep what they read: a mark that changes when someone
+    /// else (another tab or program) may have changed the record. After its own
+    /// `set` a caller keeps what it wrote under the mark read then. `None`: the
+    /// store cannot tell, so read every time.
+    fn stamp(&self, _key: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Records in memory (tests, and a fallback when no folder is known).
@@ -46,6 +53,15 @@ impl Local {
     }
 }
 
+// The browser tells other tabs of a change to `localStorage` with a `storage` event.
+#[cfg(target_family = "wasm")]
+#[wasm_bindgen::prelude::wasm_bindgen(
+    inline_js = "let n = 0; addEventListener('storage', () => { n += 1; }); export function storage_changes() { return n; }"
+)]
+extern "C" {
+    fn storage_changes() -> u32;
+}
+
 #[cfg(target_family = "wasm")]
 impl Store for Local {
     fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
@@ -54,6 +70,11 @@ impl Store for Local {
 
     fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
         Self::storage()?.set_item(key, value).map_err(|_| StoreError::Full)
+    }
+
+    /// Changes when another tab writes any record.
+    fn stamp(&self, _key: &str) -> Option<String> {
+        Some(format!("local {}", storage_changes()))
     }
 }
 
@@ -76,6 +97,16 @@ impl Store for Files {
             Ok(text) => Ok(Some(text)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(_) => Err(StoreError::Unavailable),
+        }
+    }
+
+    /// The file's path, time and size: another program's write changes them.
+    fn stamp(&self, key: &str) -> Option<String> {
+        let path = self.path(key);
+        match std::fs::metadata(&path) {
+            Ok(m) => Some(format!("{} {:?} {}", path.display(), m.modified().ok()?, m.len())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(format!("{} none", path.display())),
+            Err(_) => None,
         }
     }
 

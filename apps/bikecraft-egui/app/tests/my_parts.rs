@@ -88,7 +88,7 @@ fn table(a: &BikeCraftApp, key: &str) -> Vec<Vec<String>> {
 }
 
 fn library(a: &BikeCraftApp) -> my_parts::Library {
-    my_parts::load(a).unwrap()
+    (*my_parts::load(a).unwrap()).clone()
 }
 
 fn stored(parts: &[Value]) -> String {
@@ -784,4 +784,61 @@ fn a_typed_trim_survives_the_next_choice() {
     act(&mut a, "mine.review");
     let trim = table(&a, "mine.changes").into_iter().find(|r| r[0] == t("mine.trim")).unwrap();
     assert_eq!(trim[2], "12.5 mm");
+}
+
+/// The library stays in memory: panels ask for it every frame, the store is
+/// read again only when its stamp says someone else wrote it.
+#[test]
+fn the_library_is_read_again_only_when_it_changes() {
+    use std::{cell::RefCell, rc::Rc};
+
+    #[derive(Default)]
+    struct Shared {
+        records: Memory,
+        reads: usize,
+        /// Bumped by "another tab".
+        changes: u32,
+    }
+    struct Stamped(Rc<RefCell<Shared>>);
+    impl Store for Stamped {
+        fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+            let mut s = self.0.borrow_mut();
+            s.reads += 1;
+            s.records.get(key)
+        }
+        fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+            self.0.borrow_mut().records.set(key, value)
+        }
+        fn stamp(&self, _: &str) -> Option<String> {
+            Some(format!("test {}", self.0.borrow().changes))
+        }
+    }
+
+    let mut a = app();
+    let shared = Rc::new(RefCell::new(Shared::default()));
+    let fork = fixture("fork-measured.bcpart.json");
+    shared.borrow_mut().records.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    a.store = Box::new(Stamped(shared.clone()));
+    open_mine(&mut a);
+    for _ in 0..3 {
+        assert_eq!(library(&a).parts, std::slice::from_ref(&fork));
+        a.form();
+    }
+    assert_eq!(shared.borrow().reads, 1, "one read for every frame and call");
+    // Another tab writes: the next frame reads the new library.
+    let mut newer = fork.clone();
+    newer["revision"] = json!(9);
+    shared.borrow_mut().records.set(KEY, &stored(std::slice::from_ref(&newer))).unwrap();
+    assert_eq!(library(&a).parts, std::slice::from_ref(&fork), "the stamp has not changed yet");
+    shared.borrow_mut().changes += 1;
+    assert_eq!(library(&a).parts, [newer.clone()]);
+    assert_eq!(shared.borrow().reads, 2);
+    // Our own write is kept as written, with no read.
+    let id = bikecraft_core::parts::part_id(&newer).unwrap().to_owned();
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.delete");
+    assert_eq!(error(&a), None);
+    assert!(library(&a).parts.is_empty());
+    assert_eq!(shared.borrow().reads, 2);
+    assert_eq!(shared.borrow().records.get(KEY).unwrap().unwrap(), (*my_parts::load(&a).unwrap()).text());
 }

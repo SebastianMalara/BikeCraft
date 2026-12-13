@@ -573,7 +573,7 @@ pub fn date(secs: u64) -> String {
 }
 
 /// Options read from the environment (native) or the page address (web), for
-/// screenshots and smokes: theme, lang, screen, panel, scale, tab, workspace.
+/// screenshots and smokes: theme, lang, screen, panel, view, scale, tab, workspace.
 pub fn env(name: &str) -> Option<String> {
     #[cfg(not(target_family = "wasm"))]
     return std::env::var(format!("BIKECRAFT_{}", name.to_uppercase())).ok();
@@ -685,6 +685,10 @@ impl BikeCraftApp {
         if let Some(cmd) = env("panel") {
             if let Some(c) = commands::find(&cmd) {
                 app.open_command(c.id);
+            }
+            // The panel's view: Parts → My parts with `view=mine`.
+            if let Some(view) = env("view") {
+                app.form_select("view", view);
             }
         }
         app.sync_style(ctx);
@@ -1183,7 +1187,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() || crate::forms::componenti::my_parts::dirty(self) {
+        if self.panel_pending() || crate::forms::componenti::deferred::dirty(self) {
             self.pending_cmd = Some(cmd);
             return;
         }
@@ -1212,7 +1216,7 @@ impl BikeCraftApp {
     /// command does; every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
         let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
-        if study || crate::forms::componenti::my_parts::dirty(self) {
+        if study || crate::forms::componenti::deferred::dirty(self) {
             self.pending_reading = None;
             self.pending_cmd = Some(DISMISS);
         } else {
@@ -1381,7 +1385,7 @@ impl BikeCraftApp {
         let (cmd, sel, draft) = (p.cmd, p.sel.clone(), p.draft.clone());
         if cmd == "from_catalog" {
             // My parts saves its draft; the catalog view has nothing to apply.
-            if !crate::forms::componenti::my_parts::dirty(self) {
+            if !crate::forms::componenti::deferred::dirty(self) {
                 return true;
             }
             return match crate::forms::action(self, cmd, crate::form_ui::WINDOW_APPLY) {
@@ -2450,6 +2454,7 @@ impl BikeCraftApp {
         crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
+        crate::forms::componenti::deferred::frame(ui.ctx());
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]

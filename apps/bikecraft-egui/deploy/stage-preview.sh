@@ -6,8 +6,8 @@
 #
 # Everything the page loads through the glue goes to a fingerprinted folder,
 # a/<hash>/ (hash of its contents): the main module and glue, the wasm-bindgen
-# snippets, the export worker and its module (export/), and the DejaVu faces
-# (fonts/). The component catalogue the page fetches at start is cached on its
+# snippets, the export worker and its module (export/), the My parts module
+# (parts/, when build-web.sh split it), and the DejaVu faces (fonts/). The component catalogue the page fetches at start is cached on its
 # own, at c/<hash>.json (hash of the file), so a new module does not download it
 # again; the newest KEEP stay. index.html names that folder, so a new release never mixes files with
 # an older one, and the folders of the last KEEP stagings (default 3) stay in the
@@ -35,6 +35,9 @@ cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$tmp/"
 mkdir -p "$tmp/export" "$tmp/fonts"
 cp "$src/export/bikecraft_export.js" "$src/export/bikecraft_export_bg.wasm" "$tmp/export/"
 cp "$src/fonts/DejaVuSans-subset.ttf" "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
+if ls "$src"/parts/*.wasm >/dev/null 2>&1; then
+  mkdir -p "$tmp/parts" && cp "$src"/parts/*.wasm "$tmp/parts/"
+fi
 (cd "$src" && find snippets -name '*.js' -exec sh -c 'mkdir -p "$1/$(dirname "$0")" && cp "$0" "$1/$0"' {} "$tmp" \;)
 hash=$(cd "$tmp" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
 

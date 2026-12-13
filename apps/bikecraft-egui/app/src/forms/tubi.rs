@@ -136,25 +136,13 @@ fn chainstays(c: &Ctx) -> Form {
 }
 
 fn tube_catalog(c: &Ctx) -> Form {
-    use super::componenti::my_parts;
+    use super::componenti::deferred;
     let mut f = Form { schematic: true, highlight: vec![("seat_top", "head_top"), ("bb", "head_bottom")], ..Default::default() };
     let tubes = c.app.engine.tubes();
     let mut suppliers: Vec<String> = tubes.iter().map(|t| t.supplier.clone()).filter(|s| !s.is_empty()).collect();
     suppliers.sort();
     suppliers.dedup();
-    // My tubes (#311): the library's ready tubes, as `mine:<id>`.
-    let library = my_parts::load(c.app).unwrap_or_default();
-    let mine: Vec<(String, String)> = library
-        .ready_tubes()
-        .filter_map(|p| {
-            let id = bikecraft_core::parts::part_id(p)?;
-            let rev = p["revision"].to_string();
-            Some((
-                format!("mine:{id}"),
-                format!("{} · {} · {}", my_parts::name(p), my_parts::tube_summary(p), c.lang.f("mine.rev", &[("revision", &rev)])),
-            ))
-        })
-        .collect();
+    let mut waiting = false;
     for (member, anchor) in [("top_tube", Anchor::Between("seat_top", "head_top")), ("down_tube", Anchor::Between("bb", "head_bottom"))] {
         f.heading(&c.t(&format!("geometry.field.{member}")));
         let assigned = &c.geometry()[member];
@@ -167,11 +155,13 @@ fn tube_catalog(c: &Ctx) -> Form {
         };
         let supplier = c.sel(&format!("{member}.supplier"), &own);
         let mut sup: Vec<(String, String)> = vec![(String::new(), "—".into())];
-        sup.push(("mine".into(), c.t("mine.myTubes")));
+        sup.push(("mine".into(), c.t("parts.myTubes")));
         sup.extend(suppliers.iter().map(|s| (s.clone(), s.clone())));
         f.push(c.choice(&format!("{member}.supplier"), "catalog.tubeSupplier", sup, &supplier).behaviour(Behaviour::Selector));
-        let mut codes: Vec<(String, String)> = if supplier == "mine" {
-            mine.clone()
+        // My tubes (#311): the library's ready tubes, as `mine:<id>`, once My parts is here.
+        let mine = (supplier == "mine").then(|| deferred::my_tubes(c));
+        let mut codes: Vec<(String, String)> = if let Some(mine) = &mine {
+            mine.clone().unwrap_or_default()
         } else {
             tubes
                 .iter()
@@ -182,29 +172,38 @@ fn tube_catalog(c: &Ctx) -> Form {
         if !code.is_empty() && !codes.iter().any(|(k, _)| *k == code) {
             // The pinned copy reads as its reference and the revision in use.
             let label = match (pinned, assigned["revision"].as_u64()) {
-                (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("mine.rev", &[("revision", &rev.to_string())])),
+                (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("parts.rev", &[("revision", &rev.to_string())])),
                 _ => code.clone(),
             };
             codes.insert(0, (code.clone(), label));
         }
-        if supplier == "mine" && mine.is_empty() {
-            f.notes.push(c.t("mine.noTubes"));
+        match &mine {
+            Some(None) => waiting = true,
+            Some(Some(mine)) if mine.is_empty() => f.notes.push(c.t("mine.noTubes")),
+            _ => {}
         }
         f.push(c.choice(member, "catalog.tubeCode", codes, &code).at(anchor));
         if let Some((reference, _)) = pinned {
-            my_parts::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
+            deferred::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
         }
-        f.push(Field::new(format!("mine.own.{member}"), c.t("mine.addOwnTube"), Kind::Button, ""));
+        f.push(Field::new(format!("mine.own.{member}"), c.t("parts.addOwnTube"), Kind::Button, ""));
+    }
+    // One loading note (or Try again) for both tubes.
+    if waiting {
+        deferred::waiting(c, &mut f);
     }
     f
 }
 
 fn catalog_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    use super::componenti::my_parts;
+    use super::componenti::deferred;
     if let Some(member) = key.strip_prefix("mine.own.") {
-        return my_parts::add_own(app, member);
+        return deferred::add_own(app, member);
     }
-    my_parts::pinned_action(app, key).unwrap_or(Ok(None))
+    if key == "parts.retry" {
+        return deferred::action(app, key);
+    }
+    deferred::pinned_action(app, key).unwrap_or(Ok(None))
 }
 
 /// The wall at a tube's start, from its butting profile (`[[s, wall], …]`).
@@ -552,7 +551,7 @@ fn apply_catalog(d: &Draft) -> Outcome {
     // A tube of My parts goes in through part.apply: the project pins a copy.
     for (slot, value) in chosen {
         let Some(id) = value.strip_prefix("mine:") else { continue };
-        let part = super::componenti::my_parts::ready(d.app, id).ok_or_else(|| d.app.lang().t("mine.gone").to_string())?;
+        let part = super::componenti::deferred::ready_part(d.app, id).ok_or_else(|| d.app.lang().t("parts.gone").to_string())?;
         let payload = json!({"document":doc,"slot":slot,"part":part,"origin":"user","trim_start":0,"reverse":false});
         doc = d.engine().operation("part.apply", payload)?;
     }
@@ -896,12 +895,10 @@ fn trimmed_tube_draft(c: &Ctx, member: &str) -> Value {
 fn profile_model(c: &Ctx) -> Profile {
     let member = profile_member(c);
     let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
-    // A pinned tube starts from its trimmed, oriented walls in either entry point.
-    let draft = match () {
-        _ if current.is_object() => current.clone(),
-        _ if c.sel.contains_key("at") || pinned_tube(c, &member).is_some() => trimmed_tube_draft(c, &member),
-        _ => default_tube_draft(c, &member),
-    };
+    // Every tube starts from its trimmed, oriented walls in either entry point, so
+    // a butted catalogue or pinned stock keeps its butts; without a wall profile
+    // that is the default draft.
+    let draft = if current.is_object() { current.clone() } else { trimmed_tube_draft(c, &member) };
     let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());
     let nodes = centre.is_some();
     let stations: Vec<Value> = centre.or(draft["stations"].as_array()).cloned().unwrap_or_default();

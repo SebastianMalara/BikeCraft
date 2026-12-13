@@ -9,8 +9,13 @@
 //! The editor keeps its working copy in the panel's selectors (`mine.edit`):
 //! every choice and action first folds the typed text into it ([`fold`]), so
 //! rebuilding the form never loses a reading.
+//!
+//! Online this module is the second WebAssembly module (`deferred.rs`): only
+//! that door calls in, and nothing outside it holds this module's types.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use super::super::{Behaviour, Ctx, Field, Form, Kind, Outcome};
 use super::{catalog_rows, snapshot_name, string, table};
@@ -108,14 +113,28 @@ impl Library {
     }
 }
 
+thread_local! {
+    /// The library last read or written, under the store's stamp then. Panels
+    /// ask for it every frame; it is read again only when the stamp changes
+    /// (another tab or program wrote it), or every time from a store that has none.
+    static CACHE: RefCell<Option<(String, Rc<Library>)>> = const { RefCell::new(None) };
+}
+
 /// The saved library. An unreadable one is an error, never an empty library
 /// that a save would then overwrite.
-pub fn load(app: &BikeCraftApp) -> Result<Library, String> {
-    match app.store.get(KEY) {
-        Ok(None) => Ok(Library::default()),
-        Ok(Some(text)) => Library::parse(&text).ok_or_else(|| t(app, "mine.unreadable")),
-        Err(_) => Err(t(app, "mine.unavailable")),
+pub fn load(app: &BikeCraftApp) -> Result<Rc<Library>, String> {
+    let stamp = app.store.stamp(KEY);
+    if let Some(kept) = CACHE.with_borrow(|c| c.as_ref().filter(|(s, _)| Some(s) == stamp.as_ref()).map(|(_, l)| l.clone())) {
+        return Ok(kept);
     }
+    let library = match app.store.get(KEY) {
+        Ok(None) => Library::default(),
+        Ok(Some(text)) => Library::parse(&text).ok_or_else(|| t(app, "mine.unreadable"))?,
+        Err(_) => return Err(t(app, "mine.unavailable")),
+    };
+    let library = Rc::new(library);
+    CACHE.set(stamp.map(|s| (s, library.clone())));
+    Ok(library)
 }
 
 /// Save the library, within [`CAP`]. On failure the store keeps the previous
@@ -126,6 +145,7 @@ fn write(app: &mut BikeCraftApp, library: &Library) -> Result<(), String> {
         return Err(t(app, "mine.full"));
     }
     app.store.set(KEY, &text).map_err(|_| t(app, "mine.notSaved"))?;
+    CACHE.set(app.store.stamp(KEY).map(|s| (s, Rc::new(library.clone()))));
     // An older copy must not come back over this write.
     set_sel(app, "mine.undo", None);
     set_sel(app, "mine.undo_label", None);
@@ -134,6 +154,7 @@ fn write(app: &mut BikeCraftApp, library: &Library) -> Result<(), String> {
 
 /// A ready part of the library by its `user:` reference, for the pickers and
 /// inspectors.
+#[inline(never)]
 pub fn ready(app: &BikeCraftApp, id: &str) -> Option<Value> {
     load(app).ok()?.find(id, "ready").cloned()
 }
@@ -154,6 +175,20 @@ pub fn name(part: &Value) -> String {
     } else {
         words.join(" ")
     }
+}
+
+/// The tube picker's My tubes: the library's ready tubes as `(mine:<id>, label)`.
+#[inline(never)]
+pub fn my_tubes(c: &Ctx) -> Vec<(String, String)> {
+    let Ok(library) = load(c.app) else { return Vec::new() };
+    library
+        .ready_tubes()
+        .filter_map(|p| {
+            let id = parts::part_id(p)?;
+            let rev = p["revision"].to_string();
+            Some((format!("mine:{id}"), format!("{} · {} · {}", name(p), tube_summary(p), c.lang.f("parts.rev", &[("revision", &rev)]))))
+        })
+        .collect()
 }
 
 /// The tube line of the pickers: OD × walls and stock length.
@@ -332,13 +367,6 @@ fn open_editor(app: &mut BikeCraftApp, part: Value, base: Option<u64>, orig: Opt
     for key in ["mine.preview", "mine.failed", "mine.import"] {
         set_sel(app, key, None);
     }
-}
-
-/// Whether the editor holds work that is not saved (typed or folded).
-pub fn dirty(app: &BikeCraftApp) -> bool {
-    let Some(p) = app.panel().filter(|p| p.cmd == "from_catalog") else { return false };
-    let Some(edit) = edit_state(&p.sel) else { return false };
-    edit["dirty"] == true || app.panel_pending()
 }
 
 /// The value at a dotted path of a record (`dimensions_mm.offset`, `thickness.1`).
@@ -562,6 +590,7 @@ fn instant(field: Field) -> Field {
 }
 
 /// The My parts view of the Parts window.
+#[inline(never)]
 pub fn build(c: &Ctx, form: &mut Form) {
     let library = match load(c.app) {
         Ok(library) => library,
@@ -1064,6 +1093,7 @@ fn fingerprint(app: &BikeCraftApp, slot: &str, part: &Value, sel: &BTreeMap<Stri
 
 /// An instant choice of the My parts view (`mine.*`): fold the typed text
 /// first, then apply the choice to the working copy or the view.
+#[inline(never)]
 pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     fold(app);
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
@@ -1123,6 +1153,7 @@ pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
     Ok(None)
 }
 
+#[inline(never)]
 pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     fold(app);
     let result = run(app, key);
@@ -1142,7 +1173,7 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
             // Edit resumes a draft where it stopped; Review and use takes the
             // ready revision, the one the project would get.
             let wanted = if key == "mine.use" { "ready" } else { "draft" };
-            let part = library.find(id, wanted).or_else(|| library.find(id, status)).cloned().ok_or_else(|| t(app, "mine.gone"))?;
+            let part = library.find(id, wanted).or_else(|| library.find(id, status)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
             let base = library.find(id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
             let orig =
                 part["derived_from"]["catalog_id"].as_str().and_then(|c| copy_of(app, kind_of(&part), c)).map(|p| p["record"].clone());
@@ -1154,7 +1185,7 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "mine.delete" => {
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
             let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
-            let mut library = load(app)?;
+            let mut library = (*load(app)?).clone();
             let before = library.text();
             let label = library.find(id, status).map(name).unwrap_or_default();
             library.remove(id, status);
@@ -1164,17 +1195,15 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
             set_sel(app, "mine.pick", None);
         }
         "mine.undo" => {
-            let before = sel.get("mine.undo").cloned().ok_or_else(|| t(app, "mine.gone"))?;
-            app.store.set(KEY, &before).map_err(|_| t(app, "mine.notSaved"))?;
-            set_sel(app, "mine.undo", None);
-            set_sel(app, "mine.undo_label", None);
+            let before = sel.get("mine.undo").and_then(|text| Library::parse(text)).ok_or_else(|| t(app, "parts.gone"))?;
+            write(app, &before)?;
         }
         "mine.export" => {
             let (name, bytes) = export(app, sel.get("mine.export_private").is_some_and(|v| v == "true"))?;
             if !crate::io::save_file(&name, &bytes)? {
                 return Ok(None);
             }
-            let mut library = load(app)?;
+            let mut library = (*load(app)?).clone();
             library.last_export = Some(today());
             library.changes = 0;
             write(app, &library)?;
@@ -1223,17 +1252,17 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         crate::form_ui::WINDOW_APPLY | "mine.save" | "mine.retry" => save(app, false)?,
         "mine.ready" => save(app, true)?,
         "mine.download_draft" => {
-            let (name, bytes) = draft_file(app).ok_or_else(|| t(app, "mine.gone"))?;
+            let (name, bytes) = draft_file(app).ok_or_else(|| t(app, "parts.gone"))?;
             crate::io::export_file(&name, &bytes)?;
         }
         "mine.convert" => {
-            let mut edit = edit_state(&sel).ok_or_else(|| t(app, "mine.gone"))?;
+            let mut edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
             edit["part"] = parts::convert_axial_span(&edit["part"]).map_err(|e| e.message)?;
             edit["dirty"] = json!(true);
             set_sel(app, "mine.edit", Some(edit.to_string()));
         }
         "mine.review" => {
-            let edit = edit_state(&app.panel().unwrap().sel).ok_or_else(|| t(app, "mine.gone"))?;
+            let edit = edit_state(&app.panel().unwrap().sel).ok_or_else(|| t(app, "parts.gone"))?;
             // What the form shows is saved as the ready revision before the
             // project sees it (§2.3).
             let id = parts::part_id(&edit["part"]).unwrap_or_default();
@@ -1317,8 +1346,8 @@ fn start(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), S
 /// ready revision. The previous ready revision stays until a new one passes.
 fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    let mut edit = edit_state(&sel).ok_or_else(|| t(app, "mine.gone"))?;
-    let mut library = load(app)?;
+    let mut edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
+    let mut library = (*load(app)?).clone();
     let mut part = finished(&edit["part"]);
     if parts::part_id(&part).is_none_or(str::is_empty) {
         let id = new_id(app, &part, &library);
@@ -1440,8 +1469,8 @@ fn import_rows(app: &BikeCraftApp, file: &str, bytes: &[u8]) -> Result<Value, St
 }
 
 fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), String> {
-    let preview: Value = serde_json::from_str(sel.get("mine.import").ok_or_else(|| t(app, "mine.gone"))?).map_err(|e| e.to_string())?;
-    let mut library = load(app)?;
+    let preview: Value = serde_json::from_str(sel.get("mine.import").ok_or_else(|| t(app, "parts.gone"))?).map_err(|e| e.to_string())?;
+    let mut library = (*load(app)?).clone();
     let before = library.text();
     for (i, row) in preview["rows"].as_array().into_iter().flatten().enumerate() {
         let mut part = row["part"].clone();
@@ -1470,7 +1499,7 @@ fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Resul
 /// joints (study §2.6). Nothing changes in the project.
 fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    let edit = edit_state(&sel).ok_or_else(|| t(app, "mine.gone"))?;
+    let edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
     let id = parts::part_id(&edit["part"]).unwrap_or_default().to_owned();
     let library = load(app)?;
     let part = library.find(&id, "ready").cloned().ok_or_else(|| t(app, "mine.readyFirst"))?;
@@ -1579,7 +1608,7 @@ fn apply_payload(app: &BikeCraftApp, part: &Value, slot: &str, sel: &BTreeMap<St
 /// it was; the part stays saved in My parts.
 fn apply(app: &mut BikeCraftApp) -> Outcome {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    let edit = edit_state(&sel).ok_or_else(|| t(app, "mine.gone"))?;
+    let edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
     let preview: Value = serde_json::from_str(sel.get("mine.preview").map_or("", String::as_str)).unwrap_or_default();
     let tube = edit["part"]["type"] == "tube";
     let slot = sel.get("mine.slot").cloned().unwrap_or_else(|| if tube { "top_tube".into() } else { "fork".into() });
@@ -1598,6 +1627,7 @@ fn apply(app: &mut BikeCraftApp) -> Outcome {
 /// project uses and, against My parts, Update and Keep for a newer revision
 /// or Add for a part the library does not hold (study §2.6, 3).
 /// `reference` is `user:<id>`; `pin` the `parts_used` key.
+#[inline(never)]
 pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revision: Option<u64>, pin: &str) {
     let Some(id) = reference.strip_prefix("user:") else { return };
     let rev = revision.unwrap_or(1);
@@ -1634,11 +1664,12 @@ pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revis
 }
 
 /// The buttons of [`pinned_block`], in any panel; `None` for other keys.
+#[inline(never)]
 pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
     let (head, arg) = key.split_once('|')?;
     let (verb, slot) = head.strip_prefix("mine.")?.split_once('.')?;
     Some(match verb {
-        "update" => ready(app, arg).ok_or_else(|| t(app, "mine.gone")).and_then(|part| {
+        "update" => ready(app, arg).ok_or_else(|| t(app, "parts.gone")).and_then(|part| {
             let payload = json!({"document":app.doc().document,"slot":slot,"part":part,"origin":"user"});
             app.engine.operation("part.apply", payload).map(Some)
         }),
@@ -1656,34 +1687,12 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
 }
 
 fn add_copy(app: &mut BikeCraftApp, pin: &str) -> Result<(), String> {
-    let entry = parts::parts_used(&app.doc().document).and_then(|m| m.get(pin)).cloned().ok_or_else(|| t(app, "mine.gone"))?;
-    let mut library = load(app)?;
+    let entry = parts::parts_used(&app.doc().document).and_then(|m| m.get(pin)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
+    let mut library = (*load(app)?).clone();
     library.put(entry["part"].clone());
     write(app, &library)?;
     app.toast(t(app, "mine.added"), false);
     Ok(())
-}
-
-/// Open Parts → My parts on a new part for `slot`: Add your own in the tube
-/// picker and the Fork card.
-pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
-    app.open_command("from_catalog");
-    if !app.panel().is_some_and(|p| p.cmd == "from_catalog") {
-        // Another question is open (unapplied edits): nothing changes yet.
-        return Ok(None);
-    }
-    let fork = slot == "fork";
-    for (key, value) in [
-        ("view", "mine"),
-        ("mine.new_kind", if fork { "fork" } else { "tube" }),
-        ("mine.route", if fork { "mounted" } else { "measured" }),
-        ("mine.slot", slot),
-    ] {
-        set_sel(app, key, Some(value.into()));
-    }
-    let result = action(app, "mine.start");
-    app.reset_draft();
-    result
 }
 
 // ----- drawings ------------------------------------------------------------------------------

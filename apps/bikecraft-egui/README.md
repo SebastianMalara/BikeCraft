@@ -372,6 +372,18 @@ The worker starts on demand and shows a progress card with Cancel. SVG, CSV,
 JSON, OBJ and the plate DXF run on the main thread. Native tests call the
 encoders directly.
 
+**My parts module** (#311). Online, Parts › My parts, the My tubes list of the
+tube picker and the Update/Keep/Add buttons of a pinned part load on first use:
+`build-web.sh` moves every function whose name holds `my_parts` into
+`parts/bikecraft_parts_bg.<hash>.wasm` with binaryen's `wasm-split` (the hash
+keeps a tab of an older build from linking a newer module), and the texts of
+`shell-mine.json` go to `i18n/parts.<code>.json`. Only
+`app/src/forms/componenti/deferred.rs` may call into `my_parts`; the build fails
+on any other caller. Until both files are there the view says it is loading; a
+failed download shows Try again. Projects that use a part open without them: the
+pinned copy is in the project. Native builds link everything in.
+`app/tests/parts-web.cjs` checks this in the browser.
+
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 
 Project › Studies › Other › **Suspension kinematics** (`kinematics`, also found
@@ -483,6 +495,10 @@ table, the seat slot, gussets): +39 207 bytes (#231 +8.1 KB, #230 +14.2 KB, #243
 +3.9 KB, #244 +13.0 KB), 4 272 457 bytes measured against a 4 233 250-byte local
 build of `86335877`. **Budget raised to 4.30 MB (4 300 000 bytes)** for wave 3 B2 by
 the user's decision (2026-12-11).
+#311 My parts: 4 291 229 bytes brotli with it in the module. Split into its own
+module on first use (`parts/`, 43 669 bytes brotli, and 3 198 of Italian texts),
+the startup module is 4 269 295 bytes (−21 934; the moved code alone was 19.4 KB
+of the optimised module).
 `tools/check-startup-size.sh` fails the build above the budget.
 
 Browser figures: headless Chromium (Playwright, ANGLE on Metal), median of three

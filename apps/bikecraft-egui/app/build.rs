@@ -6,7 +6,10 @@
 //!   key in two shell files fails the build) and Studio's table, which the wasm app
 //!   embeds only in Italian. `build-web.sh` copies them next to the page; the page
 //!   fetches the active language's file at start, and picking another language fetches
-//!   its one file.
+//!   its one file;
+//! - `web-i18n/parts.<code>.json` for every language: My parts' own table
+//!   (`shell-mine.json`, `{key: text}`), which neither the embedded copy nor the
+//!   language files hold: it arrives with the My parts module (`forms/componenti/deferred.rs`).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -16,6 +19,8 @@ use serde_json::{Map, Value};
 
 const EMBEDDED: [&str; 1] = ["it"];
 const FETCHED: [&str; 5] = ["en", "de", "es", "fr", "pt"];
+/// The shell table that loads with the My parts module, in every language.
+const DEFERRED: &str = "shell-mine.json";
 
 fn read(path: &Path) -> Map<String, Value> {
     println!("cargo:rerun-if-changed={}", path.display());
@@ -42,6 +47,7 @@ fn main() {
     // Shell text per fetched language, merged over every file: language -> key -> text.
     let mut columns: BTreeMap<&str, Map<String, Value>> = FETCHED.iter().map(|c| (*c, Map::new())).collect();
     let mut owner: BTreeMap<String, String> = BTreeMap::new();
+    let mut deferred: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
     for name in &names {
         let table = read(&source.join(name));
         let mut kept = Map::new();
@@ -50,6 +56,12 @@ fn main() {
                 panic!("{name}: key {key} is already in {first}");
             }
             let texts = texts.as_object().unwrap_or_else(|| panic!("{name}: {key} is not a language map"));
+            if name == DEFERRED {
+                for (code, text) in texts.iter().filter(|(_, v)| v.as_str().is_some_and(|s| !s.is_empty())) {
+                    deferred.entry(code.clone()).or_default().insert(key.clone(), text.clone());
+                }
+                continue;
+            }
             let only: Map<String, Value> =
                 texts.iter().filter(|(code, _)| EMBEDDED.contains(&code.as_str())).map(|(c, v)| (c.clone(), v.clone())).collect();
             kept.insert(key.clone(), Value::Object(only));
@@ -69,6 +81,12 @@ fn main() {
             }
         }
         fs::write(embedded.join(name), serde_json::to_string(&kept).expect("serialise")).expect("write embedded shell table");
+    }
+
+    for code in EMBEDDED.iter().chain(&FETCHED) {
+        let table = deferred.remove(*code).unwrap_or_default();
+        fs::write(fetched.join(format!("parts.{code}.json")), serde_json::to_string(&Value::Object(table)).expect("serialise"))
+            .expect("write My parts language file");
     }
 
     for (code, shell) in columns {

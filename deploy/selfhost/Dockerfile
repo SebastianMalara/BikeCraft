@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends brotli ca-certi
     && tar -xzf /tmp/bindgen.tgz -C /usr/local/bin --strip-components=1 "$tool/wasm-bindgen" \
     && curl --fail --silent --show-error --location --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-${machine}-linux.tar.gz" -o /tmp/binaryen.tgz \
     && echo "$binaryen  /tmp/binaryen.tgz" | sha256sum -c - \
-    && tar -xzf /tmp/binaryen.tgz -C /usr/local --strip-components=1 "binaryen-version_134.a/bin/wasm-opt" \
+    && tar -xzf /tmp/binaryen.tgz -C /usr/local --strip-components=1 "binaryen-version_134.a/bin/wasm-opt" "binaryen-version_134.a/bin/wasm-split" \
     && rm /tmp/bindgen.tgz /tmp/binaryen.tgz
 WORKDIR /source
 COPY Cargo.toml Cargo.lock ./

@@ -3,17 +3,23 @@
 # Needs wasm-bindgen-cli at the version in Cargo.lock (0.2.130); runs wasm-opt
 # (binaryen) when it is installed and writes .gz/.br copies for a static host.
 # Without wasm-opt the module is much larger: it warns, and fails when
-# BIKECRAFT_REQUIRE_WASM_OPT=1 (the release gate, scripts/verify-local.sh).
+# BIKECRAFT_REQUIRE_WASM_OPT=1 (the release gate, scripts/verify-local.sh); the
+# same goes for wasm-split, which takes My parts out of the startup module.
 # BIKECRAFT_NO_WASM_OPT=1 skips wasm-opt (to compare sizes).
 # U5: the file encoders build as a second module (export-wasm) that
 # export-worker.js loads on the first export, into export/; the DejaVu faces
 # they and the Disegno sheet display share go to fonts/.
+# My parts (#311) loads on first use too: wasm-split (binaryen) moves every
+# function whose name holds `my_parts` into parts/bikecraft_parts_bg.<hash>.wasm, and
+# its texts go to i18n/parts.<code>.json (app/src/forms/componenti/deferred.rs).
 set -e
 cd "$(dirname "$0")"
-if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && ! command -v wasm-opt >/dev/null; then
-  echo "build-web.sh: WARNING: wasm-opt (binaryen) is not installed; the modules are NOT optimised and much larger. Do not publish this build." >&2
-  [ -z "$BIKECRAFT_REQUIRE_WASM_OPT" ] || { echo "build-web.sh: BIKECRAFT_REQUIRE_WASM_OPT is set; stopping." >&2; exit 1; }
-fi
+for tool in wasm-opt wasm-split; do
+  if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && ! command -v "$tool" >/dev/null; then
+    echo "build-web.sh: WARNING: $tool (binaryen) is not installed; the startup module is much larger. Do not publish this build." >&2
+    [ -z "$BIKECRAFT_REQUIRE_WASM_OPT" ] || { echo "build-web.sh: BIKECRAFT_REQUIRE_WASM_OPT is set; stopping." >&2; exit 1; }
+  fi
+done
 : "${CARGO_TARGET_DIR:=target}"
 out="$CARGO_TARGET_DIR/web-dist"
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
@@ -41,25 +47,60 @@ cp app/assets/fonts/DejaVuSans-subset.ttf ../../crates/bikecraft-sheet-pdf/asset
 # table): the page fetches the active one at start, the others on demand. See
 # app/src/i18n.rs.
 mkdir -p "$out/i18n"
-cp "$gen"/web-i18n/lang.*.json "$out/i18n/"
+cp "$gen"/web-i18n/lang.*.json "$gen"/web-i18n/parts.*.json "$out/i18n/"
 wasm="$out/bikecraft_bg.wasm"
 export_wasm="$out/export/bikecraft_export_bg.wasm"
+parts_wasm="$out/parts/bikecraft_parts_bg.wasm"
+# The features rustc enables by default for wasm32-unknown-unknown.
+features="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue"
+if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command -v wasm-split >/dev/null; then
+  # Split before optimising, while the functions still have their names. Only
+  # deferred.rs may call My parts: a call from elsewhere would run before the
+  # module is there, so it fails the build.
+  graph="$out/call-graph.dot"
+  # shellcheck disable=SC2086
+  wasm-opt -q "$wasm" $features --print-call-graph > "$graph"
+  sed -n 's/^  "\([^"]*my_parts[^"]*\)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
+  calls=$(grep -e '" -> "[^"]*my_parts' "$graph" | grep -v -e '^  "[^"]*my_parts[^"]*" ->' -e '^  "[^"]*componenti::deferred::[^"]*" ->' || true)
+  if [ -n "$calls" ] || [ ! -s "$out/parts.txt" ]; then
+    echo "build-web.sh: My parts must be called only from app/src/forms/componenti/deferred.rs:" >&2
+    echo "${calls:-no my_parts functions found}" >&2
+    exit 1
+  fi
+  mkdir -p "$out/parts"
+  # shellcheck disable=SC2086
+  wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \
+    -o1 "$out/primary.wasm" -o2 "$parts_wasm" "$wasm"
+  mv "$out/primary.wasm" "$wasm"
+  rm -f "$graph" "$out/parts.txt"
+fi
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
   optimize() {
     module="$1"
     shift
-    # The features rustc enables by default for wasm32-unknown-unknown.
-    wasm-opt -Oz "$@" --strip-debug --strip-producers \
-      --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
-      --enable-mutable-globals --enable-reference-types --enable-multivalue \
-      -o "$out/opt.wasm" "$module"
+    # shellcheck disable=SC2086
+    wasm-opt -Oz "$@" --strip-debug --strip-producers $features -o "$out/opt.wasm" "$module"
     mv "$out/opt.wasm" "$module"
   }
   # Iterate the size passes on the module downloaded at startup.
   optimize "$wasm" --converge
   optimize "$export_wasm"
+  [ ! -f "$parts_wasm" ] || optimize "$parts_wasm"
 fi
-for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" \
+if [ -f "$parts_wasm" ]; then
+  # The module's hash goes into its name and into the snippet that loads it: a tab
+  # still running an older startup module then fails to find it (Try again)
+  # rather than linking a module made for another build.
+  if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
+  hash=$($sum < "$parts_wasm" | cut -c1-12)
+  snippet=$(grep -l 'parts/bikecraft_parts_bg.wasm' "$out"/snippets/*/*.js || true)
+  [ -n "$snippet" ] || { echo "build-web.sh: no snippet loads parts/bikecraft_parts_bg.wasm" >&2; exit 1; }
+  sed "s#parts/bikecraft_parts_bg.wasm#parts/bikecraft_parts_bg.$hash.wasm#" "$snippet" > "$snippet.tmp"
+  mv "$snippet.tmp" "$snippet"
+  mv "$parts_wasm" "$out/parts/bikecraft_parts_bg.$hash.wasm"
+  parts_wasm="$out/parts/bikecraft_parts_bg.$hash.wasm"
+fi
+for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" \
   "$out/export-worker.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
   [ -f "$f" ] || continue
   gzip -9 -k -f "$f"
@@ -70,5 +111,6 @@ br=$( [ -f "$wasm.br" ] && wc -c < "$wasm.br" || echo -)
 echo "wasm: $raw bytes, gzip $gz, brotli $br"
 size() { [ -f "$1.br" ] && wc -c < "$1.br" || echo -; }
 echo "export wasm: $(wc -c < "$export_wasm") bytes, brotli $(size "$export_wasm")"
+[ ! -f "$parts_wasm" ] || echo "My parts wasm: $(wc -c < "$parts_wasm") bytes, brotli $(size "$parts_wasm"); texts: brotli $(size "$out/i18n/parts.it.json")"
 echo "fonts: brotli $(size "$out/fonts/DejaVuSans.ttf") + $(size "$out/fonts/DejaVuSansMono.ttf")"
 echo "catalog: brotli $(size "$out/catalog.json"); English texts: brotli $(size "$out/i18n/lang.en.json")"
