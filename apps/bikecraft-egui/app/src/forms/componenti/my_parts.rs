@@ -86,20 +86,20 @@ impl Library {
     }
 
     pub fn find(&self, id: &str, status: &str) -> Option<&Value> {
-        self.parts.iter().find(|p| parts::part_id(p) == Some(id) && p["status"] == status)
+        self.parts.iter().find(|p| id_of(p) == id && p["status"] == status)
     }
 
     /// Store `part`, replacing the entry of its id and status.
     fn put(&mut self, part: Value) {
-        let id = parts::part_id(&part).unwrap_or_default().to_owned();
+        let id = id_of(&part).to_owned();
         let status = part["status"].clone();
-        self.parts.retain(|p| parts::part_id(p) != Some(id.as_str()) || p["status"] != status);
+        self.parts.retain(|p| id_of(p) != id || p["status"] != status);
         self.parts.push(part);
         self.changes += 1;
     }
 
     fn remove(&mut self, id: &str, status: &str) {
-        self.parts.retain(|p| parts::part_id(p) != Some(id) || p["status"] != status);
+        self.parts.retain(|p| id_of(p) != id || p["status"] != status);
         self.changes += 1;
     }
 
@@ -113,28 +113,57 @@ impl Library {
     }
 }
 
-thread_local! {
-    /// The library last read or written, under the store's stamp then. Panels
-    /// ask for it every frame; it is read again only when the stamp changes
-    /// (another tab or program wrote it), or every time from a store that has none.
-    static CACHE: RefCell<Option<(String, Rc<Library>)>> = const { RefCell::new(None) };
+/// A part's id; an imported part may have none, and is still found by "".
+fn id_of(part: &Value) -> &str {
+    parts::part_id(part).unwrap_or_default()
 }
 
-/// The saved library. An unreadable one is an error, never an empty library
-/// that a save would then overwrite.
-pub fn load(app: &BikeCraftApp) -> Result<Rc<Library>, String> {
+thread_local! {
+    /// The library last read or written and its size in the store, under the
+    /// store's stamp then. Panels ask for it every frame; it is read again only
+    /// when the stamp changes (another tab or program wrote it), or every time
+    /// from a store that has none. Changes never start from it: see [`fresh`].
+    static CACHE: RefCell<Option<(String, Rc<Library>, usize)>> = const { RefCell::new(None) };
+}
+
+/// The library in the store now and the bytes it takes there. An unreadable
+/// one is an error, never an empty library that a save would then overwrite.
+fn read(app: &BikeCraftApp) -> Result<(Library, usize), String> {
+    match app.store.get(KEY) {
+        Ok(None) => Ok((Library::default(), 0)),
+        Ok(Some(text)) => Library::parse(&text).map(|l| (l, text.len())).ok_or_else(|| t(app, "mine.unreadable")),
+        Err(_) => Err(t(app, "mine.unavailable")),
+    }
+}
+
+/// The saved library and its size, for showing.
+fn load_sized(app: &BikeCraftApp) -> Result<(Rc<Library>, usize), String> {
     let stamp = app.store.stamp(KEY);
-    if let Some(kept) = CACHE.with_borrow(|c| c.as_ref().filter(|(s, _)| Some(s) == stamp.as_ref()).map(|(_, l)| l.clone())) {
+    let kept = CACHE.with_borrow(|c| c.as_ref().filter(|(s, ..)| Some(s) == stamp.as_ref()).map(|(_, l, n)| (l.clone(), *n)));
+    if let Some(kept) = kept {
         return Ok(kept);
     }
-    let library = match app.store.get(KEY) {
-        Ok(None) => Library::default(),
-        Ok(Some(text)) => Library::parse(&text).ok_or_else(|| t(app, "mine.unreadable"))?,
-        Err(_) => return Err(t(app, "mine.unavailable")),
-    };
+    let (library, size) = read(app)?;
     let library = Rc::new(library);
-    CACHE.set(stamp.map(|s| (s, library.clone())));
-    Ok(library)
+    CACHE.set(stamp.map(|s| (s, library.clone(), size)));
+    Ok((library, size))
+}
+
+/// The saved library, for showing.
+pub fn load(app: &BikeCraftApp) -> Result<Rc<Library>, String> {
+    load_sized(app).map(|(library, _)| library)
+}
+
+/// What holds other writers off until a change is written ([`Store::hold`]).
+type Held = Option<Box<dyn std::any::Any>>;
+
+/// The library as stored now, for a change: read past the cache, held where
+/// the store can until the guard drops after [`write`].
+/// shortcut: `localStorage` has no lock; another tab can only write between
+/// this read and the write if it runs in another process at that instant.
+fn fresh(app: &BikeCraftApp) -> Result<(Held, Library), String> {
+    let held = app.store.hold(KEY);
+    Ok((held, read(app)?.0))
 }
 
 /// Save the library, within [`CAP`]. On failure the store keeps the previous
@@ -145,11 +174,28 @@ fn write(app: &mut BikeCraftApp, library: &Library) -> Result<(), String> {
         return Err(t(app, "mine.full"));
     }
     app.store.set(KEY, &text).map_err(|_| t(app, "mine.notSaved"))?;
-    CACHE.set(app.store.stamp(KEY).map(|s| (s, Rc::new(library.clone()))));
+    CACHE.set(app.store.stamp(KEY).map(|s| (s, Rc::new(library.clone()), text.len())));
     // An older copy must not come back over this write.
-    set_sel(app, "mine.undo", None);
-    set_sel(app, "mine.undo_label", None);
+    for key in ["mine.undo", "mine.undo_after", "mine.undo_label"] {
+        set_sel(app, key, None);
+    }
     Ok(())
+}
+
+/// A short fingerprint of a text: what Undo and the editor compare the stored
+/// library and draft against.
+fn hash(text: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Offer Undo of a change from `before` to `after`, as written.
+fn offer_undo(app: &mut BikeCraftApp, before: &Library, after: &Library, label: String) {
+    set_sel(app, "mine.undo", Some(before.text()));
+    set_sel(app, "mine.undo_after", Some(hash(&after.text())));
+    set_sel(app, "mine.undo_label", Some(label));
 }
 
 /// A ready part of the library by its `user:` reference, for the pickers and
@@ -211,7 +257,7 @@ fn slug(words: &str) -> String {
 
 /// A new id: the name's slug and a four-character suffix that neither the
 /// library nor the catalog uses (study §1.4), within the 75 bytes of an id.
-fn new_id(app: &BikeCraftApp, part: &Value, library: &Library) -> String {
+fn new_id(app: &BikeCraftApp, part: &Value, used: &BTreeSet<String>) -> String {
     let r = &part["record"];
     let words = if part["type"] == "tube" {
         let walls: Vec<String> = r["thickness"].as_array().into_iter().flatten().filter_map(Value::as_f64).map(num).collect();
@@ -229,7 +275,6 @@ fn new_id(app: &BikeCraftApp, part: &Value, library: &Library) -> String {
         }
         s => s,
     };
-    let used = library.ids();
     let catalog: BTreeSet<&str> = app
         .engine
         .tubes()
@@ -254,7 +299,9 @@ fn new_id(app: &BikeCraftApp, part: &Value, library: &Library) -> String {
 
 fn blank(kind: &str) -> Value {
     let record = if kind == "tube" {
-        json!({"transition_model":"linear_assumption","thickness":[null,null,null],"lengths":[0,0,null,0,0]})
+        // Butted until the user says the wall is one: a single reading is never
+        // copied to the other end and the centre unasked.
+        json!({"transition_model":"linear_assumption","thickness":[null,null,null],"lengths":[null,null,null,null,null]})
     } else {
         json!({"kind":"fork","geometry_status":"published_dimensions_only","geometry_quality":"dimensioned","dimensions_mm":{}})
     };
@@ -359,12 +406,20 @@ fn set_sel(app: &mut BikeCraftApp, key: &str, value: Option<String>) {
     }
 }
 
+/// Open the editor on `part`. `base` is the ready revision it starts from; a
+/// draft also keeps the fingerprint of the stored copy, so a save never
+/// replaces a draft that another window changed meanwhile.
 fn open_editor(app: &mut BikeCraftApp, part: Value, base: Option<u64>, orig: Option<Value>) {
-    let source = part["sources"][0]["id"].as_str().map(str::to_owned);
-    let edit = json!({"part":part,"base":base,"orig":orig,"dirty":false});
+    // A copy's sources are its maker's: a new value names its own.
+    let copy = orig.is_some() || part["derived_from"].is_object();
+    let source = part["sources"][0]["id"].as_str().filter(|_| !copy).map(str::to_owned);
+    let draft = (part["status"] == "draft").then(|| hash(&part.to_string()));
+    let edit = json!({"part":part,"base":base,"draft":draft,"orig":orig,"dirty":false});
     set_sel(app, "mine.edit", Some(edit.to_string()));
     set_sel(app, "mine.source", source);
-    for key in ["mine.preview", "mine.failed", "mine.import"] {
+    // The choices of the previous part do not carry over; the slot does, when
+    // it takes this kind of part (see [`slot_for`]).
+    for key in ["mine.preview", "mine.failed", "mine.import", "mine.profile", "mine.trim", "mine.reverse"] {
         set_sel(app, key, None);
     }
 }
@@ -592,18 +647,23 @@ fn instant(field: Field) -> Field {
 /// The My parts view of the Parts window.
 #[inline(never)]
 pub fn build(c: &Ctx, form: &mut Form) {
-    let library = match load(c.app) {
-        Ok(library) => library,
+    let (library, size) = match load_sized(c.app) {
+        Ok(loaded) => loaded,
         Err(e) => {
             // Nothing is written over a library that cannot be read.
             form.notes.push(e);
             return;
         }
     };
+    // A store that forgets on reload (a named account on a self-hosted
+    // server): say so, so the backup is not a surprise.
+    if !c.app.store.persistent(KEY) {
+        form.notes.push(c.t("mine.sessionOnly"));
+    }
     if let Some(edit) = edit_state(c.sel) {
         editor(c, form, &edit, &library);
     } else {
-        list(c, form, &library);
+        list(c, form, &library, size);
     }
 }
 
@@ -620,10 +680,9 @@ fn kind_text(c: &Ctx, part: &Value) -> String {
     c.t(if part["type"] == "tube" { "mine.kind.tube" } else { "mine.kind.fork" })
 }
 
-fn list(c: &Ctx, form: &mut Form, library: &Library) {
+fn list(c: &Ctx, form: &mut Form, library: &Library, used: usize) {
     // Where the parts live, and the backup that keeps them (study §2.6).
     form.notes.push(c.t(if cfg!(target_family = "wasm") { "mine.whereOnline" } else { "mine.whereNative" }));
-    let used = library.text().len();
     form.info(
         "mine.used",
         &c.t("mine.used"),
@@ -632,7 +691,7 @@ fn list(c: &Ctx, form: &mut Form, library: &Library) {
     form.info("mine.lastExport", &c.t("mine.lastExport"), library.last_export.clone().unwrap_or_else(|| c.t("mine.never")));
     if library.changes >= REMIND && c.sel("mine.later", "") != "1" {
         form.notes.push(c.lang.f("mine.remind", &[("count", &library.changes.to_string())]));
-        button(c, form, "mine.export", "mine.export");
+        form.push(Field::new("mine.backup_now", c.t("mine.backup"), Kind::Button, "").hint(c.t("mine.backupHint")));
         button(c, form, "mine.later", "mine.later");
     }
     if c.sel.contains_key("mine.import") {
@@ -705,9 +764,10 @@ fn list(c: &Ctx, form: &mut Form, library: &Library) {
     }
     button(c, form, "mine.start", "mine.start");
     button(c, form, "mine.blank_card", "mine.blankCard");
+    // Each file says what it holds, beside its button (study §2.6).
     form.heading(&c.t("mine.transfer"));
-    form.push(instant(c.check("mine.export_private", "mine.includePrivate", c.sel("mine.export_private", "false") == "true")));
-    form.push(Field::new("mine.export", c.t("mine.export"), Kind::Button, "").hint(c.t("mine.exportHint")));
+    form.push(Field::new("mine.backup", c.t("mine.backup"), Kind::Button, "").hint(c.t("mine.backupHint")));
+    form.push(Field::new("mine.share", c.t("mine.share"), Kind::Button, "").hint(c.t("mine.shareHint")));
     button(c, form, "mine.import", "mine.import");
 }
 
@@ -740,6 +800,11 @@ fn import_preview(c: &Ctx, form: &mut Form) {
     button(c, form, "mine.import_cancel", "cancel");
 }
 
+/// The text a value was written as, unless a conversion replaced the value.
+fn printed<'a>(record: &'a Value, field: &str) -> Option<&'a str> {
+    record["printed"][field].as_str().filter(|_| !record["derived"][field].is_object())
+}
+
 /// A field's shown text: unfinished input, the printed text, or the number.
 fn shown(part: &Value, path: &str) -> String {
     let record = &part["record"];
@@ -747,7 +812,7 @@ fn shown(part: &Value, path: &str) -> String {
         return raw.into();
     }
     let field = if path == "wall" { "thickness" } else { path };
-    if let Some(printed) = record["printed"][field].as_str() {
+    if let Some(printed) = printed(record, field) {
         return printed.into();
     }
     let value = if path == "wall" { &record["thickness"][0] } else { at(record, path) };
@@ -763,10 +828,19 @@ fn editor(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
         _ => c.t(if tube { "mine.newTube" } else { "mine.newFork" }),
     };
     form.heading(&title);
-    if c.sel.contains_key("mine.failed") {
-        form.notes.push(c.t("mine.notSaved"));
-        button(c, form, "mine.download_draft", "mine.downloadDraft");
-        button(c, form, "mine.retry", "mine.retry");
+    // A refused write can be tried again; a conflict cannot, but the work
+    // still leaves as a file.
+    match c.sel("mine.failed", "").as_str() {
+        "" => {}
+        "conflict" => {
+            form.notes.push(c.t("mine.changedElsewhere"));
+            button(c, form, "mine.download_draft", "mine.downloadDraft");
+        }
+        _ => {
+            form.notes.push(c.t("mine.notSaved"));
+            button(c, form, "mine.download_draft", "mine.downloadDraft");
+            button(c, form, "mine.retry", "mine.retry");
+        }
     }
     // Validation of the part as it would be used, without the draft status.
     let mut checked = finished(part);
@@ -879,7 +953,7 @@ fn value_field(c: &Ctx, part: &Value, path: &str, letter: Option<char>) -> Field
     let value = if path == "wall" { &record["thickness"][0] } else { at(record, path) };
     let mut hint = Vec::new();
     if let Some(v) = value.as_f64() {
-        if record["printed"][field].is_string() {
+        if printed(record, field).is_some() {
             hint.push(format!("= {} mm", num(v)));
         }
         let cited = parts_cited(record, field);
@@ -1047,9 +1121,8 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
     let part = &edit["part"];
     let tube = part["type"] == "tube";
     form.heading(&c.t("mine.reviewUse"));
-    let slots: &[&str] = if tube { &["top_tube", "down_tube"] } else { &["fork"] };
-    let slot = c.sel("mine.slot", slots[0]);
-    let slot = if slots.contains(&slot.as_str()) { slot } else { slots[0].into() };
+    let slots = slots_for(part);
+    let slot = slot_for(part, c.sel);
     let options = slots.iter().map(|s| ((*s).into(), crate::workspace::part_label(c.lang, s))).collect();
     form.push(instant(Field::new("mine.slot", c.t("mine.slot"), Kind::Choice(options), &slot)));
     if tube {
@@ -1084,6 +1157,22 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
     }
 }
 
+fn slots_for(part: &Value) -> &'static [&'static str] {
+    if part["type"] == "tube" {
+        &["top_tube", "down_tube"]
+    } else {
+        &["fork"]
+    }
+}
+
+/// The slot the working copy goes to: the one chosen (or asked for by a
+/// picker) when it takes this kind of part, else the first that does. The
+/// form, the preview and Apply all use this one.
+fn slot_for(part: &Value, sel: &BTreeMap<String, String>) -> String {
+    let slots = slots_for(part);
+    sel.get("mine.slot").filter(|s| slots.contains(&s.as_str())).cloned().unwrap_or_else(|| slots[0].into())
+}
+
 /// What a preview was made for: project revision, slot, part and options.
 fn fingerprint(app: &BikeCraftApp, slot: &str, part: &Value, sel: &BTreeMap<String, String>) -> Value {
     json!([app.doc().history.revision(), slot, parts::digest(part), sel.get("mine.reverse"), sel.get("mine.trim")])
@@ -1115,7 +1204,8 @@ pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
             } else if plain(&edit["part"]) {
                 // Butted: the centre and the zones stay unknown until read.
                 let r = &mut edit["part"]["record"];
-                r["thickness"][1] = Value::Null;
+                // `put` makes the three walls first: an imported draft may have none.
+                put(r, "thickness.1", Value::Null);
                 r["lengths"] = json!([null, null, null, null, null]);
             }
             edit["dirty"] = json!(true);
@@ -1169,15 +1259,9 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "mine.open" | "mine.use" => {
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
             let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
-            let library = load(app)?;
             // Edit resumes a draft where it stopped; Review and use takes the
             // ready revision, the one the project would get.
-            let wanted = if key == "mine.use" { "ready" } else { "draft" };
-            let part = library.find(id, wanted).or_else(|| library.find(id, status)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
-            let base = library.find(id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
-            let orig =
-                part["derived_from"]["catalog_id"].as_str().and_then(|c| copy_of(app, kind_of(&part), c)).map(|p| p["record"].clone());
-            open_editor(app, part, base, orig);
+            open_part(app, id, if key == "mine.use" { "ready" } else { "draft" }, status)?;
             if key == "mine.use" {
                 return run(app, "mine.review");
             }
@@ -1185,28 +1269,39 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "mine.delete" => {
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
             let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
-            let mut library = (*load(app)?).clone();
-            let before = library.text();
-            let label = library.find(id, status).map(name).unwrap_or_default();
+            let (_held, mut library) = fresh(app)?;
+            let before = library.clone();
+            let label = library.find(id, status).map(name).ok_or_else(|| t(app, "parts.gone"))?;
             library.remove(id, status);
             write(app, &library)?;
-            set_sel(app, "mine.undo", Some(before));
-            set_sel(app, "mine.undo_label", Some(label));
+            offer_undo(app, &before, &library, label);
             set_sel(app, "mine.pick", None);
         }
         "mine.undo" => {
             let before = sel.get("mine.undo").and_then(|text| Library::parse(text)).ok_or_else(|| t(app, "parts.gone"))?;
+            let (_held, now) = fresh(app)?;
+            // Another tab or window wrote since: going back would wipe that too.
+            if sel.get("mine.undo_after") != Some(&hash(&now.text())) {
+                for key in ["mine.undo", "mine.undo_after", "mine.undo_label"] {
+                    set_sel(app, key, None);
+                }
+                return Err(t(app, "mine.undoStale"));
+            }
             write(app, &before)?;
         }
-        "mine.export" => {
-            let (name, bytes) = export(app, sel.get("mine.export_private").is_some_and(|v| v == "true"))?;
-            if !crate::io::save_file(&name, &bytes)? {
+        "mine.backup" | "mine.backup_now" | "mine.share" => {
+            // A share copy leaves notes and unfinished values out: only a full
+            // backup counts for the reminder.
+            let backup = key != "mine.share";
+            let (_, library) = fresh(app)?;
+            let (name, bytes) = bundle(&library, backup)?;
+            if !crate::io::save_file(&name, &bytes)? || !backup {
                 return Ok(None);
             }
-            let mut library = (*load(app)?).clone();
-            library.last_export = Some(today());
-            library.changes = 0;
-            write(app, &library)?;
+            let (_held, mut now) = fresh(app)?;
+            now.last_export = Some(today());
+            now.changes = now.changes.saturating_sub(library.changes);
+            write(app, &now)?;
         }
         "mine.import" => {
             let Some((file, bytes)) = app.take_panel_file() else {
@@ -1249,7 +1344,9 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 }
             }
         }
-        crate::form_ui::WINDOW_APPLY | "mine.save" | "mine.retry" => save(app, false)?,
+        crate::form_ui::WINDOW_APPLY | "mine.save" => save(app, false)?,
+        // Retry repeats what failed: Mark ready stays Mark ready.
+        "mine.retry" => save(app, sel.get("mine.failed").is_some_and(|f| f == "ready"))?,
         "mine.ready" => save(app, true)?,
         "mine.download_draft" => {
             let (name, bytes) = draft_file(app).ok_or_else(|| t(app, "parts.gone"))?;
@@ -1276,6 +1373,16 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         _ => {}
     }
     Ok(None)
+}
+
+/// Open the editor on the stored part `id`: its `wanted` copy, else `status`.
+fn open_part(app: &mut BikeCraftApp, id: &str, wanted: &str, status: &str) -> Result<(), String> {
+    let (_, library) = fresh(app)?;
+    let part = library.find(id, wanted).or_else(|| library.find(id, status)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
+    let base = library.find(id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
+    let orig = part["derived_from"]["catalog_id"].as_str().and_then(|c| copy_of(app, kind_of(&part), c)).map(|p| p["record"].clone());
+    open_editor(app, part, base, orig);
+    Ok(())
 }
 
 fn kind_of(part: &Value) -> &'static str {
@@ -1335,10 +1442,6 @@ fn start(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), S
         }
     };
     open_editor(app, part, None, orig);
-    // A copy keeps its maker's citation; an edited value needs its own source.
-    if route == "copy" || route == "mounted" && kind == "tube" {
-        set_sel(app, "mine.source", None);
-    }
     Ok(())
 }
 
@@ -1347,20 +1450,26 @@ fn start(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), S
 fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let mut edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
-    let mut library = (*load(app)?).clone();
+    let (_held, mut library) = fresh(app)?;
     let mut part = finished(&edit["part"]);
-    if parts::part_id(&part).is_none_or(str::is_empty) {
-        let id = new_id(app, &part, &library);
+    if id_of(&part).is_empty() {
+        let id = new_id(app, &part, &library.ids());
         let key = if part["type"] == "tube" { "code" } else { "id" };
         part["record"][key] = json!(id);
     }
-    let id = parts::part_id(&part).unwrap_or_default().to_owned();
+    let id = id_of(&part).to_owned();
     // The id stays with the working copy, saved or not.
     let id_key = if part["type"] == "tube" { "code" } else { "id" };
     edit["part"]["record"][id_key] = json!(id);
     let saved_ready = library.find(&id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
-    // Another tab may have saved a revision since this one opened (§1.1).
-    if saved_ready != edit["base"].as_u64() {
+    // A draft stored now that is not the one this copy started from or saved
+    // last: another window wrote it, unfinished text and notes included.
+    let other_draft = library.find(&id, "draft").is_some_and(|d| Some(hash(&d.to_string()).as_str()) != edit["draft"].as_str());
+    // Another tab may have saved a revision or the draft since this one
+    // opened (§1.1): nothing is replaced, and the work can still be downloaded.
+    if saved_ready != edit["base"].as_u64() || !ready && other_draft {
+        set_sel(app, "mine.edit", Some(edit.to_string()));
+        set_sel(app, "mine.failed", Some("conflict".into()));
         return Err(t(app, "mine.changedElsewhere"));
     }
     part["updated_on"] = json!(today());
@@ -1374,7 +1483,11 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
             set_sel(app, "mine.edit", Some(edit.to_string()));
             return Err(app.lang().f("mine.problems", &[("count", &(report.errors.len() + unread).to_string())]));
         }
-        library.remove(&id, "draft");
+        // Only the draft this copy came from becomes the revision; another
+        // window's draft stays.
+        if !other_draft {
+            library.remove(&id, "draft");
+        }
     } else {
         part["status"] = json!("draft");
         let report = parts::validate(&part, Profile::Draft);
@@ -1390,6 +1503,11 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
             if ready {
                 edit["base"] = part["revision"].clone();
                 edit["part"]["status"] = json!("draft");
+                if !other_draft {
+                    edit["draft"] = Value::Null;
+                }
+            } else {
+                edit["draft"] = json!(hash(&part.to_string()));
             }
             set_sel(app, "mine.failed", None);
             set_sel(app, "mine.edit", Some(edit.to_string()));
@@ -1397,19 +1515,22 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
             Ok(())
         }
         Err(e) => {
-            // The form keeps the work; Download draft saves it as a file.
+            // The form keeps the work; Download draft saves it as a file and
+            // Retry repeats this save.
             edit["part"]["record"] = part["record"].clone();
             set_sel(app, "mine.edit", Some(edit.to_string()));
-            set_sel(app, "mine.failed", Some("1".into()));
+            set_sel(app, "mine.failed", Some(if ready { "ready" } else { "draft" }.into()));
             Err(e)
         }
     }
 }
 
-/// The working copy as a `.bcpart.json` file, for a failed save.
+/// The working copy as a `.bcpart.json` draft file, for a failed save.
 pub fn draft_file(app: &BikeCraftApp) -> Option<(String, Vec<u8>)> {
     let edit = edit_state(&app.panel()?.sel)?;
-    let part = finished(&edit["part"]);
+    let mut part = finished(&edit["part"]);
+    // Unchecked work: a failed Mark ready is still a draft.
+    part["status"] = json!("draft");
     let id = parts::part_id(&part).filter(|id| !id.is_empty()).unwrap_or(kind_of(&part)).to_owned();
     Some((format!("{id}.draft.bcpart.json"), serde_json::to_vec_pretty(&part).ok()?))
 }
@@ -1417,10 +1538,14 @@ pub fn draft_file(app: &BikeCraftApp) -> Option<(String, Vec<u8>)> {
 /// My parts as a `.bcparts.json` bundle. Without `private`, a share copy:
 /// no private notes or unfinished input (study §1.1, §2.6).
 pub fn export(app: &BikeCraftApp, private: bool) -> Result<(String, Vec<u8>), String> {
-    let library = load(app)?;
+    bundle(&*load(app)?, private)
+}
+
+fn bundle(library: &Library, private: bool) -> Result<(String, Vec<u8>), String> {
     let parts: Vec<Value> = library.parts.iter().map(|p| if private { p.clone() } else { parts::portable(p) }).collect();
     let bundle = json!({"format":parts::BUNDLE_FORMAT,"format_version":1,"purpose":if private {"backup"} else {"share"},"parts":parts});
-    Ok(("my-parts.bcparts.json".into(), serde_json::to_vec_pretty(&bundle).map_err(|e| e.to_string())?))
+    let name = if private { "my-parts-backup.bcparts.json" } else { "my-parts.bcparts.json" };
+    Ok((name.into(), serde_json::to_vec_pretty(&bundle).map_err(|e| e.to_string())?))
 }
 
 /// What importing a file would do, part by part (study §1.4, rule 7).
@@ -1434,13 +1559,31 @@ fn import_rows(app: &BikeCraftApp, file: &str, bytes: &[u8]) -> Result<Value, St
         Some(parts::PART_FORMAT) => vec![value],
         _ => return Err(t(app, "mine.notParts")),
     };
-    let library = load(app)?;
-    let rows: Vec<Value> = incoming
+    let (_, library) = fresh(app)?;
+    Ok(json!({"file":file,"rows":classify(app, incoming, &library)}))
+}
+
+/// Each part of a file against the library: new, the same, a conflict or
+/// invalid. A row keeps the fingerprint of the stored copy it was compared
+/// with, so Import sees when another window changed it since.
+fn classify(app: &BikeCraftApp, incoming: Vec<Value>, library: &Library) -> Vec<Value> {
+    let mut taken = library.ids();
+    taken.extend(incoming.iter().map(|p| id_of(p).to_owned()));
+    let mut seen = BTreeSet::new();
+    incoming
         .into_iter()
-        .map(|part| {
+        .map(|mut part| {
+            // A draft without an id gets one now: the preview and the library
+            // then name the same part.
+            if part["status"] == "draft" && id_of(&part).is_empty() && part["record"].is_object() {
+                let id = new_id(app, &part, &taken);
+                let key = if part["type"] == "tube" { "code" } else { "id" };
+                part["record"][key] = json!(id);
+                taken.insert(id);
+            }
             let profile = if part["status"] == "ready" { Profile::Local } else { Profile::Draft };
             let report = parts::validate(&part, profile);
-            let id = parts::part_id(&part).unwrap_or_default().to_owned();
+            let id = id_of(&part).to_owned();
             let status = string(&part, "status").to_owned();
             let mut row = json!({"name":name(&part),"part":part,"detail":""});
             if !report.valid {
@@ -1448,7 +1591,15 @@ fn import_rows(app: &BikeCraftApp, file: &str, bytes: &[u8]) -> Result<Value, St
                 row["detail"] = json!(report.errors.first().map(|e| e.message.clone()).unwrap_or_default());
                 return row;
             }
-            match library.find(&id, &status) {
+            // One copy of a part per file: a second would silently replace the first.
+            if !seen.insert((id.clone(), status.clone())) {
+                row["state"] = json!("invalid");
+                row["detail"] = json!(t(app, "mine.twiceInFile"));
+                return row;
+            }
+            let mine = library.find(&id, &status);
+            row["mine"] = json!(mine.map(|m| hash(&m.to_string())));
+            match mine {
                 None => row["state"] = json!("new"),
                 Some(mine) if parts::digest(mine) == report.digest => {
                     row["state"] = json!("same");
@@ -1464,15 +1615,28 @@ fn import_rows(app: &BikeCraftApp, file: &str, bytes: &[u8]) -> Result<Value, St
             }
             row
         })
-        .collect();
-    Ok(json!({"file":file,"rows":rows}))
+        .collect()
 }
 
 fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), String> {
-    let preview: Value = serde_json::from_str(sel.get("mine.import").ok_or_else(|| t(app, "parts.gone"))?).map_err(|e| e.to_string())?;
-    let mut library = (*load(app)?).clone();
-    let before = library.text();
-    for (i, row) in preview["rows"].as_array().into_iter().flatten().enumerate() {
+    let mut preview: Value =
+        serde_json::from_str(sel.get("mine.import").ok_or_else(|| t(app, "parts.gone"))?).map_err(|e| e.to_string())?;
+    let (_held, mut library) = fresh(app)?;
+    let rows = preview["rows"].as_array().cloned().unwrap_or_default();
+    // A part the preview showed has changed in the library since: show the
+    // file against the library as it is now, conflicts asked again.
+    let moved = rows.iter().filter(|r| r["state"] != "invalid").any(|r| {
+        let part = &r["part"];
+        r["mine"] != json!(library.find(id_of(part), string(part, "status")).map(|m| hash(&m.to_string())))
+    });
+    if moved {
+        preview["rows"] = json!(classify(app, rows.iter().map(|r| r["part"].clone()).collect(), &library));
+        clear_import(app);
+        set_sel(app, "mine.import", Some(preview.to_string()));
+        return Err(t(app, "mine.importChanged"));
+    }
+    let before = library.clone();
+    for (i, row) in rows.iter().enumerate() {
         let mut part = row["part"].clone();
         match (string(row, "state"), sel.get(&format!("mine.conflict.{i}")).map_or("keep_mine", String::as_str)) {
             ("new", _) | ("conflict", "use_imported") => library.put(part),
@@ -1481,7 +1645,7 @@ fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Resul
                 let original = parts::part_id(&part).unwrap_or_default().to_owned();
                 let digest = parts::digest(&part);
                 let key = if part["type"] == "tube" { "code" } else { "id" };
-                part["record"][key] = json!(new_id(app, &part, &library));
+                part["record"][key] = json!(new_id(app, &part, &library.ids()));
                 part["derived_from"] = json!({"catalog_id":format!("user:{original}"),"catalog_digest":digest});
                 library.put(part);
             }
@@ -1489,8 +1653,7 @@ fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Resul
         }
     }
     write(app, &library)?;
-    set_sel(app, "mine.undo", Some(before));
-    set_sel(app, "mine.undo_label", Some(t(app, "mine.import")));
+    offer_undo(app, &before, &library, t(app, "mine.import"));
     Ok(())
 }
 
@@ -1500,11 +1663,11 @@ fn import_apply(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Resul
 fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
-    let id = parts::part_id(&edit["part"]).unwrap_or_default().to_owned();
-    let library = load(app)?;
+    let id = id_of(&edit["part"]).to_owned();
+    let (_, library) = fresh(app)?;
     let part = library.find(&id, "ready").cloned().ok_or_else(|| t(app, "mine.readyFirst"))?;
     let tube = part["type"] == "tube";
-    let slot = sel.get("mine.slot").cloned().unwrap_or_else(|| if tube { "top_tube".into() } else { "fork".into() });
+    let slot = slot_for(&edit["part"], &sel);
     let payload = apply_payload(app, &part, &slot, &sel)?;
     let lang = app.lang();
     let mut notes = Vec::new();
@@ -1585,7 +1748,9 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
             notes.push(lang.f("mine.citing", &[("sources", &sources.join(" · "))]));
         }
     }
-    let report = json!({"fingerprint":fingerprint(app, &slot, &edit["part"], &sel),"rows":rows,"notes":notes,"ok":ok});
+    // The revision shown: Apply mounts this one or asks for a new preview.
+    let shown = json!([part["revision"], parts::digest(&part)]);
+    let report = json!({"fingerprint":fingerprint(app, &slot, &edit["part"], &sel),"shown":shown,"rows":rows,"notes":notes,"ok":ok});
     set_sel(app, "mine.preview", Some(report.to_string()));
     Ok(())
 }
@@ -1610,13 +1775,18 @@ fn apply(app: &mut BikeCraftApp) -> Outcome {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
     let preview: Value = serde_json::from_str(sel.get("mine.preview").map_or("", String::as_str)).unwrap_or_default();
-    let tube = edit["part"]["type"] == "tube";
-    let slot = sel.get("mine.slot").cloned().unwrap_or_else(|| if tube { "top_tube".into() } else { "fork".into() });
+    let slot = slot_for(&edit["part"], &sel);
     if preview["fingerprint"] != fingerprint(app, &slot, &edit["part"], &sel) || preview["ok"] != true {
         return Err(t(app, "mine.reviewAgain"));
     }
-    let id = parts::part_id(&edit["part"]).unwrap_or_default().to_owned();
-    let part = ready(app, &id).ok_or_else(|| t(app, "mine.readyFirst"))?;
+    let (_, library) = fresh(app)?;
+    let part = library.find(id_of(&edit["part"]), "ready").cloned().ok_or_else(|| t(app, "mine.readyFirst"))?;
+    // Another window saved a newer revision after the preview: never mount
+    // values nobody saw.
+    if preview["shown"] != json!([part["revision"], parts::digest(&part)]) {
+        set_sel(app, "mine.preview", None);
+        return Err(t(app, "mine.reviewAgain"));
+    }
     let payload = apply_payload(app, &part, &slot, &sel)?;
     let next = app.engine.operation("part.apply", payload).map_err(|e| app.lang().f("mine.unchanged", &[("error", &e)]))?;
     set_sel(app, "mine.preview", None);
@@ -1640,7 +1810,7 @@ pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revis
     match library.find(id, "ready") {
         None => {
             form.notes.push(c.t("mine.notInLibrary"));
-            form.push(Field::new(format!("mine.addcopy.{slot}|{pin}"), c.t("mine.addCopy"), Kind::Button, ""));
+            form.push(Field::new(format!("mine.addcopy.{slot}|{rev}|{pin}"), c.t("mine.addCopy"), Kind::Button, ""));
         }
         Some(part) => {
             let newer = part["revision"].as_u64().unwrap_or(1);
@@ -1669,28 +1839,54 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
     let (head, arg) = key.split_once('|')?;
     let (verb, slot) = head.strip_prefix("mine.")?.split_once('.')?;
     Some(match verb {
-        "update" => ready(app, arg).ok_or_else(|| t(app, "parts.gone")).and_then(|part| {
-            let payload = json!({"document":app.doc().document,"slot":slot,"part":part,"origin":"user"});
-            app.engine.operation("part.apply", payload).map(Some)
+        "update" => review_update(app, slot, arg).map(|()| {
+            app.reset_draft();
+            None
         }),
         "keep" => {
             set_sel(app, &format!("mine.keep.{slot}"), Some(arg.into()));
             app.reset_draft();
             Ok(None)
         }
-        "addcopy" => add_copy(app, arg).map(|()| {
-            app.reset_draft();
-            None
-        }),
+        "addcopy" => {
+            let (revision, pin) = arg.split_once('|')?;
+            add_copy(app, pin, revision.parse().ok()?).map(|()| {
+                app.reset_draft();
+                None
+            })
+        }
         _ => return None,
     })
 }
 
-fn add_copy(app: &mut BikeCraftApp, pin: &str) -> Result<(), String> {
+/// Update goes through the preview, as Review and use does: the project
+/// changes on its Apply only, one undo step, with what the part takes away
+/// (a suspension's travel) shown first.
+fn review_update(app: &mut BikeCraftApp, slot: &str, id: &str) -> Result<(), String> {
+    if super::deferred::dirty(app) {
+        return Err(t(app, "mine.saveOrDiscard"));
+    }
+    app.open_command("from_catalog");
+    // Another question is open (unapplied edits): nothing changes yet.
+    let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else { return Ok(()) };
+    p.sel.insert("view".into(), "mine".into());
+    p.sel.insert("mine.slot".into(), slot.into());
+    open_part(app, id, "ready", "ready")?;
+    run(app, "mine.review").map(drop)
+}
+
+/// Add the project's copy to My parts, as the revision the project names:
+/// revisions with the same values share one pinned copy.
+fn add_copy(app: &mut BikeCraftApp, pin: &str, revision: u64) -> Result<(), String> {
     let entry = parts::parts_used(&app.doc().document).and_then(|m| m.get(pin)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
-    let mut library = (*load(app)?).clone();
-    library.put(entry["part"].clone());
-    write(app, &library)?;
+    let mut part = entry["part"].clone();
+    part["revision"] = json!(revision);
+    let (_held, mut library) = fresh(app)?;
+    // Another window may have added it meanwhile: that copy stays.
+    if library.find(id_of(&part), "ready").is_none() {
+        library.put(part);
+        write(app, &library)?;
+    }
     app.toast(t(app, "mine.added"), false);
     Ok(())
 }
@@ -1776,7 +1972,9 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
             "mine.field.{}",
             if path.starts_with("thickness") || path.starts_with("lengths") { path } else { path.rsplit('.').next().unwrap_or(path) }
         );
-        let value = part.map(|p| shown(p, path)).unwrap_or_default();
+        // The unit column says mm: the number in mm, not the text as written
+        // ("1 1/8 in" prints 28.575).
+        let value = part.and_then(|p| at(&p["record"], path).as_f64()).map(num).unwrap_or_default();
         let source = part.map(|p| {
             parts_cited(&p["record"], path)
                 .iter()

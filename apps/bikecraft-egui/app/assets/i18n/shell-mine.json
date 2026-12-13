@@ -40,12 +40,12 @@
     "pt": "{kb} kB de {cap} kB"
   },
   "mine.lastExport": {
-    "de": "Letzter Export",
-    "en": "Last export",
-    "es": "Última exportación",
-    "fr": "Dernier export",
-    "it": "Ultima esportazione",
-    "pt": "Última exportação"
+    "de": "Letzte Sicherung",
+    "en": "Last backup",
+    "es": "Última copia de seguridad",
+    "fr": "Dernière sauvegarde",
+    "it": "Ultimo backup",
+    "pt": "Última cópia de segurança"
   },
   "mine.never": {
     "de": "Nie",
@@ -56,12 +56,12 @@
     "pt": "Nunca"
   },
   "mine.remind": {
-    "de": "{count} Änderungen seit dem letzten Export. Jetzt eine Sicherung exportieren?",
-    "en": "{count} changes since the last export. Export a backup now?",
-    "es": "{count} cambios desde la última exportación. ¿Exportar una copia ahora?",
-    "fr": "{count} modifications depuis le dernier export. Exporter une sauvegarde maintenant ?",
-    "it": "{count} modifiche dall'ultima esportazione. Esporti un backup ora?",
-    "pt": "{count} alterações desde a última exportação. Exportar uma cópia agora?"
+    "de": "{count} Änderungen seit der letzten Sicherung. Jetzt eine Sicherung herunterladen?",
+    "en": "{count} changes since the last backup. Download a backup now?",
+    "es": "{count} cambios desde la última copia de seguridad. ¿Descargar una copia ahora?",
+    "fr": "{count} modifications depuis la dernière sauvegarde. Télécharger une sauvegarde maintenant ?",
+    "it": "{count} modifiche dall'ultimo backup. Scarichi un backup ora?",
+    "pt": "{count} alterações desde a última cópia de segurança. Transferir uma cópia agora?"
   },
   "mine.later": {
     "de": "Später erinnern",
@@ -310,30 +310,6 @@
     "fr": "Sauvegarde et partage",
     "it": "Backup e condivisione",
     "pt": "Cópia e partilha"
-  },
-  "mine.includePrivate": {
-    "de": "Private Notizen einschließen (Sicherung)",
-    "en": "Include private notes (backup)",
-    "es": "Incluir notas privadas (copia de seguridad)",
-    "fr": "Inclure les notes privées (sauvegarde)",
-    "it": "Includi le note private (backup)",
-    "pt": "Incluir notas privadas (cópia de segurança)"
-  },
-  "mine.export": {
-    "de": "Meine Teile exportieren",
-    "en": "Export My parts",
-    "es": "Exportar mis piezas",
-    "fr": "Exporter mes pièces",
-    "it": "Esporta le mie parti",
-    "pt": "Exportar as minhas peças"
-  },
-  "mine.exportHint": {
-    "de": "Ohne Haken: eine Kopie zum Weitergeben, ohne private Notizen.",
-    "en": "Without the tick: a copy to share, with no private notes.",
-    "es": "Sin la marca: una copia para compartir, sin notas privadas.",
-    "fr": "Sans la coche : une copie à partager, sans notes privées.",
-    "it": "Senza la spunta: una copia da condividere, senza note private.",
-    "pt": "Sem a marca: uma cópia para partilhar, sem notas privadas."
   },
   "mine.import": {
     "de": "Teile importieren",
@@ -1590,5 +1566,69 @@
     "fr": "Une lecture axiale doit être convertie en distance directe",
     "it": "Una lettura assiale va convertita nella distanza diretta",
     "pt": "Uma leitura axial tem de ser convertida para a distância direta"
+  },
+  "mine.backup": {
+    "de": "Sicherung herunterladen",
+    "en": "Download a backup",
+    "es": "Descargar una copia de seguridad",
+    "fr": "Télécharger une sauvegarde",
+    "it": "Scarica un backup",
+    "pt": "Transferir uma cópia de segurança"
+  },
+  "mine.backupHint": {
+    "de": "Alle Teile mit privaten Notizen und unfertigen Werten. Für dich, nicht zum Weitergeben.",
+    "en": "Every part with its private notes and unfinished values. For you, not for sharing.",
+    "es": "Todas las piezas con sus notas privadas y valores sin terminar. Para ti, no para compartir.",
+    "fr": "Toutes les pièces avec leurs notes privées et valeurs inachevées. Pour vous, pas pour le partage.",
+    "it": "Tutte le parti con note private e valori non finiti. Per te, non da condividere.",
+    "pt": "Todas as peças com as notas privadas e valores por terminar. Para si, não para partilhar."
+  },
+  "mine.share": {
+    "de": "Kopie zum Weitergeben herunterladen",
+    "en": "Download a copy to share",
+    "es": "Descargar una copia para compartir",
+    "fr": "Télécharger une copie à partager",
+    "it": "Scarica una copia da condividere",
+    "pt": "Transferir uma cópia para partilhar"
+  },
+  "mine.shareHint": {
+    "de": "Ohne private Notizen und unfertige Werte. Zählt nicht als Sicherung.",
+    "en": "Without private notes or unfinished values. It does not count as a backup.",
+    "es": "Sin notas privadas ni valores sin terminar. No cuenta como copia de seguridad.",
+    "fr": "Sans notes privées ni valeurs inachevées. Ne compte pas comme sauvegarde.",
+    "it": "Senza note private né valori non finiti. Non conta come backup.",
+    "pt": "Sem notas privadas nem valores por terminar. Não conta como cópia de segurança."
+  },
+  "mine.sessionOnly": {
+    "de": "Dieser Server bewahrt Meine Teile nur bis zum Neuladen oder Schließen der Seite auf. Lade eine Sicherung herunter, um sie zu behalten.",
+    "en": "This server keeps My parts only until the page is reloaded or closed. Download a backup to keep them.",
+    "es": "Este servidor guarda Mis piezas solo hasta que se recarga o se cierra la página. Descarga una copia de seguridad para conservarlas.",
+    "fr": "Ce serveur garde Mes pièces seulement jusqu'au rechargement ou à la fermeture de la page. Téléchargez une sauvegarde pour les garder.",
+    "it": "Questo server conserva le mie parti solo finché la pagina non viene ricaricata o chiusa. Scarica un backup per tenerle.",
+    "pt": "Este servidor guarda as minhas peças só até a página ser recarregada ou fechada. Transfira uma cópia de segurança para as manter."
+  },
+  "mine.undoStale": {
+    "de": "Meine Teile wurden inzwischen in einem anderen Fenster geändert. Rückgängig würde diese Änderung löschen und ist nicht mehr möglich.",
+    "en": "My parts changed in another window since. Undo would wipe that change, so it is no longer possible.",
+    "es": "Mis piezas cambiaron desde entonces en otra ventana. Deshacer borraría ese cambio, así que ya no es posible.",
+    "fr": "Mes pièces ont changé depuis dans une autre fenêtre. Annuler effacerait ce changement : ce n'est plus possible.",
+    "it": "Le mie parti sono cambiate in un'altra finestra nel frattempo. Annulla cancellerebbe quella modifica e non è più possibile.",
+    "pt": "As minhas peças mudaram entretanto noutra janela. Anular apagaria essa alteração, por isso já não é possível."
+  },
+  "mine.twiceInFile": {
+    "de": "Dieses Teil steht zweimal in der Datei; nur die erste Kopie wird berücksichtigt.",
+    "en": "This part is twice in the file; only the first copy counts.",
+    "es": "Esta pieza está dos veces en el archivo; solo cuenta la primera copia.",
+    "fr": "Cette pièce figure deux fois dans le fichier ; seule la première copie compte.",
+    "it": "Questa parte è due volte nel file; conta solo la prima copia.",
+    "pt": "Esta peça está duas vezes no ficheiro; só conta a primeira cópia."
+  },
+  "mine.importChanged": {
+    "de": "Meine Teile haben sich seit der Vorschau geändert. Prüfe die Zeilen erneut und importiere dann.",
+    "en": "My parts changed since the preview. Check the rows again, then import.",
+    "es": "Mis piezas cambiaron desde la vista previa. Revisa las filas de nuevo y luego importa.",
+    "fr": "Mes pièces ont changé depuis l'aperçu. Vérifiez à nouveau les lignes, puis importez.",
+    "it": "Le mie parti sono cambiate dall'anteprima. Ricontrolla le righe, poi importa.",
+    "pt": "As minhas peças mudaram desde a pré-visualização. Verifique de novo as linhas e depois importe."
   }
 }

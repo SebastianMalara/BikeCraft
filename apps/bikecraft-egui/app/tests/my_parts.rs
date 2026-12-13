@@ -489,7 +489,13 @@ fn a_newer_library_revision_offers_update_and_keep() {
     assert_eq!(a.doc().document["geometry"]["top_tube"]["code"], json!(pin));
     a.close_panel();
     a.open_command("tube_catalog");
+    // Update shows the preview first; the project changes on its Apply.
     act(&mut a, &format!("mine.update.top_tube|{id}"));
+    assert_eq!(error(&a), None);
+    assert_eq!(a.panel().unwrap().cmd, "from_catalog");
+    assert_eq!(a.doc().document["geometry"]["top_tube"]["revision"], json!(1));
+    assert!(table(&a, "mine.changes").iter().any(|r| r[0] == t("mine.stock")));
+    act(&mut a, "mine.apply");
     assert_eq!(error(&a), None);
     assert_eq!(a.doc().document["geometry"]["top_tube"]["revision"], json!(2));
     // A project part the library does not hold can be added.
@@ -497,7 +503,7 @@ fn a_newer_library_revision_offers_update_and_keep() {
     a.close_panel();
     a.open_command("tube_catalog");
     let pin = a.doc().document["geometry"]["top_tube"]["code"].as_str().unwrap().to_owned();
-    act(&mut a, &format!("mine.addcopy.top_tube|{pin}"));
+    act(&mut a, &format!("mine.addcopy.top_tube|2|{pin}"));
     assert_eq!(only(&a, "ready")["revision"], json!(2));
 }
 
@@ -545,7 +551,7 @@ fn import_offers_keep_mine_use_imported_keep_both_and_undo() {
     let bundle: Value = serde_json::from_slice(&share).unwrap();
     assert_eq!(bundle["purpose"], "share");
     assert_eq!(bikecraft_core::parts::validate_bundle(&bundle, bikecraft_core::parts::Profile::Local)["valid"], true);
-    act(a, "mine.export");
+    act(a, "mine.backup");
     assert_eq!(library(a).last_export.as_deref(), Some(bikecraft_egui::app::date(bikecraft_egui::app::unix_now()).as_str()));
     // Their file: a newer revision of the same fork and a new tube.
     let mut theirs = bundle["parts"][0].clone();
@@ -839,6 +845,434 @@ fn the_library_is_read_again_only_when_it_changes() {
     act(&mut a, "mine.delete");
     assert_eq!(error(&a), None);
     assert!(library(&a).parts.is_empty());
-    assert_eq!(shared.borrow().reads, 2);
+    assert_eq!(shared.borrow().reads, 3, "a change reads the store itself, never the copy kept");
     assert_eq!(shared.borrow().records.get(KEY).unwrap().unwrap(), (*my_parts::load(&a).unwrap()).text());
+    assert_eq!(shared.borrow().reads, 3);
+}
+
+/// One store for two windows (two tabs, or two projects with their own
+/// panels): what one writes, the other reads.
+#[derive(Clone, Default)]
+struct Shared(std::rc::Rc<std::cell::RefCell<Memory>>);
+
+impl Store for Shared {
+    fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+        self.0.borrow().get(key)
+    }
+    fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        self.0.borrow_mut().set(key, value)
+    }
+}
+
+/// Two windows on one store, the library holding `parts`.
+fn two_windows(parts: &[Value]) -> (BikeCraftApp, BikeCraftApp, Shared) {
+    let shared = Shared::default();
+    shared.0.borrow_mut().set(KEY, &stored(parts)).unwrap();
+    let (mut a, mut b) = (app(), app());
+    a.store = Box::new(shared.clone());
+    b.store = Box::new(shared.clone());
+    (a, b, shared)
+}
+
+/// Review finding 2: Undo of a delete never wipes what another window saved
+/// after it; it is refused and goes.
+#[test]
+fn undo_is_refused_once_another_window_wrote() {
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    let (mut a, mut b, _) = two_windows(std::slice::from_ref(&fork));
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.delete");
+    assert!(a.form().unwrap().field("mine.undo").is_some());
+    start(&mut b, "tube", "blank");
+    typ(&mut b, "rec.maker", "Acme");
+    act(&mut b, "mine.save");
+    assert_eq!(error(&b), None);
+    act(&mut a, "mine.undo");
+    assert_eq!(error(&a), Some(t("mine.undoStale")));
+    assert!(a.form().unwrap().field("mine.undo").is_none(), "the refused Undo goes");
+    let lib = library(&a);
+    assert_eq!(lib.parts.len(), 1, "{:?}", lib.parts);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme", "the other window's draft stays");
+    // With nothing written in between, Undo still works.
+    let new_id = bikecraft_core::parts::part_id(&only(&a, "draft")).unwrap().to_owned();
+    choose(&mut a, "mine.pick", &format!("{new_id}|draft"));
+    act(&mut a, "mine.delete");
+    act(&mut a, "mine.undo");
+    assert_eq!(error(&a), None);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+}
+
+/// Review finding 3: two windows on one draft never overwrite each other, and
+/// Mark ready takes away only the draft it came from.
+#[test]
+fn two_windows_never_overwrite_each_others_draft() {
+    let mut draft = fixture("fork-measured.bcpart.json");
+    draft["status"] = json!("draft");
+    draft["revision"] = json!(1);
+    let id = bikecraft_core::parts::part_id(&draft).unwrap().to_owned();
+    let (mut a, mut b, _) = two_windows(std::slice::from_ref(&draft));
+    for w in [&mut a, &mut b] {
+        open_mine(w);
+        choose(w, "mine.pick", &format!("{id}|draft"));
+        act(w, "mine.open");
+    }
+    typ(&mut b, "rec.dimensions_mm.offset", "47");
+    act(&mut b, "mine.save");
+    assert_eq!(error(&b), None);
+    typ(&mut a, "rec.dimensions_mm.offset", "49");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), Some(t("mine.changedElsewhere")));
+    assert_eq!(only(&a, "draft")["record"]["dimensions_mm"]["offset"], json!(47.0), "B's reading stays");
+    // The work still leaves as a file; retrying would only fail again.
+    assert!(texts(&a).contains(&t("mine.changedElsewhere")));
+    assert!(a.form().unwrap().field("mine.download_draft").is_some());
+    assert!(a.form().unwrap().field("mine.retry").is_none());
+    let (_, bytes) = my_parts::draft_file(&a).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap()["record"]["dimensions_mm"]["offset"], json!(49.0));
+    // B saved its own draft last: B goes on saving it.
+    typ(&mut b, "rec.dimensions_mm.offset", "48");
+    act(&mut b, "mine.save");
+    assert_eq!(error(&b), None);
+    // A ready revision opened while another draft exists leaves that draft.
+    let mut ready = fixture("fork-measured.bcpart.json");
+    ready["revision"] = json!(3);
+    let (mut c, _, shared) = two_windows(&[ready, only(&b, "draft")]);
+    open_mine(&mut c);
+    choose(&mut c, "mine.pick", &format!("{id}|ready"));
+    act(&mut c, "mine.use");
+    typ(&mut c, "rec.dimensions_mm.offset", "46");
+    act(&mut c, "mine.ready");
+    assert_eq!(error(&c), None, "{:?}", texts(&c));
+    let stored: Value = serde_json::from_str(&shared.0.borrow().get(KEY).unwrap().unwrap()).unwrap();
+    let offsets: Vec<(String, Value)> = stored["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p["status"].as_str().unwrap().to_owned(), p["record"]["dimensions_mm"]["offset"].clone()))
+        .collect();
+    assert!(offsets.contains(&("ready".into(), json!(46.0))), "{offsets:?}");
+    assert!(offsets.contains(&("draft".into(), json!(48.0))), "the other draft stays: {offsets:?}");
+}
+
+/// Review finding 6: Apply mounts the revision the preview showed; a newer
+/// one saved meanwhile needs its own preview.
+#[test]
+fn apply_mounts_only_the_revision_previewed() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.use");
+    assert!(a.form().unwrap().field("mine.apply").is_some());
+    let offset = |a: &BikeCraftApp| bikecraft_egui::engine::geometry(&a.doc().document)["fork_offset"].clone();
+    let before = offset(&a);
+    // Another window saves revision 4 with another offset.
+    let mut newer = fork.clone();
+    newer["revision"] = json!(4);
+    newer["record"]["dimensions_mm"]["offset"] = json!(52);
+    a.store.set(KEY, &stored(&[newer])).unwrap();
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), Some(t("mine.reviewAgain")));
+    assert_eq!(offset(&a), before, "nothing unseen is mounted");
+    act(&mut a, "mine.close");
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.use");
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), None);
+    assert_eq!(offset(&a).as_f64(), Some(52.0));
+}
+
+/// Review finding 8: a measured tube starts butted; one wall reading stays at
+/// its end until the wall is said to be plain.
+#[test]
+fn one_wall_reading_stays_at_its_end_until_the_wall_is_plain() {
+    let mut a = app();
+    start(&mut a, "tube", "measured");
+    assert_eq!(field(&a, "mine.profile").value, "butted");
+    assert!(a.form().unwrap().field("rec.wall").is_none());
+    typ(&mut a, "rec.thickness.0", "0,8");
+    act(&mut a, "mine.save");
+    assert_eq!(only(&a, "draft")["record"]["thickness"], json!([0.8, null, null]));
+    choose(&mut a, "mine.profile", "plain");
+    assert_eq!(field(&a, "rec.wall").value, "0.8");
+    act(&mut a, "mine.save");
+    assert_eq!(only(&a, "draft")["record"]["thickness"], json!([0.8, 0.8, 0.8]), "after the explicit choice");
+}
+
+/// Review finding 10: an imported tube draft with no walls turns butted
+/// without stopping the app.
+#[test]
+fn a_draft_without_walls_turns_butted() {
+    let mut a = app();
+    let mut part = fixture("tube-datasheet.bcpart.json");
+    part["status"] = json!("draft");
+    part["record"].as_object_mut().unwrap().remove("thickness");
+    part["record"]["length"] = json!(600);
+    part["record"]["lengths"] = json!([0, 0, 600, 0, 0]);
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|draft"));
+    act(&mut a, "mine.open");
+    choose(&mut a, "mine.profile", "butted");
+    assert_eq!(error(&a), None);
+    assert!(a.form().unwrap().field("rec.thickness.1").is_some());
+    act(&mut a, "mine.save");
+    assert_eq!(only(&a, "draft")["record"]["thickness"], json!([null, null, null]));
+}
+
+/// Review findings 9 and 12: a reopened copy chooses no source for new values,
+/// and the next part starts with its own profile and a slot it fits.
+#[test]
+fn a_reopened_part_starts_clean() {
+    let mut a = app();
+    let tube = a.engine.tubes()[0].clone();
+    open_mine(&mut a);
+    choose(&mut a, "mine.route", "copy");
+    choose(&mut a, "mine.copy", &tube.code);
+    act(&mut a, "mine.start");
+    act(&mut a, "mine.save");
+    act(&mut a, "mine.close");
+    let id = bikecraft_core::parts::part_id(&only(&a, "draft")).unwrap().to_owned();
+    choose(&mut a, "mine.pick", &format!("{id}|draft"));
+    act(&mut a, "mine.open");
+    assert_eq!(sel(&a, "mine.source"), None, "the maker's document is not the source of new values");
+    typ(&mut a, "rec.od", "36");
+    act(&mut a, "mine.save");
+    assert_eq!(only(&a, "draft")["record"]["field_sources"]["od"], json!(["source-needed"]));
+    // The down tube and the plain profile chosen here do not follow.
+    choose(&mut a, "mine.slot", "down_tube");
+    choose(&mut a, "mine.profile", "plain");
+    act(&mut a, "mine.discard");
+    let fork = fixture("fork-measured.bcpart.json");
+    let mut lib = library(&a);
+    lib.parts.push(fork.clone());
+    a.store.set(KEY, &lib.text()).unwrap();
+    choose(&mut a, "mine.pick", &format!("{}|ready", bikecraft_core::parts::part_id(&fork).unwrap()));
+    act(&mut a, "mine.use");
+    assert_eq!(field(&a, "mine.slot").value, "fork");
+    assert!(a.form().unwrap().field("mine.apply").is_some(), "{:?}", texts(&a));
+    act(&mut a, "mine.close");
+    let asym = fixture("tube-measured-asymmetric.bcpart.json");
+    let mut lib = library(&a);
+    lib.parts.push(asym.clone());
+    a.store.set(KEY, &lib.text()).unwrap();
+    choose(&mut a, "mine.pick", &format!("{}|ready", bikecraft_core::parts::part_id(&asym).unwrap()));
+    act(&mut a, "mine.open");
+    assert_eq!(field(&a, "mine.profile").value, "butted");
+    assert_eq!(field(&a, "mine.slot").value, "down_tube", "the chosen tube slot stays for tubes");
+}
+
+/// Review finding 11: a failed Mark ready is retried as Mark ready, and its
+/// file is a draft.
+#[test]
+fn retry_repeats_mark_ready() {
+    struct Refusing(Memory);
+    impl Store for Refusing {
+        fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+            self.0.get(key)
+        }
+        fn set(&mut self, _: &str, _: &str) -> Result<(), StoreError> {
+            Err(StoreError::Full)
+        }
+    }
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    let records = Memory([(KEY.to_owned(), stored(std::slice::from_ref(&fork)))].into());
+    a.store = Box::new(Refusing(records.clone()));
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.open");
+    typ(&mut a, "rec.dimensions_mm.offset", "46");
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), Some(t("mine.notSaved")));
+    let (_, bytes) = my_parts::draft_file(&a).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap()["status"], "draft");
+    a.store = Box::new(records);
+    act(&mut a, "mine.retry");
+    assert_eq!(error(&a), None);
+    let ready = only(&a, "ready");
+    assert_eq!((ready["revision"].clone(), ready["record"]["dimensions_mm"]["offset"].clone()), (json!(4), json!(46.0)));
+    assert!(library(&a).parts.iter().all(|p| p["status"] == "ready"), "no draft left behind");
+}
+
+/// Review finding 13: a converted span shows the number it now holds; the
+/// card prints every value in its mm column as a number.
+#[test]
+fn a_converted_span_and_the_card_show_millimetres() {
+    let mut a = app();
+    start(&mut a, "fork", "measured");
+    choose(&mut a, "mine.datum", "axial");
+    typ(&mut a, "rec.dimensions_mm.axle_to_crown", "395 mm");
+    typ(&mut a, "rec.dimensions_mm.offset", "45");
+    typ(&mut a, "rec.dimensions_mm.steerer_upper", "1 1/8 in");
+    act(&mut a, "mine.save");
+    assert_eq!(field(&a, "rec.dimensions_mm.axle_to_crown").value, "395 mm", "the reading as written");
+    act(&mut a, "mine.convert");
+    let span = field(&a, "rec.dimensions_mm.axle_to_crown").value;
+    assert!(span.starts_with("397.5"), "{span}");
+    act(&mut a, "mine.save");
+    let (_, svg) = my_parts::card(Lang::En, "fork", Some(&only(&a, "draft")));
+    assert!(svg.contains(">28.575<") && !svg.contains("1 1/8 in"), "the mm column holds mm");
+    assert!(svg.contains(">397.5"), "the converted span");
+}
+
+/// Review finding 14: Add saves the revision the project names, even when an
+/// earlier revision with the same values holds the pinned copy.
+#[test]
+fn add_saves_the_revision_the_project_names() {
+    let mut a = app();
+    let part = fixture("tube-datasheet.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    a.open_command("tube_catalog");
+    typ(&mut a, "top_tube", &format!("mine:{id}"));
+    assert!(a.apply_panel());
+    let mut noted = part.clone();
+    noted["revision"] = json!(2);
+    noted["private_notes"] = json!("Second batch, same values");
+    a.store.set(KEY, &stored(&[noted])).unwrap();
+    a.close_panel();
+    a.open_command("tube_catalog");
+    act(&mut a, &format!("mine.update.top_tube|{id}"));
+    act(&mut a, "mine.apply");
+    assert_eq!(error(&a), None);
+    assert_eq!(a.doc().document["geometry"]["top_tube"]["revision"], json!(2));
+    a.store = Box::new(Memory::default());
+    a.close_panel();
+    a.open_command("tube_catalog");
+    let key = a.form().unwrap().fields.iter().find(|f| f.key.starts_with("mine.addcopy.")).unwrap().key.clone();
+    act(&mut a, &key);
+    assert_eq!(only(&a, "ready")["revision"], json!(2));
+}
+
+/// Review findings 4 and 15: import checks the library again before it writes,
+/// refuses a part twice in one file and names a draft that has no id.
+#[test]
+fn import_checks_the_library_again_and_the_file_itself() {
+    let mut h = harness();
+    let tube = fixture("tube-datasheet.bcpart.json");
+    let mut changed = tube.clone();
+    changed["record"]["label"] = json!("Other batch");
+    let mut nameless = fixture("fork-measured.bcpart.json");
+    nameless["status"] = json!("draft");
+    nameless["record"]["id"] = json!("");
+    let file = json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"backup","parts":[tube, changed, nameless]});
+    let a = h.state_mut().as_mut().unwrap();
+    open_mine(a);
+    import(&mut h, serde_json::to_vec(&file).unwrap());
+    let a = h.state_mut().as_mut().unwrap();
+    let rows = table(a, "mine.importRows");
+    let states: Vec<&str> = rows.iter().map(|r| r[1].as_str()).collect();
+    assert_eq!(states, [t("mine.import.new"), t("mine.import.invalid"), t("mine.import.new")], "{rows:?}");
+    assert_eq!(rows[1][2], t("mine.twiceInFile"));
+    // Another window saves the tube before Import: the row is asked again.
+    let mut theirs = fixture("tube-datasheet.bcpart.json");
+    theirs["record"]["label"] = json!("Saved meanwhile");
+    a.store.set(KEY, &stored(&[theirs])).unwrap();
+    act(a, "mine.import_apply");
+    assert_eq!(error(a), Some(t("mine.importChanged")));
+    assert_eq!(only(a, "ready")["record"]["label"], "Saved meanwhile", "nothing written");
+    assert_eq!(table(a, "mine.importRows")[0][1], t("mine.import.conflict"));
+    act(a, "mine.import_apply");
+    assert_eq!(error(a), None);
+    assert_eq!(only(a, "ready")["record"]["label"], "Saved meanwhile", "Keep mine");
+    // The draft got an id: it can be opened and deleted.
+    let draft = only(a, "draft");
+    let id = bikecraft_core::parts::part_id(&draft).unwrap().to_owned();
+    assert!(!id.is_empty());
+    choose(a, "mine.pick", &format!("{id}|draft"));
+    act(a, "mine.open");
+    assert_eq!(error(a), None);
+    act(a, "mine.close");
+    choose(a, "mine.pick", &format!("{id}|draft"));
+    act(a, "mine.delete");
+    assert!(library(a).parts.iter().all(|p| p["status"] == "ready"));
+}
+
+/// Review finding 17: the reminder asks for a full backup and says what it
+/// holds; a share copy does not count as one.
+#[test]
+fn the_reminder_asks_for_a_full_backup() {
+    let mut a = app();
+    let mut fork = fixture("fork-measured.bcpart.json");
+    fork["private_notes"] = json!("Serial 12345");
+    let library = my_parts::Library { parts: vec![fork], last_export: None, changes: 12 };
+    a.store.set(KEY, &library.text()).unwrap();
+    open_mine(&mut a);
+    assert!(texts(&a).iter().any(|n| n.starts_with("12 changes")));
+    assert_eq!(field(&a, "mine.backup_now").hint, Some(t("mine.backupHint")));
+    assert!(a.form().unwrap().fields.iter().all(|f| f.key != "mine.export_private"), "no choice that carries over");
+    act(&mut a, "mine.share");
+    assert_eq!((my_parts::load(&a).unwrap().changes, my_parts::load(&a).unwrap().last_export.clone()), (12, None));
+    act(&mut a, "mine.backup_now");
+    assert_eq!(my_parts::load(&a).unwrap().changes, 0);
+    assert!(a.form().unwrap().field("mine.backup_now").is_none());
+}
+
+/// Review finding 1: a store that forgets on reload says so; one that keeps
+/// its records does not.
+#[test]
+fn a_session_only_store_says_so() {
+    let mut a = app();
+    open_mine(&mut a);
+    assert!(texts(&a).contains(&t("mine.sessionOnly")), "Memory forgets on reload");
+    let dir = std::env::temp_dir().join(format!("bikecraft-parts-{}", std::process::id()));
+    a.store = Box::new(bikecraft_egui::store::Files(dir.clone()));
+    a.reset_draft();
+    assert!(!texts(&a).contains(&t("mine.sessionOnly")));
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// Review finding 5: a change starts from the stored library, not from the
+/// copy kept for showing, and the file store holds other writers off.
+#[test]
+fn a_change_starts_from_the_stored_library() {
+    #[derive(Clone, Default)]
+    struct Unstamped(Shared);
+    impl Store for Unstamped {
+        fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+            self.0.get(key)
+        }
+        fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+            self.0.set(key, value)
+        }
+        // The other tab's write has not been announced yet.
+        fn stamp(&self, _: &str) -> Option<String> {
+            Some("unchanged".into())
+        }
+    }
+    let mut a = app();
+    let store = Unstamped::default();
+    let fork = fixture("fork-measured.bcpart.json");
+    store.0 .0.borrow_mut().set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    a.store = Box::new(store.clone());
+    open_mine(&mut a);
+    assert_eq!(library(&a).parts.len(), 1);
+    let tube = fixture("tube-datasheet.bcpart.json");
+    store.0 .0.borrow_mut().set(KEY, &stored(&[fork, tube])).unwrap();
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", "Acme");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    let saved: Value = serde_json::from_str(&store.0.get(KEY).unwrap().unwrap()).unwrap();
+    assert_eq!(saved["parts"].as_array().unwrap().len(), 3, "the other tab's tube stays");
+    // Files: a lock beside the record, and no shared temporary file left.
+    let dir = std::env::temp_dir().join(format!("bikecraft-lock-{}", std::process::id()));
+    let mut files = bikecraft_egui::store::Files(dir.clone());
+    let held = files.hold(KEY).unwrap();
+    let lock = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).find(|p| p.extension().is_some_and(|e| e == "lock")).unwrap();
+    let other = fs::OpenOptions::new().write(true).open(&lock).unwrap();
+    assert!(other.try_lock().is_err(), "held");
+    drop(held);
+    assert!(other.try_lock().is_ok(), "released");
+    files.set(KEY, "{}").unwrap();
+    let names: Vec<String> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
+    let _ = fs::remove_dir_all(dir);
 }

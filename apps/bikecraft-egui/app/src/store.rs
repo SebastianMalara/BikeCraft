@@ -25,6 +25,15 @@ pub trait Store {
     fn stamp(&self, _key: &str) -> Option<String> {
         None
     }
+    /// For a read, check and write of `key`: keeps other writers out until the
+    /// returned guard drops, where the store can (natively, a lock file).
+    fn hold(&self, _key: &str) -> Option<Box<dyn std::any::Any>> {
+        None
+    }
+    /// Whether the record outlives this session (a reload, a restart).
+    fn persistent(&self, _key: &str) -> bool {
+        true
+    }
 }
 
 /// Records in memory (tests, and a fallback when no folder is known).
@@ -39,6 +48,10 @@ impl Store for Memory {
     fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
         self.0.insert(key.to_string(), value.to_string());
         Ok(())
+    }
+
+    fn persistent(&self, _key: &str) -> bool {
+        false
     }
 }
 
@@ -111,11 +124,26 @@ impl Store for Files {
     }
 
     fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         std::fs::create_dir_all(&self.0).map_err(|_| StoreError::Unavailable)?;
-        // Write beside, then rename: a crash never leaves half a record.
-        let tmp = self.path(key).with_extension("json.tmp");
-        std::fs::write(&tmp, value).map_err(|_| StoreError::Full)?;
-        std::fs::rename(&tmp, self.path(key)).map_err(|_| StoreError::Full)
+        // Write beside, then rename: a crash never leaves half a record. The
+        // name is this write's own, so two programs never share it.
+        let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = self.path(key).with_extension(format!("json.{}-{n}.tmp", std::process::id()));
+        let written = std::fs::write(&tmp, value).and_then(|()| std::fs::rename(&tmp, self.path(key)));
+        if written.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        written.map_err(|_| StoreError::Full)
+    }
+
+    /// An exclusive lock on `<key>.lock` beside the record, released on drop.
+    fn hold(&self, key: &str) -> Option<Box<dyn std::any::Any>> {
+        std::fs::create_dir_all(&self.0).ok()?;
+        let path = self.path(key).with_extension("lock");
+        let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).ok()?;
+        file.lock().ok()?;
+        Some(Box::new(file))
     }
 }
 
