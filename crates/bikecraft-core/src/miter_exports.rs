@@ -1195,8 +1195,7 @@ impl<'a> Template<'a> {
         if self.flat || self.width <= 0. {
             return p;
         }
-        let extra = std::f64::consts::TAU * PAPER_MM;
-        let factor = (self.width + extra) / self.width;
+        let factor = crate::bench::paper_wrap_mm(self.width) / self.width;
         let convert = |point: &mut Point| {
             if let Some([od, _]) = self.cone_diameters {
                 // Add t to the radius of every parallel, keeping the angle of

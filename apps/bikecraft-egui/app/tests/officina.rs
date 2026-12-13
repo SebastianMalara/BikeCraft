@@ -990,6 +990,7 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
     compute_miter(&mut a, "miter_templates", "drill:chain_drive");
     let svg = preview_field(&a).unwrap();
     assert!(svg.contains(&label.to_uppercase()));
+    assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 60.3 mm") && t.contains("nominal 59.69 mm")));
     assert!(svg.contains("rack_boss_1") && svg.contains("Ø5") && svg.contains("65.0°"));
     assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();
@@ -1313,4 +1314,22 @@ fn oval_seat_explains_the_bottom_bracket_requirement() {
         a.form().unwrap().field("joint").unwrap().unavailable["seat_bb"],
         "The seat tube needs a constant round outside diameter for this bottom bracket wrap."
     );
+}
+
+#[test]
+fn print_preview_and_curved_bridge_stock() {
+    let mut a = app(Lang::En);
+    let mut doc: Value =
+        serde_json::from_str(include_str!("../../../../crates/bikecraft-host/tests/fixtures/cad/oval-bridges.json")).unwrap();
+    let bridge = &mut doc["geometry"]["rear_triangle"]["bridges"]["seat_bridge"];
+    bridge["diameter_mm"] = json!(12);
+    bridge["rise_mm"] = json!(6);
+    open(&mut a, doc);
+    compute_miter(&mut a, "miter_templates", "seat_bb");
+    assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 90.5 mm") && t.contains("nominal 89.85 mm")), "{:?}", texts(&a));
+    compute_miter(&mut a, "miter_templates", "seat_bridge_drive");
+    let svg = preview_field(&a).unwrap();
+    assert!(svg.contains("Wall 1.2") && svg.contains("12.0 × 10.0"));
+    let pack = officina::pack_preview(&a).unwrap();
+    assert!(pack["rows"].as_array().unwrap().iter().any(|r| r["spec"].as_str().unwrap().contains("12 × 10 × 1.2")));
 }

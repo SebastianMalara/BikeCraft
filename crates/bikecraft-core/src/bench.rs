@@ -4,6 +4,10 @@ use serde_json::Value;
 
 pub const PAPER_MM: f64 = 0.10;
 
+pub fn paper_wrap_mm(nominal: f64) -> f64 {
+    nominal + std::f64::consts::TAU * PAPER_MM
+}
+
 /// The key is the order in the pack. End 1 is always cut first.
 pub fn order(joint: &str) -> (u8, u8) {
     match joint {

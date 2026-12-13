@@ -1,4 +1,12 @@
 {
+  "miter.paperWrap": {
+    "it": "Sviluppo su carta {paper} mm · nominale {nominal} mm",
+    "en": "Paper wrap {paper} mm · nominal {nominal} mm",
+    "de": "Papierumfang {paper} mm · Nennumfang {nominal} mm",
+    "es": "Desarrollo en papel {paper} mm · nominal {nominal} mm",
+    "fr": "Développé papier {paper} mm · nominal {nominal} mm",
+    "pt": "Desenvolvimento em papel {paper} mm · nominal {nominal} mm"
+  },
   "miter.error.seatSource": {
     "it": "Per questa dima al movimento centrale il piantone deve avere sezione circolare e diametro esterno costante.",
     "en": "The seat tube needs a constant round outside diameter for this bottom bracket wrap.",
@@ -112,12 +120,12 @@
     "pt": "Alinhe TOPO 0° com a marca no tubo, com a impressão para fora."
   },
   "miter.drill.single": {
-    "it": "Sviluppo {wrap} mm · {hole} · riferimento all’estremità del tubo",
-    "en": "Wrap {wrap} mm · {hole} · datum at the tube end",
-    "de": "Abwicklung {wrap} mm · {hole} · Bezug am Rohrende",
-    "es": "Desarrollo {wrap} mm · {hole} · referencia en el extremo del tubo",
-    "fr": "Développé {wrap} mm · {hole} · référence en bout de tube",
-    "pt": "Desenvolvimento {wrap} mm · {hole} · referência na ponta do tubo"
+    "it": "{wrap} · {hole} · riferimento all’estremità del tubo",
+    "en": "{wrap} · {hole} · datum at the tube end",
+    "de": "{wrap} · {hole} · Bezug am Rohrende",
+    "es": "{wrap} · {hole} · referencia en el extremo del tubo",
+    "fr": "{wrap} · {hole} · référence en bout de tube",
+    "pt": "{wrap} · {hole} · referência na ponta do tubo"
   },
   "miter.drill.partial": {
     "it": "Parziale",
@@ -136,12 +144,12 @@
     "pt": "Perímetro diferente. Furos omitidos neste molde · {holes}"
   },
   "miter.drill.summary": {
-    "it": "Sviluppo {wrap} mm · {holes} fori · riferimento all’estremità del tubo",
-    "en": "Wrap {wrap} mm · {holes} holes · datum at the tube end",
-    "de": "Abwicklung {wrap} mm · {holes} Bohrungen · Bezug am Rohrende",
-    "es": "Desarrollo {wrap} mm · {holes} agujeros · referencia en el extremo del tubo",
-    "fr": "Développé {wrap} mm · {holes} trous · référence en bout de tube",
-    "pt": "Desenvolvimento {wrap} mm · {holes} furos · referência na ponta do tubo"
+    "it": "{wrap} · {holes} fori · riferimento all’estremità del tubo",
+    "en": "{wrap} · {holes} holes · datum at the tube end",
+    "de": "{wrap} · {holes} Bohrungen · Bezug am Rohrende",
+    "es": "{wrap} · {holes} agujeros · referencia en el extremo del tubo",
+    "fr": "{wrap} · {holes} trous · référence en bout de tube",
+    "pt": "{wrap} · {holes} furos · referência na ponta do tubo"
   },
   "miter.holes.title": {
     "it": "Fori sulla dima",

@@ -1322,6 +1322,12 @@ fn miter(ctx: &Ctx) -> Form {
     form
 }
 
+fn paper_wrap(lang: Lang, nominal: &Value) -> String {
+    let Some(mm) = nominal.as_f64() else { return "—".into() };
+    let paper = bikecraft_presentation::standard_dimensions::number(bikecraft_core::bench::paper_wrap_mm(mm), 1, lang.code());
+    lang.f("miter.paperWrap", &[("paper", &paper), ("nominal", &number(lang, nominal))])
+}
+
 fn miter_body(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
     let app = ctx.app;
@@ -1412,7 +1418,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     }
     if joint.starts_with("drill:") {
         form.push(compute);
-        let wrap = number(lang, &result["wrap_mm"]);
+        let wrap = paper_wrap(lang, &result["wrap_mm"]);
         let text = match array(&result["holes"]) {
             [hole] => lang.f("miter.drill.single", &[("wrap", &wrap), ("hole", hole["caption"].as_str().unwrap_or_default())]),
             holes => lang.f("miter.drill.summary", &[("wrap", &wrap), ("holes", &holes.len().to_string())]),
@@ -1486,7 +1492,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     let development = if conical {
         lang.f("miter.measure.sector", &[("angle", &number(lang, &section["sector_angle_deg"]))])
     } else {
-        lang.f("miter.measure.wrap", &[("wrap", &number(lang, &result["wrap_mm"]))])
+        paper_wrap(lang, &result["wrap_mm"])
     };
     let depth = lang.f("miter.measure.depth", &[("low", &low), ("high", &high)]);
     let text = [source, target_text, development, depth].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -2053,7 +2059,11 @@ fn pack_spec(lang: Lang, source: &Value) -> String {
     }
     let section = &source["outside_section"];
     if let (Some(width), Some(height)) = (section["width_mm"].as_f64(), section["height_mm"].as_f64()) {
-        return lang.f("miter.pack.specSection", &[("width", &number(lang, &json!(width))), ("height", &number(lang, &json!(height)))]);
+        let mut height = decimal(lang, height);
+        if let Some(wall) = wall {
+            height.push_str(&format!(" × {}", decimal(lang, wall)));
+        }
+        return lang.f("miter.pack.specSection", &[("width", &decimal(lang, width)), ("height", &height)]);
     }
     dash()
 }

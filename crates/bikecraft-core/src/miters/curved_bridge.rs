@@ -371,6 +371,7 @@ pub(super) fn study(
     let template = (render_svg || export.is_some()).then(|| {
         Template::new(label, false, clock, [outer, inner], None)
             .localized(language, name)
+            .section([diameter, normal_diameter], Some(stock.wall))
             .with_guides(side, "round", curved.then_some(0.), false)
             .identified(&output, name, view)
     });
@@ -381,6 +382,7 @@ pub(super) fn study(
             "role":role, "stock_code":"DECLARED", "stock_source":"declared rear bridge",
             "origin_mm":origin, "inward_axis":tangent,
             "path_kind":if curved { "arc" } else { "line" },
+            "wall_stations_from_joint_mm":[[0.,stock.wall],[stock.length,stock.wall]],
             "developed_length_mm":stock.length, "center_to_center_mm":norm(sub(b,a)),
             "study_scope":if at_end { "bridge_end" } else { "bridge_start" }
         },
