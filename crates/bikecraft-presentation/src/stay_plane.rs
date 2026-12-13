@@ -277,7 +277,7 @@ pub fn plan(
         .filter(|(_, s)| s["kind"] == "arc")
         .map(|(index, arc)| {
             (selected["catalog_tube"].is_null() && super::tube_bend::projects_as_curve(arc, false))
-                .then(|| project(&selected["points"][(index + 1) / 2]))
+                .then(|| project(&selected["points"][index.div_ceil(2)]))
         })
         .collect();
     let centerline = selected["samples"]
