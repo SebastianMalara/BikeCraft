@@ -243,6 +243,15 @@ fn an_axial_reading_requires_an_explicit_conversion() {
         "{:?}",
         validate(&converted, Profile::Local).errors
     );
+    // The printed text is the axial reading: checked against it, so a real
+    // slip still shows and a correct conversion does not (review #28).
+    for (printed, differs) in [("395 mm", false), ("396 mm", true)] {
+        let mut typed = converted.clone();
+        typed["record"]["printed"]["dimensions_mm.axle_to_crown"] = json!(printed);
+        let report = validate(&typed, Profile::Local);
+        let flagged = report.warnings.iter().any(|w| w.code == "printed_differs");
+        assert_eq!(flagged, differs, "{printed}: {:?}", report.warnings);
+    }
     let applied = apply_part(&road, "fork", &converted, json!({}), &resources);
     let solved = run(
         "assembly.solve",

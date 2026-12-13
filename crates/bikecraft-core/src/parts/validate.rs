@@ -802,7 +802,13 @@ fn check_printed(c: &mut Check, record: &Map<String, Value>, known: &dyn Fn(&str
             );
             continue;
         }
-        let stored = super::field_value(record, field).and_then(Value::as_f64);
+        // A span converted from an axial reading was printed as that reading:
+        // compare the text with it, not with the span computed from it.
+        let derived = record.get("derived").and_then(|d| d.get(field.as_str()));
+        let axial = derived
+            .filter(|d| d["formula"] == "direct_from_axial")
+            .and_then(|d| d["inputs"]["axial_mm"].as_f64());
+        let stored = axial.or_else(|| super::field_value(record, field).and_then(Value::as_f64));
         if let (Some(stored), Ok(read)) = (stored, super::parse_length(text)) {
             if (stored - read).abs() > 0.05_f64.max(stored.abs() * 1e-3) {
                 c.warn(
