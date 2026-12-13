@@ -1428,12 +1428,29 @@ impl<'a> Template<'a> {
     fn folio(&self) -> Vec<String> {
         let mut lines = Vec::new();
         for line in self.project.lines() {
-            let mut rest = line;
-            while let Some((at, _)) = rest.char_indices().nth(38) {
+            // The final field of a member stamp is its revision. Wrap that
+            // field as a unit so the identifier can be read on one line.
+            let revision = self
+                .member
+                .as_deref()
+                .filter(|mark| *mark == line)
+                .and_then(|mark| mark.rsplit_once(" / "));
+            let mut rest = revision.map_or(line, |(prefix, _)| prefix);
+            const WIDTH: usize = 38;
+            while let Some((at, _)) = rest.char_indices().nth(WIDTH) {
                 lines.push(rest[..at].to_string());
                 rest = &rest[at..];
             }
-            lines.push(rest.to_string());
+            if let Some((_, revision)) = revision {
+                if rest.chars().count() + 3 + revision.chars().count() <= WIDTH {
+                    lines.push(format!("{rest} / {revision}"));
+                } else {
+                    lines.push(rest.to_string());
+                    lines.push(revision.to_string());
+                }
+            } else {
+                lines.push(rest.to_string());
+            }
         }
         lines
     }
@@ -2331,6 +2348,38 @@ mod tests {
             let bytes = text.finish();
             let text = String::from_utf8_lossy(&bytes).to_uppercase();
             assert!(text.contains("D820D720B02065737472656D6974E0"), "{text}");
+        }
+    }
+
+    #[test]
+    fn loose_size_wraps_keep_the_s_and_xl_revisions_together() {
+        let long = "Endurance Workshop Frame / YYYYYYYYYYYYYYY (2)";
+        for (project, expected) in [
+            ("Ridge / S (-1)", vec!["Ridge / S (-1) / r0123456789ab"]),
+            (
+                "Endurance Workshop Frame / S (-1)",
+                vec!["Endurance Workshop Frame / S (-1)", "r0123456789ab"],
+            ),
+            (
+                "Endurance Workshop Frame / XL (2)",
+                vec!["Endurance Workshop Frame / XL (2)", "r0123456789ab"],
+            ),
+            (long, vec![&long[..38], "YYYY (2) / r0123456789ab"]),
+        ] {
+            let stamp = format!("{project} / r0123456789ab");
+            let template = Template::drill("Drill", Language::En, 80., false).identified(
+                &Options {
+                    member: Some(stamp.clone()),
+                    project: format!("{stamp}\n2026-12-13"),
+                    ..Options::default()
+                },
+                "drill:bb_shell",
+                Default::default(),
+            );
+            let mut expected = expected;
+            expected.push("2026-12-13");
+            assert_eq!(template.folio(), expected);
+            assert!(template.svg().contains("r0123456789ab</text>"));
         }
     }
 

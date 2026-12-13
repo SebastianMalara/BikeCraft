@@ -119,7 +119,7 @@ fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> (Table, String
             let text = lang.t("run.review").to_owned();
             (text.clone(), text)
         } else {
-            (checks.join(", "), checks.iter().map(|code| check_label(lang, code)).collect::<Vec<_>>().join(", "))
+            (checks.join(", "), checks.iter().map(|code| check_label(lang, code)).collect::<Vec<_>>().join("\n"))
         };
         bikecraft_core::write_csv_row(&mut csv, row.iter().cloned().chain([codes]));
         row.push(status);
@@ -409,6 +409,26 @@ mod tests {
         let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
         app.new_from_starter("metal_endurance_road_m");
         app
+    }
+
+    #[test]
+    fn family_sheet_breaks_between_translated_checks_and_csv_keeps_codes() {
+        let mut app = bench_frame();
+        let doc = app.doc().document.clone();
+        let preview = bikecraft_core::size_run::run(&json!({"action":"preview","document":doc}), app.engine.resources()).unwrap();
+        let mut family =
+            bikecraft_core::size_run::run(&json!({"action":"apply","document":doc,"expected":preview["expected"]}), app.engine.resources())
+                .unwrap()["document"]
+                .take();
+        let frame = if family.get("frame").is_some() { &mut family["frame"] } else { &mut family };
+        let members = frame["size_family"]["members"].as_array_mut().unwrap();
+        let member = members.iter_mut().find(|m| m["id"] == 0).unwrap();
+        member["checks"] = json!(["post_bore_unchecked", "sockets_overlap"]);
+        app.commit(family, "size_run", "");
+        let (table, csv) = family_table(&app, Some(&[0]));
+        let lang = app.lang();
+        assert_eq!(table.rows[0][7], format!("{}\n{}", lang.t("run.post_bore_unchecked"), lang.t("run.sockets_overlap")));
+        assert!(csv.lines().nth(1).unwrap().ends_with(",\"post_bore_unchecked, sockets_overlap\""));
     }
 
     #[test]

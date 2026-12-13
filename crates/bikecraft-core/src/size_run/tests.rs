@@ -288,6 +288,81 @@ fn warning<'a>(row: &'a Value, code: &str) -> Option<&'a Value> {
 }
 
 #[test]
+fn gravel_checks_the_coped_ends_but_still_flags_a_crossed_stay() {
+    let res = resources();
+    let mut doc = projects::new("metal_aluminium_gravel_m", None, &res).unwrap();
+    let preview = run(
+        &json!({"document":doc, "action":"preview",
+            "rules":{"base":"54", "smaller":12, "larger":12, "down":[1,1,1], "up":[1,1,1]}}),
+        &res,
+    )
+    .unwrap();
+    let rows = preview["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 25);
+    for row in rows {
+        assert!(row["error"].is_null(), "{} {}", row["label"], row["error"]);
+        assert!(
+            warning(row, "tube_intersection").is_none()
+                && warning(row, "intersections_unchecked").is_none(),
+            "{} {}",
+            row["label"],
+            row["warnings"]
+        );
+    }
+
+    doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["bends"][0]["offset_y_mm"] =
+        json!(-100.);
+    let crossed = run(
+        &json!({"document":doc, "action":"preview", "rules":{"smaller":1, "larger":0}}),
+        &res,
+    )
+    .unwrap();
+    let base = &crossed["rows"][1];
+    assert_eq!(base["id"], 0);
+    assert!(base["error"].is_null(), "{}", base["error"]);
+    assert!(
+        base["warnings"].as_array().unwrap().iter().any(|w| {
+            w["code"] == "tube_intersection"
+                && w["detail"]["member"] == "rear_chain_left"
+                && w["detail"]["other"] == "rear_chain_drive"
+                && w["detail"]["points_mm"][0][0].as_f64().unwrap() < -40.
+        }),
+        "{}",
+        base["warnings"]
+    );
+}
+
+#[test]
+fn nominal_bb_contacts_do_not_block_when_a_cut_is_unavailable() {
+    let res = resources();
+    let mut doc = projects::new("road", None, &res).unwrap();
+    doc["geometry"]["tube_overrides"]["down_tube"] = json!({
+        "source":"Bent round stock",
+        "stock_length_mm":750,
+        "stations":[
+            {"s_mm":0,"kind":"round","width_mm":35,"height_mm":35,"wall_mm":1},
+            {"s_mm":750,"kind":"round","width_mm":35,"height_mm":35,"wall_mm":1}
+        ],
+        "bends":[{"fraction":0.5,"offset_mm":12,"radius_mm":100}]
+    });
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &res).unwrap();
+    assert!(crate::miters::intersection_cut(&spec, &frame, "down_bb_seat").is_err());
+    let mut warnings = Vec::new();
+    engineering::intersections(&spec, &frame, &mut warnings).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+
+    doc["geometry"]["topology"]["extra_tubes"] = json!([{
+        "id":"low-brace", "start":{"tube":"rear_axle","fraction":0.5},
+        "end":{"tube":"bb_shell","fraction":0.5}, "diameter_mm":20, "wall_mm":1
+    }]);
+    let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+    let frame = crate::geometry::solve(&spec, &res).unwrap();
+    engineering::intersections(&spec, &frame, &mut warnings).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn short_head_spacing_is_checked_only_on_the_affected_size() {
     let res = resources();
     let mut p = preview("m", &res);

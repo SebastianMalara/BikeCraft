@@ -138,7 +138,11 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
             .zip(&table.widths)
             .map(|(cell, w)| {
                 x += w;
-                (x - w, wrap(&font, cell, w - 2., TABLE_MM))
+                let lines = cell
+                    .split('\n')
+                    .flat_map(|line| wrap(&font, line, w - 2., TABLE_MM))
+                    .collect();
+                (x - w, lines)
             })
             .collect();
         let gap = if i == table.rows.len() { 4.3 } else { 1.3 };
@@ -184,6 +188,21 @@ mod tests {
         assert!(!svg.contains(&"É".repeat(12)));
         assert_eq!(svg.matches('É').count(), 12);
         assert!(svg.contains(r#"font-size="3.2""#));
+    }
+
+    #[test]
+    fn explicit_cell_breaks_print_even_when_both_messages_fit_on_one_line() {
+        let table = Table {
+            title: "Test".into(),
+            columns: vec!["Checks".into()],
+            widths: vec![80.],
+            rows: vec![vec!["Check bore.\nCheck depth.".into()]],
+            notes: vec![],
+        };
+        let pages = pages(&table).unwrap();
+        let svg = &pages[0].svg;
+        assert!(svg.contains(">Check bore.</text>"));
+        assert!(svg.contains(">Check depth.</text>"));
     }
 
     #[test]

@@ -146,7 +146,7 @@ impl Section {
         )
     }
 
-    fn developed_generators(&self, up: Point, side: Point) -> Vec<(f64, f64)> {
+    fn developed_generators(&self, up: Point, side: Point, measure_arc: bool) -> Vec<(f64, f64)> {
         if !self.oval {
             return (0..=STEPS)
                 .map(|i| {
@@ -177,7 +177,12 @@ impl Section {
                     start + (end - start) * i as f64 / per_quadrant as f64
                 };
                 let (previous, developed) = *result.last().unwrap();
-                result.push((angle, developed + self.arc(previous, angle)));
+                let wrap_mm = if measure_arc {
+                    developed + self.arc(previous, angle)
+                } else {
+                    0.
+                };
+                result.push((angle, wrap_mm));
             }
         }
         result
@@ -946,9 +951,23 @@ enum Output {
         render_svg: bool,
     },
     Availability,
+    IntersectionCut,
     #[cfg(feature = "shop-sheet-data")]
     Bench,
     Drawing,
+}
+
+/// The finite part of the stock and the cutters needed by the size-run check.
+pub(crate) fn intersection_cut(spec: &FrameSpec, frame: &Value, joint: &str) -> CoreResult<Value> {
+    study_output(
+        spec,
+        frame,
+        joint,
+        None,
+        false,
+        Options::default(),
+        Output::IntersectionCut,
+    )
 }
 
 /// Reuse the resolved frame and the actual cut checks. A menu needs
@@ -1543,7 +1562,10 @@ fn study_output(
         Ok(targets)
     };
     let targets = build_targets(&envelopes, 0.)?;
-    let developed = source.section.developed_generators(up, side);
+    let intersection_cut = matches!(mode, Output::IntersectionCut);
+    let developed = source
+        .section
+        .developed_generators(up, side, !intersection_cut);
     let circumference = developed.last().unwrap().1;
     let clock = std::array::from_fn(|i| developed[i * (STEPS / 4)].1);
     // At a shared end (e.g. deck rail to cross tube) only part of the
@@ -1673,6 +1695,23 @@ fn study_output(
     };
     if matches!(mode, Output::Availability) {
         return Ok(json!({"status":status,"target":{"flange_sector":sector_check}}));
+    }
+    if intersection_cut {
+        if incomplete {
+            return Err(CoreError::geometry("No complete intersection cut"));
+        }
+        let depth = samples
+            .iter()
+            .flat_map(|sample| [&sample.outer, &sample.inner])
+            .flatten()
+            .map(|cut| cut.axial_mm)
+            .fold(0., f64::max);
+        let radius = source.section.radii[0].max(source.section.radii[1]);
+        let diameters = [2. * radius, 2. * (radius + source.taper * depth)];
+        return Ok(
+            json!({"scope":[origin, add(origin, scale(axis, depth)), diameters],
+            "cutters":cut_envelopes}),
+        );
     }
     let range = |inside: bool| {
         let cuts = samples.iter().filter_map(|p| {
