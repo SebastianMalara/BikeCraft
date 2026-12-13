@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The egui app replaces the web Studio on Online. Old Studio and preview links redirect to the start page. Download a project JSON to keep a portable copy.
+- [Wave 4](https://github.com/SebastianMalara/BikeCraft/milestone/5) adds project templates and workshop sheets. [Wave 5](https://github.com/SebastianMalara/BikeCraft/milestone/6) adds tube stock, section editing and coped 3D ends. [Wave 6](https://github.com/SebastianMalara/BikeCraft/milestone/7) adds size runs, shifter bosses and rider measurements.
+- Unsigned native builds include STEP export on macOS arm64 (ad-hoc signature only), Linux x86_64 and Windows x64.
+
 - Every printed wrap (PDF and SVG) now includes fixed 0.10 mm paper compensation. Align the TOP lines with the printed side out and reprint at 100% if the gap or overlap exceeds 1 mm. DXF and CNC retain nominal dimensions.
 
 ## 1.6.1

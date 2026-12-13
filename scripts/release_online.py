@@ -40,6 +40,7 @@ import signal
 import socket
 import tempfile
 import time
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -134,6 +135,10 @@ def publication_check(head: str) -> dict:
         raise ReleaseError("The bundle is not the production egui Studio.")
     if version["commit"] != head:
         raise ReleaseError("version.json has the wrong commit.")
+    for workspace in (ROOT, ROOT / "apps/bikecraft-egui"):
+        expected = tomllib.loads((workspace / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        if version.get("version") != expected or manifest.get("version") != expected:
+            raise ReleaseError(f"Online version does not match {workspace / 'Cargo.toml'} ({expected}).")
     privacy = manifest["privacy"]
     if not privacy["complete"]:
         # Not a gate: the published page says it is provisional (docs/deploy/privacy.md).

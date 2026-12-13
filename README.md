@@ -1,25 +1,15 @@
 # BikeCraft Studio
 
-BikeCraft Studio 1.5.0 is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
+BikeCraft Studio is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
 
 [Open BikeCraft Online](https://bikecraft-online.jebysblog.workers.dev/) · [User guide in English](https://bikecraft-online.jebysblog.workers.dev/guide-en)
 
-![A selected seat tube in Studio, with its floating inspector and dimensions on the drawing](src/bikecraft/studio_assets/guide-figures/tube.webp)
+## Run the egui Studio
 
-## Choose an edition
+- **Online** runs in your browser using WebAssembly. Project revisions and settings stay in site storage. Save a JSON copy before clearing site data or moving to another computer. [Online deployment](docs/deploy/online.md) · [Privacy notice](https://bikecraft-online.jebysblog.workers.dev/privacy?lang=en)
+- **Native** adds built-in STEP export. Build unsigned development packages for [macOS arm64](apps/bikecraft-egui/packaging/macos/README.md), [Linux x86_64](apps/bikecraft-egui/packaging/linux/README.md) or [Windows x64](apps/bikecraft-egui/packaging/windows/README.md). macOS uses an ad-hoc signature only.
 
-The same BikeCraft JSON project opens in either edition. Use **Save JSON** to keep a portable copy or move a design from Online to Self-hosted for 3D export.
-
-| Capability | Online | Self-hosted |
-| --- | --- | --- |
-| Where it runs | Open Studio in a browser without an account. WebAssembly calculates on your device. | Run Studio in a browser against a Python host with a native Rust core on your computer or server. |
-| Design and drawings | Full 2D editing, studies, scaled SVG and PDF sheets, 2D DXF and image export | Same 2D workspace and exports |
-| Project revisions | Archive in this browser, up to 24 revisions or 4 MB | On-disk archive on the host, shared by Studio, CLI and MCP |
-| 3D CAD | — | Direct STEP with bundled OCP. Optional SolidCraft native files and 3D preview, or FreeCAD exports. |
-| Automation | — | `bikecraft` CLI and `bikecraft-mcp` stdio server |
-| Setup and access | Hosted static site. Project data stays in the browser. | Loopback launcher or password-authenticated Docker Compose service with a persistent data volume. |
-
-Online stores revisions, preferences and your parts library in site storage. Clearing site data removes those copies. Download JSON for projects you want to keep. [Online edition](docs/deploy/online.md) · [Online privacy notice](https://bikecraft-online.jebysblog.workers.dev/privacy?lang=en)
+The [egui app guide](apps/bikecraft-egui/README.md) covers the Project, Drawing and 3D workspaces. The older illustrated guide and Python Self-hosted instructions below describe the legacy Studio.
 
 ## Design in Studio
 
@@ -38,13 +28,13 @@ Online stores revisions, preferences and your parts library in site storage. Cle
 - **Export drawings.** Add dimensions and notes to the side view. Save drawing SVG, 1:1 DXF and PNG, JPG or BMP images. Lay out A4, A3 or Letter sheets to scale with a title block and optional grid. Export vector SVG and PDF, collect sheets in a multipage PDF, or export separate sheets as a ZIP. Export GIFs for compatible geometry revisions, pedalling or steering. [Annotations](docs/specs/drawing-annotations.md) · [Scaled sheets and drawing exports](docs/specs/drawing-sheet.md) · [GIF export](docs/specs/drawing-morph.md)
 - **Prepare tube cuts and fixture settings.** Examine supported joints and print 1:1 miter templates as SVG, PDF or DXF. Export fixture coordinates, cut lists and construction tables as CSV. The CNC study exports simulation-only G-code for backplotting. [Miter templates](docs/specs/miter-templates.md) · [Workshop reports](docs/specs/workshop-report.md) · [Construction tables](docs/specs/construction-table.md) · [CNC simulation](docs/specs/miter-cnc.md)
 
-## 3D and automation in Self-hosted
+## Legacy Self-hosted 3D and automation
 
 - **Generate STEP directly.** The packaged OCP backend exports solids for supported frame profiles without a separate CAD application. CAD and STEP commands are unavailable for the editable front-cargo topologies in 1.5.0. [Supported STEP geometry](docs/specs/step-ocp.md) · [Release notes](CHANGELOG.md)
 - **Work with SolidCraft or FreeCAD.** Install SolidCraft CLI 0.48.1 or later on the host for native SolidCraft output and the Studio mesh preview. **Open in SolidCraft web** downloads the native file and opens the editor. Select it with **File → Open from computer**. For supported FreeCAD `.FCStd` and STEP exports, configure a local FreeCAD runtime. The supplied Docker image includes OCP. SolidCraft and FreeCAD require separate compatible runtimes. [SolidCraft integration](docs/specs/solidcraft-web-export.md) · [FreeCAD export](docs/specs/freecad-export.md) · [CAD setup](docs/deploy/self-hosting.md#integrazioni-cad)
 - **Automate work from the terminal or an MCP client.** The CLI and stdio MCP server expose geometry solving, catalog queries and provenance, drawings, workshop reports, project revisions and CAD builds. [CLI and source development](README-BIKECRAFT.md) · [MCP setup and tools](docs/MCP.md)
 
-## Self-hosted deployment — quick start
+## Legacy Self-hosted deployment — quick start
 
 Build Self-hosted archives and Docker images locally from a checkout of the public BikeCraft repository. [Source code on GitHub](https://github.com/SebastianMalara/BikeCraft)
 

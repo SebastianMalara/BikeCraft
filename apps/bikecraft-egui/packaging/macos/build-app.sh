@@ -86,7 +86,11 @@ rm -rf "$set_dir"
 
 # Developer ID signing and notarization hook. See README.md in this directory.
 package_bundle() {
-  codesign --force --sign - "$app"
+  # The linker can leave an ad-hoc signature on the staged executable.
+  if codesign -d "$app/Contents/MacOS/BikeCraft" 2>/dev/null; then
+    codesign --remove-signature "$app/Contents/MacOS/BikeCraft"
+  fi
+  codesign --sign - "$app"
   codesign --verify --strict "$app"
   if [ -n "$dmg_name" ]; then
     ln -s /Applications "$payload/Applications"

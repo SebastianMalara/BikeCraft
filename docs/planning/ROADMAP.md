@@ -4,10 +4,10 @@ Updated 13 December 2026 · Baseline: [`origin/main` (`18174649`)](https://githu
 
 BikeCraft is moving to **one Rust + egui codebase** (`apps/bikecraft-egui`) delivered in **two ways**:
 
-1. **Online** — static WebAssembly hosted on Cloudflare (and downloadable as a static folder to host on any web server).
-2. **Native desktop apps** — standalone macOS, Linux, and Windows builds carrying native STEP export (Open CASCADE via `cadrum`), the `bikecraft` CLI, and the MCP server.
+1. **Online** — static WebAssembly hosted on Cloudflare (with static-folder distribution planned).
+2. **Native desktop apps** — standalone macOS, Linux, and Windows builds carrying native STEP export (Open CASCADE via `cadrum`). The `bikecraft` CLI and MCP server are currently separate.
 
-On 13 December 2026, the owner decided to retire the legacy JavaScript web Studio and the Python Self-hosted server edition. All six post-parity egui waves (Waves 1–6) are now merged on `main` (`18174649`). Immediate work switches Online to the egui build, ships unsigned native desktop packages (with Apple signing/notarization to follow), removes the retired legacy Studio and remaining Python consumers, and finishes the community parts-library study.
+On 13 December 2026, the owner retired the JavaScript web Studio and the Python Self-hosted edition. Waves 1–6 are on `main` at `18174649`. Online now serves egui. The release candidate includes unsigned native packaging. Signing, legacy cleanup and the remaining CLI/MCP migration follow the existing sequence.
 
 ---
 
@@ -26,27 +26,18 @@ On 13 December 2026, the owner decided to retire the legacy JavaScript web Studi
 
 ## Next Steps (in Execution Order)
 
-### 1. Online Cutover to egui *(In progress)*
+### 1. Online Cutover to egui *(Done on 13 December 2026)*
 
-- **Goal:** Serve only the egui WebAssembly app on BikeCraft Online and publish the matching static self-hostable bundle.
-- **Scope:**
-  - Build and stage `main` (`18174649`, Waves 1–6) via `scripts/release_online.py`, replacing the legacy JS Studio on Cloudflare (`bikecraft-online.jebysblog.workers.dev`).
-  - Include the static-folder self-host download smoke (serving `dist/bikecraft-online/` from a generic static HTTP server with zero Python or backend API).
-  - Land the four small Wave 6 polish fixes in [#308](https://github.com/SebastianMalara/BikeCraft/issues/308) either in the cutover patch or immediately after.
-- **Gate / check:**
-  - `python3 scripts/release_online.py --no-deploy --expect-commit <sha>` passes cleanly (manifest SHA-256 inventory, local Wrangler serve, Chromium open/edit/save/reopen, cold export-worker PDF download, startup recovery, privacy route, and Wrangler dry run).
-  - Startup WASM stays within the 4,300,000 B Brotli budget (`apps/bikecraft-egui/tools/check-startup-size.sh`).
-  - Post-deploy `scripts/release_online.py --live-only` passes and the previous Worker version ID is recorded for rollback.
-- **Dependencies:** Waves 1–6 on `main` (done); Cloudflare deploy credentials and release window.
+Production Worker `12e01b44-10fc-4a72-b483-86ba3e0ef593` serves the egui app from `fd46c556`. Legacy Studio and preview URLs redirect to production. See the [cutover checks and rollback record](../verification/online-waves-4-6.md). That deployment predates the upcoming version change.
 
-### 2. Native Desktop Apps — macOS, Linux, Windows *(2a in progress · 2b later)*
+The static-folder download smoke and [#308](https://github.com/SebastianMalara/BikeCraft/issues/308) polish remain follow-up work.
 
-#### 2a. Unsigned development packages *(In progress)*
+### 2. Native Desktop Apps — macOS, Linux, Windows *(Unsigned builds available · signing later)*
 
-- **Goal:** Produce runnable native desktop bundles for macOS, Linux, and Windows that carry the egui app, built-in native STEP export (`cadrum` + OCCT 8.0.2), and the `bikecraft` CLI/MCP binary.
-- **Scope:**
-  - macOS: finalize unsigned `BikeCraft.app` / archive using `apps/bikecraft-egui/packaging/macos/build-app.sh` (source-built OCCT 8.0.2, ad-hoc signature for Apple Silicon, bundled LGPL 2.1 notices, corresponding OCCT + BikeCraft source, and relink instructions).
-  - Linux and Windows: add matching packaging recipes (e.g. AppImage/tarball for Linux, portable zip/installer for Windows) bundling the `bikecraft` CLI/MCP executable and the same OCCT LGPL 2.1 corresponding-source and relink materials.
+#### 2a. Unsigned development packages
+
+The egui app includes native STEP export. Build [macOS arm64 .app and DMG](../../apps/bikecraft-egui/packaging/macos/README.md) (ad-hoc signature only), [Linux AppImage and .deb](../../apps/bikecraft-egui/packaging/linux/README.md) or [Windows x64 ZIP and NSIS installer](../../apps/bikecraft-egui/packaging/windows/README.md). CLI/MCP bundling and full target verification remain open.
+
 - **Gate / check:**
   - Clean build, launch, open/save/export, and 3D view verified on each target OS.
   - Native STEP parity gate passes on each target (`--verify-step` / `crates/bikecraft-cad/tests/step_parity.py`, matching `step_ocp` within 0.1% volume and zero invalid B-reps).
@@ -93,11 +84,11 @@ Follows Phases **R** and **7** of [docs/planning/full-rust-native.md](full-rust-
   - Repository builds, tests, and packages Online + native apps with no Python runtime dependency on the product path.
 - **Dependencies:** Step 3a (legacy Studio/Self-hosted removed) and owner confirmation of which server-era MCP tools (e.g. relay/public archive) are dropped versus ported.
 
-### 4. Community Parts Library & PR Contributions *(Study in progress)*
+### 4. Community Parts Library & PR Contributions *(Study recorded)*
 
 - **Goal:** Enable frame builders to create custom parts locally and contribute verified components back to a community parts library via GitHub pull requests—from Studio, the `bikecraft` CLI, and MCP.
 - **Scope:**
-  - Complete the ongoing design study covering:
+  - Follow the [design study](parts-library-study.md) and backlog [#309](https://github.com/SebastianMalara/BikeCraft/issues/309)–[#319](https://github.com/SebastianMalara/BikeCraft/issues/319) covering:
     - Versioned part/component schema (parametric geometry, datums, units, tolerances, provenance, and licensing/attribution rules).
     - Separation between private user libraries (local/browser storage) and the curated community repository library.
     - Automated validation rules (schema, datum integrity, provenance/license checks, collision/envelope sanity) runnable locally via `bikecraft` CLI, MCP tools, and PR checks.
@@ -119,15 +110,15 @@ Follows Phases **R** and **7** of [docs/planning/full-rust-native.md](full-rust-
 
 ---
 
-## Open GitHub Issues (Complete Inventory — 6 Open as of 13 Dec 2026)
+## Issue placement on 13 December 2026
 
-Every currently open issue (`gh issue list --state open --limit 200`) is placed below. *No tracker changes are made by this document; closing or milestone moves are proposals for the owner.*
+Step 4 lists the parts-library backlog. The table covers the earlier issues. *No tracker changes are made by this document; closing or milestone moves are proposals for the owner.*
 
 | Issue | Current milestone / labels | Placement | Rationale & next action |
 | --- | --- | --- | --- |
-| [#308 — Size run and workshop paper polish after the Wave 6 UX re-check](https://github.com/SebastianMalara/BikeCraft/issues/308) | Wave 6 · `enhancement`, `area:ui` | **Next** (Step 1 / Step 5) | Four small, concrete non-blocking polish fixes found on `18174649` (`size_run/engineering.rs`, `forms/officina.rs`, `miter_exports.rs`, `family_files.rs`). Fast win right after (or inside) Online cutover. |
+| [#308 — Size run and workshop paper polish after the Wave 6 UX re-check](https://github.com/SebastianMalara/BikeCraft/issues/308) | Wave 6 · `enhancement`, `area:ui` | **Next** (Step 1 / Step 5) | Four small, concrete non-blocking polish fixes found on `18174649` (`size_run/engineering.rs`, `forms/officina.rs`, `miter_exports.rs`, `family_files.rs`). Follow up after the Online cutover. |
 | [#306 — Expose names, roles and status messages to screen readers in Studio](https://github.com/SebastianMalara/BikeCraft/issues/306) | Wave 6 · `enhancement`, `area:ui` | **Later** (Step 5) | Real WCAG 2.2 AA (4.1.2 / 4.1.3) gap on canvas-rendered egui Online. Needs UX review before implementation and must fit the 4.30 MB Brotli WASM budget. Update issue scope to Online + native (remove retired Self-hosted wording). |
-| [#304 — SolidCraft 0.59.0 STEP round trip reopens some tubes as open shells](https://github.com/SebastianMalara/BikeCraft/issues/304) | *(none)* · `bug` | **Propose closing** | Upstream SolidCraft CLI 0.59.0 defect reproducible without BikeCraft. BikeCraft's primary STEP path is now native Rust `cadrum` + OCCT 8.0.2 (verified closed in both FreeCAD and OCP, [native-step-occt.md](../deploy/native-step-occt.md)), and the three failing integration tests live in the retiring Python Self-hosted CAD suite (Step 3b). Re-check only as an external dependency note when a newer SolidCraft CLI releases. |
+| [#304 — SolidCraft 0.59.0 STEP round trip reopens some tubes as open shells](https://github.com/SebastianMalara/BikeCraft/issues/304) | *(none)* · `bug` | **Closed** | Upstream SolidCraft CLI 0.59.0 defect reproducible without BikeCraft. BikeCraft's primary STEP path is now native Rust `cadrum` + OCCT 8.0.2 (verified closed in both FreeCAD and OCP, [native-step-occt.md](../deploy/native-step-occt.md)), and the three failing integration tests live in the retiring Python Self-hosted CAD suite (Step 3b). Re-check only as an external dependency note when a newer SolidCraft CLI releases. |
 | [#269 — Drag an existing chainstay bend in a Project plan view](https://github.com/SebastianMalara/BikeCraft/issues/269) | Wave 5 · `enhancement`, `backlog`, `area:geometry`, `area:ui` | **Backlog / held** *(needs owner authorization)* | Explicitly marked *"Backlog: do not develop until the user says."* Stay plan views landed in Wave 5 ([#266](https://github.com/SebastianMalara/BikeCraft/issues/266)); keep direct plan-view drag on hold until authorized. |
 | [#183 — Epic: Advanced drivetrain lab](https://github.com/SebastianMalara/BikeCraft/issues/183) | *(none)* · `enhancement`, `backlog`, `P4` | **Backlog / held** *(needs owner authorization)* | The Alfine 11 and Equal stock-plate slice shipped in 1.6.0 and is ported in egui. Remaining sub-works (custom click-plate generation/export, deeper rear/front overshoot, mechanical indexing, derailleur-analysis integration) stay on hold until authorized. |
 | [#22 — `[BC-022][P3]` Advanced analysis, rules and CNC postprocessor](https://github.com/SebastianMalara/BikeCraft/issues/22) | Future — Estensioni · `backlog`, `area:validation`, `P4` | **Backlog / held** *(needs owner authorization)* | Road UCI checks and virtual LinuxCNC interpreter/planner verification are on `main`. Broader UCI/ISO standards licensing, structural benchmarks, and real machine/fixture CNC qualification stay on hold until authorized. |

@@ -1,10 +1,9 @@
 # User parts library and community contributions: study
 
 Design study, no code. Base: `main` at `18174649` (13 December 2026).
-Scope covers egui Studio in **Online** and **Self-hosted** (package and
-Docker), the Rust CLI and MCP. Desktop interaction means using Studio with a
-mouse and keyboard. There is no separate desktop deliverable. References to
-native code in the baseline describe the checkout only.
+Scope covers egui Studio on Online and native desktop, the Rust CLI and MCP.
+The current delivery plan supersedes the earlier Python Self-hosted target.
+See the [roadmap](ROADMAP.md) for packaging and migration work.
 
 ## Direction
 
@@ -972,7 +971,7 @@ the plan.
 ```markdown
 **Title:** User parts library and community contributions
 
-Build a private library of real bicycle parts in Online and Self-hosted Studio (package and Docker). Let builders measure stock at the bench, review what will change, reuse parts offline and choose what to share. Keep generic shape presets separate. Use the same records in the Rust CLI and MCP.
+Build a private library of real bicycle parts in Online and native Studio. Let builders measure stock at the bench, review what will change, reuse parts offline and choose what to share. Keep generic shape presets separate. Use the same records in the Rust CLI and MCP.
 
 Design study in `docs/planning/parts-library-study.md`, §§1–7. The independent pre-development UX review is complete. Hands-on testing belongs to implementation. This is a backlog plan.
 
@@ -1039,7 +1038,7 @@ Part of #309. Depends on Phase 1. Study §§1–2.6.
 **Acceptance**
 - [ ] Measure a tube with calipers and a rule. Keep A/B ends and unknown centre separate. Reverse asymmetric stock and show remaining butt and `butt_short` at the correct joint. The section inspector can fall back to steel density. Compare equal-size titanium and steel tubes, show the material assumption and flag unknown density. Check the cut list, shop sheets and wraps on A4, A3 and Letter per §2.6.
 - [ ] Compare direct and axial fork spans. Accept decimal comma/point and fractional inches. Keep 1 1/8 in as 28.575 mm unless the explicit nominal 28.6 mm option is chosen.
-- [ ] Save, resume and reopen in a clean profile across Online and Self-hosted. Recover a failed write with a draft download. Test Keep mine, Use imported, Keep both, Undo and private-note exclusion.
+- [ ] Save, resume and reopen in a clean profile across Online and native Studio. Recover a failed write with a draft download. Test Keep mine, Use imported, Keep both, Undo and private-note exclusion.
 - [ ] Complete the UX walkthrough with keyboard, screen readers (#306), 200% text, 320 CSS px reflow, visible focus, announced errors and 44 px bench actions. Validate both themes and gloved use.
 - [ ] Run `apps/bikecraft-egui/tools/check-startup-size.sh`. Above 4,300,000 B Brotli, lazy-load the library UI as a separate module and retest. Never raise the limit.
 ```

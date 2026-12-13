@@ -6,4 +6,4 @@ Exec=bikecraft %f
 Icon=bikecraft
 Terminal=false
 Categories=Graphics;Engineering;
-MimeType=application/x-bikecad-project;
+MimeType=application/x-bcad-project;

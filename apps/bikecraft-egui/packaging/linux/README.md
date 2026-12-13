@@ -23,7 +23,7 @@ The packages use the host's Linux graphics stack, C/C++ runtime and desktop
 portal. Build on the oldest Ubuntu release you intend to support to avoid
 picking up newer system library requirements. The AppImage uses the same
 binary as the `.deb`. The `.deb` also installs the menu entry and registers
-`.bcad` files for import as BikeCAD projects. BikeCraft saves its own projects
+`.bcad` files for import. BikeCraft saves its own projects
 as JSON. Both builds export STEP without FreeCAD or SolidCraft.
 
 Run the AppImage as an executable. On a host without FUSE call the same file

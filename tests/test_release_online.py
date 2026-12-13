@@ -28,10 +28,13 @@ def make_bundle(release, monkeypatch):
     bundle = release.BUNDLE
     bundle.mkdir()
     build = 'b' * 20
-    (bundle / 'version.json').write_text(json.dumps({'build_id': build, 'commit': 'a' * 40, 'studio': 'egui'}))
+    for workspace in (release.ROOT, release.ROOT / 'apps/bikecraft-egui'):
+        workspace.mkdir(parents=True, exist_ok=True)
+        (workspace / 'Cargo.toml').write_text('[workspace.package]\nversion = "0.9.0"\n')
+    (bundle / 'version.json').write_text(json.dumps({'version': '0.9.0', 'build_id': build, 'commit': 'a' * 40, 'studio': 'egui'}))
     (bundle / 'privacy-config.json').write_text(json.dumps({'hosting': {'logs_enabled': None}}))
     (bundle / 'index.html').write_text(f'<meta name="bikecraft-build" content="{build}"><canvas id="bikecraft_canvas"></canvas>')
-    manifest = {'source': {'commit': 'a' * 40, 'tracked_worktree_clean': True},
+    manifest = {'version': '0.9.0', 'source': {'commit': 'a' * 40, 'tracked_worktree_clean': True},
                 'build_id': build, 'privacy': {'complete': True}, 'files': []}
     for path in bundle.iterdir():
         data = path.read_bytes()
@@ -51,7 +54,7 @@ def test_refuses_all_nonignored_changes(release, monkeypatch, status):
         release.check_clean_tree(None)
 
 
-@pytest.mark.parametrize('fault', ['hash', 'inventory', 'duplicate', 'size', 'build', 'commit', 'dirty', 'symlink', 'path'])
+@pytest.mark.parametrize('fault', ['hash', 'inventory', 'duplicate', 'size', 'build', 'version', 'native_version', 'commit', 'dirty', 'symlink', 'path'])
 def test_publication_rejects_bad_bundle(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     assert release.publication_check('a' * 40) == manifest
@@ -65,6 +68,10 @@ def test_publication_rejects_bad_bundle(release, monkeypatch, fault):
         manifest['files'][0]['bytes'] += 1
     elif fault == 'build':
         manifest['build_id'] = 'c' * 20
+    elif fault == 'version':
+        manifest['version'] = '1.0.0'
+    elif fault == 'native_version':
+        (release.ROOT / 'apps/bikecraft-egui/Cargo.toml').write_text('[workspace.package]\nversion = "0.1.0"\n')
     elif fault == 'commit':
         manifest['source']['commit'] = 'c' * 40
     elif fault == 'dirty':
