@@ -193,6 +193,8 @@ fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32) -> 
             crate::a11y::option(&option, l == lang);
             if option.clicked() {
                 app.send(Action::SetLang(l));
+                ui.close();
+                resp.request_focus();
             }
         }
     });

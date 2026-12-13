@@ -157,13 +157,16 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         pos2(rect.right() - 12.0, foot.top() - 6.0),
     );
     let is_primary = cmd_id == "primary";
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
-    if is_primary {
-        child.ctx().accesskit_node_builder(child.unique_id(), |n| {
-            n.set_bounds(crate::a11y::bounds(body));
-            n.set_role(egui::Role::Region);
-            n.set_label(title);
-        });
+    let mut child = ui.new_child(
+        egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)).sense(Sense::focusable_noninteractive()),
+    );
+    child.ctx().accesskit_node_builder(child.unique_id(), |n| {
+        n.set_bounds(crate::a11y::bounds(body));
+        n.set_role(egui::Role::Region);
+        n.set_label(title);
+    });
+    if app.panel().is_some_and(|p| p.measured.is_none() && p.focus.is_none()) {
+        child.response().request_focus();
     }
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);

@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::*;
 extern "C" {
     fn connect(callback: JsValue);
     fn update(delta: &str);
+    pub fn reset_edit_history();
 }
 
 #[derive(Default)]
@@ -31,6 +32,10 @@ pub fn install(ctx: &Context) {
     ctx.add_plugin(bridge);
     let ctx = ctx.clone();
     let action = Closure::wrap(Box::new(move |id: u64, kind: String, value: String| {
+        if kind == "document-history" {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, DocumentHistory));
+            return;
+        }
         let (action, data) = match kind.as_str() {
             "click" => (Action::Click, None),
             "focus" => (Action::Focus, None),
@@ -42,6 +47,13 @@ pub fn install(ctx: &Context) {
         ctx.request_repaint();
     }) as Box<dyn FnMut(u64, String, String)>);
     connect(action.into_js_value());
+}
+
+#[derive(Clone, Copy, Default)]
+struct DocumentHistory;
+
+pub fn take_document_history(ctx: &Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<DocumentHistory>(egui::Id::NULL).is_some())
 }
 
 // JSON numbers cannot represent all egui ids. Keep them as strings until

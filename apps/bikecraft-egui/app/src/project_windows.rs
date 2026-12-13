@@ -557,6 +557,7 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ui.separator();
                 ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
                 let label = ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
+                let mut selected = false;
                 let combo = egui::ComboBox::from_id_salt("template-kind")
                     .width((width - 20.0).min(260.0))
                     .selected_text(template_kind_label(lang, w.kind))
@@ -568,10 +569,15 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                                 crate::a11y::option(&option, w.kind == *kind);
                                 if option.clicked() {
                                     w.kind = *kind;
+                                    selected = true;
+                                    ui.close();
                                 }
                             });
                         }
                     });
+                if selected {
+                    combo.response.request_focus();
+                }
                 crate::a11y::choice(combo, label.id);
                 let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
                 ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));

@@ -88,7 +88,11 @@ fn body(panel: Rect) -> Rect {
 
 /// Screen boxes of the accessible nodes labelled `label` inside `area` horizontally.
 fn boxes(h: &Harness<'static, State>, label: &str, area: Rect) -> Vec<Rect> {
-    h.query_all_by_label(label).map(|n| n.rect()).filter(|r| r.center().x > area.left() && r.center().x < area.right()).collect()
+    h.query_all_by_label(label)
+        .filter(|n| n.accesskit_node().role() != egui::Role::Region)
+        .map(|n| n.rect())
+        .filter(|r| r.center().x > area.left() && r.center().x < area.right())
+        .collect()
 }
 
 /// The label of the open form's first row that draws a labelled control.

@@ -194,14 +194,7 @@ pub struct ParamPanel {
 impl ParamPanel {
     fn new(cmd: &'static str, target: Option<&'static str>, workspace: usize) -> Self {
         static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        Self {
-            cmd,
-            target,
-            workspace,
-            focus: (cmd == "primary").then_some(0),
-            opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            ..Default::default()
-        }
+        Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
     }
 }
 
@@ -1087,6 +1080,8 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
+            #[cfg(target_family = "wasm")]
+            crate::web_a11y::reset_edit_history();
             // The stay being edited is also the one highlighted on the drawing.
             if matches!(p.cmd, "chainstays" | "seatstays") {
                 let side = if texts.first().is_some_and(|s| s == "true") {
@@ -2256,6 +2251,11 @@ impl BikeCraftApp {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
+        #[cfg(target_family = "wasm")]
+        let proxy_history = crate::web_a11y::take_document_history(ctx) && !self.panel_pending();
+        #[cfg(not(target_family = "wasm"))]
+        let proxy_history = false;
+        let text_undo = ctx.text_edit_focused() && !proxy_history;
         // From the command table. On macOS the native menu has the same key
         // equivalents and wins; the app still handles the ones the menu lacks.
         // egui matches modifiers logically (an extra Shift still matches), so the
@@ -2267,7 +2267,7 @@ impl BikeCraftApp {
             if cfg!(target_os = "macos") && self.menu_handles(c.id) {
                 continue;
             }
-            if typing && matches!(c.id, "undo" | "redo") {
+            if text_undo && matches!(c.id, "undo" | "redo") {
                 continue;
             }
             if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
