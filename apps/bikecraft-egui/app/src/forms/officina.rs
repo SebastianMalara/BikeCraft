@@ -786,6 +786,7 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
         if hw["routing"] != "adapters" {
             notes.push((check["status"] != "clear", key(&check["status"])));
             if let Some(id) = check["obstacle"].as_str() {
+                let id = super::features::obstacle_label(lang, id);
                 notes.push((
                     check["contact"] == true,
                     format!(

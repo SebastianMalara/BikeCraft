@@ -1259,6 +1259,18 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
+    fn braze_caption(&self, hole: &WrapHole) -> String {
+        let caption = &hole.caption[1];
+        if matches!(self.language, Language::It) {
+            return caption.replacen("R ", "DX ", 1).replacen("L ", "SX ", 1);
+        }
+        caption.clone()
+    }
+
+    fn braze_anchor(hole: &WrapHole) -> Point {
+        [hole.center[0], hole.center[1] - hole.radius - 4.]
+    }
+
     fn paper_geometry(&self) -> Value {
         // The side legend reads across the paper. Clock points and their
         // labels stay indexed by the same generators as the machine path.
@@ -1276,6 +1288,10 @@ impl<'a> Template<'a> {
             .holes
             .iter()
             .map(|hole| {
+                if hole.braze.is_some() {
+                    let [x, y] = Self::braze_anchor(hole);
+                    return json!({"text":self.braze_caption(hole), "x":x, "y":y, "centered":true});
+                }
                 let [x, y] = hole.label(self.width);
                 json!({"text":hole.caption[1], "x":x, "y":y})
             })
@@ -1986,14 +2002,17 @@ impl<'a> Template<'a> {
         content.restore_state();
         for hole in &self.holes {
             if hole.braze.is_some() {
-                let [x, y] = project(hole.center);
+                let [x, y] = project(Self::braze_anchor(hole));
                 if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
+                    let caption = self.braze_caption(hole);
+                    let half = caption.len() as f64;
+                    let right = MARGIN + (self.width - x0).min(view_w);
                     self.pdf_text(
                         &mut content,
-                        (x - 10.).clamp(MARGIN, width - MARGIN - 24.),
-                        y + hole.radius + 4.,
+                        (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
+                        y,
                         11.,
-                        &hole.caption[1],
+                        &caption,
                     );
                 }
                 continue;
