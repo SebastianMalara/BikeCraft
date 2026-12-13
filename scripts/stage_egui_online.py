@@ -21,8 +21,8 @@ BUNDLE = ROOT / "dist/bikecraft-online"
 # request's own query string on the Location; no rule adds one. "/" itself is the
 # egui page (an internal 200 rewrite), so no redirect leads back to a redirect.
 RETIRED_STUDIO = ("/index.html", "/index", "/favicon.svg", "/README.txt", "/serve-static.mjs",
-                  "/static-demo-config.json", "/miter-cnc-example.json", "/miter-cnc-drill-example.json",
-                  "/_studio/*")
+                  "/static-demo-config.json", "/bikecraft-static-manifest.json", "/miter-cnc-example.json",
+                  "/miter-cnc-drill-example.json", "/_studio/*")
 
 
 def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:

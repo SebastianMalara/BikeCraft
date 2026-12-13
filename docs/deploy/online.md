@@ -171,8 +171,10 @@ Online serves only the egui Studio. The web Studio of Online 1.6.1 and
 earlier is retired. Its paths answer 301 to the start page `/`. The list is
 `RETIRED_STUDIO` in `scripts/stage_egui_online.py`: `/index.html`, `/index`,
 `/favicon.svg`, `/README.txt`, `/serve-static.mjs`,
-`/static-demo-config.json`, `/miter-cnc-example.json`,
-`/miter-cnc-drill-example.json` and everything under `/_studio/`. Cloudflare
+`/static-demo-config.json`, `/bikecraft-static-manifest.json`,
+`/miter-cnc-example.json`, `/miter-cnc-drill-example.json` and everything
+under `/_studio/`. The other files that 1.6.1 served (guides, privacy page,
+licences, `version.json`) are also part of the egui bundle. Cloudflare
 keeps the request's own query string on the `Location` header. No rule adds
 one, and `/` itself answers 200 through the internal rewrite, so a redirect
 never leads to another redirect. The release driver checks every path, both
