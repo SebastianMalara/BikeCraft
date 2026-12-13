@@ -1444,9 +1444,13 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     // ----- verdict
     widgets::section(ui, &tr("driveConfig.verdict"));
     let findings = c.findings();
-    let blocked = findings.iter().any(|f| f.level == Level::Block);
-    let (mark, text, color) =
-        if blocked { ("✕", tr("driveConfig.fails"), t.error) } else { ("✓", tr("driveConfig.fitsVerdict"), t.success) };
+    let (mark, text, color) = if findings.iter().any(|f| f.level == Level::Block) {
+        ("✕", tr("driveConfig.fails"), t.error)
+    } else if findings.iter().any(|f| f.level == Level::Warn) {
+        ("!", tr("driveCompat.toVerify"), t.warning)
+    } else {
+        ("✓", tr("driveConfig.fitsVerdict"), t.success)
+    };
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(mark).font(theme::font_semibold(size::FONT_LABEL)).color(color));
         ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(color));

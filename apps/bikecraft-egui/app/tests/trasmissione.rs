@@ -1039,6 +1039,13 @@ fn configurator_keeps_a_12_speed_derailleur_on_11_speeds_with_a_warning() {
     let warning = c.findings().into_iter().find(|f| f.key == "driveConfig.rule.rearSpeeds").expect("speed warning");
     assert_eq!(warning.level, Level::Warn);
     assert!(c.fits(), "{:?}", keys(c));
+    let lang = app.lang();
+    for _ in 0..4 {
+        h.step();
+    }
+    assert!(h.query_by_label(lang.t("driveCompat.toVerify")).is_some());
+    assert!(h.query_by_label(lang.t("driveConfig.fitsVerdict")).is_none());
+    let app = self::app(&mut h);
     apply_once(app);
     let drive = &app.doc().document["drivetrain"];
     assert_eq!(drive["catalog"]["rear_derailleur_id"], RX822);
