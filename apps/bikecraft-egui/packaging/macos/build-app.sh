@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds an unsigned BikeCraft.app for macOS into $CARGO_TARGET_DIR/macos/BikeCraft.app.
+# Builds an ad-hoc signed BikeCraft.app in $CARGO_TARGET_DIR/macos, with an optional DMG.
 # Needs: Xcode command line tools (iconutil), rsvg-convert (brew install librsvg) for the icon.
-# Usage: packaging/macos/build-app.sh [--universal | --verify-step]
+# Usage: packaging/macos/build-app.sh [--dmg | --universal | --verify-step]
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -16,12 +16,13 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$CARGO_BUILD_JO
 . "$here/native-build.sh"
 
 case "$#:${1:-}" in
-  0:|1:--universal|1:--verify-step) ;;
-  *) echo "Usage: $0 [--universal | --verify-step]" >&2; exit 2 ;;
+  0:|1:--dmg|1:--universal|1:--verify-step) ;;
+  *) echo "Usage: $0 [--dmg | --universal | --verify-step]" >&2; exit 2 ;;
 esac
 host="$(rustc -vV | sed -n 's/^host: //p')"
 case "$host" in
-  aarch64-apple-darwin|x86_64-apple-darwin) ;;
+  aarch64-apple-darwin) arch=arm64 ;;
+  x86_64-apple-darwin) arch=x86_64 ;;
   *) echo "macOS Rust toolchain required, found $host" >&2; exit 2 ;;
 esac
 
@@ -45,7 +46,8 @@ mkdir -p "$CARGO_TARGET_DIR/macos"
 staging="$(mktemp -d "$CARGO_TARGET_DIR/macos/bundle.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 trap 'exit 1' HUP INT TERM
-app="$staging/BikeCraft.app"
+payload="$staging/payload"
+app="$payload/BikeCraft.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources"
 . "$here/relink-kit.sh"
@@ -82,11 +84,29 @@ done
 iconutil -c icns "$set_dir" -o "$app/Contents/Resources/BikeCraft.icns"
 rm -rf "$set_dir"
 
-# Unsigned on purpose; an ad-hoc signature only keeps Apple Silicon from refusing to start it.
-codesign --force --sign - "$app" >/dev/null 2>&1 || true
+# Developer ID signing and notarization hook. See README.md in this directory.
+package_bundle() {
+  codesign --force --sign - "$app"
+  codesign --verify --strict "$app"
+  if [ -n "$dmg_name" ]; then
+    ln -s /Applications "$payload/Applications"
+    hdiutil create -fs HFS+ -format UDZO -volname BikeCraft \
+      -srcfolder "$payload" "$staging/$dmg_name"
+  fi
+}
+
+dmg_name=
+if [ "${1:-}" = "--dmg" ]; then
+  dmg_name="BikeCraft-$version-macos-$arch.dmg"
+fi
 touch "$app"
+package_bundle
 destination="$CARGO_TARGET_DIR/macos/BikeCraft.app"
 rm -rf "$destination"
 mv "$app" "$destination"
-app="$destination"
-echo "$app ($(du -sh "$app" | cut -f1))"
+echo "$destination ($(du -sh "$destination" | cut -f1))"
+if [ -n "$dmg_name" ]; then
+  dmg="$CARGO_TARGET_DIR/macos/$dmg_name"
+  mv -f "$staging/$dmg_name" "$dmg"
+  echo "$dmg ($(du -sh "$dmg" | cut -f1))"
+fi
