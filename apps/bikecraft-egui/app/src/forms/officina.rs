@@ -738,6 +738,16 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
     for m in array(&report["trunnions"]) {
         let hw = &m["hardware"];
         let key = |v: &Value| t(&format!("pair.{}", v.as_str().unwrap_or_default()));
+        let pair_length = |v: &Value| {
+            v.as_f64().filter(|n| n.is_finite()).map_or_else(
+                || "—".into(),
+                |n| {
+                    let mm = format!("{n:.1}");
+                    let mm = if lang == Lang::En { mm } else { mm.replace('.', ",") };
+                    format!("{mm} mm")
+                },
+            )
+        };
         let feature = m["id"].as_str().unwrap_or_default();
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
@@ -746,10 +756,10 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
             format!(
                 "{} {} · {} · R {} / L {}",
                 t("features.station"),
-                length(lang, &m["station_mm"]),
+                pair_length(&m["station_mm"]),
                 t("pair.edge"),
-                length(lang, &m["edges_mm"][0]),
-                length(lang, &m["edges_mm"][1])
+                pair_length(&m["edges_mm"][0]),
+                pair_length(&m["edges_mm"][1])
             ),
         ));
         notes.push((
@@ -780,7 +790,7 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
             notes.push((true, t("pair.support")));
         }
         if m["spacing_mm"].is_number() {
-            notes.push((m["spacing_mm"].as_f64().unwrap() < 0., format!("{} {}", t("pair.gap"), length(lang, &m["spacing_mm"]))));
+            notes.push((m["spacing_mm"].as_f64().unwrap() < 0., format!("{} {}", t("pair.gap"), pair_length(&m["spacing_mm"]))));
         }
         let check = &m["clearance"];
         if hw["routing"] != "adapters" {
@@ -792,7 +802,7 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
                     format!(
                         "{} · {id} · {} · {} {}° · {} {}°",
                         key(&check["side"]),
-                        length(lang, &check["gap_mm"]),
+                        pair_length(&check["gap_mm"]),
                         t("pair.lever"),
                         number(lang, &check["lever_deg"]),
                         t("pair.steer"),
@@ -2572,6 +2582,23 @@ mod tests {
         assert_eq!(decimal(Lang::En, 12.345), "12.35");
         assert_eq!(decimal(Lang::It, 1234.5), "1234,5");
         assert_eq!(number(Lang::It, &Value::Null), "—");
+    }
+
+    #[test]
+    fn joint_sheet_prints_pair_lengths_to_one_decimal() {
+        let report = json!({"trunnions":[{
+            "id":"shift", "hardware":{"routing":"exposed"},
+            "station_mm":112.47, "edges_mm":[-21.26, 13.0], "spacing_mm":4.24,
+            "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
+                "contact":true, "gap_mm":-3.46, "lever_deg":10.25, "steering_deg":-2.}
+        }]});
+        let table = joint_table(Lang::It, &report, "abcdef012345");
+        let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
+        let svg = &pages[0].svg;
+        for value in ["112,5 mm", "-21,3 mm", "13,0 mm", "4,2 mm", "-3,5 mm"] {
+            assert!(svg.contains(value), "{value}: {svg}");
+        }
+        assert_eq!(report["trunnions"][0]["edges_mm"][0], -21.26);
     }
 
     /// #240: the printed plan lists the same pieces, sources, stock and offcuts

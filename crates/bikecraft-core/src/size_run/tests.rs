@@ -288,6 +288,51 @@ fn warning<'a>(row: &'a Value, code: &str) -> Option<&'a Value> {
 }
 
 #[test]
+fn gravel_checks_the_coped_ends_but_still_flags_a_crossed_stay() {
+    let res = resources();
+    let mut doc = projects::new("metal_aluminium_gravel_m", None, &res).unwrap();
+    let preview = run(
+        &json!({"document":doc, "action":"preview",
+            "rules":{"base":"54", "smaller":12, "larger":12, "down":[1,1,1], "up":[1,1,1]}}),
+        &res,
+    )
+    .unwrap();
+    let rows = preview["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 25);
+    for row in rows {
+        assert!(row["error"].is_null(), "{} {}", row["label"], row["error"]);
+        assert!(
+            warning(row, "tube_intersection").is_none()
+                && warning(row, "intersections_unchecked").is_none(),
+            "{} {}",
+            row["label"],
+            row["warnings"]
+        );
+    }
+
+    doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["bends"][0]["offset_y_mm"] =
+        json!(-100.);
+    let crossed = run(
+        &json!({"document":doc, "action":"preview", "rules":{"smaller":1, "larger":0}}),
+        &res,
+    )
+    .unwrap();
+    let base = &crossed["rows"][1];
+    assert_eq!(base["id"], 0);
+    assert!(base["error"].is_null(), "{}", base["error"]);
+    assert!(
+        base["warnings"].as_array().unwrap().iter().any(|w| {
+            w["code"] == "tube_intersection"
+                && w["detail"]["member"] == "rear_chain_left"
+                && w["detail"]["other"] == "rear_chain_drive"
+                && w["detail"]["points_mm"][0][0].as_f64().unwrap() < -70.
+        }),
+        "{}",
+        base["warnings"]
+    );
+}
+
+#[test]
 fn short_head_spacing_is_checked_only_on_the_affected_size() {
     let res = resources();
     let mut p = preview("m", &res);

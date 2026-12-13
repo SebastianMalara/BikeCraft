@@ -3,24 +3,33 @@
 use super::*;
 use crate::{
     accessories::{Host, Piece},
-    geometry::{add, dot, norm, scale, sub},
+    geometry::{add, cross, dot, norm, scale, sub, unit},
     interfaces::vector,
     models::FrameSpec,
 };
+use bikecraft_cad::cutter::{merge_intervals, Target};
+use std::{f64::consts::TAU, ops::Range};
 
 type Point = [f64; 3];
 struct Tube {
     id: String,
     path: Vec<(Point, f64)>,
+    cuts: Vec<EndCut>,
 }
 
 impl Tube {
+    fn new(id: String, path: Vec<(Point, f64)>) -> Self {
+        Self {
+            id,
+            path,
+            cuts: Vec::new(),
+        }
+    }
+
     fn sample(id: String, host: Host) -> CoreResult<Self> {
         // Straight round tubes need only one segment. Subdivide curved,
         // varying or tapered sections, bounding each with the outer radius.
         let mut path = Vec::new();
-        // Keep each straight piece whole. Cutting it into short segments
-        // would count the intended junction at the BB more than once.
         if let Host::Standard(pieces, radius) = &host {
             let mut s = 0.;
             path.push((host.sample(0.)?.origin, *radius));
@@ -39,7 +48,7 @@ impl Tube {
                 }
                 s += piece.length();
             }
-            return Ok(Self { id, path });
+            return Ok(Self::new(id, path));
         }
         let steps = (host.length() / 5.).ceil().clamp(1., 512.) as usize;
         for i in 0..=steps {
@@ -54,8 +63,137 @@ impl Tube {
             };
             path.push((at.origin, radius));
         }
-        Ok(Self { id, path })
+        Ok(Self::new(id, path))
     }
+}
+
+struct EndCut {
+    origin: Point,
+    axis: Point,
+    depth: f64,
+    targets: Vec<Target>,
+}
+
+impl EndCut {
+    fn resolve(spec: &FrameSpec, frame: &Value, joint: &str) -> Option<Self> {
+        let report = crate::miters::study_resolved(
+            spec,
+            frame,
+            joint,
+            None,
+            false,
+            Default::default(),
+            false,
+        )
+        .ok()?;
+        if report["status"] == "incomplete" {
+            return None;
+        }
+        let source = &report["source"];
+        let targets = report["cut_profile"]["cutters"]
+            .as_array()?
+            .iter()
+            .map(|row| {
+                Target::new(
+                    vector(&row["start_mm"]).ok()?,
+                    vector(&row["end_mm"]).ok()?,
+                    [
+                        row["outside_diameters_mm"][0].as_f64()?,
+                        row["outside_diameters_mm"][1].as_f64()?,
+                    ],
+                )
+                .ok()
+            })
+            .collect::<Option<_>>()?;
+        Some(Self {
+            origin: vector(&source["origin_mm"]).ok()?,
+            axis: vector(&source["inward_axis"]).ok()?,
+            depth: report["outer_depth_range_mm"][1]
+                .as_f64()?
+                .max(report["inner_depth_range_mm"][1].as_f64()?),
+            targets,
+        })
+    }
+
+    fn subtract_along(
+        &self,
+        origin: Point,
+        axis: Point,
+        mut span: Range<f64>,
+        removed: &mut Vec<Range<f64>>,
+    ) {
+        // A cope only removes material at this end. Do not cut a later
+        // crossing where a bent tube returns to the same mating surface.
+        let station = dot(sub(origin, self.origin), self.axis);
+        let speed = dot(axis, self.axis);
+        if speed.abs() > 1e-8 {
+            let a = -station / speed;
+            let b = (self.depth - station) / speed;
+            span.start = span.start.max(a.min(b));
+            span.end = span.end.min(a.max(b));
+        } else if !(0. ..=self.depth).contains(&station) {
+            return;
+        }
+        for target in &self.targets {
+            target.intersection(origin, axis, span.clone(), removed);
+        }
+    }
+}
+
+/// Check for shared space along generators inside the two finite outer
+/// envelopes after subtracting their resolved end cuts. Capsule overlap
+/// alone also counts air in front of a flat or coped tube end.
+fn overlap_after_cuts(
+    source: &[(Point, f64)],
+    other: &[(Point, f64)],
+    toward_other: Point,
+    cuts: &[EndCut],
+    other_cuts: &[EndCut],
+) -> bool {
+    let [(a, r0), (b, r1)] = [source[0], source[1]];
+    let delta = sub(b, a);
+    let length = norm(delta);
+    let Ok(axis) = unit(delta) else { return false };
+    let Ok(target) = Target::new(other[0].0, other[1].0, [2. * other[0].1, 2. * other[1].1]) else {
+        return false;
+    };
+    let reference = if axis[0].abs() < 0.9 {
+        [1., 0., 0.]
+    } else {
+        [0., 1., 0.]
+    };
+    let u = unit(sub(toward_other, scale(axis, dot(toward_other, axis))))
+        .unwrap_or_else(|_| unit(cross(axis, reference)).unwrap());
+    let v = cross(axis, u);
+    let mut hits = Vec::new();
+    let mut removed = Vec::new();
+    let mut overlaps = |radial: Point| {
+        hits.clear();
+        let origin = add(a, scale(radial, r0));
+        let direction = add(axis, scale(radial, (r1 - r0) / length));
+        target.intersection(origin, direction, 0. ..length, &mut hits);
+        hits.iter().any(|span| {
+            removed.clear();
+            for cut in cuts.iter().chain(other_cuts) {
+                cut.subtract_along(origin, direction, span.clone(), &mut removed);
+            }
+            merge_intervals(&mut removed);
+            let mut start = span.start;
+            for cut in &removed {
+                if cut.start - start > 1e-5 {
+                    return true;
+                }
+                start = start.max(cut.end);
+            }
+            span.end - start > 1e-5
+        })
+    };
+    overlaps([0.; 3])
+        || (0..32).any(|i| {
+            let (sin, cos) = (f64::from(i) * TAU / 32.).sin_cos();
+            let radial = add(scale(u, cos), scale(v, sin));
+            overlaps(scale(radial, 0.9999)) || overlaps(scale(radial, 0.5))
+        })
 }
 
 // Closest points on two finite segments, including parallel and endpoint cases.
@@ -82,44 +220,60 @@ pub(super) fn intersections(
 ) -> CoreResult<()> {
     let graph = crate::connectivity::report(spec)?;
     let mut tubes = Vec::new();
-    for id in [
-        "top_tube",
-        "down_tube",
-        "head_tube",
-        "seat_tube",
-        "bb_shell",
+    for (id, joints) in [
+        ("top_tube", &["top_seat", "top_head"][..]),
+        ("down_tube", &["down_bb_seat", "down_head"][..]),
+        ("head_tube", &[][..]),
+        ("seat_tube", &["seat_bb"][..]),
+        ("bb_shell", &[][..]),
     ] {
         if (id == "top_tube" && !spec.has_top_tube())
             || (id == "down_tube" && !spec.has_down_tube())
         {
             continue;
         }
-        tubes.push(Tube::sample(
-            id.into(),
-            Host::for_tube(id, g, spec, &Value::Null)?,
-        )?);
+        let mut tube = Tube::sample(id.into(), Host::for_tube(id, g, spec, &Value::Null)?)?;
+        tube.cuts.extend(
+            joints
+                .iter()
+                .filter_map(|joint| EndCut::resolve(spec, g, joint)),
+        );
+        tubes.push(tube);
     }
     for (role, _) in g["rear_triangle"]["stays"]
         .as_object()
         .into_iter()
         .flatten()
     {
-        tubes.push(Tube::sample(
+        let mut tube = Tube::sample(
             format!("rear_{role}"),
             Host::for_member(role, g, spec, &Value::Null)?,
-        )?);
+        )?;
+        let (host, suffix) = if role.starts_with("chain_") {
+            ("bb_shell", "bb")
+        } else {
+            ("seat_tube", "seat")
+        };
+        let declared_host = spec
+            .rear_triangle
+            .as_ref()
+            .and_then(|rear| rear.stays.get(role))
+            .and_then(|stay| stay.start_host.as_ref());
+        if declared_host.is_none_or(|anchor| anchor.tube == host) {
+            tube.cuts
+                .extend(EndCut::resolve(spec, g, &format!("{role}_{suffix}")));
+        }
+        tubes.push(tube);
     }
     for extra in g["extra_tubes"].as_array().into_iter().flatten() {
         let r = number(extra, "diameter_mm")? / 2.;
-        tubes.push(Tube {
-            id: format!("extra_tube_{}", extra["id"].as_str().unwrap()),
-            path: vec![(vector(&extra["start"])?, r), (vector(&extra["end"])?, r)],
-        });
+        tubes.push(Tube::new(
+            format!("extra_tube_{}", extra["id"].as_str().unwrap()),
+            vec![(vector(&extra["start"])?, r), (vector(&extra["end"])?, r)],
+        ));
     }
     for (i, tube) in tubes.iter().enumerate() {
         for other in &tubes[..i] {
-            // Nominal joins (including a common BB or dropout) are checked
-            // by the joint and cut studies, not as unintended crossings.
             let connected = |a: &str, b: &str| {
                 graph["connections"]
                     .as_array()
@@ -127,7 +281,14 @@ pub(super) fn intersections(
                     .iter()
                     .any(|e| (e["a"] == a && e["b"] == b) || (e["b"] == a && e["a"] == b))
             };
-            if connected(&tube.id, &other.id) {
+            let trimmed = tube.id.starts_with("rear_")
+                || matches!(
+                    (tube.id.as_str(), other.id.as_str()),
+                    ("down_tube", "top_tube") | ("seat_tube", "down_tube")
+                );
+            // The joint study covers nominal joins unless the modeled
+            // stay cut lets us compare the envelopes beyond the joint.
+            if (!trimmed || tube.cuts.is_empty()) && connected(&tube.id, &other.id) {
                 continue;
             }
             let mut deepest = 0.;
@@ -139,17 +300,14 @@ pub(super) fn intersections(
                     if gap >= deepest {
                         continue;
                     }
-                    if norm(p).max(norm(q)) <= spec.bb_od.max(spec.bb_width) / 2.
-                        && connected(&tube.id, "bb_shell")
-                        && connected(&other.id, "bb_shell")
-                    {
-                        continue;
-                    }
                     if tube.id.starts_with("rear_")
                         && other.id.starts_with("rear_")
                         && norm(sub(p, tube.path.last().unwrap().0)) < 1e-6
                         && norm(sub(q, other.path.last().unwrap().0)) < 1e-6
                     {
+                        continue;
+                    }
+                    if trimmed && !overlap_after_cuts(x, y, sub(q, p), &tube.cuts, &other.cuts) {
                         continue;
                     }
                     witness = Some((p, q));
@@ -158,7 +316,8 @@ pub(super) fn intersections(
             }
             if let Some(pair) = witness {
                 warnings.push(json!({"code":"tube_intersection","path":format!("/geometry/{}",tube.id),
-                    "detail":{"member":tube.id,"other":other.id,"gap_mm":deepest,"points_mm":pair,"basis":"sampled_outer_envelopes"}}));
+                    "detail":{"member":tube.id,"other":other.id,"gap_mm":deepest,"points_mm":pair,
+                        "basis":if trimmed {"sampled_trimmed_envelopes"} else {"sampled_outer_envelopes"}}}));
             }
         }
     }
