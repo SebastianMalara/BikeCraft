@@ -1306,7 +1306,7 @@ impl<'a> Template<'a> {
             .map(|hole| {
                 if hole.braze.is_some() {
                     let [x, y] = Self::braze_anchor(hole);
-                    return json!({"text":self.braze_caption(hole), "x":x, "y":y, "center":hole.center, "centered":true});
+                    return json!({"text":self.braze_caption(hole), "x":x, "y":y, "centered":true});
                 }
                 let [x, y] = hole.label(self.width);
                 json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})

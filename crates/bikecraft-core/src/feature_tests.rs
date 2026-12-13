@@ -1854,6 +1854,7 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
         assert!(x > 12. && x < geometry["width"].as_f64().unwrap() - 12.);
         assert!(label["y"].as_f64().unwrap() < 115.);
         assert_eq!(label["centered"], true);
+        assert!(label.get("center").is_none());
     }
     assert!(it["template_svg"]
         .as_str()

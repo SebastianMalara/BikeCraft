@@ -322,8 +322,7 @@ struct Notes {
 }
 #[derive(Deserialize, Serialize)]
 struct HoleLabel {
-    #[serde(default)]
-    center: [f64; 2],
+    center: Option<[f64; 2]>,
     #[serde(default)]
     centered: bool,
     text: String,
@@ -396,11 +395,15 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 column as f64 * (viewport[0] - OVERLAP),
                 line as f64 * (viewport[1] - OVERLAP),
             ];
-            let has_hole = template.geometry.hole_labels.iter().any(|hole| {
-                (0..2).all(|axis| {
-                    (0. ..=viewport[axis]).contains(&(hole.center[axis] - origin[axis]))
-                })
-            });
+            let has_hole = template
+                .geometry
+                .hole_labels
+                .iter()
+                .filter_map(|h| h.center)
+                .any(|center| {
+                    (0..2)
+                        .all(|axis| (0. ..=viewport[axis]).contains(&(center[axis] - origin[axis])))
+                });
             out.push(Plan {
                 row: template.row,
                 column,
@@ -1446,15 +1449,21 @@ mod tests {
         row.status = "On end wrap".into();
         row.reason = None;
         pack.templates[0].geometry.hole_labels.push(HoleLabel {
-            center: [30., 210.],
+            center: Some([30., 210.]),
             centered: false,
             text: "Port".into(),
             x: 40.,
             y: 205.,
         });
+        // A brazing position on the first tile is not a drilling target.
+        pack.templates[0].geometry.hole_labels.push(
+            serde_json::from_str(r#"{"text":"R +20.0 deg","x":30,"y":110,"centered":true}"#)
+                .unwrap(),
+        );
         let sheets = pages(&pack).unwrap();
         assert!(sheets[0].svg.contains(">3<"));
         assert!(!sheets[0].svg.contains(">2<"));
+        assert!(sheets[1].svg.contains("R +20.0 deg"));
         assert!(sheets[2].svg.contains("Port"));
     }
 
