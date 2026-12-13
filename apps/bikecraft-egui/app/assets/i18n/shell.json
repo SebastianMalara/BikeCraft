@@ -1544,36 +1544,36 @@
     "pt": "Importar"
   },
   "import_bcad": {
-    "it": "File di progetto BCAD (.bcad)…",
-    "en": "BCAD project file (.bcad)…",
-    "de": "BCAD-Projektdatei (.bcad)…",
-    "es": "Archivo de proyecto BCAD (.bcad)…",
-    "fr": "Fichier de projet BCAD (.bcad)…",
-    "pt": "Ficheiro de projeto BCAD (.bcad)…"
+    "it": "File .bcad…",
+    "en": ".bcad file…",
+    "de": ".bcad-Datei…",
+    "es": "Archivo .bcad…",
+    "fr": "Fichier .bcad…",
+    "pt": "Ficheiro .bcad…"
   },
   "import_bgc_file": {
-    "it": "bikegeocalc: file…",
-    "en": "bikegeocalc: file…",
-    "de": "bikegeocalc: Datei…",
-    "es": "bikegeocalc: archivo…",
-    "fr": "bikegeocalc : fichier…",
-    "pt": "bikegeocalc: ficheiro…"
+    "it": "Importa geometria: file esportato…",
+    "en": "Import geometry: exported file…",
+    "de": "Geometrie importieren: exportierte Datei…",
+    "es": "Importar geometría: archivo exportado…",
+    "fr": "Importer la géométrie : fichier exporté…",
+    "pt": "Importar geometria: ficheiro exportado…"
   },
   "import_bgc_link": {
-    "it": "bikegeocalc: link di condivisione…",
-    "en": "bikegeocalc: share link…",
-    "de": "bikegeocalc: Freigabelink…",
-    "es": "bikegeocalc: enlace para compartir…",
-    "fr": "bikegeocalc : lien de partage…",
-    "pt": "bikegeocalc: link de partilha…"
+    "it": "Importa geometria: link di condivisione…",
+    "en": "Import geometry: share link…",
+    "de": "Geometrie importieren: Freigabelink…",
+    "es": "Importar geometría: enlace para compartir…",
+    "fr": "Importer la géométrie : lien de partage…",
+    "pt": "Importar geometria: link de partilha…"
   },
   "import_sub": {
-    "it": "bikegeocalc (file o link), .bcad, tabella CSV",
-    "en": "bikegeocalc (file or link), .bcad, CSV table",
-    "de": "bikegeocalc (Datei oder Link), .bcad, CSV-Tabelle",
-    "es": "bikegeocalc (archivo o enlace), .bcad, tabla CSV",
-    "fr": "bikegeocalc (fichier ou lien), .bcad, tableau CSV",
-    "pt": "bikegeocalc (ficheiro ou link), .bcad, tabela CSV"
+    "it": "Geometria (file esportato o link), file .bcad, tabella CSV",
+    "en": "Geometry (exported file or link), .bcad file, CSV table",
+    "de": "Geometrie (exportierte Datei oder Link), .bcad-Datei, CSV-Tabelle",
+    "es": "Geometría (archivo exportado o enlace), archivo .bcad, tabla CSV",
+    "fr": "Géométrie (fichier exporté ou lien), fichier .bcad, tableau CSV",
+    "pt": "Geometria (ficheiro exportado ou link), ficheiro .bcad, tabela CSV"
   },
   "imported": {
     "it": "Importato",
@@ -1864,12 +1864,12 @@
     "pt": "Dimensões principais"
   },
   "paste_link": {
-    "it": "Incolla il link di bikegeocalc",
-    "en": "Paste the bikegeocalc link",
-    "de": "Füge den bikegeocalc-Link ein",
-    "es": "Pega el enlace de bikegeocalc",
-    "fr": "Collez le lien bikegeocalc",
-    "pt": "Cole o link do bikegeocalc"
+    "it": "Incolla il link di condivisione completo",
+    "en": "Paste the complete share link",
+    "de": "Füge den vollständigen Freigabelink ein",
+    "es": "Pega el enlace completo para compartir",
+    "fr": "Collez le lien de partage complet",
+    "pt": "Cole o link de partilha completo"
   },
   "pending_body": {
     "it": "Il pannello ha modifiche non applicate. Applicarle prima di aprire l'altro comando?",

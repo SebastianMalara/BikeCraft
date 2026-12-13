@@ -490,7 +490,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.set_width(440.0);
             modal_title(ui, lang.t("paste_link"));
             ui.add_space(8.0);
-            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://bikegeocalc.com/…"));
+            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"));
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::button(ui, lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()).clicked() {

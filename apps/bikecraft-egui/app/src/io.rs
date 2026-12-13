@@ -128,7 +128,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
     match purpose {
         Purpose::Project => ("BikeCraft JSON", &["json"]),
         Purpose::Bikegeocalc => ("JSON", &["json", "txt"]),
-        Purpose::Bcad => ("BCAD project file", &["bcad", "xml"]),
+        Purpose::Bcad => (".bcad file", &["bcad", "xml"]),
         Purpose::Csv => ("CSV", &["csv", "tsv", "txt"]),
         Purpose::CsvPreset => ("JSON", &["json"]),
         Purpose::Share => ("BikeCraft share", &["bikecraft-share"]),
@@ -426,10 +426,10 @@ mod tests {
     #[test]
     fn bcad_import_names_the_file_format_only() {
         let (label, ext) = super::filter(super::Purpose::Bcad);
-        assert_eq!((label, ext), ("BCAD project file", &["bcad", "xml"][..]));
+        assert_eq!((label, ext), (".bcad file", &["bcad", "xml"][..]));
         for lang in crate::i18n::Lang::ALL {
             let item = lang.t("import_bcad");
-            assert!(item.contains("BCAD") && item.contains(".bcad"), "{lang:?}: {item}");
+            assert!(item.contains(".bcad") && !item.contains("BCAD"), "{lang:?}: {item}");
             assert!(!item.to_lowercase().contains("bikecad"), "{lang:?}: {item}");
         }
     }
