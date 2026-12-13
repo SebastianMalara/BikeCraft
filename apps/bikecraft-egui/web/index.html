@@ -47,6 +47,7 @@
   } catch {}
   code = ["it", "en", "de", "es", "fr", "pt"].includes(code?.toLowerCase()) ? code.toLowerCase() : "it";
   window.bikecraftLangCode = code;
+  document.documentElement.lang = code;
   // Italian is embedded in the module.
   if (code !== "it") window.bikecraftLang = text(`i18n/lang.${code}.json`);
   // Handled where they are awaited; this only keeps an early failure from being reported twice.

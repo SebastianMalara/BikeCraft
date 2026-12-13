@@ -124,10 +124,15 @@ pub fn section_icon(ui: &mut Ui, icon: Option<&str>, title: &str) {
             let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
             icons::paint(ui, r, icon, t.text_dim);
         }
-        ui.add(
+        let heading = ui.add(
             egui::Label::new(RichText::new(title.to_uppercase()).font(theme::font_semibold(size::FONT_SMALL - 0.5)).color(t.text_dim))
                 .wrap(),
         );
+        ui.ctx().accesskit_node_builder(heading.id, |node| {
+            node.set_role(egui::Role::Heading);
+            node.set_level(3);
+            node.set_label(title);
+        });
         let r = ui.available_rect_before_wrap();
         ui.painter().hline(r.left() + 4.0..=r.right(), r.center().y, Stroke::new(1.0, t.border));
     });
@@ -243,6 +248,9 @@ pub fn number_row(ui: &mut Ui, id: Id, row: Row, text: &mut String) -> FieldOut 
         .align(Align2::RIGHT_CENTER)
         .desired_width(edit_rect.width());
     let response = child.add(edit).labelled_by(frame.label.id);
+    if invalid {
+        ui.ctx().accesskit_node_builder(response.id, |node| node.set_invalid(egui::accesskit::Invalid::True));
+    }
     if response.gained_focus() {
         ui.scroll_to_rect(frame.outer, None);
     }
@@ -278,7 +286,8 @@ pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
         egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
     job.halign = Align::RIGHT;
     let vg = ui.painter().layout_job(job);
-    let (row, _) = ui.allocate_exact_size(vec2(w, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
+    let (row, response) = ui.allocate_exact_size(vec2(w, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{label}: {value}")));
     ui.painter().galley(pos2(row.left(), row.top() + 3.0), lg, t.text_dim);
     ui.painter().galley(pos2(row.right(), row.top() + 3.0), vg, t.text);
 }

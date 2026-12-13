@@ -23,7 +23,7 @@ dst="${2:-target/preview-dist}"
 keep="${KEEP:-3}"
 mode="${BIKECRAFT_STAGE:-preview}"
 case "$mode" in preview|production) ;; *) echo "Invalid stage: $mode" >&2; exit 1 ;; esac
-for f in bikecraft.js bikecraft_bg.wasm catalog.json export-worker.js export/bikecraft_export.js \
+for f in bikecraft.js bikecraft_bg.wasm catalog.json export-worker.js a11y-bridge.js export/bikecraft_export.js \
   export/bikecraft_export_bg.wasm fonts/DejaVuSans-subset.ttf fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html; do
   [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
 done
@@ -31,7 +31,7 @@ ls "$src"/snippets/*/*.js >/dev/null 2>&1 || { echo "stage-preview.sh: no snippe
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$tmp/"
+cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$src/a11y-bridge.js" "$tmp/"
 mkdir -p "$tmp/export" "$tmp/fonts"
 cp "$src/export/bikecraft_export.js" "$src/export/bikecraft_export_bg.wasm" "$tmp/export/"
 cp "$src/fonts/DejaVuSans-subset.ttf" "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"

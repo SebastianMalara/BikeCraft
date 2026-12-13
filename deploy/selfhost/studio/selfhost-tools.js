@@ -213,6 +213,7 @@
     }
     window.bikecraftServerTools = {
         named,
+        toastInset() { return panel.hidden ? 0 : window.innerHeight - panel.getBoundingClientRect().top + 8; },
         getStock() { return stock; },
         stockFailed() { return failed; },
         setStock(value) {

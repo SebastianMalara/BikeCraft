@@ -1,0 +1,140 @@
+//! Accessibility shared by native adapters and the Online DOM mirror.
+use egui::accesskit::{Live, Role};
+use egui::{Context, Id, Ui};
+
+use crate::app::{mac, BikeCraftApp, ToastKind};
+
+pub fn bounds(r: egui::Rect) -> egui::accesskit::Rect {
+    egui::accesskit::Rect::new(r.left().into(), r.top().into(), r.right().into(), r.bottom().into())
+}
+
+pub fn heading(ui: &Ui, response: &egui::Response, title: &str) {
+    let id = response.id;
+    let ctx = ui.ctx();
+    if ctx
+        .accesskit_node_builder(id, |n| {
+            // Painted headers use hover-only responses, which have no default bounds.
+            n.set_bounds(bounds(response.rect));
+            n.set_role(Role::Heading);
+            n.set_level(2);
+            n.set_label(title);
+        })
+        .is_none()
+    {
+        return;
+    }
+    // Modal wraps its content in a frame and an extra click scope. Name
+    // the existing dialog rather than nesting a second one inside it.
+    if let Some(dialog) = ui.stack().iter().find(|s| s.kind() == Some(egui::UiKind::Modal)) {
+        ctx.accesskit_node_builder(dialog.unique_id, |n| {
+            n.set_modal();
+            n.push_labelled_by(id.accesskit_id());
+        });
+    }
+}
+
+pub fn choice(combo: egui::InnerResponse<Option<()>>, label: Id) {
+    let response = combo.response.labelled_by(label);
+    response.ctx.accesskit_node_builder(response.id, |n| n.set_expanded(combo.inner.is_some()));
+}
+
+pub fn option(response: &egui::Response, selected: bool) {
+    response.ctx.accesskit_node_builder(response.id, |n| {
+        n.set_role(Role::ListBoxOption);
+        n.set_selected(selected);
+        n.clear_toggled();
+    });
+}
+
+#[derive(Default)]
+pub(crate) struct Announcements {
+    status: String,
+    alert: String,
+    previous_error: String,
+    previous_status: String,
+    milestone: Option<usize>,
+    pub toast: bool,
+}
+
+fn announce(region: &mut String, message: &str) {
+    // Change the accessible name even on consecutive identical failures.
+    if region == message {
+        region.push('\u{200b}');
+    } else {
+        message.clone_into(region);
+    }
+}
+
+impl Announcements {
+    pub fn status(&mut self, message: &str) {
+        announce(&mut self.status, message);
+    }
+
+    pub fn alert(&mut self, message: &str) {
+        announce(&mut self.alert, message);
+    }
+
+    pub fn retry(&mut self) {
+        self.previous_error.clear();
+    }
+}
+
+pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
+    let lang = app.lang();
+    let mut live = std::mem::take(&mut app.announcements);
+    let panel = app.panel();
+    let (error, status) = if let Some(w) = &app.templates {
+        (w.error.as_ref().or(w.save_error.as_ref()), Some(&w.status))
+    } else if let Some(w) = &app.share {
+        (w.error.as_ref(), Some(&w.status))
+    } else if let Some(w) = &app.archive {
+        (w.error.as_ref(), Some(&w.status))
+    } else {
+        (panel.and_then(|p| p.error.as_ref()), panel.and_then(|p| p.sel.get("pack_status")))
+    };
+    let error = error.map_or("", String::as_str);
+    let status = status.map_or("", String::as_str);
+    if error != live.previous_error {
+        error.clone_into(&mut live.previous_error);
+        if !error.is_empty() {
+            live.alert(error);
+        }
+    }
+    if status != live.previous_status {
+        status.clone_into(&mut live.previous_status);
+        if !status.is_empty() {
+            live.status(status);
+        }
+    }
+    if let Some((done, total)) = crate::forms::officina::pack_progress(app) {
+        let milestone = done * 4 / total.max(1);
+        if live.milestone != Some(milestone) {
+            live.milestone = Some(milestone);
+            live.status(&lang.f("miter.pack.preparing", &[("done", &done.to_string()), ("total", &total.to_string())]));
+        }
+    } else {
+        live.milestone = None;
+    }
+    if std::mem::take(&mut live.toast) {
+        if let Some(t) = app.toasts.last() {
+            if t.kind == ToastKind::Error {
+                live.alert(&t.text);
+            } else if t.undo.is_some() {
+                let shortcut = if mac(ctx) { "Command+Z" } else { "Ctrl+Z" };
+                live.status(&format!("{} {}: {shortcut}", t.text, lang.t("undo")));
+            } else {
+                live.status(&t.text);
+            }
+        }
+    }
+
+    for (role, level, text) in [(Role::Status, Live::Polite, &live.status), (Role::Alert, Live::Assertive, &live.alert)] {
+        ctx.accesskit_node_builder(Id::NULL.with(("announcement", role)), |n| {
+            n.set_role(role);
+            n.set_live(level);
+            n.set_live_atomic();
+            n.set_label(text.as_str());
+        });
+    }
+    app.announcements = live;
+}

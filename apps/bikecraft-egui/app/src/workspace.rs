@@ -726,7 +726,22 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let name = lang.t(sd::message(p.id));
         let unit = if sd::is_angle(p.id) { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
         let value = format!("{}{unit}", app.value_text(p.id, p.value));
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{name} {value}")));
+        // A computed reading opens its details, but cannot be scrubbed.
+        let role = if editable { egui::Role::Slider } else { egui::Role::Button };
+        resp.widget_info(|| egui::WidgetInfo::labeled(role, true, format!("{name} {value}")));
+        if editable {
+            ui.ctx().accesskit_node_builder(resp.id, |n| {
+                // Reachable range for a horizontal drag from the label (see drag_to).
+                let units = app.settings.units;
+                let (now, step) =
+                    if sd::is_angle(p.id) { (p.value, 0.05) } else { (units.show(p.value), units.show(1.0 / scale.max(1e-3) as f64)) };
+                let x = r.rect.center().x;
+                n.set_value(value.as_str());
+                n.set_numeric_value(now);
+                n.set_min_numeric_value(now - f64::from(x - work.left()).max(0.0) * step);
+                n.set_max_numeric_value(now + f64::from(work.right() - x).max(0.0) * step);
+            });
+        }
         let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
         let resp = resp.on_hover_text(format!("{name} {value}\n{hint}\n{}", lang.t("reading_line_hint")));
         if editable && (resp.hovered() || resp.dragged()) {
@@ -1080,6 +1095,11 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, plan: bool) {
             &mut app.view3d,
             &[(false, lang.t("view_2d").into()), (true, lang.t("view_3d").into())],
         );
+        child.ctx().accesskit_node_builder(child.unique_id(), |n| {
+            n.set_bounds(crate::a11y::bounds(child.min_rect()));
+            n.set_role(egui::Role::RadioGroup);
+            n.set_label(lang.t("view"));
+        });
     }
     // Fit view: the only control that moves the view (§3.7 rule 2).
     let fit = Rect::from_center_size(pos2(rect.right() - 24.0, rect.center().y), vec2(28.0, 28.0));
@@ -1095,6 +1115,8 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, plan: bool) {
 
 pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &str) {
     let head = Rect::from_min_size(rect.min, vec2(rect.width(), panels::HEADER_HEIGHT));
+    let heading = ui.interact(head, ui.unique_id().with(("heading", title)), Sense::hover());
+    crate::a11y::heading(ui, &heading, title);
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     let clip = Rect::from_min_max(head.min, pos2(head.right() - 64.0, head.bottom()));
     ui.painter().with_clip_rect(clip).text(
@@ -1117,6 +1139,12 @@ pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: b
     let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 24.0));
     let resp = ui.interact(handle, Id::NULL.with(("panel-resize", tree)), Sense::drag());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, app.lang().t("resize_panel")));
+    ui.ctx().accesskit_node_builder(resp.id, |n| {
+        let limits = if tree { panels::TREE } else { panels::PARAMS };
+        n.set_min_numeric_value(limits.min.into());
+        n.set_max_numeric_value(limits.max.into());
+        n.set_numeric_value(rect.width().into());
+    });
     let live = resp.hovered() || resp.dragged();
     grip(ui, &app.tokens, x, rect.center().y, live);
     if live {
@@ -1156,7 +1184,7 @@ pub(crate) enum Moving {
 /// layout changes, never the view (rule 2).
 pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rect, which: Moving) {
     let id = Id::NULL.with(("panel-move", which));
-    let resp = ui.interact(head, id, Sense::drag());
+    let resp = ui.interact(head, id, Sense::DRAG);
     if resp.drag_started() {
         let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(rect.min);
         ui.ctx().data_mut(|d| d.insert_temp(id, origin - rect.min));

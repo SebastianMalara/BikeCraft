@@ -47,6 +47,14 @@
     "fr": "Export de {file}…",
     "pt": "A exportar {file}…"
   },
+  "export.worker.done": {
+    "it": "Esportazione di {file} completata.",
+    "en": "Exported {file}.",
+    "de": "{file} wurde exportiert.",
+    "es": "Se ha exportado {file}.",
+    "fr": "Export de {file} terminé.",
+    "pt": "Exportação de {file} concluída."
+  },
   "export.worker.failed": {
     "it": "Esportazione di {file} non riuscita: {error}",
     "en": "Could not export {file}: {error}",

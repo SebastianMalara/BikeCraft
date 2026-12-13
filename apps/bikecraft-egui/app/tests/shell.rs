@@ -342,7 +342,8 @@ fn the_english_interface_is_english() {
     let mut h = with_project(Vec2::new(1650.0, 962.0), settings);
     app(&mut h).open_command("primary");
     settle(&mut h);
-    for label in ["Start", "Primary dimensions", "Frame", "Head angle", "Fit view"] {
+    h.get_by_role_and_label(egui::Role::Heading, "Primary dimensions");
+    for label in ["Start", "Frame", "Head angle", "Fit view"] {
         assert!(h.query_by_label(label).is_some(), "{label}");
     }
     assert!(h.query_by_label("Dimensioni principali").is_none());
@@ -353,7 +354,7 @@ fn the_english_interface_is_english() {
     settle(&mut h);
     let a = app(&mut h);
     assert!(a.starters.iter().any(|s| s.1 == "Route"), "{:?}", a.starters);
-    assert!(h.query_by_label("Dimensions principales").is_some());
+    h.get_by_role_and_label(egui::Role::Heading, "Dimensions principales");
 }
 
 #[test]

@@ -59,6 +59,7 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     }
     let (name, bytes) = export.into_bytes()?;
     crate::io::export_file(&name, &bytes)?;
+    app.announcements.status(&app.lang().f("export.worker.done", &[("file", &name)]));
     if let Some(then) = then {
         then(app);
     }
@@ -289,6 +290,7 @@ export function fetch_fonts() {
             s.pending = Some(Pending { name: name.clone(), panel, then });
             s.ctx.clone()
         });
+        app.announcements.status(&app.lang().f("export.worker.encoding", &[("file", &name)]));
         let promise = export_run(&json);
         drop(json);
         wasm_bindgen_futures::spawn_local(async move {
@@ -358,6 +360,7 @@ export function fetch_fonts() {
             ctx.request_repaint();
             match outcome {
                 Ok(()) => {
+                    app.announcements.status(&app.lang().f("export.worker.done", &[("file", &pending.name)]));
                     if pending.panel == app.panel().map(|p| p.opened) {
                         if let Some(then) = pending.then {
                             then(app);
@@ -371,6 +374,7 @@ export function fetch_fonts() {
                     if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
                         panel.error = Some(text);
                     } else {
+                        app.announcements.alert(&text);
                         STATE.with_borrow_mut(|s| s.error = Some(text));
                     }
                 }
@@ -407,7 +411,10 @@ export function fetch_fonts() {
                             let color = if name.is_some() { t.text } else { t.error };
                             ui.label(egui::RichText::new(text).font(theme::font(13.0)).color(color));
                             let close = if name.is_some() { lang.t("export.worker.cancel") } else { lang.t("export.worker.dismiss") };
-                            if ui.button(close).clicked() {
+                            let button = ui.button(close);
+                            let button =
+                                if let Some(file) = &name { button.accessible_name(format!("{close} — {file}")) } else { button };
+                            if button.clicked() {
                                 if name.is_some() {
                                     export_cancel();
                                 } else {

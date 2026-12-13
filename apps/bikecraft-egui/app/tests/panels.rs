@@ -191,7 +191,8 @@ fn height_cap(h: &mut Harness<'static, State>) -> f32 {
 
 /// Every labelled node on screen with its box.
 fn labelled(h: &Harness<'static, State>) -> Vec<(String, Rect)> {
-    h.query_all(By::new().predicate(|n| n.label().is_some_and(|l| !l.is_empty())))
+    // Structural groups and live regions have no painted rectangle of their own.
+    h.query_all(By::new().predicate(|n| n.bounding_box().is_some() && n.label().is_some_and(|l| !l.is_empty())))
         .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
         .collect()
 }

@@ -310,10 +310,13 @@ pub fn window(
     let mut out = Vec::new();
     let screen = ui.ctx().content_rect();
     // Dim the app behind and catch its clicks.
-    egui::Area::new(egui::Id::NULL.with("settings-dim")).order(egui::Order::Middle).fixed_pos(screen.min).show(ui.ctx(), |ui| {
-        let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click());
-        ui.painter().rect_filled(r, 0.0, t.modal_scrim());
-    });
+    egui::Area::new(egui::Id::NULL.with("settings-dim")).sense(Sense::hover()).order(egui::Order::Middle).fixed_pos(screen.min).show(
+        ui.ctx(),
+        |ui| {
+            let (r, _) = ui.allocate_exact_size(screen.size(), Sense::CLICK);
+            ui.painter().rect_filled(r, 0.0, t.modal_scrim());
+        },
+    );
     let rect = bikecraft_ui_kit::panels::window_rect(screen, win, 600.0);
     let found = search(lang, query);
     // A search that leaves the open page out shows the first page it found.
@@ -323,8 +326,14 @@ pub fn window(
     if !page.available() {
         *page = Page::General;
     }
-    egui::Area::new(egui::Id::NULL.with("settings-window")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
+    let window = egui::Area::new(egui::Id::NULL.with("settings-window"))
+        .kind(egui::UiKind::Modal)
+        .sense(Sense::CLICK)
+        .order(egui::Order::Foreground)
+        .fixed_pos(rect.min);
+    window.show(ui.ctx(), |ui| {
         ui.memory_mut(|m| m.set_modal_layer(ui.layer_id()));
+        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| n.set_bounds(crate::a11y::bounds(rect)));
         ui.set_min_size(rect.size());
         ui.set_max_size(rect.size());
         let p = ui.painter();
@@ -341,6 +350,8 @@ pub fn window(
         );
         p.hline(rect.x_range(), head.bottom(), Stroke::new(1.0, t.border));
         let grab = Rect::from_min_max(head.min, pos2(head.right() - 44.0, head.bottom()));
+        let title = ui.interact(grab, ui.unique_id().with("title"), Sense::hover());
+        crate::a11y::heading(ui, &title, lang.t("settings"));
         crate::workspace::window_moves(ui, &t, "settings", grab, rect, win);
         let close = Rect::from_center_size(pos2(head.right() - 24.0, head.center().y), vec2(28.0, 28.0));
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
@@ -354,7 +365,8 @@ pub fn window(
         let search_id = egui::Id::NULL.with("settings-search");
         let mut search_ui = ui.new_child(egui::UiBuilder::new().max_rect(search_rect));
         let edit = search_ui
-            .add(egui::TextEdit::singleline(query).id(search_id).desired_width(search_rect.width()).hint_text(lang.t("settings.search")));
+            .add(egui::TextEdit::singleline(query).id(search_id).desired_width(search_rect.width()).hint_text(lang.t("settings.search")))
+            .accessible_name(lang.t("settings.search"));
         if ui.input_mut(|i| i.consume_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::F))) {
             edit.request_focus();
         }

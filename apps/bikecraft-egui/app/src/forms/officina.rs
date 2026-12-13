@@ -2684,6 +2684,13 @@ mod tests {
         let panel = app.panel().unwrap();
         assert_eq!(panel.draft.len(), app.form().unwrap().fields.len());
         assert_eq!(panel.error.as_deref(), Some(app.lang().t("miter.pack.none")));
+        {
+            use egui_kittest::kittest::Queryable;
+            let message = app.lang().t("miter.pack.none");
+            let mut h = egui_kittest::Harness::new_ui(|ui| crate::a11y::update(&mut app, ui.ctx()));
+            h.run();
+            h.get_by_role_and_label(egui::Role::Alert, message);
+        }
         app.form_select("paper", "letter".into());
         assert!(app.panel().unwrap().error.is_none());
     }

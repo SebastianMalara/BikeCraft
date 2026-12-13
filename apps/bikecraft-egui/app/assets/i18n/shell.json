@@ -647,6 +647,14 @@
     "fr": "Moteur et boîte de vitesses",
     "pt": "Motor e caixa de velocidades"
   },
+  "primary_applied": {
+    "it": "Dimensioni principali applicate.",
+    "en": "Primary dimensions applied.",
+    "de": "Hauptmaße übernommen.",
+    "es": "Dimensiones principales aplicadas.",
+    "fr": "Dimensions principales appliquées.",
+    "pt": "Dimensões principais aplicadas."
+  },
   "cmd.primary": {
     "it": "Dimensioni principali",
     "en": "Primary dimensions",

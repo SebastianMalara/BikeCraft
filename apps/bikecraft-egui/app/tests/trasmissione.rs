@@ -1155,9 +1155,10 @@ fn narrow_chainline_badges_focus_selected_sprockets_in_order() {
     a.open_command("chainline");
     h.run();
     for letter in ["B", "A"] {
-        h.get_by_role_and_label(egui::Role::Button, letter).click();
-        h.run();
         let key = if letter == "A" { "chainrings" } else { "cassette" };
+        let name = format!("{letter} — {}", app(&mut h).form().unwrap().field(key).unwrap().label);
+        h.get_by_role_and_label(egui::Role::Button, &name).click();
+        h.run();
         assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))));
     }
     h.key_press(Key::Tab);

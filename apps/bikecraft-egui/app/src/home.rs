@@ -122,6 +122,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         let mut y = top;
         let title = ui.painter().layout_no_wrap(lang.t("start").into(), theme::font_semibold(size::FONT_START_TITLE), t.text);
         let th = title.size().y;
+        let heading = ui.interact(Rect::from_min_size(pos2(left, y), title.size()), ui.unique_id().with("start"), egui::Sense::hover());
+        heading.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, lang.t("start")));
+        ui.ctx().accesskit_node_builder(heading.id, |n| n.set_level(1));
         ui.painter().galley(pos2(left, y), title, t.text);
         y += th + 22.0;
 

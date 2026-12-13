@@ -198,7 +198,14 @@ pub struct ParamPanel {
 impl ParamPanel {
     fn new(cmd: &'static str, target: Option<&'static str>, workspace: usize) -> Self {
         static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
+        Self {
+            cmd,
+            target,
+            workspace,
+            focus: (cmd == "primary").then_some(0),
+            opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            ..Default::default()
+        }
     }
 }
 
@@ -442,6 +449,7 @@ pub struct Toast {
     pub text: String,
     pub kind: ToastKind,
     pub at: f64,
+    pub(crate) paused_at: Option<f64>,
     pub undo: Option<u64>,
 }
 
@@ -455,6 +463,7 @@ pub enum Prompt {
 }
 
 pub struct BikeCraftApp {
+    pub(crate) announcements: crate::a11y::Announcements,
     pub engine: Engine,
     pub settings: Settings,
     #[cfg(target_family = "wasm")]
@@ -648,6 +657,7 @@ impl BikeCraftApp {
             dialog_focus: DialogFocus::default(),
             about_open: false,
             wizard: None,
+            announcements: Default::default(),
             toasts: Vec::new(),
             prompt: None,
             close_after_save: None,
@@ -825,7 +835,8 @@ impl BikeCraftApp {
         let text = text.into();
         // The same message again restarts its timer instead of stacking.
         self.toasts.retain(|t| t.text != text);
-        self.toasts.push(Toast { text, kind, at: now_ms(), undo: None });
+        self.announcements.toast = true;
+        self.toasts.push(Toast { text, kind, at: now_ms(), paused_at: None, undo: None });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
@@ -1359,6 +1370,7 @@ impl BikeCraftApp {
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
         self.cancel_drag();
+        self.announcements.retry();
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             if !self.panel_pending() {
@@ -1384,7 +1396,7 @@ impl BikeCraftApp {
             if text.trim() == self.field_text(f) {
                 continue;
             }
-            let Ok(v) = text.trim().replace(',', ".").parse::<f64>() else {
+            let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, text) else {
                 let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
                 if let Some(p) = self.panel_mut() {
                     p.error = Some(msg);
@@ -1403,6 +1415,7 @@ impl BikeCraftApp {
                 let detail: Vec<&str> =
                     changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
                 self.commit(next, "params", &detail.join(" "));
+                self.announcements.status(lang.t("primary_applied"));
                 true
             }
             Err(e) => {
@@ -1673,6 +1686,7 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_drag();
+        self.announcements.retry();
         if key == "edit_profile" {
             if self.panel_pending() {
                 return;
@@ -1723,7 +1737,7 @@ impl BikeCraftApp {
             return true;
         }
         let name = lang.t(bikecraft_presentation::standard_dimensions::message(id));
-        let Ok(v) = text.replace(',', ".").parse::<f64>() else {
+        let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, &text) else {
             let msg = lang.f("field_invalid", &[("field", name), ("text", &text)]);
             if let Some(p) = self.panel_mut() {
                 p.error = Some(msg);
@@ -1736,6 +1750,7 @@ impl BikeCraftApp {
             Ok(next) => {
                 let detail = format!("{} {}", bikecraft_presentation::standard_dimensions::code(id), self.value_text(id, value));
                 self.commit(next, "dimension", &detail);
+                self.announcements.status(lang.t("fit.applied"));
                 true
             }
             Err(e) => {
@@ -1917,6 +1932,7 @@ impl BikeCraftApp {
             Action::Undo => {
                 if self.drag.is_none() && self.doc().history.can_undo() {
                     self.go_to(self.doc().history.current() - 1);
+                    self.announcements.status(self.lang().t("undo"));
                 }
             }
             Action::Redo => {
@@ -2643,6 +2659,7 @@ impl BikeCraftApp {
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
         crate::forms::componenti::deferred::frame(self, ui.ctx());
+        crate::a11y::update(self, &ctx);
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]

@@ -126,5 +126,8 @@ pub fn recent_row(ui: &Ui, rect: Rect, name: &str, path: &str, when: &str, kind:
 /// A section title on the start page ("Nuovo", "Recenti", "Progetti di partenza").
 pub fn section_title(ui: &Ui, at: egui::Pos2, text: &str) {
     let t = theme::tokens(ui.ctx());
-    ui.painter().text(at, Align2::LEFT_TOP, text, theme::font_semibold(size::FONT_SUBTITLE), t.text);
+    let rect = ui.painter().text(at, Align2::LEFT_TOP, text, theme::font_semibold(size::FONT_SUBTITLE), t.text);
+    let heading = ui.interact(rect, ui.unique_id().with(("section", text)), Sense::hover());
+    heading.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, text));
+    ui.ctx().accesskit_node_builder(heading.id, |n| n.set_level(2));
 }

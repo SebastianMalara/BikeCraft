@@ -15,6 +15,8 @@ use crate::io::Action;
 
 fn bar_icon(ui: &Ui, rect: Rect, icon: &str, tip: &str, enabled: bool, t: &bikecraft_ui_kit::Tokens) -> bool {
     if !enabled {
+        let response = ui.interact(rect, ui.unique_id().with(("disabled", icon)), egui::Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, tip));
         icons::paint(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.app_bar_dim.gamma_multiply(0.5));
         return false;
     }
@@ -183,13 +185,20 @@ fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32) -> 
     );
     icons::paint(ui, Rect::from_center_size(pos2(rect.right() - 10.0, cy), vec2(10.0, 10.0)), "chevron-down", t.app_bar_dim);
     let resp = resp.on_hover_text(lang.t("language_menu"));
-    egui::Popup::menu(&resp).show(|ui| {
+    let popup = egui::Popup::menu(&resp).show(|ui| {
+        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| n.set_role(egui::Role::ListBox));
         ui.set_min_width(160.0);
         for l in Lang::ALL {
-            if ui.selectable_label(l == lang, l.native_name()).clicked() {
+            let option = ui.selectable_label(l == lang, l.native_name());
+            crate::a11y::option(&option, l == lang);
+            if option.clicked() {
                 app.send(Action::SetLang(l));
             }
         }
+    });
+    ui.ctx().accesskit_node_builder(resp.id, |n| {
+        n.set_value(lang.native_name());
+        n.set_expanded(popup.is_some());
     });
     rect.left()
 }
@@ -263,7 +272,7 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         .scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
             ui.visuals_mut().override_text_color = Some(t.app_bar_text);
             ui.visuals_mut().weak_text_color = Some(t.app_bar_dim);
-            ui.add(edit)
+            ui.add(edit).accessible_name(lang.t("search"))
         })
         .inner;
     if resp.changed() {
@@ -373,8 +382,9 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     }
 }
 
-fn modal_title(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_HEADING)));
+pub(crate) fn modal_title(ui: &mut Ui, text: &str) {
+    let title = ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_HEADING)));
+    crate::a11y::heading(ui, &title, text);
 }
 
 /// Pending-changes question, unsaved changes on close or quit, bikegeocalc link, About.
@@ -486,7 +496,8 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.set_width(440.0);
             modal_title(ui, lang.t("paste_link"));
             ui.add_space(8.0);
-            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"));
+            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"))
+                .accessible_name(lang.t("paste_link"));
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::button(ui, lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()).clicked() {
@@ -508,7 +519,8 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
         let mut close = false;
         egui::Modal::new(Id::NULL.with("about")).show(&ctx, |ui| {
             ui.set_width(420.0);
-            ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
+            let title = ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
+            crate::a11y::heading(ui, &title, "BikeCraft");
             ui.label(env!("CARGO_PKG_VERSION"));
             ui.add_space(8.0);
             ui.label(RichText::new(lang.t("about_credits")).size(size::FONT_BODY));
@@ -743,11 +755,13 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
         for (i, model) in csv.models.iter().enumerate() {
             ui.horizontal(|ui| {
                 let mut on = csv.chosen.contains(&i);
-                if ui.checkbox(&mut on, "").changed() {
+                let check = ui.checkbox(&mut on, "");
+                let label = RichText::new(model.label(lang)).color(if i == csv.shown { t.accent } else { t.text });
+                let show = ui.selectable_label(i == csv.shown, label);
+                if check.labelled_by(show.id).changed() {
                     change = Some(CsvChange::Choose(i, on));
                 }
-                let label = RichText::new(model.label(lang)).color(if i == csv.shown { t.accent } else { t.text });
-                if ui.selectable_label(i == csv.shown, label).clicked() {
+                if show.clicked() {
                     change = Some(CsvChange::Show(i));
                 }
             });
@@ -760,13 +774,16 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
 pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let now = now_ms();
     let life = |t: &crate::app::Toast| if t.kind == ToastKind::Error || t.undo.is_some() { 8000.0 } else { 4000.0 };
-    app.toasts.retain(|t| now - t.at < life(t));
+    app.toasts.retain(|t| t.paused_at.unwrap_or(now) - t.at < life(t));
     if app.toasts.is_empty() {
         return;
     }
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     let screen = ui.ctx().content_rect();
-    let free = Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - 48.0));
+    let inset = 48.0_f32;
+    #[cfg(target_family = "wasm")]
+    let inset = inset.max(crate::selfhost::toast_inset() / ui.ctx().zoom_factor());
+    let free = Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - inset));
     let active = app.docs.get(app.active).map(|d| d.id);
     let undo = app.lang().t("undo");
     let items: Vec<toast::Item> = app
@@ -779,11 +796,20 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ToastKind::Success => Lead::Done,
                 ToastKind::Error => Lead::Error,
             },
-            left: (1.0 - (now - t.at) / life(t)) as f32,
+            left: (1.0 - (t.paused_at.unwrap_or(now) - t.at) / life(t)) as f32,
             action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| undo),
         })
         .collect();
-    if let Some((i, action)) = toast::column(ui, free, &items) {
+    let mut paused = vec![false; items.len()];
+    let closed = toast::column(ui, free, &items, app.lang().t("common.close"), |i| paused[i] = true);
+    for (toast, pause) in app.toasts.iter_mut().zip(paused) {
+        if pause {
+            toast.paused_at.get_or_insert(now);
+        } else if let Some(start) = toast.paused_at.take() {
+            toast.at += now - start;
+        }
+    }
+    if let Some((i, action)) = closed {
         app.toasts.remove(i);
         if action {
             app.run(Action::Undo, ui.ctx());
