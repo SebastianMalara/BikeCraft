@@ -770,8 +770,10 @@ fn seat_source(spec: &FrameSpec, frame: &Value) -> CoreResult<Value> {
             section["kind"] != "round"
                 || (section["width_mm"].as_f64().expect("resolved width") - first).abs() > EPS
         }) {
-            return Err(CoreError::geometry(
-                "Miter development requires a round seat target of constant outer diameter",
+            return Err(CoreError::new(
+                "miter_seat_source",
+                "/payload/document/geometry/tube_overrides/seat_tube",
+                "The seat tube needs a constant round outside diameter for this bottom bracket wrap.",
             ));
         }
         let segments = custom["path"]["segments"]

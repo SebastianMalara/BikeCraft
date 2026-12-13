@@ -1299,3 +1299,18 @@ fn tandem_contents_keep_stock_in_the_tube_column() {
     assert!(first["spec"].as_str().unwrap().contains("mm"));
     assert!(pack["templates"][0]["geometry"].to_string().contains("STOKER SEAT TUBE"));
 }
+
+#[test]
+fn oval_seat_explains_the_bottom_bracket_requirement() {
+    let mut a = app(Lang::En);
+    let mut doc = studio(&a.engine, "project.new", json!({"preset":"road"}))["document"].clone();
+    doc["geometry"]["tube_overrides"]["seat_tube"] = json!({"source":"Oval","stock_length_mm":900,
+        "stations":[{"kind":"oval","s_mm":0,"width_mm":32,"height_mm":28,"wall_mm":1},
+                    {"kind":"oval","s_mm":900,"width_mm":32,"height_mm":28,"wall_mm":1}]});
+    open(&mut a, doc);
+    a.open_command("miter_templates");
+    assert_eq!(
+        a.form().unwrap().field("joint").unwrap().unavailable["seat_bb"],
+        "The seat tube needs a constant round outside diameter for this bottom bracket wrap."
+    );
+}

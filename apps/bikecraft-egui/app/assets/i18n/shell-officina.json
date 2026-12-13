@@ -1,4 +1,12 @@
 {
+  "miter.error.seatSource": {
+    "it": "Per questa dima al movimento centrale il piantone deve avere sezione circolare e diametro esterno costante.",
+    "en": "The seat tube needs a constant round outside diameter for this bottom bracket wrap.",
+    "de": "Für diese Tretlagerschablone muss das Sitzrohr rund sein und einen konstanten Außendurchmesser haben.",
+    "es": "Para esta plantilla del pedalier, el tubo del sillín debe ser redondo y de diámetro exterior constante.",
+    "fr": "Pour ce gabarit de pédalier, le tube de selle doit être rond et de diamètre extérieur constant.",
+    "pt": "Para este molde do movimento pedaleiro, o tubo do selim deve ser redondo e de diâmetro externo constante."
+  },
   "shop.tubeSheets": {
     "it": "Schede di taglio dei tubi",
     "en": "Tube shop sheets",
