@@ -1987,3 +1987,17 @@ fn curved_and_lofted_stays_are_drilled_at_the_wrap_coordinates() {
         }
     }
 }
+
+#[test]
+fn loose_extra_wraps_name_both_hosts() {
+    let r = resources();
+    let mut doc = road(&r);
+    doc["geometry"]["topology"] = json!({"extra_tubes":[{"id":"brace",
+        "start":{"tube":"seat_tube","fraction":0.55},"end":{"tube":"head_tube","fraction":0.45},
+        "diameter_mm":18.0,"wall_mm":1.0}]});
+    for (end, label) in [("start", "End 1 · Seat tube"), ("end", "End 2 · Head tube")] {
+        let study = miter(&doc, &format!("extra:brace:{end}"), json!({}), &r);
+        let svg = study["template_svg"].as_str().unwrap();
+        assert!(svg.contains("BRACE") && svg.contains(label), "{label}");
+    }
+}

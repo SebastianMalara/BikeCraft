@@ -914,6 +914,13 @@ impl<'a> Template<'a> {
             ""
         };
         label(12., 14., 14., format!("{}{drive}", tube.to_uppercase()));
+        if let Some(id) = self
+            .joint
+            .strip_prefix("extra:")
+            .and_then(|s| s.split(':').next())
+        {
+            label(112., 14., 9., id.into());
+        }
         if !side.is_empty() {
             label(155., 14., 20., side.into());
             notes.strokes.push((

@@ -1333,3 +1333,27 @@ fn print_preview_and_curved_bridge_stock() {
     let pack = officina::pack_preview(&a).unwrap();
     assert!(pack["rows"].as_array().unwrap().iter().any(|r| r["spec"].as_str().unwrap().contains("12 × 10 × 1.2")));
 }
+
+#[test]
+fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
+    for (family, id, first, second) in
+        [("tandem", "timing-boom", "BB shell", "Captain BB"), ("long_john", "output-arm", "Steering column", "Steering rod")]
+    {
+        let mut a = app(Lang::En);
+        let project = studio(&a.engine, "project.special_frame.apply", json!({"family":family,"variant":"diamond"}));
+        open(&mut a, project["document"].clone());
+        a.open_command("miter_templates");
+        let pack = officina::pack_preview(&a).unwrap();
+        for (end, host) in [(1, first), (2, second)] {
+            let label = format!("End {end} · {host}");
+            assert!(
+                pack["templates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|t| t["tube"] == id && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
+                "{family} {label}"
+            );
+        }
+    }
+}
