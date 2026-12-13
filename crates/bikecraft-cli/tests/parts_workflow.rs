@@ -509,6 +509,28 @@ fn cli_and_mcp_enforce_revised_part_rules() {
         .iter()
         .any(|issue| issue["code"] == "invalid_type"
             && issue["path"] == "/sources/1/measurement/covers"));
+    malformed["sources"][1]["measurement"]["covers"] = json!(["thickness.99"]);
+    for (profile, key, status) in [("draft", "warnings", 0), ("local", "errors", 1)] {
+        let report = cli.call(
+            &["validate", "-", "--profile", profile, "--json"],
+            Some(&malformed),
+            status,
+        );
+        assert_eq!(
+            report,
+            mcp.call(
+                "parts_validate",
+                json!({"part":malformed,"profile":profile}),
+                false
+            )
+        );
+        assert!(report[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|issue| issue["code"] == "unknown_path"
+                && issue["path"] == "/sources/1/measurement/covers/0"));
+    }
     malformed["sources"][1]["measurement"]["covers"] = json!(["thickness.1"]);
     malformed["sources"][0]["url"] = json!("file:///tmp/synthetic-tube.pdf");
     let rejected = mcp.call("parts_draft_create", json!({"part":malformed}), true);
@@ -551,6 +573,30 @@ fn cli_and_mcp_enforce_revised_part_rules() {
         assert_eq!(solved["tubes"]["top_tube"]["stock"]["code"], pin);
     }
 
+    let proposal = apply(&cli);
+    let pin = proposal["pin"].as_str().unwrap();
+    assert!(pin.len() > 80);
+    let workshop = mcp.call(
+        "frame_workshop",
+        json!({
+            "document":proposal["document"], "stock":{"kerf_mm":2.5,"pieces":[
+                {"spec":pin,"length_mm":700,"quantity":1,"location":"Rack A"}
+            ]}
+        }),
+        false,
+    );
+    assert!(workshop["stock_plan"]["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|bar| bar["source"] == "hand"
+            && bar["spec"] == pin
+            && bar["cuts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|cut| cut["member"] == "top_tube")));
+
     let station =
         |s| json!({"s_mm":s,"kind":"round","width_mm":31.8,"height_mm":31.8,"wall_mm":0.9});
     let mut custom = original;
@@ -576,6 +622,56 @@ fn cli_and_mcp_enforce_revised_part_rules() {
             true
         ),
         refusal.trim()
+    );
+}
+
+#[test]
+fn pinned_presets_require_their_link_and_copy_over_mcp() {
+    let temp = tempfile::tempdir().unwrap();
+    let cli = Cli::new(temp.path());
+    let mut mcp = Mcp::new(&cli);
+    let mut fork = datasheet_draft();
+    repair(&mut fork);
+    cli.call(&["import", "-"], Some(&fork), 0);
+    let base = document();
+    let proposal = mcp.call(
+        "part_apply",
+        json!({"document":base,"ref":FORK,"slot":"fork"}),
+        false,
+    );
+    let pinned = &proposal["document"];
+    let snapshot = &pinned["component_presets"]["fork"];
+    let pin = proposal["pin"].as_str().unwrap();
+    let copy = &pinned["frame"]["geometry"]["parts_used"][pin]["part"];
+    assert_eq!(snapshot["part"]["origin"], "user");
+    assert_eq!(snapshot["part"]["revision"], copy["revision"]);
+    assert!(pin.ends_with(snapshot["part"]["digest"].as_str().unwrap()));
+
+    let mut without_link = pinned.clone();
+    without_link["component_presets"]["fork"]
+        .as_object_mut()
+        .unwrap()
+        .remove("part");
+    mcp.call("assembly_solve", json!({"document":without_link}), true);
+    let catalog_apply = |mcp: &mut Mcp, document: &Value| {
+        mcp.call(
+            "core_execute",
+            json!({
+                "request":{"contract_version":1,"operation":"component.catalog_apply",
+                    "payload":{"document":document,"slot":"fork","snapshot":snapshot}}
+            }),
+            false,
+        )
+    };
+    let refused = catalog_apply(&mut mcp, &base);
+    assert_eq!(refused["ok"], false);
+    assert_eq!(refused["errors"][0]["path"], "/payload/snapshot");
+    let accepted = catalog_apply(&mut mcp, pinned);
+    assert_eq!(accepted["ok"], true, "{accepted}");
+    mcp.call(
+        "assembly_solve",
+        json!({"document":accepted["result"]["document"]}),
+        false,
     );
 }
 

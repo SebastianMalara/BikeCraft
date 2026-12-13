@@ -42,8 +42,9 @@ references. The launch configuration controls the directory.
    section, URL or bare filename, official status and hash if available.
    Use separate source entries for fields on different pages. Document URLs
    use HTTP or HTTPS and carry no credentials. For a measurement, use
-   `measurement.covers` to list the measured fields, such as `thickness.1`.
-   Leave missing facts absent or null.
+   `measurement.covers` to list measured values present in the record,
+   such as `thickness.1`. Unknown fields are warnings while drafting and
+   block confirmation. Leave missing facts absent or null.
 2. Run `parts_validate` with the `local` profile to find readiness errors.
    Call `parts_draft_create` or run
    `bikecraft parts new --kind fork --file draft.bcpart.json`. A draft may
@@ -72,8 +73,12 @@ references. The launch configuration controls the directory.
    a curated component has several project variants. Project tool schemas
    accept the `geometry.parts_used` snapshots and tube assignment revisions
    carried by proposals. A pinned tube keeps its digest as part of its stock
-   key and uses its declared material. A user tube can be applied to an
-   existing slot after removing any custom profile for that slot.
+   key and uses its declared material. Pass the full key as `stock.pieces[].spec`
+   in `frame_workshop` to match stock in hand. A stock tube can be applied to
+   an existing slot after removing any custom profile for that slot. A
+   pinned preset carries its `part` link and the corresponding project
+   copy. Use `part_apply` to mount the part in another project and pin its
+   copy there.
 
 ### Transfer and storage
 
