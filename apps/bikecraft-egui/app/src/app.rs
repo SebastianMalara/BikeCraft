@@ -975,6 +975,7 @@ impl BikeCraftApp {
     /// Save document `i`: straight to its file on native, else through the dialog
     /// (a download in the browser). The result arrives as `Msg::Saved`.
     pub fn save_doc(&mut self, i: usize, ctx: &egui::Context, ask: bool) {
+        crate::workspace::clear_plan_nudges(ctx);
         let Some(d) = self.docs.get(i) else { return };
         // The committed document, byte-identical to what Studio would save.
         let bytes = bikecraft_host::project::save(d.history.document());
@@ -1004,8 +1005,12 @@ impl BikeCraftApp {
     }
 
     pub(crate) fn commit_step(&mut self, document: Value, kind: &str, detail: &str) -> bool {
+        self.record_step(document, kind, detail, false)
+    }
+
+    pub(crate) fn record_step(&mut self, document: Value, kind: &str, detail: &str, replace_tip: bool) -> bool {
         let d = self.doc_mut();
-        let changed = d.history.commit(document, kind, detail);
+        let changed = if replace_tip { d.history.replace_unsaved_tip(document, kind, detail) } else { d.history.commit(document, kind, detail) };
         d.document = d.history.document().clone();
         if changed {
             let id = d.id;
@@ -1171,9 +1176,16 @@ impl BikeCraftApp {
         self.docs.get_mut(self.active).and_then(|d| d.panel.as_mut())
     }
 
+    pub(crate) fn plan_bend_dragging(&self) -> bool {
+        matches!(&self.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. }))
+    }
+
     /// The panel has typed values that differ from the document (or the
     /// kinematics window has edits it has not applied).
     pub fn panel_pending(&self) -> bool {
+        if self.plan_bend_dragging() && self.panel().is_some_and(|p| p.cmd == "chainstays") {
+            return false; // The drag starts with a clean form and displays a temporary value.
+        }
         if let Some(study) = self.panel().and_then(|p| p.study.as_ref()) {
             return study.window.has_edits();
         }

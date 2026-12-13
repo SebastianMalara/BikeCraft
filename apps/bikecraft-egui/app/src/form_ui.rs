@@ -541,6 +541,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             return;
         }
     }
+    let bend_drag = app.plan_bend_dragging() && app.panel().is_some_and(|p| p.cmd == "chainstays");
+    if bend_drag {
+        for (text, field) in draft.iter_mut().zip(&form.fields) {
+            *text = field.value.clone();
+        }
+    }
     let sketch = form.field("sketch").map(|_| section::sketch(app, ui, form, &draft));
     let form = sketch.as_ref().unwrap_or(form);
     let mut resize = None;
@@ -745,6 +751,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             ui.label(egui::RichText::new(h).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
         }
+    }
+    if bend_drag {
+        return; // The preview fields never become unapplied form edits.
     }
     if let Some((index, value, commit)) = resize {
         draft[index] = value;

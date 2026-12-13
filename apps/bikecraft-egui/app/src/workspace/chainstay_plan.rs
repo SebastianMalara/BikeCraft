@@ -4,7 +4,7 @@ use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf};
 use crate::forms::tubi::plan;
 use bikecraft_presentation::stay_plane::{self, Plan};
 use bikecraft_ui_kit::theme;
-use egui::{pos2, vec2, Align2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -48,6 +48,22 @@ impl PlanImage {
     }
 }
 
+#[derive(Clone, Copy)]
+struct NudgeGroup {
+    widget: Id,
+    generation: u64,
+    time: f64,
+    start: f64,
+}
+
+fn nudge_group_id() -> Id {
+    Id::NULL.with("plan-bend-nudges")
+}
+
+pub(crate) fn clear_nudges(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<NudgeGroup>(nudge_group_id()));
+}
+
 pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, free: Rect, covered: &[Rect]) {
     let side = plan::selected_side(app);
     let role = format!("chain_{side}");
@@ -58,7 +74,13 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         i.multi_touch().is_some() || i.events.iter().any(|e| matches!(e, egui::Event::Touch { phase: egui::TouchPhase::Cancel, .. }))
     });
     let (pos, down, space) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.key_down(Key::Space)));
-    let bend_drag = matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. }));
+    let bend_drag = app.plan_bend_dragging();
+    let focused = ui.memory(|m| m.focused());
+    if ui.input(|i| i.pointer.any_pressed())
+        || ui.data(|d| d.get_temp::<NudgeGroup>(nudge_group_id())).is_some_and(|group| Some(group.widget) != focused)
+    {
+        clear_nudges(ui.ctx());
+    }
     if touch_navigation {
         app.cancel_drag();
     } else if bend_drag {
@@ -75,7 +97,11 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         let title = banner(&painter, free, free.top() + 8.0, title, ink, app.tokens.drawing.bg);
         let scene = &app.doc().drawing.scene;
         let unavailable = if scene["effective_geometry"]["chainstay_layout"] == "legacy_yoke" { "plan.yoke" } else { "plan.na" };
-        banner(&painter, free, title.bottom() + 5.0, lang.t(unavailable), ink, app.tokens.drawing.bg);
+        let mut y = title.bottom() + 5.0;
+        for text in plan::clearances(lang, app.settings.units, scene, &role) {
+            y = banner(&painter, free, y, &text, ink, app.tokens.drawing.bg).bottom() + 4.0;
+        }
+        warning_banner(app, &painter, free, y, lang.t(unavailable));
         return;
     };
     let projection = &plan.projection;
@@ -93,26 +119,26 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
     // Top-down projection uses -Y as drawing Y, keeping the rear axle on the left.
     let painter = ui.painter().with_clip_rect(free);
-    let mut banner_y = banner(&painter, free, free.top() + 8.0, title, ink, app.tokens.drawing.bg).bottom() + 5.0;
     let side_label = |side: &str| lang.t(if side == "drive" { "plan.driveR" } else { "plan.leftL" });
+    let bg = app.tokens.drawing.bg;
+    let warning = app.tokens.warning;
+    let unit = app.settings.units;
+    let top_side = edge_label(&painter, free, side_label("left"), ink, bg, false);
+    edge_label(&painter, free, side_label("drive"), ink, bg, true);
+    let mut header = free;
+    header.max.x = top_side.left() - 6.0;
+    let mut banner_y = banner(&painter, header, free.top() + 8.0, title, ink, bg).bottom() + 5.0;
     let mode = if plan::independent(app) { "plan.independent" } else { "plan.linked" };
     let text = format!("{} · {}", side_label(side), lang.t(mode));
-    banner_y = banner(&painter, free, banner_y, &text, ink, app.tokens.drawing.bg).bottom() + 5.0;
-    for (y, side) in [(-half, "left"), (half, "drive")] {
-        let at = to_screen([projection.axle_x as f32, y]);
-        painter.text(
-            at,
-            Align2::LEFT_CENTER,
-            side_label(side),
-            theme::font_semibold(12.0),
-            if side == plan::selected_side(app) { app.tokens.accent } else { ink },
-        );
+    banner_y = banner(&painter, free, banner_y.max(top_side.bottom()), &text, ink, bg).bottom() + 4.0;
+    for (text, warn) in plan::clearance_labels(lang, unit, projection, side == "drive") {
+        banner_y = banner(&painter, free, banner_y, &text, if warn { warning } else { ink }, bg).bottom() + 2.0;
     }
 
     let scene = &app.doc().drawing.scene;
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
     let bends = config["bends"].as_array().cloned().unwrap_or_default();
-    let active = matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. }));
+    let active = app.plan_bend_dragging();
     let pending = !active && app.panel_pending();
     let notice = if plan::locked(scene) {
         Some(lang.t("plan.locked").to_owned())
@@ -125,17 +151,14 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     } else {
         None
     };
-    let warning = app.tokens.warning;
-    let bg = app.tokens.drawing.bg;
     if let Some(notice) = notice {
-        banner(&painter, free, banner_y, &notice, warning, bg);
+        warning_banner(app, &painter, free, banner_y, &notice);
         return;
     }
-    let unit = app.settings.units;
     let mut notices = Vec::new();
     for (index, bend) in bends.iter().enumerate() {
         let y = bend["offset_y_mm"].as_f64().unwrap_or(0.0);
-        let z = bend["offset_z_mm"].as_f64().unwrap_or(0.0);
+        let z = plan::vertical_offset(bend["offset_z_mm"].as_f64().unwrap_or(0.0));
         let warning = if y == 0.0 || projection.bend_vertices.get(index).is_none_or(Option::is_none) {
             Some(lang.t("plan.sideOnly").to_owned())
         } else if z != 0.0 {
@@ -148,7 +171,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
     }
     for text in notices {
-        banner_y = banner(&painter, free, banner_y, &text, warning, bg).bottom() + 4.0;
+        banner_y = warning_banner(app, &painter, free, banner_y, &text).bottom() + 4.0;
     }
 
     if touch_navigation {
@@ -192,13 +215,13 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
         painter.circle(at, 6.0, bg, Stroke::new(if highlighted { 2.0 } else { 1.5 }, accent));
         painter.line_segment([at - vec2(0.0, 3.0), at + vec2(0.0, 3.0)], Stroke::new(1.0, accent));
-        painter.text(at + vec2(9.0, 0.0), Align2::LEFT_CENTER, format!("B{}", index + 1), theme::font_semibold(12.0), accent);
+        bend_label(&painter, free, at, index + 1, ink, bg);
 
         if dragging {
             let live = app.doc().drawing.scene["effective_geometry"]["rear_triangle"]["stays"][&role]["bends"][index]["offset_y_mm"]
                 .as_f64()
                 .unwrap_or(offset);
-            hud(app, &painter, free, pos.unwrap_or(at), live, rejection, &role);
+            hud(app, &painter, free, pos.unwrap_or(at), live, rejection);
         }
         let Some(resp) = resp else { continue };
         let label = format!("{} B{} · {} ({})", side_label(side), index + 1, lang.t("plan.lateral"), unit.suffix());
@@ -226,7 +249,23 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
                 ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
                 let doc = app.doc();
                 match app.engine.move_plan_bend(&doc.document, &doc.drawing.scene, &id, offset + step) {
-                    Ok(next) => commit(app, next, &id, offset),
+                    Ok(next) => {
+                        let time = ui.input(|i| i.time);
+                        let group = ui
+                            .data(|d| d.get_temp::<NudgeGroup>(nudge_group_id()))
+                            .filter(|group| group.widget == resp.id && group.generation == app.generation && time - group.time <= 0.65);
+                        let start = group.map_or(offset, |group| group.start);
+                        let previous = app.doc().history.current();
+                        let changed = record_bend(app, next, &id, start, group.is_some());
+                        if changed && app.doc().history.current() >= previous && app.doc().history.can_undo() {
+                            ui.data_mut(|d| {
+                                d.insert_temp(nudge_group_id(), NudgeGroup { widget: resp.id, generation: app.generation, time, start })
+                            });
+                        } else {
+                            clear_nudges(ui.ctx());
+                        }
+                        ui.ctx().request_repaint();
+                    }
                     Err(error) => app.toast(limit(lang, &error), true),
                 }
                 break;
@@ -273,6 +312,10 @@ fn length(units: crate::settings::Units, mm: f64) -> String {
 }
 
 pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f64) {
+    record_bend(app, document, id, from, false);
+}
+
+fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, replace: bool) -> bool {
     let (side, index) = id.trim_start_matches("bend:chainstay_").split_once(':').expect("chainstay bend ID");
     let index: usize = index.parse().expect("bend index");
     let next = crate::engine::geometry(&document)["rear_triangle"]["stays"][format!("chain_{side}")]["bends"][index]["offset_y_mm"]
@@ -282,7 +325,7 @@ pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f6
     let units = app.settings.units;
     let side =
         if plan::independent(app) { lang.t(if side == "drive" { "plan.driveR" } else { "plan.leftL" }) } else { lang.t("plan.linked") };
-    app.commit(document, "node", &format!("{side} B{} · {} → {}", index + 1, length(units, from), length(units, next)));
+    app.record_step(document, "node", &format!("{side} B{} · {} → {}", index + 1, length(units, from), length(units, next)), replace)
 }
 
 fn limit(lang: crate::i18n::Lang, error: &str) -> String {
@@ -290,6 +333,7 @@ fn limit(lang: crate::i18n::Lang, error: &str) -> String {
         "Stay bends overlap or leave no tangent length" => "rear.error.bendOverlap",
         "Stay bend radius is too small for its section" => "rear.error.bendRadius",
         "Stay bend has no definable angle" => "rear.error.bendAngle",
+        crate::engine::Engine::ZERO_PLAN_OFFSET => "plan.zero",
         "Node no longer exists" => "plan.sideOnly",
         msg if msg.starts_with("Locked geometry fields cannot change: ") => "plan.locked",
         _ => "rear.error.bendDimensions",
@@ -297,22 +341,23 @@ fn limit(lang: crate::i18n::Lang, error: &str) -> String {
     format!("{} · {}", lang.t("plan.limit"), lang.t(key))
 }
 
-fn hud(app: &BikeCraftApp, painter: &Painter, free: Rect, pointer: Pos2, offset: f64, rejection: Option<&str>, role: &str) {
+fn hud(app: &BikeCraftApp, painter: &Painter, free: Rect, pointer: Pos2, offset: f64, rejection: Option<&str>) {
     let units = app.settings.units;
     let lang = app.lang();
     let drag = app.drag.as_ref().expect("bend drag");
     let shift = units.show(offset - drag.start_value);
     let precision = if units == crate::settings::Units::Inches { 3 } else { 2 };
     let offset = format!("{} {} ({shift:+.precision$})", lang.t("plan.lateral"), length(units, offset));
-    let gaps = plan::clearance_labels(lang, units, &app.doc().drawing.scene, role);
-    let mut text = format!("{offset}\n{}\n{}", gaps[0].0, gaps[1].0);
-    if let Some(error) = rejection {
-        text.push('\n');
-        text.push_str(&format!("⚠ {}", limit(lang, error)));
-    }
     let tokens = app.tokens;
-    let ink = if rejection.is_some() || gaps.iter().any(|(_, warning)| *warning) { tokens.warning } else { tokens.drawing.frame };
-    let galley = painter.layout(text, theme::font_semibold(12.0), ink, (free.width() - 24.0).max(1.0));
+    let ink = tokens.drawing.frame;
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap.max_width = (free.width() - 24.0).max(1.0);
+    let font = theme::font_semibold(12.0);
+    job.append(&offset, 0.0, egui::TextFormat::simple(font.clone(), ink));
+    if let Some(error) = rejection {
+        job.append(&format!("\n⚠ {}", limit(lang, error)), 0.0, egui::TextFormat::simple(font, tokens.warning));
+    }
+    let galley = painter.layout_job(job);
     let gap = if painter.ctx().input(|i| i.has_touch_screen()) { 44.0 } else { 28.0 };
     let y = pointer.y - gap - galley.size().y - 12.0;
     let y = if y < free.top() { pointer.y + gap } else { y };
@@ -323,6 +368,35 @@ fn hud(app: &BikeCraftApp, painter: &Painter, free: Rect, pointer: Pos2, offset:
     painter.rect_filled(rect, 5.0, tokens.drawing.bg);
     painter.rect_stroke(rect, 5.0, Stroke::new(1.0, ink), egui::StrokeKind::Inside);
     painter.galley(at + vec2(8.0, 6.0), galley, ink);
+}
+
+fn bend_label(painter: &Painter, free: Rect, at: Pos2, number: usize, ink: Color32, bg: Color32) {
+    if !free.contains(at) {
+        return;
+    }
+    let galley = painter.layout_no_wrap(format!("B{number}"), theme::font_semibold(12.0), ink);
+    let size = galley.size() + vec2(10.0, 4.0);
+    let right = at.x + 9.0;
+    let x = if right + size.x <= free.right() { right } else { at.x - 9.0 - size.x };
+    let max = (free.max - size).max(free.min);
+    let at = pos2(x, at.y - size.y / 2.0).clamp(free.min, max);
+    let rect = Rect::from_min_size(at, size);
+    painter.rect_filled(rect, 5.0, bg);
+    painter.galley(rect.min + vec2(5.0, 2.0), galley, ink);
+}
+
+fn edge_label(painter: &Painter, free: Rect, text: &str, ink: Color32, bg: Color32, bottom: bool) -> Rect {
+    let galley = painter.layout(text.to_owned(), theme::font_semibold(12.0), ink, (free.width() * 0.4 - 20.0).max(1.0));
+    let size = galley.size() + vec2(14.0, 8.0);
+    let y = if bottom { free.bottom() - size.y - 8.0 } else { free.top() + 8.0 };
+    let rect = Rect::from_min_size(pos2(free.right() - size.x - 12.0, y), size);
+    painter.rect_filled(rect, 5.0, bg);
+    painter.galley(rect.min + vec2(7.0, 4.0), galley, ink);
+    rect
+}
+
+fn warning_banner(app: &BikeCraftApp, painter: &Painter, free: Rect, y: f32, text: &str) -> Rect {
+    banner(painter, free, y, &format!("⚠ {text}"), app.tokens.warning, app.tokens.drawing.bg)
 }
 
 fn banner(painter: &Painter, free: Rect, y: f32, text: &str, ink: Color32, bg: Color32) -> Rect {

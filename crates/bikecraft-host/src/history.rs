@@ -101,6 +101,17 @@ impl History {
         true
     }
 
+    /// Extend the current gesture without changing the state it undoes to.
+    pub fn replace_unsaved_tip(&mut self, document: Value, kind: &str, detail: &str) -> bool {
+        if self.can_redo() || !self.can_undo() || !self.dirty() {
+            return self.commit(document, kind, detail);
+        }
+        self.steps.pop();
+        self.current -= 1;
+        self.commit(document, kind, detail);
+        true
+    }
+
     /// Move to step `index` (undo or redo several at once). False when out of range
     /// or already there.
     pub fn go_to(&mut self, index: usize) -> bool {
@@ -163,6 +174,26 @@ mod tests {
         h.mark_saved();
         assert!(!h.dirty());
         assert!(h.go_to(0) && h.dirty());
+    }
+
+    #[test]
+    fn replacing_a_gesture_preserves_its_start_and_the_saved_revision() {
+        let start = json!({"offset": -10.0});
+        let mut history = History::new(start.clone(), "opened", "", true);
+        history.commit(json!({"offset": -10.5}), "node", "");
+        history.replace_unsaved_tip(json!({"offset": -11.0}), "node", "");
+        assert_eq!(history.steps().len(), 2);
+
+        history.replace_unsaved_tip(start.clone(), "node", "");
+        assert_eq!(history.steps().len(), 1);
+        assert!(!history.dirty() && !history.can_redo());
+
+        history.commit(json!({"offset": -11.0}), "node", "");
+        history.mark_saved();
+        history.replace_unsaved_tip(json!({"offset": -11.5}), "node", "");
+        assert!(history.undo());
+        assert_eq!(history.document()["offset"], -11.0);
+        assert!(!history.dirty());
     }
 
     #[test]

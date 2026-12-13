@@ -866,17 +866,33 @@ fn chainstay_plan_handle_nudges_with_the_keyboard() {
     plan_press(&mut h, at, true);
     plan_press(&mut h, at, false);
     let original = bend(app(&mut h))["offset_y_mm"].as_f64().unwrap();
-    h.key_press(egui::Key::ArrowDown);
-    settle(&mut h);
+    let start = app(&mut h).doc().history.current();
+    let press = |h: &mut Harness<'static, State>, key, modifiers, after| {
+        let now = h.ctx.input(|i| i.time);
+        let input = h.input_mut();
+        input.time = Some(now + after);
+        input.events.push(Event::ModifiersChanged(modifiers));
+        for pressed in [true, false] {
+            input.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
+        }
+        h.step();
+    };
+    press(&mut h, egui::Key::ArrowDown, Modifiers::NONE, 0.05);
     assert_eq!(bend(app(&mut h))["offset_y_mm"], original - 0.5);
     let id = egui::Id::NULL.with(("plan-bend", app(&mut h).doc().id, "bend:chainstay_drive:0"));
     assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "focus stays on the bend after an edit");
-    h.key_down_modifiers(Modifiers::SHIFT, egui::Key::ArrowUp);
-    h.step();
+    press(&mut h, egui::Key::ArrowUp, Modifiers::SHIFT, 0.05);
     assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "focus stays on the bend during a fine nudge");
-    h.key_up_modifiers(Modifiers::SHIFT, egui::Key::ArrowUp);
-    settle(&mut h);
     assert_eq!(bend(app(&mut h))["offset_y_mm"], original - 0.4);
+    press(&mut h, egui::Key::ArrowDown, Modifiers::NONE, 0.05);
+    assert_eq!(app(&mut h).doc().history.current(), start + 1);
+    press(&mut h, egui::Key::ArrowDown, Modifiers::NONE, 0.8);
+    let a = app(&mut h);
+    assert_eq!(a.doc().history.current(), start + 2, "a pause starts a new undo step");
+    a.go_to(start + 1);
+    assert!((bend(a)["offset_y_mm"].as_f64().unwrap() - (original - 0.9)).abs() < 1e-8);
+    a.go_to(start);
+    assert_eq!(bend(a)["offset_y_mm"], original);
 }
 
 #[test]
@@ -900,4 +916,179 @@ fn chainstay_plan_screenshots() {
     plan_press(&mut h, destination, false);
     settle(&mut h);
     save(&mut h, "269-plan-after");
+    app(&mut h).settings.theme = bikecraft_egui::settings::ThemeMode::Dark;
+    settle(&mut h);
+    save(&mut h, "269-plan-dark");
+}
+
+fn plan_text<'a>(h: &'a Harness<'static, State>, matches: impl Fn(&str) -> bool) -> Option<&'a egui::epaint::TextShape> {
+    h.output().shapes.iter().find_map(|clipped| match &clipped.shape {
+        egui::Shape::Text(text) if matches(text.galley.text()) => Some(text),
+        _ => None,
+    })
+}
+
+fn edit_plan_bend(h: &mut Harness<'static, State>, key: &str, value: &str) {
+    let a = app(h);
+    let form = a.form().unwrap();
+    let i = form.fields.iter().position(|f| f.key == key).unwrap();
+    a.panel_mut().unwrap().draft[i] = value.into();
+    assert!(a.apply_panel());
+    settle(h);
+}
+
+#[test]
+fn plan_bend_pills_have_readable_contrast_in_both_themes() {
+    use bikecraft_egui::settings::ThemeMode;
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    app(&mut h).form_action("add_bend");
+    for theme in [ThemeMode::Light, ThemeMode::Dark] {
+        app(&mut h).settings.theme = theme;
+        settle(&mut h);
+        let tokens = app(&mut h).tokens;
+        for bend in ["B1", "B2"] {
+            let text = plan_text(&h, |s| s == bend).unwrap();
+            let text_rect = Rect::from_min_size(text.pos, text.galley.size());
+            let background = h.output().shapes.iter().find_map(|clipped| match &clipped.shape {
+                egui::Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.rect.width() < 50.0 => Some(rect.fill),
+                _ => None,
+            }).expect("bend label background pill");
+            let luminance = |c: egui::Color32| {
+                let rgb = egui::Rgba::from(c);
+                0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b()
+            };
+            assert_eq!(background.a(), 255);
+            assert_eq!(background, tokens.drawing.bg);
+            let ink = text.override_text_color.unwrap_or(text.galley.job.sections[0].format.color);
+            let ink = if ink == egui::Color32::PLACEHOLDER { text.fallback_color } else { ink };
+            let (a, b) = (luminance(ink), luminance(background));
+            assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+        }
+    }
+}
+
+#[test]
+fn plan_vertical_offset_ignores_catalogue_residue_and_warns_for_real_3d_bends() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let mut doc = a.doc().document.clone();
+    doc["frame"]["geometry"]["rear_triangle"]["stays"]["chain_drive"]["bends"][0]["offset_z_mm"] = (-7.1e-15).into();
+    a.commit(doc, "test", "");
+    settle(&mut h);
+    assert_eq!(app(&mut h).form().unwrap().field("bend:0:offset_z_mm").unwrap().value, "0.0");
+    assert!(plan_text(&h, |s| s.contains("3D bend")).is_none());
+    edit_plan_bend(&mut h, "bend:0:offset_z_mm", "6");
+    assert!(plan_text(&h, |s| s.starts_with("⚠ B1") && s.contains("3D bend") && s.contains("6.0 mm")).is_some());
+}
+
+#[test]
+fn plan_clearances_stay_visible_at_rest_and_update_on_keyboard_edits() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let (tyre, ring) = (Lang::En.t("rear.target.tyre"), Lang::En.t("plan.ring"));
+    let reading = |h: &Harness<'static, State>, label: &str| {
+        plan_text(h, |s| s.trim_start_matches("⚠ ").starts_with(label) && s.contains(" mm"))
+            .expect("visible numeric clearance").galley.text().to_owned()
+    };
+    let initial = [reading(&h, tyre), reading(&h, ring)];
+    let at = app(&mut h).probe.handles[0].center();
+    plan_press(&mut h, at, true);
+    plan_press(&mut h, at, false);
+    h.key_press(egui::Key::PageDown);
+    settle(&mut h);
+    assert_ne!([reading(&h, tyre), reading(&h, ring)], initial);
+
+    let mut nominal = project(Vec2::new(1650.0, 962.0), "metal_aluminium_gravel_m");
+    run(&mut nominal, "chainstays");
+    app(&mut nominal).form_select("diagram_view", "plan".into());
+    settle(&mut nominal);
+    assert!(reading(&nominal, Lang::En.t("plan.nominalTyre")).contains(" mm"));
+    assert!(plan_text(&nominal, |s| s.contains(Lang::En.t("plan.noRing"))).is_some());
+}
+
+#[test]
+fn plan_lateral_field_follows_the_live_drag_without_changing_the_draft() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let origin = a.probe.handles[0].center();
+    let destination = origin + Vec2::new(0.0, 12.5 * a.doc().plan_view.unwrap().scale);
+    let draft = a.panel().unwrap().draft.clone();
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, destination, false);
+    assert_eq!(app(&mut h).panel().unwrap().draft, draft);
+    assert!(!app(&mut h).panel_pending());
+    let panel = params(&mut h);
+    let has_field = |h: &Harness<'static, State>, value: &str| {
+        h.query_all_by_value(value).any(|field| panel.contains(field.rect().center()))
+    };
+    assert!(has_field(&h, "-22.5"));
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(has_field(&h, "-10.0"));
+}
+
+#[test]
+fn plan_side_labels_stay_at_the_canvas_edges_when_zooming_and_panning() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let positions = |h: &Harness<'static, State>| {
+        [Lang::En.t("plan.leftL"), Lang::En.t("plan.driveR")].map(|label| plan_text(h, |s| s == label).unwrap().pos)
+    };
+    let initial = positions(&h);
+    let a = app(&mut h);
+    let free = a.probe.layout.unwrap().free;
+    assert!(initial[0].y - free.top() < 20.0);
+    assert!(free.bottom() - initial[1].y < 40.0);
+    let old = a.doc().plan_view;
+    let at = a.probe.handles[0].center();
+    wheel(&mut h, at, 250.0);
+    h.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Point, delta: Vec2::new(80.0, 100.0), phase: TouchPhase::Move,
+        source: MouseWheelSource::Trackpad, modifiers: Modifiers::NONE,
+    });
+    settle(&mut h);
+    assert_ne!(app(&mut h).doc().plan_view, old);
+    assert_eq!(positions(&h), initial);
+}
+
+#[test]
+fn plan_warns_about_zero_and_colours_only_warning_rows() {
+    let mut h = harness(Vec2::new(1650.0, 962.0));
+    plan_fixture(&mut h);
+    let a = app(&mut h);
+    let at = a.probe.handles[0].center();
+    let target = at + Vec2::new(0.0, 12.5 * a.doc().plan_view.unwrap().scale);
+    plan_press(&mut h, at, true);
+    plan_motion(&mut h, target, false);
+    let tokens = app(&mut h).tokens;
+    let label = |key| Lang::En.t(key);
+    for (key, colour) in [("rear.target.tyre", tokens.drawing.frame), ("plan.ring", tokens.warning)] {
+        let line = plan_text(&h, |s| s.trim_start_matches("⚠ ").starts_with(label(key)) && s.contains(" mm")).unwrap();
+        assert_eq!(line.galley.job.sections[0].format.color, colour);
+        assert_eq!(line.galley.text().starts_with("⚠ "), colour == tokens.warning);
+    }
+    let scale = app(&mut h).doc().plan_view.unwrap().scale;
+    plan_motion(&mut h, at + Vec2::new(0.0, 300.0 * scale), false);
+    let hud = plan_text(&h, |s| s.contains(Lang::En.t("plan.lateral")) && s.contains(Lang::En.t("plan.limit"))).unwrap();
+    assert_eq!(hud.galley.job.sections[0].format.color, tokens.drawing.frame);
+    assert_eq!(hud.galley.job.sections[1].format.color, tokens.warning);
+    plan_press(&mut h, target, false);
+    edit_plan_bend(&mut h, "bend:0:offset_y_mm", "-0.5");
+    let at = app(&mut h).probe.handles[0].center();
+    plan_press(&mut h, at, true);
+    plan_press(&mut h, at, false);
+    h.key_press(egui::Key::ArrowUp);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(bend(a)["offset_y_mm"], -0.5);
+    assert!(a.toasts.iter().any(|toast| toast.text.contains(label("plan.zero"))));
+
+    let mut locked = a.doc().document.clone();
+    locked["frame"]["constraints"]["frame_locked"] = true.into();
+    a.commit(locked, "test", "");
+    settle(&mut h);
+    assert!(plan_text(&h, |s| s.starts_with("⚠ ") && s.contains(label("plan.locked"))).is_some());
 }

@@ -126,6 +126,7 @@ pub struct Plan {
     pub bb_width: f64,
     pub ring: Option<(usize, bool)>,
     pub gaps: Vec<Gap>,
+    pub nominal_tyre: bool,
     /// Projected bend vertices indexed in the order from the front attachment.
     pub bend_vertices: Vec<Option<[f32; 2]>>,
     pub centerline: Vec<[f32; 2]>,
@@ -152,7 +153,7 @@ pub fn plan(
     drive: bool,
 ) -> super::CoreResult<Plan> {
     let super::SolvedDrawing {
-        geometry,
+        mut geometry,
         spec,
         mut resolved,
         ..
@@ -163,6 +164,15 @@ pub fn plan(
         return Err(super::CoreError::validation(
             "The yoke layout has no stay plane",
         ));
+    }
+    // A bare frame can declare the same nominal tyre that this view draws.
+    // Evaluate that study envelope only when the stay path and width are known.
+    let nominal = (chain && resolved.is_none() && geometry["rear_triangle"].is_object())
+        .then(|| bikecraft_core::rear_clearance::nominal_tyre(&geometry["rear_triangle"], p(&geometry["points"]["rear_axle"]), &spec))
+        .flatten();
+    let nominal_tyre = nominal.is_some();
+    if let Some(clearance) = nominal {
+        geometry["rear_triangle"]["clearance"] = clearance;
     }
     let plane = pose(&geometry, family);
     let mut gaps = Vec::new();
@@ -279,6 +289,7 @@ pub fn plan(
         bb_width: spec.bb_width,
         ring,
         gaps,
+        nominal_tyre,
         bend_vertices,
         centerline,
     })

@@ -338,6 +338,11 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         let drop = c.geometry()["seat_stay_drop"].as_f64().or(Some(0.0));
         f.push(c.num("seat_stay_drop", "geometry.field.seat_stay_drop", Unit::Mm, drop).at(Anchor::Point("seat_top")));
     }
+    if chain && !f.schematic {
+        for field in &mut f.fields {
+            field.anchor = None;
+        }
+    }
     f
 }
 
@@ -366,6 +371,7 @@ fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
             }
             for (key, label, unit) in BEND_FIELDS {
                 let value = bend[key].as_f64().or_else(|| matches!(key, "offset_y_mm" | "offset_z_mm").then_some(0.0));
+                let value = if key == "offset_z_mm" { value.map(plan::vertical_offset) } else { value };
                 let mut field = c.num(&format!("bend:{i}:{key}"), label, unit, value).enabled(!locked);
                 if unit == Unit::Mm && c.units == crate::settings::Units::Inches {
                     if let Some(value) = value {
@@ -374,21 +380,27 @@ fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
                 }
                 f.push(field);
             }
+            let label = c.lang.f("rear.stay.removeBend", &[("index", &(i + 1).to_string())]);
+            f.push(Field::new(format!("remove_bend:{i}"), label, Kind::Button, "").enabled(!locked));
         }
         let count = stay["bends"].as_array().map_or(0, Vec::len);
         if count < 3 {
             f.push(Field::new("add_bend", c.t("plan.add"), Kind::Button, "").enabled(!locked));
         }
     }
-    let clearance = plan::clearances(c.lang, c.units, c.scene(), &role);
-    f.notes.push(clearance.join(" · "));
+    if f.schematic {
+        f.notes.push(plan::clearances(c.lang, c.units, c.scene(), &role).join(" · "));
+    }
 }
 
 fn chainstay_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let edit = match key {
         "add_bend" => json!({"view":"top"}),
         "unlock_catalog" => json!({"unlock_catalog":true}),
-        _ => return Ok(None),
+        key => match key.strip_prefix("remove_bend:").and_then(|index| index.parse::<usize>().ok()) {
+            Some(index) => json!({"remove":index}),
+            None => return Ok(None),
+        },
     };
     if app.panel_pending() {
         return Err(app.lang().t("plan.pending").into());

@@ -18,6 +18,7 @@ use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
 
 mod chainstay_plan;
+pub(crate) use chainstay_plan::clear_nudges as clear_plan_nudges;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     apply_pending_component(app, ui.ctx());

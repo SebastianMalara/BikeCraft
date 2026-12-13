@@ -567,8 +567,13 @@ impl Engine {
         Ok(next["document"].clone())
     }
 
+    pub(crate) const ZERO_PLAN_OFFSET: &str = "A zero lateral offset leaves no plan bend handle";
+
     /// Edit only the signed Y offset of a chainstay bend in the plan projection.
     pub(crate) fn move_plan_bend(&self, document: &Value, scene: &Value, id: &str, offset: f64) -> Result<Value, String> {
+        if offset.abs() < 1e-9 {
+            return Err(Self::ZERO_PLAN_OFFSET.into());
+        }
         let input = json!({"document": document, "view": "top", "node": id, "target": [0.0, 0.0],
                            "lateral_offset_mm": offset, "values": active_values(scene)});
         let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| e.message.clone())?;

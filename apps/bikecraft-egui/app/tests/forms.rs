@@ -692,7 +692,7 @@ fn stay_plans_keep_drafts_and_use_sheet_clearances() {
         let reading = format!("{:.2}", gap["lower_mm"].as_f64().unwrap());
         if cmd == "chainstays" {
             assert!(form.field("stay_plan").is_none(), "Project hosts the only chainstay plan");
-            assert!(form.notes.iter().any(|note| note.contains(&reading)));
+            assert!(form.fields.iter().all(|field| field.letter.is_none()), "plan fields omit the side schematic badges");
         } else {
             let field = form.field("stay_plan").unwrap();
             let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
@@ -714,7 +714,7 @@ fn stay_plan_explains_absent_ring_and_yoke() {
     a.form_select("diagram_view", "plan".into());
     let form = a.form().unwrap();
     assert!(form.field("stay_plan").is_none());
-    assert!(form.notes.iter().any(|note| note.contains(a.lang().t("plan.noRing"))));
+    assert!(form.notes.iter().all(|note| !note.contains(a.lang().t("plan.noRing"))), "clearance is shown on the canvas");
     set(a, "chainstay_layout", "legacy_yoke");
     apply_one(a);
     let form = a.form().unwrap();
@@ -787,4 +787,36 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     a.form_action("unlock_catalog");
     assert!(a.form().unwrap().field("unlock_catalog").is_none());
     assert!(a.form().unwrap().field("bend:0:offset_y_mm").is_some());
+}
+
+#[test]
+fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(a.load(doc, None, "test", false));
+    a.open_command("chainstays");
+    a.form_action("add_bend");
+    a.form_action("add_bend");
+    let before = a.doc().document.clone();
+    let step = a.doc().history.current();
+    let form = a.form().unwrap();
+    assert!(form.field("remove_bend:0").unwrap().enabled);
+    assert!(form.field("remove_bend:1").unwrap().enabled);
+    set(a, "wall_mm", "1.25");
+    a.form_action("remove_bend:0");
+    assert_eq!(a.doc().document, before);
+    assert!(a.panel_pending());
+    a.reset_draft();
+    a.form_action("remove_bend:0");
+    let stays = &geo(a)["rear_triangle"]["stays"];
+    let left = stays["chain_left"]["bends"].as_array().unwrap();
+    let drive = stays["chain_drive"]["bends"].as_array().unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(drive.len(), 1);
+    let before_stays = &engine::geometry(&before)["rear_triangle"]["stays"];
+    assert_eq!(drive[0], before_stays["chain_drive"]["bends"][1]);
+    assert_eq!(a.doc().history.current(), step + 1);
+    a.go_to(step);
+    assert_eq!(a.doc().document, before);
 }

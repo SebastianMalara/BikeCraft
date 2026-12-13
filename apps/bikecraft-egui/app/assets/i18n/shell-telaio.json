@@ -415,6 +415,22 @@
   "fr": "Appliquez ou annulez les modifications du panneau avant de continuer.",
   "pt": "Aplique ou cancele as alterações pendentes no painel antes de continuar."
  },
+ "plan.nominalTyre": {
+  "it": "Pneumatico posteriore (nominale)",
+  "en": "Rear tyre (nominal)",
+  "de": "Hinterreifen (Nennmaß)",
+  "es": "Neumático trasero (nominal)",
+  "fr": "Pneu arrière (nominal)",
+  "pt": "Pneu traseiro (nominal)"
+ },
+ "plan.zero": {
+  "it": "A 0 mm di scostamento laterale la maniglia esce dalla pianta. Usa il campo numerico per impostare il valore.",
+  "en": "At 0 mm lateral offset the handle disappears from plan view. Use the numeric field to set the value.",
+  "de": "Bei 0 mm seitlichem Versatz verschwindet der Griff aus der Draufsicht. Gib den Wert im Zahlenfeld ein.",
+  "es": "Con un desplazamiento lateral de 0 mm, el tirador desaparece de la planta. Ajusta el valor en el campo numérico.",
+  "fr": "À 0 mm de décalage latéral, la poignée disparaît de la vue en plan. Saisissez la valeur dans le champ numérique.",
+  "pt": "Com um deslocamento lateral de 0 mm, a alça desaparece da vista superior. Defina o valor no campo numérico."
+ },
  "plan.limit": {
   "it": "Limite raggiunto",
   "en": "Limit reached",
