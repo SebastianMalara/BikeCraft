@@ -1783,8 +1783,8 @@ fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
 }
 
 fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
-    check_cut(app, "pack")?;
     forget(app, &["pack_status"]);
+    check_cut(app, "pack")?;
     let run = new_pack(app)?;
     if let Some(diameters) = run.head {
         store(app, "head_diameters", json!(diameters).to_string());

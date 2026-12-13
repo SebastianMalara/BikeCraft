@@ -487,8 +487,12 @@ mod tests {
             assert!(officina::export(&mut app, "tube_sheets").is_err());
         }
         app.open_command("export_miter_pack");
+        let previous = app.lang().t("miter.pack.exported").to_string();
+        app.panel_mut().unwrap().sel.insert("pack_status".into(), previous.clone());
         app.form_action("pack");
         assert!(app.panel().unwrap().error.is_some());
         assert!(officina::pack_progress(&app).is_none());
+        app.form_select("paper", "letter".into());
+        assert!(!app.form().unwrap().notes.contains(&previous));
     }
 }
