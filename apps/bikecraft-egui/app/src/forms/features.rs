@@ -283,6 +283,24 @@ fn build(c: &Ctx) -> Form {
     f
 }
 
+pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
+    match id {
+        "fork_crown" => lang.t("annotation.datum.fork_crown").into(),
+        "front_tyre" => lang.t("useVariant.frontTire").into(),
+        _ => {
+            if let Some(mount) = id.strip_suffix("_bottle") {
+                return lang.f("bossAccess.bottle", &[("id", mount)]);
+            }
+            for suffix in ["_cage_1", "_cage_2", "_rail"] {
+                if let Some(mount) = id.strip_suffix(suffix) {
+                    return format!("{} · {mount}", lang.t("attachment.cage"));
+                }
+            }
+            id.into()
+        }
+    }
+}
+
 fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     let m = item.report;
     let v = item.value;
@@ -376,6 +394,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
         let check = &m["clearance"];
         f.info("r.clearance", "", c.t(&format!("pair.{}", check["status"].as_str().unwrap_or("missing_lever"))));
         if let Some(obstacle) = check["obstacle"].as_str() {
+            let obstacle = obstacle_label(c.lang, obstacle);
             let side = c.t(&format!("pair.{}", check["side"].as_str().unwrap_or_default()));
             let label = if check["contact"] == true { c.t("pair.contact") } else { c.t("pair.gap") };
             f.info("r.limit", &label, format!("{side} · {obstacle} · {}", mm(c, &check["gap_mm"])));
@@ -1035,7 +1054,7 @@ pub fn paint_outlines(app: &BikeCraftApp, painter: &egui::Painter, project: impl
 }
 
 const MARKER_RADIUS: f32 = 3.5;
-const HIT_RADIUS: f32 = 8.0;
+const HIT_RADIUS: f32 = 12.0;
 
 /// Paint the markers through `project` (model millimetres to the screen); the
 /// selected feature of an open Features panel is drawn larger.
@@ -1101,5 +1120,21 @@ pub fn open(app: &mut BikeCraftApp, key: &str) {
     if !app.panel_pending() {
         app.open_command("features");
         select(app, key.into());
+    }
+}
+
+#[cfg(test)]
+mod obstacle_tests {
+    use super::*;
+    use crate::i18n::Lang;
+    #[test]
+    fn known_obstacles_are_localized_without_losing_mount_ids() {
+        for lang in [Lang::It, Lang::En] {
+            assert_eq!(obstacle_label(lang, "fork_crown"), lang.t("annotation.datum.fork_crown"));
+            assert_eq!(obstacle_label(lang, "front_tyre"), lang.t("useVariant.frontTire"));
+            assert_eq!(obstacle_label(lang, "water_bottle"), lang.f("bossAccess.bottle", &[("id", "water")]));
+            assert!(obstacle_label(lang, "my_water_cage_2").ends_with("my_water"));
+            assert_eq!(obstacle_label(lang, "custom"), "custom");
+        }
     }
 }

@@ -506,7 +506,14 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
     let a = app(&mut h);
     add(a, "down-tube-shifters");
     let id = "attacco-1";
-    assert_eq!(features::markers(a).iter().filter(|(k, ..)| k == "m:attacco-1").count(), 2);
+    let markers = features::markers(a);
+    assert_eq!(markers.iter().filter(|(k, ..)| k == "m:attacco-1").count(), 2);
+    for (_, point, _) in &markers {
+        for project in [|p: [f32; 3]| pos2(p[0], -p[2]), |p: [f32; 3]| pos2(p[1], -p[2])] {
+            let at = project(*point) + egui::vec2(11.9, 0.);
+            assert_eq!(features::hit(&markers, at, project).as_deref(), Some("m:attacco-1"));
+        }
+    }
     assert!(features::outlines(a).is_empty());
     assert!(a.form().unwrap().field("r.section").is_some());
     set(a, "from_head", "135");
@@ -531,4 +538,34 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
     }
     a.go_to(a.doc().history.current() - 1);
     assert_eq!(mount(a, id)["trunnions"]["routing"], "continuous");
+}
+
+#[test]
+fn project_click_routes_shifters_to_features_and_bottles_to_mounts() {
+    for (preset, command, selector, target) in
+        [("down-tube-shifters", "features", "item", "m:attacco-1"), ("bottle-bosses-m5-64", "bottles", "mount", "attacco-1")]
+    {
+        let mut h = harness();
+        let a = app(&mut h);
+        add(a, preset);
+        a.close_panel();
+        for _ in 0..4 {
+            h.step();
+        }
+        let a = app(&mut h);
+        let drawing = &a.doc().drawing;
+        let node = drawing.component_nodes.iter().find(|n| n.component.as_deref() == Some("accessory:attacco-1")).unwrap();
+        let [x, y, width, _] = drawing.view_box;
+        let sheet = a.probe.sheet.unwrap();
+        let pos = sheet.min + egui::vec2(node.xy[0] - x, node.xy[1] - y) * (sheet.width() / width);
+        h.event(egui::Event::PointerMoved(pos));
+        h.step();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+            h.step();
+        }
+        let panel = app(&mut h).panel().unwrap();
+        assert_eq!(panel.cmd, command);
+        assert_eq!(panel.sel[selector], target);
+    }
 }

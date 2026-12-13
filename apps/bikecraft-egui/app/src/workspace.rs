@@ -308,6 +308,14 @@ fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale
         if node.component.as_deref() == Some("rider") && !rider_visible(app) {
             continue;
         }
+        // The pair already has two feature markers. A generic accessory
+        // handle here would intercept the click and open Bottles.
+        if let Some(id) = node.component.as_deref().and_then(|c| c.strip_prefix("accessory:")) {
+            if drawing.scene["accessories"]["mounts"].as_array().into_iter().flatten().any(|m| m["id"] == id && m["trunnions"].is_object())
+            {
+                continue;
+            }
+        }
         let origin = to_screen(node.xy);
         let mut at = origin;
         let component = node.component.is_some();

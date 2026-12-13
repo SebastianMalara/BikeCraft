@@ -1833,7 +1833,28 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             "{paper}"
         );
     }
-    let it = miter(&doc, "down_head", json!({"template_language":"it"}), &r);
+    let it = miter(
+        &doc,
+        "down_head",
+        json!({"template_language":"it","include_template_geometry":true,"template_format":"pdf"}),
+        &r,
+    );
+    let text = decoded(&it["template_export"]);
+    let geometry = &it["template_geometry"];
+    for side in ["DX", "SX"] {
+        let caption = format!("{side} +15.0 deg");
+        assert!(text.contains(&caption));
+        let label = geometry["hole_labels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["text"] == caption)
+            .unwrap();
+        let x = label["x"].as_f64().unwrap();
+        assert!(x > 12. && x < geometry["width"].as_f64().unwrap() - 12.);
+        assert!(label["y"].as_f64().unwrap() < 115.);
+        assert_eq!(label["centered"], true);
+    }
     assert!(it["template_svg"]
         .as_str()
         .unwrap()

@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:8797/');
 
 const VALID_JOB = JSON.stringify({
-    version: 8,
+    version: 9,
     job: {
         kind: 'dxf',
         svg: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10"/></svg>',

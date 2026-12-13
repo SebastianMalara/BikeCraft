@@ -324,6 +324,8 @@ struct Notes {
 struct HoleLabel {
     #[serde(default)]
     center: [f64; 2],
+    #[serde(default)]
+    centered: bool,
     text: String,
     x: f64,
     y: f64,
@@ -1018,8 +1020,18 @@ fn template_sheet(
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
         if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
+            let (x, anchor) = if label.centered {
+                let half = text_width(&label.text, 3.2) / 2. + 2.;
+                let right = MARGIN + (geometry.width - plan.origin[0]).min(viewport[0]);
+                (
+                    x.min(right - half).max(MARGIN + half),
+                    r#" text-anchor="middle""#,
+                )
+            } else {
+                (x, "")
+            };
             svg.push_str(&format!(
-                r#"<text x="{x:.3}" y="{y:.3}" font-size="3.2" fill="{}">{}</text>"#,
+                r#"<text x="{x:.3}" y="{y:.3}"{anchor} font-size="3.2" fill="{}">{}</text>"#,
                 ink.mark,
                 esc(&label.text)
             ));
@@ -1435,6 +1447,7 @@ mod tests {
         row.reason = None;
         pack.templates[0].geometry.hole_labels.push(HoleLabel {
             center: [30., 210.],
+            centered: false,
             text: "Port".into(),
             x: 40.,
             y: 205.,

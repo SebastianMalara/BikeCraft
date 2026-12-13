@@ -104,12 +104,12 @@
     "pt": "Folga"
   },
   "run.capacity": {
-    "it": "Oltre 512 kB. Scarica la serie o riduci le taglie prima di creare.",
-    "en": "Over 512 kB. Download the family or select fewer sizes before creating.",
-    "de": "Über 512 kB. Reihe herunterladen oder weniger Größen wählen.",
-    "es": "Más de 512 kB. Descarga la serie o elige menos tallas.",
-    "fr": "Plus de 512 ko. Téléchargez la gamme ou choisissez moins de tailles.",
-    "pt": "Mais de 512 kB. Baixe a série ou escolha menos tamanhos."
+    "it": "Oltre 512 kB. Estrai lo ZIP e apri le singole taglie oppure riduci la serie.",
+    "en": "Over 512 kB. Extract the ZIP and open individual sizes, or select fewer sizes.",
+    "de": "Über 512 kB. ZIP entpacken und Größen einzeln öffnen oder weniger Größen wählen.",
+    "es": "Más de 512 kB. Extrae el ZIP y abre cada talla o elige menos tallas.",
+    "fr": "Plus de 512 ko. Décompressez le ZIP et ouvrez chaque taille ou choisissez moins de tailles.",
+    "pt": "Mais de 512 kB. Extraia o ZIP e abra cada tamanho ou escolha menos tamanhos."
   },
   "run.all": {
     "it": "Tutte",
@@ -320,12 +320,12 @@
     "pt": "Máx"
   },
   "run.download": {
-    "it": "Scarica serie",
-    "en": "Download family",
-    "de": "Reihe herunterladen",
-    "es": "Descargar serie",
-    "fr": "Télécharger la gamme",
-    "pt": "Baixar série"
+    "it": "Scarica ZIP · un progetto per taglia",
+    "en": "Download ZIP · one project per size",
+    "de": "ZIP herunterladen · ein Projekt pro Größe",
+    "es": "Descargar ZIP · un proyecto por talla",
+    "fr": "Télécharger le ZIP · un projet par taille",
+    "pt": "Baixar ZIP · um projeto por tamanho"
   },
   "run.create": {
     "it": "Crea {n} taglie",
@@ -718,5 +718,69 @@
     "es": "Archivos de corte excluidos",
     "fr": "Fichiers de coupe exclus",
     "pt": "Ficheiros de corte excluídos"
+  },
+  "run.invalidLabel": {
+    "it": "Taglia duplicata o non valida. Scegli un nome univoco.",
+    "en": "Duplicate or invalid size. Choose a unique name.",
+    "de": "Doppelte oder ungültige Größe. Wähle einen eindeutigen Namen.",
+    "es": "Talla repetida o no válida. Elige un nombre único.",
+    "fr": "Taille en double ou incorrecte. Choisissez un nom unique.",
+    "pt": "Tamanho duplicado ou inválido. Escolha um nome único."
+  },
+  "run.heat_treatment": {
+    "it": "Trattamento termico",
+    "en": "Heat treatment",
+    "de": "Wärmebehandlung",
+    "es": "Tratamiento térmico",
+    "fr": "Traitement thermique",
+    "pt": "Tratamento térmico"
+  },
+  "run.back_purge": {
+    "it": "Flussaggio interno",
+    "en": "Back purge",
+    "de": "Formieren",
+    "es": "Purga interna",
+    "fr": "Purge interne",
+    "pt": "Purga interna"
+  },
+  "run.torch_access": {
+    "it": "Accesso torcia",
+    "en": "Torch access",
+    "de": "Brennerzugang",
+    "es": "Acceso de antorcha",
+    "fr": "Accès de la torche",
+    "pt": "Acesso da tocha"
+  },
+  "run.thin_wall": {
+    "it": "Parete sottile",
+    "en": "Thin wall",
+    "de": "Dünne Wand",
+    "es": "Pared fina",
+    "fr": "Paroi mince",
+    "pt": "Parede fina"
+  },
+  "run.butt_short": {
+    "it": "Rinforzo corto",
+    "en": "Butt too short",
+    "de": "Verstärkung zu kurz",
+    "es": "Refuerzo corto",
+    "fr": "Renfort trop court",
+    "pt": "Reforço curto"
+  },
+  "run.sockets_overlap": {
+    "it": "Innesti sovrapposti",
+    "en": "Sockets overlap",
+    "de": "Muffen überlappen",
+    "es": "Racores solapados",
+    "fr": "Raccords superposés",
+    "pt": "Encaixes sobrepostos"
+  },
+  "run.toe_unchecked": {
+    "it": "Interferenza scarpa–ruota non verificata",
+    "en": "Toe overlap unchecked",
+    "de": "Schuhkontakt ungeprüft",
+    "es": "Contacto del pie sin verificar",
+    "fr": "Contact chaussure non vérifié",
+    "pt": "Contato do pé não verificado"
   }
 }

@@ -1,6 +1,6 @@
 //! Local draft for the shared preview/apply operation. The browser runs both
 //! phases in the on-demand worker. Only the matching reply can be committed.
-use crate::{app::BikeCraftApp, engine::frame, export_job, i18n::Lang, io};
+use crate::{app::BikeCraftApp, engine::frame, export_job, i18n::Lang};
 use bikecraft_core::{projects, size_run};
 use bikecraft_sheet_pdf::job::Job;
 use bikecraft_ui_kit::{theme, widgets};
@@ -60,15 +60,22 @@ pub struct Editor {
     apply: bool,
     destination: Option<Link>,
     error: String,
-    oversized: Vec<u8>,
+    oversized: Option<Value>,
+    // A duplicate may be detected on the other row. Keep feedback by the
+    // field that was edited, even if the user moved before the reply.
+    edited_label: i64,
+    invalid_label: bool,
 }
 
-fn text(ui: &mut Ui, label: &str, v: &mut Value) {
+fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value) -> bool {
     let mut s = v.as_str().unwrap_or_default().to_owned();
     let l = ui.label(label);
-    if ui.add(egui::TextEdit::singleline(&mut s).desired_width(68.)).labelled_by(l.id).changed() {
+    let input = egui::TextEdit::singleline(&mut s).id(egui::Id::unique(("size-label", member))).desired_width(68.);
+    let changed = ui.add(input).labelled_by(l.id).changed();
+    if changed {
         *v = json!(s);
     }
+    changed
 }
 
 fn measure(n: &mut f64) -> egui::DragValue<'_> {
@@ -113,7 +120,12 @@ impl Editor {
     fn setup(&mut self, ui: &mut Ui, l: Lang) {
         let r = &mut self.rules;
         ui.horizontal_wrapped(|ui| {
-            text(ui, l.t("run.base"), &mut r["base"]);
+            if text(ui, l.t("run.base"), 0, &mut r["base"]) {
+                self.edited_label = 0;
+            }
+            if self.invalid_label && self.edited_label == 0 {
+                ui.colored_label(theme::tokens(ui.ctx()).error, l.t("run.invalidLabel"));
+            }
             for (key, name) in [("smaller", "run.below"), ("larger", "run.above")] {
                 let mut n = r[key].as_i64().unwrap_or(2);
                 let label = ui.label(l.t(name));
@@ -210,7 +222,8 @@ impl Editor {
                     .any(|&(count, step)| self.rules[count].as_i64().is_some_and(|n| n > 0) && self.rules[step].is_null()))
         {
             self.reply = Value::Null;
-            self.oversized.clear();
+            self.oversized = None;
+            self.invalid_label = false;
             self.error.clear();
             self.key = key;
             return None;
@@ -228,14 +241,16 @@ impl Editor {
             return None;
         };
         self.key = key;
-        self.oversized.clear();
+        self.oversized = None;
+        self.invalid_label = false;
         self.error.clear();
         match result.and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string())) {
+            Ok(reply) if reply["invalid_label"] == true => self.invalid_label = true,
             Ok(mut reply) if self.apply => {
                 let d = reply["document"].take();
                 let bytes = bikecraft_host::project::save(&d);
                 if bytes.len() > bikecraft_host::project::MAX_PROJECT_BYTES {
-                    self.oversized = bytes;
+                    self.oversized = Some(d);
                     self.error = app.lang().t("run.capacity").into();
                 } else {
                     return Some(d);
@@ -301,9 +316,12 @@ impl Editor {
                 if first_preview && i == index {
                     size.request_focus();
                 }
-                if size.clicked() || size.gained_focus() {
+                if size.clicked() || size.has_focus() {
                     focus = i;
                     inspect |= size.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                }
+                if i == focus && i != index {
+                    size.scroll_to_me(None);
                 }
                 for key in ["stack", "reach"] {
                     ui.label(mm(&row["solved"][key]));
@@ -314,7 +332,9 @@ impl Editor {
                         ui.label(mm(&row["solved"][k]));
                     }
                 }
-                let status = if !on {
+                let status = if self.invalid_label && id == self.edited_label {
+                    "run.failed"
+                } else if !on {
                     "run.skip"
                 } else if row["error"].is_object() {
                     "run.failed"
@@ -450,7 +470,12 @@ impl Editor {
                 }
                 if self.inspect != 0 {
                     ui.horizontal_wrapped(|ui| {
-                        text(ui, l.t("run.size"), &mut cell["label"]);
+                        if text(ui, l.t("run.size"), self.inspect, &mut cell["label"]) {
+                            self.edited_label = self.inspect;
+                        }
+                        if self.invalid_label && self.edited_label == self.inspect {
+                            ui.colored_label(theme::tokens(ui.ctx()).error, l.t("run.invalidLabel"));
+                        }
                         if cell["label"] == "" {
                             cell["label"] = Value::Null;
                         }
@@ -618,6 +643,7 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         return;
     }
     let first_preview = state.key.is_empty();
+    let applying = state.apply;
     if let Some(next) = state.update(app, body) {
         if let Some(link) = state.destination.take() {
             match size_run::activate(&next, state.inspect) {
@@ -648,9 +674,16 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         } else if state.reply.is_null() && state.key == state.request_key(app) {
             ui.label(lang.t("run.setup"));
         }
-        if !state.oversized.is_empty() && ui.button(lang.t("run.download")).clicked() {
-            if let Err(e) = io::export_file("family.json", &state.oversized) {
-                app.toast(e, true)
+        if let Some(document) = state.oversized.as_ref().filter(|_| state.key == state.request_key(app)) {
+            let download = ui.button(lang.t("run.download"));
+            if applying {
+                download.scroll_to_me(Some(egui::Align::Center));
+            }
+            if download.clicked() {
+                let job = Job::FamilyRecovery { document: document.clone(), limit: bikecraft_host::project::MAX_PROJECT_BYTES };
+                if let Err(e) = export_job::save(app, export_job::Export::encode("family.zip", job), None) {
+                    app.toast(e, true)
+                }
             }
         }
         state.comparison(ui, lang, first_preview);
@@ -660,7 +693,7 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         footer.label(lang.t("run.loading"));
         ui.ctx().request_repaint();
     }
-    let enabled = fresh && !state.apply && state.error.is_empty() && state.reply["can_apply"] == true;
+    let enabled = fresh && !state.apply && !state.invalid_label && state.error.is_empty() && state.reply["can_apply"] == true;
     let create = if count == 1 { lang.t("run.one").to_owned() } else { lang.f("run.create", &[("n", &count.to_string())]) };
     let mut create = create;
     if let Some(link) = &state.destination {

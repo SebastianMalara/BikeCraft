@@ -8,7 +8,7 @@ use crate::{animation, batch, dxf, raster, table, Sheet};
 
 /// Bumped when the JSON shape of [`Job`] changes, so an old worker never decodes
 /// a new job.
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -52,6 +52,9 @@ pub enum Job {
     StockPlan { request: Value },
     /// Size previews and atomic apply run in the same on-demand worker.
     SizeRun { request: Value },
+    /// Recovery ZIP for a family over the project size limit.
+    FamilyRecovery { document: Value, limit: usize },
+    /// Workshop exports for the selected sizes.
     FamilyArchive {
         package: Box<crate::family::Package>,
     },
@@ -143,12 +146,21 @@ impl Job {
                     .map_err(|_| "Opzioni GIF non valide.".to_string())?;
                 animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes)
             }
+            Self::FamilyRecovery { document, limit } => crate::family::recovery(document, limit),
             Self::FamilyArchive { package } => {
                 crate::family::encode(*package, &RESOURCES).map(|a| a.bytes)
             }
             Self::SizeRun { request } => {
-                let result = bikecraft_core::size_run::run(&request, &RESOURCES)
-                    .map_err(|e| e.to_string())?;
+                let result = match bikecraft_core::size_run::run(&request, &RESOURCES) {
+                    Ok(result) => result,
+                    Err(e)
+                        if e.path.starts_with("/payload/rules/rows/")
+                            && e.path.ends_with("/label") =>
+                    {
+                        serde_json::json!({"invalid_label": true})
+                    }
+                    Err(e) => return Err(e.to_string()),
+                };
                 serde_json::to_vec(&result).map_err(|e| e.to_string())
             }
             Self::StockPlan { request } => bikecraft_stock::run(&request),
