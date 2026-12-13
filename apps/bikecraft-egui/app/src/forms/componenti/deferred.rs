@@ -84,12 +84,20 @@ pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     Err(app.lang().t("parts.loading").to_string())
 }
 
-/// Update, Keep or Add for a pinned part, once My parts is here.
+/// The My part a slot uses, as the project names it (`reference` is
+/// `user:<id>`, `pin` the `parts_used` key), then Update, Keep or Add once
+/// My parts is here. `true` while it is not: the caller shows [`waiting`].
 #[inline(never)]
-pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revision: Option<u64>, pin: &str) {
-    if ready(c.app) {
-        my_parts::pinned_block(c, form, slot, reference, revision, pin);
+pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revision: Option<u64>, pin: &str) -> bool {
+    let Some(id) = reference.strip_prefix("user:") else { return false };
+    let rev = revision.unwrap_or(1);
+    let line = c.lang.f("parts.pinnedRev", &[("part", id), ("revision", &rev.to_string())]);
+    form.info(&format!("mine.pinned.{slot}"), &c.t("parts.inProject"), line);
+    if !ready(c.app) {
+        return true;
     }
+    my_parts::pinned_block(c, form, slot, id, rev, pin);
+    false
 }
 
 #[inline(never)]
@@ -106,10 +114,11 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
 
 /// Add your own in the tube picker and the Fork card: Parts → My parts on a
 /// new part for `slot`. Until My parts is here the view says it is loading,
-/// then shows the new part's choices set for the slot.
+/// then opens the new part.
 #[inline(never)]
 pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
     app.open_command("from_catalog");
+    let here = ready(app);
     // Another question is open (unapplied edits): nothing changes yet.
     let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else { return Ok(None) };
     let fork = slot == "fork";
@@ -121,7 +130,11 @@ pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
     ] {
         p.sel.insert(key.into(), value.into());
     }
-    let result = if ready(app) { my_parts::action(app, "mine.start") } else { Ok(None) };
+    // Until My parts is here the start waits in the panel; [`frame`] runs it.
+    if !here {
+        p.sel.insert(PENDING.into(), "mine.start".into());
+    }
+    let result = if here { my_parts::action(app, "mine.start") } else { Ok(None) };
     app.reset_draft();
     result
 }
@@ -150,12 +163,28 @@ pub fn dirty(app: &BikeCraftApp) -> bool {
     edit["dirty"] == true || app.panel_pending()
 }
 
-/// Keeps the context to redraw with when a load finishes (once per frame).
-pub fn frame(ctx: &egui::Context) {
+/// The panel selector of an action asked for before My parts was here.
+const PENDING: &str = "parts.pending";
+
+/// Once per frame: keeps the context to redraw with when a load finishes,
+/// then runs the action that waited for it.
+#[inline(never)]
+pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     #[cfg(target_family = "wasm")]
     web::keep(ctx);
     #[cfg(not(target_family = "wasm"))]
     let _ = ctx;
+    let Some(key) = app.panel().filter(|p| p.cmd == "from_catalog").and_then(|p| p.sel.get(PENDING).cloned()) else { return };
+    if !ready(app) {
+        return;
+    }
+    if let Some(p) = app.panel_mut() {
+        p.sel.remove(PENDING);
+    }
+    let outcome = my_parts::action(app, &key);
+    if let (Err(e), Some(p)) = (outcome, app.panel_mut()) {
+        p.error = Some(e);
+    }
 }
 
 #[cfg(target_family = "wasm")]

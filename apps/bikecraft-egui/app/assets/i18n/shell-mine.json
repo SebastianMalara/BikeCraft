@@ -1383,22 +1383,6 @@
     "it": "Le mie parti non sono leggibili, quindi nulla verrà salvato sopra. Prima esporta o copia i dati salvati.",
     "pt": "As minhas peças não podem ser lidas, por isso nada será guardado por cima. Copie primeiro os dados guardados."
   },
-  "mine.inProject": {
-    "de": "In diesem Projekt",
-    "en": "In this project",
-    "es": "En este proyecto",
-    "fr": "Dans ce projet",
-    "it": "In questo progetto",
-    "pt": "Neste projeto"
-  },
-  "mine.pinnedRev": {
-    "de": "Mein Teil {part} · Rev. {revision}",
-    "en": "My part {part} · rev {revision}",
-    "es": "Mi pieza {part} · rev {revision}",
-    "fr": "Ma pièce {part} · rév. {revision}",
-    "it": "Mia parte {part} · rev {revision}",
-    "pt": "Minha peça {part} · rev {revision}"
-  },
   "mine.notInLibrary": {
     "de": "Dieses Teil ist auf diesem Gerät nicht in Meine Teile.",
     "en": "This part is not in My parts on this device.",

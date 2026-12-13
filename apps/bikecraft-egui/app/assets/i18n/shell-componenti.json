@@ -542,5 +542,21 @@
     "fr": "Mes tubes",
     "it": "I miei tubi",
     "pt": "Os meus tubos"
+  },
+  "parts.inProject": {
+    "de": "In diesem Projekt",
+    "en": "In this project",
+    "es": "En este proyecto",
+    "fr": "Dans ce projet",
+    "it": "In questo progetto",
+    "pt": "Neste projeto"
+  },
+  "parts.pinnedRev": {
+    "de": "Mein Teil {part} · Rev. {revision}",
+    "en": "My part {part} · rev {revision}",
+    "es": "Mi pieza {part} · rev {revision}",
+    "fr": "Ma pièce {part} · rév. {revision}",
+    "it": "Mia parte {part} · rev {revision}",
+    "pt": "Minha peça {part} · rev {revision}"
   }
 }

@@ -1793,19 +1793,12 @@ fn apply(app: &mut BikeCraftApp) -> Outcome {
     Ok(Some(next))
 }
 
-/// The pinned part of `slot`, as an inspector shows it: the revision the
-/// project uses and, against My parts, Update and Keep for a newer revision
-/// or Add for a part the library does not hold (study §2.6, 3).
-/// `reference` is `user:<id>`; `pin` the `parts_used` key.
+/// Against My parts, the pinned part of `slot` (its line is `deferred.rs`'s):
+/// Update and Keep for a newer revision or Add for a part the library does
+/// not hold (study §2.6, 3). `id` is the part's, `rev` the project's
+/// revision, `pin` the `parts_used` key.
 #[inline(never)]
-pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, reference: &str, revision: Option<u64>, pin: &str) {
-    let Some(id) = reference.strip_prefix("user:") else { return };
-    let rev = revision.unwrap_or(1);
-    form.info(
-        &format!("mine.pinned.{slot}"),
-        &c.t("mine.inProject"),
-        c.lang.f("mine.pinnedRev", &[("part", id), ("revision", &rev.to_string())]),
-    );
+pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, id: &str, rev: u64, pin: &str) {
     let Ok(library) = load(c.app) else { return };
     match library.find(id, "ready") {
         None => {

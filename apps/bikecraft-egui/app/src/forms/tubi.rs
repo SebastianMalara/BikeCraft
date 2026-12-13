@@ -184,7 +184,7 @@ fn tube_catalog(c: &Ctx) -> Form {
         }
         f.push(c.choice(member, "catalog.tubeCode", codes, &code).at(anchor));
         if let Some((reference, _)) = pinned {
-            deferred::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
+            waiting |= deferred::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
         }
         f.push(Field::new(format!("mine.own.{member}"), c.t("parts.addOwnTube"), Kind::Button, ""));
     }

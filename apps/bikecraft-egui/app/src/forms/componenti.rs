@@ -173,7 +173,9 @@ fn fork(c: &Ctx) -> Form {
 fn pinned(c: &Ctx, form: &mut Form, slot: &str) {
     let binding = &c.app.doc().document["component_presets"][slot];
     let (Some(reference), Some(digest)) = (binding["id"].as_str(), binding["part"]["digest"].as_str()) else { return };
-    deferred::pinned_block(c, form, slot, reference, binding["part"]["revision"].as_u64(), &format!("{reference}@{digest}"));
+    if deferred::pinned_block(c, form, slot, reference, binding["part"]["revision"].as_u64(), &format!("{reference}@{digest}")) {
+        deferred::waiting(c, form);
+    }
 }
 
 fn headset(c: &Ctx) -> Form {
