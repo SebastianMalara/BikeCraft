@@ -1091,6 +1091,10 @@ pub fn miter_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
 }
 
 pub(crate) fn scene_joints(lang: Lang, scene: &Value, document: &Value) -> Vec<(String, String)> {
+    joint_choices(lang, scene, document, true)
+}
+
+fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) -> Vec<(String, String)> {
     let topology = &scene["effective_geometry"]["topology"];
     let mut out: Vec<(String, String)> = MAIN_JOINTS
         .iter()
@@ -1116,13 +1120,22 @@ pub(crate) fn scene_joints(lang: Lang, scene: &Value, document: &Value) -> Vec<(
     let g = &scene["effective_geometry"];
     if g["tandem_variant"].is_string() || document["geometry"]["tandem_variant"].is_string() {
         if let Some((_, label)) = out.iter_mut().find(|(id, _)| id == "seat_bb") {
-            *label = format!("{stoker} · {} · {}", stock(&g["seat_od"], &g["seat_wall"]), lang.t("miter.pack.end.bb"));
+            let bb = lang.t("miter.pack.end.bb");
+            *label = if show_stock {
+                format!("{stoker} · {} · {bb}", stock(&g["seat_od"], &g["seat_wall"]))
+            } else {
+                format!("{stoker} → {bb}")
+            };
         }
     }
     let mut extra = |id: &str, dimensions: String| {
         for end in ["start", "end"] {
             let name = if id == "stoker-seat" { stoker } else { id };
-            out.push((format!("extra:{id}:{end}"), format!("{name} · {} · {dimensions}", lang.t(&format!("cables.guide.{end}")))));
+            let mut label = format!("{name} · {}", lang.t(&format!("cables.guide.{end}")));
+            if show_stock {
+                label.push_str(&format!(" · {dimensions}"));
+            }
+            out.push((format!("extra:{id}:{end}"), label));
         }
     };
     for tube in array(&topology["extra_tubes"]) {
@@ -1676,7 +1689,7 @@ fn print_date() -> String {
 
 /// Every joint the window offers, in build order.
 pub fn pack_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let mut joints = scene_joints(pack_language(app), &app.doc().drawing.scene, &app.doc().document);
+    let mut joints = joint_choices(pack_language(app), &app.doc().drawing.scene, &app.doc().document, false);
     // Keep the two ends of each extra together in declaration order.
     joints.sort_by_key(|(id, _)| match bikecraft_core::bench::order(id) {
         (9, _) => (9, 0),
@@ -1896,7 +1909,10 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     let lang = run.lang;
     let payload = pack_request(lang, joint, run.head);
     let result = template_study(app, "pack_joint", &payload, &run.document, &run.revision)?;
-    let (tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    let (mut tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    if joint == "seat_bb" && run.document["geometry"]["tandem_variant"].is_string() {
+        tube = lang.t("tandem.connectivity.tandem_stoker_seat").into();
+    }
     let (status, reason) = match result {
         Ok(mut report) if !report["template_geometry"].is_null() => {
             let holes = array(&report["holes"]);

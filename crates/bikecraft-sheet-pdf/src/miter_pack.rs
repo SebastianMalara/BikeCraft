@@ -692,7 +692,9 @@ fn contents_blocks(
         ];
         let mut block = Block::row(vec![Line::new(x3, 3.2, pages).right(x4 - 2.)]);
         for (x, right, cell) in columns {
-            let mut lines = wrap(cell, right - x - 3., 3.2);
+            // Leave extra space for wide capitals and arrows in the joint name.
+            let gutter = if x == x0 { 6. } else { 3. };
+            let mut lines = wrap(cell, right - x - gutter, 3.2);
             if x == x1 && row.spec != words.no_pages {
                 lines.extend(wrap(&row.spec, right - x - 3., 3.2));
             }

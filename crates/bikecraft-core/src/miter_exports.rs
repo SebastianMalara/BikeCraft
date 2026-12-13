@@ -61,6 +61,16 @@ impl Language {
     }
 
     pub(crate) fn label<'a>(self, joint: &str, original: &'a str) -> &'a str {
+        if joint == "stoker_bb" {
+            return self.choose(
+                "Piantone posteriore → movimento",
+                "Stoker seat tube → bottom bracket",
+                "Stoker-Sitzrohr → Tretlagergehäuse",
+                "Tubo de sillín trasero → caja del pedalier",
+                "Tube de selle arrière → boîtier de pédalier",
+                "Tubo do selim traseiro → caixa do movimento pedaleiro",
+            );
+        }
         if matches!(self, Self::It) {
             return original;
         }

@@ -1285,3 +1285,17 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         assert!(preview.contains(warning) && preview.contains(&revision));
     }
 }
+
+#[test]
+fn tandem_contents_keep_stock_in_the_tube_column() {
+    let mut a = app(Lang::En);
+    let tandem = studio(&a.engine, "project.special_frame.apply", json!({"family":"tandem","variant":"mixte"}));
+    open(&mut a, tandem["document"].clone());
+    a.open_command("miter_templates");
+    let pack = officina::pack_preview(&a).unwrap();
+    let first = &pack["rows"][0];
+    assert_eq!(first["tube"], "Stoker seat tube");
+    assert!(!first["joint"].as_str().unwrap().contains("mm"));
+    assert!(first["spec"].as_str().unwrap().contains("mm"));
+    assert!(pack["templates"][0]["geometry"].to_string().contains("STOKER SEAT TUBE"));
+}

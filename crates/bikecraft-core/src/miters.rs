@@ -1823,7 +1823,14 @@ fn study_output(
     }
     let template = template.map(|value| {
         value
-            .localized(language, joint)
+            .localized(
+                language,
+                if joint == "seat_bb" && spec.tandem_variant.is_some() {
+                    "stoker_bb"
+                } else {
+                    joint
+                },
+            )
             .with_holes(holes.clone())
             .with_guides(side, shape, bend, proxy)
             .identified(&output, joint, view)
