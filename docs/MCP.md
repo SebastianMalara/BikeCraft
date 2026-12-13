@@ -44,7 +44,8 @@ references. The launch configuration controls the directory.
    use HTTP or HTTPS and carry no credentials. For a measurement, use
    `measurement.covers` to list measured values present in the record,
    such as `thickness.1`. Unknown fields are warnings while drafting and
-   block confirmation. Leave missing facts absent or null.
+   block confirmation. Leave missing facts absent; only a measured value
+   in mm may be null while it is unknown.
 2. Run `parts_validate` with the `local` profile to find readiness errors.
    Call `parts_draft_create` or run
    `bikecraft parts new --kind fork --file draft.bcpart.json`. A draft may

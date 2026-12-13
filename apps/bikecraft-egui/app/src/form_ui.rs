@@ -973,10 +973,14 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
             node.set_column_count(columns.len());
             node.set_row_count(rows.len() + 1);
         });
-        let table_row = |ui: &Ui, index| {
+        // One Row node per line; a pickable line also says whether it is the pick.
+        let table_row = |ui: &Ui, index, selected: Option<bool>| {
             ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
                 node.set_role(egui::Role::Row);
                 node.set_row_index(index);
+                if let Some(selected) = selected {
+                    node.set_selected(selected);
+                }
             });
         };
         let cell = |ui: &mut Ui, i: usize, text: &str, rich: egui::RichText, role| {
@@ -996,7 +1000,7 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
         };
         ui.spacing_mut().item_spacing = vec2(GAP, 4.0);
         ui.horizontal_top(|ui| {
-            table_row(ui, 0);
+            table_row(ui, 0, None);
             for (i, c) in columns.iter().enumerate() {
                 cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim), egui::Role::ColumnHeader);
             }
@@ -1005,7 +1009,7 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
         for (n, row) in rows.iter().enumerate() {
             let stripe = ui.painter().add(egui::Shape::Noop);
             let line = ui.horizontal_top(|ui| {
-                table_row(ui, n + 1);
+                table_row(ui, n + 1, pick.map(|p| p == Some(n)));
                 for (i, text) in row.iter().enumerate() {
                     cell(ui, i, text, egui::RichText::new(text).size(size::FONT_BODY), egui::Role::Cell);
                 }
@@ -1021,7 +1025,8 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
             ui.painter().set(stripe, egui::Shape::rect_filled(r, CornerRadius::same(2), fill));
             if pick.is_some() {
                 let hit = ui.interact(r, ui.scope_id().with(("row", n)), Sense::click());
-                hit.widget_info(|| egui::WidgetInfo::selected(egui::Role::Row, true, pick == Some(Some(n)), row.join(" · ")));
+                // The line itself is the Row above: its click area is a toggle button.
+                hit.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, pick == Some(Some(n)), row.join(" · ")));
                 if hit.hovered() {
                     ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                 }

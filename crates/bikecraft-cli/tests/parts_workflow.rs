@@ -417,6 +417,32 @@ fn mcp_can_transfer_but_only_humans_can_promote_replace_ready_or_delete() {
 }
 
 #[test]
+fn keeping_both_parts_shortens_a_long_id_to_fit_the_library() {
+    let temp = tempfile::tempdir().unwrap();
+    let cli = Cli::new(temp.path());
+    let id = "f".repeat(75);
+    let mut part = datasheet_draft();
+    repair(&mut part);
+    part["record"]["id"] = json!(id);
+    let bundle = |part: &Value| json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"share","parts":[part]});
+    cli.call(&["import", "-"], Some(&bundle(&part)), 0);
+    part["record"]["name"] = json!("Different imported record");
+    cli.call(
+        &["import", "-", "--on-conflict", "both"],
+        Some(&bundle(&part)),
+        0,
+    );
+    let copy = format!("user:{}-2", "f".repeat(73));
+    assert_eq!(
+        cli.call(&["show", &copy, "--json"], None, 0)["record"]["name"],
+        "Different imported record"
+    );
+    // The library still opens: no import journal was left behind.
+    assert!(!cli.0.join(".import-pending.json").exists());
+    cli.call(&["show", &format!("user:{id}"), "--json"], None, 0);
+}
+
+#[test]
 fn import_previews_are_read_only_and_a_pending_batch_recovers() {
     let temp = tempfile::tempdir().unwrap();
     let cli = Cli::new(temp.path());

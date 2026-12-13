@@ -170,7 +170,8 @@ pub fn plan_import(
                             target = (2..)
                                 .map(|n| {
                                     let suffix = format!("-{n}");
-                                    let prefix = &id[..id.len().min(120 - suffix.len())];
+                                    let prefix =
+                                        &id[..id.len().min(parts::SLUG_MAX - suffix.len())];
                                     format!("{}{suffix}", prefix.trim_end_matches('-'))
                                 })
                                 .find(|id| reserved.insert(id.clone()))

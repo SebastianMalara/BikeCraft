@@ -35,7 +35,9 @@ pub use kinds::{
     fork_axial_from_direct, fork_direct_from_axial, kind, kinds_json, reference_snapshots, Field,
     Kind, CATALOG_KINDS, KINDS,
 };
-pub use validate::{is_slug, tube_citations, validate, validate_bundle, Issue, Profile, Report};
+pub use validate::{
+    is_slug, tube_citations, validate, validate_bundle, Issue, Profile, Report, SLUG_MAX,
+};
 
 pub const PART_FORMAT: &str = "bikecraft.part";
 pub const BUNDLE_FORMAT: &str = "bikecraft.parts-bundle";

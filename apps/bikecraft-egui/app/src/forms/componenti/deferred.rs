@@ -260,7 +260,9 @@ pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     let Some((cmd, key)) = app.panel().and_then(|p| Some((p.cmd, p.sel.get(PENDING)?.clone()))) else { return };
     // A lock is granted between frames: look again soon.
     ctx.request_repaint_after(std::time::Duration::from_millis(50));
-    if !ready(app) {
+    // A drag rebuilds the document from its start on every move: the change
+    // waits until it ends, or it would be dropped with the drag.
+    if !ready(app) || app.drag.is_some() {
         return;
     }
     if let Some(p) = app.panel_mut() {

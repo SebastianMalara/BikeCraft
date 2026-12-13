@@ -146,10 +146,13 @@ fn is_date(text: &str) -> bool {
 }
 
 /// Lowercase letters, digits and single hyphens, as user and Community ids.
-/// At most 75 bytes, so `user:<id>` fits the 80-byte stock reference.
+/// The longest user or Community id: `user:<id>` fits the 80-byte stock reference.
+pub const SLUG_MAX: usize = 75;
+
+/// Lowercase letters, digits and single hyphens, at most [`SLUG_MAX`] bytes.
 pub fn is_slug(id: &str) -> bool {
     !id.is_empty()
-        && id.len() <= 75
+        && id.len() <= SLUG_MAX
         && !id.starts_with('-')
         && !id.ends_with('-')
         && !id.contains("--")
