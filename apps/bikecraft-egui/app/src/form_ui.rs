@@ -243,11 +243,13 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         if prefs != app.prefs() {
             app.set_prefs(prefs);
         }
+        // The × is drawn after the content, so the first Tab goes to the content.
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-        if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
-            app.dismiss_panel();
-            return;
-        }
+        let close_box = |app: &mut BikeCraftApp, ui: &mut Ui| {
+            if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
+                app.dismiss_panel();
+            }
+        };
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
         ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
         let mut body = Rect::from_min_max(
@@ -269,6 +271,7 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         let opened = app.panel().map_or(0, |p| p.opened);
         let Some(form) = form else {
             crate::size_run::show(app, &mut child, ui, foot);
+            close_box(app, ui);
             return;
         };
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
@@ -279,12 +282,22 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         footer.spacing_mut().item_spacing.x = 6.0;
-        let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending();
-        if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
-            apply_form_panel(app, form);
+        // A window that acts through its own buttons closes; it has nothing to apply.
+        if form.read_only {
+            if widgets::button(&mut footer, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+                app.dismiss_panel();
+            }
+        } else {
+            let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending();
+            if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
+                apply_form_panel(app, form);
+            }
+            if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+                app.dismiss_panel();
+            }
         }
-        if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-            app.dismiss_panel();
+        if app.panel().is_some() {
+            close_box(app, ui);
         }
     });
 }
@@ -587,6 +600,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
+        let top = ui.cursor().top();
         if focus == Some(i) {
             ui.memory_mut(|m| m.request_focus(id));
         }
@@ -693,16 +707,27 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Text => {
                 // A colour field (#RRGGBB) shows its colour, or the one its hint says it inherits.
                 let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
+                let mut left = false;
                 form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui| {
                     let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
-                    ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width));
+                    left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).lost_focus();
                     if let Some(colour) = swatch {
                         let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                         ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
                     }
                 });
+                // An instant text acts once the typing is done: Tab, Enter or a click away.
+                if left && f.behaviour == Behaviour::Instant && text.trim() != f.value.trim() {
+                    events.push(FormEvent::Instant(f.key.clone(), text.clone()));
+                }
             }
-            Kind::Table { columns, rows } => form_table(ui, columns, rows),
+            Kind::Table { columns, rows } => {
+                // An instant table picks a row: its value is the picked row.
+                let pick = (f.behaviour == Behaviour::Instant).then(|| f.value.parse().ok());
+                if let Some(row) = form_table(ui, columns, rows, pick) {
+                    events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
+                }
+            }
             Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
                 photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
@@ -730,7 +755,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Button => {
                 ui.add_space(4.0);
-                if widgets::wide_button(ui, &f.label, f.enabled && (f.key != "edit_profile" || !app.panel_pending())).clicked() {
+                let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
+                let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
+                if button(ui, &f.label, enabled).clicked() {
                     events.push(FormEvent::Action(f.key.clone()));
                 }
                 ui.add_space(4.0);
@@ -748,6 +775,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             ui.label(egui::RichText::new(h).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
         }
+        // A row the form points to (the first problem, a preview) comes into view.
+        if focus == Some(i) {
+            ui.scroll_to_rect(Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top()), Some(egui::Align::Center));
+        }
+    }
+    // Tab moved the keyboard focus to a control out of sight: bring it into view.
+    if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| r.gained_focus()) {
+        r.scroll_to_me(None);
     }
     if let Some((index, value, commit)) = resize {
         draft[index] = value;
@@ -792,12 +827,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
 /// otherwise they give up room down to their longest word and the text wraps. Only
 /// when even that is too wide does the table scroll sideways, with its scroll bar
 /// always shown and each cell's text on hover.
-fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
+/// With `pick`, the rows are buttons and the picked one is highlighted;
+/// returns the row clicked.
+fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Option<Option<usize>>) -> Option<usize> {
     const GAP: f32 = 12.0;
     let t = theme::tokens(ui.ctx());
     let count = rows.iter().map(Vec::len).chain([columns.len()]).max().unwrap_or(0);
     if count == 0 {
-        return;
+        return None;
     }
     let (head, body) = (theme::font(size::FONT_SMALL), theme::font(size::FONT_BODY));
     let width = |text: &str, font: &egui::FontId| ui.painter().layout_no_wrap(text.to_owned(), font.clone(), t.text).size().x;
@@ -823,7 +860,7 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
     } else {
         least.clone()
     };
-    let draw = |ui: &mut Ui| {
+    let draw = |ui: &mut Ui| -> Option<usize> {
         let cell = |ui: &mut Ui, i: usize, text: &str, rich: egui::RichText| {
             let align = if i == 0 { egui::Align::Min } else { egui::Align::Max };
             ui.allocate_ui_with_layout(vec2(widths[i], 0.0), egui::Layout::top_down(align), |ui| {
@@ -840,6 +877,7 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
                 cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim));
             }
         });
+        let mut clicked = None;
         for (n, row) in rows.iter().enumerate() {
             let stripe = ui.painter().add(egui::Shape::Noop);
             let line = ui.horizontal_top(|ui| {
@@ -847,22 +885,43 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>]) {
                     cell(ui, i, text, egui::RichText::new(text).size(size::FONT_BODY));
                 }
             });
-            if n % 2 == 0 {
-                let r = line.response.rect.expand2(vec2(4.0, 2.0));
-                ui.painter().set(stripe, egui::Shape::rect_filled(r, CornerRadius::same(2), ui.visuals().faint_bg_color));
+            let r = line.response.rect.expand2(vec2(4.0, 2.0));
+            let fill = if pick == Some(Some(n)) {
+                t.accent_soft
+            } else if n % 2 == 0 {
+                ui.visuals().faint_bg_color
+            } else {
+                Color32::TRANSPARENT
+            };
+            ui.painter().set(stripe, egui::Shape::rect_filled(r, CornerRadius::same(2), fill));
+            if pick.is_some() {
+                let hit = ui.interact(r, ui.scope_id().with(("row", n)), Sense::click());
+                hit.widget_info(|| egui::WidgetInfo::selected(egui::Role::Row, true, pick == Some(Some(n)), row.join(" · ")));
+                if hit.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if hit.has_focus() {
+                    ui.painter().rect_stroke(r, CornerRadius::same(2), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+                }
+                if hit.clicked() {
+                    clicked = Some(n);
+                }
             }
         }
+        clicked
     };
-    if fits {
-        ui.vertical(|ui| draw(ui));
+    let clicked = if fits {
+        ui.vertical(|ui| draw(ui)).inner
     } else {
         egui::ScrollArea::horizontal()
             .id_salt(ui.next_auto_id())
             .auto_shrink([false, true])
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
-            .show(ui, |ui| draw(ui));
-    }
+            .show(ui, |ui| draw(ui))
+            .inner
+    };
     ui.add_space(6.0);
+    clicked
 }
 
 const PLOT_HEIGHT: f32 = 150.0;
@@ -1040,6 +1099,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
         h += match f.kind {
             Kind::Heading => 30.0,
             Kind::Info => 22.0,
+            Kind::Button if form.bench => size::BENCH_HEIGHT + 8.0,
             Kind::Button => size::CONTROL_HEIGHT + 8.0,
             Kind::Table { ref rows, .. } => 22.0 * (rows.len() + 1) as f32 + 10.0,
             Kind::Plot { .. } => PLOT_HEIGHT + 2.0 * 22.0 + 6.0,

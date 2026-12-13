@@ -213,6 +213,8 @@ pub mod size {
     pub const RADIUS_LG: u8 = 8;
     pub const RADIUS_XL: u8 = 10;
     pub const CONTROL_HEIGHT: f32 = 28.0;
+    /// Actions used at the bench, with gloves or on a tablet: a 44 pt target.
+    pub const BENCH_HEIGHT: f32 = 44.0;
     pub const ROW_HEIGHT: f32 = 28.0;
     pub const FONT_SMALL: f32 = 11.0;
     pub const FONT_CAPTION: f32 = 11.5;

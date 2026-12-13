@@ -55,22 +55,27 @@ pub enum Kind {
 }
 
 pub fn button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
-    text_button(ui, text, kind, enabled, false)
+    text_button(ui, text, kind, enabled, false, size::CONTROL_HEIGHT)
 }
 
 /// A full-width panel action that grows to fit wrapped text.
 pub fn wide_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
-    text_button(ui, text, Kind::Secondary, enabled, true)
+    text_button(ui, text, Kind::Secondary, enabled, true, size::CONTROL_HEIGHT)
 }
 
-fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool) -> Response {
+/// [`wide_button`] at least [`size::BENCH_HEIGHT`] tall, for forms used at the bench.
+pub fn bench_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
+    text_button(ui, text, Kind::Secondary, enabled, true, size::BENCH_HEIGHT)
+}
+
+fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool, least: f32) -> Response {
     let t = theme::tokens(ui.ctx());
     let wrap = if wide { (ui.available_width() - 24.0).max(1.0) } else { f32::INFINITY };
     let mut job = egui::text::LayoutJob::simple(text.to_owned(), theme::font_medium(size::FONT_BUTTON), Color32::PLACEHOLDER, wrap);
     job.halign = Align::Center;
     let g = ui.painter().layout_job(job);
     let w = if wide { ui.available_width() } else { (g.size().x + 24.0).max(64.0) };
-    let h = if wide { (g.size().y + 10.0).max(size::CONTROL_HEIGHT) } else { size::CONTROL_HEIGHT };
+    let h = if wide { (g.size().y + 10.0).max(least) } else { least };
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), if enabled { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     let down = resp.is_pointer_button_down_on();

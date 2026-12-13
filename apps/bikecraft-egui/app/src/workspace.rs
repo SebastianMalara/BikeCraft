@@ -1165,7 +1165,8 @@ pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rec
 pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rect, prefs: &mut panels::PanelPrefs) {
     let screen = ui.ctx().content_rect();
     let mut p = *prefs;
-    let mv = ui.interact(head, Id::NULL.with(("window-move", key)), Sense::drag());
+    // Pointer-only handles: Tab goes straight to the window's content.
+    let mv = ui.interact(head, Id::NULL.with(("window-move", key)), Sense::DRAG);
     if mv.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         let d = mv.drag_delta();
@@ -1175,7 +1176,7 @@ pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rec
     }
     for (side, x) in [(-1.0_f32, rect.left()), (1.0, rect.right())] {
         let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 2.0 * panels::HEADER_HEIGHT));
-        let resp = ui.interact(handle, Id::NULL.with(("window-resize", key, side as i8)), Sense::drag());
+        let resp = ui.interact(handle, Id::NULL.with(("window-resize", key, side as i8)), Sense::DRAG);
         let live = resp.hovered() || resp.dragged();
         grip(ui, t, x, rect.center().y, live);
         if live {
