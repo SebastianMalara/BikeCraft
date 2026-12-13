@@ -1184,8 +1184,7 @@ fn picker(
     let mut picked = None;
     let width = ui.available_width() - 2.0;
     ui.vertical(|ui| {
-        let text = widgets::elide(ui, &shown, egui::TextStyle::Button.resolve(ui.style()), width - 30.0);
-        let combo = egui::ComboBox::from_id_salt(id).selected_text(text).width(width).height(320.0);
+        let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).height(320.0).wrap();
         let filter = filters.entry(key).or_default();
         let focused = id.with("filter-focused");
         let open = combo.show_ui(ui, |ui| {
@@ -1580,7 +1579,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
 fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     let tr = |k: &str| lang.t(k).to_string();
     widgets::section(ui, &tr("driveConfig.gears"));
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let mut scale = c.scale;
         let options = [
             (Scale::Ratio, tr("driveConfig.scale.ratio")),
@@ -1592,13 +1591,22 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         if widgets::segmented(ui, Id::unique("drive-scale"), &mut scale, &options) {
             c.scale = scale;
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
-            if let Some(v) = number_field(ui, Id::unique("drive-cadence"), c.state.cadence, 0, 40.0, 20.0..=200.0) {
-                c.state.cadence = v;
-            }
-            ui.label(RichText::new(tr("driveConfig.cadence")).size(size::FONT_LABEL).color(t.text));
-        });
+        let width = |label: String, size| ui.painter().layout_no_wrap(label, theme::font(size), t.text).size().x;
+        let cadence_width = width(tr("driveConfig.cadence"), size::FONT_LABEL)
+            + width("rpm".into(), size::FONT_SMALL)
+            + 52.0
+            + 2.0 * ui.spacing().item_spacing.x;
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width().max(cadence_width), size::CONTROL_HEIGHT),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
+                if let Some(v) = number_field(ui, Id::unique("drive-cadence"), c.state.cadence, 0, 40.0, 20.0..=200.0) {
+                    c.state.cadence = v;
+                }
+                ui.label(RichText::new(tr("driveConfig.cadence")).size(size::FONT_LABEL).color(t.text));
+            },
+        );
     });
     ui.add_space(4.0);
     let table = c.table();

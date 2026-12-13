@@ -650,3 +650,18 @@ fn size_run_asks_for_missing_custom_frame_inputs() {
     run(&mut h, "size_run");
     h.get_by_label("Enter the base size and choose a family or enter the steps in mm.");
 }
+
+#[test]
+fn configure_keeps_cadence_clear_of_the_scale_at_laptop_widths() {
+    for lang in [Lang::It, Lang::En] {
+        for width in [900., 1280.] {
+            let mut h = harness_in(Vec2::new(width, 800.), lang, false);
+            app(&mut h).open_sample();
+            run(&mut h, "drive_wizard");
+            let cadence = h.get_by_label(lang.t("driveConfig.cadence")).rect();
+            let gain = h.get_by_label(lang.t("driveConfig.scale.gain")).rect();
+            assert!(cadence.left() >= gain.right() || cadence.top() >= gain.bottom(), "{lang:?} {width} {cadence:?} {gain:?}");
+            assert!(cadence.right() <= app(&mut h).probe.window.unwrap().right());
+        }
+    }
+}

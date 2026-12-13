@@ -916,6 +916,14 @@ fn focus_next_frame(app: &mut BikeCraftApp, ui: &Ui, index: usize) {
     }
 }
 
+fn badge_colors(t: &Tokens, active: bool) -> (Color32, Color32) {
+    if active {
+        (Color32::from_rgb(28, 109, 200), Color32::WHITE)
+    } else {
+        (t.accent_soft, t.text)
+    }
+}
+
 /// A keyboard-accessible 24 pt target shared by the frame schematics and SVGs.
 pub(crate) fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &str, focused: bool, draggable: bool) -> egui::Response {
     let t = theme::tokens(ui.ctx());
@@ -932,14 +940,9 @@ pub(crate) fn badge(ui: &Ui, id: Id, bounds: Rect, center: egui::Pos2, label: &s
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let on = focused || resp.hovered();
     let p = ui.painter();
-    p.circle_filled(c, 9.0, if on { t.drawing.handle } else { t.accent_soft });
-    p.text(
-        c,
-        Align2::CENTER_CENTER,
-        label,
-        theme::font_semibold(size::FONT_SMALL),
-        if on { t.drawing.handle_ink } else { t.drawing.handle },
-    );
+    let (fill, ink) = badge_colors(&t, on);
+    p.circle_filled(c, 9.0, fill);
+    p.text(c, Align2::CENTER_CENTER, label, theme::font_semibold(size::FONT_SMALL), ink);
     if resp.has_focus() {
         p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));
     }
@@ -1324,5 +1327,21 @@ mod tests {
         assert_eq!(short(-0.001), "0");
         assert_eq!(short(11.8), "11.8");
         assert_eq!(short(162.0), "162");
+    }
+    #[test]
+    fn badge_letters_meet_small_text_contrast() {
+        let luminance = |color| {
+            let c = egui::Rgba::from(color);
+            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+        };
+        for accent in theme::Accent::ALL {
+            for dark in [false, true] {
+                for active in [false, true] {
+                    let (fill, ink) = badge_colors(&Tokens::new(dark, accent), active);
+                    let (a, b) = (luminance(fill), luminance(ink));
+                    assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+                }
+            }
+        }
     }
 }
