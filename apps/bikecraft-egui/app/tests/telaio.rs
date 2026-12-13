@@ -759,3 +759,63 @@ fn a_pinned_tube_keeps_its_section_and_mass() {
     let after = walls(a);
     assert_eq!((after[0], after[after.len() - 1], thinnest(&after)), (before[0], before[before.len() - 1], 0.5), "{after:?}");
 }
+
+#[test]
+fn profile_from_command_keeps_the_trimmed_and_reversed_pinned_walls() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let part: Value =
+        serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-measured-asymmetric.bcpart.json")).unwrap();
+    let applied = bikecraft_core::parts::apply(
+        &doc(a),
+        "top_tube",
+        &part,
+        bikecraft_core::parts::Origin::User,
+        &json!({"trim_start":15,"reverse":true}),
+        a.engine.resources(),
+    )
+    .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    let stock = a.doc().drawing.scene["tube_details"]["top_tube"]["profile"].as_array().unwrap().clone();
+    assert_eq!(stock[0][1], 0.8);
+    assert_eq!(stock[1][0], 85.);
+    a.open_command("profile");
+    a.form_select("member", "top_tube".into());
+    set(a, "material", "titanium");
+    apply_one(a);
+    let length = stock.last().unwrap()[0].as_f64().unwrap();
+    let profile = override_of(a, "top_tube");
+    let stations = profile["centreline_stations"].as_array().unwrap();
+    for row in stock {
+        let at = row[0].as_f64().unwrap() / length;
+        assert!(stations.iter().any(|s| (s["at"].as_f64().unwrap() - at).abs() < 1e-10 && s["wall_mm"] == row[1]), "{row}: {stations:?}");
+    }
+    assert_eq!(profile["material"], "titanium");
+}
+
+#[test]
+fn profile_bend_keeps_the_pinned_titanium_and_its_joining_check() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let mut part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+    part["record"]["material"] = json!("Titanium 3Al-2.5V");
+    let applied =
+        bikecraft_core::parts::apply(&doc(a), "top_tube", &part, bikecraft_core::parts::Origin::User, &json!({}), a.engine.resources())
+            .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    a.open_tube("top_tube");
+    a.form_action("edit_profile");
+    assert_eq!(shown(a, "material"), "titanium");
+    a.form_action("add_bend");
+    apply_one(a);
+    let profile = override_of(a, "top_tube");
+    assert_eq!(profile["material"], "titanium");
+    assert_eq!(profile["bends"][0]["offset_mm"], 15.);
+    assert_eq!(profile["bends"][0]["radius_mm"], 40.);
+    let tube = &a.doc().drawing.scene["tubing"]["top_tube"];
+    assert_eq!(tube["assumed_density_g_cm3"], 4.51);
+    assert!(tube["estimated_mass_g"].as_f64().unwrap() > 0.);
+    let brazed = json!({"default":{"method":"fillet_brazed"}});
+    let error = bikecraft_core::joining::apply(&doc(a), Some(&brazed), a.engine.resources()).unwrap_err();
+    assert!(error.message.contains("fillet_brazed cannot join titanium"), "{}", error.message);
+}

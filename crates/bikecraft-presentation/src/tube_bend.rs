@@ -762,6 +762,49 @@ mod tests {
     }
 
     #[test]
+    fn a_bent_pinned_tube_keeps_unknown_material_diagnostics() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        part["record"]["material"] = json!("Mystery alloy");
+        let road = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let applied = bikecraft_core::parts::apply(
+            &road,
+            "top_tube",
+            &part,
+            bikecraft_core::parts::Origin::User,
+            &json!({}),
+            &res,
+        )
+        .unwrap();
+        let brazed = json!({"default":{"method":"fillet_brazed"}});
+        let joined =
+            bikecraft_core::joining::apply(&applied["document"], Some(&brazed), &res).unwrap();
+        let doc = &joined["document"];
+        let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
+        let command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
+        let curved = change(&command, &res).unwrap();
+        let doc = &curved["document"];
+        assert_eq!(doc["geometry"]["top_tube"]["code"], applied["pin"]);
+        assert!(doc["geometry"]["tube_overrides"]["top_tube"]["material"].is_null());
+        let joined_after = bikecraft_core::joining::apply(doc, Some(&brazed), &res).unwrap();
+        let before = &joined["joining"]["diagnostics"];
+        assert_eq!(before.as_array().unwrap().len(), 2);
+        assert!(before
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["code"] == "unknown_material"));
+        assert_eq!(joined_after["joining"]["diagnostics"], *before);
+    }
+
+    #[test]
     fn a_bent_pinned_tube_keeps_its_declared_material() {
         let res = Resources::from_catalog(
             &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))

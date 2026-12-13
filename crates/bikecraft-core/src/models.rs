@@ -462,6 +462,9 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
         serde_json::from_value(value).map_err(|e| CoreError::validation(e.to_string()))?;
     spec.validate()?;
     crate::parts::check_used(&spec.parts_used)?;
+    for assignment in [&spec.top_tube, &spec.down_tube] {
+        crate::parts::tube_pin(Some(&spec.parts_used), &assignment.code)?;
+    }
     if let Some(custom) = spec
         .tube_overrides
         .get("seat_tube")

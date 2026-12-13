@@ -282,15 +282,34 @@ pub fn stock<'a>(
     code: &str,
     resources: &'a Resources,
 ) -> CoreResult<Cow<'a, Tube>> {
-    if split_pin(code).is_none() {
-        return resources.tube(code).map(Cow::Borrowed);
+    match tube_pin(parts_used, code)? {
+        Some(part) => tube_from(code, part).map(Cow::Owned),
+        None => resources.tube(code).map(Cow::Borrowed),
+    }
+}
+
+/// Resolve reserved tube codes at document load as well as when solving.
+pub(crate) fn tube_pin<'a>(
+    parts_used: Option<&'a Map<String, Value>>,
+    code: &str,
+) -> CoreResult<Option<&'a Value>> {
+    if !code.contains(':') {
+        return Ok(None);
     }
     let entry = parts_used.and_then(|m| m.get(code)).ok_or_else(|| {
-        CoreError::geometry(format!(
-            "Pinned tube {code} is not in this project's parts_used"
-        ))
+        pin_error(
+            code,
+            format!("Pinned tube {code} is not in this project's parts_used"),
+        )
     })?;
-    tube_from(code, &entry["part"]).map(Cow::Owned)
+    let part = &entry["part"];
+    if part["type"] != "tube" {
+        return Err(pin_error(
+            code,
+            "A tube assignment needs a pinned tube part",
+        ));
+    }
+    Ok(Some(part))
 }
 
 /// The `parts_used` key a component binding names: `<id>@<digest>`.
@@ -391,8 +410,16 @@ pub(crate) fn check_bindings(
             .and_then(|m| m.get(&key))
             .filter(|pin| pin["origin"] == meta["origin"])
             .ok_or_else(|| error("The pinned copy of this part is missing from parts_used"))?;
+        let part = &pin["part"];
+        if !part["record"]["kind"]
+            .as_str()
+            .and_then(kind)
+            .is_some_and(|entry| entry.slots.contains(&slot.as_str()))
+        {
+            return Err(error("The pinned part does not fit this component slot"));
+        }
         let expected = binding_from(
-            &pin["part"],
+            part,
             binding["id"].as_str().unwrap_or_default(),
             meta.clone(),
         );

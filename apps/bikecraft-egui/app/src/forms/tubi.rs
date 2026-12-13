@@ -812,7 +812,16 @@ fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     };
     let section =
         |at: f64| json!({"kind": "round", "width_mm": diameter, "height_mm": diameter, "wall_mm": wall, "corner_radius_mm": 0, "at": at});
-    json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
+    let mut draft = json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]});
+    if let Some(material) = pinned_tube(c, role).and_then(|pin| bikecraft_core::parts::tube_material(&pin["part"]["record"])) {
+        draft["material"] = json!(material);
+    }
+    draft
+}
+
+fn pinned_tube<'a>(c: &'a Ctx, member: &str) -> Option<&'a Value> {
+    let spec = &c.scene()["effective_geometry"];
+    spec["parts_used"].get(spec[member]["code"].as_str()?)
 }
 
 /// [`default_tube_draft`] at the stations of the tube's actual wall profile,
@@ -829,10 +838,10 @@ fn trimmed_tube_draft(c: &Ctx, member: &str) -> Value {
 fn profile_model(c: &Ctx) -> Profile {
     let member = profile_member(c);
     let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
-    // Editing from the inspector starts from the actual trimmed wall profile.
+    // A pinned tube starts from its trimmed, oriented walls in either entry point.
     let draft = match () {
         _ if current.is_object() => current.clone(),
-        _ if c.sel.contains_key("at") => trimmed_tube_draft(c, &member),
+        _ if c.sel.contains_key("at") || pinned_tube(c, &member).is_some() => trimmed_tube_draft(c, &member),
         _ => default_tube_draft(c, &member),
     };
     let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());

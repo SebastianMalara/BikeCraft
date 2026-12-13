@@ -380,6 +380,40 @@ fn json_equal(a: &Value, b: &Value) -> bool {
         _ => a == b,
     }
 }
+// Pinned tube snapshots may spell out either of these defaults or omit it.
+fn omit_tube_defaults(geometry: &mut Value) {
+    for slot in ["top_tube", "down_tube"] {
+        if let Some(tube) = geometry
+            .get_mut(slot)
+            .and_then(|assignment| assignment.get_mut("code"))
+            .and_then(Value::as_object_mut)
+        {
+            if tube
+                .get("transition_model")
+                .is_some_and(|value| value == "linear_assumption")
+            {
+                tube.remove("transition_model");
+            }
+            if tube.get("material").is_some_and(Value::is_null) {
+                tube.remove("material");
+            }
+        }
+    }
+}
+
+fn snapshot_matches(saved: &Value, doc: &Value, id: &str) -> bool {
+    let mut current = snapshot(doc, id);
+    if json_equal(saved, &current) {
+        return true;
+    }
+    let mut saved = saved.clone();
+    if let Some(geometry) = saved.get_mut("geometry").filter(|v| v.is_object()) {
+        omit_tube_defaults(geometry);
+    }
+    omit_tube_defaults(&mut current["geometry"]);
+    json_equal(&saved, &current)
+}
+
 fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
     let fields = geometry.as_object_mut().unwrap();
@@ -750,7 +784,7 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
         let status = if let Some(r) = record {
             if r.component_snapshot
                 .as_ref()
-                .is_some_and(|saved| json_equal(saved, &snapshot(doc, id)))
+                .is_some_and(|saved| snapshot_matches(saved, doc, id))
             {
                 "current"
             } else {

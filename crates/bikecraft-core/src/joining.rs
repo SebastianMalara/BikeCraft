@@ -400,7 +400,7 @@ fn stock_code<'a>(spec: &'a FrameSpec, member: &str) -> &'a str {
 
 /// The record of the pinned part a top or down tube uses as stock.
 fn pinned_record<'a>(spec: &'a FrameSpec, member: &str) -> Option<&'a Value> {
-    if !matches!(member, "top_tube" | "down_tube") || spec.tube_overrides.contains_key(member) {
+    if !matches!(member, "top_tube" | "down_tube") {
         return None;
     }
     spec.parts_used
@@ -578,8 +578,11 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                 }
                 row.diagnostics = incompatibilities(method, &row);
                 for member in &row.members {
-                    if pinned_record(spec, member)
-                        .is_some_and(|r| crate::parts::tube_material(r).is_none())
+                    // A bend keeps the stock assignment, even when its part has
+                    // no material we can copy into the custom profile.
+                    if spec.tube_overrides.get(member).is_none_or(|t| t.material.is_none())
+                        && pinned_record(spec, member)
+                            .is_some_and(|r| crate::parts::tube_material(r).is_none())
                     {
                         row.diagnostics.push(json!({"joint": row.id, "code": UNKNOWN_MATERIAL,
                             "message": format!("{}: the {member} part states no known material, so its compatibility is not checked", row.id)}));

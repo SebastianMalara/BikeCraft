@@ -276,7 +276,7 @@ fn check_sources<'a>(c: &mut Check, sources: &'a Value) -> BTreeMap<&'a str, &'a
             continue;
         };
         unknown_fields(c, s, SOURCE_FIELDS, &base);
-        let kind = match s.get("kind").filter(|v| !v.is_null()) {
+        let kind = match s.get("kind") {
             None => "document",
             Some(Value::String(k))
                 if matches!(k.as_str(), "document" | "measurement" | "design") =>
@@ -451,7 +451,10 @@ fn check_sources<'a>(c: &mut Check, sources: &'a Value) -> BTreeMap<&'a str, &'a
             );
         }
         if c.public_text() {
-            // Hashes, ids and dates are digit runs, not phone numbers.
+            // Hashes, ids and dates can contain long digit runs.
+            if let Some(id) = s.get("id").and_then(Value::as_str) {
+                check_contact(c, id, &pointer(&base, "id"), false);
+            }
             for (key, value) in s {
                 let free = !matches!(
                     key.as_str(),
@@ -488,7 +491,14 @@ fn check_measurement(c: &mut Check, measurement: Option<&Value>, base: &str) {
     unknown_fields(c, m, MEASUREMENT_FIELDS, base);
     required_text(c, m, "instrument", base, "The instrument");
     required_text(c, m, "method", base, "The method");
-    optional_string(c, m, "datum", base);
+    if m.get("datum").is_some_and(|v| !v.is_string()) {
+        c.error(
+            "invalid_type",
+            &pointer(base, "datum"),
+            "datum must be text.",
+            "",
+        );
+    }
     if c.public_text() {
         for key in ["instrument", "method", "datum"] {
             if let Some(text) = m.get(key).and_then(Value::as_str) {
@@ -515,7 +525,7 @@ fn check_measurement(c: &mut Check, measurement: Option<&Value>, base: &str) {
         );
     }
     for key in ["resolution_mm", "uncertainty_mm"] {
-        match m.get(key).filter(|v| !v.is_null()) {
+        match m.get(key) {
             Some(v) if v.as_f64().is_some_and(|x| x.is_finite() && x > 0.) => {}
             Some(_) => c.error(
                 "invalid_value",
@@ -583,6 +593,7 @@ fn check_url(c: &mut Check, url: &str, path: &str) {
                 key,
                 "token"
                     | "access_token"
+                    | "api_key"
                     | "auth"
                     | "key"
                     | "signature"
@@ -629,20 +640,24 @@ fn check_text(c: &mut Check, text: &str, path: &str) {
             "Link the document instead.",
         );
     }
+    check_contact(c, text, path, true);
+}
+
+fn check_contact(c: &mut Check, text: &str, path: &str, check_phone: bool) {
     let email = text.split_whitespace().any(|word| {
         word.split_once('@')
             .is_some_and(|(user, host)| !user.is_empty() && host.contains('.'))
     });
     let mut digits = 0;
-    let mut phone = false;
-    for ch in text.chars() {
-        if ch.is_ascii_digit() {
-            digits += 1;
-            phone |= digits >= 9;
-        } else if !matches!(ch, ' ' | '-' | '(' | ')' | '+') {
-            digits = 0;
-        }
-    }
+    let phone = check_phone
+        && text.chars().any(|ch| {
+            if ch.is_ascii_digit() {
+                digits += 1;
+            } else if !matches!(ch, ' ' | '-' | '(' | ')' | '+') {
+                digits = 0;
+            }
+            digits >= 9
+        });
     if email || phone {
         c.error(
             "personal_data",
@@ -679,7 +694,7 @@ fn check_citations(
     allowed: &BTreeMap<&str, &str>,
     known_field: &dyn Fn(&str) -> bool,
 ) {
-    let Some(value) = record.get(key).filter(|v| !v.is_null()) else {
+    let Some(value) = record.get(key) else {
         return;
     };
     let base = pointer("/record", key);
@@ -734,7 +749,7 @@ fn check_citations(
 }
 
 fn check_printed(c: &mut Check, record: &Map<String, Value>, known: &dyn Fn(&str) -> bool) {
-    let Some(value) = record.get("printed").filter(|v| !v.is_null()) else {
+    let Some(value) = record.get("printed") else {
         return;
     };
     let Some(map) = value.as_object() else {
@@ -974,7 +989,6 @@ fn check_tube(c: &mut Check, record: &Value, sources: &BTreeMap<&str, &str>, sou
         );
     }
     if r.get("transition_model")
-        .filter(|v| !v.is_null())
         .is_some_and(|v| v != "linear_assumption")
     {
         c.error(
@@ -1195,7 +1209,10 @@ fn check_id(c: &mut Check, r: &Map<String, Value>, key: &str) {
 /// Free text of a record: names, labels and notes (public text rules).
 fn check_text_fields(c: &mut Check, r: &Map<String, Value>) {
     if c.public_text() {
-        // Ids are slugs and SKUs are often long barcodes: not free text.
+        // SKUs may be long barcodes.
+        if let Some(sku) = r.get("sku").and_then(Value::as_str) {
+            check_contact(c, sku, "/record/sku", false);
+        }
         for key in [
             "family",
             "maker",
@@ -1214,7 +1231,7 @@ fn check_text_fields(c: &mut Check, r: &Map<String, Value>) {
         }
     }
     for key in ["notes", "clearance_claims", "compatibility_conditions"] {
-        let Some(value) = r.get(key).filter(|v| !v.is_null()) else {
+        let Some(value) = r.get(key) else {
             continue;
         };
         let base = pointer("/record", key);
@@ -1243,7 +1260,7 @@ fn check_text_fields(c: &mut Check, r: &Map<String, Value>) {
 }
 
 fn number_map(c: &mut Check, r: &Map<String, Value>, key: &str, kind: Option<&kinds::Kind>) {
-    let Some(value) = r.get(key).filter(|v| !v.is_null()) else {
+    let Some(value) = r.get(key) else {
         return;
     };
     let base = pointer("/record", key);
@@ -1306,7 +1323,7 @@ fn check_component(
     };
     unknown_fields(c, r, COMPONENT_FIELDS, "/record");
     check_id(c, r, "id");
-    let kind = match r.get("kind").filter(|v| !v.is_null()) {
+    let kind = match r.get("kind") {
         Some(Value::String(k)) if CATALOG_KINDS.contains(&k.as_str()) => Some(k.as_str()),
         Some(Value::String(k)) => {
             c.error(
@@ -1460,7 +1477,7 @@ fn check_component(
             plausible(c, entry, "/record/mass_g", mass);
         }
     }
-    if let Some(interfaces) = r.get("interfaces").filter(|v| !v.is_null()) {
+    if let Some(interfaces) = r.get("interfaces") {
         if !interfaces
             .as_object()
             .is_some_and(|m| m.values().all(Value::is_string))
@@ -1562,7 +1579,7 @@ fn check_fork(c: &mut Check, r: &Map<String, Value>, kind: Option<&str>) {
     let mm = r.get("dimensions_mm");
     let span = mm.and_then(|m| m["axle_to_crown"].as_f64());
     let offset = mm.and_then(|m| m["offset"].as_f64());
-    if let Some(datums) = r.get("datums").filter(|v| !v.is_null()) {
+    if let Some(datums) = r.get("datums") {
         let Some(map) = datums.as_object() else {
             c.error(
                 "invalid_type",
@@ -1602,7 +1619,7 @@ fn check_fork(c: &mut Check, r: &Map<String, Value>, kind: Option<&str>) {
             }
         }
     }
-    if let Some(derived) = r.get("derived").filter(|v| !v.is_null()) {
+    if let Some(derived) = r.get("derived") {
         let Some(map) = derived.as_object() else {
             c.error(
                 "invalid_type",
@@ -1796,11 +1813,7 @@ fn check_part(c: &mut Check, part: &Value) {
         );
     }
     check_date(c, p, "updated_on", "", true);
-    match p
-        .get("licence")
-        .filter(|v| !v.is_null())
-        .map(|v| v.as_str())
-    {
+    match p.get("licence").map(Value::as_str) {
         None | Some(Some("private")) => c.public(
             "licence",
             "/licence",

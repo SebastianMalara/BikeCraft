@@ -1392,6 +1392,7 @@ fn covers_names_record_values_and_fragments_carry_no_token() {
     for (url, token) in [
         ("https://example.com/acme.pdf#access_token=abc", true),
         ("https://example.com/acme.pdf?page=2#token=abc", true),
+        ("https://example.com/acme.pdf?api_key=abc", true),
         ("https://example.com/acme.pdf#page=3", false),
     ] {
         let mut copy = part("tube-datasheet.bcpart.json");
@@ -1576,4 +1577,208 @@ fn a_negative_axial_reading_is_refused() {
     converted["record"]["derived"]["dimensions_mm.axle_to_crown"]["inputs"]["axial_mm"] =
         json!(-395.0);
     assert!(codes(&validate(&converted, Profile::Local)).contains(&"derived_mismatch"));
+}
+
+#[test]
+fn public_identifiers_reject_emails_but_accept_numeric_codes() {
+    for (id, valid) in [("\nmario@example.org\n", false), ("1234567890123", true)] {
+        let tube = part("tube-measured-asymmetric.bcpart.json");
+        let mut source = tube.clone();
+        source["sources"][1]["id"] = json!(id);
+        source["record"]["field_sources"]["od"][0] = json!(id);
+        let mut sku = tube;
+        sku["record"]["sku"] = json!(id);
+        for (case, path) in [(source, "/sources/1/id"), (sku, "/record/sku")] {
+            assert!(validate(&case, Profile::Local).valid);
+            let report = validate(&case, Profile::Contribution);
+            assert_eq!(report.valid, valid, "{path}: {:?}", report.errors);
+            if !valid {
+                assert!(report
+                    .errors
+                    .iter()
+                    .any(|i| i.path == path && i.code == "personal_data"));
+            }
+        }
+    }
+}
+
+#[test]
+fn explicit_nulls_agree_with_the_part_schema() {
+    let schema = jsonschema::validator_for(&json_schema("part").unwrap()).unwrap();
+    let fork = part("fork-measured.bcpart.json");
+    let tube = part("tube-measured-asymmetric.bcpart.json");
+    let cases: [(&Value, &str, &[&str]); 5] = [
+        (
+            &fork,
+            "/record",
+            &[
+                "kind",
+                "dimensions_mm",
+                "angles_deg",
+                "interfaces",
+                "clearance_claims",
+                "compatibility_conditions",
+                "notes",
+                "printed",
+                "datums",
+                "derived",
+            ],
+        ),
+        (
+            &tube,
+            "/record",
+            &["transition_model", "field_sources", "printed", "notes"],
+        ),
+        (&tube, "/sources/1", &["kind"]),
+        (
+            &tube,
+            "/sources/1/measurement",
+            &["resolution_mm", "uncertainty_mm", "datum"],
+        ),
+        (&tube, "", &["licence"]),
+    ];
+    for (fixture, parent, fields) in cases {
+        for field in fields {
+            let mut case = fixture.clone();
+            case.pointer_mut(parent).unwrap()[field] = Value::Null;
+            let path = format!("{parent}/{field}");
+            assert!(!schema.is_valid(&case), "{path}");
+            for profile in [Profile::Draft, Profile::Local, Profile::Contribution] {
+                let report = validate(&case, profile);
+                assert!(
+                    report.errors.iter().any(|i| i.path == path),
+                    "{path}, {profile:?}: {:?}",
+                    report.errors
+                );
+            }
+        }
+    }
+    let mut nullable = tube;
+    nullable["record"]["material"] = Value::Null;
+    nullable["record"]["sku"] = Value::Null;
+    assert!(schema.is_valid(&nullable));
+    assert!(validate(&nullable, Profile::Contribution).valid);
+}
+
+#[test]
+fn document_and_template_require_a_tube_copy_for_each_reserved_assignment() {
+    let resources = resources();
+    let base = read("core_contract/v1/assembly_flat.json");
+    let tube = part("tube-datasheet.bcpart.json");
+    let fork = apply_part(
+        &base,
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    );
+    for slot in ["top_tube", "down_tube"] {
+        let applied = apply_part(&base, slot, &tube, json!({}), &resources);
+        let mut missing = applied["document"].clone();
+        missing["frame"]["geometry"]
+            .as_object_mut()
+            .unwrap()
+            .remove("parts_used");
+        let mut wrong_kind = fork["document"].clone();
+        wrong_kind["frame"]["geometry"][slot]["code"] = fork["pin"].clone();
+        for (document, message) in [
+            (missing, "is not in this project's parts_used"),
+            (wrong_kind, "needs a pinned tube part"),
+        ] {
+            for operation in ["document.normalize", "project.template.extract"] {
+                let mut payload = json!({"document":document});
+                if operation == "project.template.extract" {
+                    payload["kind"] = json!("geometry");
+                }
+                let response = crate::execute(
+                    &json!({"contract_version":1,"operation":operation,"payload":payload}),
+                    &resources,
+                );
+                assert_eq!(response["ok"], false, "{slot} {operation}");
+                assert!(
+                    response["errors"][0]["message"]
+                        .as_str()
+                        .unwrap()
+                        .contains(message),
+                    "{response}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn document_rejects_a_pinned_fork_in_the_headset_slot() {
+    let resources = resources();
+    let mut document = apply_part(
+        &read("core_contract/v1/assembly_flat.json"),
+        "fork",
+        &part("fork-measured.bcpart.json"),
+        json!({}),
+        &resources,
+    )["document"]
+        .clone();
+    let presets = document["component_presets"].as_object_mut().unwrap();
+    let fork = presets.remove("fork").unwrap();
+    presets.insert("headset".into(), fork);
+    let response = crate::execute(
+        &json!({"contract_version":1,"operation":"document.normalize","payload":{"document":document}}),
+        &resources,
+    );
+    assert_eq!(response["ok"], false);
+    assert_eq!(response["errors"][0]["path"], "/component_presets/headset");
+}
+
+#[test]
+fn tube_defaults_keep_existing_measured_mass_current() {
+    let resources = resources();
+    let mut tube = part("tube-datasheet.bcpart.json");
+    let doc = apply_part(
+        &read("core_contract/v1/assembly_flat.json"),
+        "top_tube",
+        &tube,
+        json!({}),
+        &resources,
+    )["document"]
+        .clone();
+    let mut doc = run(
+        "assembly.mass_properties",
+        json!({"document":doc,"changes":{"components":{"frame":{
+            "basis":"measured","source":"Hanging scale","mass_g":1800
+        }}}}),
+        &resources,
+    )["document"]
+        .clone();
+    // A snapshot written before the defaults were canonicalised.
+    doc["mass_properties"]["components"]["frame"]["component_snapshot"]["geometry"]["top_tube"]
+        ["code"]["transition_model"] = json!("linear_assumption");
+    let status = |doc: &Value| {
+        let solved = run("assembly.solve", json!({"document":doc}), &resources);
+        solved["mass_properties"]["inventory"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "frame")
+            .unwrap()["status"]
+            .clone()
+    };
+    assert_eq!(status(&doc), "current");
+    let original_pin = doc["frame"]["geometry"]["top_tube"]["code"].clone();
+    tube["record"]
+        .as_object_mut()
+        .unwrap()
+        .remove("transition_model");
+    let implicit = apply_part(&doc, "top_tube", &tube, json!({}), &resources);
+    assert_ne!(implicit["pin"], original_pin);
+    assert_eq!(status(&implicit["document"]), "current");
+    tube["record"]["material"] = Value::Null;
+    let nullable = apply_part(
+        &implicit["document"],
+        "top_tube",
+        &tube,
+        json!({}),
+        &resources,
+    );
+    assert_ne!(nullable["pin"], implicit["pin"]);
+    assert_eq!(status(&nullable["document"]), "current");
 }
