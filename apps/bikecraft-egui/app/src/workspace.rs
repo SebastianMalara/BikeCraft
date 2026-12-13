@@ -222,8 +222,8 @@ pub(crate) fn navigate(app: &mut BikeCraftApp, ui: &Ui, work: Rect, covered: &[R
             }
         });
     }
-    let grabbing = from_canvas && (resp.dragged_by(egui::PointerButton::Middle)
-        || (space && resp.dragged_by(egui::PointerButton::Primary)));
+    let grabbing =
+        from_canvas && (resp.dragged_by(egui::PointerButton::Middle) || (space && resp.dragged_by(egui::PointerButton::Primary)));
     let plan_middle = view == 2 && from_canvas && ui.input(|i| i.pointer.button_down(egui::PointerButton::Middle));
     if grabbing || plan_middle {
         pan += if plan_middle { ui.input(|i| i.pointer.delta()) } else { resp.drag_delta() };
@@ -920,7 +920,11 @@ fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<eg
 }
 
 fn handle_size(ui: &Ui) -> f32 {
-    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) { 44.0 } else { 24.0 }
+    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) {
+        44.0
+    } else {
+        24.0
+    }
 }
 
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
@@ -984,8 +988,11 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
         DragTarget::Reading(id) => app.engine.set_reading(&drag.base, &drag.scene, id, next[0]),
         DragTarget::Node(id) => app.engine.move_node(&drag.base, &drag.scene, id, next),
         DragTarget::PlanBend { id, .. } => {
-            if next[0] == drag.start_value { Ok(drag.base.clone()) }
-            else { app.engine.move_plan_bend(&drag.base, &drag.scene, id, next[0]) }
+            if next[0] == drag.start_value {
+                Ok(drag.base.clone())
+            } else {
+                app.engine.move_plan_bend(&drag.base, &drag.scene, id, next[0])
+            }
         }
         DragTarget::Lane { .. } => return,
     };
@@ -1014,7 +1021,9 @@ fn drag_to(app: &mut BikeCraftApp, ctx: &egui::Context, pos: egui::Pos2, scale: 
             }
         }
     }
-    if plan { ctx.request_repaint(); }
+    if plan {
+        ctx.request_repaint();
+    }
 }
 
 /// End the drag: one undo step for the whole gesture, if anything changed.

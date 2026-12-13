@@ -722,10 +722,7 @@ fn plan_press(h: &mut Harness<'static, State>, at: Pos2, pressed: bool) {
 }
 
 fn plan_motion(h: &mut Harness<'static, State>, at: Pos2, shift: bool) {
-    h.input_mut().events.extend([
-        Event::ModifiersChanged(if shift { Modifiers::SHIFT } else { Modifiers::NONE }),
-        Event::PointerMoved(at),
-    ]);
+    h.input_mut().events.extend([Event::ModifiersChanged(if shift { Modifiers::SHIFT } else { Modifiers::NONE }), Event::PointerMoved(at)]);
     settle(h);
 }
 
@@ -783,10 +780,26 @@ fn chainstay_plan_drag_snaps_rejects_and_cancels_then_commits_one_step() {
     assert_eq!(a.doc().history.steps().len(), history + 1);
     assert_eq!(a.doc().views[0], side_view);
     assert_eq!(a.form().unwrap().field("bend:0:offset_y_mm").unwrap().value, "-12.5");
-    let page = bikecraft_egui::sheet::render_project(&a.engine, &a.doc().document, &Default::default(),
-        bikecraft_egui::sheet::View::Chainstay, Lang::En, true, "Chainstays".into()).unwrap();
-    let old_page = bikecraft_egui::sheet::render_project(&a.engine, &original, &Default::default(),
-        bikecraft_egui::sheet::View::Chainstay, Lang::En, true, "Chainstays".into()).unwrap();
+    let page = bikecraft_egui::sheet::render_project(
+        &a.engine,
+        &a.doc().document,
+        &Default::default(),
+        bikecraft_egui::sheet::View::Chainstay,
+        Lang::En,
+        true,
+        "Chainstays".into(),
+    )
+    .unwrap();
+    let old_page = bikecraft_egui::sheet::render_project(
+        &a.engine,
+        &original,
+        &Default::default(),
+        bikecraft_egui::sheet::View::Chainstay,
+        Lang::En,
+        true,
+        "Chainstays".into(),
+    )
+    .unwrap();
     assert_ne!(page.svg, old_page.svg, "the plan sheet reflects the new geometry");
     a.go_to(history - 1);
     assert_eq!(a.doc().document, original);
@@ -951,10 +964,15 @@ fn plan_bend_pills_have_readable_contrast_in_both_themes() {
         for bend in ["B1", "B2"] {
             let text = plan_text(&h, |s| s == bend).unwrap();
             let text_rect = Rect::from_min_size(text.pos, text.galley.size());
-            let background = h.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-                egui::Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.rect.width() < 50.0 => Some(rect.fill),
-                _ => None,
-            }).expect("bend label background pill");
+            let background = h
+                .output()
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.rect.width() < 50.0 => Some(rect.fill),
+                    _ => None,
+                })
+                .expect("bend label background pill");
             let luminance = |c: egui::Color32| {
                 let rgb = egui::Rgba::from(c);
                 0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b()
@@ -991,7 +1009,10 @@ fn plan_clearances_stay_visible_at_rest_and_update_on_keyboard_edits() {
     let (tyre, ring) = (Lang::En.t("rear.target.tyre"), Lang::En.t("plan.ring"));
     let reading = |h: &Harness<'static, State>, label: &str| {
         plan_text(h, |s| s.trim_start_matches("⚠ ").starts_with(label) && s.contains(" mm"))
-            .expect("visible numeric clearance").galley.text().to_owned()
+            .expect("visible numeric clearance")
+            .galley
+            .text()
+            .to_owned()
     };
     let initial = [reading(&h, tyre), reading(&h, ring)];
     let at = app(&mut h).probe.handles[0].center();
@@ -1022,9 +1043,8 @@ fn plan_lateral_field_follows_the_live_drag_without_changing_the_draft() {
     assert_eq!(app(&mut h).panel().unwrap().draft, draft);
     assert!(!app(&mut h).panel_pending());
     let panel = params(&mut h);
-    let has_field = |h: &Harness<'static, State>, value: &str| {
-        h.query_all_by_value(value).any(|field| panel.contains(field.rect().center()))
-    };
+    let has_field =
+        |h: &Harness<'static, State>, value: &str| h.query_all_by_value(value).any(|field| panel.contains(field.rect().center()));
     assert!(has_field(&h, "-22.5"));
     h.key_press(egui::Key::Escape);
     settle(&mut h);
@@ -1047,8 +1067,11 @@ fn plan_side_labels_stay_at_the_canvas_edges_when_zooming_and_panning() {
     let at = a.probe.handles[0].center();
     wheel(&mut h, at, 250.0);
     h.event(Event::MouseWheel {
-        unit: MouseWheelUnit::Point, delta: Vec2::new(80.0, 100.0), phase: TouchPhase::Move,
-        source: MouseWheelSource::Trackpad, modifiers: Modifiers::NONE,
+        unit: MouseWheelUnit::Point,
+        delta: Vec2::new(80.0, 100.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Trackpad,
+        modifiers: Modifiers::NONE,
     });
     settle(&mut h);
     assert_ne!(app(&mut h).doc().plan_view, old);

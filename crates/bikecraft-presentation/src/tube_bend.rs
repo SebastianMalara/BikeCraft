@@ -212,7 +212,9 @@ fn vector_field(value: &Value, key: &str) -> CoreResult<Option<[f64; 3]>> {
 
 fn replace_stay_bends(stay: &mut Value, value: &Value) -> CoreResult<()> {
     if stay["catalog_tube"].is_object() {
-        return Err(CoreError::geometry("Unlock the catalogue tube before editing its bends"));
+        return Err(CoreError::geometry(
+            "Unlock the catalogue tube before editing its bends",
+        ));
     }
     let bends: Vec<bikecraft_core::rear_triangle::Bend> = serde_json::from_value(value.clone())
         .map_err(|_| CoreError::validation("Invalid stay bend parameters"))?;

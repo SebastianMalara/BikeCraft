@@ -1038,7 +1038,8 @@ impl BikeCraftApp {
 
     pub(crate) fn record_step(&mut self, document: Value, kind: &str, detail: &str, replace_tip: bool) -> bool {
         let d = self.doc_mut();
-        let changed = if replace_tip { d.history.replace_unsaved_tip(document, kind, detail) } else { d.history.commit(document, kind, detail) };
+        let changed =
+            if replace_tip { d.history.replace_unsaved_tip(document, kind, detail) } else { d.history.commit(document, kind, detail) };
         d.document = d.history.document().clone();
         if changed {
             let id = d.id;
@@ -2478,8 +2479,7 @@ impl BikeCraftApp {
         }
         // An open list or menu takes Esc first and closes itself; the window under it stays.
         if (self.drag.is_some() || !egui::Popup::is_any_open(ctx))
-            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)
-                || i.consume_key(Modifiers::SHIFT, Key::Escape))
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape) || i.consume_key(Modifiers::SHIFT, Key::Escape))
         {
             if let Some(drag) = &self.drag {
                 let bend = matches!(drag.target, DragTarget::PlanBend { .. });

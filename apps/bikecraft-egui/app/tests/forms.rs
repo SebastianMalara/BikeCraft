@@ -782,8 +782,15 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
         "bends":[{"from_tip_mm":150.,"radius_mm":230.,"angle_deg":8.,"turn":1,"angle_label":"Y"},
                  {"from_tip_mm":310.,"radius_mm":230.,"angle_deg":12.,"turn":-1,"angle_label":"X"}]});
     let doc = a.doc();
-    let catalogued = a.engine.stay_edit(&doc.document, &doc.drawing.scene, "chainstay_drive",
-        serde_json::json!({"set_catalog":{"tube":tube,"diameter_mm":24.,"wall_mm":0.6}})).unwrap();
+    let catalogued = a
+        .engine
+        .stay_edit(
+            &doc.document,
+            &doc.drawing.scene,
+            "chainstay_drive",
+            serde_json::json!({"set_catalog":{"tube":tube,"diameter_mm":24.,"wall_mm":0.6}}),
+        )
+        .unwrap();
     a.commit(catalogued, "test", "");
     assert!(a.form().unwrap().field("unlock_catalog").is_some());
     assert!(a.form().unwrap().field("bend:0:offset_y_mm").is_none());

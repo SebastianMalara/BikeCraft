@@ -403,8 +403,11 @@ fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
     let locked = plan::locked(c.scene());
     if let Some(code) = stay["catalog_tube"]["code"].as_str() {
         f.notes.push(c.lang.f("plan.catalogue", &[("code", code)]));
-        f.push(Field::new("unlock_catalog", c.t("rear.catalog.unlock"), Kind::Button, "").enabled(!locked)
-            .hint(c.t("rear.catalog.unlockHelp")));
+        f.push(
+            Field::new("unlock_catalog", c.t("rear.catalog.unlock"), Kind::Button, "")
+                .enabled(!locked)
+                .hint(c.t("rear.catalog.unlockHelp")),
+        );
     } else {
         for (i, bend) in stay["bends"].as_array().into_iter().flatten().enumerate() {
             let id = format!("bend:chainstay_{side}:{i}");
@@ -686,7 +689,8 @@ fn apply_stays(d: &Draft) -> Outcome {
         next = eng.stay_edit(&next, &scene, &member, edit)?;
         scene = eng.side(&next, d.app.lang().code())?.scene;
     }
-    let others: Vec<(&str, Value)> = d.pairs().into_iter().filter(|(k, _)| !k.starts_with("bend:") && !matches!(*k, "diameter_mm" | "wall_mm")).collect();
+    let others: Vec<(&str, Value)> =
+        d.pairs().into_iter().filter(|(k, _)| !k.starts_with("bend:") && !matches!(*k, "diameter_mm" | "wall_mm")).collect();
     if !others.is_empty() {
         next = eng.set_fields(&next, &scene, &others, false)?;
     }

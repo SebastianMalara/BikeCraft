@@ -168,7 +168,13 @@ pub fn plan(
     // A bare frame can declare the same nominal tyre that this view draws.
     // Evaluate that study envelope only when the stay path and width are known.
     let nominal = (chain && resolved.is_none() && geometry["rear_triangle"].is_object())
-        .then(|| bikecraft_core::rear_clearance::nominal_tyre(&geometry["rear_triangle"], p(&geometry["points"]["rear_axle"]), &spec))
+        .then(|| {
+            bikecraft_core::rear_clearance::nominal_tyre(
+                &geometry["rear_triangle"],
+                p(&geometry["points"]["rear_axle"]),
+                &spec,
+            )
+        })
         .flatten();
     let nominal_tyre = nominal.is_some();
     if let Some(clearance) = nominal {
