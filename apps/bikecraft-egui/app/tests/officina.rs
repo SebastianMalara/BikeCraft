@@ -1285,29 +1285,3 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         assert!(preview.contains(warning) && preview.contains(&revision));
     }
 }
-
-#[test]
-fn empty_pack_keeps_its_explanation_after_preparation() {
-    let mut a = app(Lang::En);
-    let mut doc = bikecraft_core::projects::new("road", None, a.engine.resources()).unwrap();
-    doc["geometry"]["topology"] = json!({"omit_top_tube":true,"omit_down_tube":true});
-    doc["geometry"]["tube_overrides"] = json!({"seat_tube":{
-        "source":"Taper", "stock_length_mm":550, "stations":[
-            {"s_mm":0,"kind":"round","width_mm":30,"height_mm":30,"wall_mm":0.8},
-            {"s_mm":550,"kind":"round","width_mm":32,"height_mm":32,"wall_mm":0.8}
-        ]
-    }});
-    open(&mut a, doc);
-    a.open_command("miter_templates");
-    let joints = officina::pack_joints(&a);
-    assert_eq!(joints.len(), 1);
-    assert_eq!(joints[0].0, "seat_bb");
-    assert_eq!(officina::pack_preview(&a).unwrap_err(), a.lang().t("miter.pack.none"));
-    a.form_action("pack");
-    officina::pack_step(&mut a, &egui::Context::default());
-    assert_eq!(officina::pack_progress(&a), None);
-    assert_eq!(a.panel().unwrap().draft.len(), a.form().unwrap().fields.len());
-    assert_eq!(error(&a).as_deref(), Some(a.lang().t("miter.pack.none")));
-    a.form_select("paper", "letter".into());
-    assert_eq!(error(&a), None);
-}

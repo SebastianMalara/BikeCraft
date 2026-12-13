@@ -2600,11 +2600,19 @@ mod tests {
         let document: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
         assert!(app.load(document, None, "opened", true));
         app.open_command("miter_templates");
-        let mut run = new_pack(&app).unwrap();
-        run.joints = vec![("unknown".into(), "Unavailable".into())];
-        prepare_joint(&app, &mut run).unwrap();
-        assert!(run.rows[0]["reason"].is_string());
-        assert_eq!(pack_data(&app, run).unwrap_err(), app.lang().t("miter.pack.none"));
+        app.form_action("pack");
+        // Even a frame without explicit stays now offers their proxy wraps.
+        // Isolate a single unavailable joint to exercise the empty pack.
+        PACK.with_borrow_mut(|slot| {
+            slot.as_mut().unwrap().joints = vec![("unknown".into(), "Unavailable".into())];
+        });
+        pack_step(&mut app, &egui::Context::default());
+        assert_eq!(pack_progress(&app), None);
+        let panel = app.panel().unwrap();
+        assert_eq!(panel.draft.len(), app.form().unwrap().fields.len());
+        assert_eq!(panel.error.as_deref(), Some(app.lang().t("miter.pack.none")));
+        app.form_select("paper", "letter".into());
+        assert!(app.panel().unwrap().error.is_none());
     }
 
     /// A curved bridge has a tangent wrap when the contact is continuous.
