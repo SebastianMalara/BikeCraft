@@ -252,10 +252,11 @@ impl Editor {
         None
     }
 
-    fn comparison(&mut self, ui: &mut Ui, l: Lang) {
+    fn comparison(&mut self, ui: &mut Ui, l: Lang, first_preview: bool) {
         let Some(rows) = self.reply["rows"].as_array() else { return };
         let index = rows.iter().position(|v| v["id"] == self.inspect).unwrap_or(0);
         let mut focus = index;
+        let mut inspect = !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if !ui.ctx().egui_wants_keyboard_input() {
             if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
                 focus = (index + 1).min(rows.len() - 1)
@@ -295,8 +296,14 @@ impl Editor {
                         self.excluded.push(id)
                     }
                 }
-                if ui.selectable_label(i == focus, label).clicked() {
-                    focus = i
+                let size = ui.selectable_label(i == focus, label);
+                // Open on the selected size so Enter inspects it instead of closing the dialog.
+                if first_preview && i == index {
+                    size.request_focus();
+                }
+                if size.clicked() || size.gained_focus() {
+                    focus = i;
+                    inspect |= size.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 }
                 for key in ["stack", "reach"] {
                     ui.label(mm(&row["solved"][key]));
@@ -405,7 +412,6 @@ impl Editor {
             ui.label(format!("{} {} mm", l.t("run.short"), mm(&row["rider"]["shortfall"])));
         }
         ui.push_id(self.inspect, |ui| {
-            let inspect = !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if inspect {
                 ui.scroll_to_cursor(Some(egui::Align::Min));
             }
@@ -611,6 +617,7 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
         app.close_panel();
         return;
     }
+    let first_preview = state.key.is_empty();
     if let Some(next) = state.update(app, body) {
         if let Some(link) = state.destination.take() {
             match size_run::activate(&next, state.inspect) {
@@ -646,7 +653,7 @@ pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
                 app.toast(e, true)
             }
         }
-        state.comparison(ui, lang);
+        state.comparison(ui, lang, first_preview);
     });
     let fresh = state.key == state.request_key(app);
     if !fresh {
