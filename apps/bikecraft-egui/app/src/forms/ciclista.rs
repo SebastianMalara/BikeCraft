@@ -621,19 +621,34 @@ fn shoes(ctx: &Ctx) -> Form {
         ctx.choice("side", "riderProfile.field.foot_mm", choices(ctx, &[("left", "drive.leftShoe"), ("right", "drive.rightShoe")]), &side)
             .behaviour(Behaviour::Selector),
     );
+    let saved = shoe["mounting"].as_str().unwrap_or("none");
+    let mounting = ctx.app.panel().and_then(|p| p.draft.get(form.fields.len())).map_or(saved, String::as_str);
     form.push(ctx.choice(
         "mounting",
         "p4.shoeMounting",
         choices(ctx, &[("none", "drive.noShoe"), ("platform", "drive.platform"), ("clipless", "drive.clipless")]),
-        shoe["mounting"].as_str().unwrap_or("none"),
+        saved,
     ));
+    let clipless = mounting == "clipless";
+    let fitted = mounting != "none";
     let guide = form.fields.len();
-    let diagram = Kind::Diagram {
-        svg: include_str!("../../assets/rider-shoes.svg").into(),
-        height: 190.,
-        marks: vec![('A', [135. / 240., 15. / 200.]), ('B', [15. / 240., 125. / 200.]), ('C', [220. / 240., 69. / 200.])],
-    };
-    form.push(Field::new("shoe_guide", ctx.t("riderGuide.shoes"), diagram, ""));
+    if fitted {
+        let mut marks = vec![('A', [135. / 240., 15. / 200.]), ('B', [15. / 240., 125. / 200.])];
+        let (title, pedal) = if clipless {
+            marks.push(('C', [220. / 240., 69. / 200.]));
+            (
+                "riderGuide.shoes",
+                r#"<path fill="black" fill-opacity=".24" d="M121 61H149L146 77H124ZM109 77H161V91H109Z"/>
+            <circle cx="135" cy="84" r="4"/><path data-drawing-annotations="" stroke="black" d="M151 61H203M162 77H203M198 61V77M198 69H220"/>"#,
+            )
+        } else {
+            ("riderGuide.platform", r#"<path fill="black" fill-opacity=".24" d="M99 61H171V75H99Z"/><circle cx="135" cy="68" r="4"/>"#)
+        };
+        let svg = include_str!("../../assets/rider-shoes.svg").replace("<!-- pedal -->", pedal);
+        form.push(Field::new("shoe_guide", ctx.t(title), Kind::Diagram { svg, height: 190., marks }, ""));
+    } else {
+        form.info("shoe_guide", &ctx.t("drive.noShoe"), String::new());
+    }
     form.push(ctx.choice(
         "fore_aft_reference",
         "drive.reference",
@@ -641,28 +656,30 @@ fn shoes(ctx: &Ctx) -> Form {
         shoe["fore_aft_reference"].as_str().unwrap_or("toe"),
     ));
     for &(key, label, unit, value) in SHOE {
-        let field = ctx.num(key, label, unit, shoe[key].as_f64().or(Some(value)));
+        let mut field = ctx.num(key, label, unit, shoe[key].as_f64().or(Some(value)));
+        // Keep draft indices stable when switching mountings.
+        if !clipless && key.starts_with("cleat_") {
+            field.kind = Kind::Hidden;
+        }
         form.push(match key {
-            "fore_aft_mm" => field.letter('A'),
-            "lateral_offset_mm" => field.letter('B'),
-            "cleat_stack_mm" => field.letter('C'),
+            "fore_aft_mm" if fitted => field.letter('A'),
+            "lateral_offset_mm" if fitted => field.letter('B'),
+            "cleat_stack_mm" if clipless => field.letter('C'),
             _ => field,
         });
     }
-    form.fields[guide].hint = Some(shoe_readings(ctx, &form, &side, shoe));
+    if fitted {
+        form.fields[guide].hint = Some(shoe_readings(ctx, &form, &side, shoe, clipless));
+    }
     form
 }
 
-fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value) -> String {
+fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: bool) -> String {
     let draft = |key: &str| {
         let (i, field) = form.fields.iter().enumerate().find(|(_, f)| f.key == key).expect("shoe field");
         let text = ctx.app.panel().and_then(|p| p.draft.get(i)).map_or(field.value.as_str(), |v| v.trim());
         (text, text != field.value)
     };
-    let mounting = draft("mounting").0;
-    if mounting == "none" {
-        return ctx.t("drive.noShoe");
-    }
     let mm = |key: &str| {
         let (text, changed) = draft(key);
         if changed {
@@ -677,7 +694,7 @@ fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value) -> String {
     let distance = mm("fore_aft_mm");
     let rest = mm("length_mm").zip(distance).map(|(len, d)| len - d);
     let (toe, heel) = if heel { (rest, distance) } else { (distance, rest) };
-    let stack = if mounting == "clipless" { mm("cleat_stack_mm") } else { Some(0.) };
+    let stack = if clipless { ctx.lang.f("riderGuide.stack", &[("stack", &ctx.mm(mm("cleat_stack_mm")))]) + "\n" } else { String::new() };
     let offset = mm("lateral_offset_mm");
     // pedal_fit::resolve places each axle at half Q plus half pedal width plus that foot's outward offset.
     let params = &ctx.scene()["drivetrain"]["parameters"];
@@ -688,13 +705,7 @@ fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value) -> String {
     });
     ctx.lang.f(
         "riderGuide.contact",
-        &[
-            ("toe", &ctx.mm(toe)),
-            ("heel", &ctx.mm(heel)),
-            ("offset", &ctx.mm(offset)),
-            ("stack", &ctx.mm(stack)),
-            ("stance", &ctx.mm(stance)),
-        ],
+        &[("toe", &ctx.mm(toe)), ("heel", &ctx.mm(heel)), ("offset", &ctx.mm(offset)), ("stack", &stack), ("stance", &ctx.mm(stance))],
     )
 }
 
