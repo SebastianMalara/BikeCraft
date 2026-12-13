@@ -16,7 +16,9 @@ fn valid(rows: &[Row]) -> bool {
         total += quantity;
         total <= 500
             && !spec.trim().is_empty()
-            && spec.len() <= 80
+            // A pinned part's full key keeps the 80-byte limit on its reference
+            // (`bikecraft_stock::spec_fits`): plans match on the whole key.
+            && bikecraft_core::parts::split_pin(spec).map_or(spec.as_str(), |(reference, _)| reference).len() <= 80
             && location.len() <= 80
             && !spec.contains(['\n', '\r'])
             // Semicolons separate pieces in the editable cut-plan fields.
@@ -217,7 +219,11 @@ pub(super) fn comparison(ctx: &Ctx, form: &mut Form, result: &Value) {
             } else {
                 ctx.t("inventory.buy")
             };
-            rows.push(vec![member_label(ctx.lang, member), piece["spec"].as_str().unwrap_or_default().into(), status]);
+            rows.push(vec![
+                member_label(ctx.lang, member),
+                bikecraft_core::parts::label(piece["spec"].as_str().unwrap_or_default()).into(),
+                status,
+            ]);
         }
     }
     let columns = ["shop.tube", "shop.spec", "shop.sourceCol"].map(|k| ctx.t(k)).to_vec();

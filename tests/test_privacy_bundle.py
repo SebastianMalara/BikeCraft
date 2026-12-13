@@ -26,6 +26,7 @@ def collect_source_storage_keys() -> set[str]:
     return {
         "bikecraft:preferences:v1",
         "bikecraft:component-library:v1",
+        "bikecraft:parts:v1",
         "bikecraft.construction.columns.v1",
         "bikecraft:visibility-defaults:v1",
         "bikecraft:studio-builds:v1",
@@ -100,6 +101,8 @@ def test_privacy_sources_cover_real_storage_keys():
     inventory = (assets / "privacy.html").read_text(encoding="utf-8")
     source = "\n".join(path.read_text(encoding="utf-8") for path in assets.glob("*.js") if path.name != "privacy.js")
     source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
+    # The egui Online app writes its own records (My parts) from Rust.
+    source += "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "apps/bikecraft-egui/app/src").rglob("*.rs"))
     keys = collect_source_storage_keys()
     for key in keys:
         assert key in source, f"storage key disappeared from the source: {key}"

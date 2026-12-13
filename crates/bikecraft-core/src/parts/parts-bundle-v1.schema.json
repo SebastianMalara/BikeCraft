@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bikecraft.app/schemas/bikecraft.parts-bundle/v1.json",
+  "title": "bikecraft.parts-bundle v1",
+  "description": "Several parts for backup, sharing with a person or a Community contribution. Each part is a bikecraft.part v1 envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "purpose", "parts"],
+  "properties": {
+    "format": {"const": "bikecraft.parts-bundle"},
+    "format_version": {"const": 1},
+    "purpose": {"enum": ["backup", "share", "contribution"]},
+    "bikecraft_version": {"type": "string"},
+    "catalog_digest": {"type": "string"},
+    "declaration": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["text_version", "accepted_on"],
+      "properties": {"text_version": {"type": "string", "minLength": 1}, "accepted_on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}}
+    },
+    "parts": {"type": "array", "items": {"$ref": "https://bikecraft.app/schemas/bikecraft.part/v1.json"}}
+  },
+  "if": {"properties": {"purpose": {"const": "contribution"}}},
+  "then": {"properties": {"parts": {"maxItems": 20}}}
+}

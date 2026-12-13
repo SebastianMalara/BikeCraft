@@ -221,6 +221,9 @@ pub struct Form {
     /// Nothing in the panel can be edited (results, checks): its footer has a
     /// single Close button instead of Done, Apply and Cancel.
     pub read_only: bool,
+    /// Used at the bench, with gloves or on a tablet: its buttons are
+    /// [`bikecraft_ui_kit::theme::size::BENCH_HEIGHT`] tall.
+    pub bench: bool,
 }
 
 impl Form {
@@ -499,6 +502,7 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
         }
         form.notes.insert(0, c.t("drawing.sideLocked"));
     }
+    componenti::deferred::freeze(&c, &mut form);
     form
 }
 

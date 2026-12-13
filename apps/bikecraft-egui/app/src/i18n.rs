@@ -17,8 +17,12 @@
 //! fall back to English when loaded, otherwise Italian; [`take_failure`] hands a failed load to the app, which shows a
 //! toast and switches to English, or to Italian if English failed.
 //!
-//! Each table is parsed on first use of its language. Lookup order: the shell table, then
-//! Studio's table, both in the active language, then English, then Italian.
+//! My parts' keys (`shell-mine.json`) are not in the web build's startup module or language
+//! files: they arrive in every language with the My parts module, as `i18n/parts.<code>.json`
+//! ([`install_parts`], `forms/componenti/deferred.rs`).
+//!
+//! Each table is parsed on first use of its language. Lookup order: the shell table, My
+//! parts' table, Studio's table, all in the active language, then English, then Italian.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -86,6 +90,9 @@ shell_files!(
     // Workshop stock: facing allowance (#245), cut plan (#240), tube labels (#241).
     "shell-stock.json",
     "shell-sections.json",
+    // My parts (#311). The web build leaves it out of the startup module and the language
+    // files: `build.rs` writes `i18n/parts.<code>.json`, fetched with the My parts module.
+    "shell-mine.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -130,6 +137,9 @@ type Table = HashMap<&'static str, &'static str>;
 /// land here when their download finishes.
 static SHELL_TABLES: [OnceLock<Table>; 6] = [const { OnceLock::new() }; 6];
 static STUDIO_TABLES: [OnceLock<Table>; 6] = [const { OnceLock::new() }; 6];
+/// My parts' table per language on the web, fetched with its module ([`install_parts`]).
+/// Native finds those keys in the shell tables.
+static PARTS_TABLES: [OnceLock<Table>; 6] = [const { OnceLock::new() }; 6];
 
 /// Bumped whenever a fetched table arrives or fails, so the app can redraw and relabel
 /// with the new text.
@@ -205,7 +215,8 @@ impl Lang {
 
     fn lookup_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables) -> Option<&'static str> {
         let (shell, studio) = tables_of(self);
-        shell.and_then(|t| t.get(key)).or_else(|| studio.and_then(|t| t.get(key))).copied()
+        let parts = PARTS_TABLES[self.index()].get();
+        shell.and_then(|t| t.get(key)).or_else(|| parts.and_then(|t| t.get(key))).or_else(|| studio.and_then(|t| t.get(key))).copied()
     }
 
     /// The text for `key`, falling back to English, then Italian, then "?".
@@ -295,6 +306,30 @@ pub fn install(lang: Lang, text: &str) -> Result<(), String> {
     let _ = SHELL_TABLES[lang.index()].set(leaked(file.shell));
     let _ = STUDIO_TABLES[lang.index()].set(leaked(file.studio));
     REVISION.fetch_add(1, Ordering::SeqCst);
+    Ok(())
+}
+
+/// Whether My parts' text is here in `lang`: always natively, on the web once
+/// [`install_parts`] has its file.
+pub fn parts_loaded(lang: Lang) -> bool {
+    !cfg!(target_family = "wasm") || PARTS_TABLES[lang.index()].get().is_some()
+}
+
+/// Install My parts' table of a language (the text of `i18n/parts.<code>.json`).
+pub fn install_parts(lang: Lang, text: &str) -> Result<(), String> {
+    let raw: HashMap<String, String> = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let _ = PARTS_TABLES[lang.index()].set(raw.into_iter().map(|(k, v)| (leak(k), leak(v))).collect());
+    REVISION.fetch_add(1, Ordering::SeqCst);
+    Ok(())
+}
+
+/// Downloads and installs My parts' table of a language, `i18n/parts.<code>.json`.
+#[cfg(target_family = "wasm")]
+pub async fn fetch_parts(lang: Lang) -> Result<(), String> {
+    let url = format!("i18n/parts.{}.json", lang.code());
+    let text = fetch_text(&url).await?;
+    install_parts(lang, &text).map_err(|e| format!("{url}: {e}"))?;
+    mark(&format!("bikecraft-parts-{}-ready", lang.code()));
     Ok(())
 }
 
@@ -428,9 +463,18 @@ mod tests {
     }
 
     /// The web build's language files (`build.rs`) hold exactly what native has for that
-    /// language: its column of the merged shell tables and Studio's table.
+    /// language: its column of the merged shell tables, less My parts' keys, which are in
+    /// its own file, and Studio's table.
     #[test]
     fn web_language_files_match_the_native_tables() {
+        let parts_file = |l: Lang| {
+            let path = format!("{}/web-i18n/parts.{}.json", env!("OUT_DIR"), l.code());
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert_eq!(install_parts(l, &text), Ok(()), "{path}");
+            serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
+        };
+        let it = parts_file(Lang::It);
+        assert!(it.len() > 100 && it.keys().all(|k| k.starts_with("mine.")), "{} My parts keys", it.len());
         #[derive(Deserialize)]
         struct LangFile {
             shell: HashMap<String, String>,
@@ -442,7 +486,11 @@ mod tests {
             let text = std::fs::read_to_string(&path).unwrap();
             let file: LangFile = serde_json::from_str(&text).unwrap();
             let own = |t: &Table| t.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
-            assert_eq!(file.shell, own(shell(l).unwrap()), "{path}: shell");
+            let mut web = file.shell.clone();
+            let parts = parts_file(l);
+            assert_eq!(parts.len(), it.len(), "{}: My parts keys", l.code());
+            web.extend(parts);
+            assert_eq!(web, own(shell(l).unwrap()), "{path}: shell");
             assert_eq!(file.studio, own(studio(l).unwrap()), "{path}: studio");
             assert_eq!(install(l, &text), Ok(()), "{path}");
         }

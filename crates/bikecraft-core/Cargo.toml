@@ -27,3 +27,6 @@ sha2 = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+# Checks the bundled parts JSON Schemas against the fixtures (#310); tests only.
+jsonschema = { version = "0.49", default-features = false }

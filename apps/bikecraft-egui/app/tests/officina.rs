@@ -1199,6 +1199,34 @@ fn workshop_stock_survives_restart_and_tracks_each_cut() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// A pinned tube's stock code is its full key (over 80 bytes): a bar of it
+/// saved in the rack is kept and the plan cuts the tube from it.
+#[test]
+fn a_bar_of_pinned_stock_is_saved_and_used() {
+    use bikecraft_egui::store::Memory;
+    let mut a = app(Lang::En);
+    a.store = Box::new(Memory::default());
+    open(&mut a, example("albarda-m"));
+    let part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+    let origin = bikecraft_core::parts::Origin::User;
+    let applied = bikecraft_core::parts::apply(&a.doc().document, "top_tube", &part, origin, &json!({}), a.engine.resources()).unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    let key = applied["pin"].as_str().unwrap().to_owned();
+    assert!(key.len() > 80, "{key}");
+    a.open_command("tube_stock");
+    a.form_select("inventory.row", "top_tube".into());
+    assert_eq!(a.form().unwrap().field("inventory.spec").unwrap().value, key);
+    set(&mut a, "inventory.mm", "700");
+    a.form_action("inventory.save");
+    assert_eq!(error(&a), None);
+    assert_eq!(table(&a, "inventory.rows")[0][1], key);
+    a.open_command("cut_list");
+    a.form_select("view", "stock".into());
+    let top = a.lang().t("shop.memberLabels.top_tube");
+    let rows = table(&a, "inventory.comparison");
+    assert!(rows.iter().any(|r| r[0] == top && r[2] == "From stock: 700 mm"), "{rows:?}");
+}
+
 /// A browser backup can be restored after clearing local data. Even a bad
 /// final line leaves every existing row intact.
 #[test]

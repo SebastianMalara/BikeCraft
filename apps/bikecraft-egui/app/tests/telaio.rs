@@ -109,8 +109,18 @@ fn override_of(a: &BikeCraftApp, member: &str) -> Value {
     a.doc().drawing.scene["effective_geometry"]["tube_overrides"][member].clone()
 }
 
+/// The stations of a profile override.
+fn stations_of(o: &Value) -> Vec<Value> {
+    o["centreline_stations"].as_array().unwrap().clone()
+}
+
+/// The stock's wall profile rows `[position mm, wall mm]`, trimmed and oriented.
+fn stock_walls(a: &BikeCraftApp, member: &str) -> Vec<Value> {
+    a.doc().drawing.scene["tube_details"][member]["profile"].as_array().unwrap().clone()
+}
+
 #[test]
-fn station_editor_round_trips_studio_tube_draft() {
+fn station_editor_starts_from_the_trimmed_stock_walls() {
     let mut h = with_sample();
     app(&mut h).settings.lang = bikecraft_egui::i18n::Lang::En;
     settle(&mut h);
@@ -118,60 +128,45 @@ fn station_editor_round_trips_studio_tube_draft() {
     a.open_command("profile");
     a.form_select("member", "down_tube".into());
     assert!(override_of(a, "down_tube").is_null(), "the sample's down tube follows the catalogue");
-    // Studio's default draft: three node stations (start, middle, end), one section.
-    assert!(a.form().unwrap().field("s2.width_mm").is_some());
+    // The draft starts from the butted stock's own stations, as trimmed and
+    // oriented, not from one uniform section (#310 final review 4).
+    let stock = stock_walls(a, "down_tube");
+    let walls: Vec<f64> = stock.iter().map(|r| r[1].as_f64().unwrap()).collect();
+    assert!(walls.iter().any(|w| *w != walls[0]), "the sample down tube is butted: {walls:?}");
+    let rows = a.form().unwrap().fields.iter().filter(|f| f.key.ends_with(".wall_mm")).count();
+    assert!(rows > 3, "{rows} stations");
+    assert_eq!(shown(a, "uniform"), "false");
     assert_eq!(shown(a, "source"), "Initial study dimensions");
     assert!(!a.panel_pending());
 
-    // Edit the middle node only: the start and end keep Studio's default section.
+    // Edit one inner station only: the others keep the stock's walls.
+    let shown_walls: Vec<f64> = (0..rows).map(|i| shown(a, &format!("s{i}.wall_mm")).parse().unwrap()).collect();
     let before = doc(a);
-    let start = shown(a, "s0.width_mm");
     set(a, "source", "Measured from shop drawing 27");
-    set(a, "uniform", "false");
     set(a, "s1.width_mm", "44");
     set(a, "s1.wall_mm", "1.2");
     apply_one(a);
     let o = override_of(a, "down_tube");
-    let st = o["centreline_stations"].as_array().unwrap();
-    assert_eq!(st.len(), 3);
-    assert_eq!(st[1]["width_mm"], 44.0);
-    assert_eq!(st[1]["wall_mm"], 1.2);
-    assert_eq!(st[1]["at"], 0.5);
-    assert_eq!(format!("{:.1}", st[0]["width_mm"].as_f64().unwrap()), start);
-    assert_eq!(
-        st[0],
-        st[2]
-            .as_object()
-            .map(|m| {
-                let mut m = m.clone();
-                m.insert("at".into(), json!(0.0));
-                Value::Object(m)
-            })
-            .unwrap()
-    );
-
-    // Parity: the same document as the core returns for Studio's `tubeDraft()`.
-    let s0 = st[0].clone();
-    let mut mid = s0.clone();
-    mid["at"] = json!(0.5);
-    mid["width_mm"] = json!(44.0);
-    mid["height_mm"] = json!(44.0);
-    mid["wall_mm"] = json!(1.2);
-    let mut end = s0.clone();
-    end["at"] = json!(1.0);
-    let draft = json!({"roll_deg": 0.0, "source": "Measured from shop drawing 27", "bends": [], "centreline_stations": [s0, mid, end]});
-    let expected = studio_overrides(a, &before, json!({"down_tube": draft}));
-    assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as Studio's payload");
+    let st = stations_of(&o);
+    assert_eq!(st.len(), rows);
+    assert_eq!((st[1]["width_mm"].clone(), st[1]["wall_mm"].clone()), (json!(44.0), json!(1.2)));
+    for (i, s) in st.iter().enumerate().filter(|(i, _)| *i != 1) {
+        assert!((s["wall_mm"].as_f64().unwrap() - shown_walls[i]).abs() < 1e-9, "station {i}: {s}");
+    }
+    // One edit: the document the core returns for these tube overrides.
+    let expected = studio_overrides(a, &before, json!({"down_tube": o}));
+    assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as the core's geometry edit");
 
     // Editing one station of an existing profile changes only that station.
     let before = override_of(a, "down_tube");
     set(a, "s2.wall_mm", "1.1");
     apply_one(a);
     let after = override_of(a, "down_tube");
-    let (b, n) = (before["centreline_stations"].as_array().unwrap(), after["centreline_stations"].as_array().unwrap());
+    let (b, n) = (stations_of(&before), stations_of(&after));
     assert_eq!(b.len(), n.len());
-    assert_eq!(b[0], n[0]);
-    assert_eq!(b[1], n[1]);
+    for i in (0..n.len()).filter(|i| *i != 2) {
+        assert_eq!(b[i], n[i], "station {i}");
+    }
     assert_eq!(n[2]["wall_mm"], 1.1);
     for k in ["kind", "width_mm", "height_mm", "corner_radius_mm", "at"] {
         assert_eq!(b[2][k], n[2][k], "{k}");
@@ -187,14 +182,24 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     let a = app(&mut h);
     a.open_command("profile");
     a.form_select("member", "top_tube".into());
-    set(a, "uniform", "false");
     set(a, "s2.width_mm", "30");
     apply_one(a);
     let ends = |o: &Value| {
-        let st = o["centreline_stations"].as_array().unwrap().clone();
+        let st = stations_of(o);
         (st.first().unwrap().clone(), st.last().unwrap().clone())
     };
-    let (first, last) = ends(&override_of(a, "top_tube"));
+    let o = override_of(a, "top_tube");
+    let (first, last) = ends(&o);
+    let count = stations_of(&o).len();
+    // The new row goes to the middle of the first widest gap (Studio's rule).
+    let at: Vec<f64> = stations_of(&o).iter().map(|s| s["at"].as_f64().unwrap()).collect();
+    let mut gap = (0.0, 0.0);
+    for w in at.windows(2) {
+        if w[1] - w[0] > gap.1 - gap.0 {
+            gap = (w[0], w[1]);
+        }
+    }
+    let middle = (gap.0 + gap.1) / 2.0;
 
     // Add a station: a new row at the middle of the widest gap, applied with the rest.
     set(a, "s0.wall_mm", "1.0");
@@ -206,23 +211,25 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     let i = form.fields.iter().position(|f| f.key == "s0.wall_mm").unwrap();
     assert_eq!(a.panel().unwrap().draft[i], "1.0");
     let pos = a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "n0.pos").unwrap()].clone();
-    assert_eq!(pos, "25.0", "Studio's widest-interval midpoint");
+    // From the shown positions, rounded to 0.1 %.
+    assert!((pos.parse::<f64>().unwrap() - middle * 100.0).abs() < 0.11, "the widest gap's midpoint: {pos}");
     set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
     apply_one(a);
     let o = override_of(a, "top_tube");
-    assert_eq!(o["centreline_stations"].as_array().unwrap().len(), 4);
+    let st = stations_of(&o);
+    assert_eq!(st.len(), count + 1);
     assert_eq!(ends(&o), (first.clone(), last.clone()), "the ends are kept");
-    assert_eq!(o["centreline_stations"][1]["at"], 0.25);
+    let added = st.iter().position(|s| (s["at"].as_f64().unwrap() - middle).abs() < 1e-3).expect("the added station");
     assert!(a.form().unwrap().field("n0.pos").is_none(), "added rows go once applied");
 
     // Remove it again: the ends are still the same.
-    set(a, "s1.remove", "true");
+    set(a, &format!("s{added}.remove"), "true");
     apply_one(a);
     let o = override_of(a, "top_tube");
-    assert_eq!(o["centreline_stations"].as_array().unwrap().len(), 3);
+    assert_eq!(stations_of(&o).len(), count);
     assert_eq!(ends(&o), (first.clone(), last.clone()));
 
-    // A bend in the draft, then the stock reference (Studio keeps the start and end sections).
+    // A bend in the draft, then the stock reference (the start and end sections stay).
     a.form_action("add_bend");
     assert!(a.form().unwrap().field("nb0.fraction").is_some());
     apply_one(a);
@@ -231,16 +238,35 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     apply_one(a);
     let o = override_of(a, "top_tube");
     let st = o["stations"].as_array().unwrap();
-    assert_eq!(st.len(), 2);
-    assert_eq!(st[0]["s_mm"], 0.0);
-    assert_eq!(st[1]["s_mm"], 1000.0);
+    assert_eq!(st.first().unwrap()["s_mm"], 0.0);
     for k in ["kind", "width_mm", "wall_mm"] {
-        assert_eq!(st[0][k], first[k], "start {k}");
-        assert_eq!(st[1][k], last[k], "end {k}");
+        assert_eq!(st.first().unwrap()[k], first[k], "start {k}");
+        assert_eq!(st.last().unwrap()[k], last[k], "end {k}");
     }
     // The reset goes back to the catalogue tube in one step.
     press_one(a, "reset");
     assert!(override_of(a, "top_tube").is_null());
+}
+
+/// #310 final review 4: Profilo from the command on a butted catalogue tube
+/// keeps every wall of the trimmed stock.
+#[test]
+fn profile_from_command_keeps_the_butted_catalog_walls() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let stock = stock_walls(a, "top_tube");
+    let walls: Vec<f64> = stock.iter().map(|r| r[1].as_f64().unwrap()).collect();
+    assert!(walls.iter().any(|w| *w != walls[0]), "the sample top tube is butted: {walls:?}");
+    a.open_command("profile");
+    a.form_select("member", "top_tube".into());
+    set(a, "material", "steel");
+    apply_one(a);
+    let length = stock.last().unwrap()[0].as_f64().unwrap();
+    let stations = stations_of(&override_of(a, "top_tube"));
+    for row in stock {
+        let at = row[0].as_f64().unwrap() / length;
+        assert!(stations.iter().any(|s| (s["at"].as_f64().unwrap() - at).abs() < 1e-10 && s["wall_mm"] == row[1]), "{row}: {stations:?}");
+    }
 }
 
 #[test]
@@ -277,16 +303,19 @@ fn material_changes_update_the_mass_reading() {
     let tube = &a.doc().drawing.scene["tubing"]["down_tube"];
     assert_eq!(tube["material"], "steel");
     let steel = tube["estimated_mass_g"].as_f64().expect("a mass");
-    // Parity: Studio's tube editor sends its default draft with the material.
-    let mut draft = {
-        let scene = a.engine.side(&before, "it").unwrap().scene;
-        let code = scene["effective_geometry"]["down_tube"]["code"].as_str().unwrap().to_string();
-        let t = a.engine.resources().tubes.iter().find(|t| t.code == code).unwrap();
-        let s = |at: f64| json!({"kind": "round", "width_mm": t.od, "height_mm": t.od, "wall_mm": t.thickness[1], "corner_radius_mm": 0.0, "at": at});
-        json!({"roll_deg": 0.0, "source": "Quote iniziali di studio", "bends": [], "centreline_stations": [s(0.0), s(0.5), s(1.0)]})
-    };
-    draft["material"] = json!("steel");
-    assert_eq!(bytes(&doc(a)), bytes(&studio_overrides(a, &before, json!({"down_tube": draft}))));
+    // The material goes on a profile at the stations of the trimmed stock: the
+    // butted catalog tube keeps its 0.7 mm butts and 0.5 mm centre (#310 review).
+    let scene = a.engine.side(&before, "it").unwrap().scene;
+    let walls = |profile: &Value| -> Vec<f64> { profile.as_array().unwrap().iter().map(|s| s[1].as_f64().unwrap()).collect() };
+    let stock = walls(&scene["tube_details"]["down_tube"]["profile"]);
+    let stations = &override_of(a, "down_tube")["centreline_stations"];
+    let stated: Vec<f64> = stations.as_array().unwrap().iter().map(|s| s["wall_mm"].as_f64().unwrap()).collect();
+    let thinnest = |w: &[f64]| w.iter().copied().fold(f64::INFINITY, f64::min);
+    assert_eq!((stated[0], stated[stated.len() - 1], thinnest(&stated)), (stock[0], stock[stock.len() - 1], thinnest(&stock)));
+    assert_eq!((stock[0], thinnest(&stock)), (0.7, 0.5), "{stock:?}");
+    let solved = walls(&a.doc().drawing.scene["tube_details"]["down_tube"]["profile"]);
+    assert_eq!((solved[0], solved[solved.len() - 1]), (stock[0], stock[stock.len() - 1]), "{solved:?}");
+    assert_eq!(override_of(a, "down_tube")["material"], "steel");
     // The panel's table shows the mass.
     let form = a.form().unwrap();
     let Kind::Table { rows, .. } = &form.field("masses").unwrap().kind else { panic!() };
@@ -719,4 +748,100 @@ fn bend_hint_applies_only_to_the_seat_tube() {
     assert!(a.form().unwrap().field("add_bend").unwrap().hint.is_none());
     a.form_select("member", "seat_tube".into());
     assert_eq!(a.form().unwrap().field("add_bend").unwrap().hint.as_deref(), Some(a.lang().t("tube.bendSeatHint")));
+}
+
+#[test]
+fn a_pinned_tube_keeps_its_section_and_mass() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.settings.lang = bikecraft_egui::i18n::Lang::En;
+    let mut part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+    part["record"]["material"] = json!("4130 steel");
+    let applied =
+        bikecraft_core::parts::apply(&doc(a), "top_tube", &part, bikecraft_core::parts::Origin::User, &json!({}), a.engine.resources())
+            .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    // The inspector reads the pinned stock and its stated material.
+    a.open_tube("top_tube");
+    let mass = shown(a, "mass");
+    assert!(mass.contains("estimate") && mass.ends_with(&a.lang().t("tube.authored.material.steel")), "{mass}");
+    a.close_panel();
+    // A material edit starts from the pinned section, not from a 35 × 0.8 default,
+    // and keeps the walls of the trimmed stock: the butts stay 0.8 mm.
+    let walls = |a: &BikeCraftApp| -> Vec<f64> {
+        let profile = &a.doc().drawing.scene["tube_details"]["top_tube"]["profile"];
+        profile.as_array().unwrap().iter().map(|s| s[1].as_f64().unwrap()).collect()
+    };
+    let thinnest = |walls: &[f64]| walls.iter().copied().fold(f64::INFINITY, f64::min);
+    let before = walls(a);
+    assert_eq!((before[0], thinnest(&before)), (0.8, 0.5), "{before:?}");
+    a.open_command("material");
+    set(a, "mat.top_tube", "titanium");
+    apply_one(a);
+    let stations = override_of(a, "top_tube")["centreline_stations"].as_array().unwrap().clone();
+    assert!(stations.iter().all(|s| s["width_mm"].as_f64() == Some(28.6)), "{stations:?}");
+    let stated: Vec<f64> = stations.iter().map(|s| s["wall_mm"].as_f64().unwrap()).collect();
+    assert_eq!((stated[0], thinnest(&stated)), (0.8, 0.5), "{stated:?}");
+    let after = walls(a);
+    assert_eq!((after[0], after[after.len() - 1], thinnest(&after)), (before[0], before[before.len() - 1], 0.5), "{after:?}");
+}
+
+#[test]
+fn profile_from_command_keeps_the_trimmed_and_reversed_pinned_walls() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let part: Value =
+        serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-measured-asymmetric.bcpart.json")).unwrap();
+    let applied = bikecraft_core::parts::apply(
+        &doc(a),
+        "top_tube",
+        &part,
+        bikecraft_core::parts::Origin::User,
+        &json!({"trim_start":15,"reverse":true}),
+        a.engine.resources(),
+    )
+    .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    let stock = a.doc().drawing.scene["tube_details"]["top_tube"]["profile"].as_array().unwrap().clone();
+    assert_eq!(stock[0][1], 0.8);
+    assert_eq!(stock[1][0], 85.);
+    a.open_command("profile");
+    a.form_select("member", "top_tube".into());
+    set(a, "material", "titanium");
+    apply_one(a);
+    let length = stock.last().unwrap()[0].as_f64().unwrap();
+    let profile = override_of(a, "top_tube");
+    let stations = profile["centreline_stations"].as_array().unwrap();
+    for row in stock {
+        let at = row[0].as_f64().unwrap() / length;
+        assert!(stations.iter().any(|s| (s["at"].as_f64().unwrap() - at).abs() < 1e-10 && s["wall_mm"] == row[1]), "{row}: {stations:?}");
+    }
+    assert_eq!(profile["material"], "titanium");
+}
+
+#[test]
+fn profile_bend_keeps_the_pinned_titanium_and_its_joining_check() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let mut part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+    part["record"]["material"] = json!("Titanium 3Al-2.5V");
+    let applied =
+        bikecraft_core::parts::apply(&doc(a), "top_tube", &part, bikecraft_core::parts::Origin::User, &json!({}), a.engine.resources())
+            .unwrap();
+    a.commit(applied["document"].clone(), "params", "");
+    a.open_tube("top_tube");
+    a.form_action("edit_profile");
+    assert_eq!(shown(a, "material"), "titanium");
+    a.form_action("add_bend");
+    apply_one(a);
+    let profile = override_of(a, "top_tube");
+    assert_eq!(profile["material"], "titanium");
+    assert_eq!(profile["bends"][0]["offset_mm"], 15.);
+    assert_eq!(profile["bends"][0]["radius_mm"], 40.);
+    let tube = &a.doc().drawing.scene["tubing"]["top_tube"];
+    assert_eq!(tube["assumed_density_g_cm3"], 4.51);
+    assert!(tube["estimated_mass_g"].as_f64().unwrap() > 0.);
+    let brazed = json!({"default":{"method":"fillet_brazed"}});
+    let error = bikecraft_core::joining::apply(&doc(a), Some(&brazed), a.engine.resources()).unwrap_err();
+    assert!(error.message.contains("fillet_brazed cannot join titanium"), "{}", error.message);
 }

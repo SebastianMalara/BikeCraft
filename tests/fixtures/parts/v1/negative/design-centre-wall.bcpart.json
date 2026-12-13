@@ -1,0 +1,138 @@
+{
+  "format": "bikecraft.part",
+  "format_version": 1,
+  "type": "tube",
+  "status": "ready",
+  "revision": 1,
+  "updated_on": "2026-12-13",
+  "licence": "CC0-1.0",
+  "declaration": {
+    "text_version": "1",
+    "accepted_on": "2026-12-13"
+  },
+  "record": {
+    "code": "acme-dt-318-09-06-08-m2c5",
+    "family": "Acme 4130 down tube",
+    "maker": "Acme",
+    "label": "DT-318-AS",
+    "od": 31.8,
+    "length": 750,
+    "thickness": [
+      0.9,
+      0.6,
+      0.8
+    ],
+    "lengths": [
+      80,
+      40,
+      490,
+      40,
+      100
+    ],
+    "source_id": "acme-dt-sheet",
+    "source_page": 7,
+    "transition_model": "linear_assumption",
+    "end_a": "Printed end, label DT-318-AS",
+    "material": "4130 steel",
+    "field_sources": {
+      "od": [
+        "m-caliper"
+      ],
+      "length": [
+        "m-rule"
+      ],
+      "thickness": [
+        "acme-dt-sheet"
+      ],
+      "thickness.0": [
+        "m-end-a"
+      ],
+      "thickness.2": [
+        "m-end-b"
+      ],
+      "lengths": [
+        "acme-dt-sheet"
+      ],
+      "thickness.1": [
+        "my-guess"
+      ]
+    },
+    "printed": {
+      "od": "31.8 mm",
+      "thickness.0": "0.9",
+      "thickness.2": "0.8"
+    }
+  },
+  "sources": [
+    {
+      "id": "acme-dt-sheet",
+      "kind": "document",
+      "title": "Acme down tube drawing DT-318-AS",
+      "url": "https://example.com/acme/dt-318-as.pdf",
+      "page_numbering": "PDF page 7",
+      "reviewed_on": "2026-12-13",
+      "official": true,
+      "tube_supplier": "Acme"
+    },
+    {
+      "id": "m-caliper",
+      "kind": "measurement",
+      "title": "OD at three stations",
+      "reviewed_on": "2026-12-13",
+      "official": false,
+      "measurement": {
+        "instrument": "Digital calipers",
+        "resolution_mm": 0.01,
+        "uncertainty_mm": 0.03,
+        "method": "Outside diameter at 50, 300 and 550 mm from end A, two perpendicular readings each",
+        "datum": "Outside surface"
+      }
+    },
+    {
+      "id": "m-rule",
+      "kind": "measurement",
+      "title": "Stock length",
+      "reviewed_on": "2026-12-13",
+      "official": false,
+      "measurement": {
+        "instrument": "Steel rule",
+        "resolution_mm": 0.5,
+        "uncertainty_mm": 1.0,
+        "method": "End to end along the top line"
+      }
+    },
+    {
+      "id": "m-end-a",
+      "kind": "measurement",
+      "title": "Wall at end A",
+      "reviewed_on": "2026-12-13",
+      "official": false,
+      "measurement": {
+        "instrument": "Wall-thickness calipers",
+        "resolution_mm": 0.01,
+        "uncertainty_mm": 0.02,
+        "method": "Wall at the cut face of end A, four positions"
+      }
+    },
+    {
+      "id": "m-end-b",
+      "kind": "measurement",
+      "title": "Wall at end B",
+      "reviewed_on": "2026-12-13",
+      "official": false,
+      "measurement": {
+        "instrument": "Wall-thickness calipers",
+        "resolution_mm": 0.01,
+        "uncertainty_mm": 0.02,
+        "method": "Wall at the cut face of end B, four positions"
+      }
+    },
+    {
+      "id": "my-guess",
+      "kind": "design",
+      "title": "Centre wall assumed",
+      "reviewed_on": "2026-12-13",
+      "official": false
+    }
+  ]
+}

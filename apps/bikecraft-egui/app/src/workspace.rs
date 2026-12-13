@@ -527,7 +527,7 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
 fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str) {
     let Some((cmd, selectors)) = component_panel(id) else { return };
     let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
-    if !same && app.panel_pending() {
+    if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);
         ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned())));
@@ -1207,7 +1207,8 @@ pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rec
 pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rect, prefs: &mut panels::PanelPrefs) {
     let screen = ui.ctx().content_rect();
     let mut p = *prefs;
-    let mv = ui.interact(head, Id::NULL.with(("window-move", key)), Sense::drag());
+    // Pointer-only handles: Tab goes straight to the window's content.
+    let mv = ui.interact(head, Id::NULL.with(("window-move", key)), Sense::DRAG);
     if mv.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         let d = mv.drag_delta();
@@ -1217,7 +1218,7 @@ pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rec
     }
     for (side, x) in [(-1.0_f32, rect.left()), (1.0, rect.right())] {
         let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 2.0 * panels::HEADER_HEIGHT));
-        let resp = ui.interact(handle, Id::NULL.with(("window-resize", key, side as i8)), Sense::drag());
+        let resp = ui.interact(handle, Id::NULL.with(("window-resize", key, side as i8)), Sense::DRAG);
         let live = resp.hovered() || resp.dragged();
         grip(ui, t, x, rect.center().y, live);
         if live {

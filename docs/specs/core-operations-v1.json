@@ -396,6 +396,43 @@
       "comparison": ["exact", "length_mm_absolute", "theoretical_volume_mm3_absolute"]
     },
     {
+      "id": "part.validate",
+      "boundary": "rust-core",
+      "required_payload_fields": [],
+      "optional_payload_fields": ["part", "bundle", "profile"],
+      "result": "validation report of one bikecraft.part or bikecraft.parts-bundle (exactly one is given) under the draft, local or contribution profile: errors and warnings with stable code, path, message and fix, plus the part digest",
+      "fixtures": [],
+      "other_inputs": ["Valid and negative part fixtures in tests/fixtures/parts/v1"],
+      "independent_proof": "Each negative fixture fails with its listed code and path, valid fixtures pass their profile and the published JSON Schemas, drafts list every gap without blocking, and traceable caliper values are accepted for sharing.",
+      "proof_suite": "crates/bikecraft-core/src/parts/tests.rs",
+      "tests": ["negative_fixtures_fail_with_their_codes", "valid_fixtures_pass_their_profiles_and_the_json_schemas", "impossible_walls_zone_sums_and_assumed_internal_walls_are_rejected", "traceable_caliper_values_are_accepted_for_sharing", "drafts_list_every_gap_without_blocking", "bundles_check_purpose_size_and_conflicting_ids", "the_digest_covers_record_and_sources_only", "covers_names_record_values_and_fragments_carry_no_token", "null_conflicts_and_unofficial_values_are_wrong_types"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "part.kinds",
+      "boundary": "rust-core",
+      "required_payload_fields": [],
+      "optional_payload_fields": ["kind"],
+      "result": "shared part kinds table: record type, authoring phase, slots and fields with unit, datum, range and project mapping",
+      "fixtures": [],
+      "independent_proof": "Tube and fork are the authorable kinds, catalog component snapshots use the same field mapping, and an unknown kind is refused.",
+      "proof_suite": "crates/bikecraft-core/src/parts/tests.rs",
+      "tests": ["kinds_table_and_operations_are_shared"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "part.apply",
+      "boundary": "rust-core",
+      "required_payload_fields": ["document", "slot", "part"],
+      "optional_payload_fields": ["origin", "trim_start", "reverse", "gear_rows"],
+      "result": "updated frame or assembly document with the part pinned in parts_used by reference and digest, plus the pin key",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "A user fork and the catalog fork with the same values give identical geometry, a 395 mm direct span with 45 mm offset projects to 392.43 mm, and two slots sharing stock reopen without the library with the cut list, miters and mass of a catalog twin.",
+      "proof_suite": "crates/bikecraft-core/src/parts/tests.rs",
+      "tests": ["a_user_fork_and_a_catalog_fork_give_identical_geometry", "a_direct_395_mm_span_with_45_mm_offset_projects_to_392_43_mm", "an_axial_reading_requires_an_explicit_conversion", "reversing_asymmetric_stock_preserves_end_citations", "two_slots_sharing_stock_reopen_without_the_library", "updating_one_slot_leaves_the_other_pinned", "a_changed_pinned_copy_is_refused_on_reopen", "old_projects_and_the_catalog_are_unchanged", "two_revisions_of_one_id_are_cut_from_separate_bars", "apply_refuses_slots_where_the_tube_would_not_change", "a_pinned_copy_must_stay_a_ready_portable_part", "a_pinned_fork_preset_follows_its_copy", "a_new_revision_with_the_same_values_keeps_each_slot_revision", "catalog_apply_needs_the_copy_a_pinned_preset_names", "a_geometry_template_leaves_the_component_copies_to_the_project"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "project.geometry",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

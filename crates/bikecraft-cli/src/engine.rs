@@ -30,7 +30,7 @@ impl Engine {
             ),
         };
         let catalog: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
-        crate::catalog::validate(&catalog)?;
+        bikecraft_core::catalog::validate(&catalog)?;
         let resources = Resources::from_catalog(&catalog).map_err(|error| error.to_string())?;
         let provenance = json!({
             "catalog_source": source,

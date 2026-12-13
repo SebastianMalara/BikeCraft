@@ -229,7 +229,7 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
                     .join(" / ");
                 vec![
                     crate::workspace::part_label(lang, m["id"].as_str().unwrap_or_default()),
-                    m["stock"]["code"].as_str().unwrap_or("—").into(),
+                    m["stock"]["code"].as_str().map_or("—", bikecraft_core::parts::label).into(),
                     officina::number(lang, &m["developed_length_mm"]),
                     officina::number(lang, &m["lengths"]["cut_mm"]),
                     ends,

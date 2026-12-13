@@ -2061,7 +2061,9 @@ fn study_output(
         let stock_code = if proxy {
             "PROXY"
         } else {
-            tube["stock"]["code"].as_str().unwrap_or("CUSTOM")
+            tube["stock"]["code"]
+                .as_str()
+                .map_or("CUSTOM", crate::parts::label)
         };
         result["template_export"] = template
             .map(|template| template.export(export, joint, stock_code, [width, height]))

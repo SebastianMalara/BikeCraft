@@ -184,14 +184,17 @@ fn tube_profile_catalogue_and_stays() {
     let a = app(&mut h);
     a.open_command("profile");
     a.form_select("member", "down_tube".into());
-    // Studio's default draft is one section at the three nodes: an oval for all of them.
+    // The draft starts from the butted stock's own stations (#310 final review
+    // 4): the first becomes an oval, the others keep the stock's round section.
     set(a, "s0.shape", "oval");
     set(a, "s0.width_mm", "40");
     set(a, "s0.height_mm", "30");
     apply_one(a);
     let o = &geo(a)["tube_overrides"]["down_tube"];
     assert_eq!(o["centreline_stations"][0]["kind"], "oval");
-    assert_eq!(o["centreline_stations"][2]["width_mm"], 40.0);
+    assert_eq!(o["centreline_stations"][0]["width_mm"], 40.0);
+    assert_eq!(o["centreline_stations"][2]["kind"], "round");
+    assert_eq!(o["centreline_stations"][2]["width_mm"], 38.0);
     a.form_action("reset");
     assert!(geo(a)["tube_overrides"]["down_tube"].is_null());
 

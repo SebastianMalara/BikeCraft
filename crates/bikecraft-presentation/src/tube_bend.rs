@@ -11,7 +11,8 @@ fn catalog_profile(spec: &FrameSpec, id: &str, res: &Resources) -> CoreResult<Va
     } else {
         &spec.down_tube
     };
-    let stock = res.tube(&assignment.code)?;
+    // The slot's stock, a pinned part's copy included (#310).
+    let stock = bikecraft_core::parts::stock(Some(&spec.parts_used), &assignment.code, res)?;
     let [a, b, c] = stock.thickness;
     let [l1, t1, lc, t2, _] = stock.lengths;
     let mut stations = vec![];
@@ -36,14 +37,22 @@ fn catalog_profile(spec: &FrameSpec, id: &str, res: &Resources) -> CoreResult<Va
         }
         stations.push(json!({"s_mm":s,"kind":"round","width_mm":stock.od,"height_mm":stock.od,"wall_mm":wall,"corner_radius_mm":0.}));
     }
+    let code = bikecraft_core::parts::label(&stock.code);
     let source = match stock.source_page {
-        Some(page) => format!("{} · {} · p. {page}", stock.code, stock.source_id),
-        None => format!("{} · {}", stock.code, stock.source_id),
+        Some(page) => format!("{code} · {} · p. {page}", stock.source_id),
+        None => format!("{code} · {}", stock.source_id),
     };
-    Ok(
-        json!({"stock_length_mm":stock.length,"trim_start_mm":assignment.trim_start,"roll_deg":0.,"reverse":assignment.reverse,
-      "source":source,"stations":stations,"bends":[]}),
-    )
+    let mut profile = json!({"stock_length_mm":stock.length,"trim_start_mm":assignment.trim_start,"roll_deg":0.,"reverse":assignment.reverse,
+      "source":source,"stations":stations,"bends":[]});
+    // A pinned part declares its material: the bent profile keeps it, so the
+    // joining checks and the mass estimate survive the first bend.
+    let pinned = spec.parts_used.get(&assignment.code);
+    if let Some(material) =
+        pinned.and_then(|pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]))
+    {
+        profile["material"] = json!(material);
+    }
+    Ok(profile)
 }
 
 fn edit_bends(
@@ -723,6 +732,146 @@ mod tests {
         command["document"]["constraints"]["frame_locked"] = json!(false);
         command["remove"] = json!(4);
         assert!(change(&command, &res).is_err());
+    }
+
+    #[test]
+    fn a_pinned_tube_bends_from_its_own_stock() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        let road = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let doc = bikecraft_core::parts::apply(
+            &road,
+            "top_tube",
+            &part,
+            bikecraft_core::parts::Origin::User,
+            &json!({}),
+            &res,
+        )
+        .unwrap()["document"]
+            .clone();
+        let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
+        let mut command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
+        let curved = change(&command, &res).unwrap();
+        let profile = &curved["document"]["geometry"]["tube_overrides"]["top_tube"];
+        assert_eq!(profile["stock_length_mm"], 700.);
+        assert_eq!(profile["stations"][0]["width_mm"], 28.6);
+        assert_eq!(profile["stations"][2]["wall_mm"], 0.5);
+        assert!(profile["source"]
+            .as_str()
+            .unwrap()
+            .starts_with("user:acme-tt-286-08-05-08-x7p4 · acme-2025"));
+        // Removing the bend recognises the faithful copy and returns to the stock.
+        command["document"] = curved["document"].clone();
+        command["remove"] = json!(0);
+        let straight = change(&command, &res).unwrap();
+        assert!(straight["document"]["geometry"]["tube_overrides"]["top_tube"].is_null());
+    }
+
+    #[test]
+    fn a_bent_pinned_tube_keeps_unknown_material_diagnostics() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        part["record"]["material"] = json!("Mystery alloy");
+        let road = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let applied = bikecraft_core::parts::apply(
+            &road,
+            "top_tube",
+            &part,
+            bikecraft_core::parts::Origin::User,
+            &json!({}),
+            &res,
+        )
+        .unwrap();
+        let brazed = json!({"default":{"method":"fillet_brazed"}});
+        let joined =
+            bikecraft_core::joining::apply(&applied["document"], Some(&brazed), &res).unwrap();
+        let doc = &joined["document"];
+        let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
+        let command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
+        let curved = change(&command, &res).unwrap();
+        let doc = &curved["document"];
+        assert_eq!(doc["geometry"]["top_tube"]["code"], applied["pin"]);
+        assert!(doc["geometry"]["tube_overrides"]["top_tube"]["material"].is_null());
+        let joined_after = bikecraft_core::joining::apply(doc, Some(&brazed), &res).unwrap();
+        let before = &joined["joining"]["diagnostics"];
+        assert_eq!(before.as_array().unwrap().len(), 2);
+        assert!(before
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["code"] == "unknown_material"));
+        assert_eq!(joined_after["joining"]["diagnostics"], *before);
+    }
+
+    #[test]
+    fn a_bent_pinned_tube_keeps_its_declared_material() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        part["record"]["material"] = json!("Titanium 3Al-2.5V");
+        let road = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let options = json!({});
+        let origin = bikecraft_core::parts::Origin::User;
+        let doc = bikecraft_core::parts::apply(&road, "top_tube", &part, origin, &options, &res)
+            .unwrap()["document"]
+            .clone();
+        let values = json!({"reach":doc["geometry"]["reach"],"stack":doc["geometry"]["stack"],"chainstay":doc["geometry"]["chainstay"],"bb_drop":doc["geometry"]["bb_drop"]});
+        let mut command = json!({"document":doc,"view":"side","values":values,"member":"top_tube"});
+        let brazed = json!({"default": {"method": "fillet_brazed"}});
+        let refuses_brazing = |doc: &Value| {
+            let err = bikecraft_core::joining::apply(doc, Some(&brazed), &res).unwrap_err();
+            assert!(
+                err.message.contains("fillet_brazed cannot join titanium"),
+                "{}",
+                err.message
+            );
+        };
+        // The first bend copies the declared titanium into the profile: brazing
+        // is still refused and the mass is still estimated with titanium.
+        let curved = change(&command, &res).unwrap()["document"].clone();
+        assert_eq!(
+            curved["geometry"]["tube_overrides"]["top_tube"]["material"],
+            "titanium"
+        );
+        refuses_brazing(&curved);
+        let tubing = &crate::preview(&curved, "side", &res).unwrap()["tubing"]["top_tube"];
+        assert_eq!(
+            (
+                tubing["material"].as_str(),
+                tubing["assumed_density_g_cm3"].as_f64()
+            ),
+            (Some("titanium"), Some(4.51))
+        );
+        assert!(
+            tubing["estimated_mass_g"].as_f64().is_some_and(|g| g > 0.),
+            "{tubing}"
+        );
+        // Removing the last bend still recognises the faithful copy.
+        command["document"] = curved;
+        command["remove"] = json!(0);
+        let straight = change(&command, &res).unwrap()["document"].clone();
+        assert!(straight["geometry"]["tube_overrides"]["top_tube"].is_null());
+        refuses_brazing(&straight);
     }
 }
 

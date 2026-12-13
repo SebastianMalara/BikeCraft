@@ -45,7 +45,7 @@ jobs:
           tar -xzf build/tools/bindgen.tgz -C build/tools/bin --strip-components=1 wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen
           curl --fail --silent --show-error --location --retry 3 https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz -o build/tools/binaryen.tgz
           echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  build/tools/binaryen.tgz" | sha256sum -c -
-          tar -xzf build/tools/binaryen.tgz -C build/tools --strip-components=1 binaryen-version_134.a/bin/wasm-opt
+          tar -xzf build/tools/binaryen.tgz -C build/tools --strip-components=1 binaryen-version_134.a/bin/wasm-opt binaryen-version_134.a/bin/wasm-split
       - name: Install test tools
         run: |
           python -m pip install pytest

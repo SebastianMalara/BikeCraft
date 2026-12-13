@@ -171,6 +171,10 @@ pub struct ParamPanel {
     pub target: Option<&'static str>,
     /// Typed text per field of the primary-dimensions form, in display units.
     pub draft: Vec<String>,
+    /// A form panel's field keys and shown texts when `draft` was last reset:
+    /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
+    pub draft_keys: Vec<String>,
+    pub draft_base: Vec<String>,
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
@@ -468,6 +472,10 @@ pub struct BikeCraftApp {
     pub pending_cmd: Option<&'static str>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
+    /// A button that needs another panel, pressed while this one had pending
+    /// changes: `(its panel, its key)`, pressed again after Apply or Discard
+    /// (a pinned part's Update, Add your own).
+    pub pending_action: Option<(&'static str, String)>,
     /// Dimensioni principali and the Riferimenti panel read the frame axes instead
     /// of the ground (Studio's reference select; back to the ground on load).
     pub reference_frame: bool,
@@ -577,7 +585,7 @@ pub fn date(secs: u64) -> String {
 }
 
 /// Options read from the environment (native) or the page address (web), for
-/// screenshots and smokes: theme, lang, screen, panel, scale, tab, workspace.
+/// screenshots and smokes: theme, lang, screen, panel, view, scale, tab, workspace.
 pub fn env(name: &str) -> Option<String> {
     #[cfg(not(target_family = "wasm"))]
     return std::env::var(format!("BIKECRAFT_{}", name.to_uppercase())).ok();
@@ -637,6 +645,7 @@ impl BikeCraftApp {
             drag: None,
             pending_cmd: None,
             pending_reading: None,
+            pending_action: None,
             reference_frame: false,
             view3d: false,
             wgpu: None,
@@ -689,6 +698,10 @@ impl BikeCraftApp {
         if let Some(cmd) = env("panel") {
             if let Some(c) = commands::find(&cmd) {
                 app.open_command(c.id);
+            }
+            // The panel's view: Parts → My parts with `view=mine`.
+            if let Some(view) = env("view") {
+                app.form_select("view", view);
             }
         }
         app.sync_style(ctx);
@@ -755,7 +768,8 @@ impl BikeCraftApp {
         for i in 0..self.docs.len() {
             self.redraw_doc(i);
         }
-        self.reset_draft();
+        // Texts that arrive late (a fetched language, My parts) keep what is typed.
+        self.refresh_draft();
     }
 
     /// Starter projects (id, name, description) in the interface language: Studio's
@@ -932,10 +946,14 @@ impl BikeCraftApp {
     }
 
     pub fn switch_to(&mut self, i: usize) {
+        // A change waiting for the library's lock keeps its tab until it has
+        // run or is stopped.
+        let i = if crate::forms::componenti::deferred::parked(self) { self.active } else { i };
         if i < self.docs.len() && i != self.active {
             self.cancel_drag();
             self.active = i;
             self.pending_cmd = None;
+            self.pending_action = None;
             self.generation += 1;
         }
         if self.has_doc() {
@@ -946,6 +964,18 @@ impl BikeCraftApp {
     /// Close tab `i`, asking first when it has unsaved changes.
     pub fn request_close(&mut self, i: usize) {
         let Some((id, dirty)) = self.docs.get(i).map(|d| (d.id, d.dirty())) else { return };
+        // Another tab waits for the change in view to run or be stopped.
+        if i != self.active && crate::forms::componenti::deferred::parked(self) {
+            return;
+        }
+        // My parts' unsaved work, or a change waiting for the library, is in
+        // the panel, not the project: the panel asks or waits first, and the
+        // tab closes on the next ×.
+        if self.docs[i].panel.as_ref().is_some_and(crate::forms::componenti::deferred::unsaved) {
+            self.switch_to(i);
+            self.dismiss_panel();
+            return;
+        }
         if dirty {
             self.switch_to(i);
             self.prompt = Some(Prompt::Close(id));
@@ -965,6 +995,7 @@ impl BikeCraftApp {
             self.active = self.active.saturating_sub(1);
         }
         self.pending_cmd = None;
+        self.pending_action = None;
         self.generation += 1;
         if self.docs.is_empty() {
             self.screen = Screen::Home;
@@ -1072,13 +1103,48 @@ impl BikeCraftApp {
     }
 
     fn panel_texts(&self) -> Vec<String> {
+        self.panel_fields().1
+    }
+
+    /// The open panel's field keys (forms only) and shown texts.
+    fn panel_fields(&self) -> (Vec<String>, Vec<String>) {
         match self.panel() {
-            Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| self.field_text(f)).collect(),
+            Some(p) if p.cmd == "primary" => (Vec::new(), PRIMARY.iter().map(|f| self.field_text(f)).collect()),
             Some(ParamPanel { cmd: "dimension", target: Some(id), sel, .. }) if !sel.contains_key("member") => {
-                vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
+                (Vec::new(), vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))])
             }
-            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| f.value).collect()).unwrap_or_default(),
-            None => Vec::new(),
+            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| (f.key, f.value)).unzip()).unwrap_or_default(),
+            None => Default::default(),
+        }
+    }
+
+    /// [`Self::reset_draft`] for a form that changed under the typing (a
+    /// filter, or texts and fields that arrived later): what was typed or
+    /// picked stays on its field while the form has it, a choice while it
+    /// still offers it.
+    pub fn refresh_draft(&mut self) {
+        let edits: Vec<(String, String)> = self
+            .panel()
+            .map(|p| {
+                let typed = p.draft_keys.iter().zip(&p.draft_base).zip(&p.draft);
+                typed.filter(|((_, base), text)| base.trim() != text.trim()).map(|((key, _), text)| (key.clone(), text.clone())).collect()
+            })
+            .unwrap_or_default();
+        self.reset_draft();
+        if edits.is_empty() {
+            return;
+        }
+        let Some(form) = self.form() else { return };
+        let Some(p) = self.panel_mut() else { return };
+        for (key, text) in edits {
+            let Some(i) = form.fields.iter().position(|f| f.key == key) else { continue };
+            let offered = match &form.fields[i].kind {
+                crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options) => options.iter().any(|(v, _)| *v == text),
+                _ => true,
+            };
+            if let (true, Some(draft)) = (offered, p.draft.get_mut(i)) {
+                *draft = text;
+            }
         }
     }
 
@@ -1086,7 +1152,7 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        let texts = self.panel_texts();
+        let (keys, texts) = self.panel_fields();
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
@@ -1099,6 +1165,8 @@ impl BikeCraftApp {
                 };
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
+            p.draft_keys = keys;
+            p.draft_base = texts.clone();
             p.draft = texts;
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
@@ -1130,7 +1198,7 @@ impl BikeCraftApp {
 
     /// Keep a tube's existing reading and its stock summary in the same panel.
     pub fn open_tube(&mut self, member: &str) {
-        if self.panel_pending() {
+        if self.panel_holds() {
             self.pending_cmd = Some("tube_inspector");
             return;
         }
@@ -1157,7 +1225,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() {
+        if self.panel_holds() {
             self.pending_cmd = Some("dimension");
             self.pending_reading = Some(id);
             return;
@@ -1195,6 +1263,13 @@ impl BikeCraftApp {
         self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
     }
 
+    /// The panel holds what replacing it would lose: typed values, My parts'
+    /// unsaved work, or a change waiting for the library's lock.
+    pub fn panel_holds(&self) -> bool {
+        use crate::forms::componenti::deferred;
+        self.panel_pending() || deferred::dirty(self) || deferred::parked(self)
+    }
+
     /// Open a command's panel; with pending changes, ask first (rule 7).
     pub fn open_command(&mut self, cmd: &'static str) {
         if !self.has_doc() {
@@ -1204,7 +1279,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() {
+        if self.panel_holds() {
             self.pending_cmd = Some(cmd);
             return;
         }
@@ -1224,15 +1299,60 @@ impl BikeCraftApp {
                     self.open_tube(&id);
                 }
             }
-            _ => self.open_command(next),
+            _ => {
+                self.open_command(next);
+                if let Some((cmd, key)) = self.pending_action.take() {
+                    self.run_action(cmd, &key);
+                }
+            }
+        }
+    }
+
+    /// The pending-changes question answered: Apply (`Some(true)`), Discard
+    /// (`Some(false)`) or Cancel (`None`, the typed values stay).
+    pub fn answer_pending(&mut self, answer: Option<bool>) {
+        let Some(next) = self.pending_cmd else { return };
+        let go = match answer {
+            Some(true) => self.apply_panel(),
+            Some(false) => true,
+            None => false,
+        };
+        if go {
+            self.doc_mut().panel = None;
+            self.open_pending(next);
+        } else if answer == Some(true) && crate::forms::componenti::deferred::parked(self) {
+            // Apply's save waits for the library's lock: where the user was
+            // going waits with it ([`Self::after_wait`]).
+            return;
+        }
+        self.pending_cmd = None;
+        self.pending_action = None;
+    }
+
+    /// A change that waited for the library's lock has run: go where the user
+    /// asked meanwhile (close, another panel). After a failure the panel stays
+    /// with its error; with unsaved work left the pending question shows.
+    pub fn after_wait(&mut self) {
+        if self.pending_cmd.is_none() {
+            return;
+        }
+        if self.panel().is_some_and(|p| p.error.is_some()) {
+            self.pending_cmd = None;
+            self.pending_reading = None;
+            self.pending_action = None;
+        } else if !self.panel_holds() {
+            self.answer_pending(Some(false));
         }
     }
 
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
     /// asks first while it has edits it has not applied, as opening another
-    /// command does; every other panel closes at once.
+    /// command does, and so does My parts with unsaved work; a change waiting
+    /// for the library's lock runs first. Every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
-        if self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending() {
+        use crate::forms::componenti::deferred;
+        let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
+        if study || deferred::dirty(self) || deferred::parked(self) {
             self.pending_reading = None;
             self.pending_cmd = Some(DISMISS);
         } else {
@@ -1247,6 +1367,7 @@ impl BikeCraftApp {
             self.doc_mut().panel = None;
         }
         self.pending_cmd = None;
+        self.pending_action = None;
     }
 
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
@@ -1401,6 +1522,20 @@ impl BikeCraftApp {
     fn apply_form(&mut self) -> bool {
         let Some(p) = self.panel() else { return false };
         let (cmd, sel, draft) = (p.cmd, p.sel.clone(), p.draft.clone());
+        if cmd == "from_catalog" {
+            // My parts saves its draft; the catalog view has nothing to apply.
+            if !crate::forms::componenti::deferred::dirty(self) {
+                return true;
+            }
+            return match crate::forms::action(self, cmd, crate::form_ui::WINDOW_APPLY) {
+                // A save that waits for the library's lock keeps the window.
+                Ok(_) => !crate::forms::componenti::deferred::parked(self),
+                Err(e) => {
+                    self.set_panel_error(Some(e));
+                    false
+                }
+            };
+        }
         let form = crate::forms::build(self, cmd, &sel);
         if draft.len() != form.fields.len() {
             self.reset_draft();
@@ -1421,6 +1556,16 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        // A change waiting for the library's lock runs with the panel as it
+        // was clicked: nothing in it changes meanwhile.
+        if crate::forms::componenti::deferred::parked(self) {
+            return;
+        }
+        if (key == "view" || key.starts_with("mine.")) && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
+            // My parts folds the typed values into its working copy first.
+            self.form_instant(key, &value);
+            return;
+        }
         if key == "station" && self.panel().is_some_and(|p| p.cmd == "profile") {
             if value == "add_station" {
                 self.form_action("add_station");
@@ -1455,13 +1600,18 @@ impl BikeCraftApp {
             }
             p.sel.insert(key.to_owned(), value);
         }
-        self.reset_draft();
+        // A supplier only filters the list: the other tube's pick stays.
+        if key.ends_with(".supplier") {
+            self.refresh_draft();
+        } else {
+            self.reset_draft();
+        }
     }
 
     /// An instant field of a form panel (mode, lock, reference) changed.
     pub fn form_instant(&mut self, key: &str, value: &str) {
+        let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
         self.cancel_drag();
-        let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
         if cmd == "chainstays" && key == "per_side" && self.panel_pending() {
             self.set_panel_error(Some(self.lang().t("plan.pending").into()));
             return;
@@ -1531,6 +1681,11 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
+        // While a change waits, only what the frozen form leaves on works
+        // (Try again of a failed load).
+        if crate::forms::componenti::deferred::parked(self) && !self.form().is_some_and(|f| f.field(key).is_some_and(|f| f.enabled)) {
+            return;
+        }
         self.cancel_drag();
         if key == "edit_profile" {
             if self.panel_pending() {
@@ -1544,6 +1699,11 @@ impl BikeCraftApp {
             return;
         }
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        self.run_action(cmd, key);
+    }
+
+    /// Press button `key` of panel `cmd`: its change becomes one undo step.
+    pub fn run_action(&mut self, cmd: &'static str, key: &str) {
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => self.commit(next, cmd, ""),
             Ok(None) => {}
@@ -1658,13 +1818,14 @@ impl BikeCraftApp {
     }
 
     /// Switch workspace. A panel of the workspace left behind closes, unless it
-    /// holds typed values: then it waits, hidden, until its workspace returns.
+    /// holds something ([`Self::panel_holds`]): then it waits, hidden, until
+    /// its workspace returns.
     pub fn set_workspace(&mut self, i: usize) {
         if self.workspace != i {
             self.cancel_drag();
         }
         self.workspace = i.min(WORKSPACES.len() - 1);
-        if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_pending() {
+        if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_holds() {
             self.close_panel();
         }
     }
@@ -2328,6 +2489,9 @@ impl BikeCraftApp {
             } else if self.prompt.is_some() {
                 self.prompt = None;
                 self.close_after_save = None;
+            } else if self.pending_cmd.is_some() && !crate::forms::componenti::deferred::parked(self) {
+                // The pending-changes question: Esc is its Cancel, the typed values stay.
+                self.answer_pending(None);
             } else if self.settings_open {
                 // Esc first clears a Settings search, then closes the window.
                 if self.settings_query.is_empty() {
@@ -2492,6 +2656,7 @@ impl BikeCraftApp {
         crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
+        crate::forms::componenti::deferred::frame(self, ui.ctx());
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]

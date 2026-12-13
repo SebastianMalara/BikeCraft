@@ -145,7 +145,15 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     if f.read_only || c.app.panel().and_then(|p| p.target) != Some("top_tube") {
         f.info("cc", &c.t("shop.cc"), mm(cc));
     }
-    let source = code.map_or_else(|| c.t("section.custom"), |s| format!("{} · {s}", c.t("section.catalog")));
+    // A pinned part names its library revision (#311); catalogue stock its code.
+    let revision = stock["revision"].as_u64();
+    let source = code.map_or_else(
+        || c.t("section.custom"),
+        |s| match (bikecraft_core::parts::split_pin(s), revision) {
+            (Some((reference, _)), Some(rev)) => c.lang.f("section.myPart", &[("part", reference), ("revision", &rev.to_string())]),
+            _ => format!("{} · {}", c.t("section.catalog"), bikecraft_core::parts::label(s)),
+        },
+    );
     f.heading(&format!("{} · {source}", part_label(c.lang, id)));
     let rows = length.filter(|v| *v > 0.).map(|l| samples(c, id, l)).unwrap_or_default();
     let pick = c.sel("station", "0");
@@ -187,19 +195,33 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         c.t("section.unknown")
     };
     f.info("butting", &c.t("section.butting"), butting);
+    // Stock mass: a pinned part's stated material (none: no estimate), else
+    // the catalogue's steel assumption.
+    let parts_used = c.scene()["effective_geometry"]["parts_used"].as_object();
+    let pinned = code.and_then(|code| parts_used?.get(code));
+    let material = pinned.map_or(Some("steel"), |pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]));
     let mass = custom["estimated_mass_g"]
         .as_f64()
         .or_else(|| c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64())
         .or_else(|| {
-            let code = code?;
-            let tube = c.app.engine.resources().tubes.iter().find(|t| t.code == code)?;
+            let tube = bikecraft_core::parts::stock(parts_used, code?, c.app.engine.resources()).ok()?;
+            let density = serde_json::from_value::<bikecraft_core::tubing::TubeMaterial>(json!(material?)).ok()?.density_g_cm3();
             let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
-            let volume = bikecraft_core::catalog::tube_volume(tube, &profile).ok()?;
-            (volume > 0.).then(|| volume * bikecraft_core::tubing::TubeMaterial::Steel.density_g_cm3() / 1000.)
+            let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
+            (volume > 0.).then(|| volume * density / 1000.)
         });
-    let mut estimate = mass.map_or_else(missing, |v| c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]));
+    let mut estimate = match (mass, pinned.is_some() && material.is_none()) {
+        (Some(v), _) => c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]),
+        (None, true) => c.t("section.materialUnknown"),
+        (None, false) => missing(),
+    };
     if code.is_some() && mass.is_some() {
-        estimate.push_str(&format!(" · {}", c.t("section.steel")));
+        let basis = match (pinned, material) {
+            (Some(_), Some(m)) => c.t(&format!("tube.authored.material.{m}")),
+            (Some(_), None) => c.t("section.materialUnknown"),
+            (None, _) => c.t("section.steel"),
+        };
+        estimate.push_str(&format!(" · {basis}"));
     }
     f.info("mass", &c.t("strip.loads"), estimate);
     for (i, key) in ["section.jointStart", "section.jointEnd"].iter().enumerate() {

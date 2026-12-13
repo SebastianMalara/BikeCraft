@@ -1,0 +1,58 @@
+{
+  "format": "bikecraft.part",
+  "format_version": 1,
+  "type": "tube",
+  "status": "ready",
+  "revision": 1,
+  "updated_on": "2026-12-13",
+  "licence": "private",
+  "derived_from": null,
+  "record": {
+    "code": "acme-tt-286-08-05-08-x7p4",
+    "family": "Acme 4130 double-butted",
+    "od": 28.6,
+    "length": 700,
+    "thickness": [
+      0.8,
+      14.3,
+      0.8
+    ],
+    "lengths": [
+      80,
+      40,
+      460,
+      40,
+      80
+    ],
+    "source_id": "acme-2025",
+    "source_page": 4,
+    "transition_model": "linear_assumption",
+    "end_a": "Marked end",
+    "field_sources": {
+      "od": [
+        "acme-2025"
+      ],
+      "length": [
+        "acme-2025"
+      ],
+      "thickness": [
+        "acme-2025"
+      ],
+      "lengths": [
+        "acme-2025"
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "acme-2025",
+      "kind": "document",
+      "title": "Acme tubing catalogue 2025",
+      "url": "https://example.com/acme-2025.pdf",
+      "page_numbering": "PDF page 4",
+      "reviewed_on": "2026-12-13",
+      "official": true,
+      "tube_supplier": "Acme"
+    }
+  ]
+}

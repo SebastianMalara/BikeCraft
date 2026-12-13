@@ -630,6 +630,9 @@ mod tests {
         // The new pages are reachable: privacy and the tube catalog.
         assert!(pages(Lang::En, "recent").contains(&Page::Privacy));
         assert!(pages(Lang::Es, "tubos").contains(&Page::Catalogs));
+        // Privacy names My parts, kept on this device (#311).
+        assert!(pages(Lang::En, "my parts device").contains(&Page::Privacy));
+        assert!(pages(Lang::It, "mie parti dispositivo").contains(&Page::Privacy));
         // Every word must match; nothing found is an empty list.
         assert!(search(Lang::En, "accent zzz").is_empty());
         assert!(search(Lang::En, "  ").is_empty());

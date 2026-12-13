@@ -462,5 +462,133 @@
     "es": "La altura del neumático se mide del asiento del talón al exterior de la banda de rodadura. El radio de la rueda es la mitad del BSD más esta altura.",
     "fr": "La hauteur du pneu se mesure du siège de tringle à la surface de roulement. Le rayon de la roue vaut la moitié du BSD plus cette hauteur.",
     "pt": "A altura do pneu mede-se do assento do talão à superfície exterior do piso. O raio da roda é metade do BSD mais esta altura."
+  },
+  "parts.view.catalog": {
+    "de": "Katalog",
+    "en": "Catalog",
+    "es": "Catálogo",
+    "fr": "Catalogue",
+    "it": "Catalogo",
+    "pt": "Catálogo"
+  },
+  "parts.view.mine": {
+    "de": "Meine Teile",
+    "en": "My parts",
+    "es": "Mis piezas",
+    "fr": "Mes pièces",
+    "it": "Le mie parti",
+    "pt": "As minhas peças"
+  },
+  "parts.rev": {
+    "de": "Rev. {revision}",
+    "en": "rev {revision}",
+    "es": "rev {revision}",
+    "fr": "rév. {revision}",
+    "it": "rev {revision}",
+    "pt": "rev {revision}"
+  },
+  "parts.gone": {
+    "de": "Dieses Teil ist nicht mehr in Meine Teile.",
+    "en": "This part is no longer in My parts.",
+    "es": "Esta pieza ya no está en Mis piezas.",
+    "fr": "Cette pièce n'est plus dans Mes pièces.",
+    "it": "Questa parte non è più nelle mie parti.",
+    "pt": "Esta peça já não está nas minhas peças."
+  },
+  "parts.addOwnTube": {
+    "de": "Eigenes Rohr hinzufügen",
+    "en": "Add your own tube",
+    "es": "Añadir tu propio tubo",
+    "fr": "Ajouter votre tube",
+    "it": "Aggiungi un tuo tubo",
+    "pt": "Adicionar o seu tubo"
+  },
+  "parts.addOwnFork": {
+    "de": "Eigene Gabel hinzufügen",
+    "en": "Add your own fork",
+    "es": "Añadir tu propia horquilla",
+    "fr": "Ajouter votre fourche",
+    "it": "Aggiungi una tua forcella",
+    "pt": "Adicionar a sua forqueta"
+  },
+  "parts.loading": {
+    "de": "Meine Teile werden geladen…",
+    "en": "Loading My parts…",
+    "es": "Cargando Mis piezas…",
+    "fr": "Chargement de Mes pièces…",
+    "it": "Caricamento delle mie parti…",
+    "pt": "A carregar as minhas peças…"
+  },
+  "parts.failed": {
+    "de": "Meine Teile konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "en": "My parts could not be loaded. Check the connection and try again.",
+    "es": "No se pudieron cargar Mis piezas. Comprueba la conexión y vuelve a intentarlo.",
+    "fr": "Impossible de charger Mes pièces. Vérifiez la connexion et réessayez.",
+    "it": "Impossibile caricare le mie parti. Controlla la connessione e riprova.",
+    "pt": "Não foi possível carregar as minhas peças. Verifique a ligação e tente novamente."
+  },
+  "parts.retry": {
+    "de": "Erneut versuchen",
+    "en": "Try again",
+    "es": "Reintentar",
+    "fr": "Réessayer",
+    "it": "Riprova",
+    "pt": "Tentar novamente"
+  },
+  "parts.waitLock": {
+    "de": "Ein anderes Fenster oder ein anderer Tab ändert gerade Meine Teile. Ihre Änderung wird ausgeführt, sobald dies abgeschlossen ist; bis dahin lässt sich hier nichts bearbeiten.",
+    "en": "Another window or tab is changing My parts. Your change runs as soon as it is done; until then nothing here can be edited.",
+    "es": "Otra ventana o pestaña está modificando Mis piezas. Tu cambio se aplicará en cuanto termine; hasta entonces aquí no se puede editar nada.",
+    "fr": "Une autre fenêtre ou un autre onglet modifie Mes pièces. Votre modification s'appliquera dès que ce sera terminé ; d'ici là, rien ne peut être modifié ici.",
+    "it": "Un'altra finestra o scheda sta modificando le mie parti. La tua modifica verrà eseguita appena termina; fino ad allora qui non si può modificare nulla.",
+    "pt": "Outra janela ou separador está a alterar as minhas peças. A sua alteração é feita assim que terminar; até lá não é possível editar nada aqui."
+  },
+  "parts.waiting": {
+    "de": "Warten auf ein anderes Fenster…",
+    "en": "Waiting for another window…",
+    "es": "Esperando a otra ventana…",
+    "fr": "En attente d'une autre fenêtre…",
+    "it": "In attesa di un'altra finestra…",
+    "pt": "À espera de outra janela…"
+  },
+  "parts.stopWaiting": {
+    "de": "Nicht mehr warten",
+    "en": "Stop waiting",
+    "es": "Dejar de esperar",
+    "fr": "Ne plus attendre",
+    "it": "Smetti di attendere",
+    "pt": "Deixar de esperar"
+  },
+  "parts.myTubes": {
+    "de": "Meine Rohre",
+    "en": "My tubes",
+    "es": "Mis tubos",
+    "fr": "Mes tubes",
+    "it": "I miei tubi",
+    "pt": "Os meus tubos"
+  },
+  "parts.inProject": {
+    "de": "In diesem Projekt",
+    "en": "In this project",
+    "es": "En este proyecto",
+    "fr": "Dans ce projet",
+    "it": "In questo progetto",
+    "pt": "Neste projeto"
+  },
+  "parts.pinnedRev": {
+    "de": "Mein Teil {part} · Rev. {revision}",
+    "en": "My part {part} · rev {revision}",
+    "es": "Mi pieza {part} · rev {revision}",
+    "fr": "Ma pièce {part} · rév. {revision}",
+    "it": "Mia parte {part} · rev {revision}",
+    "pt": "Minha peça {part} · rev {revision}"
+  },
+  "componenti.savedShapesHint": {
+    "de": "Gespeicherte Formen sind gezeichnete Bauteilformen für Projekte. Gemessene Rohre und Gabeln findest du unter Teile → Meine Teile.",
+    "en": "Saved shapes are drawn component shapes for projects. Tubes and forks you measured are in Parts → My parts.",
+    "es": "Las formas guardadas son siluetas de componentes para los proyectos. Los tubos y horquillas que mediste están en Piezas → Mis piezas.",
+    "fr": "Les formes enregistrées sont des silhouettes de composants pour les projets. Les tubes et fourches que tu as mesurés sont dans Pièces → Mes pièces.",
+    "it": "Le forme salvate sono sagome di componenti per i progetti. I tubi e le forcelle che hai misurato sono in Parti → Le mie parti.",
+    "pt": "As formas guardadas são silhuetas de componentes para os projetos. Os tubos e forquetas que mediste estão em Peças → As minhas peças."
   }
 }

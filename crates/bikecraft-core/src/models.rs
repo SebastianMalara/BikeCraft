@@ -48,6 +48,11 @@ pub struct TubeAssignment {
     pub trim_start: f64,
     #[serde(default)]
     pub reverse: bool,
+    /// The library revision this slot was set from, for a pinned part. Two
+    /// revisions with one digest share the pinned copy; each slot keeps its
+    /// own revision (#310 review).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 
 fn is_zero(value: &f64) -> bool {
@@ -123,6 +128,11 @@ pub struct FrameSpec {
     /// How the joints are made (#232); absent means "method not set".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joining: Option<crate::joining::Joining>,
+    /// Parts the project pins (#310), `<reference>@<digest>` → `{origin, part}`.
+    /// A tube assignment whose code is a pin key is cut from that copy
+    /// ([`crate::parts::stock`]), so the project needs no library.
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    pub parts_used: serde_json::Map<String, Value>,
     pub source_id: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -173,11 +183,13 @@ impl Default for FrameSpec {
                 code: "ZONL12670".into(),
                 trim_start: 15.,
                 reverse: false,
+                revision: None,
             },
             down_tube: TubeAssignment {
                 code: "ZONA12750".into(),
                 trim_start: 10.,
                 reverse: false,
+                revision: None,
             },
             tube_overrides: Default::default(),
             seat_sleeve: None,
@@ -190,6 +202,7 @@ impl Default for FrameSpec {
             front_cargo: None,
             tandem_variant: None,
             joining: None,
+            parts_used: Default::default(),
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -448,6 +461,10 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
     let mut spec: FrameSpec =
         serde_json::from_value(value).map_err(|e| CoreError::validation(e.to_string()))?;
     spec.validate()?;
+    crate::parts::check_used(&spec.parts_used)?;
+    for assignment in [&spec.top_tube, &spec.down_tube] {
+        crate::parts::tube_pin(Some(&spec.parts_used), &assignment.code)?;
+    }
     if let Some(custom) = spec
         .tube_overrides
         .get("seat_tube")

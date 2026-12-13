@@ -51,7 +51,7 @@ pub fn plan_rows(
             }
             vec![
                 text(&p["id"]),
-                text(&p["spec"]),
+                bikecraft_core::parts::label(&text(&p["spec"])).to_owned(),
                 source,
                 mm(&p["length_mm"]),
                 cuts.collect::<Vec<_>>().join("; "),

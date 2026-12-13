@@ -29,6 +29,11 @@ impl Store for AccountStore {
             .map(|_| ())
             .ok_or(StoreError::Unavailable)
     }
+
+    /// Only the stock lives on the server; the rest goes with the page.
+    fn persistent(&self, key: &str) -> bool {
+        key == "bikecraft.stock.v1"
+    }
 }
 
 pub fn stock_failed() -> bool {

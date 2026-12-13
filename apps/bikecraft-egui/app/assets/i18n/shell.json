@@ -456,12 +456,12 @@
     "pt": "Molde de bolsa de quadro"
   },
   "cmd.from_catalog": {
-    "it": "Dal catalogo",
-    "en": "From catalog",
-    "de": "Aus dem Katalog",
-    "es": "Del catálogo",
-    "fr": "Du catalogue",
-    "pt": "Do catálogo"
+    "it": "Parti",
+    "en": "Parts",
+    "de": "Teile",
+    "es": "Piezas",
+    "fr": "Pièces",
+    "pt": "Peças"
   },
   "cmd.gear_table": {
     "it": "Tabella rapporti",
@@ -616,12 +616,12 @@
     "pt": "Papel e escala"
   },
   "cmd.parts_library": {
-    "it": "Libreria parti",
-    "en": "Parts library",
-    "de": "Bauteilbibliothek",
-    "es": "Biblioteca de piezas",
-    "fr": "Bibliothèque de pièces",
-    "pt": "Biblioteca de peças"
+    "it": "Forme salvate",
+    "en": "Saved shapes",
+    "de": "Gespeicherte Formen",
+    "es": "Formas guardadas",
+    "fr": "Formes enregistrées",
+    "pt": "Formas guardadas"
   },
   "cmd.pedals": {
     "it": "Pedali",

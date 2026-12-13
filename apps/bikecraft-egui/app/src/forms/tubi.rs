@@ -15,7 +15,7 @@ use crate::app::BikeCraftApp;
 use crate::forms::{format, parse};
 
 pub const PANELS: &[Panel] = &[
-    Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: no_action },
+    Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: catalog_action },
     Panel { cmd: "profile", frame_lock: true, build: profile, apply: apply_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "sections", frame_lock: true, build: sections, apply: apply_fields, instant: no_instant, action: no_action },
     Panel { cmd: "sleeves", frame_lock: true, build: sleeves, apply: apply_sleeves, instant: no_instant, action: no_action },
@@ -136,30 +136,74 @@ fn chainstays(c: &Ctx) -> Form {
 }
 
 fn tube_catalog(c: &Ctx) -> Form {
+    use super::componenti::deferred;
     let mut f = Form { schematic: true, highlight: vec![("seat_top", "head_top"), ("bb", "head_bottom")], ..Default::default() };
     let tubes = c.app.engine.tubes();
     let mut suppliers: Vec<String> = tubes.iter().map(|t| t.supplier.clone()).filter(|s| !s.is_empty()).collect();
     suppliers.sort();
     suppliers.dedup();
+    let mut waiting = false;
     for (member, anchor) in [("top_tube", Anchor::Between("seat_top", "head_top")), ("down_tube", Anchor::Between("bb", "head_bottom"))] {
         f.heading(&c.t(&format!("geometry.field.{member}")));
-        let code = c.geometry()[member]["code"].as_str().unwrap_or("").to_string();
-        let own = tubes.iter().find(|t| t.code == code).map(|t| t.supplier.clone()).unwrap_or_default();
+        let assigned = &c.geometry()[member];
+        let code = assigned["code"].as_str().unwrap_or("").to_string();
+        let pinned = bikecraft_core::parts::split_pin(&code);
+        let own = if pinned.is_some() {
+            "mine".into()
+        } else {
+            tubes.iter().find(|t| t.code == code).map(|t| t.supplier.clone()).unwrap_or_default()
+        };
         let supplier = c.sel(&format!("{member}.supplier"), &own);
         let mut sup: Vec<(String, String)> = vec![(String::new(), "—".into())];
+        sup.push(("mine".into(), c.t("parts.myTubes")));
         sup.extend(suppliers.iter().map(|s| (s.clone(), s.clone())));
         f.push(c.choice(&format!("{member}.supplier"), "catalog.tubeSupplier", sup, &supplier).behaviour(Behaviour::Selector));
-        let mut codes: Vec<(String, String)> = tubes
-            .iter()
-            .filter(|t| supplier.is_empty() || t.supplier == supplier || t.code == code)
-            .map(|t| (t.code.clone(), format!("{} · {} · Ø{:.1}", t.code, t.family, t.od)))
-            .collect();
+        // My tubes (#311): the library's ready tubes, as `mine:<id>`, once My parts is here.
+        let mine = (supplier == "mine").then(|| deferred::my_tubes(c));
+        let mut codes: Vec<(String, String)> = if let Some(mine) = &mine {
+            mine.clone().unwrap_or_default()
+        } else {
+            tubes
+                .iter()
+                .filter(|t| supplier.is_empty() || t.supplier == supplier || t.code == code)
+                .map(|t| (t.code.clone(), format!("{} · {} · Ø{:.1}", t.code, t.family, t.od)))
+                .collect()
+        };
         if !code.is_empty() && !codes.iter().any(|(k, _)| *k == code) {
-            codes.insert(0, (code.clone(), code.clone()));
+            // The pinned copy reads as its reference and the revision in use.
+            let label = match (pinned, assigned["revision"].as_u64()) {
+                (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("parts.rev", &[("revision", &rev.to_string())])),
+                _ => code.clone(),
+            };
+            codes.insert(0, (code.clone(), label));
+        }
+        match &mine {
+            Some(None) => waiting = true,
+            Some(Some(mine)) if mine.is_empty() => f.notes.push(c.t("mine.noTubes")),
+            _ => {}
         }
         f.push(c.choice(member, "catalog.tubeCode", codes, &code).at(anchor));
+        if let Some((reference, _)) = pinned {
+            waiting |= deferred::pinned_block(c, &mut f, member, reference, assigned["revision"].as_u64(), &code);
+        }
+        f.push(Field::new(format!("mine.own.{member}"), c.t("parts.addOwnTube"), Kind::Button, ""));
+    }
+    // One loading note (or Try again) for both tubes.
+    if waiting {
+        deferred::waiting(c, &mut f);
     }
     f
+}
+
+fn catalog_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    use super::componenti::deferred;
+    if let Some(member) = key.strip_prefix("mine.own.") {
+        return deferred::add_own(app, member);
+    }
+    if key == "parts.retry" {
+        return deferred::action(app, key);
+    }
+    deferred::pinned_action(app, key).unwrap_or(Ok(None))
 }
 
 /// The wall at a tube's start, from its butting profile (`[[s, wall], …]`).
@@ -561,16 +605,29 @@ fn apply_fields(d: &Draft) -> Outcome {
 }
 
 fn apply_catalog(d: &Draft) -> Outcome {
-    let pairs: Vec<(&str, Value)> = d
+    let chosen: Vec<(&str, &str)> = d
         .edits
         .iter()
         .filter(|(f, _)| f.key == "top_tube" || f.key == "down_tube")
-        .map(|(f, v)| (f.key.as_str(), json!({"code": v, "trim_start": 0, "reverse": false})))
+        .filter_map(|(f, v)| Some((f.key.as_str(), v.as_str()?)))
         .collect();
-    if pairs.is_empty() {
+    let pairs: Vec<(&str, Value)> = chosen
+        .iter()
+        .filter(|(_, v)| !v.starts_with("mine:"))
+        .map(|(k, v)| (*k, json!({"code": v, "trim_start": 0, "reverse": false})))
+        .collect();
+    if chosen.is_empty() {
         return Ok(None);
     }
-    d.engine().set_fields(d.doc(), d.scene(), &pairs, false).map(Some)
+    let mut doc = if pairs.is_empty() { d.doc().clone() } else { d.engine().set_fields(d.doc(), d.scene(), &pairs, false)? };
+    // A tube of My parts goes in through part.apply: the project pins a copy.
+    for (slot, value) in chosen {
+        let Some(id) = value.strip_prefix("mine:") else { continue };
+        let part = super::componenti::deferred::ready_part(d.app, id).ok_or_else(|| d.app.lang().t("parts.gone").to_string())?;
+        let payload = json!({"document":doc,"slot":slot,"part":part,"origin":"user","trim_start":0,"reverse":false});
+        doc = d.engine().operation("part.apply", payload)?;
+    }
+    Ok(Some(doc))
 }
 
 fn apply_sleeves(d: &Draft) -> Outcome {
@@ -887,7 +944,9 @@ struct Profile {
 fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     let spec = &c.scene()["effective_geometry"];
     let code = spec[role]["code"].as_str().unwrap_or("");
-    let tube = c.app.engine.resources().tubes.iter().find(|t| t.code == code);
+    // The stock the slot uses, a pinned part's copy included.
+    let stock = bikecraft_core::parts::stock(spec["parts_used"].as_object(), code, c.app.engine.resources()).ok();
+    let tube = stock.as_deref();
     let (diameter, wall) = if role == "seat_tube" {
         (spec["seat_od"].as_f64().unwrap_or(28.6), spec["seat_wall"].as_f64().unwrap_or(0.9))
     } else {
@@ -895,22 +954,36 @@ fn default_tube_draft(c: &Ctx, role: &str) -> Value {
     };
     let section =
         |at: f64| json!({"kind": "round", "width_mm": diameter, "height_mm": diameter, "wall_mm": wall, "corner_radius_mm": 0, "at": at});
-    json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]})
+    let mut draft = json!({"roll_deg": 0, "source": c.t("tube.generatedSource"), "bends": [], "centreline_stations": [section(0.0), section(0.5), section(1.0)]});
+    if let Some(material) = pinned_tube(c, role).and_then(|pin| bikecraft_core::parts::tube_material(&pin["part"]["record"])) {
+        draft["material"] = json!(material);
+    }
+    draft
+}
+
+fn pinned_tube<'a>(c: &'a Ctx, member: &str) -> Option<&'a Value> {
+    let spec = &c.scene()["effective_geometry"];
+    spec["parts_used"].get(spec[member]["code"].as_str()?)
+}
+
+/// [`default_tube_draft`] at the stations of the tube's actual wall profile,
+/// as trimmed and oriented: a butted stock keeps its butts.
+fn trimmed_tube_draft(c: &Ctx, member: &str) -> Value {
+    let mut draft = default_tube_draft(c, member);
+    if let Some(length) = c.scene()["tube_details"][member]["profile"].as_array().and_then(|a| a.last()?[0].as_f64()).filter(|v| *v > 0.) {
+        let rows = section::samples(c, member, length);
+        draft["centreline_stations"] = Value::Array(rows.into_iter().map(|(at, s)| station("at", at, &s)).collect());
+    }
+    draft
 }
 
 fn profile_model(c: &Ctx) -> Profile {
     let member = profile_member(c);
     let current = c.scene()["effective_geometry"]["tube_overrides"][member.as_str()].clone();
-    let mut draft = if current.is_object() { current.clone() } else { default_tube_draft(c, &member) };
-    // Editing from the inspector starts from the actual trimmed wall profile.
-    if !current.is_object() && c.sel.contains_key("at") {
-        if let Some(length) =
-            c.scene()["tube_details"][&member]["profile"].as_array().and_then(|a| a.last()?[0].as_f64()).filter(|v| *v > 0.)
-        {
-            let rows = section::samples(c, &member, length);
-            draft["centreline_stations"] = Value::Array(rows.into_iter().map(|(at, s)| station("at", at, &s)).collect());
-        }
-    }
+    // Every tube starts from its trimmed, oriented walls in either entry point, so
+    // a butted catalogue or pinned stock keeps its butts; without a wall profile
+    // that is the default draft.
+    let draft = if current.is_object() { current.clone() } else { trimmed_tube_draft(c, &member) };
     let centre = draft["centreline_stations"].as_array().filter(|a| !a.is_empty());
     let nodes = centre.is_some();
     let stations: Vec<Value> = centre.or(draft["stations"].as_array()).cloned().unwrap_or_default();
@@ -1531,8 +1604,9 @@ fn material(c: &Ctx) -> Form {
 }
 
 /// The material choices as one `project.geometry` edit: each changed main tube's
-/// override with its material (Studio's default draft when the tube has none yet,
-/// as the tube editor sends it), and the fitted extra tubes' topology.
+/// override with its material (when the tube has none yet, the stations of its
+/// trimmed wall profile, so a material never changes the walls), and the fitted
+/// extra tubes' topology.
 fn apply_material(d: &Draft) -> Outcome {
     let c = ctx(d);
     let scene = d.scene();
@@ -1545,7 +1619,7 @@ fn apply_material(d: &Draft) -> Outcome {
             let mut o = match overrides.get(member) {
                 Some(o) => o.clone(),
                 None if value.is_empty() => continue,
-                None => default_tube_draft(&c, member),
+                None => trimmed_tube_draft(&c, member),
             };
             match o.as_object_mut() {
                 Some(m) if value.is_empty() => {

@@ -1,0 +1,71 @@
+{
+  "format": "bikecraft.part",
+  "format_version": 1,
+  "type": "component",
+  "status": "ready",
+  "revision": 3,
+  "updated_on": "2026-12-13",
+  "licence": "private",
+  "derived_from": null,
+  "record": {
+    "id": "own-lugged-steel-fork-395-45-k7q2",
+    "kind": "fork",
+    "brand": "Own build",
+    "name": "Lugged steel fork 395/45",
+    "geometry_status": "published_dimensions_only",
+    "geometry_quality": "dimensioned",
+    "source_ids": [
+      "m-2026-12-13",
+      "c-2026-12-13"
+    ],
+    "dimensions_mm": {
+      "axle_to_crown": 395.0,
+      "offset": 45.0,
+      "steerer_upper": 28.6
+    },
+    "field_sources": {
+      "dimensions_mm.axle_to_crown": [
+        "m-2026-12-13"
+      ],
+      "dimensions_mm.offset": [
+        "m-2026-12-13"
+      ],
+      "dimensions_mm.steerer_upper": [
+        "c-2026-12-13"
+      ]
+    },
+    "printed": {
+      "dimensions_mm.axle_to_crown": "395 axial"
+    },
+    "datums": {
+      "dimensions_mm.axle_to_crown": "axial"
+    }
+  },
+  "sources": [
+    {
+      "id": "m-2026-12-13",
+      "kind": "measurement",
+      "title": "Own measurement",
+      "reviewed_on": "2026-12-13",
+      "measurement": {
+        "instrument": "Steel rule",
+        "resolution_mm": 0.5,
+        "uncertainty_mm": 1.0,
+        "method": "Direct axle centre to crown race seat centre, offset perpendicular to steerer axis"
+      }
+    },
+    {
+      "id": "c-2026-12-13",
+      "kind": "measurement",
+      "title": "Steerer OD",
+      "reviewed_on": "2026-12-13",
+      "measurement": {
+        "instrument": "Digital calipers",
+        "resolution_mm": 0.01,
+        "uncertainty_mm": 0.05,
+        "method": "Outside diameter at upper clamp"
+      }
+    }
+  ],
+  "private_notes": "Bought used; on the green tourer"
+}

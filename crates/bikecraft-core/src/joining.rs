@@ -390,6 +390,24 @@ fn catalog_material(source: &str) -> Option<&'static str> {
     }
 }
 
+fn stock_code<'a>(spec: &'a FrameSpec, member: &str) -> &'a str {
+    if member == "top_tube" {
+        &spec.top_tube.code
+    } else {
+        &spec.down_tube.code
+    }
+}
+
+/// The record of the pinned part a top or down tube uses as stock.
+fn pinned_record<'a>(spec: &'a FrameSpec, member: &str) -> Option<&'a Value> {
+    if !matches!(member, "top_tube" | "down_tube") {
+        return None;
+    }
+    spec.parts_used
+        .get(stock_code(spec, member))
+        .map(|pin| &pin["part"]["record"])
+}
+
 /// The declared material of a member, when the project records one.
 pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'static str> {
     let named = |value: &Value| match value.as_str()? {
@@ -403,17 +421,14 @@ pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option
         return named(&json!(custom.material));
     }
     match member {
-        "top_tube" | "down_tube" => {
-            let code = if member == "top_tube" {
-                &spec.top_tube.code
-            } else {
-                &spec.down_tube.code
-            };
-            resources
-                .tube(code)
+        "top_tube" | "down_tube" => match pinned_record(spec, member) {
+            // A pinned part states its material; its source id says nothing.
+            Some(record) => crate::parts::tube_material(record),
+            None => resources
+                .tube(stock_code(spec, member))
                 .ok()
-                .and_then(|t| catalog_material(&t.source_id))
-        }
+                .and_then(|t| catalog_material(&t.source_id)),
+        },
         _ if member.starts_with("extra_tube_") => extra_tubes(spec)
             .iter()
             .find(|t| t["id"] == member["extra_tube_".len()..])
@@ -562,6 +577,16 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     row.parameters.insert("socket_cut", param(value, from));
                 }
                 row.diagnostics = incompatibilities(method, &row);
+                for member in &row.members {
+                    // A pinned part with no known material, or a custom profile
+                    // set to none over one, is never assumed to be steel.
+                    if pinned_record(spec, member).is_some()
+                        && material(spec, member, resources).is_none()
+                    {
+                        row.diagnostics.push(json!({"joint": row.id, "code": UNKNOWN_MATERIAL,
+                            "message": format!("{}: the {member} has no known material, so its compatibility is not checked", row.id)}));
+                    }
+                }
             }
             row
         })
@@ -652,10 +677,15 @@ pub fn report(spec: &FrameSpec, resources: &Resources) -> Value {
                        "socket_cuts": SOCKET_CUTS}})
 }
 
+/// A pinned tube whose material is missing or unrecognised: reported so the
+/// user states it, never a reason to refuse an edit.
+const UNKNOWN_MATERIAL: &str = "unknown_material";
+
 fn incompatible(spec: &FrameSpec, resources: &Resources) -> Vec<Value> {
     resolve(spec, resources)
         .into_iter()
         .flat_map(|r| r.diagnostics)
+        .filter(|d| d["code"] != UNKNOWN_MATERIAL)
         .collect()
 }
 

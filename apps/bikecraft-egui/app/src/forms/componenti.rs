@@ -15,6 +15,9 @@ macro_rules! panel {
 
 use super::{no_action, no_instant};
 
+pub mod deferred;
+pub mod my_parts;
+
 pub const PANELS: &[Panel] = &[
     panel!("fork", fork, apply_mounted, no_instant, mount),
     panel!("headset", headset, apply_mounted, no_instant, mount),
@@ -29,7 +32,7 @@ pub const PANELS: &[Panel] = &[
     panel!("pump", pump, apply_accessory, no_instant, accessory_action),
     panel!("rack", rack, apply_accessory, no_instant, accessory_action),
     panel!("bags", bags, apply_accessory, no_instant, accessory_action),
-    panel!("from_catalog", catalog, unchanged, no_instant, catalog_action),
+    panel!("from_catalog", catalog, unchanged, catalog_instant, catalog_action),
     panel!("parts_library", library, apply_library, no_instant, library_action),
 ];
 
@@ -161,7 +164,18 @@ fn fork(c: &Ctx) -> Form {
         }
     }
     inspector(c, &mut form, &["fork", "suspension_fork"]);
+    pinned(c, &mut form, "fork");
+    action(c, &mut form, "mine.own.fork", "parts.addOwnFork");
     form
+}
+
+/// The pinned My parts revision of a slot's binding, with Update, Keep or Add.
+fn pinned(c: &Ctx, form: &mut Form, slot: &str) {
+    let binding = &c.app.doc().document["component_presets"][slot];
+    let (Some(reference), Some(digest)) = (binding["id"].as_str(), binding["part"]["digest"].as_str()) else { return };
+    if deferred::pinned_block(c, form, slot, reference, binding["part"]["revision"].as_u64(), &format!("{reference}@{digest}")) {
+        deferred::waiting(c, form);
+    }
 }
 
 fn headset(c: &Ctx) -> Form {
@@ -241,6 +255,15 @@ fn handlebar(c: &Ctx) -> Form {
 }
 
 fn mount(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "mine.own.fork" {
+        return deferred::add_own(app, "fork");
+    }
+    if key == "parts.retry" {
+        return deferred::action(app, key);
+    }
+    if let Some(outcome) = deferred::pinned_action(app, key) {
+        return outcome;
+    }
     // Studio's mountParts uses the assembly operation with no changes.
     let name = match key {
         "mount_front" => "assembly.front_end",
@@ -1527,7 +1550,7 @@ fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
             .components
             .iter()
             .filter(|row| !built_in.contains_key(string(row, "id")))
-            .flat_map(|row| reference_snapshots(row, &sources))
+            .flat_map(|row| bikecraft_core::parts::reference_snapshots(row, &sources))
             .collect();
         rows.extend(built_in.into_values());
         rows.sort_by_cached_key(|row| snapshot_name(row).to_lowercase());
@@ -1569,156 +1592,6 @@ fn library_snapshot(preset: &Value, reference: Option<&Value>) -> Option<Value> 
         .collect();
     Some(json!({"catalog_version":1,"id":id,"brand":brand,"model":model,"variant":variant,"family":family,
         "parameters":preset["parameters"],"interfaces":interfaces,"sources":sources}))
-}
-
-fn reference_snapshots(row: &Value, sources: &BTreeMap<&str, &Value>) -> Vec<Value> {
-    // Studio's fromReference maps published dimensions and carries their source.
-    let (family, dimensions): (&str, &[(&str, &str)]) = match string(row, "kind") {
-        "fork" => (
-            "fork",
-            &[
-                ("axle_to_crown", "fork_length"),
-                ("offset", "fork_offset"),
-                ("steerer_upper", "steerer_diameter_mm"),
-                ("hub_spacing", "fork_hub_old_mm"),
-                ("axle_diameter", "fork_axle_diameter_mm"),
-            ],
-        ),
-        "headset" => ("headset", &[("upper_stack_height", "upper_headset_stack_mm"), ("lower_stack_height", "lower_headset_stack")]),
-        "stem" => (
-            "stem",
-            &[
-                ("length", "stem_length_mm"),
-                ("clamp_height", "stem_clamp_height_mm"),
-                ("clamp_diameter", "stem_bar_clamp_diameter_mm"),
-                ("steerer_upper", "stem_steerer_clamp_diameter_mm"),
-            ],
-        ),
-        "handlebar" => (
-            "handlebar",
-            &[
-                ("clamp_diameter", "handlebar_clamp_diameter_mm"),
-                ("reach", "drop_reach_mm"),
-                ("drop", "drop_depth_mm"),
-                ("width_at_initial_bend", "drop_width_mm"),
-            ],
-        ),
-        "seatpost" => {
-            ("seatpost", &[("diameter", "post_diameter_mm"), ("setback", "post_setback_mm"), ("minimum_insertion", "minimum_insertion_mm")])
-        }
-        "brake_rotor" => ("rotor", &[("rotor_diameter", "rotor_diameter_mm"), ("rotor_thickness", "rotor_thickness_mm")]),
-        "hub" => ("hub", &[("hub_spacing", "hub_old_mm"), ("axle_diameter", "axle_diameter_mm")]),
-        "disc_brake_caliper" => ("caliper", &[]),
-        "crankset" => (
-            "crankset",
-            &[
-                ("crank_length", "crank_length_mm"),
-                ("chainline", "chainline_mm"),
-                ("q_factor", "q_factor_mm"),
-                ("spindle_diameter", "spindle_diameter_mm"),
-            ],
-        ),
-        "cassette" => ("cassette", &[]),
-        _ => return Vec::new(),
-    };
-    if row["model"].is_null() && !matches!(family, "fork" | "headset" | "handlebar" | "rotor" | "crankset") {
-        return Vec::new();
-    }
-    let mm = &row["dimensions_mm"];
-    let angles = &row["angles_deg"];
-    let spec = &row["interfaces"];
-    let mut params: Map<_, _> = dimensions.iter().filter_map(|(from, to)| mm.get(from).map(|v| ((*to).into(), v.clone()))).collect();
-    let teeth = |key| string(spec, key).split(|ch: char| !ch.is_ascii_digit()).filter_map(|v| v.parse::<u64>().ok()).collect::<Vec<_>>();
-    match family {
-        "stem" => {
-            if let Some(angle) = angles["rise"].as_f64().or_else(|| angles["included_angle"].as_f64().map(|v| 90.0 - v)) {
-                params.insert("stem_angle_deg".into(), json!(angle));
-            }
-        }
-        "handlebar" => {
-            params.insert("handlebar_kind".into(), json!("drop"));
-            if let Some(flare) = angles.get("flare") {
-                params.insert("drop_flare_deg".into(), flare.clone());
-            }
-        }
-        "seatpost" => {
-            params.insert("post_kind".into(), json!("rigid"));
-        }
-        "caliper" => {
-            if let Some(mount) = spec.get("brake_mount") {
-                params.insert("mount_family".into(), mount.clone());
-            }
-        }
-        "crankset" if spec["chainring_combination"].is_string() => {
-            params.insert("chainring_teeth".into(), json!(teeth("chainring_combination")));
-        }
-        "cassette" => {
-            let teeth = row["drivetrain"]["cassette_teeth"]
-                .as_array()
-                .cloned()
-                .unwrap_or_else(|| teeth("sprocket_teeth").into_iter().map(|v| json!(v)).collect());
-            if !teeth.is_empty() {
-                params.insert("cassette_teeth".into(), json!(teeth));
-            }
-        }
-        _ => {}
-    }
-    if params.is_empty() {
-        return Vec::new();
-    }
-    let mut interfaces = Map::new();
-    for key in ["upper_shis", "lower_shis", "rotor_mount", "brake_mount"] {
-        if let Some(v) = spec.get(key) {
-            interfaces.insert(key.into(), v.clone());
-        }
-    }
-    for (from, to) in [
-        ("upper_steerer_nominal", "upper_steerer"),
-        ("crown_race_seat", "crown_race_seat"),
-        ("crown_race_seat_nominal", "headset_crown_race"),
-    ] {
-        if let Some(v) = mm.get(from) {
-            interfaces.insert(to.into(), v.clone());
-        }
-    }
-    let other_fields: &[(&str, &str)] = match family {
-        "fork" => &[("uncut_steerer", "catalogPreset.uncut"), ("tire_clearance", "catalogPreset.clearance")],
-        "seatpost" => &[("stock_length", "catalogPreset.stock")],
-        "handlebar" => &[("width_outside_to_outside", "catalogPreset.outside"), ("width_at_tails", "catalogPreset.tails")],
-        _ => &[],
-    };
-    let mut other: Map<_, _> = other_fields.iter().map(|(key, label)| ((*label).into(), mm[key].clone())).collect();
-    if let Some(value) = spec.get("steerer_standard") {
-        other.insert("catalogPreset.taper".into(), value.clone());
-    }
-    if let Some(value) = spec.get("brake_mount") {
-        other.insert("catalogPreset.mount".into(), if value == "flat_mount" { json!("Flat Mount") } else { value.clone() });
-    }
-    let sources: Vec<_> = row["source_ids"].as_array().into_iter().flatten().filter_map(|id| sources.get(id.as_str()?).copied()).collect();
-    let model = row["model"].as_str().unwrap_or_else(|| string(row, "name"));
-    let variant = row["variant"].as_str().or(row["sku"].as_str()).unwrap_or("");
-    let mut base = json!({"catalog_version":1,"id":row["id"],"brand":row["brand"],"model":model,
-        "variant":if variant.is_empty() { string(row,"name") } else { variant },
-        "parameters":params,"interfaces":interfaces,"other":other,"family":family,"sources":sources});
-    if let Some(position) = spec.get("position") {
-        base["position"] = position.clone();
-    }
-    if family == "hub" && variant.is_empty() {
-        return Vec::new();
-    }
-    if family == "crankset" && spec["crank_arm_lengths"].is_string() {
-        return string(spec, "crank_arm_lengths")
-            .split(" / ")
-            .filter_map(|v| v.trim().trim_end_matches("mm").trim().parse::<f64>().ok())
-            .map(|length| {
-                let mut value = base.clone();
-                value["variant"] = json!(format!("{length} mm · {}", string(spec, "chainring_combination")));
-                value["parameters"]["crank_length_mm"] = json!(length);
-                value
-            })
-            .collect();
-    }
-    vec![base]
 }
 
 fn snapshot_name(row: &Value) -> String {
@@ -1770,6 +1643,14 @@ fn catalog_matches(doc: &Value, slot: &str, snapshot: &Value) -> bool {
 
 fn catalog(c: &Ctx) -> Form {
     let mut form = Form { window: true, ..Form::default() };
+    // Parts (#311): the catalog, or the user's own parts.
+    let view = c.sel("view", "catalog");
+    let views = vec![("catalog".into(), c.t("parts.view.catalog")), ("mine".into(), c.t("parts.view.mine"))];
+    form.push(Field::new("view", "", Kind::Chips(views), &view).behaviour(Behaviour::Selector));
+    if view == "mine" {
+        deferred::build(c, &mut form);
+        return form;
+    }
     if !supported(c, &mut form) {
         return form;
     }
@@ -1812,6 +1693,7 @@ fn catalog(c: &Ctx) -> Form {
         let bound = if saved["catalog_version"] == 1 { Some(saved.clone()) } else { library_snapshot(saved, None) };
         if let Some(binding) = bound.as_ref() {
             form.info("mounted", &c.t("catalogPreset.component"), snapshot_name(binding));
+            pinned(c, &mut form, &selected_slot);
             if !catalog_matches(doc, &selected_slot, binding) {
                 action(c, &mut form, "catalog_restore", "catalogPreset.restore");
             }
@@ -1969,7 +1851,18 @@ fn catalog_gear_rows(app: &BikeCraftApp, slot: &str, snapshot: &Value) -> Result
     Ok(Some(rows))
 }
 
+/// The choices of the My parts view; the catalog view has none.
+fn catalog_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    deferred::instant_choice(app, key, value)
+}
+
 fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if let Some(outcome) = deferred::pinned_action(app, action) {
+        return outcome;
+    }
+    if action.starts_with("mine.") || action == "parts.retry" || action == crate::form_ui::WINDOW_APPLY {
+        return deferred::action(app, action);
+    }
     // Studio's component-catalog use() applies the exact selected snapshot
     // and, where needed, the gear rows built for the current drivetrain.
     let p = app.panel().unwrap();
@@ -1985,7 +1878,10 @@ fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             .cloned(),
         "catalog_restore" => {
             let saved = &doc["component_presets"][slot];
-            if saved["catalog_version"] == 1 {
+            if saved.get("part").is_some() {
+                // A pinned part restores from the project's copy, not the preset.
+                bikecraft_core::parts::pinned_binding(doc, saved)
+            } else if saved["catalog_version"] == 1 {
                 Some(saved.clone())
             } else {
                 library_snapshot(saved, None)
@@ -2190,7 +2086,10 @@ fn library(c: &Ctx) -> Form {
         return form;
     }
     let mode = c.sel("library_mode", "parts");
-    form.push(selector(c, "library_mode", "componenti.mode", translated(c, LIBRARY_MODES), "parts"));
+    // Measured tubes and forks are another library: say where.
+    form.push(
+        selector(c, "library_mode", "componenti.mode", translated(c, LIBRARY_MODES), "parts").hint(c.t("componenti.savedShapesHint")),
+    );
     if mode == "placement" {
         placement_form(c, &mut form);
         return form;
