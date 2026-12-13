@@ -4655,6 +4655,7 @@
   "tube.bend": "Biegung {index}",
   "tube.bendError": "Vergrößern Sie den Biegeradius passend zum Querschnitt.",
   "tube.bendReference": "Die Position folgt der Sehne {endpoints}. In der Seitenansicht liegt ein positiver Versatz rechts, wenn man vom Anfang zum Ende blickt.",
+  "tube.bendSeatHint": "Das untere Ende bleibt auf die Tretlagermitte ausgerichtet.",
   "tube.bends": "Verlauf und Biegungen",
   "tube.catalogueRestored": "Katalogprofil wiederhergestellt.",
   "tube.chord": "Sehne (mm)",

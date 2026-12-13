@@ -708,3 +708,13 @@ fn inspector_uses_the_rolled_aero_outline() {
     let Kind::Diagram { svg, .. } = &f.field("section").unwrap().kind else { panic!() };
     assert!(svg.contains("rotate(25)") && svg.matches("<polygon").count() == 2, "{svg}");
 }
+
+#[test]
+fn bend_hint_applies_only_to_the_seat_tube() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("profile");
+    assert!(a.form().unwrap().field("add_bend").unwrap().hint.is_none());
+    a.form_select("member", "seat_tube".into());
+    assert_eq!(a.form().unwrap().field("add_bend").unwrap().hint.as_deref(), Some(a.lang().t("tube.bendSeatHint")));
+}

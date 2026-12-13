@@ -1827,7 +1827,10 @@ fn study_output(
             .with_holes(holes.clone())
             .with_guides(side, shape, bend, proxy)
             .identified(&output, joint, view)
-            .section(source.section.radii.map(|r| 2. * r))
+            .section(
+                source.section.radii.map(|r| 2. * r),
+                source.profile.first().map(|s| s[1]),
+            )
     });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;

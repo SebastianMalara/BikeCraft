@@ -219,7 +219,7 @@ fn words(language: &str) -> Words {
             contents: "Contenuti",
             page: "Pagina {page} di {total}",
             tile: "Riquadro riga {row} di {rows}, colonna {column} di {columns}",
-            print: "Stampa al 100% / Dimensioni reali. Misura entrambi gli assi prima di tagliare.",
+            print: "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
             print_check: "Controllo stampa: 100 mm",
             align: "Allinea le croci. Sovrapposizione del contenuto: {overlap} mm.",
             joint: "Giunzione",
@@ -1371,6 +1371,32 @@ mod tests {
             rows,
             templates,
             shop_sheets: None,
+        }
+    }
+
+    #[test]
+    fn italian_drive_side_rows_keep_diameter_wall_and_unit_together() {
+        for paper in ["a4", "letter"] {
+            let mut pack = pack(paper, vec![(120., 90.); 4]);
+            pack.language = "it".into();
+            for (i, row) in pack.rows[..4].iter_mut().enumerate() {
+                let stay = if i < 2 { "basso" } else { "alto" };
+                row.tube = format!("Fodero {stay} destro (lato trasmissione)");
+                row.spec = if i < 2 {
+                    "Ø 19 × 0,9 mm"
+                } else {
+                    "Ø 16 × 0,8 mm"
+                }
+                .into();
+            }
+            let index = &pages(&pack).unwrap()[0].svg;
+            for spec in ["Ø 19 × 0,9 mm", "Ø 16 × 0,8 mm"] {
+                assert_eq!(
+                    index.matches(&format!(">{spec}<")).count(),
+                    2,
+                    "{paper} {spec}"
+                );
+            }
         }
     }
 

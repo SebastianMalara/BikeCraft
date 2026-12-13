@@ -4655,6 +4655,7 @@
   "tube.bend": "Curva {index}",
   "tube.bendError": "Aumente el radio de curvatura para dar cabida a la sección.",
   "tube.bendReference": "La posición sigue la cuerda {endpoints}. En la vista lateral, el desplazamiento es positivo hacia la derecha al mirar del inicio al final.",
+  "tube.bendSeatHint": "El extremo inferior permanece centrado en el eje del pedalier.",
   "tube.bends": "Recorrido y curvas",
   "tube.catalogueRestored": "Perfil de catálogo restaurado.",
   "tube.chord": "Cuerda (mm)",

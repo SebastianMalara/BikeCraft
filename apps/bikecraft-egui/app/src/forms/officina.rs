@@ -1784,11 +1784,11 @@ fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
 
 fn pack_start(app: &mut BikeCraftApp) -> Result<(), String> {
     check_cut(app, "pack")?;
+    forget(app, &["pack_status"]);
     let run = new_pack(app)?;
     if let Some(diameters) = run.head {
         store(app, "head_diameters", json!(diameters).to_string());
     }
-    forget(app, &["pack_status"]);
     PACK.with_borrow_mut(|slot| *slot = Some(run));
     Ok(())
 }
@@ -1820,6 +1820,9 @@ pub fn pack_step(app: &mut BikeCraftApp, ctx: &egui::Context) {
         slot.take()
     });
     if let Some(run) = finished {
+        // Remove the progress/cancel rows before reporting an error. Otherwise
+        // form_panel sees the wrong draft length and resets the error with it.
+        app.reset_draft();
         let saved = pack_export(app, run).and_then(|file| {
             let file = crate::family_files::identify(&app.doc().document, file);
             crate::export_job::save(app, file, Some(pack_saved))
@@ -2079,7 +2082,7 @@ fn push_pack(ctx: &Ctx, form: &mut Form) {
             .enabled(!crate::export_job::busy())
             .hint(lang.f("miter.pack.help", &[("paper", &paper)])),
     );
-    if let Some(status) = ctx.sel.get("pack_status") {
+    if let Some(status) = ctx.sel.get("pack_status").filter(|_| ctx.app.panel().is_none_or(|p| p.error.is_none())) {
         form.notes.push(status.clone());
     }
 }

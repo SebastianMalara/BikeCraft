@@ -1046,8 +1046,8 @@ impl TubeSheet<'_> {
             h - 19.,
             3.2,
             t(
-                "Stampa al 100% / Dimensioni effettive",
-                "Print at 100% / Actual size",
+                "Stampa al 100% / Dimensioni effettive · Non adattare",
+                "Print at 100% / Actual size · Turn off Fit to page",
             ),
         );
         lines(
@@ -1259,6 +1259,7 @@ mod tests {
             .svg
             .contains(&format!("Centre to centre  {chord:.1} mm")));
         assert!(page.svg.contains("In phase (0°)"));
+        assert!(page.svg.contains("Turn off Fit to page"));
         assert_eq!(page.svg.matches("data-cope").count(), 2);
         assert!(page.svg.find("Head tube").unwrap() < page.svg.find("Seat tube").unwrap());
         assert!(page.svg.contains("2026-12-12"));
@@ -1292,6 +1293,18 @@ mod tests {
         )
         .unwrap()
         .remove(0);
+        for (role, sheet) in [("seatstay_left", &stay), ("seatstay_drive", &mirrored)] {
+            let row = members
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["id"] == role)
+                .unwrap();
+            assert!(row["lengths"]["cut_mm"].is_null());
+            assert!(sheet.svg.contains("Not computed · bent tube, check in jig"));
+            assert!(!sheet.svg.contains("Tip to tip"));
+            assert_eq!(sheet.svg.matches("No edge span · check in jig").count(), 2);
+        }
         let phase = |s: &Sheet| {
             s.svg
                 .split(">PHASE ")

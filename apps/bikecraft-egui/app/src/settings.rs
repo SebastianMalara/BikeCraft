@@ -324,6 +324,7 @@ pub fn window(
         *page = Page::General;
     }
     egui::Area::new(egui::Id::NULL.with("settings-window")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
+        ui.memory_mut(|m| m.set_modal_layer(ui.layer_id()));
         ui.set_min_size(rect.size());
         ui.set_max_size(rect.size());
         let p = ui.painter();

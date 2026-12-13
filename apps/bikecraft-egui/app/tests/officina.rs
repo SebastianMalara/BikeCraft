@@ -623,6 +623,8 @@ fn stay_wraps_match_the_cut_order_and_printed_seam() {
         let (top, side, paper) = if lang == Lang::It { ("ALTO", "DESTRO", "carta 0,10 mm") } else { ("TOP", "RIGHT", "paper 0.10 mm") };
         let geometry = &templates[find("seat_drive_seat")]["geometry"];
         let labels = geometry["notes"]["labels"].as_array().unwrap();
+        let wall = if lang == Lang::It { "Parete 0,80 mm" } else { "Wall 0.80 mm" };
+        assert!(labels.iter().any(|l| l[3] == wall));
         assert!(labels.iter().any(|l| l[3] == side && l[2].as_f64().unwrap() >= 20.));
         assert!(labels.iter().any(|l| l[3].as_str().unwrap().contains(paper)));
         let quarters = &geometry["notes"]["quarters"];
@@ -676,10 +678,14 @@ fn pack_uses_the_window_paper_and_the_head_override() {
     let template = data["templates"].as_array().unwrap().iter().find(|t| t["joint"] == json!(a.lang().t("miter.joint.top_head"))).unwrap();
     assert_eq!(template["geometry"]["outer"], report["template_geometry"]["outer"]);
     assert!(data["shop_sheets"].is_null(), "project sheets would use different head diameters");
+    let ready = a.lang().t("miter.pack.exported").to_string();
+    a.panel_mut().unwrap().sel.insert("pack_status".into(), ready.clone());
     set(&mut a, "head_lower", "");
     assert_eq!(officina::pack_preview(&a).unwrap_err(), a.lang().t("miter.error.headRange"));
     a.form_action("pack");
     assert_eq!(error(&a).as_deref(), Some(a.lang().t("miter.error.headRange")));
+    assert!(!texts(&a).contains(&ready));
+    assert!(!a.panel().unwrap().sel.contains_key("pack_status"));
     assert_eq!(officina::pack_progress(&a), None);
 }
 
@@ -1278,4 +1284,30 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         let preview = officina::miter_preview_svg(&a).unwrap();
         assert!(preview.contains(warning) && preview.contains(&revision));
     }
+}
+
+#[test]
+fn empty_pack_keeps_its_explanation_after_preparation() {
+    let mut a = app(Lang::En);
+    let mut doc = bikecraft_core::projects::new("road", None, a.engine.resources()).unwrap();
+    doc["geometry"]["topology"] = json!({"omit_top_tube":true,"omit_down_tube":true});
+    doc["geometry"]["tube_overrides"] = json!({"seat_tube":{
+        "source":"Taper", "stock_length_mm":550, "stations":[
+            {"s_mm":0,"kind":"round","width_mm":30,"height_mm":30,"wall_mm":0.8},
+            {"s_mm":550,"kind":"round","width_mm":32,"height_mm":32,"wall_mm":0.8}
+        ]
+    }});
+    open(&mut a, doc);
+    a.open_command("miter_templates");
+    let joints = officina::pack_joints(&a);
+    assert_eq!(joints.len(), 1);
+    assert_eq!(joints[0].0, "seat_bb");
+    assert_eq!(officina::pack_preview(&a).unwrap_err(), a.lang().t("miter.pack.none"));
+    a.form_action("pack");
+    officina::pack_step(&mut a, &egui::Context::default());
+    assert_eq!(officina::pack_progress(&a), None);
+    assert_eq!(a.panel().unwrap().draft.len(), a.form().unwrap().fields.len());
+    assert_eq!(error(&a).as_deref(), Some(a.lang().t("miter.pack.none")));
+    a.form_select("paper", "letter".into());
+    assert_eq!(error(&a), None);
 }

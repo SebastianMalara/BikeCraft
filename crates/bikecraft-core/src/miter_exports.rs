@@ -342,6 +342,8 @@ pub(crate) struct Template<'a> {
     #[serde(default)]
     section: Point,
     #[serde(default)]
+    wall: Option<f64>,
+    #[serde(default)]
     joint: String,
     label: &'a str,
     language: Language,
@@ -391,6 +393,7 @@ impl<'a> Template<'a> {
         Self {
             project: String::new(),
             section: [0.; 2],
+            wall: None,
             view: Default::default(),
             joint: String::new(),
             label,
@@ -692,6 +695,7 @@ impl<'a> Template<'a> {
         Self {
             project: String::new(),
             section: [0.; 2],
+            wall: None,
             view: Default::default(),
             joint: String::new(),
             label,
@@ -757,7 +761,8 @@ impl<'a> Template<'a> {
         self
     }
 
-    pub(crate) fn section(mut self, dimensions: Point) -> Self {
+    pub(crate) fn section(mut self, dimensions: Point, wall: Option<f64>) -> Self {
+        self.wall = wall;
         self.section = dimensions;
         self
     }
@@ -917,8 +922,21 @@ impl<'a> Template<'a> {
             );
             label(12., 21., 11., format!("{word} {end} · {target}"));
         }
+        notes.print = l.choose(
+            "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
+            "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting.",
+            "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen.",
+            "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes.",
+            "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes.",
+            "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."
+        ).into();
         if self.flat {
+            notes.legend = self.legend().into();
             return notes;
+        }
+        if let Some(wall) = self.wall {
+            let name = l.choose("Parete", "Wall", "Wand", "Pared", "Paroi", "Parede");
+            label(112., 21., 9., format!("{name} {} mm", l.number(wall, 2)));
         }
         let [top, left, ..] = self.quarters();
         let quarter = if self.sides[0].is_empty() {
@@ -1100,12 +1118,6 @@ impl<'a> Template<'a> {
             "Limer au trait le plus proche du corps à chaque point. Extérieur plein, intérieur pointillé.",
             "Lime até à linha mais próxima do corpo em cada ponto. Exterior contínuo, interior tracejado."
         )}.into();
-        notes.print=l.choose("Stampa al 100% / Dimensioni effettive. Misura entrambi gli assi prima di tagliare.",
-            "Print at 100% / Actual size. Measure both axes before cutting.",
-            "Bei 100 % drucken. Beide Achsen vor dem Schnitt messen.",
-            "Imprima al 100 %. Mida ambos ejes antes de cortar.",
-            "Imprimez à 100 %. Mesurez les deux axes avant la coupe.",
-            "Imprima a 100 %. Meça os dois eixos antes de cortar.").into();
         notes
     }
 
@@ -1598,11 +1610,7 @@ impl<'a> Template<'a> {
             svg.push_str("</g>");
         }
         let y = TOP + depth + 16.;
-        let print = if self.flat {
-            self.legend()
-        } else {
-            &notes.print
-        };
+        let print = &notes.print;
         let _ = write!(
             svg,
             r##"</g><g fill="#172d26" font-size="3.2" font-family="sans-serif"><path id="scale-100mm" d="M9,{ruler} h100 m0,-2 v4" fill="none" stroke="#172d26" stroke-width=".35"/><path id="vertical-100mm" d="M9,{ruler} v-100 h2 h-4" fill="none" stroke="#172d26" stroke-width=".35"/><text x="12" y="{}">{ruler_label}</text><text x="12" y="{}">{print}</text><text x="12" y="{}">{}</text>"##,
@@ -1845,7 +1853,18 @@ impl<'a> Template<'a> {
             self.pdf_text(&mut content, MARGIN, height - 31., 10., extent);
             self.pdf_text(&mut content, MARGIN + 36., height - 31., 14., section);
         }
-        let stock = if stock == "DECLARED" { "" } else { stock };
+        let stock = if stock == "DECLARED" {
+            self.language.choose(
+                "Tubo da progetto",
+                "Project tube",
+                "Rohr laut Entwurf",
+                "Tubo del proyecto",
+                "Tube du projet",
+                "Tubo do projeto",
+            )
+        } else {
+            stock
+        };
         for (i, line) in self.folio().iter().enumerate() {
             self.pdf_text(&mut content, 115., 20. - 4. * i as f64, 9., line);
         }
@@ -2036,19 +2055,9 @@ impl<'a> Template<'a> {
                     &notes.tape,
                 );
             }
-            self.pdf_text(&mut content, MARGIN, 32., 9., &notes.legend);
         }
-        self.pdf_text(
-            &mut content,
-            MARGIN,
-            26.,
-            9.,
-            if self.flat {
-                self.legend()
-            } else {
-                &notes.print
-            },
-        );
+        self.pdf_text(&mut content, MARGIN, 32., 9., &notes.legend);
+        self.pdf_text(&mut content, MARGIN, 26., 9., &notes.print);
         self.pdf_text(
             &mut content,
             115.,

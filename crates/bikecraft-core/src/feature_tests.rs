@@ -1124,6 +1124,9 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
         &r,
     );
     let text = decoded(&pdf["template_export"]);
+    assert!(text.contains("Project tube"));
+    assert!(text.contains("Turn off Fit to page"));
+    assert!(!text.contains("DECLARED"));
     // pdf-writer uses a hex string for WinAnsi text containing the middle dot.
     let encoded = caption
         .chars()

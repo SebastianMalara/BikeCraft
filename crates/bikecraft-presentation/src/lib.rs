@@ -36,6 +36,7 @@ use bikecraft_core::{
     CoreError, CoreResult, Resources,
 };
 use copes::Copes;
+use i_overlay::i_float::int::point::IntPoint;
 use serde_json::{json, Value};
 use sheet::{Drawing, Language, Style};
 use std::fmt::Write;
@@ -242,7 +243,7 @@ fn fmt_mm(value: f64) -> String {
     format!("{rounded}")
 }
 
-const TUBE_OUTLINE: &str = r##"data-tube-outline="" fill="none" stroke="#365149" stroke-width="2.4" stroke-linejoin="round""##;
+const TUBE_OUTLINE: &str = r##"data-tube-outline="" fill="none" stroke="#365149" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round""##;
 
 fn svg_microns(mm: f64) -> f64 {
     // Snap solver noise before making the half-micron rounding decision.
@@ -254,7 +255,7 @@ fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
         .windows(2)
         .map(|pair| convex_hull(pair[0].iter().chain(&pair[1]).copied().collect()));
     if technical {
-        return union_outline(bands, false);
+        return union_outline(bands, false, &[]);
     }
     let mut path = String::new();
     for band in bands {
@@ -263,24 +264,29 @@ fn swept_outline(rings: &[Vec<(f64, f64)>], technical: bool) -> String {
     path
 }
 
-fn union_outline(bands: impl Iterator<Item = Vec<(f64, f64)>>, exterior_only: bool) -> String {
-    use i_overlay::{
-        core::{
-            fill_rule::FillRule,
-            overlay::{Overlay, ShapeType},
-            overlay_rule::OverlayRule,
-        },
-        i_float::int::point::IntPoint,
+fn outline_points(points: impl IntoIterator<Item = (f64, f64)>) -> Vec<IntPoint> {
+    points
+        .into_iter()
+        .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
+        .collect()
+}
+
+fn union_outline(
+    bands: impl Iterator<Item = Vec<(f64, f64)>>,
+    exterior_only: bool,
+    masks: &[Vec<IntPoint>],
+) -> String {
+    use i_overlay::core::{
+        fill_rule::FillRule,
+        overlay::{Overlay, ShapeType},
+        overlay_rule::OverlayRule,
     };
 
     // Merge consecutive sampled bands into the actual projected silhouette.
     // Work at SVG precision so overlapping sections leave no internal seams.
     let mut overlay = Overlay::new(bands.size_hint().0 * 8);
     for band in bands {
-        let contour: Vec<_> = band
-            .into_iter()
-            .map(|(x, y)| IntPoint::new(svg_microns(x) as i32, svg_microns(y) as i32))
-            .collect();
+        let contour = outline_points(band);
         overlay.add_contour(&contour, ShapeType::Subject);
     }
     let mut path = String::new();
@@ -292,27 +298,54 @@ fn union_outline(bands: impl Iterator<Item = Vec<(f64, f64)>>, exterior_only: bo
             shape.into_iter().take(count)
         })
     {
-        append_contour(
-            &mut path,
-            contour
-                .into_iter()
-                .map(|pt| (f64::from(pt.x) / 1000., f64::from(pt.y) / 1000.)),
-        );
+        append_visible(&mut path, contour, masks);
     }
     path
 }
 
-fn append_contour(path: &mut String, points: impl IntoIterator<Item = (f64, f64)>) {
-    if !path.is_empty() {
-        path.push(' ');
+fn append_visible(path: &mut String, contour: Vec<IntPoint>, masks: &[Vec<IntPoint>]) {
+    use i_overlay::{
+        core::fill_rule::FillRule,
+        string::{clip::ClipRule, overlay::StringOverlay},
+    };
+    let mm = |pt: IntPoint| (f64::from(pt.x) / 1000., f64::from(pt.y) / 1000.);
+    if masks.is_empty() {
+        append_contour(path, contour.into_iter().map(mm));
+        return;
     }
+    // Clip the stroke, not the filled shape: closing a clipped path would
+    // put the straight chord back across the rim.
+    let mut overlay = StringOverlay::with_shape(masks);
+    overlay.add_string_contour(&contour);
+    for part in overlay.clip_string_lines(
+        FillRule::NonZero,
+        ClipRule {
+            invert: true,
+            boundary_included: true,
+        },
+    ) {
+        append_path(path, part.into_iter().map(mm));
+    }
+}
+
+fn append_contour(path: &mut String, points: impl IntoIterator<Item = (f64, f64)>) {
+    let mut points = points.into_iter().peekable();
+    if points.peek().is_some() {
+        append_path(path, points);
+        path.push_str(" Z");
+    }
+}
+
+fn append_path(path: &mut String, points: impl IntoIterator<Item = (f64, f64)>) {
     let mut points = points.into_iter();
     if let Some((x, y)) = points.next() {
+        if !path.is_empty() {
+            path.push(' ');
+        }
         write!(path, "M {x:.3},{y:.3}").unwrap();
         for (x, y) in points {
             write!(path, " L {x:.3},{y:.3}").unwrap();
         }
-        path.push_str(" Z");
     }
 }
 
@@ -1942,14 +1975,13 @@ fn render(
                 sum(end, scaled(normal, -upper / 2.)),
                 sum(start, scaled(normal, -lower / 2.)),
             ];
-            let points = corners.map(|point| {
-                let (x, y) = project(point, true);
-                format!("{x:.3},{y:.3}")
-            });
-            let points = points.join(" ");
-            if style.technical {
-                write!(m, r#"<polygon points="{points}" {TUBE_OUTLINE}/>"#).unwrap();
+            let points = corners.map(|point| project(point, true));
+            if let Some(copes) = copes.filter(|_| style.technical) {
+                let mut path = String::new();
+                append_visible(&mut path, outline_points(points), &copes.masks("head_tube"));
+                write!(m, r#"<path d="{path}" {TUBE_OUTLINE}/>"#).unwrap();
             } else {
+                let points = points.map(|(x, y)| format!("{x:.3},{y:.3}")).join(" ");
                 write!(m, r#"<polygon points="{points}" fill="{color}"/>"#).unwrap();
             }
         }
@@ -3383,6 +3415,61 @@ mod tests {
                 .contains(r##"stroke="#637d8e" stroke-width="1.6" stroke-dasharray="11 4 2 4""##));
             assert!(!plain["svg"].as_str().unwrap().contains(axis));
             assert_eq!(dashed["sheet"], plain["sheet"]);
+        }
+    }
+
+    #[test]
+    fn plain_sheet_breaks_only_the_host_outline_at_each_cope() {
+        let resources = resources();
+        let mut document = bikecraft_core::projects::new("road", None, &resources).unwrap();
+        document["geometry"]["seat_od"] = json!(38.);
+        let sheet = sheet::from_payload(
+            &json!({"document":document,"view":"side","builder_readings":[],"centerlines":true}),
+            &resources,
+        )
+        .unwrap();
+        let svg = roxmltree::Document::parse(sheet["svg"].as_str().unwrap()).unwrap();
+        for (role, gaps) in [
+            ("seat_tube", 2),
+            ("head_tube", 3),
+            ("top_tube", 0),
+            ("down_tube", 0),
+        ] {
+            let group = svg
+                .descendants()
+                .find(|node| {
+                    node.attribute("data-tube")
+                        .or(node.attribute("data-view-part"))
+                        == Some(role)
+                        && node
+                            .children()
+                            .any(|c| c.has_attribute("data-tube-outline"))
+                })
+                .unwrap();
+            assert!(group
+                .children()
+                .any(|c| c.has_attribute("data-tube-centerline")));
+            let path = group
+                .children()
+                .find(|c| c.has_attribute("data-tube-outline"))
+                .unwrap()
+                .attribute("d")
+                .unwrap();
+
+            assert_eq!(path.matches('Z').count(), usize::from(gaps == 0), "{role}");
+            if gaps > 0 {
+                // Pairs of endpoints internal to a continuous line cancel.
+                let mut tips = std::collections::BTreeSet::new();
+                for line in path.split("M ").skip(1) {
+                    let mut points = line.split_whitespace();
+                    for tip in [points.next().unwrap(), points.next_back().unwrap()] {
+                        if !tips.insert(tip) {
+                            tips.remove(tip);
+                        }
+                    }
+                }
+                assert_eq!(tips.len(), 2 * gaps, "{role}: {tips:?}");
+            }
         }
     }
 

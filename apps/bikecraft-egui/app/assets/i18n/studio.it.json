@@ -4655,6 +4655,7 @@
   "tube.bend": "Piega {index}",
   "tube.bendError": "Aumenta il raggio della piega per contenere la sezione.",
   "tube.bendReference": "La posizione segue la corda {endpoints}. Nel disegno laterale, uno scostamento positivo è a destra guardando dalla partenza verso l’arrivo.",
+  "tube.bendSeatHint": "L’estremità inferiore resta centrata sul movimento centrale.",
   "tube.bends": "Percorso e pieghe",
   "tube.catalogueRestored": "Profilo di catalogo ripristinato.",
   "tube.chord": "Corda (mm)",
