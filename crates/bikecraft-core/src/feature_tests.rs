@@ -1925,6 +1925,9 @@ fn curved_and_lofted_stays_are_drilled_at_the_wrap_coordinates() {
         let name = format!("rear_{host}");
         let wrap = miter(&doc, &format!("drill:{host}"), json!({}), &r);
         let print = &wrap["holes"][0];
+        if host == "chain_drive" {
+            assert!(print["caption"].as_str().unwrap().contains("slot 20.0°"));
+        }
         assert_eq!(row["port_status"], "cad_cut");
         assert_eq!(print["angle_deg"], row["angle_deg"]);
         assert_eq!(print["wrap_mm"][1], row["station_mm"]);

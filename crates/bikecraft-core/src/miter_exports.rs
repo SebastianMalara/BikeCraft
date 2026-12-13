@@ -1293,7 +1293,7 @@ impl<'a> Template<'a> {
             .iter()
             .map(|hole| {
                 let [x, y] = hole.label(self.width);
-                json!({"text":hole.caption[1], "x":x, "y":y})
+                json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})
             })
             .collect();
         json!({

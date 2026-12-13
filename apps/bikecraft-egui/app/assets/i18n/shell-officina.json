@@ -1,4 +1,12 @@
 {
+  "miter.onEndWrap": {
+    "it": "Sulla dima di estremità",
+    "en": "On end wrap",
+    "de": "Auf Endschablone",
+    "es": "En plantilla de extremo",
+    "fr": "Sur le gabarit d’extrémité",
+    "pt": "No molde da ponta"
+  },
   "miter.paperWrap": {
     "it": "Sviluppo su carta {paper} mm · nominale {nominal} mm",
     "en": "Paper wrap {paper} mm · nominal {nominal} mm",

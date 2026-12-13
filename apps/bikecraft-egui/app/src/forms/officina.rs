@@ -1721,7 +1721,7 @@ struct PackRun {
     templates: Vec<Value>,
     notes: Vec<String>,
     /// Features already printed on this member's end wraps.
-    marked: BTreeMap<String, std::collections::BTreeSet<String>>,
+    marked: BTreeMap<String, BTreeMap<String, usize>>,
     /// The study head diameters, when the head-tube override is set.
     head: Option<[f64; 2]>,
 }
@@ -1920,6 +1920,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     if joint == "seat_bb" && run.document["geometry"]["tandem_variant"].is_string() {
         tube = lang.t("tandem.connectivity.tandem_stoker_seat").into();
     }
+    let mut end_rows = Vec::new();
     let (status, reason) = match result {
         Ok(mut report) if !report["template_geometry"].is_null() => {
             let holes = array(&report["holes"]);
@@ -1930,11 +1931,16 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
             if joint.starts_with("drill:")
                 && skipped.is_none()
                 && !holes.is_empty()
-                && holes.iter().all(|h| h["id"].as_str().is_some_and(|id| marked.contains(id)))
+                && holes.iter().all(|h| h["id"].as_str().is_some_and(|id| marked.contains_key(id)))
             {
-                ("miter.pack.skipped", Some(lang.t("miter.onEnds").into()))
+                end_rows.extend(holes.iter().filter_map(|h| marked.get(h["id"].as_str()?).copied()));
+                end_rows.sort_unstable();
+                end_rows.dedup();
+                ("miter.onEndWrap", None)
             } else {
-                marked.extend(holes.iter().filter_map(|h| h["id"].as_str().map(str::to_owned)));
+                for id in holes.iter().filter_map(|h| h["id"].as_str()) {
+                    marked.entry(id.into()).or_insert(index);
+                }
                 let status = if let Some(reason) = skipped {
                     run.notes.push(format!("{label} · {reason}"));
                     "miter.drill.partial"
@@ -1953,7 +1959,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
         Err(error) => ("miter.pack.skipped", Some(miter_error(lang, &error))),
     };
     run.rows.push(json!({
-        "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason,
+        "joint": label, "tube": tube, "spec": spec, "end": end, "status": lang.t(status), "reason": reason, "end_rows": end_rows,
     }));
     Some(())
 }

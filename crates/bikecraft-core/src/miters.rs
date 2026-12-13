@@ -1819,7 +1819,7 @@ fn study_output(
                 })
             })
             .collect();
-        crate::hole_wrap::place(&rows, &wrap, false)
+        crate::hole_wrap::place(&rows, &wrap, false, language)
     } else {
         Vec::new()
     };

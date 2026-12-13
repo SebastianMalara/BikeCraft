@@ -995,7 +995,9 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
     assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();
     let row = pack["rows"].as_array().unwrap().iter().find(|r| r["joint"] == label).unwrap();
-    assert_eq!(row["reason"], a.lang().t("miter.onEnds"));
+    assert_eq!(row["status"], "On end wrap");
+    assert!(row["end_rows"][0].is_number());
+    assert!(row["reason"].is_null());
     assert!(pack["templates"].as_array().unwrap().iter().all(|t| t["joint"] != label));
 }
 

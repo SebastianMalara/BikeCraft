@@ -250,6 +250,8 @@ struct Row {
     status: String,
     #[serde(default)]
     reason: Option<String>,
+    #[serde(default)]
+    end_rows: Vec<usize>,
 }
 
 /// One template to draw, and the row it belongs to.
@@ -320,6 +322,8 @@ struct Notes {
 }
 #[derive(Deserialize, Serialize)]
 struct HoleLabel {
+    #[serde(default)]
+    center: [f64; 2],
     text: String,
     x: f64,
     y: f64,
@@ -333,6 +337,7 @@ struct Plan {
     columns: usize,
     lines: usize,
     origin: [f64; 2],
+    has_hole: bool,
 }
 
 fn paper_size(id: &str) -> Result<[f64; 2], String> {
@@ -385,16 +390,23 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
         }
         for index in 0..columns * lines {
             let (column, line) = (index % columns, index / columns);
+            let origin = [
+                column as f64 * (viewport[0] - OVERLAP),
+                line as f64 * (viewport[1] - OVERLAP),
+            ];
+            let has_hole = template.geometry.hole_labels.iter().any(|hole| {
+                (0..2).all(|axis| {
+                    (0. ..=viewport[axis]).contains(&(hole.center[axis] - origin[axis]))
+                })
+            });
             out.push(Plan {
                 row: template.row,
                 column,
                 line,
                 columns,
                 lines,
-                origin: [
-                    column as f64 * (viewport[0] - OVERLAP),
-                    line as f64 * (viewport[1] - OVERLAP),
-                ],
+                origin,
+                has_hole,
             });
         }
     }
@@ -690,7 +702,17 @@ fn contents_blocks(
             (x2, x3, &row.end),
             (x4, width + MARGIN, &row.status),
         ];
-        let mut block = Block::row(vec![Line::new(x3, 3.2, pages).right(x4 - 2.)]);
+        // A drill row may refer to both ends. Point only to tiles carrying a centre.
+        let page_line = |text| Line::new(x3, 3.2, text).right(x4 - 2.);
+        let mut block = Block::row(vec![page_line(pages)]);
+        if !row.end_rows.is_empty() {
+            block.rows = plans
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.has_hole && row.end_rows.contains(&p.row))
+                .map(|(i, _)| vec![page_line((after_contents + shop_pages + i).to_string())])
+                .collect();
+        }
         for (x, right, cell) in columns {
             // Leave extra space for wide capitals and arrows in the joint name.
             let gutter = if x == x0 { 6. } else { 3. };
@@ -1341,6 +1363,7 @@ mod tests {
                 spec: "Ø 31.8 × 0.9 mm".into(),
                 end: "Head tube end".into(),
                 status: "Ready".into(),
+                end_rows: vec![],
                 reason: None,
             })
             .chain(std::iter::once(Row {
@@ -1349,6 +1372,7 @@ mod tests {
                 spec: "Ø 14 × 0.7 mm".into(),
                 end: "Dropout end".into(),
                 status: "Skipped".into(),
+                end_rows: vec![],
                 reason: Some("The miter is incomplete. Check the mating cylinder.".into()),
             }))
             .collect();
@@ -1400,6 +1424,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn merged_drill_row_points_to_the_tile_with_the_cross() {
+        let mut pack = pack("a4", vec![(120., 250.)]);
+        let row = &mut pack.rows[1];
+        row.end_rows = vec![0];
+        row.status = "On end wrap".into();
+        row.reason = None;
+        pack.templates[0].geometry.hole_labels.push(HoleLabel {
+            center: [30., 210.],
+            text: "Port".into(),
+            x: 40.,
+            y: 205.,
+        });
+        let sheets = pages(&pack).unwrap();
+        assert!(sheets[0].svg.contains(">3<"));
+        assert!(!sheets[0].svg.contains(">2<"));
+        assert!(sheets[2].svg.contains("Port"));
     }
 
     #[test]

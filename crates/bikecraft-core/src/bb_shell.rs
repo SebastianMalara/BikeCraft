@@ -174,6 +174,7 @@ pub(crate) fn drill_rows(solved: &Value) -> Vec<Value> {
         row["length_mm"] = hole["length_mm"].clone();
         row["width_mm"] = hole["width_mm"].clone();
         row["tool_angle_deg"] = hole["tool"]["tool_angle_deg"].clone();
+        row["slot_angle_deg"] = hole["tool"]["slot_angle_deg"].clone();
         row["developed_mm"] = hole["tool"]["opening"]["developed_mm"].clone();
         // A tilted port is drilled along its tool axis, not the surface normal.
         if hole["tool"]["tool_axis"].is_array() {
