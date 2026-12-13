@@ -4,7 +4,7 @@ members = ["crates/bikecraft-cli", "crates/bikecraft-cad", "crates/bikecraft-cor
 resolver = "2"
 
 [workspace.package]
-version = "1.6.1"
+version = "0.2.0"
 license = "MIT OR Apache-2.0"
 edition = "2021"
 rust-version = "1.93"

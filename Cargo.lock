@@ -136,7 +136,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bikecraft-cad"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "cadrum",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-cli"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bikecraft-core",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-core"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bikecraft-cad",
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-core-cli"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bikecraft-core",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-host"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bikecraft-cad",
  "bikecraft-core",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-presentation"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bikecraft-core",
  "bikecraft-sheet-pdf",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-sheet-pdf"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bikecraft-core",
  "bikecraft-stock",
@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-sheet-pdf-wasm"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bikecraft-sheet-pdf",
  "serde",
@@ -241,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-stock"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -249,7 +249,7 @@ dependencies = [
 
 [[package]]
 name = "bikecraft-wasm"
-version = "1.6.1"
+version = "0.2.0"
 dependencies = [
  "bikecraft-core",
  "bikecraft-presentation",

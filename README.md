@@ -1,6 +1,6 @@
 # BikeCraft Studio
 
-BikeCraft Studio is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
+BikeCraft Studio 0.2.0 is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
 
 [Open BikeCraft Online](https://bikecraft-online.jebysblog.workers.dev/) · [User guide in English](https://bikecraft-online.jebysblog.workers.dev/guide-en)
 

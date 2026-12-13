@@ -513,7 +513,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
         egui::Modal::new(Id::NULL.with("about")).show(&ctx, |ui| {
             ui.set_width(420.0);
             ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
-            ui.label(format!("egui app {} · U1", env!("CARGO_PKG_VERSION")));
+            ui.label(env!("CARGO_PKG_VERSION"));
             ui.add_space(8.0);
             ui.label(RichText::new(lang.t("about_credits")).size(size::FONT_BODY));
             ui.add_space(12.0);

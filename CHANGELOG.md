@@ -1,6 +1,6 @@
 # BikeCraft changelog
 
-## Unreleased
+## 0.2.0
 
 - The egui app replaces the web Studio on Online. Old Studio and preview links redirect to the start page. Download a project JSON to keep a portable copy.
 - [Wave 4](https://github.com/SebastianMalara/BikeCraft/milestone/5) adds project templates and workshop sheets. [Wave 5](https://github.com/SebastianMalara/BikeCraft/milestone/6) adds tube stock, section editing and coped 3D ends. [Wave 6](https://github.com/SebastianMalara/BikeCraft/milestone/7) adds size runs, shifter bosses and rider measurements.

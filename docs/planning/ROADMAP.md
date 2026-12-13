@@ -7,7 +7,7 @@ BikeCraft is moving to **one Rust + egui codebase** (`apps/bikecraft-egui`) deli
 1. **Online** — static WebAssembly hosted on Cloudflare (with static-folder distribution planned).
 2. **Native desktop apps** — standalone macOS, Linux, and Windows builds carrying native STEP export (Open CASCADE via `cadrum`). The `bikecraft` CLI and MCP server are currently separate.
 
-On 13 December 2026, the owner retired the JavaScript web Studio and the Python Self-hosted edition. Waves 1–6 are on `main` at `18174649`. Online now serves egui. The release candidate includes unsigned native packaging. Signing, legacy cleanup and the remaining CLI/MCP migration follow the existing sequence.
+On 13 December 2026, the owner retired the JavaScript web Studio and the Python Self-hosted edition. Waves 1–6 are on `main` at `18174649`. Online now serves egui. BikeCraft 0.2.0 includes unsigned native packaging. Signing, legacy cleanup and the remaining CLI/MCP migration follow the existing sequence.
 
 ---
 
