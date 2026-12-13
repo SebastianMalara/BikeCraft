@@ -223,6 +223,7 @@ async function check(browser, lang, theme) {
   await open("");
   await press("cmd.primary");
   await primaryHasFocus();
+  assert.equal(await primaryRegion.getAttribute("tabindex"), "-1");
   find = await inspect("primary");
   find("region", "cmd.primary");
   find("radiogroup", "geometry.reference.entry");
@@ -266,6 +267,54 @@ async function check(browser, lang, theme) {
   await status(t("undo"));
   await page.waitForFunction(id => document.getElementById(id).value === "375.3", reachId);
   await snap("document-undo");
+
+  // The text agent is the ordinary keyboard/mouse path in eframe.
+  async function clickEditor(locator) {
+    const box = await locator.boundingBox();
+    await page.mouse.click(box.x + 8, box.y + 8);
+    await page.waitForFunction(() => document.activeElement === document.querySelector("canvas").nextElementSibling);
+  }
+  async function agentValue(expected) {
+    await page.waitForFunction(value => {
+      const agent = document.querySelector("canvas").nextElementSibling;
+      return document.activeElement === agent && Number(agent.value.replace(",", ".")) === value;
+    }, expected);
+  }
+  async function typeValue(value) {
+    await page.keyboard.press(command + "+a");
+    await page.keyboard.type(value);
+    await agentValue(Number(value));
+  }
+
+  await clickEditor(proxy);
+  await typeValue("411");
+  await page.keyboard.press("Enter");
+  await status(t("primary_applied"));
+  await clickEditor(proxy);
+  await typeValue("425");
+  await page.keyboard.press(command + "+z");
+  await agentValue(411);
+  assert.ok(await shortcut("undo", "Z").isEnabled());
+  await page.keyboard.press(command + "+Shift+z");
+  await agentValue(425);
+  await page.keyboard.press(command + "+z");
+  await agentValue(411);
+  await snap("text-agent-undo");
+
+  await activate(shortcut("settings", ","));
+  const settingsSearch = by("textbox", "settings.search").and(page.locator("#studio-tree input"));
+  await settingsSearch.press(command + "+z");
+  await snap("modal-undo");
+  await page.keyboard.press("Escape");
+  await by("dialog", "settings").waitFor({state: "detached"});
+  await page.waitForFunction(id => Number(document.getElementById(id).value.replace(",", ".")) === 411, reachId);
+  assert.ok(await shortcut("undo", "Z").isEnabled());
+
+  await clickEditor(by("textbox", "field.stack").and(page.locator("#studio-tree input")));
+  await page.keyboard.press(command + "+z");
+  await status(t("undo"));
+  await page.waitForFunction(id => document.getElementById(id).value === "375.3", reachId);
+  await snap("text-agent-document-undo");
 
   for (const [format, key] of [["pdf", "sheet.downloadPdf"], ["svg", "sheet.downloadSvg"], ["dxf", "export.dxf"], ["png", "export.downloadImage"]]) {
     await open("export_" + format);

@@ -160,8 +160,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let mut child = ui.new_child(
         egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)).sense(Sense::focusable_noninteractive()),
     );
+    app.probe.params_focus = Some((child.unique_id(), rect));
     child.ctx().accesskit_node_builder(child.unique_id(), |n| {
-        n.set_bounds(crate::a11y::bounds(body));
+        n.set_bounds(crate::a11y::bounds(rect));
         n.set_role(egui::Role::Region);
         n.set_label(title);
     });
@@ -330,6 +331,10 @@ pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer:
         && app.pending_cmd.is_none()
 }
 
+pub(crate) fn kinematics_window_id(doc_id: u64) -> Id {
+    Id::unique(("form-window", doc_id, Some(crate::app::KINEMATICS)))
+}
+
 /// The suspension kinematics study (K1) in the shared window frame: the shell
 /// places it, routes Esc, × and Cancel through the pending-changes question and
 /// sends Apply through [`BikeCraftApp::apply_kinematics`] and Detach through
@@ -337,7 +342,7 @@ pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer:
 /// Scrubbing and editing stay in the window's draft.
 fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let ctx = ui.ctx();
-    let id = Id::unique(("form-window", app.doc().id, Some(crate::app::KINEMATICS)));
+    let id = kinematics_window_id(app.doc().id);
     let area = egui::Modal::default_area(id).fade_in(false);
     if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
         app.dismiss_panel();

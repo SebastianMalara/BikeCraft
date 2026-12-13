@@ -353,6 +353,7 @@ pub enum Pick {
 /// Geometry of the last frame, for tests and the ergonomic checks.
 #[derive(Clone, Debug, Default)]
 pub struct Probe {
+    pub(crate) params_focus: Option<(egui::Id, Rect)>,
     pub screen_size: egui::Vec2,
     pub layout: Option<Layout>,
     /// The drawing's own box on screen (the core's view box), or the A3 paper.
@@ -448,6 +449,7 @@ pub enum Prompt {
 }
 
 pub struct BikeCraftApp {
+    ctx: egui::Context,
     pub(crate) announcements: crate::a11y::Announcements,
     pub engine: Engine,
     pub settings: Settings,
@@ -622,6 +624,7 @@ impl BikeCraftApp {
         let examples = EXAMPLES.iter().filter_map(|(n, s)| Some((*n, serde_json::from_str(s).ok()?))).collect();
         let lang = settings.lang;
         let mut app = Self {
+            ctx: ctx.clone(),
             starters: Vec::new(),
             engine,
             tokens: Tokens::light(),
@@ -1061,13 +1064,16 @@ impl BikeCraftApp {
         bikecraft_presentation::standard_dimensions::readings(&self.doc().drawing.scene).into_iter().find(|r| r.id == id).map(|r| r.value)
     }
 
-    fn panel_texts(&self) -> Vec<String> {
+    fn panel_fields(&self) -> Vec<(egui::Id, String)> {
+        let id = egui::Id::NULL;
         match self.panel() {
-            Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| self.field_text(f)).collect(),
-            Some(ParamPanel { cmd: "dimension", target: Some(id), sel, .. }) if !sel.contains_key("member") => {
-                vec![self.reading_value(id).map_or_else(String::new, |v| self.value_text(id, v))]
+            Some(p) if p.cmd == "primary" => PRIMARY.iter().map(|f| (id.with(("primary-field", f.key)), self.field_text(f))).collect(),
+            Some(ParamPanel { cmd: "dimension", target: Some(key), sel, .. }) if !sel.contains_key("member") => {
+                vec![(id.with(("reading-field", key)), self.reading_value(key).map_or_else(String::new, |v| self.value_text(key, v)))]
             }
-            Some(_) => self.form().map(|f| f.fields.into_iter().map(|f| f.value).collect()).unwrap_or_default(),
+            Some(_) => {
+                self.form().map(|f| f.fields.into_iter().map(|f| (id.with(("form-field", &f.key)), f.value)).collect()).unwrap_or_default()
+            }
             None => Vec::new(),
         }
     }
@@ -1076,12 +1082,20 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        let texts = self.panel_texts();
+        let texts: Vec<_> = self
+            .panel_fields()
+            .into_iter()
+            .map(|(id, text)| {
+                if let Some(mut state) = egui::TextEdit::load_state(&self.ctx, id) {
+                    state.clear_undoer();
+                    egui::TextEdit::store_state(&self.ctx, id, state);
+                }
+                text
+            })
+            .collect();
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
-            #[cfg(target_family = "wasm")]
-            crate::web_a11y::reset_edit_history();
             // The stay being edited is also the one highlighted on the drawing.
             if matches!(p.cmd, "chainstays" | "seatstays") {
                 let side = if texts.first().is_some_and(|s| s == "true") {
@@ -1177,7 +1191,7 @@ impl BikeCraftApp {
         if let Some(drive) = self.panel().and_then(|p| p.drive.as_ref()) {
             return drive.has_edits();
         }
-        self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
+        self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_fields()).any(|(d, (_, shown))| d.trim() != shown))
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -1815,6 +1829,23 @@ impl BikeCraftApp {
             let lang = self.lang();
             match msg {
                 Msg::Action(a) => self.run(a, ctx),
+                Msg::Command(id) if matches!(id.as_str(), "undo" | "redo") => {
+                    let shortcut = commands::find(&id).unwrap().shortcut.unwrap().egui();
+                    ctx.input_mut(|input| {
+                        if !input.events.iter().any(|event| {
+                            matches!(event, egui::Event::Key { key, pressed: true, modifiers, .. }
+                            if *key == shortcut.logical_key && modifiers.matches_logically(shortcut.modifiers) && modifiers.shift == shortcut.modifiers.shift)
+                        }) {
+                            input.events.push(egui::Event::Key {
+                                key: shortcut.logical_key,
+                                physical_key: None,
+                                pressed: true,
+                                repeat: false,
+                                modifiers: shortcut.modifiers,
+                            });
+                        }
+                    });
+                }
                 Msg::Command(id) => self.run_command(&id, ctx),
                 Msg::Opened { purpose: Purpose::Project, label, path, bytes } => {
                     match bikecraft_host::project::open(&bytes, self.engine.resources()) {
@@ -2251,11 +2282,6 @@ impl BikeCraftApp {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
-        #[cfg(target_family = "wasm")]
-        let proxy_history = crate::web_a11y::take_document_history(ctx) && !self.panel_pending();
-        #[cfg(not(target_family = "wasm"))]
-        let proxy_history = false;
-        let text_undo = ctx.text_edit_focused() && !proxy_history;
         // From the command table. On macOS the native menu has the same key
         // equivalents and wins; the app still handles the ones the menu lacks.
         // egui matches modifiers logically (an extra Shift still matches), so the
@@ -2267,7 +2293,7 @@ impl BikeCraftApp {
             if cfg!(target_os = "macos") && self.menu_handles(c.id) {
                 continue;
             }
-            if text_undo && matches!(c.id, "undo" | "redo") {
+            if matches!(c.id, "undo" | "redo") {
                 continue;
             }
             if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
@@ -2348,6 +2374,36 @@ impl BikeCraftApp {
         }
     }
 
+    fn history_shortcuts(&mut self, ctx: &egui::Context, editing: bool) {
+        // TextEdit processes the key while drawing. It can report a change
+        // even when an edit and its undo arrive together and leave equal text.
+        let modal = ctx.memory(|m| m.top_modal_layer());
+        // Kinematics owns the document steps created by its Apply and Detach.
+        let modal_blocks_history = modal.is_some_and(|layer| {
+            editing || !self.panel().is_some_and(|p| p.study.is_some()) || layer.id != crate::form_ui::kinematics_window_id(self.doc().id)
+        });
+        if modal_blocks_history
+            || ctx.output(|o| {
+                o.events.iter().any(|e| {
+                    e.widget_info().prev_text_value.is_some()
+                        || matches!(e, egui::output::OutputEvent::ValueChanged(info) if info.role == egui::Role::TextInput)
+                })
+            })
+        {
+            return;
+        }
+        for id in ["redo", "undo"] {
+            let shortcut = commands::find(id).unwrap().shortcut.unwrap().egui();
+            if ctx.input_mut(|i| i.consume_shortcut(&shortcut)) {
+                if !editing || !self.panel_pending() {
+                    self.run_command(id, ctx);
+                    ctx.request_repaint();
+                }
+                break;
+            }
+        }
+    }
+
     /// Commands whose key equivalents the macOS menu bar owns.
     fn menu_handles(&self, id: &str) -> bool {
         #[cfg(target_os = "macos")]
@@ -2376,6 +2432,7 @@ impl BikeCraftApp {
         }
         self.sync_style(&ctx);
         self.shortcuts(&ctx);
+        let editing = ctx.text_edit_focused();
         if !self.has_doc() {
             self.screen = Screen::Home;
         }
@@ -2447,12 +2504,13 @@ impl BikeCraftApp {
         crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
+        self.history_shortcuts(&ctx, editing);
         crate::a11y::update(self, &ctx);
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]
         io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
-        focus_ring(&ctx);
+        focus_ring(&ctx, self.probe.params_focus);
         self.frames += 1;
     }
 }
@@ -2496,9 +2554,9 @@ impl DialogFocus {
 
 /// Draw last, above custom controls and toasts as well as native egui widgets.
 /// Two contrasting strokes remain visible over both filled and quiet actions.
-fn focus_ring(ctx: &egui::Context) {
+fn focus_ring(ctx: &egui::Context, params: Option<(egui::Id, Rect)>) {
     let Some(response) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { return };
-    let rect = response.interact_rect;
+    let rect = params.filter(|(id, _)| *id == response.id).map_or(response.interact_rect, |(_, rect)| rect);
     if !rect.is_positive() || !response.enabled() {
         return;
     }
