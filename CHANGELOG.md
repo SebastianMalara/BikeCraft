@@ -1,5 +1,13 @@
 # BikeCraft changelog
 
+## 0.3.0
+
+- My parts (#310, #311): keep straight tubes and forks you measured, copied from the catalog or took from a project in a local library (browser storage Online, a file natively), with drafts, revisions, sources, export and import, and use them from Parts in Studio. A project pins a copy of every part it uses. Online, My parts loads on first use.
+- Local parts CLI and MCP (#312): the CLI and the Rust MCP server work with the local parts library; a part drafted from a datasheet waits for a person to review it, and MCP frame geometry accepts pinned parts.
+- Chainstay bends in the plan view (#269): drag an existing chainstay bend in the Project plan view.
+- Screen readers (#306): Studio controls, tables, field errors and status messages expose names, roles and states through AccessKit natively and through the browser accessibility tree Online.
+- Size runs and workshop paper (#308): polished size-run checks and workshop exports; size-run cuts stay within their tube ends.
+
 ## 0.2.0
 
 - The egui app replaces the web Studio on Online. Old Studio and preview links redirect to the start page. Download a project JSON to keep a portable copy.
