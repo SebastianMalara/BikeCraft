@@ -1814,5 +1814,13 @@
     "fr": "Cette pièce a changé depuis dans une autre fenêtre. Vérifiez-la et confirmez à nouveau.",
     "it": "Questa parte è cambiata in un'altra finestra nel frattempo. Controllala e conferma di nuovo.",
     "pt": "Esta peça mudou entretanto noutra janela. Verifique-a e confirme de novo."
+  },
+  "mine.revisionMax": {
+    "de": "Die Revisionsnummer dieses Teils ist bereits am Maximum, daher kann es nicht erneut gespeichert werden. Deine Werte bleiben im Formular.",
+    "en": "This part's revision number is already at its maximum, so it cannot be saved again. Your values stay in the form.",
+    "es": "El número de revisión de esta pieza ya está en su máximo, así que no se puede volver a guardar. Tus valores siguen en el formulario.",
+    "fr": "Le numéro de révision de cette pièce est déjà au maximum : elle ne peut plus être enregistrée. Vos valeurs restent dans le formulaire.",
+    "it": "Il numero di revisione di questa parte è già al massimo, quindi non può essere salvata di nuovo. I tuoi valori restano nel modulo.",
+    "pt": "O número de revisão desta peça já está no máximo, por isso não pode voltar a ser guardada. Os seus valores continuam no formulário."
   }
 }

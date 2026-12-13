@@ -512,7 +512,7 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
 fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str) {
     let Some((cmd, selectors)) = component_panel(id) else { return };
     let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
-    if !same && app.panel_pending() {
+    if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);
         ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned())));

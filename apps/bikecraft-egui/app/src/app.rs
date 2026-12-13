@@ -953,6 +953,14 @@ impl BikeCraftApp {
     /// Close tab `i`, asking first when it has unsaved changes.
     pub fn request_close(&mut self, i: usize) {
         let Some((id, dirty)) = self.docs.get(i).map(|d| (d.id, d.dirty())) else { return };
+        // My parts' unsaved work, or a change waiting for the library, is in
+        // the panel, not the project: the panel asks or waits first, and the
+        // tab closes on the next ×.
+        if self.docs[i].panel.as_ref().is_some_and(crate::forms::componenti::deferred::unsaved) {
+            self.switch_to(i);
+            self.dismiss_panel();
+            return;
+        }
         if dirty {
             self.switch_to(i);
             self.prompt = Some(Prompt::Close(id));
@@ -1169,7 +1177,7 @@ impl BikeCraftApp {
 
     /// Keep a tube's existing reading and its stock summary in the same panel.
     pub fn open_tube(&mut self, member: &str) {
-        if self.panel_pending() {
+        if self.panel_holds() {
             self.pending_cmd = Some("tube_inspector");
             return;
         }
@@ -1196,7 +1204,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() {
+        if self.panel_holds() {
             self.pending_cmd = Some("dimension");
             self.pending_reading = Some(id);
             return;
@@ -1227,6 +1235,13 @@ impl BikeCraftApp {
         self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
     }
 
+    /// The panel holds what replacing it would lose: typed values, My parts'
+    /// unsaved work, or a change waiting for the library's lock.
+    pub fn panel_holds(&self) -> bool {
+        use crate::forms::componenti::deferred;
+        self.panel_pending() || deferred::dirty(self) || deferred::parked(self)
+    }
+
     /// Open a command's panel; with pending changes, ask first (rule 7).
     pub fn open_command(&mut self, cmd: &'static str) {
         if !self.has_doc() {
@@ -1236,7 +1251,7 @@ impl BikeCraftApp {
             self.set_params_collapsed(false);
             return;
         }
-        if self.panel_pending() || crate::forms::componenti::deferred::dirty(self) {
+        if self.panel_holds() {
             self.pending_cmd = Some(cmd);
             return;
         }
@@ -1277,17 +1292,39 @@ impl BikeCraftApp {
         if go {
             self.doc_mut().panel = None;
             self.open_pending(next);
+        } else if answer == Some(true) && crate::forms::componenti::deferred::parked(self) {
+            // Apply's save waits for the library's lock: where the user was
+            // going waits with it ([`Self::after_wait`]).
+            return;
         }
         self.pending_cmd = None;
         self.pending_action = None;
     }
 
+    /// A change that waited for the library's lock has run: go where the user
+    /// asked meanwhile (close, another panel). After a failure the panel stays
+    /// with its error; with unsaved work left the pending question shows.
+    pub fn after_wait(&mut self) {
+        if self.pending_cmd.is_none() {
+            return;
+        }
+        if self.panel().is_some_and(|p| p.error.is_some()) {
+            self.pending_cmd = None;
+            self.pending_reading = None;
+            self.pending_action = None;
+        } else if !self.panel_holds() {
+            self.answer_pending(Some(false));
+        }
+    }
+
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
     /// asks first while it has edits it has not applied, as opening another
-    /// command does; every other panel closes at once.
+    /// command does, and so does My parts with unsaved work; a change waiting
+    /// for the library's lock runs first. Every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
+        use crate::forms::componenti::deferred;
         let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
-        if study || crate::forms::componenti::deferred::dirty(self) {
+        if study || deferred::dirty(self) || deferred::parked(self) {
             self.pending_reading = None;
             self.pending_cmd = Some(DISMISS);
         } else {
@@ -1489,6 +1526,11 @@ impl BikeCraftApp {
 
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        // A change waiting for the library's lock runs with the panel as it
+        // was clicked: nothing in it changes meanwhile.
+        if crate::forms::componenti::deferred::parked(self) {
+            return;
+        }
         if (key == "view" || key.starts_with("mine.")) && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
             // My parts folds the typed values into its working copy first.
             self.form_instant(key, &value);
@@ -1528,7 +1570,7 @@ impl BikeCraftApp {
 
     /// An instant field of a form panel (mode, lock, reference) changed.
     pub fn form_instant(&mut self, key: &str, value: &str) {
-        let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
         match crate::forms::instant(self, cmd, key, value) {
             Ok(Some((next, detail))) => self.commit(next, cmd, &detail),
             Ok(None) => self.reset_draft(),
@@ -1594,6 +1636,9 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
+        if crate::forms::componenti::deferred::parked(self) {
+            return;
+        }
         if key == "edit_profile" {
             if self.panel_pending() {
                 return;
@@ -1723,10 +1768,11 @@ impl BikeCraftApp {
     }
 
     /// Switch workspace. A panel of the workspace left behind closes, unless it
-    /// holds typed values: then it waits, hidden, until its workspace returns.
+    /// holds something ([`Self::panel_holds`]): then it waits, hidden, until
+    /// its workspace returns.
     pub fn set_workspace(&mut self, i: usize) {
         self.workspace = i.min(WORKSPACES.len() - 1);
-        if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_pending() {
+        if self.has_doc() && self.panel().is_some() && !self.panel_shown() && !self.panel_holds() {
             self.close_panel();
         }
     }
@@ -2373,6 +2419,9 @@ impl BikeCraftApp {
             if self.prompt.is_some() {
                 self.prompt = None;
                 self.close_after_save = None;
+            } else if self.pending_cmd.is_some() && !crate::forms::componenti::deferred::parked(self) {
+                // The pending-changes question: Esc is its Cancel, the typed values stay.
+                self.answer_pending(None);
             } else if self.settings_open {
                 // Esc first clears a Settings search, then closes the window.
                 if self.settings_query.is_empty() {

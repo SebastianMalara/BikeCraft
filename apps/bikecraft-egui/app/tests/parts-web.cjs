@@ -171,6 +171,8 @@ const typing = page => page.evaluate(() => document.activeElement && document.ac
         await click(c.page, SAVE_DRAFT);
         await c.page.waitForTimeout(800);
         assert.equal(await c.page.evaluate(k => localStorage.getItem(k), KEY), null, 'nothing written under another tab\'s lock');
+        // The editor says it waits, takes no input, and offers Stop waiting.
+        await shot(c.page, 'waiting-for-lock.png');
         await other.evaluate(() => window.release());
         await c.page.waitForFunction(k => (localStorage.getItem(k) || '').includes('Acme'), KEY, { timeout: 5000 });
         await shot(c.page, 'saved-after-lock.png');

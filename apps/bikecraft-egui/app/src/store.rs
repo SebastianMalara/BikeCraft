@@ -91,6 +91,10 @@ extern "C" {
 // it has been, and takes it; `lock_release` gives it back. A grant nobody
 // takes (the panel closed meanwhile) goes back by itself. Without Web Locks
 // (an insecure page) there is nothing to hold: 3.
+// shortcut: there, two tabs saving in the same instant can still race (the
+// last write wins); the read, checks and write of one save run in one call,
+// and a copy saved since the editor opened is still refused. Refusing would
+// stop every save on such a page.
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
     const granted = new Map(), asked = new Set(), failed = new Set();
@@ -213,8 +217,11 @@ impl Store for Files {
         match file.try_lock() {
             Ok(()) => Ok(Hold::Held(Some(Box::new(file)))),
             Err(std::fs::TryLockError::WouldBlock) => Ok(Hold::Wait),
-            // A folder that cannot lock at all (some network shares): nothing
-            // to hold, as in memory; refusing would stop every save there.
+            // shortcut: a folder that cannot lock at all (some network shares)
+            // has nothing to hold, as in memory: two programs saving in the
+            // same instant can race there (the last write wins); a copy saved
+            // since the editor opened is still refused. Refusing would stop
+            // every save there.
             Err(std::fs::TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Unsupported => Ok(Hold::Held(None)),
             Err(_) => Err(StoreError::Unavailable),
         }

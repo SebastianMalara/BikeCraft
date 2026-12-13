@@ -502,6 +502,7 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
         }
         form.notes.insert(0, c.t("drawing.sideLocked"));
     }
+    componenti::deferred::freeze(&c, &mut form);
     form
 }
 

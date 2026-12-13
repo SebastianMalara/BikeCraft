@@ -1809,3 +1809,167 @@ fn tab_walks_the_editor_in_view_and_reads_each_value_on_leaving() {
     assert!(typed, "Tab reached the outside diameter");
     assert!(field(h.state().as_ref().unwrap(), "rec.od").hint.unwrap().contains("= 28.575 mm"));
 }
+
+fn id(part: &Value) -> String {
+    bikecraft_core::parts::part_id(part).unwrap().to_owned()
+}
+
+/// Review round 3, #29: a change that waits for the lock runs as it was
+/// clicked. The panel takes no input meanwhile, so another pick, question or
+/// typed text cannot change what it deletes or saves.
+#[test]
+fn a_waiting_change_runs_as_it_was_clicked() {
+    use bikecraft_egui::forms::componenti::deferred;
+    use bikecraft_egui::store::Files;
+    let dir = std::env::temp_dir().join(format!("bikecraft-frozen-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let (fork, tube) = (fixture("fork-measured.bcpart.json"), fixture("tube-datasheet.bcpart.json"));
+    let mut a = app();
+    a.store = Box::new(Files(dir.clone()));
+    a.store.set(KEY, &stored(&[fork.clone(), tube.clone()])).unwrap();
+    let ctx = egui::Context::default();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{}|ready", id(&fork)));
+    act(&mut a, "mine.delete");
+    let other = Files(dir.clone()).hold(KEY).unwrap();
+    act(&mut a, "mine.delete_yes");
+    assert!(deferred::parked(&a));
+    let form = a.form().unwrap();
+    assert!(form.fields.iter().all(|f| !f.enabled), "nothing takes input while it waits");
+    assert_eq!(form.notes[0], t("parts.waitLock"));
+    // The tube's question, asked as a click would: nothing changes.
+    choose(&mut a, "mine.pick", &format!("{}|ready", id(&tube)));
+    a.form_action("mine.delete");
+    assert_eq!(sel(&a, "mine.pick"), Some(format!("{}|ready", id(&fork))));
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(error(&a), None);
+    let left: Vec<String> = library(&a).parts.iter().map(id).collect();
+    assert_eq!(left, [id(&tube)], "the fork confirmed goes, the tube stays");
+    // A save runs with the values of its click, not with text typed later.
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", "Acme");
+    let other = Files(dir.clone()).hold(KEY).unwrap();
+    act(&mut a, "mine.save");
+    assert!(deferred::parked(&a));
+    typ(&mut a, "rec.maker", "Typed later");
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Review round 3, #30: closing, or Apply on the way to another panel, while a
+/// change waits for the lock: the window stays until the change has run, then
+/// goes where the user asked. A failure keeps it with its error; Stop waiting
+/// drops the change and the destination.
+#[test]
+fn a_waiting_change_keeps_where_the_user_was_going() {
+    use bikecraft_egui::forms::componenti::deferred;
+    use bikecraft_egui::store::Files;
+    let dir = std::env::temp_dir().join(format!("bikecraft-going-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let mut draft = fixture("fork-measured.bcpart.json");
+    draft["status"] = json!("draft");
+    let mut a = app();
+    a.store = Box::new(Files(dir.clone()));
+    a.store.set(KEY, &stored(std::slice::from_ref(&draft))).unwrap();
+    let ctx = egui::Context::default();
+    let hold = || Files(dir.clone()).hold(KEY).unwrap();
+    let reopen = |a: &mut BikeCraftApp, status: &str| {
+        open_mine(a);
+        choose(a, "mine.pick", &format!("{}|{status}", id(&draft)));
+        act(a, "mine.open");
+    };
+    // Mark ready, then close: the part becomes ready, then the window closes.
+    reopen(&mut a, "draft");
+    let other = hold();
+    act(&mut a, "mine.ready");
+    a.dismiss_panel();
+    a.request_close(0);
+    assert!(a.panel().is_some() && deferred::parked(&a), "the window, and its tab, wait for the change");
+    assert_eq!((a.docs.len(), a.pending_cmd), (1, Some("dismiss")));
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(only(&a, "ready")["revision"], json!(4));
+    assert!(a.panel().is_none(), "then it closes");
+    // A change, then Fork with Apply: the draft is saved, then Fork opens.
+    reopen(&mut a, "ready");
+    typ(&mut a, "rec.dimensions_mm.offset", "47");
+    a.open_command("fork");
+    let other = hold();
+    a.answer_pending(Some(true));
+    assert_eq!((a.panel().map(|p| p.cmd), a.pending_cmd), (Some("from_catalog"), Some("fork")), "Fork waits for the save");
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(only(&a, "draft")["record"]["dimensions_mm"]["offset"], json!(47.0));
+    assert_eq!(a.panel().map(|p| p.cmd), Some("fork"));
+    // A failure keeps the window with its error and forgets the destination.
+    reopen(&mut a, "draft");
+    typ(&mut a, "rec.dimensions_mm.offset", "abc");
+    let other = hold();
+    act(&mut a, "mine.ready");
+    a.dismiss_panel();
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!((error(&a), a.pending_cmd), (Some(t("mine.notReady")), None));
+    assert!(a.panel().is_some());
+    // Stop waiting: the save never runs, the panel takes input again, and
+    // nothing closes it afterwards.
+    typ(&mut a, "rec.dimensions_mm.offset", "48");
+    let other = hold();
+    act(&mut a, "mine.save");
+    a.dismiss_panel();
+    deferred::stop(&mut a);
+    assert!(!deferred::parked(&a) && a.pending_cmd.is_none());
+    assert!(field(&a, "mine.save").enabled);
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(only(&a, "draft")["record"]["dimensions_mm"]["offset"], json!(47.0), "the stopped save never ran");
+    // Closing the tab or clicking a tube on the drawing asks first about the
+    // unsaved work.
+    a.request_close(0);
+    assert_eq!((a.docs.len(), a.pending_cmd), (1, Some("dismiss")));
+    a.pending_cmd = None;
+    a.open_tube("down_tube");
+    assert_eq!((a.panel().map(|p| p.cmd), a.pending_cmd), (Some("from_catalog"), Some("tube_inspector")));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Review round 3, #31: a draft imported at the largest revision number cannot
+/// go one up: the save says so, writes nothing and keeps the work.
+#[test]
+fn the_largest_revision_refuses_to_save_and_keeps_the_work() {
+    let mut draft = fixture("fork-measured.bcpart.json");
+    draft["status"] = json!("draft");
+    draft["revision"] = json!(u64::MAX);
+    let mut a = app();
+    a.store.set(KEY, &stored(std::slice::from_ref(&draft))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{}|draft", id(&draft)));
+    act(&mut a, "mine.open");
+    typ(&mut a, "rec.dimensions_mm.offset", "47");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), Some(t("mine.revisionMax")));
+    assert!(field(&a, "rec.dimensions_mm.offset").value.starts_with("47"));
+    assert_eq!(only(&a, "draft")["revision"], json!(u64::MAX), "nothing written");
+}
+
+/// UX recheck of round 2, point 1: Esc on the pending-changes question is its
+/// Cancel: the panel and its typed value stay.
+#[test]
+fn esc_on_the_pending_question_keeps_the_typed_value() {
+    let mut h = harness();
+    let a = h.state_mut().as_mut().unwrap();
+    a.open_command("fork");
+    typ(a, "fork_offset", "48");
+    a.open_command("from_catalog");
+    assert_eq!(a.pending_cmd, Some("from_catalog"));
+    h.run();
+    h.key_press(egui::Key::Escape);
+    h.run();
+    let a = h.state_mut().as_mut().unwrap();
+    assert_eq!((a.pending_cmd, a.panel().map(|p| p.cmd)), (None, Some("fork")));
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == "fork_offset").unwrap();
+    assert_eq!(a.panel().unwrap().draft[i], "48", "the typed value stays");
+}

@@ -139,7 +139,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     let xb = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
     if widgets::icon_button_at(ui, xb, "x", lang.t("close"), t.icon, t.hover).clicked() {
-        app.close_panel();
+        // A change waiting for the library's lock runs first.
+        app.dismiss_panel();
         return;
     }
     if collapsed {
@@ -193,6 +194,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         if widgets::button(&mut f, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
             app.close_panel();
         }
+        return;
+    }
+    if crate::forms::componenti::deferred::parked(app) {
+        stop_button(app, &mut f);
         return;
     }
     let pending = app.panel_pending();
@@ -283,7 +288,9 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         );
         footer.spacing_mut().item_spacing.x = 6.0;
         // A window that acts through its own buttons closes; it has nothing to apply.
-        if form.read_only {
+        if crate::forms::componenti::deferred::parked(app) {
+            stop_button(app, &mut footer);
+        } else if form.read_only {
             if widgets::button(&mut footer, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
                 app.dismiss_panel();
             }
@@ -406,6 +413,19 @@ fn tyre_radius(document: &serde_json::Value) -> Option<f64> {
     let bsd = geometry["rear_bsd"].as_f64()?;
     let height = geometry["rear_tire_height"].as_f64()?;
     (bsd > 0.0 && height >= 0.0).then_some(bsd / 2.0 + height)
+}
+
+/// The footer while a change waits for the library's lock, in view however
+/// far the form is scrolled: what it waits for, and the only way out that
+/// drops the change. Closing (×, Esc) or opening another panel waits for it.
+fn stop_button(app: &mut BikeCraftApp, ui: &mut Ui) {
+    let lang = app.lang();
+    if widgets::button(ui, lang.t("parts.stopWaiting"), widgets::Kind::Quiet, true).clicked() {
+        crate::forms::componenti::deferred::stop(app);
+    }
+    let waiting = crate::forms::componenti::deferred::wait_text(app);
+    let waiting = egui::RichText::new(lang.t(waiting)).size(size::FONT_SMALL).color(app.tokens.text_dim);
+    ui.add(egui::Label::new(waiting).truncate());
 }
 
 fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {

@@ -1589,7 +1589,9 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
     part["updated_on"] = json!(today());
     // One up on every save (study §1.2), past the draft's number too.
     let number = |p: Option<&Value>| p.map(|p| p["revision"].as_u64().unwrap_or(1));
-    part["revision"] = json!(number(stored_ready).max(number(stored_draft)).unwrap_or(0) + 1);
+    // An imported revision may already be the largest number: the work stays.
+    let next = number(stored_ready).max(number(stored_draft)).unwrap_or(0).checked_add(1);
+    part["revision"] = json!(next.ok_or_else(|| t(app, "mine.revisionMax"))?);
     if ready {
         part["status"] = json!("ready");
         // Unread text is a value still to fix, never dropped.

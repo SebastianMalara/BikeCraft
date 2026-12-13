@@ -381,7 +381,9 @@ fn modal_title(ui: &mut Ui, text: &str) {
 pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     let lang = app.lang();
     let ctx = ui.ctx().clone();
-    if app.pending_cmd.is_some() {
+    // While a change waits for the library's lock, the panel says so and the
+    // destination waits with it: no question yet.
+    if app.pending_cmd.is_some() && !crate::forms::componenti::deferred::parked(app) {
         let mut answer = None;
         egui::Modal::new(Id::NULL.with("pending")).show(&ctx, |ui| {
             ui.set_width(360.0);

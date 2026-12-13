@@ -12,7 +12,7 @@
 use serde_json::Value;
 
 use super::my_parts;
-use crate::app::BikeCraftApp;
+use crate::app::{BikeCraftApp, ParamPanel};
 use crate::forms::{Ctx, Field, Form, Kind, Outcome};
 
 /// Where My parts stands; natively always ready.
@@ -86,12 +86,16 @@ pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 }
 
 /// A change whose lock is not granted yet ([`my_parts::WAIT`]) waits in the
-/// panel; [`frame`] presses its button again until it is.
+/// panel; [`frame`] presses its button again until it is, with the panel's
+/// selection and typed values of this click: the app takes no input in the
+/// panel meanwhile ([`freeze`]), and the typed values are kept besides.
 fn park(app: &mut BikeCraftApp, key: &str, outcome: Outcome) -> Outcome {
     match outcome {
         Err(e) if e == my_parts::WAIT => {
             if let Some(p) = app.panel_mut() {
                 p.sel.insert(PENDING.into(), key.into());
+                let typed = serde_json::to_string(&p.draft).unwrap_or_default();
+                p.sel.insert(TYPED.into(), typed);
             }
             Ok(None)
         }
@@ -100,9 +104,45 @@ fn park(app: &mut BikeCraftApp, key: &str, outcome: Outcome) -> Outcome {
 }
 
 /// Whether a change waits for the library's lock (or for My parts to load):
-/// the panel stays open until it has run.
+/// the panel stays open, as it was clicked, until it has run.
 pub fn parked(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| p.sel.contains_key(PENDING))
+}
+
+/// A waiting change shows as such: every field off, and why.
+pub fn freeze(c: &Ctx, form: &mut Form) {
+    if !c.sel.contains_key(PENDING) {
+        return;
+    }
+    for f in &mut form.fields {
+        f.enabled = false;
+    }
+    // Until My parts is here, its loading note says why.
+    if ready(c.app) {
+        form.notes.insert(0, c.t("parts.waitLock"));
+    }
+}
+
+/// The footer's word on a waiting change: My parts is loading, or another
+/// window holds the library.
+pub fn wait_text(app: &BikeCraftApp) -> &'static str {
+    if ready(app) {
+        "parts.waiting"
+    } else {
+        "parts.loading"
+    }
+}
+
+/// Stop waiting: the change does not run, the panel takes input again, and
+/// where the user was going meanwhile is dropped.
+pub fn stop(app: &mut BikeCraftApp) {
+    if let Some(p) = app.panel_mut() {
+        p.sel.remove(PENDING);
+        p.sel.remove(TYPED);
+    }
+    app.pending_cmd = None;
+    app.pending_reading = None;
+    app.pending_action = None;
 }
 
 /// The My part a slot uses, as the project names it (`reference` is
@@ -184,16 +224,28 @@ pub fn ready_part(app: &BikeCraftApp, id: &str) -> Option<Value> {
     }
 }
 
-/// Whether the open My parts editor holds unsaved work. Its working copy is
-/// in the panel's selectors, so this needs nothing of the second module.
-pub fn dirty(app: &BikeCraftApp) -> bool {
-    let Some(p) = app.panel().filter(|p| p.cmd == "from_catalog") else { return false };
-    let Some(edit) = p.sel.get("mine.edit").and_then(|text| serde_json::from_str::<Value>(text).ok()) else { return false };
-    edit["dirty"] == true || app.panel_pending()
+/// The My parts editor's working copy, when `p` is My parts with a part
+/// open. It is in the panel's selectors, so this needs nothing of the second
+/// module.
+fn editing(p: &ParamPanel) -> Option<Value> {
+    p.sel.get("mine.edit").filter(|_| p.cmd == "from_catalog").and_then(|text| serde_json::from_str(text).ok())
 }
 
-/// The panel selector of an action asked for before My parts was here.
+/// Whether the open My parts editor holds unsaved work.
+pub fn dirty(app: &BikeCraftApp) -> bool {
+    app.panel().and_then(editing).is_some_and(|edit| edit["dirty"] == true || app.panel_pending())
+}
+
+/// Whether panel `p`, in any tab, holds My parts work that closing its tab
+/// would lose: a change waiting for the lock, or the editor's unsaved values.
+pub fn unsaved(p: &ParamPanel) -> bool {
+    p.sel.contains_key(PENDING) || editing(p).is_some_and(|edit| edit["dirty"] == true)
+}
+
+/// The panel selector of an action asked for before My parts was here, or
+/// waiting for the library's lock; and the typed values it runs with.
 const PENDING: &str = "parts.pending";
+const TYPED: &str = "parts.typed";
 
 /// Once per frame: keeps the context to redraw with when a load finishes,
 /// then presses the button that waited for it or for the library's lock,
@@ -210,8 +262,15 @@ pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove(PENDING);
+        if let Some(typed) = p.sel.remove(TYPED).and_then(|t| serde_json::from_str(&t).ok()) {
+            p.draft = typed;
+        }
+        p.error = None;
     }
     app.run_action(cmd, &key);
+    if !parked(app) {
+        app.after_wait();
+    }
 }
 
 #[cfg(target_family = "wasm")]

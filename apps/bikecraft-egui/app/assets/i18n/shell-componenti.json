@@ -535,6 +535,30 @@
     "it": "Riprova",
     "pt": "Tentar novamente"
   },
+  "parts.waitLock": {
+    "de": "Ein anderes Fenster oder ein anderer Tab ändert gerade Meine Teile. Ihre Änderung wird ausgeführt, sobald dies abgeschlossen ist; bis dahin lässt sich hier nichts bearbeiten.",
+    "en": "Another window or tab is changing My parts. Your change runs as soon as it is done; until then nothing here can be edited.",
+    "es": "Otra ventana o pestaña está modificando Mis piezas. Tu cambio se aplicará en cuanto termine; hasta entonces aquí no se puede editar nada.",
+    "fr": "Une autre fenêtre ou un autre onglet modifie Mes pièces. Votre modification s'appliquera dès que ce sera terminé ; d'ici là, rien ne peut être modifié ici.",
+    "it": "Un'altra finestra o scheda sta modificando le mie parti. La tua modifica verrà eseguita appena termina; fino ad allora qui non si può modificare nulla.",
+    "pt": "Outra janela ou separador está a alterar as minhas peças. A sua alteração é feita assim que terminar; até lá não é possível editar nada aqui."
+  },
+  "parts.waiting": {
+    "de": "Warten auf ein anderes Fenster…",
+    "en": "Waiting for another window…",
+    "es": "Esperando a otra ventana…",
+    "fr": "En attente d'une autre fenêtre…",
+    "it": "In attesa di un'altra finestra…",
+    "pt": "À espera de outra janela…"
+  },
+  "parts.stopWaiting": {
+    "de": "Nicht mehr warten",
+    "en": "Stop waiting",
+    "es": "Dejar de esperar",
+    "fr": "Ne plus attendre",
+    "it": "Smetti di attendere",
+    "pt": "Deixar de esperar"
+  },
   "parts.myTubes": {
     "de": "Meine Rohre",
     "en": "My tubes",
