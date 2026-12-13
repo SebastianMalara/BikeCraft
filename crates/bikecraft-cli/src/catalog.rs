@@ -110,6 +110,10 @@ fn search(catalog: &Value, args: &Arguments) -> ToolResult {
     Ok(json!({"records":records, "units":catalog["units"], "compatibility":"not_evaluated"}))
 }
 
+pub fn digest(catalog: &Value) -> String {
+    format!("{:x}", Sha256::digest(canonical_json(catalog).as_bytes()))
+}
+
 fn manifest(catalog: &Value) -> Value {
     let mut sources: Vec<_> = rows(catalog, "sources").iter().collect();
     sources.sort_by_key(|source| source["id"].as_str());
@@ -119,7 +123,7 @@ fn manifest(catalog: &Value) -> Value {
         .collect();
     json!({
         "schema_version": 1,
-        "catalog_sha256": format!("{:x}", Sha256::digest(canonical_json(catalog).as_bytes())),
+        "catalog_sha256": digest(catalog),
         "sources": sources,
         "source_hashes_verified": false,
     })

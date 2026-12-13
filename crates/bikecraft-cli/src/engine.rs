@@ -12,6 +12,7 @@ pub type ToolResult = Result<Value, &'static str>;
 
 pub struct Engine {
     pub catalog: Value,
+    pub parts_store: crate::parts::Store,
     resources: Resources,
     provenance: Value,
 }
@@ -38,6 +39,7 @@ impl Engine {
         });
         Ok(Self {
             catalog,
+            parts_store: Default::default(),
             resources,
             provenance,
         })
@@ -58,14 +60,20 @@ impl Engine {
         }));
         if response["ok"] == true {
             Ok(response["result"].take())
-        } else if response["errors"]
-            .as_array()
-            .is_some_and(|errors| errors.iter().any(|error| error["code"] == "geometry_error"))
-        {
-            Err("The geometry could not be resolved. Check the dimensions and component choices.")
         } else {
-            Err(CORE_REJECTION)
+            Err(core_rejection(&response))
         }
+    }
+}
+
+pub fn core_rejection(response: &Value) -> &'static str {
+    if response["errors"]
+        .as_array()
+        .is_some_and(|errors| errors.iter().any(|error| error["code"] == "geometry_error"))
+    {
+        "The geometry could not be resolved. Check the dimensions and component choices."
+    } else {
+        CORE_REJECTION
     }
 }
 

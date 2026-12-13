@@ -35,7 +35,7 @@ pub use kinds::{
     fork_axial_from_direct, fork_direct_from_axial, kind, kinds_json, reference_snapshots, Field,
     Kind, CATALOG_KINDS, KINDS,
 };
-pub use validate::{validate, validate_bundle, Issue, Profile, Report};
+pub use validate::{is_slug, tube_citations, validate, validate_bundle, Issue, Profile, Report};
 
 pub const PART_FORMAT: &str = "bikecraft.part";
 pub const BUNDLE_FORMAT: &str = "bikecraft.parts-bundle";
@@ -571,6 +571,13 @@ pub fn apply(
     };
     prune(&mut next);
     Ok(json!({"document":next,"pin":key}))
+}
+
+/// Describe a proposed project edit with the same JSON paths as component presets.
+pub fn project_changes(before: &Value, after: &Value) -> Vec<Value> {
+    let mut changes = Vec::new();
+    crate::component_library::diff(before, after, "", &mut changes);
+    changes
 }
 
 /// The two physical ends of a pinned tube as installed in a slot: which end

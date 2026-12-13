@@ -874,7 +874,7 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
     }
     Ok(json!({"bindings":rows}))
 }
-fn diff(a: &Value, b: &Value, path: &str, out: &mut Vec<Value>) {
+pub(crate) fn diff(a: &Value, b: &Value, path: &str, out: &mut Vec<Value>) {
     if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
         let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
         for key in keys {

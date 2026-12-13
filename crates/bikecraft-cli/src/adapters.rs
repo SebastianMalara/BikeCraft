@@ -14,6 +14,7 @@ pub fn call(
     mut args: Arguments,
 ) -> ToolResult {
     match adapter {
+        Adapter::Parts => unreachable!("parts tools are handled by the registry"),
         Adapter::Direct => engine.run(operation, args),
         Adapter::Envelope => Ok(engine.execute(&take(&mut args, "request"))),
         Adapter::Catalog => catalog::call(engine, name, operation, &args),

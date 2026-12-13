@@ -2,6 +2,7 @@ mod adapters;
 mod catalog;
 mod engine;
 mod mcp;
+mod parts;
 mod registry;
 
 use std::{
@@ -23,6 +24,9 @@ struct Cli {
     /// Use a catalog JSON file in place of the catalog embedded in the binary.
     #[arg(long, global = true)]
     catalog_file: Option<PathBuf>,
+    /// Use a different local parts library (also BIKECRAFT_PARTS_DIR).
+    #[arg(long, global = true)]
+    parts_dir: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -31,6 +35,9 @@ struct Cli {
 enum Command {
     /// Serve MCP over standard input and output.
     Mcp,
+    /// Manage a local parts library and review drafts.
+    #[command(subcommand)]
+    Parts(parts::Command),
     /// List the available MCP tools and input schemas.
     Tools,
     /// Run any listed tool. Read a JSON argument object from a file or stdin.
@@ -253,7 +260,20 @@ fn cli_import(
 }
 
 fn run(cli: Cli) -> Result<i32, String> {
-    let engine = Engine::load(cli.catalog_file.as_deref())?;
+    let mut engine = Engine::load(cli.catalog_file.as_deref())?;
+    engine.parts_store = parts::Store(cli.parts_dir);
+    let command = match cli.command {
+        Command::Parts(command) => {
+            return match parts::run(parts::Parts(&engine), command) {
+                Ok(status) => Ok(status),
+                Err(error) => {
+                    eprintln!("{}", error.message);
+                    Ok(error.status)
+                }
+            };
+        }
+        command => command,
+    };
     let registry = Registry::load()?;
     let call = |tool: &str, args: Value| registry.call(&engine, tool, args);
     let from_file = |operation, spec: &Path| -> Result<Value, String> {
@@ -261,7 +281,8 @@ fn run(cli: Cli) -> Result<i32, String> {
             .run(operation, json!({"document": read_json(spec)?}))
             .map_err(str::to_owned)
     };
-    let value = match cli.command {
+    let value = match command {
+        Command::Parts(_) => unreachable!("handled before registry initialization"),
         Command::Mcp => {
             return mcp::serve(&engine, &registry)
                 .map(|()| 0)
