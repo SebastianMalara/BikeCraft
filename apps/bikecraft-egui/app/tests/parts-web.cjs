@@ -5,8 +5,10 @@
 // that a failed load (of the module or of the texts) shows Try again and that it
 // then loads, that once loaded My parts opens again offline and starts a new part
 // (a call into a module slot that is not filled would throw), and that Add your
-// own fork clicked before the module is here opens the editor once it is. Each
-// click is checked: the window changes, and the editor takes typing. Serve
+// own fork clicked before the module is here opens the editor once it is, and
+// that Save draft waits while another tab holds the library's Web Lock, then
+// saves. Each click is checked: the window changes, and the editor takes
+// typing. Serve
 // build-web.sh's web-dist, then run with NODE_PATH pointing to Playwright:
 //   node app/tests/parts-web.cjs http://127.0.0.1:8796/ [screenshot-dir]
 const assert = require('node:assert/strict');
@@ -32,6 +34,9 @@ const TUBE_FIELD = { x: 902, y: 358 };
 const FORK_FIELD = { x: 902, y: 400 };
 // Add your own fork in the Fork card.
 const ADD_FORK = { x: 1502, y: 384 };
+// Save draft in a new fork's editor scrolled to its end.
+const SAVE_DRAFT = { x: 822, y: 460 };
+const KEY = 'bikecraft:parts:v1';
 
 async function open(browser, query, route) {
     const context = await browser.newContext({ viewport: { width: 1650, height: 962 }, deviceScaleFactor: 1 });
@@ -152,6 +157,23 @@ const typing = page => page.evaluate(() => document.activeElement && document.ac
         await shot(c.page, 'cold-fork-editor.png');
         await click(c.page, FORK_FIELD);
         assert.equal(await typing(c.page), true, 'the fork editor opened by itself');
+        // Another tab of the origin holds the library's lock: Save draft waits.
+        await c.page.keyboard.type('Acme');
+        const other = await c.context.newPage();
+        await other.goto(base + 'lock-holder');
+        await other.evaluate(k => new Promise(held => navigator.locks.request(k, () => new Promise(release => {
+            window.release = release;
+            held();
+        }))), KEY);
+        await c.page.mouse.move(824, (await top(c.page)) + 500);
+        for (let i = 0; i < 30; i++) await c.page.mouse.wheel(0, 400);
+        await c.page.waitForTimeout(800);
+        await click(c.page, SAVE_DRAFT);
+        await c.page.waitForTimeout(800);
+        assert.equal(await c.page.evaluate(k => localStorage.getItem(k), KEY), null, 'nothing written under another tab\'s lock');
+        await other.evaluate(() => window.release());
+        await c.page.waitForFunction(k => (localStorage.getItem(k) || '').includes('Acme'), KEY, { timeout: 5000 });
+        await shot(c.page, 'saved-after-lock.png');
         assert.deepEqual(c.seen.errors, []);
         await c.context.close();
         console.log('parts-web: ok');

@@ -20,6 +20,7 @@ use std::rc::Rc;
 use super::super::{Behaviour, Ctx, Field, Form, Kind, Outcome};
 use super::{catalog_rows, snapshot_name, string, table};
 use crate::app::BikeCraftApp;
+use crate::store::Hold;
 use bikecraft_core::parts::{self, Profile};
 use serde_json::{json, Value};
 
@@ -157,12 +158,20 @@ pub fn load(app: &BikeCraftApp) -> Result<Rc<Library>, String> {
 /// What holds other writers off until a change is written ([`Store::hold`]).
 type Held = Option<Box<dyn std::any::Any>>;
 
-/// The library as stored now, for a change: read past the cache, held where
-/// the store can until the guard drops after [`write`].
-/// shortcut: `localStorage` has no lock; another tab can only write between
-/// this read and the write if it runs in another process at that instant.
+/// The error of a change whose lock is not granted yet: the door
+/// (`deferred.rs`) keeps the button and presses it again on a later frame.
+pub const WAIT: &str = "\u{1}mine.wait";
+
+/// The library as stored now, for a change: read past the cache under the
+/// store's lock (a lock file, a Web Lock), held until the guard drops after
+/// [`write`]. A lock that cannot be taken stops the change: never written
+/// unheld. Reads that change nothing use [`read`].
 fn fresh(app: &BikeCraftApp) -> Result<(Held, Library), String> {
-    let held = app.store.hold(KEY);
+    let held = match app.store.hold(KEY) {
+        Ok(Hold::Held(guard)) => guard,
+        Ok(Hold::Wait) => return Err(WAIT.into()),
+        Err(_) => return Err(t(app, "mine.unavailable")),
+    };
     Ok((held, read(app)?.0))
 }
 
@@ -406,15 +415,18 @@ fn set_sel(app: &mut BikeCraftApp, key: &str, value: Option<String>) {
     }
 }
 
-/// Open the editor on `part`. `base` is the ready revision it starts from; a
-/// draft also keeps the fingerprint of the stored copy, so a save never
-/// replaces a draft that another window changed meanwhile.
-fn open_editor(app: &mut BikeCraftApp, part: Value, base: Option<u64>, orig: Option<Value>) {
+/// Open the editor on `part`. `ready` is the stored ready revision it starts
+/// from: its number (`base`) and fingerprint are kept, and so is the stored
+/// draft's, so a save never replaces a copy another window changed meanwhile
+/// (a save, or an import of the same revision number).
+fn open_editor(app: &mut BikeCraftApp, part: Value, ready: Option<&Value>, orig: Option<Value>) {
     // A copy's sources are its maker's: a new value names its own.
     let copy = orig.is_some() || part["derived_from"].is_object();
     let source = part["sources"][0]["id"].as_str().filter(|_| !copy).map(str::to_owned);
     let draft = (part["status"] == "draft").then(|| hash(&part.to_string()));
-    let edit = json!({"part":part,"base":base,"draft":draft,"orig":orig,"dirty":false});
+    let base = ready.map(|p| p["revision"].as_u64().unwrap_or(1));
+    let ready = ready.map(|p| hash(&p.to_string()));
+    let edit = json!({"part":part,"base":base,"ready":ready,"draft":draft,"orig":orig,"dirty":false});
     set_sel(app, "mine.edit", Some(edit.to_string()));
     set_sel(app, "mine.source", source);
     // The choices of the previous part do not carry over; the slot does, when
@@ -650,9 +662,13 @@ pub fn build(c: &Ctx, form: &mut Form) {
     let (library, size) = match load_sized(c.app) {
         Ok(loaded) => loaded,
         Err(e) => {
-            // Nothing is written over a library that cannot be read.
+            // Nothing is written over a library that cannot be read; work
+            // in the editor stays, to download or save once it reads again.
             form.notes.push(e);
-            return;
+            if edit_state(c.sel).is_none() {
+                return;
+            }
+            (Rc::new(Library::default()), 0)
         }
     };
     // A store that forgets on reload (a named account on a self-hosted
@@ -733,7 +749,7 @@ fn list(c: &Ctx, form: &mut Form, library: &Library, used: usize) {
             // Deleting names the part and asks once more; Undo stays.
             let title = name(part);
             let named = [("name", title.as_str())];
-            if c.sel("mine.confirm", "") == pick {
+            if c.sel("mine.confirm", "").split_once(':').is_some_and(|(_, asked)| asked == pick) {
                 let sure = c.lang.f("mine.deleteSure", &named);
                 form.push(Field::new("mine.delete_yes", sure, Kind::Button, "").hint(c.t("mine.deleteHint")));
                 button(c, form, "mine.delete_no", "mine.deleteNo");
@@ -901,6 +917,12 @@ fn editor(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
         if let Some(raw) = f.key.strip_prefix("rec.").and_then(|path| part["draft_input"][path].as_str()) {
             f.error = Some(c.lang.f("mine.cannotRead", &[("text", raw)]));
             flagged.insert(i);
+        }
+    }
+    // Text the form no longer shows still stops Mark ready: say so here.
+    for (path, raw) in part["draft_input"].as_object().into_iter().flatten() {
+        if form.field(&format!("rec.{path}")).is_none() {
+            loose.push(c.lang.f("mine.cannotRead", &[("text", raw.as_str().unwrap_or_default())]));
         }
     }
     // A warning sits on its value's line; Mark ready still works.
@@ -1235,6 +1257,13 @@ pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
                 let wall = record["thickness"][0].clone();
                 record["thickness"] = json!([wall, wall, wall]);
                 record["lengths"] = json!([0, 0, record["length"], 0, 0]);
+                // The plain profile sets the other walls and the zones: text
+                // typed there and not read goes with their values.
+                let gone: Vec<String> =
+                    edit["part"]["draft_input"].as_object().into_iter().flatten().map(|(path, _)| path.clone()).collect();
+                for path in gone.iter().filter(|p| *p == "thickness.1" || *p == "thickness.2" || p.starts_with("lengths.")) {
+                    keyed(&mut edit["part"], "draft_input", path, None);
+                }
             } else if plain(&edit["part"]) {
                 // Butted: the centre and the zones stay unknown until read.
                 let r = &mut edit["part"]["record"];
@@ -1303,7 +1332,7 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "mine.start" => start(app, &sel)?,
         "mine.open" | "mine.use" => {
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
-            let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
+            let (id, status) = pick.rsplit_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
             // Edit resumes a draft where it stopped; Review and use takes the
             // ready revision, the one the project would get.
             open_part(app, id, if key == "mine.use" { "ready" } else { "draft" }, status)?;
@@ -1311,15 +1340,28 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 return run(app, "mine.review");
             }
         }
-        "mine.delete" => set_sel(app, "mine.confirm", sel.get("mine.pick").cloned()),
+        // The question keeps the fingerprint of the copy it named: "<hash>:<pick>".
+        "mine.delete" => {
+            let pick = sel.get("mine.pick").cloned().unwrap_or_default();
+            let (id, status) = pick.rsplit_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
+            let shown = load(app)?.find(id, status).map(|p| hash(&p.to_string())).ok_or_else(|| t(app, "parts.gone"))?;
+            set_sel(app, "mine.confirm", Some(format!("{shown}:{pick}")));
+        }
         "mine.delete_no" => set_sel(app, "mine.confirm", None),
         "mine.delete_yes" => {
-            set_sel(app, "mine.confirm", None);
             let pick = sel.get("mine.pick").cloned().unwrap_or_default();
-            let (id, status) = pick.split_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
+            let (id, status) = pick.rsplit_once('|').ok_or_else(|| t(app, "catalogPreset.chooseVariant"))?;
             let (_held, mut library) = fresh(app)?;
             let before = library.clone();
-            let label = library.find(id, status).map(name).ok_or_else(|| t(app, "parts.gone"))?;
+            let part = library.find(id, status).ok_or_else(|| t(app, "parts.gone"))?;
+            let now = hash(&part.to_string());
+            // Another window saved this part since the question: ask again about what it holds now.
+            if sel.get("mine.confirm").and_then(|c| c.split_once(':')).map(|(asked, _)| asked) != Some(now.as_str()) {
+                set_sel(app, "mine.confirm", Some(format!("{now}:{pick}")));
+                return Err(t(app, "mine.deleteChanged"));
+            }
+            let label = name(part);
+            set_sel(app, "mine.confirm", None);
             library.remove(id, status);
             write(app, &library)?;
             offer_undo(app, &before, &library, label);
@@ -1341,15 +1383,21 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
             // A share copy leaves notes and unfinished values out: only a full
             // backup counts for the reminder.
             let backup = key != "mine.share";
-            let (_, library) = fresh(app)?;
-            let (name, bytes) = bundle(&library, backup)?;
-            if !crate::io::save_file(&name, &bytes)? || !backup {
+            if !backup {
+                let (name, bytes) = bundle(&read(app)?.0, false)?;
+                crate::io::save_file(&name, &bytes)?;
                 return Ok(None);
             }
-            let (_held, mut now) = fresh(app)?;
-            now.last_export = Some(today());
-            now.changes = now.changes.saturating_sub(library.changes);
-            write(app, &now)?;
+            // One lock from the read to the reminder's write: what the file
+            // holds is what the reminder counts.
+            let (_held, mut library) = fresh(app)?;
+            let (name, bytes) = bundle(&library, true)?;
+            if !crate::io::save_file(&name, &bytes)? {
+                return Ok(None);
+            }
+            library.last_export = Some(today());
+            library.changes = 0;
+            write(app, &library)?;
         }
         "mine.import" => {
             let Some((file, bytes)) = app.take_panel_file() else {
@@ -1368,7 +1416,7 @@ fn run(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "mine.card" | "mine.blank_card" => {
             let part = match key {
                 "mine.card" => edit_state(&sel).map(|e| e["part"].clone()).or_else(|| {
-                    let (id, status) = sel.get("mine.pick")?.split_once('|')?;
+                    let (id, status) = sel.get("mine.pick")?.rsplit_once('|')?;
                     load(app).ok()?.find(id, status).cloned()
                 }),
                 _ => None,
@@ -1433,11 +1481,10 @@ fn show_problems(app: &mut BikeCraftApp) {
 
 /// Open the editor on the stored part `id`: its `wanted` copy, else `status`.
 fn open_part(app: &mut BikeCraftApp, id: &str, wanted: &str, status: &str) -> Result<(), String> {
-    let (_, library) = fresh(app)?;
+    let (library, _) = read(app)?;
     let part = library.find(id, wanted).or_else(|| library.find(id, status)).cloned().ok_or_else(|| t(app, "parts.gone"))?;
-    let base = library.find(id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
     let orig = part["derived_from"]["catalog_id"].as_str().and_then(|c| copy_of(app, kind_of(&part), c)).map(|p| p["record"].clone());
-    open_editor(app, part, base, orig);
+    open_editor(app, part, library.find(id, "ready"), orig);
     Ok(())
 }
 
@@ -1506,7 +1553,16 @@ fn start(app: &mut BikeCraftApp, sel: &BTreeMap<String, String>) -> Result<(), S
 fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let mut edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
-    let (_held, mut library) = fresh(app)?;
+    let (_held, mut library) = match fresh(app) {
+        Ok(fresh) => fresh,
+        // Unreadable or unlocked: nothing is written; the work stays, to
+        // download or retry, as after a refused write.
+        Err(e) if e != WAIT => {
+            set_sel(app, "mine.failed", Some(if ready { "ready" } else { "draft" }.into()));
+            return Err(e);
+        }
+        Err(e) => return Err(e),
+    };
     let mut part = finished(&edit["part"]);
     if id_of(&part).is_empty() {
         let id = new_id(app, &part, &library.ids());
@@ -1517,19 +1573,23 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
     // The id stays with the working copy, saved or not.
     let id_key = if part["type"] == "tube" { "code" } else { "id" };
     edit["part"]["record"][id_key] = json!(id);
-    let saved_ready = library.find(&id, "ready").map(|p| p["revision"].as_u64().unwrap_or(1));
+    let stored_ready = library.find(&id, "ready");
+    let stored_draft = library.find(&id, "draft");
     // A draft stored now that is not the one this copy started from or saved
     // last: another window wrote it, unfinished text and notes included.
-    let other_draft = library.find(&id, "draft").is_some_and(|d| Some(hash(&d.to_string()).as_str()) != edit["draft"].as_str());
-    // Another tab may have saved a revision or the draft since this one
-    // opened (§1.1): nothing is replaced, and the work can still be downloaded.
-    if saved_ready != edit["base"].as_u64() || !ready && other_draft {
+    let other_draft = stored_draft.is_some_and(|d| Some(hash(&d.to_string()).as_str()) != edit["draft"].as_str());
+    // Another tab may have saved a revision or the draft, or imported other
+    // values under the same revision, since this one opened (§1.1): nothing
+    // is replaced, and the work can still be downloaded.
+    if stored_ready.map(|p| hash(&p.to_string())).as_deref() != edit["ready"].as_str() || !ready && other_draft {
         set_sel(app, "mine.edit", Some(edit.to_string()));
         set_sel(app, "mine.failed", Some("conflict".into()));
         return Err(t(app, "mine.changedElsewhere"));
     }
     part["updated_on"] = json!(today());
-    part["revision"] = json!(saved_ready.unwrap_or(0) + 1);
+    // One up on every save (study §1.2), past the draft's number too.
+    let number = |p: Option<&Value>| p.map(|p| p["revision"].as_u64().unwrap_or(1));
+    part["revision"] = json!(number(stored_ready).max(number(stored_draft)).unwrap_or(0) + 1);
     if ready {
         part["status"] = json!("ready");
         // Unread text is a value still to fix, never dropped.
@@ -1560,6 +1620,7 @@ fn save(app: &mut BikeCraftApp, ready: bool) -> Result<(), String> {
             edit["dirty"] = json!(false);
             if ready {
                 edit["base"] = part["revision"].clone();
+                edit["ready"] = json!(hash(&part.to_string()));
                 edit["part"]["status"] = json!("draft");
                 if !other_draft {
                     edit["draft"] = Value::Null;
@@ -1613,7 +1674,7 @@ fn import_rows(app: &BikeCraftApp, file: &str, bytes: &[u8]) -> Result<Value, St
         Some(parts::PART_FORMAT) => vec![value],
         _ => return Err(t(app, "mine.notParts")),
     };
-    let (_, library) = fresh(app)?;
+    let (library, _) = read(app)?;
     Ok(json!({"file":file,"rows":classify(app, incoming, &library)}))
 }
 
@@ -1627,9 +1688,10 @@ fn classify(app: &BikeCraftApp, incoming: Vec<Value>, library: &Library) -> Vec<
     incoming
         .into_iter()
         .map(|mut part| {
-            // A draft without an id gets one now: the preview and the library
-            // then name the same part.
-            if part["status"] == "draft" && id_of(&part).is_empty() && part["record"].is_object() {
+            // A draft without an id, or with one that is not a part id ("a|b"),
+            // gets one now: the preview and the library then name the same part.
+            let bad_id = || parts::validate(&part, Profile::Draft).warnings.iter().any(|w| w.code == "invalid_id");
+            if part["status"] == "draft" && part["record"].is_object() && (id_of(&part).is_empty() || bad_id()) {
                 let id = new_id(app, &part, &taken);
                 let key = if part["type"] == "tube" { "code" } else { "id" };
                 part["record"][key] = json!(id);
@@ -1752,7 +1814,7 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let edit = edit_state(&sel).ok_or_else(|| t(app, "parts.gone"))?;
     let id = id_of(&edit["part"]).to_owned();
-    let (_, library) = fresh(app)?;
+    let (library, _) = read(app)?;
     let part = library.find(&id, "ready").cloned().ok_or_else(|| t(app, "mine.readyFirst"))?;
     let tube = part["type"] == "tube";
     let slot = slot_for(&edit["part"], &sel);
@@ -1869,7 +1931,7 @@ fn apply(app: &mut BikeCraftApp) -> Outcome {
     if preview["fingerprint"] != fingerprint(app, &slot, &edit["part"], &sel) || preview["ok"] != true {
         return Err(t(app, "mine.reviewAgain"));
     }
-    let (_, library) = fresh(app)?;
+    let (library, _) = read(app)?;
     let part = library.find(id_of(&edit["part"]), "ready").cloned().ok_or_else(|| t(app, "mine.readyFirst"))?;
     // Another window saved a newer revision after the preview: never mount
     // values nobody saw.
@@ -1921,20 +1983,18 @@ pub fn pinned_block(c: &Ctx, form: &mut Form, slot: &str, id: &str, rev: u64, pi
 pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
     let (head, arg) = key.split_once('|')?;
     let (verb, slot) = head.strip_prefix("mine.")?.split_once('.')?;
+    // Keep and Add leave this panel open: values typed in it stay.
     Some(match verb {
-        "update" => review_update(app, slot, arg).map(|()| {
-            app.reset_draft();
-            None
-        }),
+        "update" => review_update(app, key, slot, arg).map(|()| None),
         "keep" => {
             set_sel(app, &format!("mine.keep.{slot}"), Some(arg.into()));
-            app.reset_draft();
+            app.refresh_draft();
             Ok(None)
         }
         "addcopy" => {
             let (revision, pin) = arg.split_once('|')?;
             add_copy(app, pin, revision.parse().ok()?).map(|()| {
-                app.reset_draft();
+                app.refresh_draft();
                 None
             })
         }
@@ -1945,17 +2005,26 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
 /// Update goes through the preview, as Review and use does: the project
 /// changes on its Apply only, one undo step, with what the part takes away
 /// (a suspension's travel) shown first.
-fn review_update(app: &mut BikeCraftApp, slot: &str, id: &str) -> Result<(), String> {
+fn review_update(app: &mut BikeCraftApp, key: &str, slot: &str, id: &str) -> Result<(), String> {
     if super::deferred::dirty(app) {
         return Err(t(app, "mine.saveOrDiscard"));
     }
+    let asking = app.panel().map(|p| p.cmd);
     app.open_command("from_catalog");
-    // Another question is open (unapplied edits): nothing changes yet.
-    let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else { return Ok(()) };
+    let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else {
+        // The panel asks about its typed values first: they stay, and Apply
+        // or Discard goes on with this Update.
+        if let (Some(cmd), true) = (asking, app.pending_cmd.is_some()) {
+            app.pending_action = Some((cmd, key.into()));
+        }
+        return Ok(());
+    };
     p.sel.insert("view".into(), "mine".into());
     p.sel.insert("mine.slot".into(), slot.into());
     open_part(app, id, "ready", "ready")?;
-    run(app, "mine.review").map(drop)
+    run(app, "mine.review")?;
+    app.reset_draft();
+    Ok(())
 }
 
 /// Add the project's copy to My parts, as the revision the project names:

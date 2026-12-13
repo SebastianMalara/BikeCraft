@@ -199,7 +199,8 @@ fn a_tube_measured_with_calipers_and_a_rule_keeps_its_ends_and_centre_apart() {
     act(&mut a, "mine.ready");
     assert_eq!(error(&a), None, "{:?}", texts(&a));
     let ready = only(&a, "ready");
-    assert_eq!((ready["revision"].clone(), ready["record"]["thickness"].clone()), (json!(1), json!([0.9, 0.6, 0.8])));
+    // One up on every save: the draft was 1, the ready revision is 2.
+    assert_eq!((ready["revision"].clone(), ready["record"]["thickness"].clone()), (json!(2), json!([0.9, 0.6, 0.8])));
     assert!(library(&a).parts.iter().all(|p| p["status"] == "ready"), "the draft goes when the revision is ready");
     // The printable card: A4, not to scale, A/B and the values with their sources.
     let (name, svg) = my_parts::card(Lang::En, "tube", Some(&ready));
@@ -798,7 +799,7 @@ fn review_and_use_previews_what_the_form_shows() {
     assert_eq!(field(&a, "rec.dimensions_mm.offset").value, "50", "Edit resumes the draft");
     act(&mut a, "mine.review");
     assert_eq!(error(&a), None, "{:?}", texts(&a));
-    assert_eq!(only(&a, "ready")["revision"], json!(4));
+    assert_eq!(only(&a, "ready")["revision"], json!(5), "past the draft's 4");
     assert_eq!(offset(&a), "50 mm");
 }
 
@@ -982,6 +983,98 @@ fn two_windows_never_overwrite_each_others_draft() {
         .collect();
     assert!(offsets.contains(&("ready".into(), json!(46.0))), "{offsets:?}");
     assert!(offsets.contains(&("draft".into(), json!(48.0))), "the other draft stays: {offsets:?}");
+}
+
+/// Review round 2, #3: an import that replaces the ready copy under the same
+/// revision number is not overwritten by an editor opened before it, and a
+/// reopened draft counts on from its own number.
+#[test]
+fn an_import_under_the_same_revision_is_not_overwritten() {
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    let (mut a, _, shared) = two_windows(std::slice::from_ref(&fork));
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.open");
+    typ(&mut a, "env.private_notes", "Bought used");
+    // Another window imports the same fork, still revision 3, at 52 mm (Use imported).
+    let mut theirs = fork.clone();
+    theirs["record"]["dimensions_mm"]["offset"] = json!(52);
+    shared.0.borrow_mut().set(KEY, &stored(&[theirs])).unwrap();
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), Some(t("mine.changedElsewhere")));
+    assert_eq!(only(&a, "ready")["record"]["dimensions_mm"]["offset"], json!(52), "the imported measure stays");
+    assert!(a.form().unwrap().field("mine.download_draft").is_some(), "the note can still leave as a file");
+    // A draft at revision 7 with no ready copy: every save is one more.
+    let mut draft = fork.clone();
+    draft["status"] = json!("draft");
+    draft["revision"] = json!(7);
+    let mut b = app();
+    b.store.set(KEY, &stored(&[draft])).unwrap();
+    open_mine(&mut b);
+    choose(&mut b, "mine.pick", &format!("{id}|draft"));
+    act(&mut b, "mine.open");
+    for (offset, revision) in [("46", 8), ("47", 9)] {
+        typ(&mut b, "rec.dimensions_mm.offset", offset);
+        act(&mut b, "mine.save");
+        assert_eq!(error(&b), None);
+        assert_eq!(only(&b, "draft")["revision"], json!(revision));
+    }
+}
+
+/// Review round 2, #24: the delete question names the copy it showed; a
+/// revision another window saved since is asked about again.
+#[test]
+fn delete_asks_again_when_another_window_saved_since() {
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    let (mut a, mut b, _) = two_windows(std::slice::from_ref(&fork));
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.delete");
+    open_mine(&mut b);
+    choose(&mut b, "mine.pick", &format!("{id}|ready"));
+    act(&mut b, "mine.open");
+    typ(&mut b, "rec.dimensions_mm.offset", "49");
+    act(&mut b, "mine.ready");
+    assert_eq!(error(&b), None);
+    act(&mut a, "mine.delete_yes");
+    assert_eq!(error(&a), Some(t("mine.deleteChanged")));
+    assert_eq!(only(&a, "ready")["record"]["dimensions_mm"]["offset"], json!(49.0), "revision 4 stays");
+    assert!(a.form().unwrap().field("mine.delete_yes").is_some(), "the question is asked again");
+    act(&mut a, "mine.delete_yes");
+    assert_eq!(error(&a), None);
+    assert!(library(&a).parts.is_empty());
+}
+
+/// Review round 2, #26: an id with a bar in it ("a|b") never hides a draft:
+/// a saved one opens and deletes, an imported one gets a part id.
+#[test]
+fn a_draft_id_with_a_bar_opens_deletes_and_is_renamed_on_import() {
+    let mut h = harness();
+    let mut draft = fixture("fork-measured.bcpart.json");
+    draft["status"] = json!("draft");
+    draft["record"]["id"] = json!("a|b");
+    let a = h.state_mut().as_mut().unwrap();
+    a.store.set(KEY, &stored(std::slice::from_ref(&draft))).unwrap();
+    open_mine(a);
+    a.form_instant("mine.row", "0");
+    assert_eq!(sel(a, "mine.pick").as_deref(), Some("a|b|draft"));
+    act(a, "mine.open");
+    assert_eq!(error(a), None);
+    act(a, "mine.close");
+    a.form_instant("mine.row", "0");
+    delete(a);
+    assert_eq!(error(a), None);
+    assert!(library(a).parts.is_empty());
+    let file = json!({"format":"bikecraft.parts-bundle","format_version":1,"purpose":"backup","parts":[draft]});
+    import(&mut h, serde_json::to_vec(&file).unwrap());
+    let a = h.state_mut().as_mut().unwrap();
+    assert_eq!(table(a, "mine.importRows")[0][1], t("mine.import.new"));
+    act(a, "mine.import_apply");
+    assert_eq!(error(a), None);
+    let id = bikecraft_core::parts::part_id(&only(a, "draft")).unwrap().to_owned();
+    assert!(!id.contains('|') && !id.is_empty(), "{id}");
 }
 
 /// Review finding 6: Apply mounts the revision the preview showed; a newer
@@ -1305,6 +1398,124 @@ fn a_change_starts_from_the_stored_library() {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// Review round 2, #5 and #25: a save waits while another program holds the
+/// lock and runs once it is free; a lock that cannot be taken, or a library
+/// that cannot be read, writes nothing and keeps the editor, Download draft
+/// and Retry.
+#[test]
+fn a_save_waits_for_the_lock_and_never_writes_unheld() {
+    use bikecraft_egui::forms::componenti::deferred;
+    use bikecraft_egui::store::Files;
+    let dir = std::env::temp_dir().join(format!("bikecraft-wait-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let mut a = app();
+    a.store = Box::new(Files(dir.clone()));
+    start(&mut a, "tube", "blank");
+    typ(&mut a, "rec.maker", "Acme");
+    let other = Files(dir.clone()).hold(KEY).unwrap();
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None, "nothing to fix: the save waits");
+    assert!(deferred::parked(&a));
+    assert!(a.store.get(KEY).unwrap().is_none(), "nothing written while another program holds the lock");
+    let ctx = egui::Context::default();
+    deferred::frame(&mut a, &ctx);
+    assert!(deferred::parked(&a), "still waiting");
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert!(!deferred::parked(&a));
+    assert_eq!(error(&a), None);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
+    // A folder where the lock file goes: the lock cannot be taken.
+    let lock = dir.join("bikecraft_parts_v1.lock");
+    fs::remove_file(&lock).unwrap();
+    fs::create_dir(&lock).unwrap();
+    typ(&mut a, "rec.maker", "Acme Two");
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), Some(t("mine.unavailable")));
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme", "never written unheld");
+    let form = a.form().unwrap();
+    assert!(form.field("mine.download_draft").is_some() && form.field("mine.retry").is_some());
+    fs::remove_dir(&lock).unwrap();
+    act(&mut a, "mine.retry");
+    assert_eq!(error(&a), None);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme Two");
+    // Closing with Apply while the lock is held: the window stays until the save has run.
+    typ(&mut a, "rec.maker", "Acme Three");
+    let other = Files(dir.clone()).hold(KEY).unwrap();
+    a.dismiss_panel();
+    a.answer_pending(Some(true));
+    assert!(a.panel().is_some() && deferred::parked(&a), "the waiting save keeps its window");
+    drop(other);
+    deferred::frame(&mut a, &ctx);
+    assert_eq!(only(&a, "draft")["record"]["maker"], "Acme Three");
+    let _ = fs::remove_dir_all(&dir);
+    // A library that cannot be read when the save reads it again.
+    struct Unreadable;
+    impl Store for Unreadable {
+        fn get(&self, _: &str) -> Result<Option<String>, StoreError> {
+            Err(StoreError::Unavailable)
+        }
+        fn set(&mut self, _: &str, _: &str) -> Result<(), StoreError> {
+            Ok(())
+        }
+    }
+    let mut b = app();
+    start(&mut b, "fork", "blank");
+    typ(&mut b, "rec.brand", "Acme fork");
+    b.store = Box::new(Unreadable);
+    act(&mut b, "mine.save");
+    assert_eq!(error(&b), Some(t("mine.unavailable")));
+    assert_eq!(field(&b, "rec.brand").value, "Acme fork", "the editor stays");
+    let form = b.form().unwrap();
+    assert!(form.field("mine.download_draft").is_some() && form.field("mine.retry").is_some());
+    assert!(my_parts::draft_file(&b).is_some());
+}
+
+/// Review round 2, #27 and #28: text the plain profile no longer shows goes
+/// with the values it replaces, and any other unseen unread text is named in
+/// the summary; a converted axial span is not a transcription slip.
+#[test]
+fn hidden_unread_text_is_named_and_a_converted_span_is_not_a_slip() {
+    let mut a = app();
+    let tube = fixture("tube-measured-asymmetric.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&tube).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&tube))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.open");
+    typ(&mut a, "rec.thickness.1", "0,x");
+    a.form_instant("rec.thickness.1", "0,x");
+    assert!(field(&a, "rec.thickness.1").error.is_some());
+    choose(&mut a, "mine.profile", "plain");
+    assert_eq!(field(&a, "mine.summary").value, t("mine.noProblems"));
+    act(&mut a, "mine.save");
+    assert_eq!(error(&a), None);
+    assert!(only(&a, "draft").get("draft_input").is_none(), "the centre wall's text went with the centre wall");
+    // Unread text for a value the form does not show still counts, by name.
+    let mut hidden = only(&a, "draft");
+    hidden["draft_input"] = json!({"lengths.2": "abc"});
+    a.store.set(KEY, &stored(&[tube, hidden])).unwrap();
+    act(&mut a, "mine.close");
+    choose(&mut a, "mine.pick", &format!("{id}|draft"));
+    act(&mut a, "mine.open");
+    assert_eq!(field(&a, "mine.summary").value, t("mine.oneProblem"));
+    act(&mut a, "mine.ready");
+    assert_eq!(error(&a), Some(t("mine.notReady")));
+    assert!(field(&a, "mine.summary").error.unwrap().contains("abc"));
+    // An axial reading converted to the span: the printed reading matches.
+    let mut b = app();
+    start(&mut b, "fork", "blank");
+    choose(&mut b, "mine.datum", "axial");
+    typ(&mut b, "rec.dimensions_mm.axle_to_crown", "395 mm");
+    typ(&mut b, "rec.dimensions_mm.offset", "45");
+    act(&mut b, "mine.save");
+    act(&mut b, "mine.convert");
+    act(&mut b, "mine.save");
+    assert_eq!(only(&b, "draft")["record"]["printed"]["dimensions_mm.axle_to_crown"], json!("395 mm"));
+    let hint = field(&b, "rec.dimensions_mm.axle_to_crown").hint.unwrap_or_default();
+    assert!(!hint.contains(&t("mine.issue.printed_differs")), "{hint}");
+}
+
 /// Review finding 19: changing one tube's supplier keeps the other tube's
 /// pick, and Apply sets both in one step, in either order.
 #[test]
@@ -1414,6 +1625,51 @@ fn update_shows_the_suspension_it_removes_first() {
     assert_eq!(error(&a), None);
     assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert!(!a.doc().document["front_end"]["suspension"].is_object());
+}
+
+/// Review round 2, #23: Update over an offset typed in the Fork card asks
+/// first. Cancel keeps the typed value; Apply puts it in the project, then
+/// the update preview opens. Keep leaves the typed value alone too.
+#[test]
+fn update_over_a_typed_offset_asks_and_keeps_it() {
+    let mut a = app();
+    let fork = fixture("fork-measured.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&fork).unwrap().to_owned();
+    a.store.set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    open_mine(&mut a);
+    choose(&mut a, "mine.pick", &format!("{id}|ready"));
+    act(&mut a, "mine.use");
+    act(&mut a, "mine.apply");
+    let mut newer = fork.clone();
+    newer["revision"] = json!(4);
+    newer["record"]["dimensions_mm"]["offset"] = json!(47);
+    a.store.set(KEY, &stored(&[newer])).unwrap();
+    a.close_panel();
+    a.open_command("fork");
+    let typed = |a: &BikeCraftApp| {
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == "fork_offset").unwrap();
+        a.panel().unwrap().draft[i].clone()
+    };
+    typ(&mut a, "fork_offset", "51");
+    let update = format!("mine.update.fork|{id}");
+    act(&mut a, &update);
+    assert_eq!((error(&a), a.pending_cmd), (None, Some("from_catalog")), "the typed offset asks first");
+    assert_eq!(typed(&a), "51", "nothing is dropped while the question is open");
+    a.answer_pending(None);
+    assert_eq!((a.panel().unwrap().cmd, typed(&a).as_str()), ("fork", "51"), "Cancel keeps it");
+    act(&mut a, "mine.keep.fork|4");
+    assert_eq!(typed(&a), "51", "Keep keeps it too");
+    a.panel_mut().unwrap().sel.remove("mine.keep.fork");
+    a.reset_draft();
+    typ(&mut a, "fork_offset", "51");
+    act(&mut a, &update);
+    a.answer_pending(Some(true));
+    assert_eq!(error(&a), None);
+    let offset = bikecraft_egui::engine::geometry(&a.doc().document)["fork_offset"].as_f64().unwrap();
+    assert!((offset - 51.0).abs() < 1e-9, "Apply put 51 in the project: {offset}");
+    assert_eq!(a.panel().unwrap().cmd, "from_catalog");
+    assert!(a.form().unwrap().field("mine.apply").is_some(), "then the update preview opens");
+    assert_eq!(a.pending_action, None);
 }
 
 /// #311 UX check: a new part opens without red; Mark ready marks what is

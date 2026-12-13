@@ -79,9 +79,30 @@ pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         return Ok(None);
     }
     if ready(app) {
-        return my_parts::action(app, key);
+        let outcome = my_parts::action(app, key);
+        return park(app, key, outcome);
     }
     Err(app.lang().t("parts.loading").to_string())
+}
+
+/// A change whose lock is not granted yet ([`my_parts::WAIT`]) waits in the
+/// panel; [`frame`] presses its button again until it is.
+fn park(app: &mut BikeCraftApp, key: &str, outcome: Outcome) -> Outcome {
+    match outcome {
+        Err(e) if e == my_parts::WAIT => {
+            if let Some(p) = app.panel_mut() {
+                p.sel.insert(PENDING.into(), key.into());
+            }
+            Ok(None)
+        }
+        other => other,
+    }
+}
+
+/// Whether a change waits for the library's lock (or for My parts to load):
+/// the panel stays open until it has run.
+pub fn parked(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| p.sel.contains_key(PENDING))
 }
 
 /// The My part a slot uses, as the project names it (`reference` is
@@ -107,7 +128,8 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
         return None;
     }
     if ready(app) {
-        return my_parts::pinned_action(app, key);
+        let outcome = my_parts::pinned_action(app, key)?;
+        return Some(park(app, key, outcome));
     }
     Some(Err(app.lang().t("parts.loading").to_string()))
 }
@@ -117,10 +139,17 @@ pub fn pinned_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
 /// then opens the new part.
 #[inline(never)]
 pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
+    let asking = app.panel().map(|p| p.cmd);
     app.open_command("from_catalog");
     let here = ready(app);
-    // Another question is open (unapplied edits): nothing changes yet.
-    let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else { return Ok(None) };
+    let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else {
+        // The panel asks about its typed values first: they stay, and Apply
+        // or Discard goes on with Add your own.
+        if let (Some(cmd), true) = (asking, app.pending_cmd.is_some()) {
+            app.pending_action = Some((cmd, format!("mine.own.{slot}")));
+        }
+        return Ok(None);
+    };
     let fork = slot == "fork";
     for (key, value) in [
         ("view", "mine"),
@@ -167,24 +196,22 @@ pub fn dirty(app: &BikeCraftApp) -> bool {
 const PENDING: &str = "parts.pending";
 
 /// Once per frame: keeps the context to redraw with when a load finishes,
-/// then runs the action that waited for it.
+/// then presses the button that waited for it or for the library's lock,
+/// through its own panel, as a click would.
 #[inline(never)]
 pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     #[cfg(target_family = "wasm")]
     web::keep(ctx);
-    #[cfg(not(target_family = "wasm"))]
-    let _ = ctx;
-    let Some(key) = app.panel().filter(|p| p.cmd == "from_catalog").and_then(|p| p.sel.get(PENDING).cloned()) else { return };
+    let Some((cmd, key)) = app.panel().and_then(|p| Some((p.cmd, p.sel.get(PENDING)?.clone()))) else { return };
+    // A lock is granted between frames: look again soon.
+    ctx.request_repaint_after(std::time::Duration::from_millis(50));
     if !ready(app) {
         return;
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove(PENDING);
     }
-    let outcome = my_parts::action(app, &key);
-    if let (Err(e), Some(p)) = (outcome, app.panel_mut()) {
-        p.error = Some(e);
-    }
+    app.run_action(cmd, &key);
 }
 
 #[cfg(target_family = "wasm")]

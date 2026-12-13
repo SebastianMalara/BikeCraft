@@ -468,6 +468,10 @@ pub struct BikeCraftApp {
     pub pending_cmd: Option<&'static str>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
+    /// A button that needs another panel, pressed while this one had pending
+    /// changes: `(its panel, its key)`, pressed again after Apply or Discard
+    /// (a pinned part's Update, Add your own).
+    pub pending_action: Option<(&'static str, String)>,
     /// Dimensioni principali and the Riferimenti panel read the frame axes instead
     /// of the ground (Studio's reference select; back to the ground on load).
     pub reference_frame: bool,
@@ -637,6 +641,7 @@ impl BikeCraftApp {
             drag: None,
             pending_cmd: None,
             pending_reading: None,
+            pending_action: None,
             reference_frame: false,
             view3d: false,
             wgpu: None,
@@ -937,6 +942,7 @@ impl BikeCraftApp {
             self.cancel_drag();
             self.active = i;
             self.pending_cmd = None;
+            self.pending_action = None;
             self.generation += 1;
         }
         if self.has_doc() {
@@ -966,6 +972,7 @@ impl BikeCraftApp {
             self.active = self.active.saturating_sub(1);
         }
         self.pending_cmd = None;
+        self.pending_action = None;
         self.generation += 1;
         if self.docs.is_empty() {
             self.screen = Screen::Home;
@@ -1249,8 +1256,30 @@ impl BikeCraftApp {
                     self.open_tube(&id);
                 }
             }
-            _ => self.open_command(next),
+            _ => {
+                self.open_command(next);
+                if let Some((cmd, key)) = self.pending_action.take() {
+                    self.run_action(cmd, &key);
+                }
+            }
         }
+    }
+
+    /// The pending-changes question answered: Apply (`Some(true)`), Discard
+    /// (`Some(false)`) or Cancel (`None`, the typed values stay).
+    pub fn answer_pending(&mut self, answer: Option<bool>) {
+        let Some(next) = self.pending_cmd else { return };
+        let go = match answer {
+            Some(true) => self.apply_panel(),
+            Some(false) => true,
+            None => false,
+        };
+        if go {
+            self.doc_mut().panel = None;
+            self.open_pending(next);
+        }
+        self.pending_cmd = None;
+        self.pending_action = None;
     }
 
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
@@ -1272,6 +1301,7 @@ impl BikeCraftApp {
             self.doc_mut().panel = None;
         }
         self.pending_cmd = None;
+        self.pending_action = None;
     }
 
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
@@ -1431,7 +1461,8 @@ impl BikeCraftApp {
                 return true;
             }
             return match crate::forms::action(self, cmd, crate::form_ui::WINDOW_APPLY) {
-                Ok(_) => true,
+                // A save that waits for the library's lock keeps the window.
+                Ok(_) => !crate::forms::componenti::deferred::parked(self),
                 Err(e) => {
                     self.set_panel_error(Some(e));
                     false
@@ -1575,6 +1606,11 @@ impl BikeCraftApp {
             return;
         }
         let Some(cmd) = self.panel().map(|p| p.cmd) else { return };
+        self.run_action(cmd, key);
+    }
+
+    /// Press button `key` of panel `cmd`: its change becomes one undo step.
+    pub fn run_action(&mut self, cmd: &'static str, key: &str) {
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => self.commit(next, cmd, ""),
             Ok(None) => {}

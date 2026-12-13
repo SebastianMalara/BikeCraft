@@ -381,8 +381,8 @@ fn modal_title(ui: &mut Ui, text: &str) {
 pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     let lang = app.lang();
     let ctx = ui.ctx().clone();
-    if let Some(next) = app.pending_cmd {
-        let mut close = false;
+    if app.pending_cmd.is_some() {
+        let mut answer = None;
         egui::Modal::new(Id::NULL.with("pending")).show(&ctx, |ui| {
             ui.set_width(360.0);
             modal_title(ui, lang.t("pending_title"));
@@ -391,24 +391,18 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::button(ui, lang.t("apply"), widgets::Kind::Primary, true).clicked() {
-                    if app.apply_panel() {
-                        app.doc_mut().panel = None;
-                        app.open_pending(next);
-                    }
-                    close = true;
+                    answer = Some(Some(true));
                 }
                 if widgets::button(ui, lang.t("discard"), widgets::Kind::Secondary, true).clicked() {
-                    app.doc_mut().panel = None;
-                    app.open_pending(next);
-                    close = true;
+                    answer = Some(Some(false));
                 }
                 if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                    close = true;
+                    answer = Some(None);
                 }
             });
         });
-        if close {
-            app.pending_cmd = None;
+        if let Some(answer) = answer {
+            app.answer_pending(answer);
         }
     }
     match app.prompt {

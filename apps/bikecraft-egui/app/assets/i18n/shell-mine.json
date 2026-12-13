@@ -1806,5 +1806,13 @@
     "fr": "Importer 1 pièce",
     "it": "Importa 1 parte",
     "pt": "Importar 1 peça"
+  },
+  "mine.deleteChanged": {
+    "de": "Dieses Teil wurde inzwischen in einem anderen Fenster geändert. Prüfe es und bestätige erneut.",
+    "en": "This part changed in another window since. Check it and confirm again.",
+    "es": "Esta pieza cambió desde entonces en otra ventana. Revísala y confirma de nuevo.",
+    "fr": "Cette pièce a changé depuis dans une autre fenêtre. Vérifiez-la et confirmez à nouveau.",
+    "it": "Questa parte è cambiata in un'altra finestra nel frattempo. Controllala e conferma di nuovo.",
+    "pt": "Esta peça mudou entretanto noutra janela. Verifique-a e confirme de novo."
   }
 }
