@@ -1,3 +1,5 @@
+> **Superseded:** See [ROADMAP.md](ROADMAP.md) for the current BikeCraft roadmap (updated 13 December 2026).
+
 # BikeCraft roadmap after 1.6.0
 
 Proposal · 9 December 2026
