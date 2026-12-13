@@ -201,8 +201,18 @@ fn vector_field(value: &Value, key: &str) -> CoreResult<Option<[f64; 3]>> {
     }
 }
 
-/// Per-side stay edits that do not touch bends: the declared option itself,
-/// the section, the two attachment points and the catalogue slide and plane.
+fn replace_stay_bends(stay: &mut Value, value: &Value) -> CoreResult<()> {
+    if stay["catalog_tube"].is_object() {
+        return Err(CoreError::geometry("Unlock the catalogue tube before editing its bends"));
+    }
+    let bends: Vec<bikecraft_core::rear_triangle::Bend> = serde_json::from_value(value.clone())
+        .map_err(|_| CoreError::validation("Invalid stay bend parameters"))?;
+    stay["bends"] = json!(bends);
+    Ok(())
+}
+
+/// Per-side stay edits: the linkage, section, attachments and catalogue fit.
+/// A section and its custom bends can be validated together.
 /// Without the option the result is mirrored onto the other side.
 fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Option<Value>> {
     let keys = [
@@ -216,7 +226,10 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
     if present.is_empty() {
         return Ok(None);
     }
-    if present.len() > 1 || input.get("set_bends").is_some() || input.get("remove").is_some() {
+    if present.len() > 1
+        || (input.get("set_bends").is_some() && input.get("set_section").is_none())
+        || input.get("remove").is_some()
+    {
         return Err(CoreError::validation("Expected one stay edit"));
     }
     let family = role.split('_').next().unwrap();
@@ -257,6 +270,9 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
             .ok_or_else(|| CoreError::validation("Invalid wall_mm"))?;
         stay["diameter_mm"] = json!(diameter);
         stay["wall_mm"] = json!(wall);
+        if let Some(bends) = input.get("set_bends") {
+            replace_stay_bends(stay, bends)?;
+        }
         // An explicit `profile` replaces the non-round section (#166); null
         // returns the stay to its round diameter. Absent keeps it.
         match section.get("profile") {
@@ -391,10 +407,7 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
                 [0., 10.]
             };
             if let Some(value) = replacement {
-                let bends: Vec<bikecraft_core::rear_triangle::Bend> =
-                    serde_json::from_value(value.clone())
-                        .map_err(|_| CoreError::validation("Invalid stay bend parameters"))?;
-                rear["stays"][role]["bends"] = json!(bends);
+                replace_stay_bends(&mut rear["stays"][role], value)?;
             } else {
                 edit_bends(&mut rear["stays"][role]["bends"], remove, Some(offsets))?;
             }
@@ -585,7 +598,7 @@ fn arc_midpoint(arc: &Value) -> [f64; 3] {
     sum(center, scaled(normalized(bisector), n(&arc["radius_mm"])))
 }
 
-fn projects_as_curve(arc: &Value, side: bool) -> bool {
+pub(super) fn projects_as_curve(arc: &Value, side: bool) -> bool {
     let start = p(&arc["start_mm"]);
     let end = p(&arc["end_mm"]);
     let middle = arc_midpoint(arc);

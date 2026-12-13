@@ -687,14 +687,20 @@ fn stay_plans_keep_drafts_and_use_sheet_clearances() {
         let form = a.form().unwrap();
         assert!(!form.schematic);
         assert_eq!(a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "wall_mm").unwrap()], "1.23");
-        let field = form.field("stay_plan").unwrap();
-        let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
-        assert_eq!(marks.len(), 2);
-        assert!(svg.contains(&format!("data-rear-part=\"{role}\"")));
-        assert_eq!(svg.contains("data-chainring-envelope"), cmd == "chainstays");
         let rows = a.doc().drawing.scene["rear_triangle"]["clearance"]["rows"].as_array().unwrap();
         let gap = rows.iter().find(|r| r["stay_id"] == role && r["target_id"] == "rear_tire").unwrap();
-        assert!(svg.contains(&format!("{:.2} mm", gap["lower_mm"].as_f64().unwrap())));
+        let reading = format!("{:.2}", gap["lower_mm"].as_f64().unwrap());
+        if cmd == "chainstays" {
+            assert!(form.field("stay_plan").is_none(), "Project hosts the only chainstay plan");
+            assert!(form.fields.iter().all(|field| field.letter.is_none()), "plan fields omit the side schematic badges");
+        } else {
+            let field = form.field("stay_plan").unwrap();
+            let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
+            assert_eq!(marks.len(), 2);
+            assert!(svg.contains(&format!("data-rear-part=\"{role}\"")));
+            assert!(!svg.contains("data-chainring-envelope"));
+            assert!(svg.contains(&format!("{reading} mm")));
+        }
         a.close_panel();
     }
 }
@@ -707,9 +713,8 @@ fn stay_plan_explains_absent_ring_and_yoke() {
     a.open_command("chainstays");
     a.form_select("diagram_view", "plan".into());
     let form = a.form().unwrap();
-    let plan = form.field("stay_plan").unwrap();
-    assert!(plan.hint.as_ref().unwrap().contains(a.lang().t("plan.noRing")));
-    assert!(matches!(&plan.kind, Kind::Diagram { svg,.. } if !svg.contains("data-chainring-envelope")));
+    assert!(form.field("stay_plan").is_none());
+    assert!(form.notes.iter().all(|note| !note.contains(a.lang().t("plan.noRing"))), "clearance is shown on the canvas");
     set(a, "chainstay_layout", "legacy_yoke");
     apply_one(a);
     let form = a.form().unwrap();
@@ -746,4 +751,72 @@ fn rear_plate_preview_distinguishes_slider_recess_and_asymmetric_kickstand() {
     assert!(matches!(&f.field("slider_axis").unwrap().kind, Kind::Diagram {svg,..} if svg.contains("cx=\"200\"")));
     assert!(f.field("plate_profile").is_none());
     assert_eq!(f.field("kickstand.front_edge_mm").unwrap().letter, Some('D'));
+}
+
+#[test]
+fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(a.load(doc, None, "test", false));
+    a.open_command("chainstays");
+    a.form_action("add_bend");
+    let before = steps(a);
+    for (field, text) in [("offset_y_mm", "-12.5"), ("radius_mm", "105"), ("offset_z_mm", "3"), ("fraction", "57")] {
+        set(a, &format!("bend:0:{field}"), text);
+    }
+    apply_one(a);
+    let bends = geo(a)["rear_triangle"]["stays"].clone();
+    assert_eq!(steps(a), before + 1);
+    let bend = &bends["chain_drive"]["bends"][0];
+    assert_eq!(bend["offset_y_mm"], -12.5);
+    assert_eq!(bend["radius_mm"], 105.0);
+    assert_eq!(bend["offset_z_mm"], 3.0);
+    assert_eq!(bend["fraction"], 0.57);
+    assert_eq!(bends["chain_left"]["bends"][0]["offset_y_mm"], 12.5);
+
+    let tube = serde_json::json!({"code":"ZON114OV425133","source":"columbus-2023-bent-stays p. 28","stock_length_mm":425.,
+        "bends":[{"from_tip_mm":150.,"radius_mm":230.,"angle_deg":8.,"turn":1,"angle_label":"Y"},
+                 {"from_tip_mm":310.,"radius_mm":230.,"angle_deg":12.,"turn":-1,"angle_label":"X"}]});
+    let doc = a.doc();
+    let catalogued = a.engine.stay_edit(&doc.document, &doc.drawing.scene, "chainstay_drive",
+        serde_json::json!({"set_catalog":{"tube":tube,"diameter_mm":24.,"wall_mm":0.6}})).unwrap();
+    a.commit(catalogued, "test", "");
+    assert!(a.form().unwrap().field("unlock_catalog").is_some());
+    assert!(a.form().unwrap().field("bend:0:offset_y_mm").is_none());
+    a.form_action("unlock_catalog");
+    assert!(a.form().unwrap().field("unlock_catalog").is_none());
+    assert!(a.form().unwrap().field("bend:0:offset_y_mm").is_some());
+}
+
+#[test]
+fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(a.load(doc, None, "test", false));
+    a.open_command("chainstays");
+    a.form_action("add_bend");
+    a.form_action("add_bend");
+    let before = a.doc().document.clone();
+    let step = a.doc().history.current();
+    let form = a.form().unwrap();
+    assert!(form.field("remove_bend:0").unwrap().enabled);
+    assert!(form.field("remove_bend:1").unwrap().enabled);
+    set(a, "wall_mm", "1.25");
+    a.form_action("remove_bend:0");
+    assert_eq!(a.doc().document, before);
+    assert!(a.panel_pending());
+    a.reset_draft();
+    a.form_action("remove_bend:0");
+    let stays = &geo(a)["rear_triangle"]["stays"];
+    let left = stays["chain_left"]["bends"].as_array().unwrap();
+    let drive = stays["chain_drive"]["bends"].as_array().unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(drive.len(), 1);
+    let before_stays = &engine::geometry(&before)["rear_triangle"]["stays"];
+    assert_eq!(drive[0], before_stays["chain_drive"]["bends"][1]);
+    assert_eq!(a.doc().history.current(), step + 1);
+    a.go_to(step);
+    assert_eq!(a.doc().document, before);
 }

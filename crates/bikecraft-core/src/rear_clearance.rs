@@ -364,6 +364,13 @@ fn crank_sweep(target: &Value) -> Value {
     json!({"kind":"axial_cylinder","center_mm":[0.,center[1],0.],
         "thickness_mm":thickness,"radius_mm":length.hypot(width/2.)})
 }
+/// Evaluate the declared nominal tyre of a bare frame as a study envelope.
+pub fn nominal_tyre(rear: &Value, axle: [f64; 3], spec: &crate::models::FrameSpec) -> Option<Value> {
+    let width = spec.rear_tire_width?;
+    let wheel = crate::assembly::Wheel::assumed(spec.rear_bsd, spec.rear_tire_height, width, spec.rear_old).resolve("rear", axle);
+    Some(analyze(rear, Some(&wheel), None))
+}
+
 pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
     let stays = &rear["stays"];
     let tire = wheel

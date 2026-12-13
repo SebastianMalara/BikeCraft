@@ -287,6 +287,182 @@
   "fr": "Plan",
   "pt": "Planta"
  },
+ "plan.overhead": {
+  "it": "Foderi orizzontali · vista dall’alto",
+  "en": "Chainstays · viewed from above",
+  "de": "Kettenstreben · Draufsicht",
+  "es": "Vainas · vista desde arriba",
+  "fr": "Bases · vue de dessus",
+  "pt": "Escoras · vista superior"
+ },
+ "plan.driveR": {
+  "it": "Trasmissione (DX)",
+  "en": "Drive side (R)",
+  "de": "Antriebsseite (R)",
+  "es": "Transmisión (D)",
+  "fr": "Transmission (D)",
+  "pt": "Transmissão (D)"
+ },
+ "plan.leftL": {
+  "it": "Lato opposto (SX)",
+  "en": "Non-drive side (L)",
+  "de": "Nichtantriebsseite (L)",
+  "es": "Lado opuesto (I)",
+  "fr": "Côté opposé (G)",
+  "pt": "Lado oposto (E)"
+ },
+ "plan.linked": {
+  "it": "Foderi speculari",
+  "en": "Linked stays",
+  "de": "Gespiegelte Streben",
+  "es": "Vainas simétricas",
+  "fr": "Bases symétriques",
+  "pt": "Escoras simétricas"
+ },
+ "plan.independent": {
+  "it": "Modifica del solo lato selezionato",
+  "en": "Editing selected side only",
+  "de": "Nur gewählte Seite wird bearbeitet",
+  "es": "Solo se edita el lado seleccionado",
+  "fr": "Modification du côté sélectionné uniquement",
+  "pt": "Apenas o lado selecionado é editado"
+ },
+ "plan.lateral": {
+  "it": "Scostamento laterale",
+  "en": "Lateral offset",
+  "de": "Seitlicher Versatz",
+  "es": "Desplazamiento lateral",
+  "fr": "Décalage latéral",
+  "pt": "Deslocamento lateral"
+ },
+ "plan.radius": {
+  "it": "Raggio di piega",
+  "en": "Bend radius",
+  "de": "Biegeradius",
+  "es": "Radio de curva",
+  "fr": "Rayon de cintrage",
+  "pt": "Raio da curva"
+ },
+ "plan.vertical": {
+  "it": "Scostamento verticale",
+  "en": "Vertical offset",
+  "de": "Vertikaler Versatz",
+  "es": "Desplazamiento vertical",
+  "fr": "Décalage vertical",
+  "pt": "Deslocamento vertical"
+ },
+ "plan.fraction": {
+  "it": "Posizione lungo il fodero",
+  "en": "Position along stay",
+  "de": "Position entlang der Strebe",
+  "es": "Posición a lo largo de la vaina",
+  "fr": "Position le long de la base",
+  "pt": "Posição ao longo da escora"
+ },
+ "plan.add": {
+  "it": "Aggiungi piega",
+  "en": "Add bend",
+  "de": "Biegung hinzufügen",
+  "es": "Añadir curva",
+  "fr": "Ajouter un cintrage",
+  "pt": "Adicionar curva"
+ },
+ "plan.locked": {
+  "it": "Carro bloccato. Sblocca la geometria per modificare le pieghe.",
+  "en": "Rear triangle locked. Unlock the geometry to edit bends.",
+  "de": "Hinterbau gesperrt. Geometrie zum Ändern der Biegungen entsperren.",
+  "es": "Triángulo trasero bloqueado. Desbloquea la geometría para editar las curvas.",
+  "fr": "Triangle arrière verrouillé. Déverrouillez la géométrie pour modifier les cintrages.",
+  "pt": "Triângulo traseiro bloqueado. Desbloqueie a geometria para editar as curvas."
+ },
+ "plan.catalogue": {
+  "it": "Fodero da catalogo {code} con forma fissa. Sbloccalo nel pannello per modificare le pieghe.",
+  "en": "Catalogue stay {code} has a fixed shape. Unlock it in the panel to edit bends.",
+  "de": "Katalogstrebe {code} mit fester Form. Zum Ändern der Biegungen im Panel entsperren.",
+  "es": "Vaina de catálogo {code} de forma fija. Desbloquéala en el panel para editar sus curvas.",
+  "fr": "Base de catalogue {code} de forme fixe. Déverrouillez-la dans le panneau pour modifier les cintrages.",
+  "pt": "Escora de catálogo {code} com forma fixa. Desbloqueie-a no painel para editar as curvas."
+ },
+ "plan.straight": {
+  "it": "Fodero diritto. Aggiungi una piega nel pannello per regolarla qui.",
+  "en": "Straight stay. Add a bend in the panel to adjust it here.",
+  "de": "Gerade Strebe. Im Panel eine Biegung zum Anpassen hinzufügen.",
+  "es": "Vaina recta. Añade una curva en el panel para ajustarla aquí.",
+  "fr": "Base droite. Ajoutez un cintrage dans le panneau pour le régler ici.",
+  "pt": "Escora reta. Adicione uma curva no painel para ajustá-la aqui."
+ },
+ "plan.sideOnly": {
+  "it": "Piega non modificabile in questa proiezione. Imposta uno scostamento laterale nel pannello per trascinarla in pianta.",
+  "en": "No editable bend in this projection. Enter a lateral offset in the panel to drag it in plan.",
+  "de": "Keine bearbeitbare Biegung in dieser Projektion. Für die Draufsicht einen seitlichen Versatz im Panel eingeben.",
+  "es": "Curva no editable en esta proyección. Indica un desplazamiento lateral en el panel para arrastrarla en planta.",
+  "fr": "Cintrage non modifiable dans cette projection. Saisissez un décalage latéral dans le panneau pour le déplacer en plan.",
+  "pt": "Curva não editável nesta projeção. Insira um deslocamento lateral no painel para arrastá-la em planta."
+ },
+ "plan.compound": {
+  "it": "Piega 3D · Lo scostamento verticale resta {value}.",
+  "en": "3D bend · Vertical offset stays {value}.",
+  "de": "3D-Biegung · Vertikaler Versatz bleibt {value}.",
+  "es": "Curva 3D · El desplazamiento vertical se mantiene en {value}.",
+  "fr": "Cintrage 3D · Le décalage vertical reste à {value}.",
+  "pt": "Curva 3D · O deslocamento vertical permanece em {value}."
+ },
+ "plan.pending": {
+  "it": "Applica o annulla le modifiche nel pannello prima di continuare.",
+  "en": "Apply or cancel the pending panel edits before continuing.",
+  "de": "Offene Änderungen im Panel zuerst anwenden oder verwerfen.",
+  "es": "Aplica o cancela los cambios pendientes del panel antes de continuar.",
+  "fr": "Appliquez ou annulez les modifications du panneau avant de continuer.",
+  "pt": "Aplique ou cancele as alterações pendentes no painel antes de continuar."
+ },
+ "plan.nominalTyre": {
+  "it": "Pneumatico posteriore (nominale)",
+  "en": "Rear tyre (nominal)",
+  "de": "Hinterreifen (Nennmaß)",
+  "es": "Neumático trasero (nominal)",
+  "fr": "Pneu arrière (nominal)",
+  "pt": "Pneu traseiro (nominal)"
+ },
+ "plan.zero": {
+  "it": "A 0 mm di scostamento laterale la maniglia esce dalla pianta. Usa il campo numerico per impostare il valore.",
+  "en": "At 0 mm lateral offset the handle disappears from plan view. Use the numeric field to set the value.",
+  "de": "Bei 0 mm seitlichem Versatz verschwindet der Griff aus der Draufsicht. Gib den Wert im Zahlenfeld ein.",
+  "es": "Con un desplazamiento lateral de 0 mm, el tirador desaparece de la planta. Ajusta el valor en el campo numérico.",
+  "fr": "À 0 mm de décalage latéral, la poignée disparaît de la vue en plan. Saisissez la valeur dans le champ numérique.",
+  "pt": "Com um deslocamento lateral de 0 mm, a alça desaparece da vista superior. Defina o valor no campo numérico."
+ },
+ "plan.limit": {
+  "it": "Limite raggiunto",
+  "en": "Limit reached",
+  "de": "Grenze erreicht",
+  "es": "Límite alcanzado",
+  "fr": "Limite atteinte",
+  "pt": "Limite atingido"
+ },
+ "plan.tight": {
+  "it": "Gioco ridotto",
+  "en": "Low clearance",
+  "de": "Geringer Abstand",
+  "es": "Holgura reducida",
+  "fr": "Faible dégagement",
+  "pt": "Folga reduzida"
+ },
+ "plan.interference": {
+  "it": "Interferenza",
+  "en": "Interference",
+  "de": "Überschneidung",
+  "es": "Interferencia",
+  "fr": "Interférence",
+  "pt": "Interferência"
+ },
+ "plan.cancelled": {
+  "it": "Spostamento della piega annullato",
+  "en": "Bend drag cancelled",
+  "de": "Ziehen der Biegung abgebrochen",
+  "es": "Arrastre de la curva cancelado",
+  "fr": "Déplacement du cintrage annulé",
+  "pt": "Arrasto da curva cancelado"
+ },
  "plan.drive": {
   "it": "Lato trasmissione",
   "en": "Drive side",

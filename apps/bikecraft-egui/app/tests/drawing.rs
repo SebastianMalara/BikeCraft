@@ -489,3 +489,32 @@ fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
     app(&mut h).close_panel();
     assert_eq!(steps(&mut h).len(), count + 1);
 }
+
+#[test]
+fn escape_cancels_a_side_canvas_drag_before_dismissing_the_panel() {
+    let mut h = with_project();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let a = app(&mut h);
+    let i = a.doc().drawing.nodes.iter().position(|n| n.id == "head").unwrap();
+    let origin = a.probe.handles[i].center();
+    let before = a.doc().document.clone();
+    h.event(Event::PointerMoved(origin));
+    h.step();
+    h.event(Event::PointerButton { pos: origin, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    let at = origin - egui::vec2(30.0, 0.0);
+    h.event(Event::PointerMoved(at));
+    settle(&mut h);
+    assert!(app(&mut h).drag.is_some());
+    assert_ne!(app(&mut h).doc().document, before);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    let a = app(&mut h);
+    assert!(a.drag.is_none());
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.panel().unwrap().cmd, "primary");
+}

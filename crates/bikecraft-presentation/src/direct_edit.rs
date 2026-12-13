@@ -559,6 +559,28 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
     let entry = &all[id];
     let drivers: Vec<String> = serde_json::from_value(entry["drivers"].clone())
         .map_err(|_| CoreError::validation("Unknown drawing node"))?;
+    // The Project plan handle edits an exact signed lateral offset. The
+    // existing free-position operation still uses both projection drivers.
+    let lateral = if let Some(value) = input.get("lateral_offset_mm") {
+        if view != "top"
+            || base.spec.chainstay_layout == "legacy_yoke"
+            || !id.starts_with("bend:chainstay_")
+            || drivers.len() != 2
+            || !drivers[1].ends_with("/offset_y_mm")
+        {
+            return Err(CoreError::validation(
+                "Expected an editable chainstay bend in plan view",
+            ));
+        }
+        Some(
+            value
+                .as_f64()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| CoreError::validation("Invalid lateral bend offset"))?,
+        )
+    } else {
+        None
+    };
     let g = &frame(&base.doc)["geometry"];
     let active = &input["values"];
     let mut q: Vec<_> = drivers
@@ -644,7 +666,16 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
     let mut updated = base.doc.clone();
     let mut point3 = p(&entry["point"]);
     let mut scales = vec![1.; drivers.len()];
-    for _ in 0..6 {
+    let iterations = if let Some(offset) = lateral {
+        q[1] = offset;
+        if q != original {
+            (updated, pos, _) = trial(&q, None)?;
+        }
+        0
+    } else {
+        6
+    };
+    for _ in 0..iterations {
         let r = [target[0] - pos[0], target[1] - pos[1]];
         if dot(r, r) < 0.0004 {
             break;
@@ -709,7 +740,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         }
         (updated, pos, point3) = trial(&q, None)?;
     }
-    if input["snap"] == true {
+    if lateral.is_none() && input["snap"] == true {
         let measured = super::preview(&updated, view, resources)?;
         let mut targets = json!({});
         for (i, d) in drivers.iter().enumerate() {
