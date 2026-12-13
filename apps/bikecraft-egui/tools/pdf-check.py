@@ -53,7 +53,8 @@ def check(browser, url, directory, lang, width):
         page.wait_for_timeout(650)  # let the new preview settle
         capture(state)
         with page.expect_download(timeout=30000) as download:
-            page.mouse.click(width - 190, 546, delay=200)
+            # The English dimensions label wraps onto a second line.
+            page.mouse.click(width - 120, 562 if lang == "en" else 546, delay=200)
         path = Path(f"{prefix}-{state}.pdf")
         download.value.save_as(path)
         files.append(path.read_bytes())
