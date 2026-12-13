@@ -65,7 +65,7 @@ SUPPORTED_PLAN_PROFILES = frozenset({
 })
 # Kept for callers of the first version of this module.
 SUPPORTED_PLAN_PROFILE = 'explicit-general-graph-v1'
-SUPPORTED_BODY_KINDS = ('revolution', 'fitted_tube', 'bb_shell', 'bent_tube', 'custom_fillet',
+SUPPORTED_BODY_KINDS = ('revolution', 'fitted_tube', 'drilled', 'bb_shell', 'bent_tube', 'custom_fillet',
                         'oval_loft', 'section_loft', 'dropout_plate', 'mounting_plate', 'open_bucket')
 SUPPORTED_SUFFIXES = ('.step', '.stp')
 
@@ -817,8 +817,34 @@ def _validate_open_bucket(name, label, body):
     return SolidSpec(name, 'open_bucket', data, volume, [list(lower), list(upper)], center_mm=centre)
 
 
+def _validate_drilled(name, label, body):
+    base, holes = body.get('base'), body.get('holes')
+    if not isinstance(base, dict) or base.get('kind') not in (
+            'revolution', 'bb_shell', 'bent_tube', 'custom_fillet', 'oval_loft', 'section_loft'):
+        _unsupported(f'{label}: unsupported port host.')
+    stock = _VALIDATORS[base['kind']](name, label, base)
+    if not isinstance(holes, list) or not holes:
+        _unsupported(f'{label}: missing port holes.')
+    for hole in holes:
+        if not isinstance(hole, dict):
+            _unsupported(f'{label}: invalid port.')
+        _point(hole.get('center_mm'), label)
+        axis = _unit_direction(hole.get('axis'), label)
+        long = _unit_direction(hole.get('long_axis'), label)
+        if abs(_dot(axis, long)) > 1e-9:
+            _unsupported(f'{label}: slot direction must be perpendicular to the tool.')
+        for key in ('length_mm', 'width_mm', 'depth_mm'):
+            _number(hole.get(key), label, positive=True)
+        if not 0 <= _number(hole.get('end_radius_mm'), label) <= min(hole['length_mm'], hole['width_mm']) / 2:
+            _unsupported(f'{label}: invalid port corner radius.')
+    return SolidSpec(name, 'drilled', {'stock': stock, 'holes': holes}, stock.volume_mm3, stock.bbox_mm,
+                     bbox_tolerance_mm=max(.001, stock.bbox_tolerance_mm),
+                     volume_tolerance=max(1e-5, stock.volume_tolerance))
+
+
 _VALIDATORS = {
     'fitted_tube': _validate_fitted_tube,
+    'drilled': _validate_drilled,
     'revolution': _validate_revolution,
     'bb_shell': _validate_bb_shell,
     'bent_tube': _validate_bent_tube,
@@ -882,7 +908,7 @@ def _load_ocp():
         import OCP
         from OCP.Bnd import Bnd_Box
         from OCP.BRep import BRep_Builder
-        from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+        from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
         from OCP.BRepBndLib import BRepBndLib
         from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace,
                                         BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeWire)
@@ -1205,6 +1231,47 @@ def _make_open_bucket(ocp, spec):
     return _single_solid(ocp, _checked(cut, spec.name, 'hollow the bucket'), spec.name)
 
 
+def _port_tool(ocp, hole, label):
+    # Same finite inward sweep as bikecraft-cad's hole_tool, including tool tilt and slot rotation.
+    axis, long = hole['axis'], hole['long_axis']
+    a, b, r = hole['length_mm'] / 2, hole['width_mm'] / 2, hole['end_radius_mm']
+    lead = 1 + 2 * max(a, b)
+    top = _add(hole['center_mm'], _scale(axis, lead))
+    edges = []
+    for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        x, y = sx * (a - r), sy * (b - r)
+        if r:
+            edges.append(dict(kind='arc', center=(x, y), radius=r, start_deg=90 * i, sweep_deg=90))
+        if i % 2 == 0 and x:
+            edges.append(dict(kind='line', start=(x, sy * b), end=(-x, sy * b)))
+        if i % 2 and y:
+            edges.append(dict(kind='line', start=(sx * a, y), end=(sx * a, -y)))
+    plane = dict(origin_mm=top, tangent=axis, axis_u=long, axis_v=_cross(axis, long), edges=edges)
+    wire = _outline_wire(ocp, plane, 'edges')
+    face = _checked(ocp['BRepBuilderAPI_MakeFace'](wire, True), label, 'build port face')
+    sweep = ocp['gp_Vec'](*_scale(axis, -lead - hole['depth_mm']))
+    return _checked(ocp['BRepPrimAPI_MakePrism'](face, sweep), label, 'extrude port')
+
+
+def _make_drilled(ocp, spec):
+    stock = spec.data['stock']
+    shape = make_solid(ocp, stock)
+    if not stock.matches(_measure(ocp, shape, stock.name, True)):
+        raise StepOcpError(f'{stock.name}: invalid stock before drilling.')
+    # Check each finite tool crosses exactly one wall. Subtract the measured plug
+    # from the independent stock estimate before matching the reopened STEP.
+    spec.volume_mm3 = stock.volume_mm3
+    for hole in spec.data['holes']:
+        label = f"{spec.name} port {hole.get('id', '')}"
+        tool = _port_tool(ocp, hole, label)
+        plug = _checked(ocp['BRepAlgoAPI_Common'](shape, tool), label, 'intersect port')
+        if len(_solids(ocp, plug)) != 1:
+            _unsupported(f'{label}: expected a single wall crossing.')
+        spec.volume_mm3 -= _measure(ocp, plug, label, True)['volume_mm3']
+        shape = _single_solid(ocp, _checked(ocp['BRepAlgoAPI_Cut'](shape, tool), label, 'cut port'), label)
+    return shape
+
+
 def _make_fitted_tube(ocp, spec):
     solid = _make_revolution(ocp, spec)
     for start, end, r1, r2 in spec.data['cuts']:
@@ -1219,6 +1286,7 @@ def _make_fitted_tube(ocp, spec):
 
 _BUILDERS = {
     'fitted_tube': _make_fitted_tube,
+    'drilled': _make_drilled,
     'revolution': _make_revolution,
     'bb_shell': _make_revolution,
     'bent_tube': _make_sweep,
@@ -1316,7 +1384,8 @@ def build_step(plan: object, destination: str | os.PathLike[str], *,
 
 def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, source_sha256):
     shapes = []
-    precise = any(spec.kind == 'section_loft' and any(piece['mode'] == 'smooth' for piece in spec.data['pieces'])
+    precise = any(spec.kind == 'drilled' or (spec.kind == 'section_loft' and any(
+                      piece['mode'] == 'smooth' for piece in spec.data['pieces']))
                   for spec in specs)
     for spec in specs:
         shape = make_solid(ocp, spec)
@@ -1392,8 +1461,8 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
 def plan_from_document(document: object, cope_tube_ends: bool = False) -> dict:
     """Resolve a saved BikeCraft document to its CAD plan.
 
-    The plan adapter is the existing pure Python/JSON resolution used by the
-    FreeCAD exporter; it neither imports nor starts FreeCAD or SolidCraft.
+    Port guides and requested copes use the native CAD plan, which supplies the
+    finite cutting tools. Plain exports retain the shared FreeCAD adapter.
     """
     if not isinstance(document, dict):
         _unsupported('Direct STEP document input must be a JSON object.')
@@ -1405,15 +1474,37 @@ def plan_from_document(document: object, cope_tube_ends: bool = False) -> dict:
         unsupported = [label for field, label in labels.items() if geometry.get(field)]
         if unsupported:
             _unsupported('Direct STEP cannot export ' + ' and '.join(unsupported) + '.')
-    if cope_tube_ends:
+    cables = document.get('cables') if 'assembly_version' in document else None
+    if cables or cope_tube_ends:
         from . import native_runtime
+        guides = []
+        if cables:
+            if not isinstance(cables, dict) or cables.get('routes'):
+                _unsupported('Direct STEP supports cable ports without routes only.')
+            guides = cables.get('guides')
+            if not isinstance(guides, list) or not guides:
+                _unsupported('Direct STEP needs port guides in cables.guides.')
+            for guide in guides:
+                if not isinstance(guide, dict) or guide.get('kind') != 'port':
+                    _unsupported('Direct STEP supports only port guides in cables.guides.')
+
+        if document.get('accessories'):
+            _unsupported('Direct STEP does not support attached accessories.')
         try:
-            plan = native_runtime.run('project.cad_plan', {'document': document, 'cope_tube_ends': True})
+            plan = native_runtime.run('project.cad_plan', {'document': document, 'cope_tube_ends': cope_tube_ends})
         except native_runtime.NativeCoreError as exc:
-            raise UnsupportedStepData(f'Cannot cope tube ends: {exc}') from exc
-        tubes = [body for body in plan['bodies'] if body['name'] in ('top_tube', 'down_tube')]
-        if not tubes or any(body['kind'] != 'fitted_tube' for body in tubes):
-            _unsupported('Cannot cope tube ends for this project. ' + ' '.join(plan.get('limitations', [])))
+            raise UnsupportedStepData(f'Cannot apply the requested STEP cuts: {exc}') from exc
+        if guides:
+            for marker in plan.get('features', {}).get('markers', []):
+                _unsupported(f"Port {marker['id']}: {marker['reason']}")
+            drilled = {h['id'] for b in plan['bodies'] if b['kind'] == 'drilled' for h in b['holes']}
+            for guide in guides:
+                if guide.get('id') not in drilled:
+                    _unsupported(f"Port {guide.get('id')} cannot be cut on this host.")
+        if cope_tube_ends:
+            tubes = [body for body in plan['bodies'] if body['name'] in ('top_tube', 'down_tube')]
+            if not tubes or any(body['kind'] != 'fitted_tube' for body in tubes):
+                _unsupported('Cannot cope tube ends for this project. ' + ' '.join(plan.get('limitations', [])))
         return plan
     from .freecad_plan import make_freecad_plan
 
