@@ -15,7 +15,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     web = tmp_path / "web"
     out = tmp_path / "stage"
     for filename in (
-        "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "export-worker.js",
+        "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "export-worker.js", "a11y-bridge.js",
         "export/bikecraft_export.js", "export/bikecraft_export_bg.wasm",
         "fonts/DejaVuSans-subset.ttf", "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
         "i18n/lang.en.json", "index.html",
@@ -38,6 +38,8 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     assert "worker-src 'self'" in csp
     assert "frame-ancestors 'none'" in csp
     html = (out / "index.html").read_text()
+    glue = next((out / "a").glob("*/bikecraft.js"))
+    assert glue.with_name("a11y-bridge.js").read_bytes() == b"fixture"
     for script in re.findall(r"<script[^>]*>(.*?)</script>", html, re.DOTALL):
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         assert f"'sha256-{digest}'" in script_src

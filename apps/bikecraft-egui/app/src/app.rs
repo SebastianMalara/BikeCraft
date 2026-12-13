@@ -434,6 +434,7 @@ pub struct Toast {
     pub text: String,
     pub kind: ToastKind,
     pub at: f64,
+    pub(crate) paused_at: Option<f64>,
     pub undo: Option<u64>,
 }
 
@@ -447,6 +448,7 @@ pub enum Prompt {
 }
 
 pub struct BikeCraftApp {
+    pub(crate) announcements: crate::a11y::Announcements,
     pub engine: Engine,
     pub settings: Settings,
     #[cfg(target_family = "wasm")]
@@ -649,6 +651,7 @@ impl BikeCraftApp {
             dialog_focus: DialogFocus::default(),
             about_open: false,
             wizard: None,
+            announcements: Default::default(),
             toasts: Vec::new(),
             prompt: None,
             close_after_save: None,
@@ -820,7 +823,8 @@ impl BikeCraftApp {
         let text = text.into();
         // The same message again restarts its timer instead of stacking.
         self.toasts.retain(|t| t.text != text);
-        self.toasts.push(Toast { text, kind, at: now_ms(), undo: None });
+        self.announcements.toast = true;
+        self.toasts.push(Toast { text, kind, at: now_ms(), paused_at: None, undo: None });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
@@ -1229,6 +1233,7 @@ impl BikeCraftApp {
 
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
+        self.announcements.retry();
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             if !self.panel_pending() {
@@ -1493,6 +1498,7 @@ impl BikeCraftApp {
     }
 
     pub fn form_action(&mut self, key: &str) {
+        self.announcements.retry();
         if key == "edit_profile" {
             if self.panel_pending() {
                 return;
@@ -1721,6 +1727,7 @@ impl BikeCraftApp {
             Action::Undo => {
                 if self.drag.is_none() && self.doc().history.can_undo() {
                     self.go_to(self.doc().history.current() - 1);
+                    self.announcements.status(self.lang().t("undo"));
                 }
             }
             Action::Redo => {
@@ -2431,6 +2438,7 @@ impl BikeCraftApp {
         crate::project_windows::show(self, ui);
         crate::chrome::toasts(self, ui);
         crate::export_job::show(self, ui);
+        crate::a11y::update(self, &ctx);
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]

@@ -50,7 +50,7 @@ fn lead_colour(t: &Tokens, lead: Lead) -> egui::Color32 {
 
 /// Paint the column in `free` (bottom-right anchored) on the tooltip layer; returns the
 /// index of the clicked toast and whether its action was clicked.
-pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> Option<(usize, bool)> {
+pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause: impl FnMut(usize)) -> Option<(usize, bool)> {
     let t = theme::tokens(ui.ctx());
     let layer = egui::LayerId::new(egui::Order::Tooltip, Id::NULL.with("toasts"));
     let painter = ui.ctx().layer_painter(layer);
@@ -71,10 +71,17 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> Option<(usize, bool)> {
         let dot = pos2(r.left() + 14.0, r.top() + 9.0 + galley.size().y.min(18.0) / 2.0);
         painter.circle_filled(dot, 3.5, lead_colour(&t, item.lead));
         painter.galley(pos2(r.left() + 28.0, r.top() + 9.0), galley, t.text);
+        // Keep ids stable as older notifications above this one expire.
+        let id = Id::NULL.with(("toast", item.text));
+        let body = ui.interact(r, id, Sense::hover());
+        body.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, item.text));
+        let mut paused = body.contains_pointer();
         if let Some((label, action)) = item.action.zip(action) {
             let rect = Rect::from_min_size(pos2(r.right() - 34.0 - action_w, r.top() + 4.0), vec2(action_w, 30.0));
-            let response = ui.interact(rect, Id::NULL.with(("toast-action", i, item.text)), Sense::click());
+            let response = ui.interact(rect, id.with("action"), Sense::click());
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+            ui.ctx().accesskit_node_builder(response.id, |n| n.set_description(item.text));
+            paused |= response.has_focus();
             if response.hovered() || response.has_focus() {
                 painter.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.hover);
             }
@@ -87,10 +94,11 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item]) -> Option<(usize, bool)> {
         // × with the countdown ring.
         let c = pos2(r.right() - 18.0, r.top() + 19.0);
         let close = Rect::from_center_size(c, vec2(24.0, 24.0));
-        let resp = ui
-            .interact(close, Id::NULL.with(("toast-close", i, item.text)), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "×"));
+        let resp = ui.interact(close, id.with("close"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_label));
+        if paused || resp.has_focus() {
+            pause(i);
+        }
         if resp.hovered() {
             painter.circle_filled(c, 10.0, t.hover);
         }

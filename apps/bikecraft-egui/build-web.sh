@@ -31,7 +31,7 @@ wasm-bindgen --target web --no-typescript --out-dir "$out" \
   --out-name bikecraft "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release-wasm/bikecraft.wasm"
 wasm-bindgen --target web --no-typescript --out-dir "$out/export" \
   --out-name bikecraft_export "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release-wasm/bikecraft_export_wasm.wasm"
-cp web/index.html web/export-worker.js "$out/"
+cp web/index.html web/export-worker.js web/a11y-bridge.js "$out/"
 # The component catalogue stays out of the startup module: index.html fetches it
 # beside the module while the module downloads (app/src/engine.rs).
 cp ../../src/bikecraft/data/catalog.json "$out/"
@@ -60,7 +60,7 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
   optimize "$export_wasm"
 fi
 for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" \
-  "$out/export-worker.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
+  "$out/export-worker.js" "$out/a11y-bridge.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
   [ -f "$f" ] || continue
   gzip -9 -k -f "$f"
   if command -v brotli >/dev/null; then brotli -f -q 11 -k "$f"; fi

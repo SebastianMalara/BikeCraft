@@ -371,6 +371,7 @@ export function fetch_fonts() {
                     if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
                         panel.error = Some(text);
                     } else {
+                        app.toast(&text, true);
                         STATE.with_borrow_mut(|s| s.error = Some(text));
                     }
                 }

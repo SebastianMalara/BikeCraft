@@ -1,6 +1,7 @@
 //! BikeCraft's egui app (UI plan U1: shell). One UI for the native app and Online
 //! (WebAssembly); see `docs/planning/ui-solidcraft-style.md`.
 
+mod a11y;
 pub mod app;
 pub mod archive;
 pub mod bottom;
@@ -16,6 +17,8 @@ pub mod forms;
 pub mod home;
 pub mod i18n;
 pub mod io;
+#[cfg(target_family = "wasm")]
+mod web_a11y;
 // P1's test-only `StudyWindow::selection` serves `tests/kinematics.rs`, which includes the module itself.
 #[cfg_attr(test, allow(dead_code))]
 pub mod kinematics;
@@ -59,6 +62,8 @@ impl EframeApp {
         let stored = settings.clone();
         // Environment overrides (theme, lang, scale) differ from `stored` and get written.
         let mut app = BikeCraftApp::new(&cc.egui_ctx, settings, native_menu);
+        #[cfg(target_family = "wasm")]
+        web_a11y::install(&cc.egui_ctx);
         // The 3D view (U4 P5) may render with wgpu; tests run without it.
         app.wgpu = cc.wgpu_render_state.clone();
         Self {
@@ -73,6 +78,10 @@ impl EframeApp {
 impl eframe::App for EframeApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.app.ui(ui);
+        #[cfg(target_family = "wasm")]
+        {
+            ui.ctx().plugin::<web_a11y::Bridge>().lock().lang = self.app.lang().code();
+        }
         #[cfg(target_family = "wasm")]
         if self.host_wake.is_some() {
             selfhost::frame(&mut self.app);

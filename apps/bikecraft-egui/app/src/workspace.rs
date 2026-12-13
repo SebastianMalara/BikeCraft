@@ -712,6 +712,13 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let unit = if sd::is_angle(p.id) { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
         let value = format!("{}{unit}", app.value_text(p.id, p.value));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{name} {value}")));
+        ui.ctx().accesskit_node_builder(resp.id, |n| {
+            n.set_value(value.as_str());
+            n.set_numeric_value(p.value);
+            if !editable {
+                n.set_read_only();
+            }
+        });
         let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
         let resp = resp.on_hover_text(format!("{name} {value}\n{hint}\n{}", lang.t("reading_line_hint")));
         if editable && (resp.hovered() || resp.dragged()) {
@@ -1053,6 +1060,9 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
 
 pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &str) {
     let head = Rect::from_min_size(rect.min, vec2(rect.width(), panels::HEADER_HEIGHT));
+    let heading = ui.interact(head, ui.unique_id().with(("heading", title)), Sense::hover());
+    heading.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, title));
+    crate::a11y::heading(ui, heading.id, title);
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     let clip = Rect::from_min_max(head.min, pos2(head.right() - 64.0, head.bottom()));
     ui.painter().with_clip_rect(clip).text(
@@ -1075,6 +1085,7 @@ pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: b
     let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 24.0));
     let resp = ui.interact(handle, Id::NULL.with(("panel-resize", tree)), Sense::drag());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, app.lang().t("resize_panel")));
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_numeric_value(rect.width().into()));
     let live = resp.hovered() || resp.dragged();
     grip(ui, &app.tokens, x, rect.center().y, live);
     if live {

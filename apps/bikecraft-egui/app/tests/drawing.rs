@@ -469,7 +469,8 @@ fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
     a.form_select("station", "s1".into());
     settle(&mut h);
     let count = steps(&mut h).len();
-    let at = h.get_by_label("W").rect().center();
+    let width = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().label.clone();
+    let at = h.get_by_label(&format!("W — {width}")).rect().center();
     let before = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().value.clone();
     drag(&mut h, at, at + egui::vec2(-16., 0.));
     assert_eq!(steps(&mut h).len(), count + 1);

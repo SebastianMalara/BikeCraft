@@ -50,7 +50,7 @@ pub struct TemplatesWindow {
     pub kind: &'static str,
     /// A template file read for **Apply template**: name and contents.
     pub candidate: Option<(String, Value)>,
-    save_error: Option<String>,
+    pub(crate) save_error: Option<String>,
     pub status: String,
     pub error: Option<String>,
 }
@@ -350,6 +350,7 @@ impl BikeCraftApp {
     }
 
     fn template_error(&mut self, message: String) {
+        self.announcements.retry();
         let w = self.templates.get_or_insert_with(TemplatesWindow::default);
         w.error = Some(message);
     }
@@ -391,6 +392,7 @@ impl BikeCraftApp {
             Ok(template) => {
                 let w = self.templates.get_or_insert_with(TemplatesWindow::default);
                 w.error = None;
+                self.announcements.status(&label);
                 w.candidate = Some((label, template));
             }
             Err(e) => {
@@ -505,7 +507,7 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let width = (viewport.width() - 40.0).clamp(160.0, 560.0);
     egui::Modal::new(Id::NULL.with("project-templates")).show(&ctx, |ui| {
         ui.set_width(width);
-        ui.label(RichText::new(lang.t("template.title")).font(theme::font_semibold(size::FONT_HEADING)));
+        crate::chrome::modal_title(ui, lang.t("template.title"));
         egui::ScrollArea::vertical().max_height((viewport.height() - 120.0).max(80.0)).auto_shrink([false, true]).show(ui, |ui| {
             ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(8.0);
@@ -554,20 +556,23 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ui.add_space(10.0);
                 ui.separator();
                 ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
-                ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
-                egui::ComboBox::from_id_salt("template-kind")
+                let label = ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
+                let combo = egui::ComboBox::from_id_salt("template-kind")
                     .width((width - 20.0).min(260.0))
                     .selected_text(template_kind_label(lang, w.kind))
                     .show_ui(ui, |ui| {
                         for kind in templates::KINDS {
                             let enabled = assembly || !templates::needs_assembly(kind);
                             ui.add_enabled_ui(enabled, |ui| {
-                                if ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind)).clicked() {
+                                let option = ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind));
+                                crate::a11y::option(&option, w.kind == *kind);
+                                if option.clicked() {
                                     w.kind = *kind;
                                 }
                             });
                         }
                     });
+                crate::a11y::choice(combo, label.id);
                 let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
                 ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));
                 ui.horizontal_wrapped(|ui| {
@@ -639,7 +644,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 560.0);
     egui::Modal::new(Id::NULL.with("encrypted-share")).show(&ctx, |ui| {
         ui.set_width(width);
-        ui.label(RichText::new(lang.t("share.entry")).font(theme::font_semibold(size::FONT_HEADING)));
+        crate::chrome::modal_title(ui, lang.t("share.entry"));
         ui.label(RichText::new(lang.t("share.help")).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(8.0);
         ui.label(RichText::new(lang.t("share.exportHeading")).font(theme::font_semibold(size::FONT_BODY)));
@@ -655,7 +660,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             export = true;
         }
         if !w.key_out.is_empty() {
-            ui.label(RichText::new(lang.t("share.exportKey")).size(size::FONT_SMALL));
+            let label = ui.label(RichText::new(lang.t("share.exportKey")).size(size::FONT_SMALL));
             ui.horizontal(|ui| {
                 let mut shown = w.key_out.clone();
                 ui.add(
@@ -663,7 +668,8 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         .id(Id::NULL.with("share-key-out"))
                         .font(egui::TextStyle::Monospace)
                         .desired_width((width - 120.0).max(160.0)),
-                );
+                )
+                .labelled_by(label.id);
                 if widgets::button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, true).clicked() {
                     ui.ctx().copy_text(w.key_out.clone());
                     w.status = lang.t("share_key_copied").to_string();
@@ -681,14 +687,16 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                 let name = w.file.as_ref().map_or_else(|| lang.t("share_no_file").to_string(), |(n, _)| n.clone());
                 ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
             });
-            ui.label(RichText::new(lang.t("share.importKey")).size(size::FONT_SMALL));
-            let key = ui.add(
-                egui::TextEdit::singleline(&mut w.key_in)
-                    .id(Id::NULL.with("share-key-in"))
-                    .font(egui::TextStyle::Monospace)
-                    .char_limit(64)
-                    .desired_width(f32::INFINITY),
-            );
+            let label = ui.label(RichText::new(lang.t("share.importKey")).size(size::FONT_SMALL));
+            let key = ui
+                .add(
+                    egui::TextEdit::singleline(&mut w.key_in)
+                        .id(Id::NULL.with("share-key-in"))
+                        .font(egui::TextStyle::Monospace)
+                        .char_limit(64)
+                        .desired_width(f32::INFINITY),
+                )
+                .labelled_by(label.id);
             let ready = w.file.is_some() && !w.key_in.trim().is_empty();
             if ready && key.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 import = true;
@@ -751,20 +759,22 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
     egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
         ui.set_width(width);
-        ui.label(RichText::new(lang.t("inspector.archive")).font(theme::font_semibold(size::FONT_HEADING)));
+        crate::chrome::modal_title(ui, lang.t("inspector.archive"));
         let retention = if crate::commands::WEB { "archive_retention" } else { "archive_retention_native" };
         ui.label(RichText::new(lang.t(retention)).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(8.0);
         if has_doc {
-            ui.label(RichText::new(lang.t("archive.note")).size(size::FONT_SMALL));
-            let note = ui.add_enabled(
-                !saving,
-                egui::TextEdit::singleline(&mut w.note)
-                    .id(Id::NULL.with("archive-note"))
-                    .char_limit(archive::NOTE_MAX)
-                    .desired_width(f32::INFINITY)
-                    .hint_text(&doc_name),
-            );
+            let label = ui.label(RichText::new(lang.t("archive.note")).size(size::FONT_SMALL));
+            let note = ui
+                .add_enabled(
+                    !saving,
+                    egui::TextEdit::singleline(&mut w.note)
+                        .id(Id::NULL.with("archive-note"))
+                        .char_limit(archive::NOTE_MAX)
+                        .desired_width(f32::INFINITY)
+                        .hint_text(&doc_name),
+                )
+                .labelled_by(label.id);
             let enter = note.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.label(RichText::new(lang.t("archive.noteHelp")).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
@@ -777,13 +787,15 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         ui.separator();
         ui.label(RichText::new(lang.t("archive.list")).font(theme::font_semibold(size::FONT_BODY)));
         ui.horizontal(|ui| {
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut w.query)
-                    .id(Id::NULL.with("archive-query"))
-                    .char_limit(archive::QUERY_MAX)
-                    .desired_width((width - 120.0).max(120.0))
-                    .hint_text(lang.t("archive.searchLabel")),
-            );
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut w.query)
+                        .id(Id::NULL.with("archive-query"))
+                        .char_limit(archive::QUERY_MAX)
+                        .desired_width((width - 120.0).max(120.0))
+                        .hint_text(lang.t("archive.searchLabel")),
+                )
+                .accessible_name(lang.t("archive.searchLabel"));
             if field.changed() || (field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 search = true;
             }
