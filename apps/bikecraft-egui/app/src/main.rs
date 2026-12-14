@@ -6,8 +6,19 @@ fn main() -> eframe::Result {
     let size = bikecraft_egui::app::env("size")
         .and_then(|s| s.split_once('x').and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?])))
         .unwrap_or([1650.0, 962.0]);
+    // Without an icon eframe puts its own logo in the Dock and the taskbar. On macOS an
+    // empty one keeps the bundle's BikeCraft.icns; elsewhere the window takes the small icon.
+    let icon = if cfg!(target_os = "macos") {
+        egui::IconData::default()
+    } else {
+        eframe::icon_data::from_png_bytes(include_bytes!("../../packaging/icon/bikecraft-window.png")).expect("window icon")
+    };
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size(size).with_min_inner_size([960.0, 640.0]).with_title("BikeCraft"),
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(size)
+            .with_min_inner_size([960.0, 640.0])
+            .with_title("BikeCraft")
+            .with_icon(icon),
         persist_window: false,
         ..Default::default()
     };
