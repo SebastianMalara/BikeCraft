@@ -5,8 +5,9 @@
 #   build-icons.sh icns <file.icns>   macOS bundle icon (build-app.sh)
 #   build-icons.sh hicolor <dir>      <dir>/<n>x<n>/apps/bikecraft.png (build-packages.sh)
 #   build-icons.sh                    rewrites the committed bikecraft.ico (Windows exe
-#                                     resource and installer) and bikecraft-window.png
-#                                     (runtime window icon); run it after editing an SVG.
+#                                     resource and installer), bikecraft-window.png
+#                                     (runtime window icon) and favicon.ico (Online, with
+#                                     icon-small.svg as its SVG icon); run it after editing an SVG.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 
@@ -38,6 +39,7 @@ case "$#:${1:-}" in
     # magick writes every entry as 32-bit BMP, which every Windows and NSIS version reads.
     magick "$tmp/16.png" "$tmp/24.png" "$tmp/32.png" "$tmp/48.png" "$tmp/64.png" "$tmp/128.png" "$tmp/256.png" \
       "$here/bikecraft.ico"
+    magick "$tmp/16.png" "$tmp/32.png" "$tmp/48.png" "$here/favicon.ico"
     rsvg-convert -w 64 -h 64 "$here/icon-small.svg" -o "$here/bikecraft-window.png"
     rm -rf "$tmp" ;;
   *) echo "Usage: $0 [icns <file.icns> | hicolor <dir>]" >&2; exit 2 ;;
