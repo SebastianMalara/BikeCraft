@@ -28,7 +28,11 @@ check_snapshot() {
 check_snapshot
 unset OCCT_ROOT CADRUM_BUNDLE_RUNTIME
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
-export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS='-C link-arg=-static -C link-arg=-Wl,--allow-multiple-definition -C strip=symbols'
+# Encoded flags override the per-target ones, so the static-link flags go in with the path remaps.
+unset CARGO_ENCODED_RUSTFLAGS
+CARGO_ENCODED_RUSTFLAGS=$(RUSTFLAGS='-C link-arg=-static -C link-arg=-Wl,--allow-multiple-definition -C strip=symbols' \
+    sh "$repo/scripts/rust-remap-flags.sh")
+export CARGO_ENCODED_RUSTFLAGS
 export CARGO_PROFILE_RELEASE_LTO=off
 cargo build --locked --release --target "$target" -p bikecraft-egui --bin bikecraft
 check_snapshot

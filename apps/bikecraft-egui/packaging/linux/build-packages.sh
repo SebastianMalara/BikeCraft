@@ -69,7 +69,9 @@ inputs="$stage/build-inputs-$target.txt"
 fingerprint=$(sha256sum "$inputs" | cut -d ' ' -f1)
 export OCCT_ROOT="$archive_dir/$fingerprint"
 
-cargo build --locked --release --features linux-package --target "$target" -p bikecraft-egui --bin bikecraft-linux
+# Keep checkout, registry and toolchain paths out of the executable (not in the OCCT key).
+CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
+    cargo build --locked --release --features linux-package --target "$target" -p bikecraft-egui --bin bikecraft-linux
 check_checkout
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)

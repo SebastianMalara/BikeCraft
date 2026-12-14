@@ -59,5 +59,7 @@ prepare_occt() {
 
 build_native() {
   prepare_occt "$1"
-  cargo build --locked -p bikecraft-egui --bin bikecraft --release --features step-source --target "$target"
+  # Keep checkout, registry and toolchain paths out of the executable (not in the OCCT key).
+  CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
+    cargo build --locked -p bikecraft-egui --bin bikecraft --release --features step-source --target "$target"
 }
