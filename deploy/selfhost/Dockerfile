@@ -26,8 +26,8 @@ COPY apps/bikecraft-egui/ apps/bikecraft-egui/
 COPY crates/ crates/
 COPY vendor/cadrum/ vendor/cadrum/
 COPY src/bikecraft/ src/bikecraft/
+COPY scripts/rust-remap-flags.sh scripts/wasm-release-rustc.sh scripts/
 RUN --mount=type=cache,id=bikecraft-egui-${TARGETARCH},target=/cache,sharing=locked \
-    RUSTFLAGS="--remap-path-prefix=/source=/build/source --remap-path-prefix=/usr/local/cargo=/build/cargo" \
     CARGO_TARGET_DIR=/cache BIKECRAFT_REQUIRE_WASM_OPT=1 apps/bikecraft-egui/build-web.sh \
     && apps/bikecraft-egui/tools/check-startup-size.sh /cache/web-dist \
     && cp -R /cache/web-dist /web-dist
@@ -58,8 +58,8 @@ COPY examples/longtail-559-406-frame.json examples/longtail-559-406-study.json e
 COPY crates/ crates/
 COPY vendor/cadrum/ vendor/cadrum/
 COPY src/bikecraft/ src/bikecraft/
-COPY scripts/build_wasm.py scripts/build_macos_wheel.py scripts/build_linux_arm64_wheel.py scripts/build_selfhost_wheel.py scripts/build_static_bundle.py scripts/egui_stage_headers.py scripts/
-COPY apps/bikecraft-egui/app/assets/i18n/studio.*.json apps/bikecraft-egui/app/assets/i18n/
+COPY scripts/build_wasm.py scripts/build_macos_wheel.py scripts/build_linux_arm64_wheel.py scripts/build_selfhost_wheel.py scripts/build_static_bundle.py scripts/egui_stage_headers.py scripts/rust-remap-flags.sh scripts/
+COPY apps/bikecraft-egui/app/assets/i18n/studio.*.json apps/bikecraft-egui/app/assets/i18n/shell-archivio.json apps/bikecraft-egui/app/assets/i18n/
 COPY deploy/selfhost/studio/ deploy/selfhost/studio/
 COPY --from=egui-builder /web-dist /web-dist
 RUN --mount=type=cache,id=bikecraft-cargo-${TARGETARCH},target=/cache,sharing=locked \

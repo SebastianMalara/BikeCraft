@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import sys
 
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
 
@@ -25,6 +27,23 @@ def test_web_build_refuses_to_run_without_wasm_opt_in_the_gate(tmp_path):
     env = {'PATH': '/usr/bin:/bin', 'BIKECRAFT_REQUIRE_WASM_OPT': '1', 'CARGO_TARGET_DIR': str(tmp_path)}
     result = subprocess.run(['sh', str(EGUI / 'build-web.sh')], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 1 and 'WARNING: wasm-opt' in result.stderr
+
+
+def test_wasm_release_crate_metadata_keeps_features_but_drops_checkout(tmp_path):
+    wrapper = EGUI.parents[1] / 'scripts/wasm-release-rustc.sh'
+    for checkout, cargo_metadata in [('a', '84e99e0e'), ('a much longer checkout', 'b2dc17f0')]:
+        root = tmp_path / checkout
+        (root / 'scripts').mkdir(parents=True)
+        local_wrapper = shutil.copy2(wrapper, root / 'scripts')
+        env = {**os.environ, 'BIKECRAFT_RUSTC_WRAPPER': '', 'CARGO_PKG_VERSION': '0.3.0',
+               'CARGO_MANIFEST_DIR': str(root / 'crates/bikecraft-core')}
+        for feature in ('feature="wasm"', 'feature="native"'):
+            args = subprocess.check_output(
+                [local_wrapper, sys.executable, '-c', 'import json, sys; print(json.dumps(sys.argv[1:]))',
+                 '-C', f'metadata={cargo_metadata}', '--cfg', feature],
+                env=env, text=True,
+            )
+            assert json.loads(args) == ['-C', f'metadata=crates/bikecraft-core@0.3.0,{feature}', '--cfg', feature]
 
 
 def test_retired_preview_worker_redirects_every_path_to_production():

@@ -136,22 +136,10 @@ def run_version(command: list[str]) -> str:
 
 
 def rust_remap_env(source: Path, env: dict[str, str]) -> dict[str, str]:
-    """Keep checkout, Rust toolchain and cargo registry paths out of WASM."""
-    prefixes = {str(Path.home())}
-    try:
-        prefixes.add(str(Path.home().resolve()))
-    except OSError:
-        pass
-    try:
-        sysroot = Path(subprocess.check_output(["rustc", "--print", "sysroot"], text=True, timeout=20).strip())
-        prefixes.add(str(sysroot.parents[2]))
-    except (OSError, subprocess.SubprocessError, IndexError):
-        pass
-    encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
-    flags = env.get("RUSTFLAGS", "").split() if encoded is None else encoded.split("\x1f") if encoded else []
-    flags.extend(f"--remap-path-prefix={prefix}=/build/home" for prefix in sorted(prefixes) if prefix)
-    flags.append(f"--remap-path-prefix={source}=/build/source")
-    return {**env, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
+    """Use the same source path mappings as the egui web build."""
+    flags = subprocess.check_output(["sh", "scripts/rust-remap-flags.sh"],
+                                    cwd=source, env=env, text=True, timeout=20)
+    return {**env, "CARGO_ENCODED_RUSTFLAGS": flags}
 
 
 def parse_assets(source: Path) -> dict[str, tuple[str, str]]:

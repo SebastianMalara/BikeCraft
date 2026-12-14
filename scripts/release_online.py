@@ -47,7 +47,6 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from build_static_bundle import rust_remap_env
 from stage_egui_online import RETIRED_STUDIO
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -412,7 +411,7 @@ def main() -> int:
                 raise ReleaseError("No Cloudflare account: set CLOUDFLARE_ACCOUNT_ID or pass --account-id.")
 
         step("2. Build from the committed tree")
-        run(["sh", "apps/bikecraft-egui/build-web.sh"], env=rust_remap_env(ROOT, python_env))
+        run(["sh", "apps/bikecraft-egui/build-web.sh"], env=python_env)
         run(["sh", "apps/bikecraft-egui/tools/check-startup-size.sh", str(target / "web-dist")], env=python_env)
         build_command = [args.python, "scripts/stage_egui_online.py", "--web-dist", str(target / "web-dist"),
                          "--expect-commit", head]

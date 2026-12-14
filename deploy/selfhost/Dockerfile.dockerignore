@@ -1,6 +1,10 @@
 **
 !Cargo.toml
 !Cargo.lock
+!apps/
+!apps/bikecraft-egui/
+!apps/bikecraft-egui/**
+apps/bikecraft-egui/target/
 !pyproject.toml
 !hatch_build.py
 !crates/
@@ -18,6 +22,10 @@ src/bikecraft/studio_assets/wasm/
 !scripts/build_macos_wheel.py
 !scripts/build_linux_arm64_wheel.py
 !scripts/build_selfhost_wheel.py
+!scripts/build_static_bundle.py
+!scripts/egui_stage_headers.py
+!scripts/rust-remap-flags.sh
+!scripts/wasm-release-rustc.sh
 !LICENSE-MIT
 !LICENSE-APACHE
 !NOTICE
@@ -31,9 +39,10 @@ src/bikecraft/studio_assets/wasm/
 !deploy/selfhost/
 !deploy/selfhost/start.py
 !deploy/selfhost/start.sh
+!deploy/selfhost/studio/
+!deploy/selfhost/studio/**
 !examples/
-!examples/longtail-559-406-frame.json
-!examples/longtail-559-406-study.json
+!examples/**
 !scripts/package_selfhost.py
 !scripts/install_local_wheel.py
 !docs/deploy/THIRD-PARTY-NOTICES.txt

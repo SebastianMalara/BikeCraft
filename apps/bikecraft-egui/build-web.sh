@@ -22,6 +22,12 @@ for tool in wasm-opt wasm-split; do
     [ -z "$BIKECRAFT_REQUIRE_WASM_OPT" ] || { echo "build-web.sh: BIKECRAFT_REQUIRE_WASM_OPT is set; stopping." >&2; exit 1; }
   fi
 done
+CARGO_ENCODED_RUSTFLAGS=$(sh ../../scripts/rust-remap-flags.sh)
+# Give Cargo a distinct cache entry for builds using the stable crate metadata.
+CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--cfg=bikecraft_release_metadata"
+BIKECRAFT_RUSTC_WRAPPER=${RUSTC_WRAPPER-${CARGO_BUILD_RUSTC_WRAPPER-}}
+RUSTC_WRAPPER="$(CDPATH= cd ../.. && pwd -P)/scripts/wasm-release-rustc.sh"
+export CARGO_ENCODED_RUSTFLAGS BIKECRAFT_RUSTC_WRAPPER RUSTC_WRAPPER
 : "${CARGO_TARGET_DIR:=target}"
 out="$CARGO_TARGET_DIR/web-dist"
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the

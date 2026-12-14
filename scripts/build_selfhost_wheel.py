@@ -58,16 +58,17 @@ def main():
                ('linux', 'x86_64'): 'x86_64-unknown-linux-gnu'}
     if host not in targets:
         parser.error('Supported builders: macOS arm64, Linux arm64/x86_64.')
-    env = rust_remap_env(ROOT, dict(os.environ))
+    env = dict(os.environ)
     env.pop('BIKECRAFT_WHEEL_LEPTOS', None)
     if sys.platform == 'darwin':
         env['MACOSX_DEPLOYMENT_TARGET'] = '11.0'
+    rust_env = rust_remap_env(ROOT, env)
     with tempfile.TemporaryDirectory(prefix='bikecraft-selfhost-') as temporary:
         workspace = Path(temporary)
         target, staging = (args.target_dir or workspace / 'target').resolve(), workspace / 'runtime'
         staging.mkdir()
         subprocess.run(['cargo', 'build', '--locked', '--release', '--target', targets[host],
-                        '--target-dir', str(target), '-p', 'bikecraft-core-cli'], cwd=ROOT, check=True, env=env)
+                        '--target-dir', str(target), '-p', 'bikecraft-core-cli'], cwd=ROOT, check=True, env=rust_env)
         binary = target / targets[host] / 'release/bikecraft-core-cli'
         if sys.platform == 'darwin':
             from build_macos_wheel import check_native
@@ -82,7 +83,7 @@ def main():
                     or int.from_bytes(header[18:20], 'little') != 62):
                 raise SystemExit('Expected an ELF64 x86_64 executable.')
         shutil.copy2(binary, staging)
-        build_wasm(staging, target_dir=target, env=env)
+        build_wasm(staging, target_dir=target, env=rust_env)
         web_dist = args.egui_dist
         if web_dist is None:
             subprocess.run([ROOT / 'apps/bikecraft-egui/build-web.sh'], check=True,
