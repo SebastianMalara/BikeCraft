@@ -74,15 +74,7 @@ strip -x "$app/Contents/MacOS/BikeCraft" 2>/dev/null || true
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# Placeholder icon from icon.svg.
-set_dir="$staging/BikeCraft.iconset"
-mkdir -p "$set_dir"
-for s in 16 32 128 256 512; do
-  rsvg-convert -w $s -h $s "$here/icon.svg" -o "$set_dir/icon_${s}x${s}.png"
-  rsvg-convert -w $((s * 2)) -h $((s * 2)) "$here/icon.svg" -o "$set_dir/icon_${s}x${s}@2x.png"
-done
-iconutil -c icns "$set_dir" -o "$app/Contents/Resources/BikeCraft.icns"
-rm -rf "$set_dir"
+sh "$here/../icon/build-icons.sh" icns "$resources/BikeCraft.icns"
 
 # Developer ID signing and notarization hook. See README.md in this directory.
 package_bundle() {

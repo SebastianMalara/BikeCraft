@@ -75,7 +75,8 @@ if command -v makensis >/dev/null; then
             printf 'Delete "$INSTDIR\\%s"\n' "${path//\//\\}"
         fi
     done > remove.nsh
-    makensis -V2 -NOCD -DVERSION="$version" -DOUTPUT="$name-setup.exe" "$here/installer.nsi"
+    makensis -V2 -NOCD -DVERSION="$version" -DOUTPUT="$name-setup.exe" -DICON="$here/../icon/bikecraft.ico" \
+        "$here/installer.nsi"
 fi
 mv "$name"* "$out/"
 echo "Packages in $out"
