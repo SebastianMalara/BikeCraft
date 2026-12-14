@@ -12,9 +12,9 @@
 //! - [`history`]: undo and redo over every edit, each step named by its revision.
 //! - [`changes`]: the "changed dimensions" summary between two revisions.
 //! - [`bcad`]: BikeCAD `.bcad` import (port of `bikecraft.bcad` and
-//!   `static_demo/host-imports.js`).
+//!   `the original Online import adapter`).
 //! - [`csv_import`]: CSV geometry import with a mapping preset and explicit units
-//!   (port of `bikecraft.presets` and `static_demo/host-imports.js`).
+//!   (port of `bikecraft.presets` and `the original Online import adapter`).
 //! - [`bikegeocalc`]: geometry-calculator import (file or share link) around the
 //!   core's `import.bikegeocalc`.
 

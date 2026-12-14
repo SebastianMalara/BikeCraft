@@ -20,7 +20,7 @@ from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
 FIXTURES = Path('tests/fixtures/core_contract/v1')
-ASSETS = Path('src/bikecraft/studio_assets')
+ASSETS = Path('tests/fixtures/cnc')
 MITER_DOCUMENT = FIXTURES / 'dropout_miters.json'
 DRILL_DOCUMENT = FIXTURES / 'cnc_boss_drill.json'
 MITER_PROFILE = ASSETS / 'miter-cnc-example.json'
@@ -130,22 +130,3 @@ def test_drill_profiles_cannot_declare_a_productive_scope(claim):
                'end_joint': 'top_head', 'machine': {**machine, 'drill': {**machine['drill'], **claim}}}
     with pytest.raises(native_runtime.NativeCoreError):
         native_runtime.run('frame.miter_cnc', request)
-
-
-def test_studio_download_labels_keep_saying_simulation():
-    """Both G-code download buttons must say 'simulation' in every shipped language."""
-    index = (ASSETS / 'index.html').read_text()
-    for control in ('cnc-gcode', 'cnc-drill-gcode'):
-        button = re.search(rf'<button id="{control}"[^>]*>([^<]*)</button>', index)
-        assert button and 'imulazione' in button.group(1), control
-    stem = {'messages-fr.js': 'simulation', 'messages-pt.js': 'simula', 'messages-es.js': 'simula',
-            'messages-de.js': 'imulation'}
-    for filename, word in stem.items():
-        text = (ASSETS / filename).read_text()
-        for key in ('cnc.gcode', 'cnc.drillGcode'):
-            label = re.search(rf'"{re.escape(key)}": "([^"]*)"', text).group(1)
-            assert word in label, (filename, key, label)
-    text = (ASSETS / 'messages.js').read_text()
-    for key in ('cnc.gcode', 'cnc.drillGcode'):
-        label = re.search(rf'"{re.escape(key)}": \{{"it": "([^"]*)", "en": "([^"]*)"', text)
-        assert 'imulazione' in label.group(1) and 'imulation' in label.group(2), key

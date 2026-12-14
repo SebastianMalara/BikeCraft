@@ -126,8 +126,8 @@ need it.
   If a package needs a change in one of these files, it says so in its
   report. The change lands as a small package-0 follow-up; the package does
   not make it itself.
-- **No Studio or core changes.** Do not touch the JS Studio, `static_demo`,
-  the Online and Self-hosted editions, `examples/` or the Python package. If
+- **No Studio or core changes.** Do not touch the JS Studio, the original
+  Online adapter, the Online edition, `examples/` or the Python package. If
   a package finds a gap in the core, it reports it; it does not work around
   it.
 - **Edits go through the core, the same way Studio sends them.** Use the same

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a local Linux aarch64 wheel with matching native and browser cores.
+"""Build a local Linux aarch64 wheel for the Python CLI and MCP.
 
 The linux_aarch64 tag intentionally makes no manylinux/glibc-baseline claim.
 """
@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from build_wasm import ROOT, build_wasm
+ROOT = Path(__file__).resolve().parents[1]
 
 NATIVE_TARGET = 'aarch64-unknown-linux-gnu'
 
@@ -66,7 +66,6 @@ def main():
         binary = target / NATIVE_TARGET / 'release' / 'bikecraft-core-cli'
         check_native(binary)
         shutil.copy2(binary, staging)
-        build_wasm(staging, target_dir=target)
         if source_revision() != revision:
             raise SystemExit('Source revision changed during Linux wheel build')
         wheel_stage = workspace / 'wheel'

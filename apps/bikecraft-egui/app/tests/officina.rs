@@ -359,7 +359,7 @@ fn pick(h: &mut Harness<'static, State>, name: &str, bytes: Vec<u8>) {
 }
 
 fn machine(name: &str) -> Vec<u8> {
-    fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../src/bikecraft/studio_assets/{name}"))).unwrap()
+    fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../tests/fixtures/cnc/{name}"))).unwrap()
 }
 
 #[test]

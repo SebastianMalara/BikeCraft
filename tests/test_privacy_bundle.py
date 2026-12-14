@@ -9,33 +9,18 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = Path(os.environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
-SOURCE_CONFIG = ROOT / "src/bikecraft/studio_assets" / "privacy-config.json"
+BUNDLE = Path(os.environ.get("BIKECRAFT_ONLINE_BUNDLE", ROOT / "dist" / "bikecraft-online"))
+SOURCE_CONFIG = ROOT / "deploy/online/assets" / "privacy-config.json"
 
 
 def load_build_module():
-    path = ROOT / "scripts" / "build_static_bundle.py"
-    spec = importlib.util.spec_from_file_location("bikecraft_build_static_bundle", path)
+    path = ROOT / "scripts" / "online_bundle.py"
+    spec = importlib.util.spec_from_file_location("bikecraft_online_bundle", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
-
-def collect_source_storage_keys() -> set[str]:
-    return {
-        "bikecraft:preferences:v1",
-        "bikecraft:component-library:v1",
-        "bikecraft:parts:v1",
-        "bikecraft.construction.columns.v1",
-        "bikecraft:visibility-defaults:v1",
-        "bikecraft:studio-builds:v1",
-        "bikecraft.paletteLayout",
-        "bikecraft.palettes",
-        "bikecraft-static-demo-archive-v1",
-        "bikecraft:studio-recovery:v1",
-        "bikecraft:studio-recovery-reload:v1",
-    }
 
 
 def test_privacy_config_is_an_incomplete_template():
@@ -95,24 +80,10 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
         module.load_privacy_config(ROOT, str(path))
 
 
-def test_privacy_sources_cover_real_storage_keys():
-    assets = ROOT / "src/bikecraft/studio_assets"
-    privacy = (assets / "privacy.js").read_text(encoding="utf-8")
-    inventory = (assets / "privacy.html").read_text(encoding="utf-8")
-    source = "\n".join(path.read_text(encoding="utf-8") for path in assets.glob("*.js") if path.name != "privacy.js")
-    source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
-    # The egui Online app writes its own records (My parts) from Rust.
-    source += "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "apps/bikecraft-egui/app/src").rglob("*.rs"))
-    keys = collect_source_storage_keys()
-    for key in keys:
-        assert key in source, f"storage key disappeared from the source: {key}"
-        assert key in privacy, f"privacy inventory misses {key}"
-        assert f'data-storage-row data-key="{key}"' in inventory, f"privacy page has no row for {key}"
-
 
 def test_privacy_translations_cover_all_page_keys():
-    privacy = (ROOT / "src/bikecraft/studio_assets" / "privacy.js").read_text(encoding="utf-8")
-    html = (ROOT / "src/bikecraft/studio_assets" / "privacy.html").read_text(encoding="utf-8")
+    privacy = (ROOT / "deploy/online/assets" / "privacy.js").read_text(encoding="utf-8")
+    html = (ROOT / "deploy/online/assets" / "privacy.html").read_text(encoding="utf-8")
     html_keys = set(re.findall(r'data-i18n="([^"]+)"', html))
     for language in ("it", "en", "de", "es", "fr", "pt"):
         block = privacy.split(f"    {language}: {{", 1)[1].split("\n    },", 1)[0]
@@ -122,7 +93,7 @@ def test_privacy_translations_cover_all_page_keys():
 
 def test_privacy_assets_have_no_remote_scripts_or_styles():
     for name in ("privacy.html", "index.html"):
-        path = ROOT / "src/bikecraft/studio_assets" / name if name == "privacy.html" else None
+        path = ROOT / "deploy/online/assets" / name if name == "privacy.html" else None
         if path is None:
             continue
         text = path.read_text(encoding="utf-8")
@@ -151,9 +122,8 @@ def test_bundle_contains_privacy_page_and_selected_notice():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     for name in ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json"):
         assert (BUNDLE / name).is_file(), name
-    index = (BUNDLE / "index.html").read_text(encoding="utf-8")
-    assert 'href="privacy.html"' in index
-    assert "static-demo-privacy-link" in index
+    redirects = (BUNDLE / "_redirects").read_text(encoding="utf-8")
+    assert "/privacy /privacy.html 200" in redirects
     privacy = (BUNDLE / "privacy.html").read_text(encoding="utf-8")
     assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy

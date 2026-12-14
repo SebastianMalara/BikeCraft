@@ -1279,8 +1279,8 @@ const CNC_REAR: &[&str] = &[
 ];
 /// Studio's limit for a machine profile.
 const PROFILE_MAX_BYTES: usize = 32_000;
-const CNC_EXAMPLE: &str = include_str!("../../../../../src/bikecraft/studio_assets/miter-cnc-example.json");
-const CNC_DRILL_EXAMPLE: &str = include_str!("../../../../../src/bikecraft/studio_assets/miter-cnc-drill-example.json");
+const CNC_EXAMPLE: &str = include_str!("../../../../../tests/fixtures/cnc/miter-cnc-example.json");
+const CNC_DRILL_EXAMPLE: &str = include_str!("../../../../../tests/fixtures/cnc/miter-cnc-drill-example.json");
 /// The panel file key the machine profile comes back on.
 pub const CNC_PROFILE: &str = "profile";
 

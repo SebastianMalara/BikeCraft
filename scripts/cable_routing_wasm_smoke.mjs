@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {Engine, initSync} from "../src/bikecraft/studio_assets/wasm/bikecraft_wasm.js";
+import {Engine, initSync} from "../build/reference-wasm/bikecraft_wasm.js";
 
 const file = name => fileURLToPath(new URL("../" + name, import.meta.url));
 const json = name => JSON.parse(readFileSync(file(name),"utf8"));
 const catalog = "src/bikecraft/data/catalog.json";
-initSync({module:readFileSync(file("src/bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm"))});
+initSync({module:readFileSync(file("build/reference-wasm/bikecraft_wasm_bg.wasm"))});
 const wasm = new Engine(JSON.stringify({tubes:json(catalog).tubes}));
 
 function compare(native, browser, path) {

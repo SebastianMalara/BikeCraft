@@ -74,7 +74,7 @@ def changed_dimensions(previous_revision, previous, current):
     Numeric top-level geometry fields are listed by key (at most twelve; count
     has the total). other is true when anything else differs, apart from the
     evidence records that accompany a dimension edit. The online edition
-    computes the same summary in static_demo/adapter.js.
+    computes the same summary in the original Online archive adapter.
     """
     before, after = _geometry(previous), _geometry(current)
     fields = []

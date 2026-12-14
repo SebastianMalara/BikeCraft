@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 from bikecraft.assembly import load_project
 from bikecraft.catalog import core_resources
 from bikecraft.reference_engine import execute
-from bikecraft.studio import reference_preview as preview
+from bikecraft.reference_preview import reference_preview as preview
 from bikecraft.projects import geometry_controls
 from bikecraft.native_runtime import binary_path, execute as native_execute
 
@@ -553,7 +553,7 @@ def main():
             {'document':assembly if kind == 'rider' else road,'template':reference['result']['template']})
     add('template-clear-rider','project.template.apply',
         {'document':template_source,'template':{'template_version':1,'kind':'rider','data':None}})
-    machine = json.loads((ROOT / 'src/bikecraft/studio_assets/miter-cnc-example.json').read_text())
+    machine = json.loads((ROOT / 'tests/fixtures/cnc/miter-cnc-example.json').read_text())
     for label, joint, overrides in [
         ('cnc-top','top_head',{}),
         ('cnc-reversed','down_bb',{'a_direction':-1,'x_direction':-1,'x_origin_mm':60}),
@@ -600,7 +600,7 @@ def main():
     add('cnc-paired-chainstay', 'frame.miter_cnc', {'document':dropout_miters,'joint':'chain_left_bb',
         'end_joint':'chain_left_dropout','machine':{**machine,'x_range_mm':[-30,500]}})
     drill_document = json.loads((FIXTURES/'cnc_boss_drill.json').read_text())
-    drill_machine = json.loads((ROOT/'src/bikecraft/studio_assets/miter-cnc-drill-example.json').read_text())
+    drill_machine = json.loads((ROOT/'tests/fixtures/cnc/miter-cnc-drill-example.json').read_text())
     add('cnc-boss-drill', 'frame.miter_cnc', {'document':drill_document,'joint':'top_seat',
         'end_joint':'top_head','machine':drill_machine})
     flange_miters = copy.deepcopy(dropout_miters)

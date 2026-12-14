@@ -1,4 +1,4 @@
-"""Exercise release-gate ordering and marker safety without running the suites."""
+"""The local release gate only records success for a verified clean commit."""
 import os
 from pathlib import Path
 import shutil
@@ -9,153 +9,47 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/verify-local.sh'
 
 
-@pytest.mark.parametrize('browser_first', [False, True])
-@pytest.mark.parametrize('with_leptos', [False, True])
-def test_full_gate_and_failures(tmp_path, browser_first, with_leptos):
-    option = (['--browser-first'] if browser_first else []) + (['--with-leptos'] if with_leptos else [])
-    repo = tmp_path / 'repo'
-    (repo / 'scripts').mkdir(parents=True)
-    shutil.copy(SCRIPT, repo / 'scripts/verify-local.sh')
-    commands = tmp_path / 'bin'
+@pytest.mark.parametrize('failed_stage', [None, 'clippy', 'test', 'online', 'dirty'])
+def test_local_gate_only_records_success_after_all_stages(tmp_path, failed_stage):
+    (tmp_path / 'scripts').mkdir()
+    shutil.copy(SCRIPT, tmp_path / 'scripts')
+    commands = tmp_path / 'commands'
     commands.mkdir()
-    fake = commands / 'fake'
-    fake.write_text('''#!/usr/bin/env bash
-set -eu
+    log = tmp_path / 'calls'
+    for name in ('git', 'cargo', 'python'):
+        tool = commands / name
+        tool.write_text("""#!/bin/sh
 name=${0##*/}
-case "$name" in
- git) case "$1" in status) exit 0;; rev-parse) if [[ -e "$CHANGE" ]]; then echo changed; else echo abc123; fi;; esac ;;
- rustc) echo 'rustc 1.93.0';;
- cargo|curl) exit 0;;
- py311|py312)
-   if [[ "$1" == -c ]]; then [[ "$name" == py311 ]] && echo 3.11 || echo 3.12
-   elif [[ "$1" == --version ]]; then echo "$name"
-   elif [[ "$1" == scripts/release_online.py ]]; then
-     [[ "$2 $3 $4" == '--no-deploy --expect-commit abc123' ]] || exit 1
-     echo "$1" >> "$TRACE"
-     [[ "${FAIL:-}" != "$1" ]] || exit 1
-   elif [[ "$1" == pilot/leptos/serve.py ]]; then
-     [[ "${FAIL:-}" != "$1" ]] || exit 1
-     echo 'BikeCraft Leptos ready'
-     while :; do sleep 1; done
-   elif [[ "${4:-}" == studio ]]; then
-     echo "BikeCraft Studio ready at $BIKECRAFT_STUDIO_URL"
-     while :; do sleep 1; done
-   elif [[ "$1" == pilot/leptos/build.py ]]; then [[ "${FAIL:-}" != "$1" ]] || exit 1
-   elif [[ "$1" == scripts/studio_*_smoke.py ]]; then echo "$1" >> "$TRACE"
-   elif [[ "${2:-}" == pytest ]]; then echo "$name" >> "$TRACE"
-   fi;;
- node)
-   if [[ "$1" == --version ]]; then echo v22
-   elif [[ "$1" == -p ]]; then [[ "$2" == *playwright* ]] && echo 1.62.1 || echo 22
-   else
-     echo "$1" >> "$TRACE"
-     [[ "${FAIL:-}" == "$1" ]] && exit 1
-     [[ "${MUTATE:-}" == "$1" ]] && touch "$CHANGE"
-     :
-   fi;;
+case "$name $1" in
+  'git status')
+    if [ "$FAILED_STAGE" = dirty ] && grep -q '^python ' "$CALL_LOG"; then
+      echo ' M changed'
+    fi
+    ;;
+  'git rev-parse') echo abc123 ;;
+  *)
+    printf '%s %s\n' "$name" "$*" >> "$CALL_LOG"
+    case " $* " in
+      *" ${FAILED_STAGE:-none} "*) exit 12 ;;
+    esac
+    if [ "$name" = python ] && [ "$FAILED_STAGE" = online ]; then exit 13; fi
+    ;;
 esac
-''')
-    fake.chmod(0o755)
-    for name in ('git', 'rustc', 'cargo', 'curl', 'py311', 'py312', 'node'):
-        (commands / name).symlink_to(fake)
-    (repo / 'apps/bikecraft-egui').mkdir(parents=True)
+""")
+        tool.chmod(0o755)
+    (tmp_path / 'apps/bikecraft-egui').mkdir(parents=True)
     env = {**os.environ, 'PATH': f'{commands}:{os.environ["PATH"]}',
-           'BIKECRAFT_PY311': str(commands/'py311'), 'BIKECRAFT_PY312': str(commands/'py312'),
-           'BIKECRAFT_SOLIDCRAFT_CLI': str(fake),
-           'BIKECRAFT_NODE': str(commands/'node'), 'TRACE': str(tmp_path/'trace'),
-           'CHANGE': str(tmp_path/'change')}
-    def run(extra=None):
-        (tmp_path/'trace').unlink(missing_ok=True)
-        return subprocess.run(['bash', str(repo/'scripts/verify-local.sh'), *option], cwd=repo,
-                              env={**env, **(extra or {})}, capture_output=True, text=True, timeout=15)
-    result = run()
-    assert result.returncode == 0, result.stdout + result.stderr
-    logs = sorted((repo/'build/local-verification').iterdir())
-    assert len(logs) == 1 and (logs[0]/'PASSED').read_text().strip() == 'abc123'
-    assert f'with_leptos={int(with_leptos)}' in (logs[0]/'environment.txt').read_text()
-    trace = (tmp_path/'trace').read_text().splitlines()
-    python_steps = ['py311', 'py312']
-    browser_steps = [
-        'scripts/studio_ux_smoke.cjs',
-        'scripts/studio_direct_edit_smoke.cjs',
-        'scripts/studio_drawing_display_smoke.cjs',
-        'scripts/studio_component_edit_smoke.cjs',
-        'scripts/studio_solidcraft_web_smoke.cjs',
-        'scripts/studio_drivetrain_grid_smoke.cjs',
-        'scripts/studio_mounted_panels_smoke.cjs',
-        'scripts/studio_tandem_front_frame_smoke.cjs',
-        'scripts/studio_freecad_smoke.cjs',
-        'scripts/studio_rear_review_smoke.cjs',
-        'scripts/studio_suspension_library_smoke.cjs',
-        'scripts/studio_frame_bag_library_smoke.cjs',
-        'scripts/studio_dropout_library_smoke.cjs',
-        'scripts/studio_bridge_library_smoke.cjs',
-        'scripts/studio_sleeve_library_smoke.cjs',
-        'scripts/studio_bb_shell_library_smoke.cjs',
-        'scripts/studio_bottle_library_smoke.cjs',
-        'scripts/studio_cage_library_smoke.cjs',
-        'scripts/studio_boss_library_smoke.cjs',
-        'scripts/studio_caliper_library_smoke.cjs',
-        'scripts/studio_crank_library_smoke.cjs',
-        'scripts/studio_chainring_library_smoke.cjs',
-        'scripts/studio_bag_pdf_smoke.cjs',
-        'scripts/studio_cable_guide_library_smoke.cjs',
-        'scripts/studio_cable_port_library_smoke.cjs',
-        'scripts/studio_cable_stop_library_smoke.cjs',
-        'scripts/studio_rack_load_library_smoke.cjs',
-        'scripts/studio_vendor_reference_smoke.cjs',
-        'scripts/studio_detached_drawing_smoke.cjs',
-        'scripts/studio_worker_recovery.cjs',
-        'scripts/guarded_transaction_smoke.cjs',
-        'scripts/studio_encrypted_share.cjs',
-        'scripts/studio_archive_share_smoke.cjs',
-        'scripts/studio_project_templates_smoke.cjs',
-        'scripts/studio_shared_archive_smoke.py',
-        'scripts/studio_public_archive_smoke.py',
-        'scripts/studio_public_manage_smoke.py',
-        'scripts/wasm_parity.cjs',
-    ]
-    if with_leptos:
-        browser_steps += [
-            'pilot/leptos/host-experiment/accessibility.cjs',
-            'pilot/leptos/host-experiment/studio-locales.cjs',
-            'pilot/leptos/host-experiment/studio-browser.cjs',
-            'pilot/leptos/host-experiment/both-sleeves.cjs',
-            'pilot/leptos/host-experiment/studio-fallback.cjs',
-        ]
-    assert trace == ['scripts/release_online.py'] + (
-        browser_steps + python_steps if browser_first else python_steps + browser_steps
-    )
-    shutil.rmtree(repo/'build')
-    result = run({'FAIL': 'scripts/release_online.py'})
-    assert result.returncode != 0
-    assert not list((repo/'build').rglob('PASSED'))
-    shutil.rmtree(repo/'build')
-    result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
-    assert result.returncode != 0
-    assert not list((repo/'build').rglob('PASSED'))
-    shutil.rmtree(repo/'build')
-    result = run({'MUTATE': 'scripts/wasm_parity.cjs'})
-    assert result.returncode != 0
-    assert not list((repo/'build').rglob('PASSED'))
-
-    if with_leptos:
-        shutil.rmtree(repo/'build')
-        result = run({'FAIL': 'pilot/leptos/build.py'})
+           'BIKECRAFT_PYTHON': str(commands / 'python'), 'FAILED_STAGE': failed_stage or '',
+           'CALL_LOG': str(log)}
+    result = subprocess.run(['bash', 'scripts/verify-local.sh'], cwd=tmp_path, env=env,
+                            capture_output=True, text=True, timeout=30)
+    markers = list(tmp_path.glob('build/local-verification/*/PASSED'))
+    calls = log.read_text().splitlines()
+    if failed_stage is None:
+        assert result.returncode == 0, result.stderr + result.stdout
+        assert markers[0].read_text() == 'abc123\n'
+        assert calls[-1] == 'python scripts/release_online.py --no-deploy --expect-commit abc123'
+    else:
         assert result.returncode != 0
-        assert not list((repo/'build').rglob('PASSED'))
-        shutil.rmtree(repo/'build')
-        result = run({'FAIL': 'pilot/leptos/host-experiment/accessibility.cjs'})
-        assert result.returncode != 0
-        assert not list((repo/'build').rglob('PASSED'))
-        shutil.rmtree(repo/'build')
-        result = run({'FAIL': 'pilot/leptos/serve.py'})
-        assert result.returncode != 0
-        assert not list((repo/'build').rglob('PASSED'))
-
-
-def test_unknown_gate_option_fails_before_environment_checks(tmp_path):
-    result = subprocess.run(['bash', str(SCRIPT), '--with-leptos', '--unknown'],
-                            cwd=tmp_path, capture_output=True, text=True)
-    assert result.returncode == 2
-    assert 'Usage:' in result.stderr
+        assert not markers
+        assert any(call.startswith('python ') for call in calls) == (failed_stage in {'dirty', 'online'})

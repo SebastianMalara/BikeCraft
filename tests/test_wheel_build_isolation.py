@@ -5,8 +5,7 @@ import sys
 import pytest
 
 
-@pytest.mark.parametrize("include_leptos", [False, True])
-def test_wheel_build_ignores_shared_cargo_target_and_stages_private_outputs(monkeypatch, tmp_path, include_leptos):
+def test_wheel_build_ignores_shared_cargo_target_and_stages_private_outputs(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
     import build_macos_wheel as wheel
 
@@ -15,70 +14,31 @@ def test_wheel_build_ignores_shared_cargo_target_and_stages_private_outputs(monk
     foreign_native.parent.mkdir(parents=True)
     foreign_native.write_text("foreign native")
     monkeypatch.setenv("CARGO_TARGET_DIR", str(shared))
-    monkeypatch.setenv("BIKECRAFT_WASM_BINDGEN", "test-wasm-bindgen")
     monkeypatch.setattr(wheel.sys, "platform", "darwin")
     monkeypatch.setattr(wheel.platform, "machine", lambda: "arm64")
     monkeypatch.setattr(wheel, "find_spec", lambda _: True)
     monkeypatch.setattr(wheel, "check_native", lambda path: None)
-    monkeypatch.setattr(wheel.subprocess, "check_output", lambda *args, **kwargs: "wasm-bindgen 0.2.106")
     targets = []
-    pilot_targets = []
-    monkeypatch.setenv("BIKECRAFT_WHEEL_LEPTOS", str(shared))
 
     def run(command, **kwargs):
         if command[0] == "cargo":
-            platform = command[command.index("--target") + 1]
             target = Path(command[command.index("--target-dir") + 1])
-            out = target / platform / "release"
-            out.mkdir(parents=True)
-            if platform == wheel.NATIVE_TARGET:
-                targets.append(target)
-                (out / "bikecraft-core-cli").write_text(f"native for build {len(targets)}")
-            else:
-                assert target == targets[-1]
-                # Another checkout may rebuild its own shared paths at any time.
-                foreign_native.write_text("another revision")
-                for name in ("bikecraft_wasm", "bikecraft_sheet_pdf"):
-                    (out / f"{name}.wasm").write_text(f"{name} for build {len(targets)}")
-        elif command[0] == "test-wasm-bindgen":
-            stage = Path(command[command.index("--out-dir") + 1])
-            name = command[command.index("--out-name") + 1]
-            source = Path(command[-1])
-            assert source.is_relative_to(targets[-1])
-            (stage / f"{name}_bg.wasm").write_bytes(source.read_bytes())
-        elif command[1] == str(wheel.ROOT / "pilot/leptos/build.py"):
-            assert include_leptos and kwargs["cwd"] == wheel.ROOT
-            target = Path(command[command.index("--target-dir") + 1])
-            stage = Path(command[command.index("--out-dir") + 1])
-            assert target.parent == targets[-1].parent == stage.parent
-            assert target != targets[-1] and stage != shared
-            pilot_targets.append(target)
-            stage.mkdir()
-            (stage / "bikecraft_leptos_pilot.js").write_text(f"pilot for build {len(targets)}")
+            targets.append(target)
+            binary = target / wheel.NATIVE_TARGET / "release" / "bikecraft-core-cli"
+            binary.parent.mkdir(parents=True)
+            binary.write_text(f"native for build {len(targets)}")
         else:
             stage = Path(kwargs["env"]["BIKECRAFT_WHEEL_RUNTIME"])
-            if include_leptos:
-                pilot = Path(kwargs["env"]["BIKECRAFT_WHEEL_LEPTOS"])
-                assert pilot.parent == stage.parent
-                assert (pilot / "bikecraft_leptos_pilot.js").read_text() == f"pilot for build {len(targets)}"
-            else:
-                assert "BIKECRAFT_WHEEL_LEPTOS" not in kwargs["env"]
             assert stage != targets[-1]
             assert (stage / "bikecraft-core-cli").read_text() == f"native for build {len(targets)}"
-            for name in ("bikecraft_wasm", "bikecraft_sheet_pdf"):
-                assert (stage / f"{name}_bg.wasm").read_text() == f"{name} for build {len(targets)}"
+            assert {path.name for path in stage.iterdir()} == {"bikecraft-core-cli"}
 
     monkeypatch.setattr(wheel.subprocess, "run", run)
-    argv = ["build_macos_wheel.py", "--out-dir", str(tmp_path / "dist")]
-    if include_leptos:
-        argv.append("--with-leptos")
-    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "argv", ["build_macos_wheel.py", "--out-dir", str(tmp_path / "dist")])
     wheel.main()
     wheel.main()
     assert targets[0] != targets[1] and all(not target.exists() for target in targets)
-    assert foreign_native.read_text() == "another revision"
-    assert len(set(pilot_targets)) == (2 if include_leptos else 0)
-    assert all(not target.exists() for target in pilot_targets)
+    assert foreign_native.read_text() == "foreign native"
 
 
 def test_standalone_wasm_build_still_uses_configured_cargo_output(monkeypatch, tmp_path):
@@ -132,12 +92,8 @@ def test_linux_wheel_private_stage_and_revision_guard(monkeypatch, tmp_path):
             binary=target/linux.NATIVE_TARGET/'release/bikecraft-core-cli';binary.parent.mkdir(parents=True);binary.write_text('native')
         else:
             stage=Path(kwargs['env']['BIKECRAFT_WHEEL_RUNTIME']);assert (stage/'bikecraft-core-cli').read_text()=='native'
-            assert (stage/'bikecraft_wasm_bg.wasm').read_text()=='matching wasm'
             out=Path(command[command.index('-d')+1]); (out/'bikecraft-test.whl').write_text('new wheel')
-    def wasm(stage,*,target_dir):
-        assert target_dir==targets[-1] and target_dir != tmp_path/'foreign'
-        (stage/'bikecraft_wasm_bg.wasm').write_text('matching wasm')
-    monkeypatch.setattr(linux.subprocess,'run',run);monkeypatch.setattr(linux,'build_wasm',wasm)
+    monkeypatch.setattr(linux.subprocess, 'run', run)
     linux.main();assert not targets[0].exists()
     artifact=tmp_path/'dist/bikecraft-test.whl';assert artifact.read_text()=='new wheel'
     artifact.write_text('existing wheel')
@@ -171,19 +127,17 @@ def test_wheel_hook_platform_tags_and_required_staging(monkeypatch, tmp_path):
     hatch_build=importlib.util.module_from_spec(spec);spec.loader.exec_module(hatch_build)
     CustomBuildHook=hatch_build.CustomBuildHook
     stage=tmp_path/'stage';stage.mkdir()
-    for filename in ('bikecraft-core-cli','bikecraft_wasm.js','bikecraft_wasm_bg.wasm',
-                     'bikecraft_sheet_pdf.js','bikecraft_sheet_pdf_bg.wasm'):
-        (stage/filename).write_text('fixture')
+    (stage / 'bikecraft-core-cli').write_text('fixture')
     monkeypatch.setenv('BIKECRAFT_WHEEL_RUNTIME',str(stage))
     hook=object.__new__(CustomBuildHook)
     for system,machine,expected in [('darwin','arm64','py3-none-macosx_11_0_arm64'),('linux','aarch64','py3-none-linux_aarch64'),('linux','x86_64','py3-none-linux_x86_64')]:
         monkeypatch.setattr(hatch_build.sys,'platform',system);monkeypatch.setattr(hatch_build.platform,'machine',lambda:machine)
         data={'force_include':{}};hook.initialize('standard',data)
-        assert data['tag']==expected and data['pure_python'] is False and len(data['force_include'])==5
+        assert data['tag']==expected and data['pure_python'] is False and len(data['force_include'])==1
         with pytest.raises(ValueError):hook.initialize('editable',{'force_include':{}})
     monkeypatch.setattr(hatch_build.platform,'machine',lambda:'unsupported')
     with pytest.raises(ValueError):hook.initialize('standard',{'force_include':{}})
-    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'aarch64');(stage/'bikecraft_wasm.js').unlink()
+    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'aarch64');(stage/'bikecraft-core-cli').unlink()
     with pytest.raises(ValueError,match='Missing wheel runtime'):hook.initialize('standard',{'force_include':{}})
 
 
@@ -262,7 +216,7 @@ def test_runtime_only_build_id_artifact_validation_and_no_overwrite(monkeypatch,
         with ZipFile(wheel, 'w') as package:
             for name, path in pilot.ASSETS.items():
                 package.writestr('bikecraft/' + path,
-                                 b'wrong' if changed and name == 'bikecraft_wasm.js' else (staged / name).read_bytes())
+                                 b'wrong' if changed and name == 'bikecraft-core-cli' else (staged / name).read_bytes())
             package.writestr('bikecraft/_native/' + pilot.MANIFEST, data)
             if oracle is not None:
                 package.writestr(f'bikecraft/{oracle}', 'excluded code')
@@ -324,15 +278,8 @@ def test_runtime_only_build_uses_same_snapshot_for_all_artifacts(monkeypatch, tm
                     package.write(staging / name, 'bikecraft/' + path)
                 package.write(staging / pilot.MANIFEST, 'bikecraft/_native/' + pilot.MANIFEST)
 
-    def wasm(staging, *, target_dir, source_root):
-        assert source_root == captured['source'] and target_dir == captured['target']
-        for name in pilot.ASSETS:
-            if name != 'bikecraft-core-cli':
-                (staging / name).write_text(name)
-
     monkeypatch.setattr(pilot, 'source_snapshot', snapshot)
     monkeypatch.setattr(pilot.subprocess, 'run', run)
-    monkeypatch.setattr(pilot, 'build_wasm', wasm)
     pilot.build_runtime_only(root, output, 'aarch64-apple-darwin', lambda path: path.stat())
     with ZipFile(output / 'pilot.whl') as wheel:
         manifest = json.loads(wheel.read('bikecraft/_native/' + pilot.MANIFEST))

@@ -1,7 +1,7 @@
 //! The project revision archive (Studio's **Project archive**, `docs/specs/project-archive.md`).
 //!
 //! Online keeps it in this browser exactly as the previous Online Studio did
-//! (`static_demo/adapter.js`, "Project archive in this browser"): one
+//! (`the original Online archive adapter`, "Project archive in this browser"): one
 //! `localStorage` record, [`KEY`], holding `{"next_sequence", "entries"}`, each
 //! entry with its sequence, revision (lowercase hex SHA-256 of the canonical
 //! JSON), name, lower-case name for the search, kind (`frame` or `assembly`),

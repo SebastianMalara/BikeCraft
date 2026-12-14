@@ -2,7 +2,7 @@
 //! and its unit explicitly (`mm`, `cm`, `m`, `in`; `deg`, `rad`), nothing is
 //! guessed, and the result is always a v1 document in millimetres and degrees.
 //! Port of `src/bikecraft/presets.py` (`import_with_preset`, batch rows included)
-//! and `static_demo/host-imports.js` (`importCsv`), with the same checks, the
+//! and `the original Online import adapter` (`importCsv`), with the same checks, the
 //! same English messages, the same preset id (SHA-256 of the canonical preset
 //! JSON) and the same evidence references. See `docs/IMPORT_PRESETS.md`.
 

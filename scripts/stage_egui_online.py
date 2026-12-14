@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import tomllib
 
-from build_static_bundle import RUNTIME_CACHE, build_id, git, load_privacy_config, scan_bundle, sha256_file
+from online_bundle import RUNTIME_CACHE, build_id, git, load_privacy_config, scan_bundle, sha256_file
 
 from egui_stage_headers import response_headers
 
@@ -34,14 +34,14 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         out = Path(directory) / "stage"
         subprocess.run([ROOT / "apps/bikecraft-egui/deploy/stage-preview.sh", web_dist.resolve(), out],
                        env={**os.environ, "BIKECRAFT_STAGE": "production"}, check=True)
-        assets = ROOT / "src/bikecraft/studio_assets"
+        assets = ROOT / "deploy/online/assets"
         for pattern in ("privacy.*", "guide.*", "guide-*.html"):
             for path in assets.glob(pattern):
                 shutil.copyfile(path, out / path.name)
         shutil.copytree(assets / "guide-figures", out / "guide-figures")
         for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE"):
             shutil.copyfile(ROOT / name, out / name)
-        for name in ("THIRD-PARTY-NOTICES.txt", "licenses.md", "selfhost-sources.tsv"):
+        for name in ("THIRD-PARTY-NOTICES.txt", "licenses.md", "third-party-sources.tsv"):
             shutil.copyfile(ROOT / "docs/deploy" / name, out / name)
         shutil.copyfile(ROOT / "src/bikecraft/data/licenses/DejaVuSans.txt", out / "DejaVuSans.txt")
         (out / "privacy-config.json").write_text(json.dumps(privacy, ensure_ascii=False), encoding="utf-8")

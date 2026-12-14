@@ -2,7 +2,7 @@
 //! real app frame, headless. A revision archived in one session is listed and
 //! reopens in the next one, and the record keeps the previous Online Studio's
 //! format: its own archive (`tests/fixtures/online-archive-v1.json`, written by
-//! `static_demo/adapter.js`'s archive code) opens here, and saving onto it keeps
+//! `the original Online archive adapter`'s archive code) opens here, and saving onto it keeps
 //! its rows as they were.
 
 use std::collections::BTreeMap;

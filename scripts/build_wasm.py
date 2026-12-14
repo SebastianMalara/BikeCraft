@@ -33,4 +33,4 @@ def build_wasm(output, *, target_dir=None, source_root=None, env=None):
 
 
 if __name__ == "__main__":
-    build_wasm(ROOT / "src" / "bikecraft" / "studio_assets" / "wasm")
+    build_wasm(ROOT / "build" / "reference-wasm")
