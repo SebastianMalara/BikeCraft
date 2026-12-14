@@ -113,7 +113,7 @@ fi
 for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" \
   "$out/export-worker.js" "$out/a11y-bridge.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
   [ -f "$f" ] || continue
-  gzip -9 -k -f "$f"
+  gzip -9 -n -k -f "$f"  # -n: no name or timestamp, so builds compare byte for byte
   if command -v brotli >/dev/null; then brotli -f -q 11 -k "$f"; fi
 done
 raw=$(wc -c < "$wasm"); gz=$(wc -c < "$wasm.gz")
