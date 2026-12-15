@@ -13,7 +13,8 @@
 //!    then the tree collapses to a [`RAIL_WIDTH`] icon rail, then the parameter
 //!    panel docks as a sheet under the ribbon. Never two panels side by side.
 //! 3. The parameter panel fits its content up to [`PARAMS_MAX_HEIGHT_SHARE`] of
-//!    the work-area height (its body scrolls, the footer stays visible).
+//!    the work-area height (its body scrolls, the footer stays visible); a panel
+//!    with a drawing ([`Request::params_drawing`]) may use the whole free height.
 //! 4. Width, collapsed state, docking edge and a user-moved position are
 //!    remembered per workspace and per window size class ([`SizeClass`],
 //!    [`LayoutMemory`]).
@@ -229,6 +230,10 @@ pub struct Request {
     pub params_open: bool,
     /// Height the parameter panel wants: header + body + footer.
     pub params_content: f32,
+    /// The panel holds a drawing that explains its numbers (owner rule zero): it may use the
+    /// free height like a short work area does, instead of stopping at
+    /// [`PARAMS_MAX_HEIGHT_SHARE`], so the drawing and all its fields are in view together.
+    pub params_drawing: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -364,7 +369,11 @@ pub fn layout(req: &Request) -> Layout {
         let h = if params_mode == ParamsMode::Collapsed {
             HEADER_HEIGHT
         } else {
-            let cap = if work.height() < SHORT_WORK_HEIGHT { inner.height() } else { PARAMS_MAX_HEIGHT_SHARE * work.height() };
+            let cap = if work.height() < SHORT_WORK_HEIGHT || req.params_drawing {
+                inner.height()
+            } else {
+                PARAMS_MAX_HEIGHT_SHARE * work.height()
+            };
             req.params_content.max(min_params).min(cap).min(inner.height())
         };
         // A collapsed header stays at the top: lower, it would push the drawing down.
@@ -464,7 +473,14 @@ mod tests {
     }
 
     fn req(w: f32, h: f32) -> Request {
-        Request { work: work(w, h), prefs: PanelPrefs::default(), tree: true, params_open: true, params_content: 420.0 }
+        Request {
+            work: work(w, h),
+            prefs: PanelPrefs::default(),
+            tree: true,
+            params_open: true,
+            params_content: 420.0,
+            params_drawing: false,
+        }
     }
 
     fn check(l: &Layout) {
@@ -609,6 +625,13 @@ mod tests {
         assert!((layout(&short).params.unwrap().height() - (400.0 - 2.0 * EDGE_GAP)).abs() < 0.01);
         r.params_content = 10.0;
         assert!(layout(&r).params.unwrap().height() >= HEADER_HEIGHT + FOOTER_HEIGHT);
+        // A panel with a drawing is not stopped at the share: it has the free height.
+        let mut tall = req(1920.0, 800.0);
+        tall.params_content = 5000.0;
+        tall.params_drawing = true;
+        assert!((layout(&tall).params.unwrap().height() - (800.0 - 2.0 * EDGE_GAP)).abs() < 0.01);
+        tall.params_content = 500.0;
+        assert!((layout(&tall).params.unwrap().height() - 500.0).abs() < 0.01, "it still only takes what it needs");
     }
 
     #[test]

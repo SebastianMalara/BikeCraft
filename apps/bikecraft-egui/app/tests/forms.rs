@@ -553,23 +553,87 @@ fn primary_diagram_letters_move_to_a_chip_row_on_a_narrow_panel() {
     assert!(drawn.iter().any(|r| (r.top() - drawn[0].top()).abs() > 8.0), "on the drawing the letters sit at different heights");
 }
 
-/// In a window too low for the drawing next to the six fields, Primary folds it into a strip
-/// with a toggle, and every field stays in view; opening it brings the drawing with its letters.
+/// At 1650x962 Primary shows the drawing open with all six fields in view, no fold, and a
+/// letter's click or a focus on the last fields does not scroll the drawing away.
 #[test]
-fn primary_diagram_folds_into_a_strip_in_a_low_window() {
+fn primary_diagram_and_all_six_fields_are_in_view_at_1650_by_962() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_sample();
     app(&mut h).open_command("primary");
     settle(&mut h);
     let lang = app(&mut h).lang();
+    assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_none(), "no fold at 962");
+    let panel = app(&mut h).probe.layout.unwrap().params.unwrap();
+    let in_view = |rects: &[egui::Rect]| rects.iter().all(|r| panel.contains_rect(*r));
+    let rects = |h: &mut Harness<'static, State>| -> Vec<egui::Rect> {
+        PRIMARY.iter().map(|f| h.get_by_role_and_label(egui::Role::TextInput, f.label(lang)).rect()).collect()
+    };
+    let r = rects(&mut h);
+    assert!(in_view(&r), "all six fields are in the panel: {r:?} in {panel:?}");
+    let drawing = |h: &mut Harness<'static, State>| {
+        h.get_by_role_and_label(egui::Role::Button, &format!("{} — {}", PRIMARY[0].letter, PRIMARY[0].label(lang))).rect()
+    };
+    let letter_a = drawing(&mut h);
+    assert!(panel.contains_rect(letter_a), "the drawing's letters are in the panel");
+    assert!(letter_a.bottom() < r[0].top(), "the drawing sits above the fields");
+    // The last field's letter, then Tab on to it: the drawing stays where it is.
+    for f in PRIMARY.iter().skip(3) {
+        h.get_by_role_and_label(egui::Role::Button, &format!("{} — {}", f.letter, f.label(lang))).click();
+        settle(&mut h);
+        assert_eq!(drawing(&mut h), letter_a, "{}: the drawing did not scroll", f.key);
+        let r = rects(&mut h);
+        assert!(in_view(&r), "{}: the fields stay in view", f.key);
+    }
+}
+
+/// In a window too low for the drawing next to the six fields, Primary folds it into a strip
+/// (a button with its state), the letters stay as chips, every field stays in view, and the
+/// choice is kept in the settings.
+#[test]
+fn primary_diagram_folds_into_a_strip_in_a_low_window() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut h = harness_of(Vec2::new(1280.0, 600.0));
+    app(&mut h).open_sample();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
     let letter = format!("{} — {}", PRIMARY[0].letter, PRIMARY[0].label(lang));
-    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_none(), "folded: no letters");
-    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
-    h.run();
-    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_some(), "opened: the letters are on the drawing");
+    let show = h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show"));
+    assert_eq!(show.accesskit_node().data().is_expanded(), Some(false), "a screen reader hears it is folded");
+    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_some(), "folded: the letters are chips");
+    let chip = h.get_by_role_and_label(egui::Role::Button, &letter).rect();
+    show.click();
+    settle(&mut h);
+    assert!(app(&mut h).settings.flags["diagram_open"], "kept in the settings");
+    let hide = h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide"));
+    assert_eq!(hide.accesskit_node().data().is_expanded(), Some(true));
+    assert_ne!(h.get_by_role_and_label(egui::Role::Button, &letter).rect(), chip, "opened: the letter moved onto the drawing");
     h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
-    h.run();
-    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_none(), "folded again");
+    settle(&mut h);
+    assert_eq!(h.get_by_role_and_label(egui::Role::Button, &letter).rect(), chip, "folded again");
+}
+
+/// On the frame reference the datum of a field read on the frame's axes says so; the
+/// chainstay, which reads the same on both, keeps its datum alone.
+#[test]
+fn primary_diagram_caption_follows_the_frame_reference() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = tall_sample();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    let note = lang.t("diagram.primary.frame");
+    let focus = |h: &mut Harness<'static, State>, key: &str| {
+        h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("primary-field", key))));
+        settle(h);
+    };
+    focus(&mut h, "head_angle");
+    assert!(h.query_by_label_contains(note).is_none(), "ground reference: no note");
+    app(&mut h).set_reference(true);
+    focus(&mut h, "head_angle");
+    assert!(h.query_by_label_contains(note).is_some(), "frame reference: the note is in the caption");
+    focus(&mut h, "chainstay");
+    assert!(h.query_by_label_contains(note).is_none(), "the chainstay is the same on both");
 }
 
 /// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni

@@ -390,8 +390,15 @@ code that draws them are not in the startup WASM: `build-web.sh` moves every fun
 holds `panel_diagram` (`app/src/forms/panel_diagram.rs`) into the same second module as My parts
 and the plan view, and `build.rs` puts the texts of `shell-diagram*.json` into
 `i18n/parts.<code>.json`. The first panel with a drawing loads both; until then a framed note
-stands in (Try again after a failed download) and the form works. Only the door,
-`forms::diagram::show`, calls the widget. Natively everything is linked in.
+stands in at any panel height (Try again after a failed download, announced to a screen reader;
+opening the panel again tries again) and the form works. Only the door, `forms::diagram::show`,
+calls the widget. Natively everything is linked in.
+A panel with a drawing sets `Request::params_drawing` (`form_ui::panel_has_drawing`), so it may
+use the free height instead of stopping at 70 %: the drawing and all its fields are in view
+together (1650x962 shows Primary whole). Only a window too short for that folds the drawing into
+a strip button (chevron, `aria-expanded`) with the letters as chips under it; the choice is kept
+in `Settings::flags["diagram_open"]`. A closed strip or a note reports `Shown::stand_in`, so the
+panel stays as tall as it would be with the drawing and the drawing can open again.
 To add a drawing: put `diagram.<id>.svg` and `diagram.<id>.marks` (under `"*"`) and one
 `diagram.<id>.<field key>` text per field in a `shell-diagram-<panel>.json` (also list it in
 `shell_files!`, `i18n.rs`), tag the lines of each field with `data-d="<field key>"`, give the SVG

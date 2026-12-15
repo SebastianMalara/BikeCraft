@@ -10,7 +10,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
-use crate::forms::diagram::{self, Slot};
+use crate::forms::diagram::{self, Slot, Spec};
 use crate::forms::tubi::section;
 use crate::forms::{ciclista::assisted, Behaviour, Kind};
 use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
@@ -50,6 +50,12 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
         return (measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT), false);
     }
     (measured.unwrap_or_else(|| content_height(app)), false)
+}
+
+/// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
+/// use the free height ([`panels::Request::params_drawing`]).
+pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| p.cmd == "primary")
 }
 
 /// Remember the height the panel's content took (header, body content and
@@ -203,7 +209,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
         }
     });
-    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
+    // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
+    // would take, or it would settle short of it and the drawing could not open again.
+    let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
+    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
     let mut f = ui.new_child(
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
@@ -310,7 +319,10 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height());
         });
-        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
+        // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
+        // would take, or it would settle short of it and the drawing could not open again.
+        let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
+        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
@@ -516,10 +528,31 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let field_id = |key: &str| Id::NULL.with(("primary-field", key));
     let slots: Vec<Slot> = PRIMARY
         .iter()
-        .map(|f| Slot { letter: f.letter.chars().next().unwrap_or('?'), name: f.label(lang), key: f.key, field: field_id(f.key) })
+        .map(|f| Slot {
+            letter: f.letter.chars().next().unwrap_or('?'),
+            name: f.label(lang),
+            key: f.key,
+            field: field_id(f.key),
+            framed: crate::engine::REFERENCE_FIELDS.contains(&f.key),
+        })
         .collect();
     let room = left - rows - 6.0;
-    let shown = diagram::show(ui, app.engine.svg_options(), lang, "primary", DIAGRAM_HEIGHT, room, &slots);
+    let open_key = "diagram_open";
+    let spec = Spec {
+        id: "primary",
+        height: DIAGRAM_HEIGHT,
+        room,
+        frame: app.reference_frame,
+        open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
+    };
+    let drawn = ui.cursor().top();
+    let shown = diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots);
+    if let Some(open) = shown.toggled {
+        app.settings.flags.insert(open_key.to_owned(), open);
+    }
+    let took = ui.cursor().top() - drawn;
+    let extra = if shown.stand_in { (DIAGRAM_HEIGHT + CAPTION_SPACE - took).max(0.0) } else { 0.0 };
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), extra));
     // A letter's click asks for its field. The request lasts until that row is in view (a row
     // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
     let focused = PRIMARY.iter().position(|f| ui.memory(|m| m.has_focus(field_id(f.key))));
@@ -544,10 +577,8 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         }
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
-        // The letters point at the diagram (drawn, folded into its strip, or loading): without
-        // one they point at nothing.
-        let letter = shown.is_some().then_some(f.letter);
-        let row = widgets::Row { letter, label: f.label(lang), unit, label_width: label_w, invalid: false };
+        // The letters point at the diagram (drawn, folded into its strip with chips, or loading).
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
         let top = ui.cursor().top();
         commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
@@ -566,7 +597,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             }
         }
         // The caption describes the lit field's row to a screen reader.
-        let lit = shown.as_ref().filter(|s| s.lit == Some(i)).map(|s| s.caption);
+        let lit = (shown.lit == Some(i)).then_some(shown.caption);
         if let Some(caption) = lit.filter(|c| ui.ctx().has_accesskit_node(id) && ui.ctx().has_accesskit_node(*c)) {
             ui.ctx().accesskit_node_builder(id, |n| n.push_described_by(caption.accesskit_id()));
         }
@@ -575,7 +606,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         p.draft = draft;
     }
     // After the rows, so the request is read on the next frame, not on the click's own.
-    if let Some(i) = shown.as_ref().and_then(|s| s.clicked) {
+    if let Some(i) = shown.clicked {
         focus_next_frame(app, ui, i);
     }
     if commit {

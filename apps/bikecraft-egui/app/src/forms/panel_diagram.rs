@@ -2,11 +2,13 @@
 //! is in the second module, which loads with the first diagram; keep `panel_diagram` out
 //! of the names of anything that must stay in the startup module.
 
-use bikecraft_ui_kit::theme::{self, size};
-use bikecraft_ui_kit::widgets;
-use egui::{pos2, vec2, Id, Sense, Ui};
+use std::borrow::Cow;
 
-use super::diagram::{Shown, Slot};
+use bikecraft_ui_kit::icons;
+use bikecraft_ui_kit::theme::{self, size};
+use egui::{pos2, vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui};
+
+use super::diagram::{Shown, Slot, Spec};
 use crate::form_ui::{badge, form_svg};
 use crate::i18n::Lang;
 
@@ -17,10 +19,10 @@ const CHIPS_BELOW: f32 = 240.0;
 /// with them in the chip row; with less room than that and its caption it folds into a strip.
 const MIN_LETTERS: f32 = 134.0;
 const MIN_NARROW: f32 = 100.0;
-/// Below this much room not even the toggle strip is drawn.
-const STRIP: f32 = 40.0;
+/// The strip's button.
+const STRIP: f32 = 32.0;
 
-/// The text of the diagram `id`: `part` is "svg", "marks" or a field key.
+/// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
     lang.t(&format!("diagram.{id}.{part}"))
 }
@@ -41,56 +43,119 @@ fn mark(marks: &str, key: &str) -> Option<[f32; 2]> {
     })
 }
 
+/// A slot's caption: its datum, and when the panel reads on the frame axes the note that
+/// says so (the datum names the ground's horizontal).
+fn datum(lang: Lang, id: &str, slot: &Slot, frame: bool) -> Cow<'static, str> {
+    let datum = text(lang, id, slot.key);
+    if frame && slot.framed {
+        Cow::Owned(format!("{datum}\n{}", text(lang, id, "frame")))
+    } else {
+        Cow::Borrowed(datum)
+    }
+}
+
 /// The caption's height: room for the longest datum, so the fields do not move when the
 /// focus does.
-fn caption_height(ui: &Ui, lang: Lang, id: &str, slots: &[Slot]) -> f32 {
+fn caption_height(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
     let (font, width, dim) = (theme::font(size::FONT_SMALL), ui.available_width(), theme::tokens(ui.ctx()).text_dim);
     let height = |s: &str| ui.painter().layout(s.to_owned(), font.clone(), dim, width).size().y;
-    slots.iter().map(|s| height(text(lang, id, s.key))).fold(height(lang.t("letter_hint")), f32::max)
+    slots.iter().map(|s| height(&datum(lang, spec.id, s, spec.frame))).fold(height(lang.t("letter_hint")), f32::max)
 }
 
 /// What the caption and the chip row take under a drawing at the current width, spacing
 /// included.
-fn below(ui: &Ui, lang: Lang, id: &str, slots: &[Slot]) -> f32 {
+fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
     let sp = ui.spacing().item_spacing.y;
-    caption_height(ui, lang, id, slots) + sp + 4.0 + if ui.available_width() < CHIPS_BELOW { CHIP_ROW + sp } else { 0.0 }
+    caption_height(ui, lang, spec, slots) + sp + 4.0 + if ui.available_width() < CHIPS_BELOW { CHIP_ROW + sp } else { 0.0 }
+}
+
+/// The strip's button: full width, bordered, with a chevron that points down while it is
+/// open, and its state for a screen reader.
+fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
+    let t = theme::tokens(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), STRIP), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
+    let fill = if resp.hovered() { t.hover } else { t.field };
+    ui.painter().rect(
+        rect,
+        egui::CornerRadius::same(size::RADIUS_MD),
+        fill,
+        egui::Stroke::new(1.0, t.control_border),
+        egui::StrokeKind::Inside,
+    );
+    icons::paint(
+        ui,
+        Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), vec2(16.0, 16.0)),
+        if open { "chevron-down" } else { "chevron-right" },
+        t.text,
+    );
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
+    ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.0),
+            egui::CornerRadius::same(size::RADIUS_MD + 2),
+            egui::Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    resp
+}
+
+/// One letter per slot at `place`'s spot (inside its bounds): the slot whose letter the
+/// pointer is on and the one that was clicked.
+fn letters(
+    ui: &mut Ui,
+    state: Id,
+    slots: &[Slot],
+    lit: Option<usize>,
+    place: impl Fn(usize) -> Option<(Rect, Pos2)>,
+) -> (Option<usize>, Option<usize>) {
+    let (mut hover, mut clicked) = (None, None);
+    for (i, s) in slots.iter().enumerate() {
+        let Some((bounds, at)) = place(i) else { continue };
+        let response = badge(ui, state.with(s.letter), bounds, at, (&s.letter.to_string(), s.name), lit == Some(i), false);
+        hover = hover.or(response.hovered().then_some(i));
+        clicked = clicked.or(response.clicked().then_some(i));
+    }
+    (hover, clicked)
+}
+
+/// The row of chips, a letter each, that stands in for the letters on the drawing.
+fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>) -> (Option<usize>, Option<usize>) {
+    let row = ui.allocate_exact_size(vec2(ui.available_width(), CHIP_ROW), Sense::hover()).0;
+    letters(ui, state, slots, lit, |i| Some((row, pos2(row.left() + 14.0 + i as f32 * 30.0, row.center().y))))
 }
 
 /// Draw the diagram; see [`super::diagram::show`].
 #[inline(never)]
-pub(crate) fn show(
-    ui: &mut Ui,
-    options: &usvg::Options<'_>,
-    lang: Lang,
-    id: &str,
-    height: f32,
-    room: f32,
-    slots: &[Slot],
-) -> Option<Shown> {
-    let width = ui.available_width();
+pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+    let (id, width) = (spec.id, ui.available_width());
     let chips = width < CHIPS_BELOW;
     let floor = if chips { MIN_NARROW } else { MIN_LETTERS };
-    let below = below(ui, lang, id, slots);
-    if room < below + floor {
-        // Too little room for the drawing next to all the fields: a strip with a toggle, so the
-        // fields are not pushed out of view; opened, the drawing keeps its size, the body scrolls.
-        if room < STRIP {
-            return None;
+    let below = below(ui, lang, spec, slots);
+    let state = Id::NULL.with(("diagram", id));
+    let mut toggled = None;
+    if spec.room < below + floor {
+        // Too little room for the drawing next to all the fields (a short window): a strip
+        // with a toggle, so the fields are not pushed out of view, and the letters as chips
+        // under it. Opened, the drawing keeps its size and the body scrolls.
+        if toggle(ui, lang.t(if spec.open { "diagram.hide" } else { "diagram.show" }), spec.open).clicked() {
+            toggled = Some(!spec.open);
         }
-        let open_id = Id::NULL.with(("diagram-open", id));
-        let open = ui.data(|d| d.get_temp::<usize>(open_id)).unwrap_or_default() == 1;
-        if widgets::button(ui, lang.t(if open { "diagram.hide" } else { "diagram.show" }), widgets::Kind::Quiet, true).clicked() {
-            ui.data_mut(|d| d.insert_temp(open_id, usize::from(!open)));
-        }
-        if !open {
-            return Some(Shown::bare());
+        if !spec.open {
+            let (_, clicked) = chip_row(ui, state, slots, None);
+            return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
         }
     }
-    let height = (room - below).max(floor).min(height).min(width * 0.55);
+    let height = (spec.room - below).max(floor).min(spec.height).min(width * 0.55);
     let focused = slots.iter().position(|s| ui.memory(|mem| mem.has_focus(s.field)));
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
-    let state = Id::NULL.with(("diagram", id));
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
     let unpack = |v: usize| v.checked_sub(1);
     let (stored_hot, stored_focus, moved_before) = (unpack(packed & 255), unpack(packed >> 8 & 255), packed >> 16 == 1);
@@ -102,25 +167,22 @@ pub(crate) fn show(
     let svg = text(lang, id, "svg");
     let svg = lit.map_or_else(|| svg.to_owned(), |i| lit_svg(svg, slots[i].key));
     let img = form_svg(ui, options, "", &svg, height, false);
-    let row = chips.then(|| ui.allocate_exact_size(vec2(width, CHIP_ROW), Sense::hover()).0);
     let marks = text(lang, id, "marks");
-    let (mut hover, mut clicked) = (None, None);
-    for (i, s) in slots.iter().enumerate() {
-        let (bounds, at) = match (row, img, mark(marks, s.key)) {
-            (Some(row), _, _) => (row, pos2(row.left() + 14.0 + i as f32 * 30.0, row.center().y)),
-            (None, Some(img), Some([x, y])) => (img, img.min + vec2(x * img.width(), y * img.height())),
-            _ => continue,
-        };
-        let response = badge(ui, state.with(s.letter), bounds, at, (&s.letter.to_string(), s.name), lit == Some(i), false);
-        hover = hover.or(response.hovered().then_some(i));
-        clicked = clicked.or(response.clicked().then_some(i));
-    }
+    let (hover, clicked) = if chips {
+        chip_row(ui, state, slots, lit)
+    } else {
+        letters(ui, state, slots, lit, |i| {
+            let img = img?;
+            let [x, y] = mark(marks, slots[i].key)?;
+            Some((img, img.min + vec2(x * img.width(), y * img.height())))
+        })
+    };
     let dim = theme::tokens(ui.ctx()).text_dim;
-    let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, id, slots)), Sense::hover());
-    let datum = lit.map_or(lang.t("letter_hint"), |i| text(lang, id, slots[i].key));
+    let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, spec, slots)), Sense::hover());
+    let datum = lit.map_or(Cow::Borrowed(lang.t("letter_hint")), |i| datum(lang, id, &slots[i], spec.frame));
     let caption = ui
         .new_child(egui::UiBuilder::new().max_rect(rect))
-        .add(egui::Label::new(egui::RichText::new(datum).size(size::FONT_SMALL).color(dim)))
+        .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
@@ -130,7 +192,7 @@ pub(crate) fn show(
         ui.data_mut(|d| d.insert_temp(state, now));
         ui.ctx().request_repaint();
     }
-    Some(Shown { lit, clicked, caption })
+    Shown { lit, clicked, caption, toggled, stand_in: false }
 }
 
 #[cfg(test)]

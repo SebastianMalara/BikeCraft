@@ -11,6 +11,12 @@
 //! linked in. Only [`show`] may call the widget, and `panel_diagram` stays out of the names
 //! here and of their argument types.
 //!
+//! The panel makes room for the drawing (`Request::params_drawing` lets it use the free
+//! height), so the drawing and all its fields are in view together. Only a really short
+//! window folds the drawing into a strip (a button with a chevron, and the letters as chips
+//! under it); a failed download shows its note with Try again at any height, and opening the
+//! panel again tries again.
+//!
 //! A diagram is named by an id and its texts live in a `shell-diagram*.json` table:
 //! - `diagram.<id>.svg`: the drawing, with `data-d="<field key>"` on the lines of a field
 //!   (a field may have several), `fill="none"` and the dimension ink `#657568` and
@@ -25,25 +31,19 @@
 //! letter under the pointer, else the focused field. Values stay in the fields. A panel too
 //! narrow for six separate 24 pt letters keeps them in a row of chips under the drawing.
 //!
-//! A form field kind that shows a diagram is not here, because a variant nobody builds still
-//! costs startup bytes: the first panel after Primary adds it, to `Kind` in `forms/mod.rs`
-//! (`Drawing { id: &'static str, height: f32 }`) and, in `form_ui.rs`'s field match:
-//! `Kind::Drawing { id, height } => { build a Slot per lettered field (letter, label, key, and
-//! field: Id::NULL.with(("form-field", &f.key))); if let Some(k) = diagram::show(ui,
-//! app.engine.svg_options(), lang, id, *height, room, &slots).and_then(|s| s.clicked) {
-//! focus_next_frame(app, ui, lettered[k]) } }`, plus `height + 22.0 + 10.0 + 64.0` in
-//! `form_height`. Primary (`form_ui::primary_form`) is the worked example.
+//! The door serves panel diagrams (Primary builds its own from `form_ui::primary_form`, the
+//! worked example); a form field that shows a drawing calls the same [`show`]: it builds a
+//! [`Slot`] per lettered field (letter, label, key, `field: Id::NULL.with(("form-field",
+//! &f.key))`, `framed: false`) and a [`Spec`] (`id`, `height`, `room`, `frame: false`, `open`),
+//! then focuses `lettered[k]` on the next frame when `shown.clicked` is `Some(k)`.
 
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::widgets;
-use egui::{vec2, CornerRadius, Id, Sense, Stroke, StrokeKind, Ui};
+use egui::{Id, Ui};
 
 use super::componenti::deferred::{self, Status};
 use super::panel_diagram;
 use crate::i18n::Lang;
-
-/// With less room than this the note that the drawing is loading is not drawn: the fields win.
-pub(crate) const MIN_ROOM: f32 = 104.0;
 
 /// One field of a diagram.
 pub(crate) struct Slot<'a> {
@@ -54,11 +54,26 @@ pub(crate) struct Slot<'a> {
     pub key: &'a str,
     /// The field's input, which a letter focuses and whose focus lights the lines.
     pub field: Id,
+    /// The field reads on the frame axes, not the ground, while the panel's reference is
+    /// the frame: its caption then says so (`diagram.<id>.frame`).
+    pub framed: bool,
 }
 
-/// What a drawing that is there tells the form. `Some` from [`show`] means the form has a
-/// drawing, a folded strip or a loading note (its letters point at something); a strip or a
-/// note has nothing lit or clicked.
+/// How a diagram is drawn.
+pub(crate) struct Spec<'a> {
+    pub id: &'a str,
+    /// At most this high.
+    pub height: f32,
+    /// What the form has left for the whole of it, caption and chip row included.
+    pub room: f32,
+    /// The panel reads its fields on the frame axes (see [`Slot::framed`]).
+    pub frame: bool,
+    /// The strip is open: only asked when `room` is too small for the drawing next to the
+    /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
+    pub open: bool,
+}
+
+/// What a diagram tells the form.
 pub(crate) struct Shown {
     /// The slot whose lines are lit.
     pub lit: Option<usize>,
@@ -66,54 +81,60 @@ pub(crate) struct Shown {
     pub clicked: Option<usize>,
     /// The caption, to describe the lit field's input by.
     pub caption: Id,
+    /// The strip was toggled: the new state.
+    pub toggled: Option<bool>,
+    /// What stands there is a closed strip or a note, not the drawing: the panel is to stay
+    /// as tall as it would be with the drawing, so it can open when there is room.
+    pub stand_in: bool,
 }
 
-impl Shown {
-    pub(crate) fn bare() -> Shown {
-        Shown { lit: None, clicked: None, caption: Id::NULL }
-    }
-}
-
-/// A framed note where the drawing will be: that it is loading, or that it failed, with a
-/// way to try again.
-fn waiting(ui: &mut Ui, lang: Lang, status: Status, height: f32) {
+/// The loading note, or the failure with Try again, framed where the drawing will be. A screen
+/// reader hears it (a polite status while loading, an alert when it failed).
+fn waiting(ui: &mut Ui, lang: Lang, status: Status) {
     let t = theme::tokens(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-    ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
-    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(8.0)).layout(egui::Layout::top_down(egui::Align::Center)));
     let failed = status == Status::Failed;
-    inner.label(
-        egui::RichText::new(lang.t(if failed { "diagram.failed" } else { "diagram.loading" })).size(size::FONT_SMALL).color(t.text_dim),
-    );
-    if failed && widgets::button(&mut inner, lang.t("diagram.retry"), widgets::Kind::Quiet, true).clicked() {
+    egui::Frame::new()
+        .fill(t.drawing.bg)
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
+        .inner_margin(8.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.vertical_centered(|ui| {
+                let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
+                let note = ui.label(egui::RichText::new(text).size(size::FONT_SMALL).color(t.text_dim));
+                ui.ctx().accesskit_node_builder(note.id, |n| {
+                    n.set_role(if failed { egui::Role::Alert } else { egui::Role::Status });
+                    n.set_label(text);
+                    n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
+                    n.set_live_atomic();
+                });
+                if failed && widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true).clicked() {
+                    deferred::retry_module();
+                    ui.ctx().request_repaint();
+                }
+            });
+        });
+}
+
+/// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the
+/// letter hint while none is lit). A closed strip or a note comes back with
+/// [`Shown::stand_in`]; letters always point at something.
+#[inline(never)]
+pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+    let mut status = deferred::status_for(lang);
+    // A panel opened again after a failed download tries again: the frames were not drawing it.
+    let (seen, frame) = (Id::NULL.with("diagram-seen"), ui.ctx().cumulative_frame_nr());
+    let last = ui.data(|d| d.get_temp::<u64>(seen)).unwrap_or_default();
+    ui.data_mut(|d| d.insert_temp(seen, frame));
+    if status == Status::Failed && frame > last + 1 {
         deferred::retry_module();
+        status = deferred::status_for(lang);
         ui.ctx().request_repaint();
     }
-    ui.add_space(6.0);
-}
-
-/// The diagram `id` with a letter per slot and the lit field's datum under it (the letter
-/// hint while none is lit), at most `height` high, and as high as `room` leaves after its
-/// caption (and chip row); `None` only when nothing is there at all (too little room for even the strip or the loading
-/// note); a strip or a note comes back as [`Shown::bare`]. `room` is what
-/// the form has left for the whole of it.
-#[inline(never)]
-pub(crate) fn show(
-    ui: &mut Ui,
-    options: &usvg::Options<'_>,
-    lang: Lang,
-    id: &str,
-    height: f32,
-    room: f32,
-    slots: &[Slot],
-) -> Option<Shown> {
-    let status = deferred::status_for(lang);
     if status == Status::Ready {
-        return panel_diagram::show(ui, options, lang, id, height, room, slots);
+        return panel_diagram::show(ui, options, lang, spec, slots);
     }
-    if room >= MIN_ROOM {
-        waiting(ui, lang, status, room.min(height).min(ui.available_width() * 0.55));
-        return Some(Shown::bare());
-    }
-    None
+    waiting(ui, lang, status);
+    Shown { lit: None, clicked: None, caption: Id::NULL, toggled: None, stand_in: true }
 }

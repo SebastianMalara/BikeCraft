@@ -1,9 +1,9 @@
 {
  "diagram.primary.svg": {
-  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-10 0 440 240\" width=\"440\" height=\"240\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M-10 222H430\" stroke=\"#a5b6a8\"/>\n<circle cx=\"60\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<circle cx=\"302\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<path d=\"M150 178L118 73L262 62L271 91L150 178M118 73L60 160L150 178M273 97L302 160\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<path data-d=\"reach\" d=\"M150 38V176M262 38V60\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"reach\" d=\"M150 38H262M150 33v10M262 33v10\"/>\n<path data-d=\"stack\" d=\"M262 62H392M150 178H392\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"stack\" d=\"M392 62V178M387 62h10M387 178h10\"/>\n<path data-d=\"head_angle\" d=\"M262 62L314 222M254 222H324\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"head_angle\" d=\"M274 222A40 40 0 0 0 301.6 184\"/>\n<path data-d=\"seat_angle\" d=\"M100 178H150\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"seat_angle\" d=\"M116 178A34 34 0 0 0 140.1 145.5\"/>\n<path data-d=\"chainstay\" d=\"M60 160V172M150 178V190\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"chainstay\" d=\"M60 172L150 190M60 166v12M150 184v12\"/>\n<path data-d=\"bb_drop\" d=\"M60 160H172M150 178H172\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_drop\" d=\"M170 160V178M165 160h10M165 178h10\"/>\n</svg>"
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-10 0 440 240\" width=\"440\" height=\"240\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M-10 222H430\" stroke=\"#a5b6a8\"/>\n<circle cx=\"60\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<circle cx=\"302\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<path d=\"M150 190L118 73L262 62L271 91L150 190M118 73L60 160L150 190M273 97L302 160\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<path data-d=\"reach\" d=\"M150 38V188M262 38V60\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"reach\" d=\"M150 38H262M150 33v10M262 33v10\"/>\n<path data-d=\"stack\" d=\"M262 62H392M150 190H392\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"stack\" d=\"M392 62V190M387 62h10M387 190h10\"/>\n<path data-d=\"head_angle\" d=\"M262 62L314 222M254 222H324\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"head_angle\" d=\"M274 222A40 40 0 0 0 301.6 184\"/>\n<path data-d=\"seat_angle\" d=\"M100 190H150\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"seat_angle\" d=\"M116 190A34 34 0 0 0 141 157.2\"/>\n<path data-d=\"chainstay\" d=\"M60 160V172M150 190V202\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"chainstay\" d=\"M60 172L150 202M60 166v12M150 196v12\"/>\n<path data-d=\"bb_drop\" d=\"M60 160H172M150 190H172\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_drop\" d=\"M170 160V190M165 160h10M165 190h10\"/>\n</svg>"
  },
  "diagram.primary.marks": {
-  "*": "reach 0.50 0.10;stack 0.94 0.50;head_angle 0.65 0.82;seat_angle 0.28 0.62;chainstay 0.25 0.85;bb_drop 0.44 0.70"
+  "*": "reach 0.291 0.150;stack 0.823 0.525;head_angle 0.598 0.742;seat_angle 0.277 0.900;chainstay 0.077 0.792;bb_drop 0.482 0.733"
  },
  "diagram.primary.reach": {
   "it": "Reach: distanza orizzontale dal centro del movimento centrale alla sommità del tubo sterzo.",
@@ -52,5 +52,13 @@
   "es": "Caída del pedalier: distancia vertical de la línea del eje trasero al centro del pedalier.",
   "fr": "Abaissement du pédalier : distance verticale de la ligne de l’axe arrière au centre du pédalier.",
   "pt": "Desnível do movimento: distância vertical da linha do eixo traseiro ao centro do movimento."
+ },
+ "diagram.primary.frame": {
+  "it": "Riferimento telaio: il valore è letto sugli assi del telaio, non sul terreno.",
+  "en": "Frame reference: the value is read on the frame’s own axes, not on the ground.",
+  "de": "Rahmenbezug: der Wert wird auf den Rahmenachsen gelesen, nicht am Boden.",
+  "es": "Referencia del cuadro: el valor se lee sobre los ejes del cuadro, no sobre el suelo.",
+  "fr": "Référence cadre : la valeur est lue sur les axes du cadre, pas sur le sol.",
+  "pt": "Referência do quadro: o valor é lido nos eixos do quadro, não no chão."
  }
 }

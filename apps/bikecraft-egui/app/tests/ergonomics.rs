@@ -566,8 +566,9 @@ fn layout_of(h: &Harness<'static, State>) -> panels::Layout {
 /// dropped past the middle, never move the view, and come back after a restart.
 #[test]
 fn panels_move_by_their_header_and_resize_by_their_edge() {
+    // Tall enough that Primary, which has a drawing and takes the free height, can still be dropped lower.
     let shots = std::env::var("BIKECRAFT_SHOTS").ok();
-    let mut hs = harness(Vec2::new(1920.0, 1080.0), Settings::default(), shots.is_some());
+    let mut hs = harness(Vec2::new(1920.0, 1300.0), Settings::default(), shots.is_some());
     open_project(&mut hs, 0, true);
     let view = hs.state().as_ref().unwrap().probe.sheet.unwrap();
     let same_view = |hs: &Harness<'static, State>, what: &str| {
@@ -636,7 +637,7 @@ fn panels_move_by_their_header_and_resize_by_their_edge() {
     // Remembered after a restart (settings saved and loaded like eframe does).
     let json = serde_json::to_string(&app.settings).unwrap();
     let back: Settings = serde_json::from_str(&json).unwrap();
-    let mut again = harness(Vec2::new(1920.0, 1080.0), back, false);
+    let mut again = harness(Vec2::new(1920.0, 1300.0), back, false);
     open_project(&mut again, 0, true);
     let l2 = layout_of(&again);
     assert_eq!((l2.params, l2.tree, l2.params_edge), (l.params, l.tree, l.params_edge), "layout after restart");

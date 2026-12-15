@@ -103,7 +103,14 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     // Another workspace's panel (kept for its typed values) stays hidden here.
     let shown = app.panel_shown();
     let params_open = shown && !windowed;
-    let layout = panels::layout(&Request { work: panel_area, prefs, tree: ws.tree, params_open, params_content });
+    let layout = panels::layout(&Request {
+        work: panel_area,
+        prefs,
+        tree: ws.tree,
+        params_open,
+        params_content,
+        params_drawing: crate::form_ui::panel_has_drawing(app),
+    });
     app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);
 
