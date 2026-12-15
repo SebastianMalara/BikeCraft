@@ -277,8 +277,17 @@ pub fn elide(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> String {
 /// the value leaves (at least `label_width` while that leaves the value 40 %),
 /// and a long value wraps too.
 pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
+    value_row_impl(ui, label, value, label_width, None);
+}
+
+pub fn lettered_value_row(ui: &mut Ui, id: Id, letter: &str, label: &str, value: &str, label_width: f32) {
+    value_row_impl(ui, label, value, label_width, Some((id, letter)));
+}
+
+fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark: Option<(Id, &str)>) {
     let t = theme::tokens(ui.ctx());
-    let w = ui.available_width();
+    let indent = if mark.is_some() { 24.0 } else { 0.0 };
+    let w = ui.available_width() - indent;
     let natural = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
     let label_room = (w - natural - 10.0).max(label_width.min(w * 0.6)).max(1.0);
     let lg = ui.painter().layout(label.to_owned(), theme::font(size::FONT_BODY), t.text_dim, label_room);
@@ -286,9 +295,21 @@ pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
         egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
     job.halign = Align::RIGHT;
     let vg = ui.painter().layout_job(job);
-    let (row, response) = ui.allocate_exact_size(vec2(w, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{label}: {value}")));
-    ui.painter().galley(pos2(row.left(), row.top() + 3.0), lg, t.text_dim);
+    let (row, response) = ui.allocate_exact_size(vec2(w + indent, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
+    if let Some((id, letter)) = mark {
+        let response = ui.interact(row, id, Sense::click());
+        if response.clicked() {
+            response.request_focus();
+        }
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{letter} — {label}: {value}")));
+        let center = pos2(row.left() + 9.0, row.top() + 11.0);
+        let (fill, ink) = t.badge_colors(response.has_focus());
+        ui.painter().circle_filled(center, 9.0, fill);
+        ui.painter().text(center, Align2::CENTER_CENTER, letter, theme::font_semibold(size::FONT_SMALL), ink);
+    } else {
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{label}: {value}")));
+    }
+    ui.painter().galley(pos2(row.left() + indent, row.top() + 3.0), lg, t.text_dim);
     ui.painter().galley(pos2(row.right(), row.top() + 3.0), vg, t.text);
 }
 

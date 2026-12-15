@@ -222,6 +222,8 @@ pub struct Form {
     pub highlight: Vec<(&'static str, &'static str)>,
     /// Draw the lettered schematic on top.
     pub schematic: bool,
+    /// A dimension drawing from the shared lazy diagram bundle.
+    pub diagram: Option<&'static str>,
     /// Open as a window (studies, wizards, labs; UI plan §3.4) instead of the
     /// parameter panel. Rendered in the panel until the window host lands (U3 P5).
     pub window: bool,

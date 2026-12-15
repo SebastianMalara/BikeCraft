@@ -26,6 +26,8 @@ const LONG_CHOICE: usize = 24;
 const SCHEMATIC_HEIGHT: f32 = 120.0;
 /// The Primary dimensions diagram, at most this high.
 const DIAGRAM_HEIGHT: f32 = 150.0;
+const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
+pub(crate) const REAR_DIAGRAM_OPEN: &str = "diagram_open_rear";
 /// What the diagram needs besides its picture (a three-line caption, the spacings, and what
 /// `content_height` otherwise undercounts), so a panel that is not at its height cap has room
 /// for it and its fields.
@@ -55,7 +57,7 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
-    app.panel().is_some_and(|p| p.cmd == "primary")
+    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear"))
 }
 
 /// Remember the height the panel's content took (header, body content and
@@ -186,12 +188,18 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);
+    let diagram_top = child.cursor().top();
+    let drawing = form.as_ref().and_then(|form| {
+        let id = form.diagram?;
+        Some(form_diagram(app, &mut child, form, id, body.height(), mode == ParamsMode::Sheet))
+    });
+    let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(form) = &form {
-            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height());
+            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height(), drawing.and_then(|(lit, _)| lit));
         } else if let Some(id) = target {
             reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
@@ -209,10 +217,17 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
         }
     });
+    if let Some((_, Some(index))) = drawing {
+        focus_next_frame(app, &child, index);
+    }
     // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
     // would take, or it would settle short of it and the drawing could not open again.
     let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
-    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
+    remember_height(
+        app,
+        ui.ctx(),
+        (body.top() - rect.top()) + out.content_size.y + pinned_height + extra + (rect.bottom() - body.bottom()),
+    );
     let mut f = ui.new_child(
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
@@ -317,7 +332,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
             return;
         };
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, false, body.height());
+            form_panel(app, ui, form, false, body.height(), None);
         });
         // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
         // would take, or it would settle short of it and the drawing could not open again.
@@ -541,6 +556,9 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let spec = Spec {
         id: "primary",
         height: DIAGRAM_HEIGHT,
+        aspect: 0.55,
+        min_height: None,
+        chips: false,
         room,
         frame: app.reference_frame,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
@@ -679,12 +697,58 @@ enum FormEvent {
 /// Whether the form's letters have a drawing to point at: the thumbnail of the frame (dropped
 /// in a short panel) or a diagram of its own. Without one the rows carry no letters.
 fn letters_shown(form: &crate::forms::Form, body_h: f32) -> bool {
-    form.schematic && body_h > 300.0 || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. }))
+    form.diagram.is_some() || form.schematic && body_h > 300.0 || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. }))
+}
+
+/// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
+/// the shared door folds the drawing if even that space is too short.
+fn form_diagram(
+    app: &mut BikeCraftApp,
+    ui: &mut Ui,
+    form: &crate::forms::Form,
+    id: &str,
+    body_h: f32,
+    chips: bool,
+) -> (Option<(usize, Id)>, Option<usize>) {
+    let (indices, slots): (Vec<_>, Vec<_>) = form
+        .fields
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            Some((
+                i,
+                Slot {
+                    letter: f.letter?,
+                    name: &f.label,
+                    key: &f.key,
+                    field: Id::NULL.with(("form-field", &f.key)),
+                    framed: crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
+                },
+            ))
+        })
+        .unzip();
+    // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
+    let height = if chips { REAR_DIAGRAM_HEIGHT } else { (body_h - 138.0).clamp(72.0, REAR_DIAGRAM_HEIGHT) };
+    let spec = Spec {
+        id,
+        height,
+        aspect: 1.2,
+        min_height: Some(if chips { (body_h - 195.0).clamp(72.0, 190.0) } else { 216.0 }),
+        chips,
+        room: if chips { 0.0 } else { body_h - 84.0 },
+        frame: app.reference_frame,
+        open: app.settings.flags.get(REAR_DIAGRAM_OPEN).copied().unwrap_or_default(),
+    };
+    let shown = diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
+    if let Some(open) = shown.toggled.or_else(|| (shown.stand_in && shown.clicked.is_some()).then_some(true)) {
+        app.settings.flags.insert(REAR_DIAGRAM_OPEN.to_owned(), open);
+    }
+    (shown.lit.map(|i| (indices[i], shown.caption)), shown.clicked.map(|i| indices[i]))
 }
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
-fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32) {
+fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32, datum: Option<(usize, Id)>) {
     let t = app.tokens;
     let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
@@ -757,11 +821,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
         let top = ui.cursor().top();
-        if focus == Some(i) {
+        if focus == Some(i) && form.diagram.is_none() {
             ui.memory_mut(|m| m.request_focus(id));
         }
         let letter = f.letter.filter(|_| lettered).map(|l| l.to_string());
-        ui.add_enabled_ui(f.enabled, |ui| match &f.kind {
+        let result_letter = letter.as_deref().filter(|_| form.diagram.is_some() && (matches!(f.kind, Kind::Info) || !f.enabled));
+        ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {
+            _ if result_letter.is_some() => {
+                let value =
+                    f.unit().map_or_else(|| f.value.clone(), |unit| format!("{} {}", f.value, crate::forms::unit_text(units, unit)));
+                widgets::lettered_value_row(ui, id, result_letter.unwrap(), &f.label, &value, label_w);
+            }
             Kind::Hidden => (),
             Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
             // A read-only row: the label takes all the room its value leaves.
@@ -961,6 +1031,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
         });
+        if let Some((_, caption)) = datum.filter(|(index, _)| *index == i) {
+            if ui.ctx().has_accesskit_node(id) && ui.ctx().has_accesskit_node(caption) {
+                ui.ctx().accesskit_node_builder(id, |n| n.push_described_by(caption.accesskit_id()));
+            }
+        }
         if let Some(reason) = &f.error {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
             if ui.ctx().has_accesskit_node(id) && ui.ctx().has_accesskit_node(error.id) {
@@ -979,7 +1054,16 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         // A row the form points to (the first problem, a preview) comes into view.
         if focus == Some(i) {
-            ui.scroll_to_rect(Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top()), Some(egui::Align::Center));
+            let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
+            ui.scroll_to_rect(row, Some(egui::Align::Center));
+            if form.diagram.is_some() && ui.clip_rect().is_positive() {
+                if ui.clip_rect().intersects(row) {
+                    ui.memory_mut(|m| m.request_focus(id));
+                    ui.ctx().request_repaint();
+                } else {
+                    focus_next_frame(app, ui, i);
+                }
+            }
         }
     }
     // Tab moved the keyboard focus to a control out of sight: bring it into view.
@@ -1346,6 +1430,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             h += 36.0;
         }
     }
+    h += if form.diagram.is_some() { REAR_DIAGRAM_HEIGHT + CAPTION_SPACE } else { 0.0 };
     h + (form.notes.len() + usize::from(form.deferred.as_ref().is_some_and(|(failed, _)| *failed))) as f32 * 44.0
 }
 
@@ -1544,7 +1629,7 @@ mod tests {
                 return;
             };
             ui.set_width(panels::PARAMS.min - 24.0);
-            form_panel(app, ui, &form, false, 500.0);
+            form_panel(app, ui, &form, false, 500.0, None);
         });
         h.run();
         assert!(h.query_by_role_and_label(egui::Role::Heading, "Dimensions").is_some());

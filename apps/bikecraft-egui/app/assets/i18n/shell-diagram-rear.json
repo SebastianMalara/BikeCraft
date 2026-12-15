@@ -1,0 +1,112 @@
+{
+ "diagram.rear.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"480\" viewBox=\"0 0 400 480\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M5 220H392M8 291H392M195 300V462\" stroke=\"#a5b6a8\"/>\n<circle cx=\"110\" cy=\"118\" r=\"102\" stroke=\"#bccac1\" stroke-width=\"3\"/>\n<circle cx=\"110\" cy=\"118\" r=\"93\" stroke=\"#bccac1\"/>\n<path d=\"M214 18L250 153M260 146L226 18H214M110 114L248 146M110 122L251 154M258 146L340 49M265 151L349 50M253 151V191M242 191H266\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<circle cx=\"110\" cy=\"118\" r=\"5\" stroke=\"#24392d\"/><circle cx=\"253\" cy=\"151\" r=\"9\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<path d=\"M107 118h6m-3 -3v6M250 151h6m-3 -3v6M250 191h6m-3 -3v6\" stroke=\"#24392d\"/>\n<path data-d=\"chainstay\" d=\"M110 118L105 140M253 151L248 173\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"chainstay\" d=\"M105 140L248 173M101 145l8 -10M244 178l8 -10\"/>\n<path data-d=\"rear_horizontal\" d=\"M110 125V246M253 198V246\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"rear_horizontal\" d=\"M110 246H253M110 240v12M253 240v12\"/>\n<path data-d=\"rear_wheel_gap\" d=\"M208.6 91.7L232 85.5M207 86l3.2 11.4M230.4 79.8l3.2 11.4\"/>\n<path data-d=\"rear_axle_to_seat_tube\" d=\"M110 118L96 65.5M232 85.5L218 33\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"rear_axle_to_seat_tube\" d=\"M96 65.5L218 33M94.5 59.5l3 12M216.5 27l3 12M208 35.7l2.7 10 10 -2.7\"/>\n<path data-d=\"bb_drop\" d=\"M117 118H303M262 151H303\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_drop\" d=\"M303 118V151M297 118h12M297 151h12\"/>\n<path data-d=\"bb_height\" d=\"M263 151H353\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_height\" d=\"M353 151V220M347 151h12M347 220h12\"/>\n<path data-d=\"pedal_axle_height\" d=\"M265 191H293\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"pedal_axle_height\" d=\"M293 191V220M287 191h12M287 220h12\"/>\n<rect x=\"76\" y=\"337\" width=\"49\" height=\"89\" rx=\"14\" stroke=\"#bccac1\" stroke-width=\"3\"/>\n<path d=\"M100.5 333V427M15 404H186\" stroke=\"#a5b6a8\" stroke-dasharray=\"5 4\"/>\n<path d=\"M26 368V415H36V391M175 368V415H165V391M36 400H73L80 394H121L128 400H165M36 408H73L80 414H121L128 408H165\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<path data-d=\"rear_old\" d=\"M36 415V425M165 415V425\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"rear_old\" d=\"M36 425H165M36 419v12M165 419v12\"/>\n<path data-d=\"rear_tire_width\" d=\"M76 351V315M125 351V315\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"rear_tire_width\" d=\"M76 315H125M76 309v12M125 309v12\"/>\n<path d=\"M207 387H389\" stroke=\"#a5b6a8\" stroke-dasharray=\"5 4\"/>\n<path d=\"M247 361H350V375H247ZM247 399H350V413H247Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.6\"/>\n<path d=\"M250 372l8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8M250 410l8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8m9 8 8 -8\" stroke=\"#a5b6a8\"/>\n<path data-d=\"bb_width\" d=\"M247 416V425M350 416V425\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_width\" d=\"M247 425H350M247 419v12M350 419v12\"/>\n<path data-d=\"bb_od\" d=\"M247 361H224M247 413H224\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_od\" d=\"M224 361V413M218 361h12M218 413h12\"/>\n<path data-d=\"bb_bore\" d=\"M350 375H372M350 399H372\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_bore\" d=\"M372 375V399M366 375h12M366 399h12\"/>\n</svg>"
+ },
+ "diagram.rear.marks": {
+  "*": "chainstay 0.3900 0.3708;rear_horizontal 0.5525 0.5667;rear_wheel_gap 0.5675 0.2479;rear_axle_to_seat_tube 0.3250 0.0604;bb_drop 0.7900 0.1896;bb_height 0.9475 0.3812;pedal_axle_height 0.7675 0.5208;rear_old 0.2550 0.9521;rear_tire_width 0.3825 0.6625;bb_width 0.7450 0.9521;bb_od 0.5450 0.6896;bb_bore 0.9300 0.7250"
+ },
+ "diagram.rear.chainstay": {
+  "it": "Da centro a centro, in linea retta tra l’asse della ruota posteriore e il movimento centrale.",
+  "en": "Straight from the rear axle centre to the bottom bracket centre.",
+  "de": "Gerade von der Hinterachsmitte zur Tretlagermitte.",
+  "es": "En línea recta del centro del eje trasero al centro del pedalier.",
+  "fr": "En ligne droite du centre de l’axe arrière au centre du pédalier.",
+  "pt": "Em linha reta do centro do eixo traseiro ao centro do movimento pedaleiro."
+ },
+ "diagram.rear.rear_horizontal": {
+  "it": "Distanza orizzontale tra il centro dell’asse posteriore e il centro del movimento.",
+  "en": "Horizontal distance from the rear axle centre to the bottom bracket centre.",
+  "de": "Waagerechter Abstand von der Hinterachsmitte zur Tretlagermitte.",
+  "es": "Distancia horizontal del centro del eje trasero al centro del pedalier.",
+  "fr": "Distance horizontale du centre de l’axe arrière au centre du pédalier.",
+  "pt": "Distância horizontal do centro do eixo traseiro ao centro do movimento pedaleiro."
+ },
+ "diagram.rear.rear_wheel_gap": {
+  "it": "Spazio minimo tra la gomma posteriore e la superficie più vicina tra tubo sella e scatola del movimento.",
+  "en": "Smallest gap from the rear tyre to whichever is nearer: the seat tube or the bottom bracket shell.",
+  "de": "Kleinster Abstand vom Hinterreifen zur näheren Oberfläche: Sitzrohr oder Tretlagergehäuse.",
+  "es": "Holgura mínima del neumático trasero a la superficie más cercana, sea el tubo del sillín o la caja del pedalier.",
+  "fr": "Écart minimal du pneu arrière à la surface la plus proche, tube de selle ou boîte de pédalier.",
+  "pt": "Folga mínima do pneu traseiro à superfície mais próxima, tubo do selim ou caixa do movimento pedaleiro."
+ },
+ "diagram.rear.rear_axle_to_seat_tube": {
+  "it": "Dal centro dell’asse posteriore, in perpendicolare al bordo posteriore del tratto rettilineo superiore del tubo sella.",
+  "en": "From the rear axle centre, perpendicular to the rear edge of the upper straight section of the seat tube.",
+  "de": "Von der Hinterachsmitte senkrecht zur Hinterkante des oberen geraden Sitzrohrabschnitts.",
+  "es": "Desde el centro del eje trasero, perpendicular al borde posterior del tramo recto superior del tubo del sillín.",
+  "fr": "Du centre de l’axe arrière, perpendiculairement au bord arrière de la partie droite supérieure du tube de selle.",
+  "pt": "Do centro do eixo traseiro, na perpendicular ao bordo traseiro da secção reta superior do tubo do selim."
+ },
+ "diagram.rear.bb_drop": {
+  "it": "Dislivello verticale dall’asse posteriore al centro del movimento. Positivo quando il movimento è più in basso.",
+  "en": "Vertical drop from the rear axle to the bottom bracket centre. Positive when the bottom bracket is lower.",
+  "de": "Senkrechter Abstand von der Hinterachse zur Tretlagermitte. Positiv, wenn das Tretlager tiefer liegt.",
+  "es": "Desnivel vertical del eje trasero al centro del pedalier. Positivo cuando el pedalier queda más abajo.",
+  "fr": "Écart vertical de l’axe arrière au centre du pédalier. Positif quand le pédalier est plus bas.",
+  "pt": "Desnível vertical do eixo traseiro ao centro do movimento pedaleiro. Positivo quando o movimento está mais baixo."
+ },
+ "diagram.rear.bb_height": {
+  "it": "Dal terreno al centro del movimento, in verticale.",
+  "en": "Vertically from the ground to the bottom bracket centre.",
+  "de": "Senkrecht vom Boden zur Tretlagermitte.",
+  "es": "Del suelo al centro del pedalier, en vertical.",
+  "fr": "Du sol au centre du pédalier, à la verticale.",
+  "pt": "Do solo ao centro do movimento pedaleiro, na vertical."
+ },
+ "diagram.rear.pedal_axle_height": {
+  "it": "Dal terreno al centro dell’asse del pedale quando la pedivella è in basso, in verticale.",
+  "en": "Vertically from the ground to the pedal axle centre with the crank at its lowest point.",
+  "de": "Senkrecht vom Boden zur Pedalachse am tiefsten Punkt der Kurbel.",
+  "es": "Del suelo al centro del eje del pedal, en vertical, con la biela en el punto más bajo.",
+  "fr": "Du sol au centre de l’axe de la pédale, à la verticale, manivelle au point bas.",
+  "pt": "Do solo ao centro do eixo do pedal, na vertical, com o braço do pedaleiro no ponto mais baixo."
+ },
+ "diagram.rear.rear_old": {
+  "it": "Da una battuta interna del forcellino all’altra, lungo l’asse del mozzo posteriore.",
+  "en": "Between the inner dropout faces, along the rear hub axle.",
+  "de": "Zwischen den Innenflächen der Ausfallenden entlang der Hinterradnabenachse.",
+  "es": "Entre las caras interiores de las punteras, a lo largo del eje del buje trasero.",
+  "fr": "Entre les faces intérieures des pattes, le long de l’axe du moyeu arrière.",
+  "pt": "Entre as faces internas das ponteiras, ao longo do eixo do cubo traseiro."
+ },
+ "diagram.rear.rear_tire_width": {
+  "it": "Da un fianco all’altro della gomma nel punto più largo, vista da dietro.",
+  "en": "From sidewall to sidewall at the tyre’s widest point, seen from behind.",
+  "de": "Von Reifenflanke zu Reifenflanke an der breitesten Stelle, von hinten gesehen.",
+  "es": "De flanco a flanco en la parte más ancha del neumático, visto desde atrás.",
+  "fr": "D’un flanc à l’autre au point le plus large du pneu, vu de derrière.",
+  "pt": "De flanco a flanco no ponto mais largo do pneu, visto por trás."
+ },
+ "diagram.rear.bb_width": {
+  "it": "Tra le due facce terminali della scatola, lungo l’asse del movimento centrale.",
+  "en": "Between the shell’s two end faces, along the bottom bracket axis.",
+  "de": "Zwischen den Stirnflächen des Gehäuses entlang der Tretlagerachse.",
+  "es": "Entre las dos caras de extremo de la caja, a lo largo del eje del pedalier.",
+  "fr": "Entre les deux faces d’extrémité de la boîte, le long de l’axe du pédalier.",
+  "pt": "Entre as duas faces de extremidade da caixa, ao longo do eixo do movimento pedaleiro."
+ },
+ "diagram.rear.bb_od": {
+  "it": "Diametro esterno della scatola, da parete a parete attraverso il centro.",
+  "en": "Outside diameter of the shell, from outer wall to outer wall through the centre.",
+  "de": "Außendurchmesser des Gehäuses, von Außenwand zu Außenwand durch die Mitte.",
+  "es": "Diámetro exterior de la caja, de pared exterior a pared exterior por el centro.",
+  "fr": "Diamètre extérieur de la boîte, d’une paroi extérieure à l’autre en passant par le centre.",
+  "pt": "Diâmetro externo da caixa, de parede externa a parede externa pelo centro."
+ },
+ "diagram.rear.bb_bore": {
+  "it": "Diametro interno della scatola, da parete a parete attraverso il centro.",
+  "en": "Bore diameter of the shell, from inner wall to inner wall through the centre.",
+  "de": "Innendurchmesser des Gehäuses, von Innenwand zu Innenwand durch die Mitte.",
+  "es": "Diámetro interior de la caja, de pared interior a pared interior por el centro.",
+  "fr": "Diamètre intérieur de la boîte, d’une paroi intérieure à l’autre en passant par le centre.",
+  "pt": "Diâmetro interno da caixa, de parede interna a parede interna pelo centro."
+ },
+ "diagram.rear.frame": {
+  "it": "Riferimento telaio: il valore è letto sugli assi del telaio, non sul terreno.",
+  "en": "Frame reference: the value is read on the frame’s own axes, not on the ground.",
+  "de": "Rahmenbezug: der Wert wird auf den Rahmenachsen gelesen, nicht am Boden.",
+  "es": "Referencia del cuadro: el valor se lee sobre los ejes del cuadro, no sobre el suelo.",
+  "fr": "Référence cadre : la valeur est lue sur les axes du cadre, pas sur le sol.",
+  "pt": "Referência do quadro: o valor é lido nos eixos do quadro, não no chão."
+ }
+}
