@@ -8,7 +8,7 @@
 //!   fetches the active language's file at start, and picking another language fetches
 //!   its one file;
 //! - `web-i18n/parts.<code>.json` for every language: My parts' own table
-//!   (`shell-mine.json`, `{key: text}`), which neither the embedded copy nor the
+//!   (`shell-mine.json`) and the panel diagrams' (`shell-diagram*.json`), `{key: text}`, which neither the embedded copy nor the
 //!   language files hold: it arrives with the My parts module (`forms/componenti/deferred.rs`).
 
 use std::collections::BTreeMap;
@@ -21,6 +21,9 @@ const EMBEDDED: [&str; 1] = ["it"];
 const FETCHED: [&str; 5] = ["en", "de", "es", "fr", "pt"];
 /// The shell table that loads with the My parts module, in every language.
 const DEFERRED: &str = "shell-mine.json";
+/// So do the shell tables whose names start so: the panel diagrams' drawings and datum texts
+/// (`forms/diagram.rs`).
+const DIAGRAMS: &str = "shell-diagram";
 
 fn read(path: &Path) -> Map<String, Value> {
     println!("cargo:rerun-if-changed={}", path.display());
@@ -82,9 +85,14 @@ fn main() {
                 panic!("{name}: key {key} is already in {first}");
             }
             let texts = texts.as_object().unwrap_or_else(|| panic!("{name}: {key} is not a language map"));
-            if name == DEFERRED {
+            if name == DEFERRED || name.starts_with(DIAGRAMS) {
                 for (code, text) in texts.iter().filter(|(_, v)| v.as_str().is_some_and(|s| !s.is_empty())) {
-                    deferred.entry(code.clone()).or_default().insert(key.clone(), text.clone());
+                    // A text under "*" is the same in every language (a drawing).
+                    let codes =
+                        if code == "*" { EMBEDDED.iter().chain(&FETCHED).map(|c| c.to_string()).collect() } else { vec![code.clone()] };
+                    for code in codes {
+                        deferred.entry(code).or_default().insert(key.clone(), text.clone());
+                    }
                 }
                 continue;
             }

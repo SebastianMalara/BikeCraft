@@ -93,6 +93,10 @@ shell_files!(
     // My parts (#311). The web build leaves it out of the startup module and the language
     // files: `build.rs` writes `i18n/parts.<code>.json`, fetched with the My parts module.
     "shell-mine.json",
+    // The panel diagrams (`forms/diagram.rs`): drawings and datum texts. They load with My
+    // parts' module, so the web build leaves them out of the startup module and the
+    // language files too: `build.rs` puts them in `i18n/parts.<code>.json`.
+    "shell-diagrams.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -161,7 +165,10 @@ fn parse_studio(raw: &str) -> Result<Table, String> {
 /// One language's column of the merged shell tables.
 fn shell_column(raw: &Raw, lang: Lang) -> Table {
     raw.iter()
-        .filter_map(|(key, texts)| texts.get(lang.code()).filter(|v| !v.is_empty()).map(|v| (leak(key.clone()), leak(v.clone()))))
+        .filter_map(|(key, texts)| {
+            // "*" is a text that is the same in every language (a drawing).
+            texts.get(lang.code()).or_else(|| texts.get("*")).filter(|v| !v.is_empty()).map(|v| (leak(key.clone()), leak(v.clone())))
+        })
         .collect()
 }
 
@@ -407,6 +414,9 @@ mod tests {
     fn every_language_has_every_shell_key_with_its_placeholders() {
         let raw = shell_raw();
         for (key, texts) in &raw {
+            if texts.contains_key("*") {
+                continue; // The same text in every language.
+            }
             let want = placeholders(&texts["it"]);
             assert_eq!(placeholders(&texts["en"]), want, "{key}: en placeholders");
             for l in Lang::ALL {
@@ -463,8 +473,8 @@ mod tests {
     }
 
     /// The web build's language files (`build.rs`) hold exactly what native has for that
-    /// language: its column of the merged shell tables, less My parts' keys, which are in
-    /// its own file, and Studio's table.
+    /// language: its column of the merged shell tables, less My parts' and the panel diagrams'
+    /// keys, which are in the parts file, and Studio's table.
     #[test]
     fn web_language_files_match_the_native_tables() {
         let parts_file = |l: Lang| {
@@ -474,7 +484,8 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
-        assert!(it.len() > 100 && it.keys().all(|k| k.starts_with("mine.")), "{} My parts keys", it.len());
+        assert!(it.len() > 100 && it.keys().all(|k| k.starts_with("mine.") || k.starts_with("diagram.")), "{} My parts keys", it.len());
+        assert!(it.contains_key("diagram.primary.svg"), "the panel diagrams are in the same file");
         #[derive(Deserialize)]
         struct LangFile {
             shell: HashMap<String, String>,

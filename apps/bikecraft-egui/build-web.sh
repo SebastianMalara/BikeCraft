@@ -12,6 +12,8 @@
 # My parts (#311) loads on first use too: wasm-split (binaryen) moves every
 # function whose name holds `my_parts` into parts/bikecraft_parts_bg.<hash>.wasm, and
 # its texts go to i18n/parts.<code>.json (app/src/forms/componenti/deferred.rs).
+# The panel drawings (app/src/forms/panel_diagram.rs, behind forms/diagram.rs) load with it too:
+# their functions go to the same module, their texts into parts.<code>.json.
 # The chainstay plan view (#269, `chainstay_plan`) moves to the same module and
 # loads when the view first opens (app/src/workspace/plan_door.rs).
 set -e
@@ -69,15 +71,15 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # deferred.rs may call My parts, and only plan_door.rs the plan view: a call
   # from elsewhere would run before the module is there, so it fails the build.
   graph="$out/call-graph.dot"
-  lazy='my_parts|chainstay_plan'
+  lazy='my_parts|chainstay_plan|panel_diagram'
   # shellcheck disable=SC2086
   wasm-opt -q "$wasm" $features --print-call-graph > "$graph"
   sed -En 's/^  "([^"]*('"$lazy"')[^"]*)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
   calls=$(grep -E '" -> "[^"]*('"$lazy"')' "$graph" |
-    grep -v -E '^  "[^"]*('"$lazy"'|componenti::deferred::|workspace::plan_door::)[^"]*" ->' || true)
-  if [ -n "$calls" ] || ! grep -q my_parts "$out/parts.txt" || ! grep -q chainstay_plan "$out/parts.txt"; then
-    echo "build-web.sh: My parts and the plan view must be called only from app/src/forms/componenti/deferred.rs and app/src/workspace/plan_door.rs:" >&2
-    echo "${calls:-no my_parts or chainstay_plan functions found}" >&2
+    grep -v -E '^  "[^"]*('"$lazy"'|componenti::deferred::|workspace::plan_door::|forms::diagram::)[^"]*" ->' || true)
+  if [ -n "$calls" ] || ! grep -q my_parts "$out/parts.txt" || ! grep -q chainstay_plan "$out/parts.txt" || ! grep -q panel_diagram "$out/parts.txt"; then
+    echo "build-web.sh: My parts, the plan view and the panel drawings must be called only from app/src/forms/componenti/deferred.rs, app/src/workspace/plan_door.rs and app/src/forms/diagram.rs:" >&2
+    echo "${calls:-no my_parts, chainstay_plan or panel_diagram functions found}" >&2
     exit 1
   fi
   mkdir -p "$out/parts"

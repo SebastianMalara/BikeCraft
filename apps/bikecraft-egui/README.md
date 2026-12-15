@@ -385,6 +385,19 @@ failed download shows Try again. Projects that use a part open without them: the
 pinned copy is in the project. Native builds link everything in.
 `app/tests/parts-web.cjs` checks this in the browser.
 
+**Panel drawings** (RULE ZERO). The dimension drawing of a panel, its datum captions and the
+code that draws them are not in the startup WASM: `build-web.sh` moves every function whose path
+holds `panel_diagram` (`app/src/forms/panel_diagram.rs`) into the same second module as My parts
+and the plan view, and `build.rs` puts the texts of `shell-diagram*.json` into
+`i18n/parts.<code>.json`. The first panel with a drawing loads both; until then a framed note
+stands in (Try again after a failed download) and the form works. Only the door,
+`forms::diagram::show`, calls the widget. Natively everything is linked in.
+To add a drawing: put `diagram.<id>.svg` and `diagram.<id>.marks` (under `"*"`) and one
+`diagram.<id>.<field key>` text per field in a `shell-diagram-<panel>.json` (also list it in
+`shell_files!`, `i18n.rs`), tag the lines of each field with `data-d="<field key>"`, give the SVG
+root `fill="none" stroke="#657568" stroke-width="1.3"`, and call `diagram::show` from the form
+(the doc of `app/src/forms/diagram.rs` has the `Kind` arm for panels built from fields).
+
 The chainstay plan view (#269, `chainstay_plan`) moves to the same module, to
 keep the startup module under its budget. It needs no texts of its own: the
 first time Project shows the plan view, `app/src/workspace/plan_door.rs` starts

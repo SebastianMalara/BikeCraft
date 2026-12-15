@@ -16,7 +16,11 @@ use serde_json::Value;
 type State = Option<BikeCraftApp>;
 
 fn harness() -> Harness<'static, State> {
-    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+    harness_of(Vec2::new(1650.0, 962.0))
+}
+
+fn harness_of(size: Vec2) -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
         move |ui, app: &mut State| {
             let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
             app.ui(ui);
@@ -39,6 +43,14 @@ fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
 
 fn with_sample() -> Harness<'static, State> {
     let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h
+}
+
+/// A window tall enough for the Primary diagram next to its six fields.
+fn tall_sample() -> Harness<'static, State> {
+    let mut h = harness_of(Vec2::new(1650.0, 1500.0));
     app(&mut h).open_sample();
     settle(&mut h);
     h
@@ -450,6 +462,114 @@ fn primary_dimensions_switch_between_ground_and_frame() {
     // A project load goes back to the ground, as Studio does.
     a.open_sample();
     assert!(!a.reference_frame);
+}
+
+/// Frame → Primary: each letter has a line on the diagram; focusing a field (or
+/// clicking its letter) puts its datum under the drawing, in every language.
+#[test]
+fn primary_diagram_names_the_datum_of_the_focused_field() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = tall_sample();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    assert!(h.query_by_label(lang.t("letter_hint")).is_some(), "no datum before a field is focused");
+    for f in PRIMARY {
+        let name = format!("{} — {}", f.letter, f.label(lang));
+        let badge = h.get_by_role_and_label(egui::Role::Button, &name);
+        assert!(badge.rect().width() >= 24.0 && badge.rect().height() >= 24.0, "{name}");
+        badge.click();
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("primary-field", f.key)))), "{name} focuses its field");
+        let caption = lang.t(&format!("diagram.primary.{}", f.key));
+        assert!(h.query_by_label(caption).is_some(), "{}: datum caption", f.key);
+        assert!(h.query_by_label(lang.t("letter_hint")).is_none(), "{}: the caption replaces the hint", f.key);
+    }
+    use bikecraft_egui::i18n::Lang::{De, En, Es, Fr, It, Pt};
+    for lang in [It, En, De, Es, Fr, Pt] {
+        for f in PRIMARY {
+            assert!(!lang.t(&format!("diagram.primary.{}", f.key)).starts_with("diagram.primary"), "{lang:?} {}", f.key);
+        }
+    }
+}
+
+/// The lit field is the hovered one, else the focused one; a pointer that only rests
+/// does not outvote a focus that moved; the caption is the focused row's description.
+#[test]
+fn primary_diagram_follows_hover_and_keyboard_focus() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut h = tall_sample();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    let caption = |key: &str| lang.t(&format!("diagram.primary.{key}"));
+    let letter = |i: usize| format!("{} — {}", PRIMARY[i].letter, PRIMARY[i].label(lang));
+    // Hovering a letter shows that field's datum without focusing anything.
+    // (egui reports no pointer movement for the very first pointer event.)
+    h.get_by_role_and_label(egui::Role::Button, &letter(0)).hover();
+    h.run();
+    h.get_by_role_and_label(egui::Role::Button, &letter(1)).hover();
+    h.run();
+    assert!(h.query_by_label(caption("stack")).is_some(), "hover shows the datum");
+    assert!(h.query_by_label(caption("reach")).is_none(), "only the hovered field");
+    // Focus moves by keyboard while the pointer stays where it was: the focused field wins.
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("primary-field", "seat_angle"))));
+    h.run();
+    assert!(h.query_by_label(caption("seat_angle")).is_some(), "keyboard focus outvotes a resting pointer");
+    assert!(h.query_by_label(caption("stack")).is_none());
+    // A screen reader reads the lit field's datum as its description.
+    let field = h.get_by_role_and_label(egui::Role::TextInput, PRIMARY[3].label(lang));
+    let described = field.accesskit_node().data().described_by().to_vec();
+    let text = h.get_by_label(caption("seat_angle"));
+    assert_eq!(described, [text.accesskit_node().locate().0], "the field is described by the caption");
+}
+
+/// On a narrow panel the six letters leave the drawing for a row of chips under it.
+#[test]
+fn primary_diagram_letters_move_to_a_chip_row_on_a_narrow_panel() {
+    use egui_kittest::kittest::Queryable;
+    let positions = |narrow: bool| {
+        let mut h = harness_of(Vec2::new(1650.0, 1500.0));
+        let a = app(&mut h);
+        let mut prefs = a.prefs();
+        prefs.params_width = if narrow { bikecraft_ui_kit::panels::PARAMS.min } else { bikecraft_ui_kit::panels::PARAMS.max };
+        a.set_prefs(prefs);
+        a.open_sample();
+        a.open_command("primary");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        PRIMARY
+            .iter()
+            .map(|f| h.get_by_role_and_label(egui::Role::Button, &format!("{} — {}", f.letter, f.label(lang))).rect())
+            .collect::<Vec<_>>()
+    };
+    let chips = positions(true);
+    let top = chips[0].top();
+    assert!(chips.iter().all(|r| (r.top() - top).abs() < 0.5), "one row");
+    for pair in chips.windows(2) {
+        assert!(pair[1].left() >= pair[0].right(), "chips do not touch: {pair:?}");
+    }
+    let drawn = positions(false);
+    assert!(drawn.iter().any(|r| (r.top() - drawn[0].top()).abs() > 8.0), "on the drawing the letters sit at different heights");
+}
+
+/// In a window too low for the drawing next to the six fields, Primary folds it into a strip
+/// with a toggle, and every field stays in view; opening it brings the drawing with its letters.
+#[test]
+fn primary_diagram_folds_into_a_strip_in_a_low_window() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_sample();
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    let letter = format!("{} — {}", PRIMARY[0].letter, PRIMARY[0].label(lang));
+    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_none(), "folded: no letters");
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+    h.run();
+    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_some(), "opened: the letters are on the drawing");
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
+    h.run();
+    assert!(h.query_by_role_and_label(egui::Role::Button, &letter).is_none(), "folded again");
 }
 
 /// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni

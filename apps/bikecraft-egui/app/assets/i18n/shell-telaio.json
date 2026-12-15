@@ -582,5 +582,45 @@
   "es": "Orificios desde el borde delantero",
   "fr": "Perçages depuis le bord avant",
   "pt": "Furos a partir da borda dianteira"
+ },
+ "diagram.loading": {
+  "it": "Caricamento dello schema…",
+  "en": "Loading the diagram…",
+  "de": "Skizze wird geladen …",
+  "es": "Cargando el esquema…",
+  "fr": "Chargement du schéma…",
+  "pt": "A carregar o esquema…"
+ },
+ "diagram.failed": {
+  "it": "Schema non disponibile",
+  "en": "The diagram is not available",
+  "de": "Skizze nicht verfügbar",
+  "es": "Esquema no disponible",
+  "fr": "Schéma indisponible",
+  "pt": "Esquema indisponível"
+ },
+ "diagram.retry": {
+  "it": "Riprova",
+  "en": "Try again",
+  "de": "Erneut versuchen",
+  "es": "Reintentar",
+  "fr": "Réessayer",
+  "pt": "Tentar de novo"
+ },
+ "diagram.show": {
+  "it": "Mostra schema",
+  "en": "Show diagram",
+  "de": "Skizze zeigen",
+  "es": "Mostrar esquema",
+  "fr": "Afficher le schéma",
+  "pt": "Mostrar esquema"
+ },
+ "diagram.hide": {
+  "it": "Nascondi schema",
+  "en": "Hide diagram",
+  "de": "Skizze ausblenden",
+  "es": "Ocultar esquema",
+  "fr": "Masquer le schéma",
+  "pt": "Ocultar esquema"
  }
 }

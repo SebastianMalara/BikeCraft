@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::my_parts;
 use crate::app::{BikeCraftApp, ParamPanel};
 use crate::forms::{Ctx, Field, Form, Kind, Outcome};
+use crate::i18n::Lang;
 
 /// Where My parts (or the second module alone) stands; natively always ready.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,15 +25,20 @@ pub(crate) enum Status {
     Failed,
 }
 
-/// Whether My parts can run now; on the web the first ask starts the load.
-fn status(app: &BikeCraftApp) -> Status {
+/// Whether the second module and the texts in `lang` are here (My parts can run, a panel
+/// diagram can be drawn); on the web the first ask starts the load.
+pub(crate) fn status_for(lang: Lang) -> Status {
     #[cfg(target_family = "wasm")]
-    return web::status(app.lang());
+    return web::status(lang);
     #[cfg(not(target_family = "wasm"))]
     {
-        let _ = app;
+        let _ = lang;
         Status::Ready
     }
+}
+
+fn status(app: &BikeCraftApp) -> Status {
+    status_for(app.lang())
 }
 
 fn ready(app: &BikeCraftApp) -> bool {

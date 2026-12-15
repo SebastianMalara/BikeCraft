@@ -1,0 +1,56 @@
+{
+ "diagram.primary.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-10 0 440 240\" width=\"440\" height=\"240\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M-10 222H430\" stroke=\"#a5b6a8\"/>\n<circle cx=\"60\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<circle cx=\"302\" cy=\"160\" r=\"62\" stroke=\"#bccac1\" stroke-width=\"1.6\"/>\n<path d=\"M150 178L118 73L262 62L271 91L150 178M118 73L60 160L150 178M273 97L302 160\" stroke=\"#24392d\" stroke-width=\"3\"/>\n<path data-d=\"reach\" d=\"M150 38V176M262 38V60\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"reach\" d=\"M150 38H262M150 33v10M262 33v10\"/>\n<path data-d=\"stack\" d=\"M262 62H392M150 178H392\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"stack\" d=\"M392 62V178M387 62h10M387 178h10\"/>\n<path data-d=\"head_angle\" d=\"M262 62L314 222M254 222H324\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"head_angle\" d=\"M274 222A40 40 0 0 0 301.6 184\"/>\n<path data-d=\"seat_angle\" d=\"M100 178H150\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"seat_angle\" d=\"M116 178A34 34 0 0 0 140.1 145.5\"/>\n<path data-d=\"chainstay\" d=\"M60 160V172M150 178V190\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"chainstay\" d=\"M60 172L150 190M60 166v12M150 184v12\"/>\n<path data-d=\"bb_drop\" d=\"M60 160H172M150 178H172\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"bb_drop\" d=\"M170 160V178M165 160h10M165 178h10\"/>\n</svg>"
+ },
+ "diagram.primary.marks": {
+  "*": "reach 0.50 0.10;stack 0.94 0.50;head_angle 0.65 0.82;seat_angle 0.28 0.62;chainstay 0.25 0.85;bb_drop 0.44 0.70"
+ },
+ "diagram.primary.reach": {
+  "it": "Reach: distanza orizzontale dal centro del movimento centrale alla sommità del tubo sterzo.",
+  "en": "Reach: horizontal distance from the BB centre to the top centre of the head tube.",
+  "de": "Reach: horizontaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
+  "es": "Reach: distancia horizontal del centro del pedalier a la parte superior del tubo de dirección.",
+  "fr": "Reach : distance horizontale du centre du boîtier de pédalier au haut du tube de direction.",
+  "pt": "Reach: distância horizontal do centro do movimento pedaleiro ao topo do tubo de direção."
+ },
+ "diagram.primary.stack": {
+  "it": "Stack: distanza verticale dal centro del movimento centrale alla sommità del tubo sterzo.",
+  "en": "Stack: vertical distance from the BB centre to the top centre of the head tube.",
+  "de": "Stack: vertikaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
+  "es": "Stack: distancia vertical del centro del pedalier a la parte superior del tubo de dirección.",
+  "fr": "Stack : distance verticale du centre du boîtier de pédalier au haut du tube de direction.",
+  "pt": "Stack: distância vertical do centro do movimento pedaleiro ao topo do tubo de direção."
+ },
+ "diagram.primary.head_angle": {
+  "it": "Angolo sterzo: asse dello sterzo rispetto all’orizzontale, misurato sul lato posteriore.",
+  "en": "Head angle: steering axis against the horizontal, measured on the rear side.",
+  "de": "Lenkwinkel: Lenkachse gegen die Horizontale, auf der hinteren Seite gemessen.",
+  "es": "Ángulo de dirección: eje de la dirección respecto a la horizontal, medido por detrás.",
+  "fr": "Angle de direction : axe de direction par rapport à l’horizontale, mesuré côté arrière.",
+  "pt": "Ângulo de direção: eixo da direção em relação à horizontal, medido do lado de trás."
+ },
+ "diagram.primary.seat_angle": {
+  "it": "Angolo sella: dal centro del movimento alla sommità del tubo sella, rispetto all’orizzontale.",
+  "en": "Seat angle: from the BB centre to the seat tube top, against the horizontal.",
+  "de": "Sitzwinkel: von der Tretlagermitte zur Sattelrohr-Oberkante, gegen die Horizontale.",
+  "es": "Ángulo del tubo del sillín: del centro del pedalier al extremo superior del tubo, con la horizontal.",
+  "fr": "Angle du tube de selle : du centre du pédalier au haut du tube de selle, par rapport à l’horizontale.",
+  "pt": "Ângulo do tubo do selim: do centro do movimento ao topo do tubo, em relação à horizontal."
+ },
+ "diagram.primary.chainstay": {
+  "it": "Foderi orizzontali: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
+  "en": "Chainstay: straight distance from the BB centre to the rear axle centre.",
+  "de": "Kettenstreben: gerader Abstand von der Tretlagermitte zur Hinterachsmitte.",
+  "es": "Vainas: distancia en línea recta del centro del pedalier al centro del eje trasero.",
+  "fr": "Bases : distance en ligne droite du centre du pédalier au centre de l’axe arrière.",
+  "pt": "Escoras inferiores: distância em linha reta do centro do movimento ao centro do eixo traseiro."
+ },
+ "diagram.primary.bb_drop": {
+  "it": "Drop movimento: distanza verticale dalla linea dell’asse posteriore al centro del movimento.",
+  "en": "BB drop: vertical distance from the rear axle line down to the BB centre.",
+  "de": "Tretlagerabsenkung: senkrechter Abstand von der Hinterachslinie zur Tretlagermitte.",
+  "es": "Caída del pedalier: distancia vertical de la línea del eje trasero al centro del pedalier.",
+  "fr": "Abaissement du pédalier : distance verticale de la ligne de l’axe arrière au centre du pédalier.",
+  "pt": "Desnível do movimento: distância vertical da linha do eixo traseiro ao centro do movimento."
+ }
+}
