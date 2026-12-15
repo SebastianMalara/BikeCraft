@@ -246,6 +246,43 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     assert_eq!(app(&mut h).doc().selected, None, "no panel: the second click deselects");
 }
 
+/// The same for a stays panel: its stay's own row keeps the highlight and the panel.
+#[test]
+fn clicking_an_open_stays_row_keeps_its_highlight() {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let a = app(&mut h);
+    let (lang, units) = (a.lang(), a.settings.units);
+    let part = a.doc().drawing.parts.iter().find(|p| p.id == "chainstay_drive").expect("chainstay_drive part").clone();
+    let row = format!(
+        "{} {} {}",
+        bikecraft_egui::workspace::part_label(lang, &part.id),
+        units.format(part.length.expect("stay length")),
+        units.suffix()
+    );
+    app(&mut h).open_command("chainstays");
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().selected.as_deref(), Some("chainstay_drive"));
+    // The row is below the fold of the tall tree: scroll it into view first.
+    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("stay row").scroll_to_me();
+    settle(&mut h);
+    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("stay row").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.doc().selected.as_deref(), Some("chainstay_drive"), "highlighted still");
+    assert!(a.panel().is_some_and(|p| p.cmd == "chainstays"), "the stays panel stays open");
+    // With no panel open, a click on the selected stay's row still deselects it.
+    app(&mut h).close_panel();
+    app(&mut h).doc_mut().selected = Some("chainstay_drive".into());
+    settle(&mut h);
+    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("stay row").scroll_to_me();
+    settle(&mut h);
+    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("stay row").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().selected, None, "no panel: the click deselects");
+}
+
 #[test]
 fn tree_groups_collapse_and_expand_per_tab() {
     let mut h = harness();

@@ -614,7 +614,6 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                     .map(|(_, id)| id);
                 if let Some(id) = hit {
-                    app.doc_mut().selected = Some(id.clone());
                     app.open_tube(&id);
                 } else if !app.doc().selected.as_deref().is_some_and(|id| app.tube_panel_open(id)) {
                     // Empty canvas clears the highlight, unless the open panel is that tube's own.
