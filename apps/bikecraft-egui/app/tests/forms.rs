@@ -170,8 +170,74 @@ fn history_names_say_what_changed_in_words() {
     a.form_instant("frame_locked", "true");
     let text = name(a);
     assert!(text.contains(&label) && text.contains(a.lang().t("p4.on")) && !text.contains("frame_locked"), "{text}");
+    a.close_panel();
+    a.open_command("lock");
     a.form_instant("frame_locked", "false");
     assert!(name(a).contains(a.lang().t("p4.off")));
+}
+
+/// Q266 (06b): everything one open panel does is one undo step, named by what it
+/// changed; reopening the panel starts a new step.
+#[test]
+fn instant_edits_of_one_panel_session_are_one_history_step() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let start = steps(a);
+    a.open_command("lock");
+    // Ticking then unticking leaves no step at all.
+    a.form_instant("frame_locked", "true");
+    assert_eq!(steps(a), start + 1);
+    a.form_instant("frame_locked", "false");
+    assert_eq!(steps(a), start, "tick and untick: no step");
+    a.form_instant("frame_locked", "true");
+    assert_eq!(steps(a), start + 1);
+    // Another session of the panel is another step.
+    a.close_panel();
+    a.open_command("lock");
+    a.form_instant("frame_locked", "false");
+    assert_eq!(steps(a), start + 2);
+    // A save ends the step: the next edit of the open panel is a new step, named alone.
+    let saved = steps(a);
+    a.doc_mut().history.mark_saved();
+    a.form_instant("frame_locked", "true");
+    assert_eq!(steps(a), saved + 1, "after a save the session starts a new step");
+    let text = bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
+    assert!(!text.contains(" · "), "{text}");
+}
+
+/// A session's step is named by each changed field once, with its last value, and
+/// by no field that is back at the value the session began with.
+#[test]
+fn a_session_names_each_field_once_with_its_last_value() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let name = |a: &BikeCraftApp| bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
+    // The current value of a choice and its options (value, label).
+    let choice = |a: &BikeCraftApp, key: &str| {
+        let form = a.form().unwrap();
+        let field = form.field(key).unwrap();
+        let Kind::Choice(options) = &field.kind else { panic!("{key} is a choice") };
+        (field.value.clone(), options.clone())
+    };
+    let start = steps(a);
+    a.open_command("solve_modes");
+    let (first, rear) = choice(a, "rear_mode");
+    let others: Vec<_> = rear.iter().filter(|(v, _)| *v != first).cloned().collect();
+    assert!(others.len() >= 2, "the rear dimension has three or more options");
+    let (bb_now, bb) = choice(a, "bb_mode");
+    let bb_other = bb.iter().find(|(v, _)| *v != bb_now).unwrap().0.clone();
+    a.form_instant("rear_mode", &others[0].0);
+    a.form_instant("bb_mode", &bb_other);
+    a.form_instant("rear_mode", &others[1].0);
+    assert_eq!(steps(a), start + 1);
+    let text = name(a);
+    assert_eq!(text.matches(" → ").count(), 2, "one entry per field: {text}");
+    assert!(text.contains(&format!("→ {}", others[1].1)) && !text.contains(&format!("→ {}", others[0].1)), "last value only: {text}");
+    // A field back at its start value leaves the name.
+    a.form_instant("rear_mode", &first);
+    assert_eq!(steps(a), start + 1);
+    let text = name(a);
+    assert_eq!(text.matches(" → ").count(), 1, "the rear field is back at its start: {text}");
 }
 
 #[test]
@@ -1024,7 +1090,11 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
     assert!(a.load(doc, None, "test", false));
     a.open_command("chainstays");
+    let button = a.form().unwrap().field("add_bend").expect("add_bend button").label.clone();
     a.form_action("add_bend");
+    // The step is named after the button, not just the panel.
+    let step = bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
+    assert!(step.contains(&button), "{step}");
     let before = steps(a);
     for (field, text) in [("offset_y_mm", "-12.5"), ("radius_mm", "105"), ("offset_z_mm", "3"), ("fraction", "57")] {
         set(a, &format!("bend:0:{field}"), text);

@@ -521,6 +521,7 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
     assert!(a.apply_panel(), "{:?}", error(a));
     assert_eq!(mount(a, id)["placement"]["offset_mm"], -135.);
     assert_eq!(mount(a, id)["trunnions"]["flat_deg"], 20.);
+    let applied = a.doc().history.steps().len();
     for mode in ["stops", "adapters", "continuous", "stops"] {
         a.form_instant("pair.routing", mode);
         assert!(error(a).is_none(), "{:?}", error(a));
@@ -536,8 +537,11 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
             }
         );
     }
-    a.go_to(a.doc().history.current() - 1);
-    assert_eq!(mount(a, id)["trunnions"]["routing"], "continuous");
+    // The four routing choices of one panel session are one undo step.
+    assert_eq!(a.doc().history.steps().len(), applied + 1, "one session, one step");
+    a.go_to(applied - 1);
+    assert_ne!(mount(a, id)["trunnions"]["routing"], "continuous");
+    assert_eq!(mount(a, id)["trunnions"]["flat_deg"], 20.);
 }
 
 #[test]

@@ -197,6 +197,18 @@ pub struct ParamPanel {
     /// Whether this configurator waited for its web module.
     pub drive_waited: bool,
     pub sizes: Option<Box<crate::size_run::Editor>>,
+    /// What this panel session's instant edits did so far (while its step is still
+    /// the current one): later edits of the same open panel fold into it.
+    pub session: Option<PanelSession>,
+}
+
+/// The instant edits of one open panel that make one history step.
+#[derive(Clone)]
+pub struct PanelSession {
+    /// The revision the step left: while it is the document's, the session goes on.
+    rev: String,
+    /// One entry per changed field: its key, its value when the session began, its name.
+    edits: Vec<(String, String, String)>,
 }
 
 impl ParamPanel {
@@ -1043,6 +1055,38 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         let changed =
             if replace_tip { d.history.replace_unsaved_tip(document, kind, detail) } else { d.history.commit(document, kind, detail) };
+        self.recorded(changed);
+        changed
+    }
+
+    /// A panel's instant edit of field `key` (`old` before, `detail` its name): the
+    /// first one of an open panel is a new undo step, the later ones fold into it, so
+    /// a session is one step. The step is named by its fields, each once with its
+    /// last value, and by none that is back at its start value.
+    pub(crate) fn commit_panel(&mut self, document: Value, kind: &str, edit: (&str, &str, &str, &str)) {
+        let (key, old, value, detail) = edit;
+        let d = self.doc();
+        let session = self.panel().and_then(|p| p.session.clone());
+        let live = session.filter(|s| s.rev == d.history.revision() && d.history.dirty());
+        let (len, folding) = (d.history.steps().len(), live.is_some());
+        let mut edits = live.map(|s| s.edits).unwrap_or_default();
+        match edits.iter().position(|e| e.0 == key) {
+            Some(i) if edits[i].1 == value => drop(edits.remove(i)),
+            Some(i) => edits[i].2 = detail.into(),
+            None => edits.push((key.into(), old.into(), detail.into())),
+        }
+        let named = if edits.is_empty() { detail.into() } else { edits.iter().map(|e| e.2.as_str()).collect::<Vec<_>>().join(" · ") };
+        self.record_step(document, kind, &named, folding);
+        // A session that undid itself left no step: the next edit starts a new one.
+        let d = self.doc();
+        let session = (d.history.steps().len() >= len).then(|| PanelSession { rev: d.history.revision().to_string(), edits });
+        if let Some(p) = self.panel_mut() {
+            p.session = session;
+        }
+    }
+
+    fn recorded(&mut self, changed: bool) {
+        let d = self.doc_mut();
         d.document = d.history.document().clone();
         if changed {
             let id = d.id;
@@ -1050,7 +1094,6 @@ impl BikeCraftApp {
         }
         self.redraw();
         self.reset_draft();
-        changed
     }
 
     /// Undo or redo to history step `index`.
@@ -1659,8 +1702,9 @@ impl BikeCraftApp {
             self.set_panel_error(Some(self.lang().t("plan.pending").into()));
             return;
         }
+        let old = self.form().and_then(|f| f.field(key).map(|f| f.value.clone())).unwrap_or_default();
         match crate::forms::instant(self, cmd, key, value) {
-            Ok(Some((next, detail))) => self.commit(next, cmd, &detail),
+            Ok(Some((next, detail))) => self.commit_panel(next, cmd, (key, &old, value, &detail)),
             Ok(None) => self.reset_draft(),
             Err(e) => {
                 self.reset_draft();
@@ -1748,8 +1792,10 @@ impl BikeCraftApp {
 
     /// Press button `key` of panel `cmd`: its change becomes one undo step.
     pub fn run_action(&mut self, cmd: &'static str, key: &str) {
+        // The step is named after the button pressed ("Add bend").
+        let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
-            Ok(Some((next, _))) => self.commit(next, cmd, ""),
+            Ok(Some((next, _))) => self.commit(next, cmd, &name),
             Ok(None) => {}
             Err(e) => self.set_panel_error(Some(e)),
         }

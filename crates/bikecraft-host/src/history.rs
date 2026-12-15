@@ -207,4 +207,17 @@ mod tests {
         assert_eq!(h.current(), 2);
         assert_eq!(h.steps()[0].document["n"], 3);
     }
+
+    #[test]
+    fn replacing_the_tip_folds_a_session_and_drops_a_net_zero_one() {
+        let mut h = History::new(json!({"a": 0}), "opened", "", true);
+        assert!(h.commit(json!({"a": 1}), "rear", "x"));
+        assert!(h.replace_unsaved_tip(json!({"a": 2}), "rear", "x · y"));
+        assert_eq!(h.steps().len(), 2);
+        assert_eq!(h.steps()[1].detail, "x · y");
+        // Back to the state before the session: no step is left.
+        assert!(h.replace_unsaved_tip(json!({"a": 0}), "rear", "x"));
+        assert_eq!(h.steps().len(), 1);
+        assert!(!h.dirty());
+    }
 }
