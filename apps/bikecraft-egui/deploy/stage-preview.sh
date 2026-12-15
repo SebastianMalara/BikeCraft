@@ -24,7 +24,7 @@ keep="${KEEP:-3}"
 mode="${BIKECRAFT_STAGE:-preview}"
 case "$mode" in preview|production) ;; *) echo "Invalid stage: $mode" >&2; exit 1 ;; esac
 for f in bikecraft.js bikecraft_bg.wasm catalog.json export-worker.js a11y-bridge.js export/bikecraft_export.js \
-  export/bikecraft_export_bg.wasm fonts/DejaVuSans-subset.ttf fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html favicon.ico icon.svg; do
+  export/bikecraft_export_bg.wasm fonts/DejaVuSans-subset.ttf fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html favicon.ico icon.svg apple-touch-icon.png; do
   [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
 done
 ls "$src"/snippets/*/*.js >/dev/null 2>&1 || { echo "stage-preview.sh: no snippets in $src" >&2; exit 1; }
@@ -59,7 +59,7 @@ touch "$dst/c/$catalog.json"
 ls -t "$dst/c" | tail -n +"$((keep + 1))" | while read -r old; do rm -f "${dst:?}/c/$old"; done
 
 rm -rf "$dst/i18n" && mkdir -p "$dst/i18n" && cp "$src"/i18n/*.json "$dst/i18n/"
-cp "$src/favicon.ico" "$src/icon.svg" "$dst/"
+cp "$src/favicon.ico" "$src/icon.svg" "$src/apple-touch-icon.png" "$dst/"
 sed -e "s#\"./bikecraft.js\"#\"./a/$hash/bikecraft.js\"#" \
     -e "s#\"./fonts/DejaVuSans-subset.ttf\"#\"./a/$hash/fonts/DejaVuSans-subset.ttf\"#" \
     -e "s#\"./catalog.json\"#\"./c/$catalog.json\"#" \

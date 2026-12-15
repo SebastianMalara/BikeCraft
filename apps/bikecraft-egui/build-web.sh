@@ -47,7 +47,7 @@ wasm-bindgen --target web --no-typescript --out-dir "$out/export" \
   --out-name bikecraft_export "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release-wasm/bikecraft_export_wasm.wasm"
 cp web/index.html web/export-worker.js web/a11y-bridge.js "$out/"
 # The tab icon, fetched by the page rather than the module (packaging/icon/build-icons.sh).
-cp packaging/icon/favicon.ico "$out/"
+cp packaging/icon/favicon.ico packaging/icon/apple-touch-icon.png "$out/"
 cp packaging/icon/icon-small.svg "$out/icon.svg"
 # The component catalogue stays out of the startup module: index.html fetches it
 # beside the module while the module downloads (app/src/engine.rs).
