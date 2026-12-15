@@ -20,11 +20,15 @@ pub(crate) fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, 
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &egui::Ui, title: &str, icon: &str) {
     let status = deferred::module_status();
     if status == Status::Ready {
+        let focus = app.panel_mut().is_some_and(|p| std::mem::take(&mut p.drive_waited));
         if app.panel().is_some_and(|p| p.drive.is_none()) {
             app.reset_draft();
         }
-        configurator::window(app, ui, title, icon);
+        configurator::window(app, ui, title, icon, focus);
         return;
+    }
+    if let Some(panel) = app.panel_mut() {
+        panel.drive_waited = true;
     }
     let form = app.form();
     crate::form_ui::window(app, ui, title, icon, form.as_ref());

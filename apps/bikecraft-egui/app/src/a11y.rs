@@ -53,6 +53,8 @@ pub(crate) struct Announcements {
     previous_error: String,
     previous_status: String,
     milestone: Option<usize>,
+    deferred: Vec<(Id, bool)>,
+    deferred_seen: Vec<Id>,
     pub toast: bool,
 }
 
@@ -74,6 +76,22 @@ impl Announcements {
         announce(&mut self.alert, message);
     }
 
+    /// Announce only when a visible deferred view changes state.
+    pub fn deferred(&mut self, id: Id, failed: bool, message: &str) -> bool {
+        self.deferred_seen.push(id);
+        if self.deferred.contains(&(id, failed)) {
+            return false;
+        }
+        self.deferred.retain(|entry| entry.0 != id);
+        self.deferred.push((id, failed));
+        if failed {
+            self.alert(message);
+        } else {
+            self.status(message);
+        }
+        true
+    }
+
     pub fn retry(&mut self) {
         self.previous_error.clear();
     }
@@ -83,6 +101,8 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     let lang = app.lang();
     let mut live = std::mem::take(&mut app.announcements);
     let panel = app.panel();
+    live.deferred.retain(|entry| live.deferred_seen.contains(&entry.0));
+    live.deferred_seen.clear();
     let (error, status) = if let Some(w) = &app.templates {
         (w.error.as_ref().or(w.save_error.as_ref()), Some(&w.status))
     } else if let Some(w) = &app.share {
@@ -137,4 +157,24 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
         });
     }
     app.announcements = live;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deferred_status_announces_transitions_once_and_retries() {
+        let mut live = Announcements::default();
+        let id = Id::unique("deferred-test");
+        assert!(live.deferred(id, false, "Loading"));
+        assert_eq!(live.status, "Loading");
+        assert!(!live.deferred(id, false, "Loading"));
+        assert!(live.deferred(id, true, "Failed"));
+        assert_eq!(live.alert, "Failed");
+        assert!(!live.deferred(id, true, "Failed"));
+        assert!(live.deferred(id, false, "Loading"));
+        assert!(live.deferred(id, true, "Failed"));
+        assert_ne!(live.alert, "Failed");
+    }
 }

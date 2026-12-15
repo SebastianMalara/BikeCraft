@@ -1052,7 +1052,7 @@ pub enum Outcome {
 
 /// Draw the window: header, two columns, footer with Cancel and the one Apply.
 #[inline(never)]
-pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
+pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_close: bool) {
     let ctx = ui.ctx().clone();
     let id = Id::unique(("form-window", app.doc().id, Some(CMD)));
     let area = egui::Modal::default_area(id).fade_in(false);
@@ -1073,7 +1073,11 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
         crate::workspace::panel_header(ui, &t, rect, icon, title);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-        if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
+        let close_button = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
+        if focus_close {
+            close_button.request_focus();
+        }
+        if close_button.clicked() {
             outcome = Outcome::Cancel;
         }
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);

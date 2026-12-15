@@ -1,7 +1,7 @@
 //! Guard the comparison UI until the shared deferred web module is ready.
 use super::{
     componenti::deferred::{self, Status},
-    lazy_compare, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup,
+    lazy_compare, Ctx, Draft, Form, Outcome, Panel, TreeGroup,
 };
 use crate::app::BikeCraftApp;
 
@@ -17,12 +17,7 @@ fn no_apply(_: &Draft) -> Outcome {
 
 fn waiting(c: &Ctx, status: Status) -> Form {
     let mut form = Form::default();
-    if status == Status::Failed {
-        form.notes.push(c.t("compare.loadFailed"));
-        form.push(Field::new("parts.retry", c.t("parts.retry"), Kind::Button, ""));
-    } else {
-        form.notes.push(c.t("compare.loading"));
-    }
+    deferred::waiting_form(&mut form, status, c.t("compare.loading"), c.t("compare.loadFailed"), c.t("parts.retry"));
     form
 }
 

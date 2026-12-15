@@ -216,6 +216,8 @@ fn clean(label: &str) -> String {
 pub struct Form {
     pub fields: Vec<Field>,
     pub notes: Vec<String>,
+    /// A deferred panel message and whether it is a failure.
+    pub deferred: Option<(bool, String)>,
     /// Members drawn in the accent on the schematic.
     pub highlight: Vec<(&'static str, &'static str)>,
     /// Draw the lettered schematic on top.

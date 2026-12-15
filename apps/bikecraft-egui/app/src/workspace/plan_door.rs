@@ -25,6 +25,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let failed = status == Status::Failed;
     let lang = app.lang();
     let text = lang.t(if failed { "plan.loadFailed" } else { "plan.loading" });
+    let focus_retry = app.announcements.deferred(egui::Id::unique(("deferred-plan", app.doc().id)), failed, text) && failed;
     let t = &app.tokens;
     let (ink, bg) = (if failed { t.warning } else { t.drawing.frame }, t.drawing.bg);
     let painter = ui.painter().with_clip_rect(free);
@@ -42,6 +43,9 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let pill = Align2::CENTER_TOP.anchor_size(pos2(rect.center().x, message.bottom() + 10.0), button);
     let response = ui.interact(pill, ui.unique_id().with("plan-retry"), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("parts.retry")));
+    if focus_retry {
+        response.request_focus();
+    }
     let fill = if response.hovered() { t.accent_soft } else { bg };
     painter.rect(pill, 5.0, fill, Stroke::new(1.0, t.border), StrokeKind::Inside);
     if response.has_focus() {

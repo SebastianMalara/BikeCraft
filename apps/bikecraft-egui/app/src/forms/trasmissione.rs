@@ -39,13 +39,11 @@ pub const PANELS: &[Panel] = &[
 fn configurator_form(c: &Ctx) -> Form {
     use super::componenti::deferred::{self, Status};
     let mut form = Form { window: true, ..Default::default() };
-    match deferred::module_status() {
-        Status::Ready => form.notes.push(c.t("driveConfig.system")),
-        Status::Loading => form.notes.push(c.t("driveConfig.loading")),
-        Status::Failed => {
-            form.notes.push(c.t("driveConfig.loadFailed"));
-            form.push(Field::new("parts.retry", c.t("parts.retry"), Kind::Button, ""));
-        }
+    let status = deferred::module_status();
+    if status == Status::Ready {
+        form.notes.push(c.t("driveConfig.system"));
+    } else {
+        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
     }
     form
 }

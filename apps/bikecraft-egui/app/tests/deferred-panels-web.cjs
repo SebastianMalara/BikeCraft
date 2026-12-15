@@ -15,7 +15,7 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
             let fail = true;
             page.on('pageerror', e => errors.push(String(e)));
             page.on('request', r => { if (moduleUrl.test(r.url())) requests.push(r.url()); });
-            await page.route(moduleUrl, route => fail ? route.abort('failed') : route.continue());
+            await page.route(moduleUrl, async route => { if (fail) { await new Promise(resolve => setTimeout(resolve, 700)); await route.abort('failed'); } else await route.continue(); });
             await page.goto(base + '?screen=work&lang=en');
             await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
             await page.waitForTimeout(1000);
@@ -27,13 +27,35 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
             await page.keyboard.type(query, { delay: 30 });
             await page.waitForTimeout(400);
             await page.keyboard.press('Enter');
+            const message = query === 'configure' ? 'drivetrain configurator' : 'comparison';
+            await page.waitForFunction(m => document.querySelector('[role=status]')?.textContent.includes('Loading ' + m), message);
             const retry = page.getByRole('button', { name: 'Try again' }).first();
             await retry.waitFor({ state: 'attached', timeout: 30000 });
+            await page.waitForFunction(m => document.querySelector('[role=alert]')?.textContent.toLowerCase().includes(m + ' could not be loaded'), message);
+            await page.waitForFunction(() => {
+                const canvas = document.querySelector('canvas');
+                const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
+                return active?.getAttribute('aria-label') === 'Try again';
+            });
+            const ordered = await page.evaluate(() => {
+                const tree = document.querySelector('#studio-tree');
+                const text = [...tree.querySelectorAll('*')].find(e => e.childElementCount === 0 && e.textContent.toLowerCase().includes('could not be loaded'));
+                const button = [...tree.querySelectorAll('[role=button],button')].find(e => e.getAttribute('aria-label') === 'Try again');
+                return !!text && !!button && !!(text.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING);
+            });
+            assert.ok(ordered, 'failure message must precede retry in the accessibility tree');
             fail = false;
-            await retry.evaluate(e => e.click());
+            await page.keyboard.press('Enter');
             const control = query === 'configure' ? page.locator('#studio-tree [aria-label="Chain"]').first() : page.getByRole('button', { name: ready }).first();
             await control.waitFor({ state: 'attached', timeout: 30000 });
             assert.equal(requests.length, 2, 'retry must request the module again');
+            if (query === 'configure') {
+                await page.waitForFunction(() => {
+                    const canvas = document.querySelector('canvas');
+                    const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
+                    return active?.getAttribute('aria-label')?.startsWith('Close');
+                });
+            }
             if (query === 'configure') {
                 await page.locator('#studio-tree [aria-label="Belt"]').first().evaluate(e => e.click());
                 await page.waitForTimeout(300);
@@ -46,6 +68,46 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
             assert.deepEqual(errors, []);
             await context.close();
         }
+        // First keyboard open, without an error, restores the configurator's first focus.
+        {
+            const first = await browser.newContext({ viewport: { width: 1650, height: 962 } });
+            const page = await first.newPage();
+            await page.route(moduleUrl, async route => { await new Promise(resolve => setTimeout(resolve, 700)); await route.continue(); });
+            await page.goto(base + '?screen=work&lang=en');
+            await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
+            await page.locator('canvas').first().click({ position: { x: 825, y: 900 } });
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('s');
+            await page.waitForTimeout(300);
+            await page.keyboard.type('configure', { delay: 30 });
+            await page.waitForTimeout(400);
+            await page.keyboard.press('Enter');
+            await page.locator('#studio-tree [aria-label="Chain"]').first().waitFor({ state: 'attached', timeout: 30000 });
+            await page.waitForFunction(() => {
+                const canvas = document.querySelector('canvas');
+                const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
+                return active?.getAttribute('aria-label')?.startsWith('Close');
+            });
+            await first.close();
+        }
+        // My Parts uses the same loader and must announce and focus retry too.
+        const context = await browser.newContext({ viewport: { width: 1650, height: 962 } });
+        const page = await context.newPage();
+        let fail = true;
+        await page.route(moduleUrl, async route => { if (fail) { await new Promise(resolve => setTimeout(resolve, 800)); await route.abort('failed'); } else await route.continue(); });
+        await page.goto(base + '?screen=work&lang=en&panel=from_catalog&view=mine');
+        await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
+        await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent.includes('Loading My parts'));
+        await page.waitForFunction(() => document.querySelector('[role=alert]')?.textContent.includes('My parts could not be loaded'));
+        await page.waitForFunction(() => {
+            const canvas = document.querySelector('canvas');
+            const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
+            return active?.getAttribute('aria-label') === 'Try again';
+        });
+        fail = false;
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => performance.getEntriesByName('bikecraft-parts-module').length > 0);
+        await context.close();
         console.log('deferred-panels-web: loading failure, retry and panel actions passed');
     } finally {
         await browser.close();

@@ -192,6 +192,8 @@ pub struct ParamPanel {
     pub workspace: usize,
     /// The drivetrain configurator's draft, when [`DRIVE_CONFIG`] is open.
     pub drive: Option<Box<DriveConfig>>,
+    /// Whether this configurator waited for its web module.
+    pub drive_waited: bool,
     pub sizes: Option<Box<crate::size_run::Editor>>,
 }
 

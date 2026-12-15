@@ -696,6 +696,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             return;
         }
     }
+    let focus_retry = if let Some((failed, message)) = &form.deferred {
+        let id = Id::unique(("deferred-panel", app.panel().map(|p| p.opened)));
+        let changed = app.announcements.deferred(id, *failed, message);
+        if *failed {
+            ui.label(egui::RichText::new(message).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(6.0);
+        }
+        *failed && changed
+    } else {
+        false
+    };
     let bend_drag = app.plan_bend_dragging() && app.panel().is_some_and(|p| p.cmd == "chainstays");
     if bend_drag {
         for (text, field) in draft.iter_mut().zip(&form.fields) {
@@ -933,6 +944,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
                 let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
                 let button = button(ui, &f.label, enabled);
+                if focus_retry && f.key == "parts.retry" {
+                    button.request_focus();
+                }
                 if f.key == "pack_cancel" {
                     ui.ctx().accesskit_node_builder(button.id, |n| n.set_label(format!("{} — {}", f.label, lang.t("miter.pack.download"))));
                 }
@@ -1332,7 +1346,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             h += 36.0;
         }
     }
-    h + form.notes.len() as f32 * 44.0
+    h + (form.notes.len() + usize::from(form.deferred.as_ref().is_some_and(|(failed, _)| *failed))) as f32 * 44.0
 }
 
 /// `#RRGGBB` (trailing punctuation ignored) as a colour.
