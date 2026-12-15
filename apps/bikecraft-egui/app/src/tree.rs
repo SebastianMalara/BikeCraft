@@ -168,10 +168,13 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     for (id, length) in tubes {
         let value = length.map_or(String::new(), |l| format!("{} {}", units.format(l), units.suffix()));
         if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
-            let again = selected.as_deref() == Some(id.as_str());
-            app.doc_mut().selected = (!again).then(|| id.clone());
-            if !again {
+            // A second click on the row of a tube whose panel is open changes
+            // nothing (panel and highlight stay); with no panel it deselects.
+            if selected.as_deref() != Some(id.as_str()) {
+                app.doc_mut().selected = Some(id.clone());
                 app.open_tube(&id);
+            } else if !app.tube_panel_open(&id) {
+                app.doc_mut().selected = None;
             }
         }
     }

@@ -1211,6 +1211,11 @@ impl BikeCraftApp {
     }
 
     /// Keep a tube's existing reading and its stock summary in the same panel.
+    /// The open panel is this tube's own (its highlight belongs to it).
+    pub fn tube_panel_open(&self, member: &str) -> bool {
+        self.panel().is_some_and(|p| p.cmd == "dimension" && p.sel.get("member").is_some_and(|m| m == member))
+    }
+
     pub fn open_tube(&mut self, member: &str) {
         if self.panel_holds() {
             self.pending_cmd = Some("tube_inspector");
