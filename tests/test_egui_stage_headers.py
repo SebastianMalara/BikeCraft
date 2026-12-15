@@ -18,7 +18,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
         "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "export-worker.js", "a11y-bridge.js",
         "export/bikecraft_export.js", "export/bikecraft_export_bg.wasm",
         "fonts/DejaVuSans-subset.ttf", "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
-        "i18n/lang.en.json", "index.html",
+        "i18n/lang.en.json", "index.html", "favicon.ico", "icon.svg", "apple-touch-icon.png",
     ):
         path = web / filename
         path.parent.mkdir(parents=True, exist_ok=True)
