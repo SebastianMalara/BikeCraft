@@ -7,7 +7,7 @@ fn main() -> eframe::Result {
         .and_then(|s| s.split_once('x').and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?])))
         .unwrap_or([1650.0, 962.0]);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size(size).with_min_inner_size([960.0, 640.0]).with_title("BikeCraft"),
+        viewport: viewport(size), // size, title and icon: viewport() below
         persist_window: false,
         ..Default::default()
     };
@@ -103,4 +103,17 @@ fn fail(message: &str) {
     if let Some(show) = js_sys::Reflect::get(&window, &"bikecraftFailed".into()).ok().and_then(|f| f.dyn_into::<js_sys::Function>().ok()) {
         let _ = show.call1(&window, &message.into());
     }
+}
+
+/// The window. Without an icon eframe puts its own logo in the Dock and the taskbar: on
+/// macOS an empty one keeps the bundle's BikeCraft.icns, elsewhere the window takes the
+/// small icon. Kept below the web entry point so its panic locations stay put.
+#[cfg(not(target_family = "wasm"))]
+fn viewport(size: [f32; 2]) -> egui::ViewportBuilder {
+    let icon = if cfg!(target_os = "macos") {
+        egui::IconData::default()
+    } else {
+        eframe::icon_data::from_png_bytes(include_bytes!("../../packaging/icon/bikecraft-window.png")).expect("window icon")
+    };
+    egui::ViewportBuilder::default().with_inner_size(size).with_min_inner_size([960.0, 640.0]).with_title("BikeCraft").with_icon(icon)
 }

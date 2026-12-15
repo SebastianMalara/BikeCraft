@@ -45,7 +45,8 @@ Suspension kinematics (windows). Disegno and 3D register their output panels in
 | `app/tests/ergonomics.rs`, `shell.rs`, `project.rs`, `drawing.rs`, `forms.rs` | egui_kittest checks on the real frame (see below) and the screenshot runs |
 | `app/tests/componenti.rs`, `trasmissione.rs`, `ciclista.rs`, `verifiche.rs`, `studi.rs`, `beam.rs`, `vista.rs` | The U3 packages' checks: Studio payload parity, one undo step per edit, core errors, windows, screenshots |
 | `app/src/kinematics/`, `app/tests/kinematics.rs`, `kinematics_shell.rs`, `kinematics-web.cjs` | The K1 suspension kinematics study (`docs/planning/k1-plan.md`): its window controller, and its checks standalone, in the shell and in the browser |
-| `packaging/macos/` | `build-app.sh`, `Info.plist` and the placeholder icon for `BikeCraft.app` |
+| `packaging/macos/` | `build-app.sh` and `Info.plist` for `BikeCraft.app` |
+| `packaging/icon/` | The app icon (`icon.svg`, and `icon-small.svg` for 16 to 48 px) and `build-icons.sh`, which renders it for macOS, Windows, Linux, the Online tab and the iOS home screen |
 | `web/`, `build-web.sh` | The WebAssembly build |
 
 Own `[workspace]`, `Cargo.lock` and toolchain (Rust 1.100.0, egui/eframe 0.38.0), so

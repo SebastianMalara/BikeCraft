@@ -28,10 +28,36 @@ fn read(path: &Path) -> Map<String, Value> {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
+/// Windows (MinGW, packaging/windows/build.sh): compiles packaging/icon/bikecraft.ico into
+/// the `bikecraft` executable, so Explorer, Start and the taskbar show the app icon.
+/// `WINDRES` overrides the resource compiler.
+fn windows_icon(out_dir: &Path) {
+    let target = |key: &str| std::env::var(key).unwrap_or_default();
+    if target("CARGO_CFG_TARGET_OS") != "windows" || target("CARGO_CFG_TARGET_ENV") != "gnu" {
+        return;
+    }
+    let ico = Path::new(&std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("../packaging/icon/bikecraft.ico");
+    println!("cargo:rerun-if-changed={}", ico.display());
+    println!("cargo:rerun-if-env-changed=WINDRES");
+    let rc = out_dir.join("bikecraft-icon.rc");
+    let obj = out_dir.join("bikecraft-icon.o");
+    fs::write(&rc, format!("1 ICON \"{}\"\n", ico.display().to_string().replace('\\', "/"))).expect("write icon resource script");
+    let windres = std::env::var("WINDRES").unwrap_or_else(|_| "x86_64-w64-mingw32-windres".into());
+    let status = std::process::Command::new(&windres)
+        .arg(&rc)
+        .args(["--output-format=coff", "-o"])
+        .arg(&obj)
+        .status()
+        .unwrap_or_else(|e| panic!("{windres}: {e}"));
+    assert!(status.success(), "{windres} failed on {}", rc.display());
+    println!("cargo:rustc-link-arg-bin=bikecraft={}", obj.display());
+}
+
 fn main() {
     let source = Path::new("assets/i18n");
     println!("cargo:rerun-if-changed={}", source.display());
     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR");
+    windows_icon(Path::new(&out_dir));
     let embedded = Path::new(&out_dir).join("i18n");
     let fetched = Path::new(&out_dir).join("web-i18n");
     fs::create_dir_all(&embedded).expect("create OUT_DIR/i18n");
