@@ -412,6 +412,11 @@ the module's load and shows a note until it is here (a failed download says so;
 clicking the note tries again). Only `plan_door.rs` may call into
 `chainstay_plan`.
 
+Revision and photo comparison, deltas, and the drivetrain configurator also load
+from this module on first open. Their guarded doors show loading and retry states;
+functions shared with startup stay in the primary module. Native builds link them
+normally. `app/tests/deferred-panels-web.cjs` checks retry and panel actions.
+
 ## K1 suspension kinematics (`docs/planning/k1-plan.md`)
 
 Project › Studies › Other › **Suspension kinematics** (`kinematics`, also found

@@ -118,7 +118,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     if cmd_id == crate::app::DRIVE_CONFIG {
-        crate::forms::trasmissione::configurator::window(app, ui, title, icon);
+        crate::forms::trasmissione::drive_door::window(app, ui, title, icon);
         return;
     }
     let form = app.form();
@@ -241,7 +241,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
 }
 
-fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
+pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
     let ctx = ui.ctx();
     let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
     let area = egui::Modal::default_area(id).fade_in(false);
@@ -696,6 +696,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             return;
         }
     }
+    let focus_retry = if let Some((failed, message)) = &form.deferred {
+        let id = Id::unique(("deferred-panel", app.panel().map(|p| p.opened)));
+        let changed = app.announcements.deferred(id, *failed, message);
+        if *failed {
+            ui.label(egui::RichText::new(message).size(size::FONT_SMALL).color(t.text_dim));
+            ui.add_space(6.0);
+        }
+        *failed && changed
+    } else {
+        false
+    };
     let bend_drag = app.plan_bend_dragging() && app.panel().is_some_and(|p| p.cmd == "chainstays");
     if bend_drag {
         for (text, field) in draft.iter_mut().zip(&form.fields) {
@@ -898,7 +909,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
-                photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
+                photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
             Kind::Svg { svg, height } => {
                 form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
@@ -933,6 +944,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
                 let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
                 let button = button(ui, &f.label, enabled);
+                if focus_retry && f.key == "parts.retry" {
+                    button.request_focus();
+                }
                 if f.key == "pack_cancel" {
                     ui.ctx().accesskit_node_builder(button.id, |n| n.set_label(format!("{} — {}", f.label, lang.t("miter.pack.download"))));
                 }
@@ -992,7 +1006,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         p.draft = draft;
     }
     if let Some(pixel) = photo_point {
-        crate::forms::confronta::pick_photo_point(app, pixel);
+        crate::forms::compare_door::pick_photo_point(app, pixel);
     }
     if !form.window && form.field("download_pdf").is_none() {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
@@ -1332,7 +1346,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             h += 36.0;
         }
     }
-    h + form.notes.len() as f32 * 44.0
+    h + (form.notes.len() + usize::from(form.deferred.as_ref().is_some_and(|(failed, _)| *failed))) as f32 * 44.0
 }
 
 /// `#RRGGBB` (trailing punctuation ignored) as a colour.

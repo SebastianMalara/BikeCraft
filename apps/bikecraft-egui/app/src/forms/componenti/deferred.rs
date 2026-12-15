@@ -70,11 +70,18 @@ pub(crate) fn retry_module() {
 
 /// The loading note, or the failure with Try again, in place of My parts.
 pub fn waiting(c: &Ctx, form: &mut Form) {
-    if status(c.app) == Status::Failed {
-        form.notes.push(c.t("parts.failed"));
-        form.push(Field::new("parts.retry", c.t("parts.retry"), Kind::Button, ""));
+    waiting_form(form, status(c.app), c.t("parts.loading"), c.t("parts.failed"), c.t("parts.retry"));
+}
+
+/// Record the shared loading or failure message and its retry action.
+pub(crate) fn waiting_form(form: &mut Form, status: Status, loading: String, failed: String, retry: String) {
+    let is_failed = status == Status::Failed;
+    let message = if is_failed { failed } else { loading };
+    form.deferred = Some((is_failed, message.clone()));
+    if is_failed {
+        form.push(Field::new("parts.retry", retry, Kind::Button, ""));
     } else {
-        form.notes.push(c.t("parts.loading"));
+        form.notes.push(message);
     }
 }
 

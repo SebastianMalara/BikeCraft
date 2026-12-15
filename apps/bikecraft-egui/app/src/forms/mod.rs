@@ -39,7 +39,10 @@ pub mod verifiche;
 // U4: the Disegno and 3D workspaces (`docs/u4-split-plan.md`). Their panels are in
 // [`OUTPUT`], their tree hooks in [`output_tree_groups`]; the Progetto lists above
 // and below stay as they are, so Progetto packages (K1) and U4 never edit the same line.
-pub mod confronta;
+#[path = "confronta.rs"]
+pub mod lazy_compare;
+pub use lazy_compare as confronta;
+pub(crate) mod compare_door;
 pub mod esporta;
 pub mod genera;
 pub mod modello;
@@ -213,6 +216,8 @@ fn clean(label: &str) -> String {
 pub struct Form {
     pub fields: Vec<Field>,
     pub notes: Vec<String>,
+    /// A deferred panel message and whether it is a failure.
+    pub deferred: Option<(bool, String)>,
     /// Members drawn in the accent on the schematic.
     pub highlight: Vec<(&'static str, &'static str)>,
     /// Draw the lettered schematic on top.
@@ -415,7 +420,7 @@ pub const REGISTRY: &[&[Panel]] = &[
 /// The Disegno and 3D panels (U4), one table per package. A panel's command may
 /// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
 pub const OUTPUT: &[&[Panel]] =
-    &[tavola::PANELS, quote::PANELS, confronta::PANELS, officina::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
+    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
 
 fn all_panels() -> impl Iterator<Item = &'static Panel> {
     REGISTRY.iter().chain(OUTPUT.iter()).flat_map(|t| t.iter())
@@ -476,7 +481,7 @@ pub fn tree_groups(app: &BikeCraftApp) -> Vec<TreeGroup> {
 pub fn output_tree_groups(app: &BikeCraftApp, env: crate::commands::Env) -> Vec<TreeGroup> {
     use crate::commands::Env;
     let hooks: &[fn(&BikeCraftApp) -> Vec<TreeGroup>] = match env {
-        Env::Disegno => &[tavola::tree, quote::tree, confronta::tree, officina::tree, esporta::tree],
+        Env::Disegno => &[tavola::tree, quote::tree, compare_door::tree, officina::tree, esporta::tree],
         Env::Model => &[modello::tree, genera::tree],
         Env::Progetto | Env::App => &[],
     };

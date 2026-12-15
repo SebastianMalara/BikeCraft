@@ -10,7 +10,10 @@ use crate::app::BikeCraftApp;
 #[path = "../widgets/drive_grid.rs"]
 mod drive_grid;
 use drive_grid::{Edit, Grid, MAX_TEETH, MIN_TEETH};
-pub mod configurator;
+#[path = "trasmissione/configurator.rs"]
+pub mod lazy_drive;
+pub use lazy_drive as configurator;
+pub(crate) mod drive_door;
 
 /// Whether the ribbon and the command search offer the drivetrain lab (#183).
 /// Off until the lab says what it does and what Apply changes; its panel and
@@ -34,7 +37,15 @@ pub const PANELS: &[Panel] = &[
 /// The configurator draws its own window ([`configurator::window`]); its form
 /// only marks the panel as a window.
 fn configurator_form(c: &Ctx) -> Form {
-    Form { window: true, notes: vec![c.t("driveConfig.system")], ..Default::default() }
+    use super::componenti::deferred::{self, Status};
+    let mut form = Form { window: true, ..Default::default() };
+    let status = deferred::module_status();
+    if status == Status::Ready {
+        form.notes.push(c.t("driveConfig.system"));
+    } else {
+        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
+    }
+    form
 }
 
 fn no_edit(_: &Draft) -> Outcome {
@@ -80,7 +91,11 @@ fn installed(c: &Ctx, form: &mut Form) -> bool {
     true
 }
 
-fn attach(app: &mut BikeCraftApp, _: &str) -> Outcome {
+fn attach(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        super::componenti::deferred::retry_module();
+        return Ok(None);
+    }
     app.open_command("drive_wizard");
     Ok(None)
 }

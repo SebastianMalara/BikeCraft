@@ -24,7 +24,12 @@ async function run(browser, lang, fail) {
   const requests = [];
   page.on('request', r => lazy.test(new URL(r.url()).pathname) && requests.push(r.url()));
   let blocked = fail;
-  await page.route(lazy, route => (blocked ? route.abort() : route.continue()));
+  await page.route(lazy, async route => {
+    if (blocked) {
+      await new Promise(resolve => setTimeout(resolve, 800));
+      await route.abort();
+    } else await route.continue();
+  });
   const click = locator => locator.first().evaluate(el => el.click());
   const button = key => page.getByRole('button', { name: t(key), exact: true });
   const radio = key => page.getByRole('radio', { name: t(key), exact: true });
@@ -46,7 +51,14 @@ async function run(browser, lang, fail) {
   if (fail) {
     // The note says why, and Try again (My parts' button text) loads it.
     const retry = button('parts.retry');
+    await page.waitForFunction(text => document.querySelector('[role=status]')?.textContent.includes(text), t('plan.loading'));
     await retry.waitFor();
+    await page.waitForFunction(text => document.querySelector('[role=alert]')?.textContent.includes(text), t('plan.loadFailed'));
+    await page.waitForFunction(text => {
+      const canvas = document.querySelector('canvas');
+      const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
+      return active?.getAttribute('aria-label') === text;
+    }, t('parts.retry'));
     await page.locator(`[aria-label="${t('plan.loadFailed')}"], :text-is("${t('plan.loadFailed')}")`).first().waitFor({ state: 'attached' });
     await snap('failed');
     blocked = false;
@@ -56,7 +68,7 @@ async function run(browser, lang, fail) {
   await page.waitForFunction(() => performance.getEntriesByName('bikecraft-parts-module').length > 0);
   await page.waitForTimeout(800);
   await snap('plan');
-  assert.equal(await page.locator(`[aria-label="${t('plan.loading')}"], :text-is("${t('plan.loading')}")`).count(), 0);
+  assert.equal(await page.locator(`#studio-tree [aria-label="${t('plan.loading')}"], #studio-tree :text-is("${t('plan.loading')}")`).count(), 0);
   // Drag B1 (drive side, at the middle of the stay) towards the wheel.
   const lateral = page.getByRole('textbox', { name: t('plan.lateral'), exact: true });
   const before = await lateral.inputValue();
