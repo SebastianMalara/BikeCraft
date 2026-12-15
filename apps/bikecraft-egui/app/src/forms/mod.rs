@@ -605,8 +605,45 @@ impl Draft<'_> {
     }
 }
 
-fn letters(fields: &[(&Field, Value)]) -> String {
-    fields.iter().map(|(f, _)| f.letter.map_or_else(|| f.label.clone(), |l| l.to_string())).collect::<Vec<_>>().join(" ")
+/// A shown number without its needless ".0" (or ",0").
+pub fn short(text: &str) -> &str {
+    let t = text.trim();
+    t.strip_suffix(".0").or_else(|| t.strip_suffix(",0")).unwrap_or(t)
+}
+
+/// "425 → 430.5 mm": old and new value in the same format, then the unit.
+pub fn change_text(old: &str, new: &str, unit: &str) -> String {
+    let gap = if unit == "°" || unit == "%" || unit.is_empty() { "" } else { " " };
+    format!("{} → {}{gap}{unit}", short(old), short(new))
+}
+
+/// The history name of an Apply, in words: "Reach 385 → 391 mm". At most three
+/// fields are named. A checkbox says on or off.
+fn describe(app: &BikeCraftApp, form: &Form, draft: &[String], edits: &[(&Field, Value)]) -> String {
+    let (lang, units) = (app.lang(), app.settings.units);
+    let mut parts: Vec<String> = edits
+        .iter()
+        .take(3)
+        .map(|(f, _)| {
+            let new = form.fields.iter().position(|g| std::ptr::eq(g, *f)).map_or("", |i| draft[i].trim());
+            match &f.kind {
+                Kind::Number { unit, .. } => {
+                    // The typed value shown like the old one, not as typed.
+                    let shown = parse(units, *unit, new).map_or_else(|| new.to_string(), |v| format(units, *unit, v));
+                    format!("{} {}", f.label, change_text(&f.value, &shown, unit_text(units, *unit)))
+                }
+                Kind::Choice(options) | Kind::Chips(options) => {
+                    format!("{} → {}", f.label, options.iter().find(|(v, _)| v == new).map_or(new, |(_, l)| l.as_str()))
+                }
+                Kind::Check => format!("{}: {}", f.label, lang.t(if new == "true" { "p4.on" } else { "p4.off" })),
+                _ => f.label.clone(),
+            }
+        })
+        .collect();
+    if edits.len() > 3 {
+        parts.push("…".into());
+    }
+    parts.join(" · ")
 }
 
 /// Apply the draft of panel `cmd`. `Ok(None)`: nothing to change.
@@ -616,7 +653,7 @@ pub fn apply(app: &BikeCraftApp, cmd: &str, form: &Form, draft: &[String], sel: 
     if edits.is_empty() {
         return Ok(None);
     }
-    let detail = letters(&edits);
+    let detail = describe(app, form, draft, &edits);
     let d = Draft { app, cmd, form, draft, sel, edits };
     Ok((p.apply)(&d)?.map(|next| (next, detail)))
 }
@@ -629,7 +666,17 @@ pub fn instant(app: &mut BikeCraftApp, cmd: &str, key: &str, value: &str) -> Res
         return Ok(None);
     }
     let Some(p) = panel(cmd) else { return Ok(None) };
-    let detail = key.rsplit_once(':').map_or(key, |(_, k)| k).to_string();
+    // Named in words: the field's label (and the chosen option), not its key.
+    let detail = match app.form().and_then(|f| f.field(key).cloned()) {
+        Some(f) => match &f.kind {
+            Kind::Choice(options) | Kind::Chips(options) => {
+                format!("{} → {}", f.label, options.iter().find(|(v, _)| v == value).map_or(value, |(_, l)| l.as_str()))
+            }
+            Kind::Check => format!("{}: {}", f.label, app.lang().t(if value == "true" { "p4.on" } else { "p4.off" })),
+            _ => f.label,
+        },
+        None => key.rsplit_once(':').map_or(key, |(_, k)| k).replace('_', " "),
+    };
     Ok((p.instant)(app, key, value)?.map(|next| (next, detail)))
 }
 
