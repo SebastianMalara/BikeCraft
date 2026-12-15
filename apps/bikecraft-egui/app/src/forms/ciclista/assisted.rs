@@ -159,7 +159,7 @@ fn diagram(ui: &mut Ui, app: &BikeCraftApp, text: &mut Texts, svg: &str, marks: 
         }
         if let Some(img) = img {
             let at = img.min + vec2(x * img.width(), y * img.height());
-            if badge(ui, id.with("mark"), img, at, (&letter, lang.t(&label(i))), ui.memory(|m| m.has_focus(id)), false).clicked() {
+            if badge(ui, id.with("mark"), img, at, (&letter, lang.t(&label(i)), true), ui.memory(|m| m.has_focus(id)), false).clicked() {
                 ui.data_mut(|d| d.insert_temp(focus, true));
                 ui.ctx().request_repaint();
             }

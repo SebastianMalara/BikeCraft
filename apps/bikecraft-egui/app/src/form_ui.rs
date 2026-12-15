@@ -24,6 +24,7 @@ const LONG_CHOICE: usize = 24;
 
 /// Panel body heights used to size the parameter panel before drawing it.
 const SCHEMATIC_HEIGHT: f32 = 120.0;
+const TUBE_DIAGRAM_OPEN: &str = "tube_diagram_open";
 /// The Primary dimensions diagram, at most this high.
 const DIAGRAM_HEIGHT: f32 = 150.0;
 const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
@@ -32,6 +33,9 @@ fn diagram_open_key(id: &str) -> &'static str {
         "rear" => "diagram_open_rear",
         "fork" => "diagram_open_fork",
         "headset" => "diagram_open_headset",
+        "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
+            TUBE_DIAGRAM_OPEN
+        }
         _ => "diagram_open_own_fork",
     }
 }
@@ -64,12 +68,13 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
-    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset"))
+    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays"))
 }
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        matches!(p.cmd, "rear" | "fork" | "headset") && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
+        matches!(p.cmd, "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays")
+            && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
     })
 }
 
@@ -202,17 +207,14 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);
     let diagram_top = child.cursor().top();
-    let drawing = form.as_ref().and_then(|form| {
-        let id = form.diagram?;
-        Some(form_diagram(app, &mut child, form, id, body.height(), mode == ParamsMode::Sheet))
-    });
+    let drawing = form.as_ref().and_then(|form| form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet));
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(form) = &form {
-            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height(), drawing.and_then(|(lit, _)| lit));
+            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height(), drawing.and_then(|d| d.datum));
         } else if let Some(id) = target {
             reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
@@ -230,7 +232,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
         }
     });
-    if let Some((_, Some(index))) = drawing {
+    if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
     // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
@@ -345,12 +347,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
             return;
         };
         let diagram_top = child.cursor().top();
-        let drawing = form.diagram.map(|id| form_diagram(app, &mut child, form, id, body.height(), screen.width() < 460.0));
+        let drawing = form_diagram(app, &mut child, form, opened, body.height(), screen.width() < 460.0);
         let pinned_height = child.cursor().top() - diagram_top;
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, false, body.height(), drawing.and_then(|(lit, _)| lit));
+            form_panel(app, ui, form, false, body.height(), drawing.and_then(|d| d.datum));
         });
-        if let Some((_, Some(index))) = drawing {
+        if let Some(index) = drawing.and_then(|d| d.clicked) {
             focus_next_frame(app, &child, index);
         }
         // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
@@ -572,6 +574,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             key: f.key,
             field: field_id(f.key),
             framed: crate::engine::REFERENCE_FIELDS.contains(&f.key),
+            enabled: true,
         })
         .collect();
     let room = left - rows - 6.0;
@@ -584,6 +587,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         chips: false,
         room,
         frame: app.reference_frame,
+        context: None,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
     };
     let drawn = ui.cursor().top();
@@ -720,7 +724,36 @@ enum FormEvent {
 /// Whether the form's letters have a drawing to point at: the thumbnail of the frame (dropped
 /// in a short panel) or a diagram of its own. Without one the rows carry no letters.
 fn letters_shown(form: &crate::forms::Form, body_h: f32) -> bool {
-    form.diagram.is_some() || form.schematic && body_h > 300.0 || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. }))
+    form.diagram.is_some()
+        || form.schematic && body_h > 300.0
+        || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
+}
+
+/// Keep the measurement group for the focused row in view, even as its fields scroll.
+fn active_measurement_group(app: &BikeCraftApp, ui: &Ui, fields: &[crate::forms::Field], opened: u64) -> Option<(&'static str, usize)> {
+    let diagram = |i: usize| match fields.get(i)?.kind {
+        Kind::PanelDiagram(id) => Some(id),
+        _ => None,
+    };
+    let first = (0..fields.len()).find(|&i| diagram(i).is_some())?;
+    let active = ui.memory(|m| m.focused());
+    let pending = app.panel().and_then(|p| p.focus);
+    let row = pending.or_else(|| fields.iter().position(|f| active == Some(Id::NULL.with(("form-field", &f.key)))));
+    let state = Id::NULL.with("pinned-diagram");
+    let group = row
+        .and_then(|i| (0..i).rev().find(|&j| diagram(j).is_some()))
+        .or_else(|| {
+            ui.data(|d| d.get_temp::<(u64, usize)>(state)).and_then(|(token, i)| (token == opened && diagram(i).is_some()).then_some(i))
+        })
+        .unwrap_or(first);
+    ui.data_mut(|d| d.insert_temp(state, (opened, group)));
+    Some((diagram(group)?, group + 1))
+}
+
+#[derive(Clone, Copy)]
+struct FormDiagram {
+    datum: Option<(usize, Id)>,
+    clicked: Option<usize>,
 }
 
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
@@ -729,55 +762,75 @@ fn form_diagram(
     app: &mut BikeCraftApp,
     ui: &mut Ui,
     form: &crate::forms::Form,
-    id: &str,
+    opened: u64,
     body_h: f32,
     chips: bool,
-) -> (Option<(usize, Id)>, Option<usize>) {
-    let (indices, slots): (Vec<_>, Vec<_>) = form
-        .fields
+) -> Option<FormDiagram> {
+    let (id, start) = match form.diagram {
+        Some(id) => (id, 0),
+        None => active_measurement_group(app, ui, &form.fields, opened)?,
+    };
+    let grouped = start != 0;
+    let (indices, slots): (Vec<_>, Vec<_>) = form.fields[start..]
         .iter()
+        .take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_)))
         .enumerate()
         .filter_map(|(i, f)| {
             Some((
-                i,
+                start + i,
                 Slot {
                     letter: f.letter?,
                     name: &f.label,
-                    key: diagram::field_key(id, &f.key),
+                    key: if grouped { f.key.rsplit(':').next().unwrap_or(&f.key) } else { diagram::field_key(id, &f.key) },
                     field: Id::NULL.with(("form-field", &f.key)),
-                    framed: crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
+                    framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
+                    enabled: !grouped || f.enabled,
                 },
             ))
         })
         .unzip();
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
+        _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
         _ => (1.05, 260.0, 190.0),
     };
-    let height = if chips { max_height } else { (body_h - 138.0).clamp(72.0, max_height) };
+    let height = match (grouped, chips) {
+        (true, true) => (body_h - 170.0).clamp(48.0, DIAGRAM_HEIGHT),
+        (true, false) | (false, true) => max_height,
+        (false, false) => (body_h - 138.0).clamp(72.0, max_height),
+    };
     let open_key = diagram_open_key(id);
     let at = ui.cursor().top();
     let spec = Spec {
         id,
         height,
         aspect,
-        min_height: Some(if chips { (body_h - 195.0).clamp(72.0, 190.0) } else { desktop_floor }),
+        min_height: (!grouped).then(|| if chips { (body_h - 195.0).clamp(72.0, 190.0) } else { desktop_floor }),
         chips,
-        room: if chips { 0.0 } else { body_h - 84.0 },
+        room: if chips { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
         frame: app.reference_frame,
+        context: if grouped {
+            form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
+        } else {
+            None
+        },
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
     };
-    let shown = diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
-    if let Some(open) = shown.toggled.or_else(|| (shown.stand_in && shown.clicked.is_some()).then_some(true)) {
+    let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
+    let shown = if grouped { ui.push_id(start, draw).inner } else { draw(ui) };
+    if let Some(open) = shown.toggled.or_else(|| (!grouped && shown.stand_in && shown.clicked.is_some()).then_some(true)) {
         app.settings.flags.insert(open_key.to_owned(), open);
     }
-    if shown.stand_in && !chips && id != "rear" {
+    if shown.stand_in && grouped {
+        let missing = (DIAGRAM_HEIGHT + CAPTION_SPACE - (ui.cursor().top() - at)).max(0.0);
+        ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
+    } else if shown.stand_in && !chips && id != "rear" {
         let missing = (height + 44.0 - (ui.cursor().top() - at)).max(0.0);
         ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
     }
-    (shown.lit.map(|i| (indices[i], shown.caption)), shown.clicked.map(|i| indices[i]))
+    Some(FormDiagram { datum: shown.lit.map(|i| (indices[i], shown.caption)), clicked: shown.clicked.map(|i| indices[i]) })
 }
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
@@ -826,7 +879,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let lettered = letters_shown(form, body_h) && form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
-    if form.schematic && body_h > 300.0 {
+    let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
+    if form.schematic && body_h > 300.0 && !pinned {
         let w = ui.available_width();
         let h = SCHEMATIC_HEIGHT.min(w * 0.5).max(96.0);
         let (sch, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
@@ -846,7 +900,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             continue;
         }
         let text = &mut draft[i];
-        if matches!(f.kind, Kind::Hidden) || form.window && f.key == WINDOW_APPLY {
+        if matches!(f.kind, Kind::Hidden | Kind::PanelDiagram(_)) || form.window && f.key == WINDOW_APPLY {
             continue;
         }
         if f.key == crate::forms::trasmissione::GRID_FIELD {
@@ -1018,6 +1072,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Svg { svg, height } => {
                 form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
             }
+            Kind::PanelDiagram(_) => (),
             Kind::Diagram { svg, height, marks } => {
                 if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
                     for &(letter, [x, y]) in marks {
@@ -1030,7 +1085,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             id.with(letter),
                             img,
                             center,
-                            (&letter.to_string(), &form.fields[index].label),
+                            (&letter.to_string(), &form.fields[index].label, true),
                             ui.memory(|m| m.has_focus(target)),
                             draggable,
                         );
@@ -1090,6 +1145,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if focus == Some(i) {
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             ui.scroll_to_rect(row, Some(egui::Align::Center));
+            if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
+                focus_next_frame(app, ui, i);
+            }
             if form.diagram.is_some() && ui.clip_rect().is_positive() {
                 if ui.clip_rect().intersects(row) {
                     ui.memory_mut(|m| m.request_focus(id));
@@ -1330,7 +1388,7 @@ pub(crate) fn badge(
     id: Id,
     bounds: Rect,
     center: egui::Pos2,
-    (label, field): (&str, &str),
+    (label, field, enabled): (&str, &str, bool),
     focused: bool,
     draggable: bool,
 ) -> egui::Response {
@@ -1338,17 +1396,31 @@ pub(crate) fn badge(
     let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
     let c = center.clamp(bounds.min + margin, bounds.max - margin);
     let r = Rect::from_center_size(c, vec2(24.0, 24.0));
-    let resp = ui.interact(r, id, if draggable { Sense::click_and_drag() } else { Sense::click() }).on_hover_cursor(if !draggable {
-        CursorIcon::PointingHand
-    } else if label == "W" {
-        CursorIcon::ResizeHorizontal
-    } else {
-        CursorIcon::ResizeVertical
-    });
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{label} — {field}")));
+    let resp = ui
+        .interact(
+            r,
+            id,
+            if !enabled {
+                Sense::hover()
+            } else if draggable {
+                Sense::click_and_drag()
+            } else {
+                Sense::click()
+            },
+        )
+        .on_hover_cursor(if !enabled {
+            CursorIcon::Default
+        } else if !draggable {
+            CursorIcon::PointingHand
+        } else if label == "W" {
+            CursorIcon::ResizeHorizontal
+        } else {
+            CursorIcon::ResizeVertical
+        });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{label} — {field}")));
     let on = focused || resp.hovered();
     let p = ui.painter();
-    let (fill, ink) = t.badge_colors(on);
+    let (fill, ink) = if enabled { t.badge_colors(on) } else { (t.field, t.text_dim) };
     p.circle_filled(c, 9.0, fill);
     p.text(c, Align2::CENTER_CENTER, label, theme::font_semibold(size::FONT_SMALL), ink);
     if resp.has_focus() {
@@ -1441,7 +1513,14 @@ fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<
 
 /// The height a form panel's body asks for (the panel scrolls past what fits).
 fn form_height(form: &crate::forms::Form) -> f32 {
-    let mut h = if form.schematic { SCHEMATIC_HEIGHT + 4.0 } else { 0.0 };
+    let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
+    let mut h = if pinned {
+        DIAGRAM_HEIGHT + CAPTION_SPACE
+    } else if form.schematic {
+        SCHEMATIC_HEIGHT + 4.0
+    } else {
+        0.0
+    };
     for f in &form.fields {
         if matches!(f.kind, Kind::Hidden) || form.window && f.key == WINDOW_APPLY {
             continue;
@@ -1451,6 +1530,7 @@ fn form_height(form: &crate::forms::Form) -> f32 {
             continue;
         }
         h += match f.kind {
+            Kind::PanelDiagram(_) => 0.0,
             Kind::Heading => 30.0,
             Kind::Info => 22.0,
             Kind::Button if form.bench => size::BENCH_HEIGHT + 8.0,
@@ -1593,7 +1673,7 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         c = c.clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
         let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
-        if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label), focused, false).clicked() {
+        if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label, true), focused, false).clicked() {
             clicked = Some(i);
         }
     }

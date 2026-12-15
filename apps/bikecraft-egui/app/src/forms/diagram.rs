@@ -55,6 +55,7 @@ pub(crate) struct Slot<'a> {
     /// The field reads on the frame axes, not the ground, while the panel's reference is
     /// the frame: its caption then says so (`diagram.<id>.frame`).
     pub framed: bool,
+    pub enabled: bool,
 }
 
 /// How a diagram is drawn.
@@ -72,6 +73,8 @@ pub(crate) struct Spec<'a> {
     pub room: f32,
     /// The panel reads its fields on the frame axes (see [`Slot::framed`]).
     pub frame: bool,
+    /// A qualifier for all captions, such as the stay side being edited.
+    pub context: Option<&'a str>,
     /// The strip is open: only asked when `room` is too small for the drawing next to the
     /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
     pub open: bool,

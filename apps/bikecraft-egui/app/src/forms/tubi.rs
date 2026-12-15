@@ -212,20 +212,22 @@ fn end_wall(details: &Value) -> Option<f64> {
 }
 
 fn sections(c: &Ctx) -> Form {
-    let mut f = Form { schematic: true, highlight: vec![("bb", "seat_top"), ("head_top", "head_bottom")], ..Default::default() };
+    let mut f = Form { highlight: vec![("bb", "seat_top"), ("head_top", "head_bottom")], ..Default::default() };
+    f.dimension_view("tube_sections");
     f.heading(&c.t("tube.role.seat_tube"));
-    f.push(c.geo("seat_od", Unit::Mm).at(Anchor::Between("bb", "seat_top")));
-    f.push(c.geo("seat_wall", Unit::Mm));
+    f.push(c.geo("seat_od", Unit::Mm).letter('A'));
+    f.push(c.geo("seat_wall", Unit::Mm).letter('B'));
     f.heading(&crate::workspace::part_label(c.lang, "head_tube"));
-    f.push(c.geo("head_od", Unit::Mm).at(Anchor::Between("head_top", "head_bottom")));
-    f.push(c.geo("head_id", Unit::Mm));
-    if c.geometry()["head_upper_od"].is_number() {
-        f.push(c.geo("head_upper_od", Unit::Mm));
+    f.push(c.geo("head_od", Unit::Mm).letter('C'));
+    f.push(c.geo("head_id", Unit::Mm).letter('D'));
+    let upper = c.geometry()["head_upper_od"].is_number();
+    if upper {
+        f.push(c.geo("head_upper_od", Unit::Mm).letter('E'));
     }
     f.heading(&crate::workspace::part_label(c.lang, "bb_shell"));
-    f.push(c.geo("bb_od", Unit::Mm).at(Anchor::Point("bb")));
+    f.push(c.geo("bb_od", Unit::Mm).letter('F'));
     if c.geometry()["bb_bore"].is_number() {
-        f.push(c.geo("bb_bore", Unit::Mm));
+        f.push(c.geo("bb_bore", Unit::Mm).letter('G'));
     }
     f.heading(&c.t("tube.section"));
     let details = &c.scene()["tube_details"];
@@ -351,16 +353,13 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         let sides = [("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
         f.push(Field::new("side", c.t("rear.editSide"), Kind::Switch(sides), &side).behaviour(Behaviour::Selector));
     }
-    plan::view(c, &mut f, chain, &side);
+    f.dimension_view(if chain { "chainstay_section" } else { "seatstay_section" });
     let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular").to_string();
-    if chain && layout != "legacy_yoke" {
-        chainstay_bends(c, &mut f, &side);
-    }
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
     f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
-    f.push(c.num("diameter_mm", "rear.field.stayDiameter", Unit::Mm, d["diameters"][0].as_f64()).at(Anchor::Between(axis.0, axis.1)));
-    f.push(c.num("wall_mm", "rear.field.stayWall", Unit::Mm, end_wall(d)));
+    f.push(c.num("diameter_mm", "rear.field.stayDiameter", Unit::Mm, d["diameters"][0].as_f64()).letter('A'));
+    f.push(c.num("wall_mm", "rear.field.stayWall", Unit::Mm, end_wall(d)).letter('B'));
     // A schematic yoke has no stays of its own to edit (the core refuses).
     if layout == "legacy_yoke" {
         for field in &mut f.fields {
@@ -371,7 +370,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         f.notes.push(c.t("stays_tubular"));
     }
     if chain {
-        f.push(c.geo("rear_old", Unit::Mm).at(Anchor::Point("rear_axle")));
+        f.push(c.geo("rear_old", Unit::Mm).letter('C'));
         f.push(c.choice(
             "chainstay_layout",
             "geometry.field.chainstay_layout",
@@ -380,12 +379,11 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         ));
     } else {
         let drop = c.geometry()["seat_stay_drop"].as_f64().or(Some(0.0));
-        f.push(c.num("seat_stay_drop", "geometry.field.seat_stay_drop", Unit::Mm, drop).at(Anchor::Point("seat_top")));
+        f.push(c.num("seat_stay_drop", "geometry.field.seat_stay_drop", Unit::Mm, drop).letter('C'));
     }
-    if chain && !f.schematic {
-        for field in &mut f.fields {
-            field.anchor = None;
-        }
+    plan::view(c, &mut f, chain, &side);
+    if chain && layout != "legacy_yoke" {
+        chainstay_bends(c, &mut f, &side);
     }
     f
 }
@@ -416,10 +414,11 @@ fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
             if focused {
                 f.fields.last_mut().expect("bend heading").icon = Some("circle-dot");
             }
-            for (key, label, unit) in BEND_FIELDS {
+            f.dimension_view("stay_bend");
+            for ((key, label, unit), letter) in BEND_FIELDS.into_iter().zip('D'..='G') {
                 let value = bend[key].as_f64().or_else(|| matches!(key, "offset_y_mm" | "offset_z_mm").then_some(0.0));
                 let value = if key == "offset_z_mm" { value.map(plan::vertical_offset) } else { value };
-                let mut field = c.num(&format!("bend:{i}:{key}"), label, unit, value).enabled(!locked);
+                let mut field = c.num(&format!("bend:{i}:{key}"), label, unit, value).enabled(!locked).letter(letter);
                 if unit == Unit::Mm && c.units == crate::settings::Units::Inches {
                     if let Some(value) = value {
                         field.value = format!("{:.3}", c.units.show(value));
