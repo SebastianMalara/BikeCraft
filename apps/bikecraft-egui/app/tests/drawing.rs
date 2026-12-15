@@ -219,6 +219,20 @@ fn clicking_the_empty_drawing_keeps_the_open_tubes_highlight() {
     assert_eq!(app(&mut h).doc().selected, None, "no panel: the empty click clears it");
 }
 
+/// The stays panels keep their own stay highlighted when the empty drawing is clicked.
+#[test]
+fn clicking_the_empty_drawing_keeps_an_open_stays_highlight() {
+    let mut h = with_project();
+    for (cmd, stay) in [("chainstays", "chainstay_drive"), ("seatstays", "seatstay_drive")] {
+        app(&mut h).open_command(cmd);
+        assert_eq!(app(&mut h).doc().selected.as_deref(), Some(stay));
+        click(&mut h, Pos2::new(1330.0, 200.0));
+        let a = app(&mut h);
+        assert_eq!(a.doc().selected.as_deref(), Some(stay), "{cmd}: the highlight stays");
+        assert!(a.panel().is_some_and(|p| p.cmd == cmd), "{cmd}: the panel stays");
+    }
+}
+
 /// With `BIKECRAFT_SHOTS=<dir>`: the U2 proof shots (light and dark, 1366 × 768
 /// and 1024 × 768): Progetto with the tree and the primary panel after Fit view,
 /// a reading's own panel with a tube selected, and the readings hidden. Needs a GPU.

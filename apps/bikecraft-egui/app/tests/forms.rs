@@ -878,11 +878,31 @@ fn no_tube_stays_highlighted_after_its_panel_goes() {
     assert_eq!(a.doc().selected, None, "another panel does not inherit it");
     a.open_command("seatstays");
     assert_eq!(a.doc().selected.as_deref(), Some("seatstay_drive"), "a stays panel still highlights its own stay");
-    a.doc_mut().selected = Some("down_tube".into());
     a.open_tube("down_tube");
-    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the tube's own panel keeps it");
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "opening a tube's panel highlights it");
     a.close_panel();
     assert_eq!(a.doc().selected, None);
+}
+
+/// Cancelling "pending changes" leaves the open panel with its own highlight; the
+/// other tube is highlighted only once the question is answered Discard or Apply.
+#[test]
+fn cancelling_the_pending_question_keeps_the_open_panels_highlight() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_tube("down_tube");
+    a.panel_mut().unwrap().draft[0] = "700".into();
+    assert!(a.panel_pending());
+    a.open_tube("top_tube");
+    assert!(a.pending_cmd.is_some(), "the question is asked");
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the target waits for the answer");
+    a.answer_pending(None);
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "Cancel: the open panel keeps its tube");
+    assert!(a.tube_panel_open("down_tube") && a.panel_pending(), "and its typed value");
+    a.open_tube("top_tube");
+    a.answer_pending(Some(false));
+    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "Discard: the other tube is opened and highlighted");
+    assert!(a.tube_panel_open("top_tube"));
 }
 
 #[test]

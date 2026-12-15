@@ -478,6 +478,8 @@ pub struct BikeCraftApp {
     pub pending_cmd: Option<&'static str>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
+    /// The tube to open when `pending_cmd` is "tube_inspector".
+    pub pending_tube: Option<String>,
     /// A button that needs another panel, pressed while this one had pending
     /// changes: `(its panel, its key)`, pressed again after Apply or Discard
     /// (a pinned part's Update, Add your own).
@@ -638,6 +640,7 @@ impl BikeCraftApp {
             drag: None,
             pending_cmd: None,
             pending_reading: None,
+            pending_tube: None,
             pending_action: None,
             reference_frame: false,
             view3d: false,
@@ -1213,15 +1216,25 @@ impl BikeCraftApp {
     /// Keep a tube's existing reading and its stock summary in the same panel.
     /// The open panel is this tube's own (its highlight belongs to it).
     pub fn tube_panel_open(&self, member: &str) -> bool {
-        self.panel().is_some_and(|p| p.cmd == "dimension" && p.sel.get("member").is_some_and(|m| m == member))
+        self.panel().is_some_and(|p| match p.cmd {
+            "dimension" => p.sel.get("member").is_some_and(|m| m == member),
+            // The stays panels highlight their own stay (`chainstay_drive`, ...).
+            "chainstays" | "seatstays" => member.strip_prefix(p.cmd.trim_end_matches('s')).is_some_and(|r| r.starts_with('_')),
+            _ => false,
+        })
     }
 
+    /// Open a tube's panel and highlight it. With pending changes in the open
+    /// panel the tube waits for the answer and the highlight stays where it is,
+    /// so Cancel leaves the panel and its own highlight.
     pub fn open_tube(&mut self, member: &str) {
         if self.panel_holds() {
             self.pending_cmd = Some("tube_inspector");
+            self.pending_tube = Some(member.into());
             return;
         }
         self.cancel_pick();
+        self.doc_mut().selected = Some(member.into());
         let target = crate::workspace::part_reading(member);
         let mut p = ParamPanel::new("dimension", target, self.workspace);
         p.sel.insert("member".into(), member.into());
@@ -1317,7 +1330,7 @@ impl BikeCraftApp {
             (DISMISS, _) => {}
             ("dimension", Some(id)) => self.open_reading(id),
             ("tube_inspector", _) => {
-                if let Some(id) = self.doc().selected.clone() {
+                if let Some(id) = self.pending_tube.take() {
                     self.open_tube(&id);
                 }
             }
