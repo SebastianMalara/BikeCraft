@@ -118,7 +118,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     if cmd_id == crate::app::DRIVE_CONFIG {
-        crate::forms::trasmissione::configurator::window(app, ui, title, icon);
+        crate::forms::trasmissione::drive_door::window(app, ui, title, icon);
         return;
     }
     let form = app.form();
@@ -241,7 +241,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
 }
 
-fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
+pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
     let ctx = ui.ctx();
     let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
     let area = egui::Modal::default_area(id).fade_in(false);

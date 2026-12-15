@@ -149,6 +149,7 @@ fn default_travel(t: Tensioner) -> (f64, f64) {
 
 impl DriveConfig {
     /// The configurator for the project as it stands.
+    #[inline(never)]
     pub fn open(app: &BikeCraftApp) -> Self {
         let doc = &app.doc().document;
         let scene = &app.doc().drawing.scene;
@@ -728,6 +729,7 @@ fn cassette_teeth_of(snapshot: &Value) -> Vec<u32> {
 /// The project with the configuration applied: one candidate document, never
 /// committed here. Mirrors what the old wizard's review installed, for the
 /// stage mixes the configurator allows.
+#[inline(never)]
 pub fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, String> {
     let lang = app.lang();
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
@@ -1049,6 +1051,7 @@ pub enum Outcome {
 }
 
 /// Draw the window: header, two columns, footer with Cancel and the one Apply.
+#[inline(never)]
 pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
     let ctx = ui.ctx().clone();
     let id = Id::unique(("form-window", app.doc().id, Some(CMD)));

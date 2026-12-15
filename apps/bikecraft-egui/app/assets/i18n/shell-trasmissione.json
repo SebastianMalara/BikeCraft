@@ -2134,5 +2134,21 @@
     "es": "Vista trasera",
     "fr": "Vue arrière",
     "pt": "Vista traseira"
+  },
+  "driveConfig.loading": {
+    "en": "Loading drivetrain configurator…",
+    "it": "Caricamento del configuratore trasmissione…",
+    "de": "Antriebskonfigurator wird geladen…",
+    "es": "Cargando el configurador de transmisión…",
+    "fr": "Chargement du configurateur de transmission…",
+    "pt": "A carregar o configurador de transmissão…"
+  },
+  "driveConfig.loadFailed": {
+    "en": "The drivetrain configurator could not be loaded. Check the connection and try again.",
+    "it": "Impossibile caricare il configuratore trasmissione. Controlla la connessione e riprova.",
+    "de": "Der Antriebskonfigurator konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "es": "No se pudo cargar el configurador de transmisión. Comprueba la conexión y vuelve a intentarlo.",
+    "fr": "Impossible de charger le configurateur de transmission. Vérifiez la connexion et réessayez.",
+    "pt": "Não foi possível carregar o configurador de transmissão. Verifique a ligação e tente novamente."
   }
 }

@@ -1200,8 +1200,8 @@ impl BikeCraftApp {
             }
         }
         // The configurator keeps its draft until Apply or Cancel closes it.
-        if self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG && p.drive.is_none()) {
-            let config = DriveConfig::open(self);
+        if self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG && p.drive.is_none()) && crate::forms::componenti::deferred::module_here() {
+            let config = crate::forms::trasmissione::drive_door::open(self);
             if let Some(p) = self.panel_mut() {
                 p.drive = Some(Box::new(config));
             }
@@ -1513,7 +1513,7 @@ impl BikeCraftApp {
             self.close_panel();
             return true;
         }
-        match crate::forms::trasmissione::configurator::result(self, config) {
+        match crate::forms::trasmissione::drive_door::result(self, config) {
             Ok(next) => {
                 // An unchanged document is no edit (no empty undo step).
                 if next != self.doc().document {

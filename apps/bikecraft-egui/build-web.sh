@@ -86,21 +86,21 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # such shared helper in primary, along with everything it calls, until every
   # remaining comparison call comes from the guarded door or another moved function.
   awk '
-    /\[style="filled", fillcolor="white"\]/ && /lazy_compare/ { split($0, q, "\""); selected[q[2]]=1 }
-    /" -> "/ && /lazy_compare/ { split($0, q, "\""); if (q[4] ~ /lazy_compare/) { from[++n]=q[2]; to[n]=q[4] } }
+    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); selected[q[2]]=1 }
+    /" -> "/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive)/) { from[++n]=q[2]; to[n]=q[4] } }
     END {
       do {
         changed=0
         for (i=1; i<=n; i++)
-          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /forms::compare_door::/) {
+          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::)/) {
             delete selected[to[i]]; changed=1
           }
       } while (changed)
       for (name in selected) if (selected[name]) print name
     }
   ' "$graph" >> "$out/parts.txt"
-  if ! grep -q lazy_compare "$out/parts.txt"; then
-    echo "build-web.sh: no guarded comparison functions found" >&2
+  if ! grep -q lazy_compare "$out/parts.txt" || ! grep -q 'lazy_drive::window' "$out/parts.txt"; then
+    echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
   mkdir -p "$out/parts"
