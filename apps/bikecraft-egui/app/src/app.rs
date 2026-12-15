@@ -43,7 +43,9 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "node" => ("node_move", "circle-dot"),
         // A panel edit: the command's own name and icon.
         other => match commands::find(other) {
-            Some(c) if step.detail.is_empty() => return (c.label(lang).to_string(), c.icon),
+            // A detail that starts with the panel's name stands alone.
+            Some(c) if step.detail.is_empty() || step.detail == c.label(lang) => return (c.label(lang).to_string(), c.icon),
+            Some(c) if step.detail.starts_with(c.label(lang)) => return (step.detail.clone(), c.icon),
             Some(c) => return (format!("{} {}", c.label(lang), step.detail), c.icon),
             None => return (other.to_string(), "ruler"),
         },
@@ -1431,6 +1433,7 @@ impl BikeCraftApp {
         }
         let lang = self.lang();
         let mut changes = Vec::new();
+        let mut named = Vec::new();
         for (text, f) in p.draft.iter().zip(PRIMARY) {
             if text.trim() == self.field_text(f) {
                 continue;
@@ -1442,6 +1445,8 @@ impl BikeCraftApp {
                 }
                 return false;
             };
+            let unit = if f.angle { "°" } else { self.settings.units.suffix() };
+            named.push(format!("{} {}", f.label(lang), crate::forms::change_text(&self.field_text(f), &self.value_text(f.key, v), unit)));
             changes.push((f.key, if f.angle { v } else { self.settings.units.parse(v) }));
         }
         if changes.is_empty() {
@@ -1451,9 +1456,8 @@ impl BikeCraftApp {
         let values: Vec<(&str, Value)> = changes.iter().map(|(k, v)| (*k, serde_json::json!(v))).collect();
         match self.engine.set_fields(&d.document, &d.drawing.scene, &values, self.reference_frame) {
             Ok(next) => {
-                let detail: Vec<&str> =
-                    changes.iter().filter_map(|(k, _)| PRIMARY.iter().find(|f| f.key == *k)).map(|f| f.letter).collect();
-                self.commit(next, "params", &detail.join(" "));
+                named.truncate(3);
+                self.commit(next, "params", &named.join(" · "));
                 self.announcements.status(lang.t("primary_applied"));
                 true
             }

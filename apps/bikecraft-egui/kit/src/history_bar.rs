@@ -12,6 +12,8 @@ use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Rect, Sense, Stroke, St
 
 /// Collapsed height; the bar opens up to [`MAX_OPEN_SHARE`] of the work area.
 pub const HEIGHT: f32 = 32.0;
+/// The widest a history chip grows; longer names end in an ellipsis.
+const MAX_CHIP: f32 = 240.0;
 pub const MAX_OPEN_SHARE: f32 = 0.35;
 
 pub struct Chip {
@@ -100,7 +102,9 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
     let widths: Vec<f32> = bar
         .chips
         .iter()
-        .map(|c| ui.painter().layout_no_wrap(c.label.clone(), theme::font_medium(size::FONT_CAPTION), t.text).size().x + 30.0)
+        .map(|c| {
+            (ui.painter().layout_no_wrap(c.label.clone(), theme::font_medium(size::FONT_CAPTION), t.text).size().x + 30.0).min(MAX_CHIP)
+        })
         .collect();
     let mut first = 0;
     let total = |from: usize| widths[from..].iter().map(|w| w + 4.0).sum::<f32>();
@@ -135,7 +139,12 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
             chip.icon,
             if undone { ink } else { t.icon },
         );
-        p.text(pos2(r.left() + 23.0, r.center().y), Align2::LEFT_CENTER, &chip.label, theme::font_medium(size::FONT_CAPTION), ink);
+        // A long name ends in an ellipsis; its full text is on hover.
+        let mut job = egui::text::LayoutJob::simple_singleline(chip.label.clone(), theme::font_medium(size::FONT_CAPTION), ink);
+        job.wrap = egui::text::TextWrapping { max_width: *w - 30.0, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+        let galley = ui.painter().layout_job(job);
+        p.galley(pos2(r.left() + 23.0, r.center().y - galley.size().y / 2.0), galley, ink);
+        let resp = resp.on_hover_text(&chip.label);
         if resp.clicked() {
             out.push(Action::GoTo(i));
         }

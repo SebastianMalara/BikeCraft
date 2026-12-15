@@ -143,6 +143,37 @@ fn every_panel_draws() {
     }
 }
 
+/// UXA-8: history steps are named in words ("Reach 385 → 391"), not by key or letter.
+#[test]
+fn history_names_say_what_changed_in_words() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let name = |a: &BikeCraftApp| bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
+    a.open_command("rear");
+    let form = a.form().unwrap();
+    let field = form.field("bb_width").expect("bb_width field");
+    let (label, old) = (field.label.clone(), field.value.trim().trim_end_matches(".0").to_string());
+    set(a, "bb_width", "73,5");
+    apply_one(a);
+    let text = name(a);
+    // The typed value is shown like the old one, with the unit.
+    assert!(text.contains(&format!("{label} {old} → 73.5 mm")), "{text}");
+    // The primary dimensions named their fields in words too, not by letter.
+    a.open_command("primary");
+    a.panel_mut().unwrap().draft[0] = "391".into();
+    assert!(a.apply_panel());
+    let text = name(a);
+    assert!(text.contains("→ 391 mm") && !text.contains(" A"), "{text}");
+    // An instant field: its label and on/off, not its key.
+    a.open_command("lock");
+    let label = a.form().unwrap().field("frame_locked").expect("frame_locked").label.clone();
+    a.form_instant("frame_locked", "true");
+    let text = name(a);
+    assert!(text.contains(&label) && text.contains(a.lang().t("p4.on")) && !text.contains("frame_locked"), "{text}");
+    a.form_instant("frame_locked", "false");
+    assert!(name(a).contains(a.lang().t("p4.off")));
+}
+
 #[test]
 fn rear_sections_and_sleeves_edit_as_one_step() {
     let mut h = with_sample();

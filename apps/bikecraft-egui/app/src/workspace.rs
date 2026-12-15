@@ -394,11 +394,14 @@ fn driver_names(lang: crate::i18n::Lang, drivers: &[String]) -> String {
         .iter()
         .map(|d| {
             let key = d.strip_prefix("v/").unwrap_or(d);
-            let message = format!("geometry.field.{key}");
-            if lang.has(&message) {
-                lang.t(&message).to_string()
-            } else {
-                key.replace('_', " ")
+            // Geometry fields, then a topology's own ("longtail/deck_length_mm").
+            let own = key.replacen('/', ".field.", 1);
+            match [format!("geometry.field.{key}"), own].iter().find(|m| lang.has(m)) {
+                Some(message) => {
+                    let text = lang.t(message);
+                    text.split(" (").next().unwrap_or(text).to_string()
+                }
+                None => key.replace('_', " "),
             }
         })
         .collect::<Vec<_>>()
