@@ -16,6 +16,8 @@
 # their functions go to the same module, their texts into parts.<code>.json.
 # The chainstay plan view (#269, `chainstay_plan`) moves to the same module and
 # loads when the view first opens (app/src/workspace/plan_door.rs).
+# Comparison panels and the drivetrain configurator share this module; their
+# doors wait for it, and shared helpers stay in primary.
 set -e
 cd "$(dirname "$0")"
 for tool in wasm-opt wasm-split; do
@@ -67,9 +69,9 @@ parts_wasm="$out/parts/bikecraft_parts_bg.wasm"
 # The features rustc enables by default for wasm32-unknown-unknown.
 features="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue"
 if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command -v wasm-split >/dev/null; then
-  # Split before optimising, while the functions still have their names. Only
-  # deferred.rs may call My parts, and only plan_door.rs the plan view: a call
-  # from elsewhere would run before the module is there, so it fails the build.
+  # Split before optimising, while the functions still have their names. Guard
+  # calls to My parts and the plan view, and select comparison and drivetrain
+  # functions only when their outside callers go through the guarded doors.
   graph="$out/call-graph.dot"
   lazy='my_parts|chainstay_plan|panel_diagram'
   # shellcheck disable=SC2086
@@ -82,9 +84,9 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "${calls:-no my_parts, chainstay_plan or panel_diagram functions found}" >&2
     exit 1
   fi
-  # LLVM can merge a comparison helper with an unrelated function. Leave any
-  # such shared helper in primary, along with everything it calls, until every
-  # remaining comparison call comes from the guarded door or another moved function.
+  # LLVM can merge a deferred helper with an unrelated function. Leave shared
+  # helpers in primary, along with everything they call, until every remaining
+  # call comes from a guarded door or another moved function.
   awk '
     /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); selected[q[2]]=1 }
     /" -> "/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive)/) { from[++n]=q[2]; to[n]=q[4] } }
