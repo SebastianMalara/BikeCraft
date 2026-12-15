@@ -9,7 +9,7 @@ use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui};
 
 use super::diagram::{Shown, Slot, Spec};
-use crate::form_ui::{badge, form_svg};
+use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
 const CHIP_ROW: f32 = 28.0;
@@ -25,7 +25,12 @@ const STRIP: f32 = 32.0;
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
     let id = if matches!(id, "own_fork" | "own_fork_axial") { "fork" } else { id };
-    lang.t(&format!("diagram.{id}.{part}"))
+    // A variant of a diagram (`motor-rack` of `motor`) keeps the base's texts it does not replace.
+    let own = format!("diagram.{id}.{part}");
+    if lang.has(&own) {
+        return lang.t(&own);
+    }
+    lang.t(&format!("diagram.{}.{part}", id.split('-').next().unwrap_or(id)))
 }
 
 /// The SVG with the lines of `key` in the accent. A line takes the dimension ink of the
@@ -148,7 +153,12 @@ fn letters(
     let (mut hover, mut clicked) = (None, None);
     for (i, s) in slots.iter().enumerate() {
         let Some((bounds, at)) = place(i) else { continue };
-        let response = badge(ui, state.with(s.letter), bounds, at, (&s.letter.to_string(), s.name, s.enabled), lit == Some(i), false);
+        // Many letters would all sit between the keyboard and the first field: past six they
+        // are for the pointer (a focused field lights its own line, and a screen reader has the
+        // rows).
+        let letter = s.letter.to_string();
+        let response =
+            badge_with(ui, state.with(s.letter), bounds, at, (&letter, s.name, s.enabled), lit == Some(i), false, slots.len() <= 6);
         hover = hover.or((s.enabled && response.hovered()).then_some(i));
         clicked = clicked.or(response.clicked().then_some(i));
     }

@@ -3113,6 +3113,7 @@
   "power.motorGearbox": "Motore con gearbox",
   "power.mount": "Supporto batteria",
   "power.mountOffsets": "Scostamenti dei punti",
+  "power.noBatteryHint": "Senza batteria le cinque misure della batteria non servono.",
   "power.noDownTube": "Questo telaio non ha il tubo obliquo: scegli un altro supporto per la batteria.",
   "power.none": "Senza batteria",
   "power.offset": "Distanza proiettata uscita–asse posteriore",

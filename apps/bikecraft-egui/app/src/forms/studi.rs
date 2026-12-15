@@ -495,6 +495,24 @@ const POWER_BATTERY: &[Number] = &[
     ("battery_gap_mm", Mm),
 ];
 
+/// The motor drawing's letters, in the order of the fields.
+const POWER_LETTERS: [(&str, char); 14] = [
+    ("rotation_deg", 'A'),
+    ("housing_length_mm", 'B'),
+    ("housing_width_mm", 'C'),
+    ("housing_height_mm", 'D'),
+    ("housing_center_x_mm", 'E'),
+    ("housing_center_z_mm", 'F'),
+    ("output_x_mm", 'G'),
+    ("output_z_mm", 'H'),
+    ("output_chainline_mm", 'I'),
+    ("battery_length_mm", 'J'),
+    ("battery_width_mm", 'K'),
+    ("battery_height_mm", 'L'),
+    ("battery_station_pct", 'M'),
+    ("battery_gap_mm", 'N'),
+];
+
 fn build(ctx: &Ctx, study: Study) -> Form {
     let mut form = Form { window: true, ..Form::default() };
     let inputs = study.inputs(ctx);
@@ -542,6 +560,16 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 "power.kind",
                 &[("mid_drive", "power.mid"), ("gearbox", "power.gearbox"), ("motor_gearbox", "power.motorGearbox")],
             );
+            // The drawing of the numbers below, one letter each (`forms/diagram.rs`).
+            // It follows the battery support: a drawing without a battery, or on the outer side
+            // or on a rack, shows that (`motor` and its variants, `shell-diagram-motor.json`).
+            let drawing = match config["battery_mount"].as_str().unwrap_or_default() {
+                "none" => "motor-none",
+                "downtube_outer" => "motor-outer",
+                "rear_rack" => "motor-rack",
+                _ => "motor",
+            };
+            form.diagram = Some(drawing);
             num(ctx, &mut form, config, "rotation_deg", "power.rotation", Deg);
         }
     }
@@ -605,11 +633,19 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             // Picking a support checks it at once, with the other typed values (`instant`).
             let options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect();
             let mount = config["battery_mount"].as_str().unwrap_or_default();
-            form.push(ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant));
+            let mut choice = ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant);
+            if mount == "none" {
+                choice = choice.hint(ctx.t("power.noBatteryHint"));
+            }
+            form.push(choice);
             let first = form.fields.len();
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_BATTERY);
             for field in form.fields[first..].iter_mut().filter(|_| mount == "none") {
                 field.enabled = false;
+            }
+            // A greyed field has no letter: it is not on the drawing either.
+            for field in form.fields.iter_mut().filter(|f| f.enabled) {
+                field.letter = POWER_LETTERS.iter().find(|(key, _)| *key == field.key).map(|&(_, letter)| letter);
             }
         }
     }

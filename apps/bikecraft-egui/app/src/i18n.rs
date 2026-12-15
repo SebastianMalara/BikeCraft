@@ -100,6 +100,7 @@ shell_files!(
     "shell-diagram-rear.json",
     "shell-diagram-front.json",
     "shell-diagrams-tubes.json",
+    "shell-diagram-motor.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

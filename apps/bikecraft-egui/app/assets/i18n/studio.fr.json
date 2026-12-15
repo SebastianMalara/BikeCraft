@@ -3113,6 +3113,7 @@
   "power.motorGearbox": "Moteur avec boîte de vitesses",
   "power.mount": "Support de batterie",
   "power.mountOffsets": "Décalages des points de montage",
+  "power.noBatteryHint": "Sans batterie, les cinq dimensions de la batterie ne servent pas.",
   "power.noDownTube": "Ce cadre n’a pas de tube diagonal : choisissez un autre support de batterie.",
   "power.none": "Sans batterie",
   "power.offset": "Distance projetée entre la sortie et l’axe arrière",

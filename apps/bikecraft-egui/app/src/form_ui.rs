@@ -36,6 +36,7 @@ fn diagram_open_key(id: &str) -> &'static str {
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
             TUBE_DIAGRAM_OPEN
         }
+        "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
         _ => "diagram_open_own_fork",
     }
 }
@@ -68,12 +69,13 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
-    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays"))
+    app.panel()
+        .is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays" | "power_unit"))
 }
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        matches!(p.cmd, "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays")
+        matches!(p.cmd, "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays" | "power_unit")
             && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
     })
 }
@@ -794,6 +796,8 @@ fn form_diagram(
         _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
+        // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
+        "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         _ => (1.05, 260.0, 190.0),
     };
     let height = match (grouped, chips) {
@@ -1388,35 +1392,46 @@ pub(crate) fn badge(
     id: Id,
     bounds: Rect,
     center: egui::Pos2,
+    labels: (&str, &str, bool),
+    focused: bool,
+    draggable: bool,
+) -> egui::Response {
+    badge_with(ui, id, bounds, center, labels, focused, draggable, true)
+}
+
+/// [`badge`], which with `tab` off is not a Tab stop.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn badge_with(
+    ui: &Ui,
+    id: Id,
+    bounds: Rect,
+    center: egui::Pos2,
     (label, field, enabled): (&str, &str, bool),
     focused: bool,
     draggable: bool,
+    tab: bool,
 ) -> egui::Response {
     let t = theme::tokens(ui.ctx());
     let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
     let c = center.clamp(bounds.min + margin, bounds.max - margin);
     let r = Rect::from_center_size(c, vec2(24.0, 24.0));
-    let resp = ui
-        .interact(
-            r,
-            id,
-            if !enabled {
-                Sense::hover()
-            } else if draggable {
-                Sense::click_and_drag()
-            } else {
-                Sense::click()
-            },
-        )
-        .on_hover_cursor(if !enabled {
-            CursorIcon::Default
-        } else if !draggable {
-            CursorIcon::PointingHand
-        } else if label == "W" {
-            CursorIcon::ResizeHorizontal
-        } else {
-            CursorIcon::ResizeVertical
-        });
+    let sense = if !enabled {
+        Sense::hover()
+    } else if draggable {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let sense = if tab { sense } else { sense - Sense::FOCUSABLE };
+    let resp = ui.interact(r, id, sense).on_hover_cursor(if !enabled {
+        CursorIcon::Default
+    } else if !draggable {
+        CursorIcon::PointingHand
+    } else if label == "W" {
+        CursorIcon::ResizeHorizontal
+    } else {
+        CursorIcon::ResizeVertical
+    });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{label} — {field}")));
     let on = focused || resp.hovered();
     let p = ui.painter();

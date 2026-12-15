@@ -348,6 +348,134 @@ fn window_apply_updates_the_preview_and_cancel_discards_the_draft() {
     assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "0.0");
 }
 
+/// The motor study's drawing: each of the 14 numbers has a letter, a datum in every
+/// language, a tagged line on the picture and a place for its letter; the drawing follows
+/// the battery support; a letter focuses its field.
+#[test]
+fn motor_study_draws_its_numbers() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    h.state_mut().as_mut().unwrap().open_command("power_unit");
+    settle(&mut h);
+    let form = h.state().as_ref().unwrap().form().unwrap().clone();
+    let lettered: Vec<(char, &str)> = form.fields.iter().filter_map(|f| Some((f.letter?, f.key.as_str()))).collect();
+    assert_eq!(lettered.iter().map(|(l, _)| *l).collect::<String>(), "ABCDEFGHIJKLMN");
+    assert!(form.diagram == Some("motor"));
+    // The lit field's lines take the accent from attributes the widget adds, so a tagged element
+    // carries no stroke of its own (a repeated attribute is not an SVG).
+    for (id, keys) in [("motor", 14), ("motor-outer", 14), ("motor-rack", 14), ("motor-none", 9)] {
+        let svg = Lang::En.t(&format!("diagram.{id}.svg"));
+        let marks = Lang::En.t(&format!("diagram.{id}.marks"));
+        for tag in svg.split('<').filter(|e| e.contains("data-d=")) {
+            let tag = tag.split('>').next().unwrap();
+            assert!(!tag.contains(" stroke=") && !tag.contains(" stroke-width="), "{id}: {tag}");
+        }
+        let mut places = Vec::new();
+        for &(_, key) in lettered.iter().filter(|(_, key)| id != "motor-none" || !key.starts_with("battery")) {
+            assert!(svg.contains(&format!(r#"data-d="{key}""#)), "{id} {key}: no line on the drawing");
+            let place = marks
+                .split(';')
+                .find_map(|m| m.strip_prefix(key)?.strip_prefix(' '))
+                .unwrap_or_else(|| panic!("{id} {key}: no letter place"));
+            let place: Vec<f32> = place.split(' ').map(|v| v.parse().unwrap()).collect();
+            assert!(place.iter().all(|v| (0.0..=1.0).contains(v)), "{id} {key}: inside the picture");
+            places.push([place[0], place[1]]);
+        }
+        assert_eq!(places.len(), keys, "{id}");
+        assert_eq!(marks.split(';').count(), keys, "{id}: no letter without a field");
+        // 24 pt letters in a picture 520 x 232 pt (the window is at least 560 pt wide).
+        for (i, a) in places.iter().enumerate() {
+            for b in &places[i + 1..] {
+                let (dx, dy) = ((a[0] - b[0]).abs() * 520.0, (a[1] - b[1]).abs() * 232.0);
+                assert!(dx >= 24.0 || dy >= 24.0, "{id}: {a:?} and {b:?}: letters overlap");
+            }
+        }
+    }
+    for &(_, key) in &lettered {
+        for lang in Lang::ALL {
+            assert!(lang.has(&format!("diagram.motor.{key}")), "{key}: datum in {}", lang.code());
+        }
+    }
+    for key in ["battery_station_pct", "battery_gap_mm"] {
+        for lang in Lang::ALL {
+            assert!(lang.has(&format!("diagram.motor-rack.{key}")), "rack {key}: datum in {}", lang.code());
+        }
+    }
+    // A letter asks for its field; the drawing stays at the top of the window while the fields scroll.
+    let lang = h.state().as_ref().unwrap().lang();
+    let name = |i: usize| format!("{} — {}", lettered[i].0, form.field(lettered[i].1).unwrap().label);
+    let top = h.get_by_role_and_label(egui::Role::Button, &name(0)).rect().min;
+    for i in [1, 13] {
+        h.get_by_role_and_label(egui::Role::Button, &name(i)).click();
+        h.run();
+        let key = lettered[i].1;
+        assert!(h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", key)))), "{key} takes the focus");
+        assert!(h.query_by_label(lang.t(&format!("diagram.motor.{key}"))).is_some(), "{key}: its datum is under the drawing");
+        assert_eq!(h.get_by_role_and_label(egui::Role::Button, &name(0)).rect().min, top, "{key}: the drawing does not scroll away");
+    }
+}
+
+/// Fourteen letters are not fourteen Tab stops.
+#[test]
+fn motor_drawing_letters_are_not_tab_stops() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    h.state_mut().as_mut().unwrap().open_command("power_unit");
+    settle(&mut h);
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        h.key_press(Key::Tab);
+        settle(&mut h);
+        let form = h.state().as_ref().unwrap().form().unwrap();
+        let at = form.fields.iter().find(|f| h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key)))));
+        seen.push(at.map(|f| f.key.clone()).unwrap_or_else(|| format!("{:?}", h.ctx.memory(|m| m.focused()))));
+    }
+    // The first stop is the first number, then the next: no letter between.
+    assert_eq!(seen[..2], ["rotation_deg", "housing_length_mm"], "{seen:?}");
+}
+
+/// With no battery the battery letters leave the drawing and a line says why; the drawing and
+/// the caption of M follow the support.
+#[test]
+fn motor_drawing_follows_the_battery_support() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    h.state_mut().as_mut().unwrap().open_command("power_unit");
+    settle(&mut h);
+    let a = h.state_mut().as_mut().unwrap();
+    a.form_instant("battery_mount", "downtube_outer");
+    assert!(a.form().unwrap().diagram == Some("motor-outer"));
+    a.form_instant("battery_mount", "none");
+    let form = a.form().unwrap().clone();
+    assert!(form.diagram == Some("motor-none"));
+    assert!(form.field("battery_mount").unwrap().hint.is_some(), "it says why the battery sizes are off");
+    settle(&mut h);
+    let letter = |key: &str| format!("{} — {}", form.field(key).unwrap().letter.unwrap(), form.field(key).unwrap().label);
+    assert!(h.query_by_role_and_label(egui::Role::Button, &letter("housing_length_mm")).is_some());
+    assert!(form.field("battery_length_mm").unwrap().letter.is_none(), "no letter for an off field");
+}
+
+/// On a phone the 14 letters leave the picture for rows of chips under it (nothing covers the
+/// housing or the crank axis), none outside the window and none on another.
+#[test]
+fn motor_drawing_letters_are_chips_on_a_phone() {
+    let mut h = harness(Vec2::new(390.0, 844.0), Settings::default(), false);
+    h.state_mut().as_mut().unwrap().open_command("power_unit");
+    settle(&mut h);
+    let form = h.state().as_ref().unwrap().form().unwrap().clone();
+    let rects: Vec<egui::Rect> = form
+        .fields
+        .iter()
+        .filter_map(|f| Some(h.get_by_role_and_label(egui::Role::Button, &format!("{} — {}", f.letter?, f.label)).rect()))
+        .collect();
+    assert_eq!(rects.len(), 14);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(390.0, 844.0));
+    for (i, a) in rects.iter().enumerate() {
+        assert!(screen.contains_rect(*a), "{a:?} is on the screen");
+        assert!(rects[i + 1..].iter().all(|b| !a.intersects(*b)), "{a:?} overlaps another letter");
+    }
+    // A row of chips is a row: the letters are lined up, not spread over the picture.
+    let rows: std::collections::BTreeSet<i32> = rects.iter().map(|r| r.center().y as i32).collect();
+    assert!(rows.len() <= 3, "{rows:?}");
+}
+
 #[test]
 fn study_screenshots() {
     let Ok(dir) = std::env::var("BIKECRAFT_SHOTS") else { return };
