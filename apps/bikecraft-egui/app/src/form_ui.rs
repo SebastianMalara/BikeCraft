@@ -10,6 +10,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sens
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
+use crate::forms::diagram::{self, Slot, Spec};
 use crate::forms::tubi::section;
 use crate::forms::{ciclista::assisted, Behaviour, Kind};
 use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
@@ -23,6 +24,12 @@ const LONG_CHOICE: usize = 24;
 
 /// Panel body heights used to size the parameter panel before drawing it.
 const SCHEMATIC_HEIGHT: f32 = 120.0;
+/// The Primary dimensions diagram, at most this high.
+const DIAGRAM_HEIGHT: f32 = 150.0;
+/// What the diagram needs besides its picture (a three-line caption, the spacings, and what
+/// `content_height` otherwise undercounts), so a panel that is not at its height cap has room
+/// for it and its fields.
+const CAPTION_SPACE: f32 = 124.0;
 const ROW_STEP: f32 = 34.0;
 /// The reference caption and its ground/frame switch on top of Dimensioni principali.
 const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
@@ -43,6 +50,12 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
         return (measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT), false);
     }
     (measured.unwrap_or_else(|| content_height(app)), false)
+}
+
+/// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
+/// use the free height ([`panels::Request::params_drawing`]).
+pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| p.cmd == "primary")
 }
 
 /// Remember the height the panel's content took (header, body content and
@@ -69,7 +82,8 @@ fn content_height(app: &BikeCraftApp) -> f32 {
         Some(p) if p.cmd == "primary" => {
             panels::HEADER_HEIGHT
                 + 12.0
-                + SCHEMATIC_HEIGHT
+                + DIAGRAM_HEIGHT
+                + CAPTION_SPACE
                 + 10.0
                 + REFERENCE_HEIGHT
                 + PRIMARY.len() as f32 * ROW_STEP
@@ -195,7 +209,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
         }
     });
-    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
+    // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
+    // would take, or it would settle short of it and the drawing could not open again.
+    let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
+    remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
     let mut f = ui.new_child(
         egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
@@ -302,7 +319,10 @@ fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height());
         });
-        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + (rect.bottom() - body.bottom()));
+        // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
+        // would take, or it would settle short of it and the drawing could not open again.
+        let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
+        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
@@ -493,11 +513,10 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         app.set_reference(frame);
     }
     ui.add_space(6.0);
-    // Lettered schematic: clicking a letter focuses its field. It takes what the
-    // six fields and its hint leave in the body (with the layout's spacing), up
-    // to its full size, so F stays above the footer when the panel is at its
-    // height cap; with less than a readable schematic, the fields win (the
-    // letters stay on them).
+    // The diagram (forms::diagram): one tagged line per field, the lit one in the accent and
+    // its datum in the caption under it; a letter focuses its field. It takes what the six
+    // fields and the caption leave in the body, up to its full size; at the panel's height cap
+    // it keeps a readable size and the body scrolls to the last fields.
     let left = body_h - (ui.cursor().top() - start);
     let sp = ui.spacing().item_spacing.y;
     let label_h = if ui.available_width() < widgets::STACK_BELOW {
@@ -506,17 +525,46 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         0.0
     };
     let rows = PRIMARY.len() as f32 * (ROW_STEP + sp + label_h);
-    let hint = ui.fonts_mut(|f| f.row_height(&theme::font(size::FONT_SMALL))) + sp + 4.0;
-    let sch_w = ui.available_width();
-    let sch_h = SCHEMATIC_HEIGHT.min(sch_w * 0.55).min(left - rows - hint - sp - 2.0);
-    let focus = app.panel_mut().and_then(|p| p.focus.take());
-    if sch_h >= 80.0 {
-        let (sch, _) = ui.allocate_exact_size(vec2(sch_w, sch_h), Sense::hover());
-        if let Some(i) = schematic(ui, &t, sch, lang) {
-            focus_next_frame(app, ui, i);
+    let field_id = |key: &str| Id::NULL.with(("primary-field", key));
+    let slots: Vec<Slot> = PRIMARY
+        .iter()
+        .map(|f| Slot {
+            letter: f.letter.chars().next().unwrap_or('?'),
+            name: f.label(lang),
+            key: f.key,
+            field: field_id(f.key),
+            framed: crate::engine::REFERENCE_FIELDS.contains(&f.key),
+        })
+        .collect();
+    let room = left - rows - 6.0;
+    let open_key = "diagram_open";
+    let spec = Spec {
+        id: "primary",
+        height: DIAGRAM_HEIGHT,
+        room,
+        frame: app.reference_frame,
+        open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
+    };
+    let drawn = ui.cursor().top();
+    let shown = diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots);
+    if let Some(open) = shown.toggled {
+        app.settings.flags.insert(open_key.to_owned(), open);
+    }
+    let took = ui.cursor().top() - drawn;
+    let extra = if shown.stand_in { (DIAGRAM_HEIGHT + CAPTION_SPACE - took).max(0.0) } else { 0.0 };
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), extra));
+    // A letter's click asks for its field. The request lasts until that row is in view (a row
+    // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
+    let focused = PRIMARY.iter().position(|f| ui.memory(|m| m.has_focus(field_id(f.key))));
+    let before_id = Id::NULL.with("primary-focus");
+    let before = ui.data(|d| d.get_temp::<usize>(before_id)).unwrap_or_default().checked_sub(1);
+    ui.data_mut(|d| d.insert_temp(before_id, focused.map_or(0, |f| f + 1)));
+    let mut focus = app.panel().and_then(|p| p.focus);
+    if focus.is_some() && focused.is_some() && focused != focus && focused != before {
+        focus = None;
+        if let Some(p) = app.panel_mut() {
+            p.focus = None;
         }
-        ui.label(egui::RichText::new(lang.t("letter_hint")).size(size::FONT_SMALL).color(t.text_dim));
-        ui.add_space(4.0);
     }
     let label_w = if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) };
     let units = app.settings.units;
@@ -529,14 +577,37 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         }
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
-        // The letters point at the schematic: without it they point at nothing.
-        let letter = (sch_h >= 80.0).then_some(f.letter);
-        let row = widgets::Row { letter, label: f.label(lang), unit, label_width: label_w, invalid: false };
+        // The letters point at the diagram (drawn, folded into its strip with chips, or loading).
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
+        let top = ui.cursor().top();
         commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+        let row_rect = Rect::from_min_max(pos2(ui.max_rect().left(), top), pos2(ui.max_rect().right(), ui.cursor().top()));
+        if focus == Some(i) {
+            if ui.clip_rect().contains_rect(row_rect) {
+                // In view: the request above was made on a row that can take it; one more
+                // frame lets the field take the focus.
+                if let Some(p) = app.panel_mut() {
+                    p.focus = None;
+                }
+                ui.ctx().request_repaint();
+            } else {
+                ui.scroll_to_rect(row_rect, None);
+                ui.ctx().request_repaint();
+            }
+        }
+        // The caption describes the lit field's row to a screen reader.
+        let lit = (shown.lit == Some(i)).then_some(shown.caption);
+        if let Some(caption) = lit.filter(|c| ui.ctx().has_accesskit_node(id) && ui.ctx().has_accesskit_node(*c)) {
+            ui.ctx().accesskit_node_builder(id, |n| n.push_described_by(caption.accesskit_id()));
+        }
     }
     if let Some(p) = app.panel_mut() {
         p.draft = draft;
+    }
+    // After the rows, so the request is read on the next frame, not on the click's own.
+    if let Some(i) = shown.clicked {
+        focus_next_frame(app, ui, i);
     }
     if commit {
         app.apply_panel();
@@ -1390,61 +1461,6 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         placed.push(c);
         let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
         if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label), focused, false).clicked() {
-            clicked = Some(i);
-        }
-    }
-    clicked
-}
-
-/// A small lettered side schematic (wheels, frame, A–F); returns the clicked letter's index.
-fn schematic(ui: &Ui, t: &Tokens, rect: Rect, lang: crate::i18n::Lang) -> Option<usize> {
-    let p = ui.painter();
-    p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
-    // Unit drawing coordinates: 0..100 x 0..55, y down.
-    let s = (rect.width() / 100.0).min(rect.height() / 55.0);
-    let o = rect.center() - vec2(50.0 * s, 27.5 * s);
-    let at = |x: f32, y: f32| o + vec2(x * s, y * s);
-    let ink = t.drawing.frame;
-    let dim = t.drawing.wheel;
-    let w = 1.4;
-    let rear = at(18.0, 38.0);
-    let front = at(82.0, 38.0);
-    let bb = at(42.0, 41.0);
-    let seat_top = at(36.0, 14.0);
-    let head_top = at(64.0, 13.0);
-    let head_bottom = at(66.5, 22.0);
-    for c in [rear, front] {
-        p.circle_stroke(c, 15.0 * s, Stroke::new(w, dim));
-    }
-    for (a, b) in [
-        (rear, bb),
-        (bb, seat_top),
-        (seat_top, head_top),
-        (head_top, head_bottom),
-        (head_bottom, bb),
-        (rear, seat_top),
-        (head_bottom, front),
-    ] {
-        p.line_segment([a, b], Stroke::new(w * 1.4, ink));
-    }
-    // Dimension guides.
-    let guide = Stroke::new(1.0, t.drawing.dimension);
-    p.line_segment([at(42.0, 8.0), at(64.0, 8.0)], guide); // A reach
-    p.line_segment([at(70.0, 13.0), at(70.0, 41.0)], guide); // B stack
-    p.line_segment([at(18.0, 47.0), at(42.0, 47.0)], guide); // E chainstay
-    p.line_segment([at(46.0, 38.0), at(46.0, 41.0)], guide); // F drop
-    let letters = [
-        ("A", at(53.0, 5.0)),
-        ("B", at(74.0, 27.0)),
-        ("C", at(60.0, 21.0)),
-        ("D", at(33.0, 25.0)),
-        ("E", at(30.0, 51.0)),
-        ("F", at(50.0, 39.5)),
-    ];
-    let mut clicked = None;
-    for (i, (l, c)) in letters.iter().enumerate() {
-        let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("primary-field", PRIMARY[i].key))));
-        if badge(ui, Id::NULL.with(("schematic-letter", *l)), rect, *c, (l, PRIMARY[i].label(lang)), focused, false).clicked() {
             clicked = Some(i);
         }
     }

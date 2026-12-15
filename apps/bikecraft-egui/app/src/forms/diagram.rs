@@ -1,0 +1,140 @@
+//! The panel diagram every dimension panel shares (owner rule zero): an SVG whose lines
+//! carry the key of the field they measure (`data-d="<key>"`), one letter per field, the
+//! lit field's lines in the accent and its datum in a caption under the drawing.
+//!
+//! This is the door, which stays in the startup module and is all a panel calls ([`show`]).
+//! Online, `build-web.sh` splits every function whose path holds `panel_diagram` (the
+//! widget, `panel_diagram.rs`) out of the startup module, with My parts and the plan view:
+//! the second module and the texts (`i18n/parts.<code>.json`, where `build.rs` puts every
+//! `shell-diagram*.json` too) load on the first [`show`], a framed note stands in until
+//! then, and a drawing added later costs the startup module nothing. Natively everything is
+//! linked in. Only [`show`] may call the widget, and `panel_diagram` stays out of the names
+//! here and of their argument types.
+//!
+//! The panel makes room for the drawing (`Request::params_drawing` lets it use the free
+//! height), so the drawing and all its fields are in view together. Only a really short
+//! window folds the drawing into a strip (a button with a chevron, and the letters as chips
+//! under it); a failed download shows its note with Try again at any height, and opening the
+//! panel again tries again.
+//!
+//! A diagram is named by an id and its texts live in a `shell-diagram*.json` table:
+//! - `diagram.<id>.svg`: the drawing, with `data-d="<field key>"` on the lines of a field
+//!   (a field may have several), `fill="none"` and the dimension ink `#657568` and
+//!   `stroke-width="1.3"` on the root, and no text;
+//! - `diagram.<id>.marks`: where each letter sits, as fractions of the picture:
+//!   `"<field key> <x> <y>;<field key> <x> <y>"`;
+//! - `diagram.<id>.<field key>`: the field's datum, where it is measured from and to, per
+//!   language. The svg and marks are the same in every language: key them under `"*"`.
+//!
+//! The drawing needs no colour code: the lit key's elements get `data-drawing-annotations`,
+//! which `preview::themed_svg` paints in the accent in both themes. The lit field is the
+//! letter under the pointer, else the focused field. Values stay in the fields. A panel too
+//! narrow for six separate 24 pt letters keeps them in a row of chips under the drawing.
+//!
+//! The door serves panel diagrams (Primary builds its own from `form_ui::primary_form`, the
+//! worked example); a form field that shows a drawing calls the same [`show`]: it builds a
+//! [`Slot`] per lettered field (letter, label, key, `field: Id::NULL.with(("form-field",
+//! &f.key))`, `framed: false`) and a [`Spec`] (`id`, `height`, `room`, `frame: false`, `open`),
+//! then focuses `lettered[k]` on the next frame when `shown.clicked` is `Some(k)`.
+
+use bikecraft_ui_kit::theme::{self, size};
+use bikecraft_ui_kit::widgets;
+use egui::{Id, Ui};
+
+use super::componenti::deferred::{self, Status};
+use super::panel_diagram;
+use crate::i18n::Lang;
+
+/// One field of a diagram.
+pub(crate) struct Slot<'a> {
+    pub letter: char,
+    /// The field's label, for the letter's accessible name.
+    pub name: &'a str,
+    /// The field's key: the `data-d` tag of its lines and its datum's key.
+    pub key: &'a str,
+    /// The field's input, which a letter focuses and whose focus lights the lines.
+    pub field: Id,
+    /// The field reads on the frame axes, not the ground, while the panel's reference is
+    /// the frame: its caption then says so (`diagram.<id>.frame`).
+    pub framed: bool,
+}
+
+/// How a diagram is drawn.
+pub(crate) struct Spec<'a> {
+    pub id: &'a str,
+    /// At most this high.
+    pub height: f32,
+    /// What the form has left for the whole of it, caption and chip row included.
+    pub room: f32,
+    /// The panel reads its fields on the frame axes (see [`Slot::framed`]).
+    pub frame: bool,
+    /// The strip is open: only asked when `room` is too small for the drawing next to the
+    /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
+    pub open: bool,
+}
+
+/// What a diagram tells the form.
+pub(crate) struct Shown {
+    /// The slot whose lines are lit.
+    pub lit: Option<usize>,
+    /// The slot whose letter was clicked.
+    pub clicked: Option<usize>,
+    /// The caption, to describe the lit field's input by.
+    pub caption: Id,
+    /// The strip was toggled: the new state.
+    pub toggled: Option<bool>,
+    /// What stands there is a closed strip or a note, not the drawing: the panel is to stay
+    /// as tall as it would be with the drawing, so it can open when there is room.
+    pub stand_in: bool,
+}
+
+/// The loading note, or the failure with Try again, framed where the drawing will be. A screen
+/// reader hears it (a polite status while loading, an alert when it failed).
+fn waiting(ui: &mut Ui, lang: Lang, status: Status) {
+    let t = theme::tokens(ui.ctx());
+    let failed = status == Status::Failed;
+    egui::Frame::new()
+        .fill(t.drawing.bg)
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
+        .inner_margin(8.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.vertical_centered(|ui| {
+                let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
+                let note = ui.label(egui::RichText::new(text).size(size::FONT_SMALL).color(t.text_dim));
+                ui.ctx().accesskit_node_builder(note.id, |n| {
+                    n.set_role(if failed { egui::Role::Alert } else { egui::Role::Status });
+                    n.set_label(text);
+                    n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
+                    n.set_live_atomic();
+                });
+                if failed && widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true).clicked() {
+                    deferred::retry_module();
+                    ui.ctx().request_repaint();
+                }
+            });
+        });
+}
+
+/// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the
+/// letter hint while none is lit). A closed strip or a note comes back with
+/// [`Shown::stand_in`]; letters always point at something.
+#[inline(never)]
+pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+    let mut status = deferred::status_for(lang);
+    // A panel opened again after a failed download tries again: the frames were not drawing it.
+    let (seen, frame) = (Id::NULL.with("diagram-seen"), ui.ctx().cumulative_frame_nr());
+    let last = ui.data(|d| d.get_temp::<u64>(seen)).unwrap_or_default();
+    ui.data_mut(|d| d.insert_temp(seen, frame));
+    if status == Status::Failed && frame > last + 1 {
+        deferred::retry_module();
+        status = deferred::status_for(lang);
+        ui.ctx().request_repaint();
+    }
+    if status == Status::Ready {
+        return panel_diagram::show(ui, options, lang, spec, slots);
+    }
+    waiting(ui, lang, status);
+    Shown { lit: None, clicked: None, caption: Id::NULL, toggled: None, stand_in: true }
+}

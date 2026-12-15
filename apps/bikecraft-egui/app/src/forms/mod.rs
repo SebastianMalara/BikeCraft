@@ -25,9 +25,11 @@ use crate::settings::Units;
 
 pub mod ciclista;
 pub mod componenti;
+pub(crate) mod diagram;
 pub mod features;
 pub mod giunzioni;
 pub mod ispezione;
+mod panel_diagram;
 pub mod studi;
 pub mod telaio;
 pub mod trasmissione;
