@@ -898,7 +898,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
-                photo_point = crate::forms::confronta::draw_photo_picker(app, ui, &f.label, svg, *height);
+                photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
             Kind::Svg { svg, height } => {
                 form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
@@ -992,7 +992,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         p.draft = draft;
     }
     if let Some(pixel) = photo_point {
-        crate::forms::confronta::pick_photo_point(app, pixel);
+        crate::forms::compare_door::pick_photo_point(app, pixel);
     }
     if !form.window && form.field("download_pdf").is_none() {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {

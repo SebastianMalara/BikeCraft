@@ -18,6 +18,7 @@ use crate::export_job::{Export, Then};
 use crate::{preview, sheet_pdf};
 use sheet_pdf::job::Job;
 
+#[path = "confronta/calibrations.rs"]
 mod calibrations;
 use calibrations::{Data, Datum, Point, Template};
 
@@ -90,6 +91,7 @@ thread_local! {
     static STATE: RefCell<HashMap<u64, Compare>> = RefCell::default();
 }
 
+#[inline(never)]
 pub(crate) fn close_tab(id: u64) {
     STATE.with(|state| state.borrow_mut().remove(&id));
 }
@@ -296,7 +298,8 @@ fn earlier(app: &BikeCraftApp) -> Vec<(usize, String)> {
         .collect()
 }
 
-fn revision(c: &Ctx) -> Form {
+#[inline(never)]
+pub(super) fn revision(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Form::default() };
     f.notes.push(c.t("comparison.help"));
     f.heading(&c.t("comparison.reference"));
@@ -374,7 +377,8 @@ fn typed(c: &Ctx, key: &str, default: &str) -> String {
     c.sel.get(&format!("t:{key}")).cloned().unwrap_or_else(|| default.to_owned())
 }
 
-fn photo(c: &Ctx) -> Form {
+#[inline(never)]
+pub(super) fn photo(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Form::default() };
     f.notes.push(c.t("comparison.photoHelp"));
     f.push(button(c, OPEN_PHOTO, "quote.photoFile", true));
@@ -617,6 +621,7 @@ fn photo_size(app: &BikeCraftApp) -> Option<[u32; 2]> {
 
 /// Paint the photo picker and convert a click inside the fitted image to source pixels.
 /// The shared form renderer routes the returned point after it saves the text draft.
+#[inline(never)]
 pub fn draw_photo_picker(app: &BikeCraftApp, ui: &mut egui::Ui, label: &str, svg: &str, height: f32) -> Option<[f64; 2]> {
     use bikecraft_ui_kit::theme::{self, size};
     use egui::{pos2, vec2, Align2, CursorIcon, Rect, Sense, Stroke, StrokeKind};
@@ -652,6 +657,7 @@ pub fn draw_photo_picker(app: &BikeCraftApp, ui: &mut egui::Ui, label: &str, svg
 }
 
 /// Record the selected marker and advance to the other, as Studio's picker click.
+#[inline(never)]
 pub fn pick_photo_point(app: &mut BikeCraftApp, pixel: [f64; 2]) {
     let Some(size) = photo_size(app) else { return };
     if pixel.into_iter().zip(size).any(|(n, limit)| !(0.0..=f64::from(limit)).contains(&n)) {
@@ -820,7 +826,8 @@ pub fn apply_photo_template(app: &mut BikeCraftApp, template: &Value) -> Result<
 
 // ----- deltas ------------------------------------------------------------------------------------
 
-fn deltas(c: &Ctx) -> Form {
+#[inline(never)]
+pub(super) fn deltas(c: &Ctx) -> Form {
     let mut f = Form::default();
     if !has_reference(c.app) {
         f.notes.push(c.t("comparison.captureHelp"));
@@ -948,7 +955,8 @@ fn set_reference(app: &BikeCraftApp, document: Option<Value>, origin: String, st
     });
 }
 
-fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+#[inline(never)]
+pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let lang = app.lang();
     match key {
         "capture" => {
@@ -1007,7 +1015,8 @@ fn stash(app: &mut BikeCraftApp) {
     }
 }
 
-fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+#[inline(never)]
+pub(super) fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     stash(app);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(key.into(), value.into());
@@ -1021,6 +1030,7 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 // ----- tree ----------------------------------------------------------------------------------------
 
 /// The Comparisons group: the reference, the photo and the deltas, when set.
+#[inline(never)]
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let lang = app.lang();
     let row = |label: String, value: String, cmd| TreeRow { label, value, cmd, sel: Vec::new(), eye: None };

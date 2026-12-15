@@ -126,5 +126,21 @@
     "es": "Aplicar plantilla",
     "fr": "Appliquer le modèle",
     "pt": "Aplicar modelo"
+  },
+  "compare.loading": {
+    "en": "Loading comparison…",
+    "it": "Caricamento del confronto…",
+    "de": "Vergleich wird geladen…",
+    "es": "Cargando comparación…",
+    "fr": "Chargement de la comparaison…",
+    "pt": "A carregar a comparação…"
+  },
+  "compare.loadFailed": {
+    "en": "Comparison could not be loaded. Check the connection and try again.",
+    "it": "Impossibile caricare il confronto. Controlla la connessione e riprova.",
+    "de": "Der Vergleich konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "es": "No se pudo cargar la comparación. Comprueba la conexión y vuelve a intentarlo.",
+    "fr": "Impossible de charger la comparaison. Vérifiez la connexion et réessayez.",
+    "pt": "Não foi possível carregar a comparação. Verifique a ligação e tente novamente."
   }
 }

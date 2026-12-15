@@ -983,7 +983,7 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_drag();
-        crate::forms::confronta::close_tab(self.docs.remove(i).id);
+        crate::forms::compare_door::close_tab(self.docs.remove(i).id);
         if self.active > i || self.active >= self.docs.len() {
             self.active = self.active.saturating_sub(1);
         }

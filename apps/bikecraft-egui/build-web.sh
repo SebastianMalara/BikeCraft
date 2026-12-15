@@ -82,6 +82,27 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "${calls:-no my_parts, chainstay_plan or panel_diagram functions found}" >&2
     exit 1
   fi
+  # LLVM can merge a comparison helper with an unrelated function. Leave any
+  # such shared helper in primary, along with everything it calls, until every
+  # remaining comparison call comes from the guarded door or another moved function.
+  awk '
+    /\[style="filled", fillcolor="white"\]/ && /lazy_compare/ { split($0, q, "\""); selected[q[2]]=1 }
+    /" -> "/ && /lazy_compare/ { split($0, q, "\""); if (q[4] ~ /lazy_compare/) { from[++n]=q[2]; to[n]=q[4] } }
+    END {
+      do {
+        changed=0
+        for (i=1; i<=n; i++)
+          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /forms::compare_door::/) {
+            delete selected[to[i]]; changed=1
+          }
+      } while (changed)
+      for (name in selected) if (selected[name]) print name
+    }
+  ' "$graph" >> "$out/parts.txt"
+  if ! grep -q lazy_compare "$out/parts.txt"; then
+    echo "build-web.sh: no guarded comparison functions found" >&2
+    exit 1
+  fi
   mkdir -p "$out/parts"
   # shellcheck disable=SC2086
   wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \
