@@ -1243,6 +1243,7 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_pick();
+        self.doc_mut().selected = None;
         self.doc_mut().panel = Some(ParamPanel { focus: Some(0), ..ParamPanel::new("dimension", Some(id), self.workspace) });
         self.reset_draft();
         self.set_params_collapsed(false);
@@ -1296,6 +1297,8 @@ impl BikeCraftApp {
             return;
         }
         self.cancel_pick();
+        // The highlight belongs to the panel that set it (the stays panels set it again).
+        self.doc_mut().selected = None;
         self.doc_mut().panel = Some(ParamPanel::new(cmd, None, self.workspace));
         self.reset_draft();
         self.set_params_collapsed(false);
@@ -1377,6 +1380,7 @@ impl BikeCraftApp {
         self.cancel_pick();
         if self.has_doc() {
             self.doc_mut().panel = None;
+            self.doc_mut().selected = None;
         }
         self.pending_cmd = None;
         self.pending_action = None;
