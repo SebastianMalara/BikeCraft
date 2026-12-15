@@ -733,6 +733,36 @@ fn primary_diagram_caption_follows_the_frame_reference() {
     assert!(h.query_by_label_contains(note).is_none(), "the chainstay is the same on both");
 }
 
+#[test]
+fn rear_badges_focus_editable_and_derived_rows_below_the_pinned_drawing() {
+    use egui_kittest::kittest::Queryable;
+    for size in [Vec2::new(1650., 962.), Vec2::new(1280., 800.), Vec2::new(390., 844.)] {
+        let mut h = harness_of(size);
+        app(&mut h).open_sample();
+        app(&mut h).open_command("rear");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        if size.x == 390. {
+            h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+            settle(&mut h);
+        }
+        let form = app(&mut h).form().unwrap();
+        let badge_name = |key| {
+            let field = form.field(key).unwrap();
+            format!("{} — {}", field.letter.unwrap(), field.label)
+        };
+        let first = badge_name("chainstay");
+        let drawing = h.get_by_role_and_label(egui::Role::Button, &first).rect();
+        for key in ["bb_od", "rear_horizontal", "chainstay"] {
+            h.get_by_role_and_label(egui::Role::Button, &badge_name(key)).click();
+            h.run();
+            assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))), "{size:?} {key}");
+            assert!(h.query_by_label(lang.t(&format!("diagram.rear.{key}"))).is_some(), "{size:?} {key}: datum");
+            assert_eq!(h.get_by_role_and_label(egui::Role::Button, &first).rect(), drawing, "{size:?}: drawing stays visible");
+        }
+    }
+}
+
 /// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni
 /// principali on the frame reference) and a Tubi panel (Profilo tubo) in light and
 /// dark (needs a GPU adapter).

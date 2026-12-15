@@ -32,10 +32,8 @@
 //! narrow for six separate 24 pt letters keeps them in a row of chips under the drawing.
 //!
 //! The door serves panel diagrams (Primary builds its own from `form_ui::primary_form`, the
-//! worked example); a form field that shows a drawing calls the same [`show`]: it builds a
-//! [`Slot`] per lettered field (letter, label, key, `field: Id::NULL.with(("form-field",
-//! &f.key))`, `framed: false`) and a [`Spec`] (`id`, `height`, `room`, `frame: false`, `open`),
-//! then focuses `lettered[k]` on the next frame when `shown.clicked` is `Some(k)`.
+//! worked example); a lettered form with `Form::diagram` calls the same [`show`] above its
+//! scrolling fields and forwards each click to the corresponding row.
 
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::widgets;
@@ -64,6 +62,12 @@ pub(crate) struct Spec<'a> {
     pub id: &'a str,
     /// At most this high.
     pub height: f32,
+    /// The height per point of available width.
+    pub aspect: f32,
+    /// Override the default minimum for a taller drawing.
+    pub min_height: Option<f32>,
+    /// Use a row of letters below the drawing, for example in a mobile sheet.
+    pub chips: bool,
     /// What the form has left for the whole of it, caption and chip row included.
     pub room: f32,
     /// The panel reads its fields on the frame axes (see [`Slot::framed`]).

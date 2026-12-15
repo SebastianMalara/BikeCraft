@@ -39,31 +39,27 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
 }
 
 fn rear(c: &Ctx) -> Form {
-    let mut f = Form { schematic: true, highlight: vec![("rear_axle", "bb")], ..Default::default() };
+    let mut f = Form { diagram: Some("rear"), ..Default::default() };
     let active = c.active();
-    // The paired drivers: only the active one is typed, the others follow.
-    for (key, anchor) in [
-        ("chainstay", Some(Anchor::Between("rear_axle", "bb"))),
-        ("rear_horizontal", None),
-        ("rear_wheel_gap", None),
-        ("rear_axle_to_seat_tube", None),
-        ("bb_drop", Some(Anchor::Point("bb"))),
-        ("bb_height", None),
-        ("pedal_axle_height", None),
+    // The letters stay the same when a driver becomes a result or a reading is unavailable.
+    for (letter, key) in [
+        ('A', "chainstay"),
+        ('B', "rear_horizontal"),
+        ('C', "rear_wheel_gap"),
+        ('D', "rear_axle_to_seat_tube"),
+        ('E', "bb_drop"),
+        ('F', "bb_height"),
+        ('G', "pedal_axle_height"),
     ] {
         let Some(v) = c.value(key) else { continue };
         let field = c.geo(key, Unit::Mm);
-        if active.contains(&key) {
-            let field = if let Some(a) = anchor { field.at(a) } else { field };
-            f.push(field);
-        } else {
-            f.info(key, &field.label, c.mm(Some(v)));
-        }
+        let field = if active.contains(&key) { field } else { Field::new(key, field.label, Kind::Info, c.mm(Some(v))) };
+        f.push(field.letter(letter));
     }
     f.heading(&c.t("geometry.group.rear"));
-    f.push(c.geo("rear_old", Unit::Mm).at(Anchor::Point("rear_axle")));
+    f.push(c.geo("rear_old", Unit::Mm).letter('H'));
     if c.geometry()["rear_tire_width"].is_number() {
-        f.push(c.geo("rear_tire_width", Unit::Mm));
+        f.push(c.geo("rear_tire_width", Unit::Mm).letter('I'));
     }
     bb_shell(c, &mut f);
     let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular").to_string();
@@ -95,22 +91,21 @@ fn bb_shell(c: &Ctx, f: &mut Form) {
     options.push(("custom".into(), c.t("features.bb.custom")));
     f.push(c.choice("bb_standard", "features.bb.standard", options, id).behaviour(Behaviour::Instant));
     let standard = table.iter().find(|s| s["id"] == id);
-    f.push(super::giunzioni::section(c, "bb_shell", None, ['D', 'E']));
     if let Some(s) = standard {
-        for key in ["bb_width", "bb_bore"] {
+        for (letter, key) in [('J', "bb_width"), ('L', "bb_bore")] {
             let field = c.geo(key, Unit::Mm);
-            f.info(key, &field.label, c.mm(geo[key].as_f64()));
+            f.push(Field::new(key, field.label, Kind::Info, c.mm(geo[key].as_f64())).letter(letter));
         }
         let thread = s["thread"]["designation"]
             .as_str()
             .map_or_else(|| c.t(&format!("features.bb.kind.{}", s["kind"].as_str().unwrap_or(""))), str::to_string);
         f.info("bb_thread", &c.t("features.bb.thread"), thread);
     } else {
-        f.push(c.geo("bb_width", Unit::Mm).letter('D'));
+        f.push(c.geo("bb_width", Unit::Mm).letter('J'));
     }
-    f.push(c.geo("bb_od", Unit::Mm).letter('E'));
+    f.push(c.geo("bb_od", Unit::Mm).letter('K'));
     if standard.is_none() && geo["bb_bore"].is_number() {
-        f.push(c.geo("bb_bore", Unit::Mm));
+        f.push(c.geo("bb_bore", Unit::Mm).letter('L'));
     }
     if id == "generic" {
         f.notes.push(c.t("features.bb.genericNote"));

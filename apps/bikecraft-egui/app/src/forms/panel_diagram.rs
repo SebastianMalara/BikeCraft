@@ -64,9 +64,12 @@ fn caption_height(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
 
 /// What the caption and the chip row take under a drawing at the current width, spacing
 /// included.
-fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
+fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool) -> f32 {
     let sp = ui.spacing().item_spacing.y;
-    caption_height(ui, lang, spec, slots) + sp + 4.0 + if ui.available_width() < CHIPS_BELOW { CHIP_ROW + sp } else { 0.0 }
+    caption_height(ui, lang, spec, slots)
+        + sp
+        + 4.0
+        + if chips { CHIP_ROW * slots.len().div_ceil(chips_per_row(ui)) as f32 + sp } else { 0.0 }
 }
 
 /// The strip's button: full width, bordered, with a chevron that points down while it is
@@ -125,19 +128,28 @@ fn letters(
     (hover, clicked)
 }
 
-/// The row of chips, a letter each, that stands in for the letters on the drawing.
+/// How many 24 pt letter targets fit, with their spacing.
+fn chips_per_row(ui: &Ui) -> usize {
+    ((ui.available_width() / 30.0) as usize).max(1)
+}
+
+/// Letter targets under the drawing, wrapping when the form has more than one row can hold.
 fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>) -> (Option<usize>, Option<usize>) {
-    let row = ui.allocate_exact_size(vec2(ui.available_width(), CHIP_ROW), Sense::hover()).0;
-    letters(ui, state, slots, lit, |i| Some((row, pos2(row.left() + 14.0 + i as f32 * 30.0, row.center().y))))
+    let columns = chips_per_row(ui);
+    let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
+    let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
+    letters(ui, state, slots, lit, |i| {
+        Some((row, row.min + vec2(14.0 + (i % columns) as f32 * 30.0, (0.5 + (i / columns) as f32) * CHIP_ROW)))
+    })
 }
 
 /// Draw the diagram; see [`super::diagram::show`].
 #[inline(never)]
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (id, width) = (spec.id, ui.available_width());
-    let chips = width < CHIPS_BELOW;
-    let floor = if chips { MIN_NARROW } else { MIN_LETTERS };
-    let below = below(ui, lang, spec, slots);
+    let chips = spec.chips || width < CHIPS_BELOW;
+    let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
+    let below = below(ui, lang, spec, slots, chips);
     let state = Id::NULL.with(("diagram", id));
     let mut toggled = None;
     if spec.room < below + floor {
@@ -152,7 +164,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
         }
     }
-    let height = (spec.room - below).max(floor).min(spec.height).min(width * 0.55);
+    let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
     let focused = slots.iter().position(|s| ui.memory(|mem| mem.has_focus(s.field)));
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
@@ -163,7 +175,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|_| !focus_moved).or(focused);
+    let lit = stored_hot.filter(|&i| i < slots.len() && !focus_moved).or(focused);
     let svg = text(lang, id, "svg");
     let svg = lit.map_or_else(|| svg.to_owned(), |i| lit_svg(svg, slots[i].key));
     let img = form_svg(ui, options, "", &svg, height, false);
@@ -262,6 +274,37 @@ mod tests {
             for b in &places[i + 1..] {
                 let (dx, dy) = ((a[0] - b[0]).abs() * 232.0, (a[1] - b[1]).abs() * 126.0);
                 assert!(dx >= 24.0 || dy >= 24.0, "{a:?} and {b:?}: 24 pt letters overlap");
+            }
+        }
+    }
+    #[test]
+    fn rear_datums_have_separate_letter_targets_in_both_rows() {
+        let svg = text(Lang::It, "rear", "svg");
+        let drawn = annotated(svg);
+        let marks = text(Lang::It, "rear", "marks");
+        let mut places = Vec::new();
+        for entry in marks.split(';') {
+            let (key, _) = entry.split_once(' ').unwrap();
+            assert!(drawn.iter().any(|(k, _)| k == key), "{key} has a dimension line");
+            assert!(Lang::ALL.iter().all(|l| l.has(&format!("diagram.rear.{key}"))), "{key} has a datum in all languages");
+            places.push(mark(marks, key).unwrap());
+        }
+        assert_eq!(places.len(), 12);
+        // The tall drawing fits in a panel with 250 pt available, and at its 216 pt minimum
+        // height (208 pt after padding) when a short desktop window shrinks it.
+        for img in [vec2(223.0, 268.0), vec2(173.0, 208.0)] {
+            let bounds = Rect::from_min_size(Pos2::ZERO, img).shrink(12.0);
+            let targets: Vec<_> = places
+                .iter()
+                .map(|p| {
+                    let centre = pos2(p[0] * img.x, p[1] * img.y).clamp(bounds.min, bounds.max);
+                    Rect::from_center_size(centre, vec2(24.0, 24.0))
+                })
+                .collect();
+            for (i, first) in targets.iter().enumerate() {
+                for second in &targets[i + 1..] {
+                    assert!(!first.intersects(*second), "{first:?} overlaps {second:?}");
+                }
             }
         }
     }

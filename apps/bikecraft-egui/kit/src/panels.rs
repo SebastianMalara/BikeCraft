@@ -234,6 +234,8 @@ pub struct Request {
     /// free height like a short work area does, instead of stopping at
     /// [`PARAMS_MAX_HEIGHT_SHARE`], so the drawing and all its fields are in view together.
     pub params_drawing: bool,
+    /// A diagram was explicitly expanded in the mobile parameter sheet.
+    pub params_expanded_sheet: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -391,7 +393,8 @@ pub fn layout(req: &Request) -> Layout {
                 Edge::Left => (work.left() + tree_side, inner.right()),
                 Edge::Right => (inner.left(), work.right() - tree_side),
             };
-            let h = req.params_content.max(min_params).min(SHEET_MAX_HEIGHT_SHARE * work.height());
+            let share = if req.params_expanded_sheet { PARAMS_MAX_HEIGHT_SHARE } else { SHEET_MAX_HEIGHT_SHARE };
+            let h = req.params_content.max(min_params).min(share * work.height());
             Rect::from_min_size(pos2(l, inner.top()), egui::vec2((r - l).max(0.0), h))
         })
     });
@@ -480,6 +483,7 @@ mod tests {
             params_open: true,
             params_content: 420.0,
             params_drawing: false,
+            params_expanded_sheet: false,
         }
     }
 

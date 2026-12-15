@@ -172,5 +172,9 @@ fn diagrams_follow_the_method_and_reset_in_one_step() {
     diagram(&a, "seat_sleeve.section");
     diagram(&a, "seat_sleeve_lower.section");
     a.open_command("rear");
-    diagram(&a, "bb_shell");
+    let rear = a.form().unwrap();
+    assert_eq!(rear.diagram, Some("rear"));
+    assert!(rear.field("bb_shell").is_none());
+    assert_eq!(rear.field("bb_width").unwrap().letter, Some('J'));
+    assert_eq!(rear.field("bb_od").unwrap().letter, Some('K'));
 }
