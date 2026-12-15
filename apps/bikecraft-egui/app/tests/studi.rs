@@ -231,12 +231,27 @@ fn motor_study_opens_on_a_frame_without_down_tube() {
     assert!(options.iter().all(|(value, _)| !value.starts_with("downtube")), "{options:?}");
     assert!(form.field("housing_length_mm").is_some());
 
-    // A mount the project cannot host fails in plain words and keeps the fields.
-    set(&mut a, "battery_mount", "rear_rack");
-    a.form_action(PREVIEW);
+    // The battery size fields are off while there is no battery.
+    for key in ["battery_length_mm", "battery_width_mm", "battery_height_mm", "battery_station_pct", "battery_gap_mm"] {
+        assert!(!a.form().unwrap().field(key).expect(key).enabled, "{key}");
+    }
+
+    // A mount the project cannot host fails at once, in plain words, and keeps
+    // the fields; the last good readings are not shown beside the error.
+    a.form_instant("battery_mount", "rear_rack");
     let error = a.panel().unwrap().error.clone().expect("rack error");
     assert_eq!(error, "Configura un portapacchi posteriore nel progetto oppure cambia supporto batteria.");
-    assert!(a.form().unwrap().field("housing_length_mm").is_some());
+    let form = a.form().unwrap();
+    assert!(form.field("housing_length_mm").is_some());
+    assert!(form.field("study.results").is_none());
+    assert_eq!(form.field("battery_mount").unwrap().value, "rear_rack");
+    assert!(form.notes.is_empty(), "{:?}", form.notes);
+    assert!(form.field("battery_length_mm").unwrap().enabled);
+
+    // Picking again repairs it at once, without pressing Apply.
+    a.form_instant("battery_mount", "none");
+    assert!(a.panel().unwrap().error.is_none());
+    assert!(a.form().unwrap().field("study.results").is_some());
 
     // Frames that keep the down tube still offer it.
     a.close_panel();

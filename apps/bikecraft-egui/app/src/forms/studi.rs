@@ -95,7 +95,7 @@ pub const PANELS: &[Panel] = &[
 ];
 
 const fn study_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
-    Panel { cmd, frame_lock: false, build, apply: validate, instant: no_instant, action }
+    Panel { cmd, frame_lock: false, build, apply: validate, instant, action }
 }
 
 /// A project that carries a suspension kinematics study (K1) lists it under
@@ -512,13 +512,19 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         );
     }
     let solved = preview(ctx, study, &inputs);
+    let shown_error = ctx.app.panel().and_then(|p| p.error.as_ref());
     if let Err(error) = &solved {
-        form.notes.push(engine_error(ctx, error));
+        let message = engine_error(ctx, error);
+        if shown_error != Some(&message) {
+            form.notes.push(message);
+        }
         if !matches!(study, Study::Longtail | Study::Power) {
             return form;
         }
     }
-    let result = solved.as_ref().ok().map(|p| &p.result);
+    // The motor's readings are not shown beside an error: they would be the last good ones.
+    let stale = study == Study::Power && shown_error.is_some();
+    let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
     let config = result.map_or(&inputs[CONFIG], |value| &value[CONFIG]);
     match study {
         Study::LongJohn => {
@@ -596,11 +602,18 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             } else {
                 &[("none", "power.none"), ("rear_rack", "power.rack")]
             };
-            choice(ctx, &mut form, config, "battery_mount", "power.mount", mounts);
+            // Picking a support checks it at once, with the other typed values (`instant`).
+            let options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect();
+            let mount = config["battery_mount"].as_str().unwrap_or_default();
+            form.push(ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant));
+            let first = form.fields.len();
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_BATTERY);
+            for field in form.fields[first..].iter_mut().filter(|_| mount == "none") {
+                field.enabled = false;
+            }
         }
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, "").enabled(solved.is_ok() || study != Study::Power));
+    form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, ""));
     form
 }
 
@@ -714,8 +727,12 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
 fn edited_inputs(ctx: &Ctx, study: Study, edits: impl IntoIterator<Item = (String, Value)>) -> Result<Value, String> {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
-        let baseline = preview(ctx, study, &inputs)?;
-        inputs[CONFIG] = baseline.result[CONFIG].clone();
+        // A stored study that fails keeps its configuration, so an edit can repair it.
+        match preview(ctx, study, &inputs) {
+            Ok(baseline) => inputs[CONFIG] = baseline.result[CONFIG].clone(),
+            Err(_) if ctx.sel.contains_key(&study.input_key(ctx)) => {}
+            Err(error) => return Err(error),
+        }
     }
     for (key, mut value) in edits {
         if key == "handlebar_deg" {
@@ -767,8 +784,28 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
+    let edits = typed_edits(&ctx, &form, &panel.draft)?;
+    let inputs = edited_inputs(&ctx, study, edits)?;
+    let solved = preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
+    if key == APPLY_PROJECT {
+        let next = apply_project(app, study, &solved)?;
+        if study.family().is_some() {
+            app.close_panel();
+        }
+        return Ok(Some(next));
+    }
+    let slot = study.input_key(&ctx);
+    if let Some(panel) = app.panel_mut() {
+        panel.sel.insert(slot, inputs.to_string());
+    }
+    app.reset_draft();
+    Ok(None)
+}
+
+/// The values the user typed or picked in the window, parsed.
+fn typed_edits(ctx: &Ctx, form: &Form, draft: &[String]) -> Result<Vec<(String, Value)>, String> {
     let mut edits = Vec::new();
-    for (field, text) in form.fields.iter().zip(&panel.draft) {
+    for (field, text) in form.fields.iter().zip(draft) {
         let text = text.trim();
         if field.behaviour != Behaviour::Draft || !field.enabled || text == field.value {
             continue;
@@ -785,21 +822,26 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         };
         edits.push((field.key.clone(), value));
     }
+    Ok(edits)
+}
+
+/// A support picked in the window: keep it with the typed values and check the
+/// study now, so the message shows (or goes) at once. A failing pick stays in the
+/// window, so the user sees what failed and can pick again.
+fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let Some(panel) = app.panel() else { return Ok(None) };
+    let Some(study) = Study::from_command(panel.cmd) else { return Ok(None) };
+    let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
+    let mut edits = typed_edits(&ctx, &build(&ctx, study), &panel.draft)?;
+    edits.push((key.to_owned(), json!(value)));
     let inputs = edited_inputs(&ctx, study, edits)?;
-    let solved = preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
-    if key == APPLY_PROJECT {
-        let next = apply_project(app, study, &solved)?;
-        if study.family().is_some() {
-            app.close_panel();
-        }
-        return Ok(Some(next));
-    }
+    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &error));
     let slot = study.input_key(&ctx);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(slot, inputs.to_string());
     }
     app.reset_draft();
-    Ok(None)
+    checked.map(|()| None)
 }
 
 fn apply_project(app: &BikeCraftApp, study: Study, solved: &Preview) -> Result<Value, String> {
