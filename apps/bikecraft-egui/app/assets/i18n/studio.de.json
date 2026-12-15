@@ -3113,6 +3113,7 @@
   "power.motorGearbox": "Motor mit Getriebe",
   "power.mount": "Akkuhalterung",
   "power.mountOffsets": "Versätze der Befestigungspunkte",
+  "power.noDownTube": "Dieser Rahmen hat kein Unterrohr: Wählen Sie eine andere Akkuhalterung.",
   "power.none": "Kein Akku",
   "power.offset": "Projizierter Abstand vom Abtrieb zur Hinterachse",
   "power.outer": "Unterrohr, außen",

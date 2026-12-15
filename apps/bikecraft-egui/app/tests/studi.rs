@@ -217,6 +217,35 @@ fn core_errors_keep_the_document_and_last_valid_readings() {
     assert_eq!(a.doc().history.steps().len(), 1);
 }
 
+#[test]
+fn motor_study_opens_on_a_frame_without_down_tube() {
+    let mut a = app();
+    assert!(a.load(example("no-downtube-study"), None, "opened", true));
+    a.open_command("power_unit");
+    let form = a.form().unwrap();
+    assert!(form.notes.is_empty(), "{:?}", form.notes);
+    assert!(form.field("study.results").is_some());
+    let mount = form.field("battery_mount").expect("battery mount");
+    assert_eq!(mount.value, "none");
+    let Kind::Choice(options) = &mount.kind else { panic!("choice") };
+    assert!(options.iter().all(|(value, _)| !value.starts_with("downtube")), "{options:?}");
+    assert!(form.field("housing_length_mm").is_some());
+
+    // A mount the project cannot host fails in plain words and keeps the fields.
+    set(&mut a, "battery_mount", "rear_rack");
+    a.form_action(PREVIEW);
+    let error = a.panel().unwrap().error.clone().expect("rack error");
+    assert_eq!(error, "Configura un portapacchi posteriore nel progetto oppure cambia supporto batteria.");
+    assert!(a.form().unwrap().field("housing_length_mm").is_some());
+
+    // Frames that keep the down tube still offer it.
+    a.close_panel();
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    a.open_command("power_unit");
+    let form = a.form().unwrap();
+    assert_eq!(form.field("battery_mount").unwrap().value, "downtube_inner");
+}
+
 type State = Option<BikeCraftApp>;
 
 fn harness(size: Vec2, settings: Settings, render: bool) -> Harness<'static, State> {

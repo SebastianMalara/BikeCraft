@@ -78,6 +78,10 @@ impl Study {
         if self == Self::LongJohn {
             input["handlebar_deg"] = json!(0);
         }
+        if self == Self::Power && !has_down_tube(doc) {
+            // The engine default hangs the battery on the down tube.
+            input[CONFIG]["battery_mount"] = json!("none");
+        }
         input
     }
 }
@@ -509,8 +513,8 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     }
     let solved = preview(ctx, study, &inputs);
     if let Err(error) = &solved {
-        form.notes.push(error.clone());
-        if study != Study::Longtail {
+        form.notes.push(engine_error(ctx, error));
+        if !matches!(study, Study::Longtail | Study::Power) {
             return form;
         }
     }
@@ -587,24 +591,33 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             form.heading(&ctx.t("power.housing"));
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_HOUSING);
             form.heading(&ctx.t("power.battery"));
-            choice(
-                ctx,
-                &mut form,
-                config,
-                "battery_mount",
-                "power.mount",
-                &[
-                    ("none", "power.none"),
-                    ("downtube_inner", "power.inner"),
-                    ("downtube_outer", "power.outer"),
-                    ("rear_rack", "power.rack"),
-                ],
-            );
+            let mounts: &[(&str, &str)] = if has_down_tube(doc) {
+                &[("none", "power.none"), ("downtube_inner", "power.inner"), ("downtube_outer", "power.outer"), ("rear_rack", "power.rack")]
+            } else {
+                &[("none", "power.none"), ("rear_rack", "power.rack")]
+            };
+            choice(ctx, &mut form, config, "battery_mount", "power.mount", mounts);
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_BATTERY);
         }
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, ""));
+    form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, "").enabled(solved.is_ok() || study != Study::Power));
     form
+}
+
+/// Front-cargo and other special topologies leave the standard down tube out.
+fn has_down_tube(doc: &Value) -> bool {
+    engine::geometry(doc)["topology"]["omit_down_tube"] != true
+}
+
+/// The engine words the study window shows; the rest pass through unchanged.
+fn engine_error(ctx: &Ctx, error: &str) -> String {
+    if error.contains("down tube is absent") {
+        ctx.t("power.noDownTube")
+    } else if error.contains("requires a configured rear rack") {
+        ctx.t("special.power.rackError")
+    } else {
+        error.to_owned()
+    }
 }
 
 fn result_table(ctx: &Ctx, form: &mut Form, key: &str, columns: &[&str], rows: Vec<Vec<String>>) {
@@ -739,7 +752,7 @@ fn validate(draft: &Draft) -> Outcome {
     let Some(study) = Study::from_command(draft.cmd) else { return Ok(None) };
     let ctx = Ctx { lang: draft.app.lang(), units: draft.app.settings.units, app: draft.app, sel: draft.sel };
     let inputs = edited_inputs(&ctx, study, draft.edits.iter().map(|(field, value)| (field.key.clone(), value.clone())))?;
-    preview(&ctx, study, &inputs)?;
+    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
     Ok(None)
 }
 
@@ -773,7 +786,7 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         edits.push((field.key.clone(), value));
     }
     let inputs = edited_inputs(&ctx, study, edits)?;
-    let solved = preview(&ctx, study, &inputs)?;
+    let solved = preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
     if key == APPLY_PROJECT {
         let next = apply_project(app, study, &solved)?;
         if study.family().is_some() {

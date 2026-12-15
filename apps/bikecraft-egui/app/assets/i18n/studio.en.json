@@ -3113,6 +3113,7 @@
   "power.motorGearbox": "Motor with gearbox",
   "power.mount": "Battery mount",
   "power.mountOffsets": "Mounting point offsets",
+  "power.noDownTube": "This frame has no down tube: choose another battery mount.",
   "power.none": "No battery",
   "power.offset": "Projected output to rear axle distance",
   "power.outer": "Down tube, outside",

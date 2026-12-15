@@ -3113,6 +3113,7 @@
   "power.motorGearbox": "Motor con caja de cambios",
   "power.mount": "Soporte de la batería",
   "power.mountOffsets": "Desplazamientos de los puntos de montaje",
+  "power.noDownTube": "Este cuadro no tiene tubo diagonal: elige otro soporte para la batería.",
   "power.none": "Sin batería",
   "power.offset": "Distancia proyectada desde la salida hasta el eje trasero",
   "power.outer": "Tubo diagonal, exterior",
