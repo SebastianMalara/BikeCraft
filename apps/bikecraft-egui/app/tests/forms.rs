@@ -763,6 +763,58 @@ fn rear_badges_focus_editable_and_derived_rows_below_the_pinned_drawing() {
     }
 }
 
+#[test]
+fn fork_diagram_labels_unmounted_component_dimensions() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_sample();
+    assert!(app(&mut h).doc().document["front_end"].is_null());
+    app(&mut h).open_command("fork");
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    for (letter, key) in
+        [('C', "steerer_diameter_mm"), ('D', "fork_hub_old_mm"), ('E', "fork_axle_diameter_mm"), ('F', "fork_blade_diameter_mm")]
+    {
+        let field = form.field(key).unwrap();
+        assert_eq!(field.letter, Some(letter));
+        assert!(matches!(field.kind, Kind::Info));
+        assert_eq!(field.value, "—");
+        let badge = format!("{letter} — {}", field.label);
+        h.get_by_role_and_label(egui::Role::Button, &badge).click();
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))), "{key}");
+    }
+    assert!(app(&mut h).doc().document["front_end"].is_null());
+    app(&mut h).form_action("mount_front");
+    let form = app(&mut h).form().unwrap();
+    assert!(matches!(form.field("steerer_diameter_mm").unwrap().kind, Kind::Number { .. }));
+}
+
+#[test]
+fn front_end_badges_focus_their_rows_in_the_phone_sheet() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness_of(Vec2::new(390., 844.));
+    let mut project: Value = serde_json::from_str(include_str!("../../../../examples/gravel-mass.json")).unwrap();
+    project["front_end"]["suspension"] = serde_json::json!({"travel_mm": 80, "compression_mm": 20});
+    assert!(app(&mut h).load(project, None, "opened", true));
+    let lang = app(&mut h).lang();
+    for (panel, key, letter) in [("fork", "actual_length", 'I'), ("headset", "spacer_stack_mm", 'C')] {
+        app(&mut h).open_command(panel);
+        settle(&mut h);
+        h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+        settle(&mut h);
+        let form = app(&mut h).form().unwrap();
+        let field = form.field(key).unwrap();
+        assert_eq!(field.letter, Some(letter));
+        let badge = format!("{letter} — {}", field.label);
+        let at = h.get_by_role_and_label(egui::Role::Button, &badge).rect();
+        h.get_by_role_and_label(egui::Role::Button, &badge).click();
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))), "{panel}: {key}");
+        assert!(h.query_by_label(lang.t(&format!("diagram.{panel}.{key}"))).is_some());
+        assert_eq!(h.get_by_role_and_label(egui::Role::Button, &badge).rect(), at);
+    }
+}
+
 /// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni
 /// principali on the frame reference) and a Tubi panel (Profilo tubo) in light and
 /// dark (needs a GPU adapter).

@@ -222,8 +222,8 @@ fn a_tube_measured_with_calipers_and_a_rule_keeps_its_ends_and_centre_apart() {
     assert!(svg.contains(&line), "{line}");
     let (_, blank) = my_parts::card(Lang::It, "fork", None);
     assert!(blank.contains("NON IN SCALA") && blank.contains("Asse – sede della ralla"));
-    assert!(blank.contains("Strumento: ______________") && blank.contains("viewBox='0 0 300 190'"));
-    for letter in ['A', 'B', 'C'] {
+    assert!(blank.contains("Strumento: ______________") && blank.contains(r#"viewBox="0 0 400 420""#));
+    for letter in 'A'..='G' {
         assert!(blank.contains(&format!("fill='white' stroke='none'>{letter}</text>")), "fork letter {letter}");
     }
 }
@@ -1239,6 +1239,12 @@ fn a_converted_span_and_the_card_show_millimetres() {
     typ(&mut a, "rec.dimensions_mm.steerer_upper", "1 1/8 in");
     act(&mut a, "mine.save");
     assert_eq!(field(&a, "rec.dimensions_mm.axle_to_crown").value, "395 mm", "the reading as written");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("own_fork_axial"));
+    for (letter, path) in [('D', "hub_spacing"), ('E', "axle_diameter"), ('F', "crown_race_seat"), ('G', "uncut_steerer")] {
+        assert_eq!(form.field(&format!("rec.dimensions_mm.{path}")).unwrap().letter, Some(letter));
+    }
+    assert_eq!(form.field("mine.direct").unwrap().letter, Some('H'));
     act(&mut a, "mine.convert");
     let span = field(&a, "rec.dimensions_mm.axle_to_crown").value;
     assert!(span.starts_with("397.5"), "{span}");

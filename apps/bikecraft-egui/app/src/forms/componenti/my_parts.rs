@@ -35,7 +35,12 @@ const NEEDED: &str = "source-needed";
 const TUBE_TEXT: &[&str] = &["maker", "family", "label", "end_a", "material"];
 const FORK_TEXT: &[&str] = &["brand", "name", "model"];
 /// Fork values under More dimensions.
-const FORK_MORE: &[&str] = &["hub_spacing", "axle_diameter", "crown_race_seat", "uncut_steerer"];
+const FORK_MORE: &[(char, &str)] = &[
+    ('D', "dimensions_mm.hub_spacing"),
+    ('E', "dimensions_mm.axle_diameter"),
+    ('F', "dimensions_mm.crown_race_seat"),
+    ('G', "dimensions_mm.uncut_steerer"),
+];
 /// The nominal steerer sizes: chosen explicitly, they store the nominal mm.
 const NOMINAL: &[(&str, &str)] = &[("25.4", "1 in"), ("28.6", "1 1/8 in"), ("31.8", "1 1/4 in"), ("38.1", "1 1/2 in")];
 
@@ -1092,30 +1097,36 @@ fn fork_fields(c: &Ctx, form: &mut Form, part: &Value) {
     form.heading(&c.t("mine.dimensions"));
     let record = &part["record"];
     let axial = record["datums"]["dimensions_mm.axle_to_crown"] == "axial";
-    form.push(Field::new("mine.diagram", "", Kind::Diagram { svg: fork_svg(true, axial), height: 190., marks: fork_marks(axial) }, ""));
+    form.diagram = Some(if axial { "own_fork_axial" } else { "own_fork" });
     let options = vec![("direct".into(), c.t("mine.datum.direct")), ("axial".into(), c.t("mine.datum.axial"))];
     form.push(instant(Field::new("mine.datum", c.t("mine.spanDatum"), Kind::Choice(options), if axial { "axial" } else { "direct" })));
     form.push(value_field(c, part, "dimensions_mm.axle_to_crown", Some('A')));
     form.push(value_field(c, part, "dimensions_mm.offset", Some('B')));
     // Both spans side by side (study §2.6, 4): the conversion is explicit.
+    form.push(value_field(c, part, "dimensions_mm.steerer_upper", Some('C')));
+    let chips = NOMINAL.iter().map(|(mm, inch)| ((*mm).into(), c.lang.f("mine.nominal", &[("size", inch), ("mm", mm)]))).collect();
+    form.push(Field::new("mine.nominal", "", Kind::Chips(chips), "").behaviour(Behaviour::Selector).hint(c.t("mine.nominalHint")));
+    form.heading(&c.t("mine.more"));
+    for &(letter, path) in FORK_MORE {
+        form.push(value_field(c, part, path, Some(letter)));
+    }
     let span = record["dimensions_mm"]["axle_to_crown"].as_f64();
     let offset = record["dimensions_mm"]["offset"].as_f64();
     if let (Some(span), Some(offset)) = (span, offset.filter(|o| *o >= 0.)) {
         if axial {
             let direct = parts::fork_direct_from_axial(span, offset);
-            form.info("mine.direct", &c.t("mine.directSpan"), format!("{} mm", num((direct * 100.).round() / 100.)));
+            form.push(
+                Field::new("mine.direct", c.t("mine.directSpan"), Kind::Info, format!("{} mm", num((direct * 100.).round() / 100.)))
+                    .letter('H'),
+            );
             button(c, form, "mine.convert", "mine.convert");
         } else if offset < span {
             let axial = parts::fork_axial_from_direct(span, offset);
-            form.info("mine.axial", &c.t("mine.axialSpan"), format!("{} mm", num((axial * 100.).round() / 100.)));
+            form.push(
+                Field::new("mine.axial", c.t("mine.axialSpan"), Kind::Info, format!("{} mm", num((axial * 100.).round() / 100.)))
+                    .letter('H'),
+            );
         }
-    }
-    form.push(value_field(c, part, "dimensions_mm.steerer_upper", Some('C')));
-    let chips = NOMINAL.iter().map(|(mm, inch)| ((*mm).into(), c.lang.f("mine.nominal", &[("size", inch), ("mm", mm)]))).collect();
-    form.push(Field::new("mine.nominal", "", Kind::Chips(chips), "").behaviour(Behaviour::Selector).hint(c.t("mine.nominalHint")));
-    form.heading(&c.t("mine.more"));
-    for path in FORK_MORE {
-        form.push(value_field(c, part, &format!("dimensions_mm.{path}"), None));
     }
     form.push(value_field(c, part, "mass_g", None));
 }
@@ -2071,12 +2082,6 @@ fn tube_marks(plain_profile: bool) -> Vec<(char, [f32; 2])> {
     ]
 }
 
-/// The badges of the fork drawing: A the span (along the blade, or along the
-/// steerer axis when read axially), B the offset, C the steerer.
-fn fork_marks(axial: bool) -> Vec<(char, [f32; 2])> {
-    vec![('A', if axial { [0.42, 0.68] } else { [0.6, 0.484] }), ('B', [0.651, 0.898]), ('C', [0.3, 0.08])]
-}
-
 /// A straight tube, its ends named in words so they are not read as the
 /// lettered measures, with its walls and zones (not to scale).
 fn tube_svg(plain_profile: bool, light: bool, ends: [&str; 2]) -> String {
@@ -2102,32 +2107,6 @@ fn tube_svg(plain_profile: bool, light: bool, ends: [&str; 2]) -> String {
     s
 }
 
-/// A rigid fork from the side: steerer, blade and axle, with the span beside
-/// the blade (direct) or beside the steerer axis (axial) and the offset
-/// square to that axis.
-fn fork_svg(light: bool, axial: bool) -> String {
-    let ink = if light { "#1f2933" } else { "#111" };
-    // The steerer axis runs through the crown race seat (120,70); its foot
-    // under the axle (210,150) is (170,170).
-    let span = if axial {
-        "<line x1='109' y1='75' x2='159' y2='175'/><line x1='120' y1='70' x2='107' y2='76' stroke-dasharray='none'/>\
-         <line x1='170' y1='170' x2='157' y2='176' stroke-dasharray='none'/>"
-    } else {
-        "<line x1='129' y1='60' x2='219' y2='140'/><line x1='120' y1='70' x2='131' y2='58' stroke-dasharray='none'/>\
-         <line x1='210' y1='150' x2='221' y2='138' stroke-dasharray='none'/>"
-    };
-    format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 190' font-family='sans-serif' font-size='11' fill='none' stroke='{ink}'>\
-         <line x1='60' y1='-50' x2='215' y2='260' stroke-dasharray='6 4' stroke-width='0.6'/>\
-         <line x1='90' y1='10' x2='120' y2='70' stroke-width='6'/>\
-         <line x1='120' y1='70' x2='210' y2='150' stroke-width='3'/>\
-         <circle cx='210' cy='150' r='4'/>\
-         <g stroke='#2563eb' stroke-dasharray='4 3'>{span}</g>\
-         <line x1='210' y1='150' x2='170' y2='170' stroke='#2563eb'/>\
-         </svg>"
-    )
-}
-
 /// The printable measurement card (study §2.6, 5): A4, not to scale, the
 /// drawing with its letters, units and room to write. Filled when a part is given.
 pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (String, String) {
@@ -2146,10 +2125,36 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
     // its box, with the letters of the table on it.
     let axial = part.is_some_and(|p| p["record"]["datums"]["dimensions_mm.axle_to_crown"] == "axial");
     let ends = ["A", "B"].map(|end| lang.f("mine.end", &[("end", end)]));
+    let rows: Vec<(char, &str)> = if kind == "tube" {
+        vec![
+            ('A', "od"),
+            ('B', "length"),
+            ('C', "thickness.0"),
+            ('D', "thickness.1"),
+            ('E', "thickness.2"),
+            ('F', "lengths.0"),
+            ('G', "lengths.1"),
+            ('H', "lengths.2"),
+            ('I', "lengths.3"),
+            ('J', "lengths.4"),
+        ]
+    } else {
+        [('A', "dimensions_mm.axle_to_crown"), ('B', "dimensions_mm.offset"), ('C', "dimensions_mm.steerer_upper")]
+            .into_iter()
+            .chain(FORK_MORE.iter().copied())
+            .collect()
+    };
     let (drawing, marks, [w, h]) = if kind == "tube" {
         (tube_svg(false, false, [&ends[0], &ends[1]]), tube_marks(false), [400., 150.])
     } else {
-        (fork_svg(false, axial), fork_marks(axial), [300., 190.])
+        use crate::forms::{
+            diagram::field_key,
+            panel_diagram::{fork_art, fork_mark},
+        };
+        let id = if axial { "own_fork_axial" } else { "own_fork" };
+        let keys: Vec<_> = rows.iter().map(|&(_, path)| field_key(id, path)).collect();
+        let marks = rows.iter().zip(&keys).filter_map(|(&(letter, _), key)| Some((letter, fork_mark(lang, key)?))).collect();
+        (fork_art(lang, &keys), marks, [400., 420.])
     };
     let mut drawing = drawing.replacen("<svg ", "<svg x='15' y='34' width='180' height='70' ", 1);
     let letters: String = marks
@@ -2165,22 +2170,6 @@ pub fn card(lang: crate::i18n::Lang, kind: &str, part: Option<&Value>) -> (Strin
         .collect();
     drawing.insert_str(drawing.len() - "</svg>".len(), &letters);
     svg.push_str(&drawing);
-    let rows: Vec<(char, &str)> = if kind == "tube" {
-        vec![
-            ('A', "od"),
-            ('B', "length"),
-            ('C', "thickness.0"),
-            ('D', "thickness.1"),
-            ('E', "thickness.2"),
-            ('F', "lengths.0"),
-            ('G', "lengths.1"),
-            ('H', "lengths.2"),
-            ('I', "lengths.3"),
-            ('J', "lengths.4"),
-        ]
-    } else {
-        vec![('A', "dimensions_mm.axle_to_crown"), ('B', "dimensions_mm.offset"), ('C', "dimensions_mm.steerer_upper")]
-    };
     let mut y = 118.;
     for (head, x) in [(lang.t("mine.cardValue"), 60.), (lang.t("mine.cardUnit"), 120.), (lang.t("mine.cardSource"), 140.)] {
         svg.push_str(&format!("<text x='{x}' y='{}' font-size='3.2' font-weight='bold'>{}</text>", y - 6., xml(head)));

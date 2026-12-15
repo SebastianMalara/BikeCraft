@@ -77,6 +77,22 @@ pub(crate) struct Spec<'a> {
     pub open: bool,
 }
 
+/// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
+pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
+    match key.strip_prefix("rec.").unwrap_or(key) {
+        "dimensions_mm.axle_to_crown" if id == "own_fork_axial" => "axial_span",
+        "dimensions_mm.axle_to_crown" | "mine.direct" => "fork_length",
+        "mine.axial" => "axial_span",
+        "dimensions_mm.offset" => "fork_offset",
+        "dimensions_mm.steerer_upper" => "steerer_diameter_mm",
+        "dimensions_mm.hub_spacing" => "fork_hub_old_mm",
+        "dimensions_mm.axle_diameter" => "fork_axle_diameter_mm",
+        "dimensions_mm.crown_race_seat" => "crown_race_seat",
+        "dimensions_mm.uncut_steerer" => "uncut_steerer",
+        _ => key,
+    }
+}
+
 /// What a diagram tells the form.
 pub(crate) struct Shown {
     /// The slot whose lines are lit.

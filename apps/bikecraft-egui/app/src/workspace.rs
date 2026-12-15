@@ -110,8 +110,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         params_open,
         params_content,
         params_drawing: crate::form_ui::panel_has_drawing(app),
-        params_expanded_sheet: app.panel().is_some_and(|p| p.cmd == "rear")
-            && app.settings.flags.get(crate::form_ui::REAR_DIAGRAM_OPEN).copied().unwrap_or_default(),
+        params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app),
     });
     app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);

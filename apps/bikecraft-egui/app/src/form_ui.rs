@@ -27,7 +27,14 @@ const SCHEMATIC_HEIGHT: f32 = 120.0;
 /// The Primary dimensions diagram, at most this high.
 const DIAGRAM_HEIGHT: f32 = 150.0;
 const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
-pub(crate) const REAR_DIAGRAM_OPEN: &str = "diagram_open_rear";
+fn diagram_open_key(id: &str) -> &'static str {
+    match id {
+        "rear" => "diagram_open_rear",
+        "fork" => "diagram_open_fork",
+        "headset" => "diagram_open_headset",
+        _ => "diagram_open_own_fork",
+    }
+}
 /// What the diagram needs besides its picture (a three-line caption, the spacings, and what
 /// `content_height` otherwise undercounts), so a panel that is not at its height cap has room
 /// for it and its fields.
@@ -57,7 +64,13 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
-    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear"))
+    app.panel().is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset"))
+}
+
+pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| {
+        matches!(p.cmd, "rear" | "fork" | "headset") && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
+    })
 }
 
 /// Remember the height the panel's content took (header, body content and
@@ -331,13 +344,23 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
             close_box(app, ui);
             return;
         };
+        let diagram_top = child.cursor().top();
+        let drawing = form.diagram.map(|id| form_diagram(app, &mut child, form, id, body.height(), screen.width() < 460.0));
+        let pinned_height = child.cursor().top() - diagram_top;
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, false, body.height(), None);
+            form_panel(app, ui, form, false, body.height(), drawing.and_then(|(lit, _)| lit));
         });
+        if let Some((_, Some(index))) = drawing {
+            focus_next_frame(app, &child, index);
+        }
         // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
         // would take, or it would settle short of it and the drawing could not open again.
         let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
-        remember_height(app, ui.ctx(), (body.top() - rect.top()) + out.content_size.y + extra + (rect.bottom() - body.bottom()));
+        remember_height(
+            app,
+            ui.ctx(),
+            (body.top() - rect.top()) + pinned_height + out.content_size.y + extra + (rect.bottom() - body.bottom()),
+        );
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
@@ -720,7 +743,7 @@ fn form_diagram(
                 Slot {
                     letter: f.letter?,
                     name: &f.label,
-                    key: &f.key,
+                    key: diagram::field_key(id, &f.key),
                     field: Id::NULL.with(("form-field", &f.key)),
                     framed: crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
                 },
@@ -728,20 +751,31 @@ fn form_diagram(
         })
         .unzip();
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
-    let height = if chips { REAR_DIAGRAM_HEIGHT } else { (body_h - 138.0).clamp(72.0, REAR_DIAGRAM_HEIGHT) };
+    let (aspect, max_height, desktop_floor) = match id {
+        "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
+        "headset" => (0.8, 184.0, 144.0),
+        _ => (1.05, 260.0, 190.0),
+    };
+    let height = if chips { max_height } else { (body_h - 138.0).clamp(72.0, max_height) };
+    let open_key = diagram_open_key(id);
+    let at = ui.cursor().top();
     let spec = Spec {
         id,
         height,
-        aspect: 1.2,
-        min_height: Some(if chips { (body_h - 195.0).clamp(72.0, 190.0) } else { 216.0 }),
+        aspect,
+        min_height: Some(if chips { (body_h - 195.0).clamp(72.0, 190.0) } else { desktop_floor }),
         chips,
         room: if chips { 0.0 } else { body_h - 84.0 },
         frame: app.reference_frame,
-        open: app.settings.flags.get(REAR_DIAGRAM_OPEN).copied().unwrap_or_default(),
+        open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
     };
     let shown = diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
     if let Some(open) = shown.toggled.or_else(|| (shown.stand_in && shown.clicked.is_some()).then_some(true)) {
-        app.settings.flags.insert(REAR_DIAGRAM_OPEN.to_owned(), open);
+        app.settings.flags.insert(open_key.to_owned(), open);
+    }
+    if shown.stand_in && !chips && id != "rear" {
+        let missing = (height + 44.0 - (ui.cursor().top() - at)).max(0.0);
+        ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
     }
     (shown.lit.map(|i| (indices[i], shown.caption)), shown.clicked.map(|i| indices[i]))
 }

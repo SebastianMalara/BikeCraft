@@ -98,6 +98,7 @@ shell_files!(
     // language files too: `build.rs` puts them in `i18n/parts.<code>.json`.
     "shell-diagrams.json",
     "shell-diagram-rear.json",
+    "shell-diagram-front.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
