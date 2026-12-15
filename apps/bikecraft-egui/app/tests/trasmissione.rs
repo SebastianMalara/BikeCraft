@@ -584,6 +584,33 @@ fn side_svg(app: &BikeCraftApp) -> String {
     preview["svg"].as_str().unwrap().to_string()
 }
 
+/// UXA-6: on a project with no drivetrain, Apply on the untouched proposal adds it.
+#[test]
+fn apply_on_the_untouched_proposal_adds_the_drivetrain() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    assert!(!a.doc().document["drivetrain"].is_object(), "the starter has no drivetrain");
+    let steps = a.doc().history.steps().len();
+    assert!(!configurator(a).has_edits());
+    assert!(a.apply_panel(), "{:?}", a.panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()));
+    assert!(a.panel().is_none(), "Apply closes the window");
+    assert!(a.doc().document["drivetrain"].is_object(), "the drivetrain was added");
+    assert_eq!(a.doc().history.steps().len(), steps + 1, "one undo step");
+}
+
+/// Untouched Apply on a project that already has a drivetrain writes nothing.
+#[test]
+fn apply_on_an_unchanged_existing_drivetrain_writes_nothing() {
+    let mut h = harness();
+    let a = app(&mut h);
+    assert!(a.doc().document["drivetrain"].is_object());
+    let steps = a.doc().history.steps().len();
+    assert!(!configurator(a).has_edits());
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps, "no empty undo step");
+}
+
 #[test]
 fn configurator_opens_whole_at_1280_by_720_with_a_single_apply() {
     let mut h = Harness::builder().with_size(Vec2::new(1280.0, 720.0)).with_pixels_per_point(1.0).build_ui_state(

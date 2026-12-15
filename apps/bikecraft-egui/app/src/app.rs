@@ -1503,8 +1503,9 @@ impl BikeCraftApp {
     /// nothing is written and the window keeps them with the error.
     pub fn apply_drive(&mut self) -> bool {
         let Some(config) = self.panel().and_then(|p| p.drive.as_deref()) else { return false };
-        // Nothing changed: close without writing (no empty undo step).
-        if !config.has_edits() {
+        // Nothing changed: close without writing (no empty undo step). On a
+        // project with no drivetrain the proposal itself is the edit.
+        if !config.has_edits() && self.doc().document["drivetrain"].is_object() {
             self.close_panel();
             return true;
         }
