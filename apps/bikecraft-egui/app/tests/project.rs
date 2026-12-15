@@ -214,6 +214,38 @@ fn tree_node<'a>(h: &'a Harness<'static, State>, label: &'a str) -> egui_kittest
     h.get_all_by_label(label).find(|n| in_tree_area(n.rect())).unwrap_or_else(|| panic!("no tree node {label}"))
 }
 
+/// A second click on an open tube's tree row keeps its panel and its highlight.
+#[test]
+fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
+    let mut h = harness();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    let a = app(&mut h);
+    let lang = a.lang();
+    let units = a.settings.units;
+    let part = &a.doc().drawing.parts[0];
+    let id = part.id.clone();
+    let row = format!(
+        "{} {} {}",
+        bikecraft_egui::workspace::part_label(lang, &part.id),
+        units.format(part.length.expect("tube length")),
+        units.suffix()
+    );
+    for round in 0..2 {
+        h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.doc().selected.as_deref(), Some(id.as_str()), "click {round}: highlighted");
+        assert!(a.panel().is_some_and(|p| p.cmd == "dimension"), "click {round}: the tube's panel is open");
+    }
+    // With no panel open, a click on a selected tube's row still deselects it.
+    app(&mut h).close_panel();
+    app(&mut h).doc_mut().selected = Some(id.clone());
+    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().selected, None, "no panel: the second click deselects");
+}
+
 #[test]
 fn tree_groups_collapse_and_expand_per_tab() {
     let mut h = harness();

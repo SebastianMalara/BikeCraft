@@ -195,6 +195,30 @@ fn clicking_a_tube_selects_it() {
     assert_eq!(a.panel().and_then(|p| p.target), Some("top_tube"));
 }
 
+/// Clicking the empty drawing leaves an open tube panel with its highlight.
+#[test]
+fn clicking_the_empty_drawing_keeps_the_open_tubes_highlight() {
+    let mut h = with_project();
+    let pts = app(&mut h).probe.parts.iter().find(|(id, _)| id == "down_tube").unwrap().1.clone();
+    click(&mut h, pts[0] + (pts[1] - pts[0]) * 0.5);
+    assert_eq!(app(&mut h).doc().selected.as_deref(), Some("down_tube"));
+    let empty = Pos2::new(1330.0, 200.0);
+    assert!(app(&mut h)
+        .probe
+        .parts
+        .iter()
+        .all(|(_, p)| p.windows(2).all(|w| (w[0] - empty).length() > 40.0 && (w[1] - empty).length() > 40.0)));
+    click(&mut h, empty);
+    let a = app(&mut h);
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the highlight stays");
+    assert!(a.panel().is_some_and(|p| p.cmd == "dimension"), "the panel stays");
+    // With no panel open, an empty click still clears a selection.
+    a.close_panel();
+    a.doc_mut().selected = Some("down_tube".into());
+    click(&mut h, empty);
+    assert_eq!(app(&mut h).doc().selected, None, "no panel: the empty click clears it");
+}
+
 /// With `BIKECRAFT_SHOTS=<dir>`: the U2 proof shots (light and dark, 1366 × 768
 /// and 1024 × 768): Progetto with the tree and the primary panel after Fit view,
 /// a reading's own panel with a tube selected, and the readings hidden. Needs a GPU.
