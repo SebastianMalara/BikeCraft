@@ -677,6 +677,30 @@ fn stays_show_the_side_switch_only_per_side() {
     }
 }
 
+/// UXA-17: a tube highlighted on the drawing belongs to the panel that
+/// selected it; closing that panel or opening another one clears it.
+#[test]
+fn no_tube_stays_highlighted_after_its_panel_goes() {
+    let mut h = harness();
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    let a = app(&mut h);
+    a.open_command("chainstays");
+    assert!(a.doc().selected.is_some(), "the stays panel highlights its stay");
+    a.close_panel();
+    assert_eq!(a.doc().selected, None, "closing the panel clears the highlight");
+    a.open_command("chainstays");
+    a.open_command("primary");
+    assert_eq!(a.doc().selected, None, "another panel does not inherit it");
+    a.open_command("seatstays");
+    assert_eq!(a.doc().selected.as_deref(), Some("seatstay_drive"), "a stays panel still highlights its own stay");
+    a.doc_mut().selected = Some("down_tube".into());
+    a.open_tube("down_tube");
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the tube's own panel keeps it");
+    a.close_panel();
+    assert_eq!(a.doc().selected, None);
+}
+
 #[test]
 fn stay_plans_keep_drafts_and_use_sheet_clearances() {
     let mut h = harness();
