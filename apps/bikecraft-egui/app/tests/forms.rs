@@ -109,8 +109,10 @@ fn every_panel_builds_on_every_openable_example() {
             // Nothing typed: nothing pending, and Apply changes nothing.
             assert!(!a.panel_pending(), "{}: {cmd} pending when opened", path.display());
             let before = steps(a);
+            // The drivetrain window's proposal is itself the edit on a project without one.
+            let adds_drivetrain = cmd == &"drive_wizard" && !a.doc().document["drivetrain"].is_object();
             assert!(a.apply_panel());
-            assert_eq!(steps(a), before, "{}: {cmd} applied without changes", path.display());
+            assert_eq!(steps(a), before + usize::from(adds_drivetrain), "{}: {cmd} applied without changes", path.display());
         }
         a.close_panel();
         let last = a.docs.len() - 1;
