@@ -529,7 +529,9 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         }
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
-        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
+        // The letters point at the schematic: without it they point at nothing.
+        let letter = (sch_h >= 80.0).then_some(f.letter);
+        let row = widgets::Row { letter, label: f.label(lang), unit, label_width: label_w, invalid: false };
         commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
     }
@@ -603,6 +605,12 @@ enum FormEvent {
     Apply,
 }
 
+/// Whether the form's letters have a drawing to point at: the thumbnail of the frame (dropped
+/// in a short panel) or a diagram of its own. Without one the rows carry no letters.
+fn letters_shown(form: &crate::forms::Form, body_h: f32) -> bool {
+    form.schematic && body_h > 300.0 || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. }))
+}
+
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
 fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32) {
@@ -635,7 +643,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     let units = app.settings.units;
     // Rows without a letter keep their controls in line with the lettered ones.
-    let lettered = form.fields.iter().any(|f| f.letter.is_some());
+    let lettered = letters_shown(form, body_h) && form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
     if form.schematic && body_h > 300.0 {
@@ -670,7 +678,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if focus == Some(i) {
             ui.memory_mut(|m| m.request_focus(id));
         }
-        let letter = f.letter.map(|l| l.to_string());
+        let letter = f.letter.filter(|_| lettered).map(|l| l.to_string());
         ui.add_enabled_ui(f.enabled, |ui| match &f.kind {
             Kind::Hidden => (),
             Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
@@ -1446,6 +1454,18 @@ fn schematic(ui: &Ui, t: &Tokens, rect: Rect, lang: crate::i18n::Lang) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letters_need_a_drawing_to_point_at() {
+        use crate::forms::{Field, Form};
+        let mut form = Form { schematic: true, ..Form::default() };
+        assert!(!letters_shown(&form, 280.0), "the thumbnail is dropped in a short panel");
+        assert!(letters_shown(&form, 320.0));
+        form.schematic = false;
+        assert!(!letters_shown(&form, 600.0), "no thumbnail, no diagram");
+        form.push(Field::new("d", "Diagram", Kind::Diagram { svg: String::new(), height: 100.0, marks: Vec::new() }, ""));
+        assert!(letters_shown(&form, 280.0), "a diagram of the form's own");
+    }
     use egui_kittest::kittest::Queryable;
 
     /// A harness that installs the app's fonts on its first frame, then draws the plot.
