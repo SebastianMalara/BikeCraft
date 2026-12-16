@@ -6,6 +6,30 @@ pub fn is_family(id: &str) -> bool {
     matches!(id, "long_john" | "wheel_deck")
 }
 
+const DECK_TUBE_RADIUS_MM: f64 = 15.;
+
+/// Recover the launch controls from the material frame, including projects saved
+/// before those controls were exposed again after applying the family.
+pub fn configuration(geometry: &Value) -> Option<Value> {
+    let joints = geometry["topology"]["joints"].as_array()?;
+    let deck = |id| {
+        joints
+            .iter()
+            .find(|joint| joint["id"] == id)
+            .map(|joint| &joint["position_mm"])
+    };
+    let back = deck("deck-back-left")?;
+    let nose = deck("deck-nose-left")?;
+    let bb_height = geometry["rear_bsd"].as_f64()? / 2. + geometry["rear_tire_height"].as_f64()?
+        - geometry["bb_drop"].as_f64()?;
+    Some(json!({
+        "deck_length_mm": nose[0].as_f64()? - back[0].as_f64()? + 2. * DECK_TUBE_RADIUS_MM,
+        "deck_height_mm": back[2].as_f64()? + bb_height + DECK_TUBE_RADIUS_MM,
+        "front_bsd": geometry["front_bsd"].as_f64()?,
+        "head_angle": geometry["head_angle"].as_f64()?
+    }))
+}
+
 fn attachment(id: &str, fraction: f64) -> Value {
     json!({"tube":id,"fraction":fraction})
 }
@@ -150,13 +174,23 @@ pub fn apply(
     }
 
     // The platform is an open tubular rack. Both crossbars have real width in plan.
-    let half_width = if high { 250. } else { 230. } - 15.;
+    let half_width = if high { 250. } else { 230. } - DECK_TUBE_RADIUS_MM;
     let mut cross = Vec::new();
-    let cross_back_x = rear_x + 15.;
-    let cross_nose_x = front_x - 15.;
+    let cross_back_x = rear_x + DECK_TUBE_RADIUS_MM;
+    let cross_nose_x = front_x - DECK_TUBE_RADIUS_MM;
     for (id, x) in [("back", cross_back_x), ("nose", cross_nose_x)] {
-        let left = l.joint(&format!("deck-{id}-left"), x, half_width, deck_z - 15.);
-        let right = l.joint(&format!("deck-{id}-right"), x, -half_width, deck_z - 15.);
+        let left = l.joint(
+            &format!("deck-{id}-left"),
+            x,
+            half_width,
+            deck_z - DECK_TUBE_RADIUS_MM,
+        );
+        let right = l.joint(
+            &format!("deck-{id}-right"),
+            x,
+            -half_width,
+            deck_z - DECK_TUBE_RADIUS_MM,
+        );
         l.tube(&format!("cross-{id}"), &left, &right, 30., 1.5);
         cross.push([left, right]);
     }

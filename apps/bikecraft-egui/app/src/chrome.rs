@@ -785,9 +785,19 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let inset = 48.0_f32;
     #[cfg(target_family = "wasm")]
     let inset = inset.max(crate::selfhost::toast_inset() / ui.ctx().zoom_factor());
-    let free = Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - inset));
+    let mut free =
+        Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - inset));
+    if app.panel_shown()
+        && app.panel().is_some_and(|p| p.cmd == "special")
+        && app.toasts.iter().any(|t| t.undo_label == Some("special.undo"))
+    {
+        if let Some(layout) = app.probe.layout.as_ref() {
+            free = free.intersect(layout.free.shrink(8.0));
+            free.max.y -= 34.0;
+        }
+    }
     let active = app.docs.get(app.active).map(|d| d.id);
-    let undo = app.lang().t("undo");
+    let lang = app.lang();
     let items: Vec<toast::Item> = app
         .toasts
         .iter()
@@ -799,7 +809,7 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ToastKind::Error => Lead::Error,
             },
             left: (1.0 - (t.paused_at.unwrap_or(now) - t.at) / life(t)) as f32,
-            action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| undo),
+            action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| lang.t(t.undo_label.unwrap_or("undo"))),
         })
         .collect();
     let mut paused = vec![false; items.len()];

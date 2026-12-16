@@ -59,7 +59,7 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause:
     let mut closed = None;
     for (i, item) in items.iter().enumerate().rev() {
         let font = theme::font_medium(size::FONT_LABEL);
-        let action = item.action.map(|label| painter.layout_no_wrap(label.to_owned(), font.clone(), t.accent));
+        let action = item.action.map(|label| painter.layout_no_wrap(label.to_owned(), font.clone(), t.text));
         let action_w = action.as_ref().map_or(0.0, |g| g.size().x + 16.0);
         let galley = painter.layout(item.text.to_owned(), font, t.text, width - 62.0 - action_w);
         let h = (galley.size().y + 18.0).max(38.0);
@@ -86,7 +86,7 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause:
                 painter.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.hover);
             }
             let at = rect.center() - action.size() / 2.0;
-            painter.galley(at, action, t.accent);
+            painter.galley(at, action, t.text);
             if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 closed = Some((i, true));
             }

@@ -36,6 +36,7 @@ fn diagram_open_key(id: &str) -> &'static str {
         "stem" => "diagram_open_stem",
         "references" => "diagram_open_references",
         "solve_modes" => "diagram_open_solve_modes",
+        "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => "diagram_open_special",
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
             TUBE_DIAGRAM_OPEN
         }
@@ -73,6 +74,9 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
+        if p.cmd == "special" {
+            return app.form().is_some_and(|form| form.diagram.is_some());
+        }
         matches!(
             p.cmd,
             "primary" | "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit"
@@ -84,7 +88,7 @@ pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
         (matches!(
             p.cmd,
-            "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit"
+            "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit" | "special"
         ) || p.cmd == "stem" && crate::forms::componenti::stem_has_diagram(&app.doc().document))
             && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
     })
@@ -199,10 +203,25 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     // Footer, always visible.
     let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
     ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
-    let body = Rect::from_min_max(
+    let mut body = Rect::from_min_max(
         pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
         pos2(rect.right() - 12.0, foot.top() - 6.0),
     );
+    let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
+    if cmd_id == "special" {
+        let error = app.panel().and_then(|p| p.error.as_deref());
+        let message = if special_locked { lang.t("special.catalog.locked") } else { error.unwrap_or_else(|| lang.t("special.replace")) };
+        let ink = if special_locked || error.is_some() { t.error } else { t.text_dim };
+        let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
+        let height = text.size().y.min(body.height() * 0.4);
+        let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
+        ui.painter().rect_filled(status, 0.0, t.panel);
+        ui.painter().with_clip_rect(status).galley(status.min, text, ink);
+        let response = ui.interact(status, ui.scope_id().with("special-status"), Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
+        response.on_hover_text(message);
+        body.max.y = status.top() - 6.0;
+    }
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(
         egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)).sense(Sense::focusable_noninteractive()),
@@ -271,11 +290,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     let pending = app.panel_pending();
-    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, true).clicked() && app.apply_panel() {
+    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !special_locked || !pending).clicked() && app.apply_panel() {
         app.close_panel();
         return;
     }
-    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending).clicked() {
+    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked).clicked() {
         app.apply_panel();
     }
     if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -834,6 +853,7 @@ fn form_diagram(
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "references" => (0.63, 180.0, 124.0),
         "solve_modes" => (0.68, 153.0, 114.0),
+        "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
         _ => (1.05, 260.0, 190.0),
     };
     let height = match (grouped, chips) {
@@ -1257,7 +1277,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
-    if !form.window && form.field("download_pdf").is_none() {
+    if !form.window && form.field("download_pdf").is_none() && !app.panel().is_some_and(|p| p.cmd == "special") {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
         }

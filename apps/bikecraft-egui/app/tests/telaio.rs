@@ -340,7 +340,7 @@ fn each_special_frame_preset_applies_and_the_drawing_solves() {
     a.open_command("special");
     let form = a.form().unwrap();
     let Kind::Choice(options) = &form.field("family").unwrap().kind else { panic!("expected a family selector") };
-    assert_eq!(options.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["tandem", "long_john", "wheel_deck", "longtail"]);
+    assert_eq!(options.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["", "tandem", "long_john", "wheel_deck", "longtail"]);
 
     let mut applied = 0;
     for fam in catalog["families"].as_array().unwrap().iter().filter(|fam| fam["apply"] == true) {
@@ -365,12 +365,21 @@ fn each_special_frame_preset_applies_and_the_drawing_solves() {
                 payload["configuration"] = Value::Object(configuration);
             }
             let expected = a.engine.operation("project.special_frame.apply", payload);
-            press_one(a, "apply_special");
+            apply_one(a);
             let expected = expected.unwrap_or_else(|e| panic!("{id}/{variant}: {e}"));
             assert_eq!(bytes(&doc(a)), bytes(&expected), "{id}/{variant}: Studio's result");
             // The drawing solves and the core resolves the special frame.
             let drawing = a.engine.side(&doc(a), "it").unwrap_or_else(|e| panic!("{id}/{variant}: {e}"));
             assert!(!drawing.parts.is_empty());
+            assert_eq!(shown(a, "variant"), variant, "{id}/{variant}: picker after redo");
+            assert!(a.form().unwrap().diagram.is_some());
+            for part in drawing.parts.iter().filter_map(|p| p.id.strip_prefix("extra_tube_")) {
+                let key = format!("shop.memberLabels.{part}");
+                for lang in bikecraft_egui::i18n::Lang::ALL {
+                    assert!(lang.has(&key), "{id}/{variant}/{part}: missing {}", lang.code());
+                    assert_eq!(bikecraft_egui::workspace::part_label(lang, &format!("extra_tube_{part}")), lang.t(&key));
+                }
+            }
             let r = bikecraft_core::execute(
                 &json!({"contract_version": 1, "operation": "project.special_frame.resolve", "payload": {"document": doc(a)}}),
                 a.engine.resources(),
@@ -393,7 +402,7 @@ fn special_frame_refusals_show_in_the_panel() {
     let n = steps(a);
     // Outside Studio's input range: refused before the core.
     set(a, "cfg.boom_x_mm", "2000");
-    a.form_action("apply_special");
+    assert!(!a.apply_panel());
     assert!(a.panel().unwrap().error.clone().unwrap().contains("1050"));
     assert_eq!(steps(a), n);
     assert_eq!(bytes(&doc(a)), bytes(&before));
@@ -403,11 +412,109 @@ fn special_frame_refusals_show_in_the_panel() {
     set(a, "cfg.deck_top_from_axle_mm", "50");
     set(a, "cfg.deck_front_from_axle_mm", "900");
     set(a, "cfg.deck_width_mm", "80");
-    a.form_action("apply_special");
+    assert!(!a.apply_panel());
     let err = a.panel().unwrap().error.clone().unwrap();
     assert_eq!(err, a.lang().t("longtail.error.deckBehind"));
     assert_eq!(steps(a), n);
     assert_eq!(bytes(&doc(a)), bytes(&before));
+}
+
+#[test]
+fn special_footer_keeps_untouched_frames_and_folds_changed_applies() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let before = doc(a);
+    let n = steps(a);
+    a.open_command("special");
+    assert!(!a.panel_pending());
+    assert!(a.apply_panel());
+    a.close_panel();
+    assert_eq!(doc(a), before);
+    assert_eq!(steps(a), n);
+    a.open_command("special");
+    a.form_select("family", "tandem".into());
+    assert!(a.panel_holds());
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), n + 1);
+    assert_eq!(shown(a, "family"), "tandem");
+    assert!(a.doc().views.iter().all(Option::is_none));
+    assert!(a.toasts.last().unwrap().text.contains("Tandem"));
+    assert!(!a.panel_pending());
+    let last_toast = a.toasts.last().unwrap().at;
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), n + 1);
+    assert_eq!(a.toasts.last().unwrap().at, last_toast);
+    a.doc_mut().views[0] = Some(bikecraft_egui::app::ViewXf { center: [10.0, 20.0], scale: 2.0 });
+    set(a, "cfg.boom_x_mm", "730.00");
+    assert!(a.panel_pending());
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().views[0].unwrap().scale, 2.0);
+    assert_eq!(a.toasts.last().unwrap().at, last_toast);
+    assert_eq!(steps(a), n + 1);
+    set(a, "cfg.boom_x_mm", "780");
+    set(a, "cfg.stoker_seat_length_mm", "510");
+    set(a, "cfg.stoker_seat_angle_deg", "74");
+    set(a, "cfg.stoker_bb_z_mm", "15");
+    set(a, "variant", "mixte");
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), n + 1);
+    a.close_panel();
+    a.open_command("special");
+    assert_eq!(shown(a, "variant"), "mixte");
+    for (field, value) in
+        [("boom_x_mm", "780"), ("stoker_seat_length_mm", "510"), ("stoker_seat_angle_deg", "74"), ("stoker_bb_z_mm", "15")]
+    {
+        assert_eq!(shown(a, &format!("cfg.{field}")).parse::<f64>().unwrap(), value.parse::<f64>().unwrap());
+    }
+    a.go_to(n - 1);
+    assert_eq!(doc(a), before);
+    assert!(shown(a, "family").is_empty());
+    assert!(!a.panel_pending());
+}
+
+#[test]
+fn special_cargo_custom_configuration_can_return_to_preset_zero() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("special");
+    a.form_select("family", "long_john".into());
+    a.form_select("cargo", "1".into());
+    set(a, "variant", "mixte");
+    set(a, "cfg.deck_length_mm", "900");
+    assert!(a.apply_panel());
+    assert_eq!(shown(a, "cargo"), "custom");
+    assert_eq!(shown(a, "cfg.deck_length_mm"), "900.0");
+    a.close_panel();
+    a.open_command("special");
+    assert_eq!(shown(a, "variant"), "mixte");
+    assert_eq!(shown(a, "cargo"), "custom");
+    a.form_select("cargo", "0".into());
+    assert!(a.panel_pending());
+    assert!(a.apply_panel());
+    assert_eq!(shown(a, "cargo"), "0");
+    assert_eq!(shown(a, "cfg.deck_length_mm"), "710.0");
+}
+
+#[test]
+fn special_footer_refuses_frame_and_dimension_locks_through_pending_dialog() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let unlocked = doc(a);
+    for constraints in [json!({"frame_locked": true}), json!({"locked_fields": ["reach"]})] {
+        let locked = a.engine.set_constraints(&unlocked, constraints).unwrap();
+        assert!(a.load(locked, None, "opened", true));
+        let before = doc(a);
+        a.open_command("special");
+        a.form_select("family", "tandem".into());
+        a.open_command("rear");
+        a.answer_pending(Some(true));
+        assert_eq!(a.panel().unwrap().cmd, "special");
+        assert_eq!(a.panel().unwrap().error.as_deref(), Some(a.lang().t("special.catalog.locked")));
+        assert_eq!(doc(a), before);
+        assert!(a.panel_pending());
+        assert_eq!(steps(a), 1);
+        a.close_panel();
+    }
 }
 
 #[test]

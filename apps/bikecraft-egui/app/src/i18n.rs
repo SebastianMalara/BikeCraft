@@ -103,6 +103,7 @@ shell_files!(
     "shell-diagram-motor.json",
     "shell-diagram-references.json",
     "shell-diagram-solve-modes.json",
+    "shell-diagram-special.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
