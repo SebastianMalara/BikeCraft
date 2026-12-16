@@ -341,8 +341,11 @@ fn seat_slot(c: &Ctx, f: &mut Form) {
 
 fn stays(c: &Ctx, chain: bool) -> Form {
     let family = if chain { "chain" } else { "seat" };
-    let key = format!("{family}_stays_per_side");
-    let per_side = c.scene()["rear_triangle"][&key] == true || c.geometry()["rear_triangle"][&key] == true;
+    let per_side = if chain {
+        plan::independent(c.app)
+    } else {
+        c.scene()["rear_triangle"]["seat_stays_per_side"] == true || c.geometry()["rear_triangle"]["seat_stays_per_side"] == true
+    };
     let side = if per_side { c.sel("side", "drive") } else { "drive".into() };
     let member = format!("{family}stay_{side}");
     let axis = if chain { ("rear_axle", "bb") } else { ("rear_axle", "seat_top") };

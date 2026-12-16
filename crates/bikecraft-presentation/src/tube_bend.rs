@@ -1205,6 +1205,53 @@ mod per_side_tests {
     }
 
     #[test]
+    fn chain_bends_and_equal_sides_keep_the_bb_joints() {
+        let resources = res();
+        let longtail = bikecraft_core::execute(
+            &json!({"contract_version":1,"operation":"project.longtail.apply","payload":{}}),
+            &resources,
+        );
+        assert_eq!(longtail["ok"], true, "{longtail}");
+        let road = bikecraft_core::projects::new("road", None, &resources).unwrap();
+        // The road preset starts with an implicit bend that is adopted on the first edit.
+        for (document, initial) in [(longtail["result"]["document"].clone(), 0), (road, 1)] {
+            let count = |rear: &Value, role: &str| {
+                rear["stays"][role]["bends"].as_array().map_or(0, Vec::len)
+            };
+            let mut session = Session::new(document);
+            let member = "chainstay_drive";
+            for (index, view) in ["side", "top"].into_iter().enumerate() {
+                let out = session.edit(member, view, json!({}));
+                let rear = rear(&out);
+                assert!(mirrored(&rear, "chain"));
+                assert_eq!(count(&rear, "chain_left"), initial + index + 1);
+                assert_eq!(count(&rear, "chain_drive"), initial + index + 1);
+            }
+            session.edit(member, "top", json!({"set_per_side":true}));
+            let different = session.edit(member, "top", json!({"remove":initial + 1}));
+            assert_eq!(count(&rear(&different), "chain_left"), initial + 2);
+            assert_eq!(count(&rear(&different), "chain_drive"), initial + 1);
+            let equal = session.edit(member, "top", json!({"set_per_side":false}));
+            let stays = &equal["rear_triangle"]["stays"];
+            let left = &stays["chain_left"]["start_mm"];
+            let drive = &stays["chain_drive"]["start_mm"];
+            assert_eq!(
+                left,
+                &different["rear_triangle"]["stays"]["chain_left"]["start_mm"]
+            );
+            assert_eq!(
+                drive,
+                &different["rear_triangle"]["stays"]["chain_drive"]["start_mm"]
+            );
+            assert!(left[1].as_f64().unwrap() > 0. && drive[1].as_f64().unwrap() < 0.);
+            let rear = rear(&equal);
+            assert!(mirrored(&rear, "chain"));
+            assert_eq!(count(&rear, "chain_left"), initial + 1);
+            assert_eq!(equal["stay_sides"]["chain"]["per_side"], false);
+        }
+    }
+
+    #[test]
     fn deformations_mirror_when_linked_and_stay_on_one_side_otherwise() {
         let doc: Value = serde_json::from_str(include_str!(
             "../../../examples/mixte-hosted-joint-study.json"

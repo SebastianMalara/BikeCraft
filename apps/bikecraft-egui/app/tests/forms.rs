@@ -1442,6 +1442,43 @@ fn rear_plate_preview_distinguishes_slider_recess_and_asymmetric_kickstand() {
 }
 
 #[test]
+fn one_untick_repairs_either_saved_longtail_stay_fault() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let longtail = a.engine.operation("project.longtail.apply", serde_json::json!({})).unwrap();
+    for wrong_joint in [false, true] {
+        let mut old = longtail.clone();
+        let stays = &mut old["geometry"]["rear_triangle"]["stays"];
+        let bend = serde_json::json!([{"fraction":0.4,"offset_y_mm":-10.,"radius_mm":80.}]);
+        stays["chain_drive"]["bends"] = bend;
+        if wrong_joint {
+            stays["chain_left"]["start_host"]["fraction"] = 0.15.into();
+            stays["chain_left"]["bends"] = serde_json::json!([{"fraction":0.4,"offset_y_mm":10.,"radius_mm":80.}]);
+        }
+        let left_host = stays["chain_left"]["start_host"].clone();
+        assert!(a.load(old, None, "test", true));
+        let before = a.doc().document.clone();
+        a.open_command("chainstays");
+        a.form_select("diagram_view", "plan".into());
+        assert_eq!(a.form().unwrap().field("per_side").unwrap().value, "true");
+        assert_eq!(geo(a)["rear_triangle"]["stays"]["chain_left"]["start_host"], left_host);
+        assert_eq!(a.doc().document, before);
+        let history = steps(a);
+        a.form_instant("per_side", "false");
+        assert_eq!(steps(a), history + 1);
+        assert_eq!(a.form().unwrap().field("per_side").unwrap().value, "false");
+        let repaired = geo(a);
+        let stays = &repaired["rear_triangle"]["stays"];
+        assert_eq!(stays["chain_left"]["start_host"]["fraction"], 0.85);
+        assert_eq!(stays["chain_drive"]["start_host"]["fraction"], 0.15);
+        let starts = &a.doc().drawing.scene["rear_triangle"]["stays"];
+        assert!(starts["chain_left"]["start_mm"][1].as_f64().unwrap() > 0.);
+        assert!(starts["chain_drive"]["start_mm"][1].as_f64().unwrap() < 0.);
+        assert_eq!(geo(a)["rear_triangle"]["stays"]["chain_left"]["bends"].as_array().unwrap().len(), 1);
+    }
+}
+
+#[test]
 fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     let mut h = harness();
     let a = app(&mut h);
