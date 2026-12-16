@@ -1,0 +1,134 @@
+{
+ "diagram.fork.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 420\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M168 9V248M9 273H387\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M160 20V84H153V94H183V84H176V20ZM160 20H176\" stroke=\"#24392d\" stroke-width=\"2.6\"/>\n<path d=\"M155 94Q174 184 218 237L229 233Q183 177 181 94Z\" stroke=\"#24392d\" stroke-width=\"2.6\"/>\n<circle cx=\"222\" cy=\"236\" r=\"5\" stroke=\"#24392d\" stroke-width=\"2.5\"/>\n<path data-if=\"travel_mm\" d=\"M168 96V150L222 206M168 150V120L222 176\" stroke=\"#bccac1\" stroke-width=\"2\" stroke-dasharray=\"5 3\"/>\n<circle data-if=\"travel_mm\" cx=\"222\" cy=\"176\" r=\"5\" stroke=\"#a5b6a8\" stroke-dasharray=\"3 2\"/>\n<circle data-if=\"travel_mm\" cx=\"222\" cy=\"206\" r=\"5\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-d=\"fork_length\" d=\"M168 90L203 77M222 236L257 223\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"fork_length\" d=\"M203 77L257 223M198 79l10 -4M252 225l10 -4\"/>\n<path data-d=\"fork_offset\" d=\"M222 237V245M168 230v15\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"fork_offset\" d=\"M168 245H222M168 240v10M222 240v10M168 236h9v9\"/>\n<path data-d=\"axial_span\" d=\"M168 90H117M221 236H117\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"axial_span\" d=\"M117 90V236M112 90h10M112 236h10\"/>\n<path data-d=\"uncut_steerer\" d=\"M159 20H71M153 90H71\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"uncut_steerer\" d=\"M71 20V90M66 20h10M66 90h10\"/>\n<path data-d=\"steerer_diameter_mm\" d=\"M160 20V12M176 20V12\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"steerer_diameter_mm\" d=\"M160 12H176M160 8v8M176 8v8\"/>\n<path data-d=\"travel_mm\" d=\"M215 176H56M215 236H56\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"travel_mm\" d=\"M56 176V236M51 176h10M51 236h10\"/>\n<path data-d=\"compression_mm\" d=\"M215 206H98M215 236H98\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"compression_mm\" d=\"M98 206V236M93 206h10M93 236h10\"/>\n<path data-d=\"actual_length\" d=\"M168 90L251 51M222 206L305 167\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"actual_length\" d=\"M251 51L305 167M246 53l10 -4M300 169l10 -4\"/>\n<path d=\"M196 276V398M95 365H300M316 278V406\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M186 294H206V316H214V328H275Q289 329 290 343V368H280V340H120V368H110V343Q111 329 126 328H178V316H186Z\" stroke=\"#24392d\" stroke-width=\"2.6\"/>\n<path d=\"M120 362H280V368H120Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<circle cx=\"351\" cy=\"371\" r=\"15\" stroke=\"#24392d\" stroke-width=\"2.6\"/>\n<path d=\"M332 371H370M351 352V390\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"crown_race_seat\" d=\"M178 319V310M214 319V310\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"crown_race_seat\" d=\"M178 310H214M178 305v10M214 305v10\"/>\n<path data-d=\"fork_hub_old_mm\" d=\"M120 365V388M280 365V388\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"fork_hub_old_mm\" d=\"M120 388H280M120 382v12M280 382v12\"/>\n<path data-if=\"travel_mm\" d=\"M106 355H124V368H106ZM276 355H294V368H276Z\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-d=\"fork_blade_diameter_mm\" d=\"M105 351H125M110 346v10M120 346v10\"/>\n<path data-d=\"fork_axle_diameter_mm\" d=\"M351 356H379M351 386H379\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"fork_axle_diameter_mm\" d=\"M379 356V386M374 356h10M374 386h10\"/>\n</svg>"
+ },
+ "diagram.fork.marks": {
+  "*": "fork_length 0.6250 0.2929;fork_offset 0.6000 0.6262;steerer_diameter_mm 0.5375 0.0762;fork_hub_old_mm 0.2050 0.9357;fork_axle_diameter_mm 0.9450 0.7833;fork_blade_diameter_mm 0.1900 0.7905;travel_mm 0.0650 0.4429;compression_mm 0.1800 0.5929;actual_length 0.8525 0.3262;axial_span 0.2200 0.3000;crown_race_seat 0.6400 0.7714;uncut_steerer 0.1050 0.1238"
+ },
+ "diagram.fork.fork_length": {
+  "it": "In linea retta dal centro dell’asse alla sede della ralla. Nella forcella ammortizzata si misura a tutta estensione.",
+  "en": "Straight from the axle centre to the crown-race seat. A suspension fork is measured fully extended.",
+  "de": "Gerade von der Achsmitte zum Gabelkonussitz. Bei Federgabeln gilt die volle Ausfederung.",
+  "es": "En línea recta del centro del eje al asiento de la pista. En una horquilla con suspensión se mide en extensión total.",
+  "fr": "En ligne droite du centre de l’axe à la portée du cône. Une fourche suspendue se mesure en pleine extension.",
+  "pt": "Em linha reta do centro do eixo ao assento da pista. Numa forqueta com suspensão mede-se em extensão total."
+ },
+ "diagram.fork.axial_span": {
+  "it": "Dalla sede della ralla alla proiezione del centro dell’asse sul cannotto, lungo l’asse di sterzo.",
+  "en": "Along the steering axis from the crown-race seat to the perpendicular projection of the axle centre.",
+  "de": "Entlang der Lenkachse vom Gabelkonussitz bis zum Lotfußpunkt der Achsmitte.",
+  "es": "A lo largo del eje de dirección, del asiento de la pista a la proyección perpendicular del centro del eje.",
+  "fr": "Le long de l’axe de direction, de la portée du cône à la projection perpendiculaire du centre de l’axe.",
+  "pt": "Ao longo do eixo de direção, do assento da pista à projeção perpendicular do centro do eixo."
+ },
+ "diagram.fork.fork_offset": {
+  "it": "Dal centro dell’asse ruota all’asse di sterzo, in perpendicolare.",
+  "en": "From the wheel axle centre to the steering axis, perpendicular to that axis.",
+  "de": "Von der Radachsmitte senkrecht zur Lenkachse.",
+  "es": "Del centro del eje de la rueda al eje de dirección, en perpendicular.",
+  "fr": "Du centre de l’axe de la roue à l’axe de direction, à la perpendiculaire.",
+  "pt": "Do centro do eixo da roda ao eixo de direção, na perpendicular."
+ },
+ "diagram.fork.steerer_diameter_mm": {
+  "it": "Diametro esterno del cannotto nel punto in cui lo stringe l’attacco.",
+  "en": "Outside diameter of the upper steerer at the stem clamp.",
+  "de": "Außendurchmesser des Gabelschafts an der Vorbauklemmung.",
+  "es": "Diámetro exterior del tubo de dirección donde lo abraza la potencia.",
+  "fr": "Diamètre extérieur du pivot au niveau du serrage de la potence.",
+  "pt": "Diâmetro externo do tubo de direção no aperto do avanço."
+ },
+ "diagram.fork.fork_hub_old_mm": {
+  "it": "Tra le battute interne dei forcellini, lungo l’asse del mozzo.",
+  "en": "Between the inner dropout faces, along the hub axle.",
+  "de": "Zwischen den inneren Anlageflächen der Ausfallenden entlang der Nabenachse.",
+  "es": "Entre las caras interiores de las punteras, a lo largo del eje del buje.",
+  "fr": "Entre les faces intérieures des pattes, le long de l’axe du moyeu.",
+  "pt": "Entre as faces internas das ponteiras, ao longo do eixo do cubo."
+ },
+ "diagram.fork.fork_axle_diameter_mm": {
+  "it": "Diametro dell’asse o dell’apertura che lo accoglie, visto di testa.",
+  "en": "Diameter across the axle or its dropout opening, seen end-on.",
+  "de": "Durchmesser der Achse oder ihrer Aufnahme, von der Stirnseite gesehen.",
+  "es": "Diámetro del eje o de su abertura en la puntera, visto desde el extremo.",
+  "fr": "Diamètre de l’axe ou de son logement dans la patte, vu en bout.",
+  "pt": "Diâmetro do eixo ou do seu alojamento na ponteira, visto de topo."
+ },
+ "diagram.fork.fork_blade_diameter_mm": {
+  "it": "Diametro esterno di uno stelo. Nella forcella ammortizzata si misura sullo stelo scorrevole.",
+  "en": "Outside diameter across one blade, or across a stanchion on a suspension fork.",
+  "de": "Außendurchmesser eines Gabelbeins oder des Standrohrs bei einer Federgabel.",
+  "es": "Diámetro exterior de una pata o de una barra en una horquilla con suspensión.",
+  "fr": "Diamètre extérieur d’un fourreau, ou d’un plongeur sur une fourche suspendue.",
+  "pt": "Diâmetro externo de uma perna ou de uma haste numa forqueta com suspensão."
+ },
+ "diagram.fork.travel_mm": {
+  "it": "Corsa totale, dall’asse a tutta estensione all’asse a fine corsa, parallela al cannotto.",
+  "en": "Full axle movement from fully extended to bottomed out, parallel to the steerer.",
+  "de": "Gesamter Achsweg vom ausgefederten bis zum eingefederten Anschlag, parallel zum Gabelschaft.",
+  "es": "Recorrido total del eje, de la extensión completa al tope de compresión, paralelo al tubo de dirección.",
+  "fr": "Course totale de l’axe, de la pleine extension à la butée, parallèle au pivot.",
+  "pt": "Curso total do eixo, da extensão total ao fim de curso, paralelo ao tubo de direção."
+ },
+ "diagram.fork.compression_mm": {
+  "it": "Dallo zero di corsa alla posizione montata dell’asse, parallela al cannotto.",
+  "en": "From the fully extended axle position to the mounted position, parallel to the steerer.",
+  "de": "Von der ausgefederten zur eingebauten Achslage, parallel zum Gabelschaft.",
+  "es": "De la posición del eje en extensión completa a la posición montada, paralelo al tubo de dirección.",
+  "fr": "De la position de l’axe en pleine extension à sa position montée, parallèle au pivot.",
+  "pt": "Da posição do eixo em extensão total à posição montada, paralelo ao tubo de direção."
+ },
+ "diagram.fork.actual_length": {
+  "it": "In linea retta dal centro dell’asse in posizione montata alla sede della ralla.",
+  "en": "Straight from the axle centre in the mounted position to the crown-race seat.",
+  "de": "Gerade von der Achsmitte in Einbaulage zum Gabelkonussitz.",
+  "es": "En línea recta del centro del eje en posición montada al asiento de la pista.",
+  "fr": "En ligne droite du centre de l’axe en position montée à la portée du cône.",
+  "pt": "Em linha reta do centro do eixo na posição montada ao assento da pista."
+ },
+ "diagram.fork.crown_race_seat": {
+  "it": "Diametro esterno della sede della ralla, subito sopra la corona.",
+  "en": "Outside diameter of the crown-race seat just above the crown.",
+  "de": "Außendurchmesser des Gabelkonussitzes direkt über der Gabelkrone.",
+  "es": "Diámetro exterior del asiento de la pista, justo encima de la corona.",
+  "fr": "Diamètre extérieur de la portée du cône, juste au-dessus du té.",
+  "pt": "Diâmetro externo do assento da pista, logo acima da coroa."
+ },
+ "diagram.fork.uncut_steerer": {
+  "it": "Dalla sede della ralla all’estremità del cannotto non tagliato, lungo il suo asse.",
+  "en": "Along the steerer from the crown-race seat to the uncut end.",
+  "de": "Entlang des Gabelschafts vom Konussitz bis zum ungekürzten Ende.",
+  "es": "A lo largo del tubo de dirección, del asiento de la pista al extremo sin cortar.",
+  "fr": "Le long du pivot, de la portée du cône à l’extrémité non coupée.",
+  "pt": "Ao longo do tubo de direção, do assento da pista à extremidade sem corte."
+ },
+ "diagram.headset.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 320\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M199 9V308\" stroke=\"#a5b6a8\" stroke-dasharray=\"6 4\"/>\n<path d=\"M179 22H219V288H179Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M142 18H254V45H219V26H179V45H142Z\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path d=\"M161 45H237V65H161ZM155 65H243V83H155ZM158 83H240V100H158Z\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M158 100H240L264 130H134Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.4\"/>\n<path d=\"M129 130H166V233H129ZM232 130H270V233H232Z\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path d=\"M132 233H267L244 280H155Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M151 280H245L260 303H138Z\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path data-d=\"lower_headset_stack\" d=\"M270 233H305M245 280H305\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"lower_headset_stack\" d=\"M305 233V280M299 233h12M299 280h12\"/>\n<path data-d=\"upper_headset_stack_mm\" d=\"M240 100H305M266 130H305\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"upper_headset_stack_mm\" d=\"M305 100V130M299 100h12M299 130h12\"/>\n<path data-d=\"spacer_stack_mm\" d=\"M250 45H305M240 100H305\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"spacer_stack_mm\" d=\"M305 45V100M299 45h12M299 100h12\"/>\n</svg>"
+ },
+ "diagram.headset.marks": {
+  "*": "lower_headset_stack 0.8350 0.8000;upper_headset_stack_mm 0.8700 0.4062;spacer_stack_mm 0.8625 0.1750"
+ },
+ "diagram.headset.lower_headset_stack": {
+  "it": "Dalla sede della ralla alla faccia inferiore del tubo sterzo, lungo il cannotto.",
+  "en": "Along the steerer from the crown-race seat to the bottom face of the head tube.",
+  "de": "Entlang des Gabelschafts vom Gabelkonussitz bis zur Unterkante des Steuerrohrs.",
+  "es": "A lo largo del tubo de dirección, desde el asiento de la pista a la cara inferior de la pipa.",
+  "fr": "Le long du pivot, de la portée du cône à la face inférieure de la douille.",
+  "pt": "Ao longo do tubo de direção, do assento da pista à face inferior da caixa de direção."
+ },
+ "diagram.headset.upper_headset_stack_mm": {
+  "it": "Dalla faccia superiore del tubo sterzo alla sommità del coperchio della serie sterzo, lungo il cannotto.",
+  "en": "Along the steerer from the top face of the head tube to the top of the headset cover.",
+  "de": "Entlang des Gabelschafts von der Steuerrohr-Oberkante bis zur Oberkante der Steuersatzabdeckung.",
+  "es": "A lo largo del tubo de dirección, de la cara superior de la pipa a la parte alta de la tapa de dirección.",
+  "fr": "Le long du pivot, de la face supérieure de la douille au dessus du capot de direction.",
+  "pt": "Ao longo do tubo de direção, da face superior da caixa de direção ao topo da tampa."
+ },
+ "diagram.headset.spacer_stack_mm": {
+  "it": "Altezza totale degli anelli tra il coperchio della serie sterzo e la faccia inferiore dell’attacco.",
+  "en": "Total height of the rings between the headset cover and the underside of the stem.",
+  "de": "Gesamthöhe der Ringe zwischen Steuersatzabdeckung und Unterseite des Vorbaus.",
+  "es": "Altura total de los anillos entre la tapa de dirección y la cara inferior de la potencia.",
+  "fr": "Hauteur totale des bagues entre le capot de direction et le dessous de la potence.",
+  "pt": "Altura total dos anéis entre a tampa da caixa de direção e a face inferior do avanço."
+ }
+}

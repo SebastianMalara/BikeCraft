@@ -24,6 +24,7 @@ const STRIP: f32 = 32.0;
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
+    let id = if matches!(id, "own_fork" | "own_fork_axial") { "fork" } else { id };
     lang.t(&format!("diagram.{id}.{part}"))
 }
 
@@ -41,6 +42,24 @@ fn mark(marks: &str, key: &str) -> Option<[f32; 2]> {
         (part.next()? == key).then_some(())?;
         Some([part.next()?.parse().ok()?, part.next()?.parse().ok()?])
     })
+}
+
+/// The same fork art serves the mounted fork, the library and its printed card.
+pub(super) fn fork_art(lang: Lang, keys: &[&str]) -> String {
+    text(lang, "fork", "svg")
+        .lines()
+        .filter(|line| {
+            line.split_once(r#"data-d=""#)
+                .or_else(|| line.split_once(r#"data-if=""#))
+                .and_then(|(_, tail)| tail.split('"').next())
+                .is_none_or(|key| keys.contains(&key))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub(super) fn fork_mark(lang: Lang, key: &str) -> Option<[f32; 2]> {
+    mark(text(lang, "fork", "marks"), key)
 }
 
 /// A slot's caption: its datum, and when the panel reads on the frame axes the note that
@@ -176,8 +195,12 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
     let lit = stored_hot.filter(|&i| i < slots.len() && !focus_moved).or(focused);
-    let svg = text(lang, id, "svg");
-    let svg = lit.map_or_else(|| svg.to_owned(), |i| lit_svg(svg, slots[i].key));
+    let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
+        Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
+    } else {
+        Cow::Borrowed(text(lang, id, "svg"))
+    };
+    let svg = if let Some(i) = lit { Cow::Owned(lit_svg(&svg, slots[i].key)) } else { svg };
     let img = form_svg(ui, options, "", &svg, height, false);
     let marks = text(lang, id, "marks");
     let (hover, clicked) = if chips {
@@ -305,6 +328,54 @@ mod tests {
                 for second in &targets[i + 1..] {
                     assert!(!first.intersects(*second), "{first:?} overlaps {second:?}");
                 }
+            }
+        }
+    }
+    #[test]
+    fn front_end_diagram_variants_have_localized_datums_and_separate_targets() {
+        let suspension = [
+            "fork_length",
+            "fork_offset",
+            "steerer_diameter_mm",
+            "fork_hub_old_mm",
+            "fork_axle_diameter_mm",
+            "fork_blade_diameter_mm",
+            "travel_mm",
+            "compression_mm",
+            "actual_length",
+        ];
+        let own = [
+            "fork_length",
+            "axial_span",
+            "fork_offset",
+            "steerer_diameter_mm",
+            "fork_hub_old_mm",
+            "fork_axle_diameter_mm",
+            "crown_race_seat",
+            "uncut_steerer",
+        ];
+        let headset = ["lower_headset_stack", "upper_headset_stack_mm", "spacer_stack_mm"];
+        for (id, keys, size) in [
+            ("fork", suspension.as_slice(), vec2(173., 182.)),
+            ("fork", own.as_slice(), vec2(173., 182.)),
+            ("headset", headset.as_slice(), vec2(170., 136.)),
+        ] {
+            let svg = if id == "fork" { fork_art(Lang::It, keys) } else { text(Lang::It, id, "svg").to_string() };
+            let guides = annotated(&svg);
+            assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())));
+            let marks = text(Lang::It, id, "marks");
+            let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+            let mut placed = Vec::new();
+            for key in keys {
+                assert!(guides.iter().any(|(guide, _)| guide == key), "{key} is drawn");
+                assert!(Lang::ALL.iter().all(|l| l.has(&format!("diagram.{id}.{key}"))), "{key} is localized");
+                let [x, y] = mark(marks, key).unwrap();
+                let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                let target = Rect::from_center_size(centre, vec2(24., 24.));
+                for (other_key, other) in &placed {
+                    assert!(!target.intersects(*other), "{key} overlaps {other_key}");
+                }
+                placed.push((key, target));
             }
         }
     }

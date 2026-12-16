@@ -129,17 +129,29 @@ fn fork(c: &Ctx) -> Form {
     if !supported(c, &mut form) {
         return form;
     }
+    form.diagram = Some("fork");
     let doc = &c.app.doc().document;
     let front = &doc["front_end"];
+    let mounted = !front.is_null();
     let suspension = &front["suspension"];
-    frame_field(c, &mut form, "fork_length", Anchor::Between("fork_crown", "front_axle"));
-    frame_field(c, &mut form, "fork_offset", Anchor::Point("front_axle"));
-    form.highlight.push(("fork_crown", "front_axle"));
-    if front.is_null() {
+    let length_label = if suspension.is_object() { "geometry.extendedFork" } else { "geometry.field.fork_length" };
+    for (letter, key, label) in [('A', "fork_length", length_label), ('B', "fork_offset", "geometry.field.fork_offset")] {
+        form.push(c.num(key, label, Unit::Mm, c.geometry()[key].as_f64()).letter(letter).enabled(!c.locked()));
+    }
+    if !mounted {
         action(c, &mut form, "mount_front", "equipment.attachFront");
-    } else {
-        labelled_numbers(c, &mut form, front, "front", &["steerer_diameter_mm", "fork_blade_diameter_mm", "fork_hub_old_mm"]);
-        numbers(c, &mut form, front, &[("fork_axle_diameter_mm", "front.axleDiameter")]);
+    }
+    for (letter, key, label) in [
+        ('C', "steerer_diameter_mm", "front.steerer_diameter_mm"),
+        ('D', "fork_hub_old_mm", "front.fork_hub_old_mm"),
+        ('E', "fork_axle_diameter_mm", "front.axleDiameter"),
+        ('F', "fork_blade_diameter_mm", "front.fork_blade_diameter_mm"),
+    ] {
+        let field =
+            if mounted { c.num(key, label, Unit::Mm, front[key].as_f64()) } else { Field::new(key, c.t(label), Kind::Info, c.mm(None)) };
+        form.push(field.letter(letter));
+    }
+    if mounted {
         form.push(choice(
             c,
             "fork_type",
@@ -148,10 +160,12 @@ fn fork(c: &Ctx) -> Form {
             if suspension.is_null() { "rigid" } else { "suspension" },
         ));
         if suspension.is_object() {
-            labelled_numbers(c, &mut form, suspension, "front", &["travel_mm", "compression_mm"]);
+            for (letter, key) in [('G', "travel_mm"), ('H', "compression_mm")] {
+                form.push(c.num(key, &format!("front.{key}"), Unit::Mm, suspension[key].as_f64()).letter(letter));
+            }
             let resolved = &c.scene()["front_end"]["suspension"];
             if let Some(length) = resolved["crown_to_axle_mm"].as_f64() {
-                form.info("actual_length", &c.t("geometry.field.fork_length"), c.mm(Some(length)));
+                form.push(Field::new("actual_length", c.t("geometry.field.fork_length"), Kind::Info, c.mm(Some(length))).letter('I'));
             }
         }
         let hub = match c.scene()["front_hub_fit"].as_str() {
@@ -183,14 +197,16 @@ fn headset(c: &Ctx) -> Form {
     if !supported(c, &mut form) {
         return form;
     }
-    frame_field(c, &mut form, "lower_headset_stack", Anchor::Between("head_bottom", "fork_crown"));
-    form.highlight.push(("head_bottom", "fork_crown"));
+    form.diagram = Some("headset");
+    let key = "lower_headset_stack";
+    form.push(c.num(key, "geometry.field.lower_headset_stack", Unit::Mm, c.geometry()[key].as_f64()).letter('A').enabled(!c.locked()));
     let front = &c.app.doc().document["front_end"];
     if front.is_null() {
         action(c, &mut form, "mount_front", "equipment.attachFront");
     } else {
-        labelled_numbers(c, &mut form, front, "front", &["upper_headset_stack_mm", "spacer_stack_mm"]);
-        mark(&mut form, "upper_headset_stack_mm", Anchor::Point("head_top"));
+        for (letter, key) in [('B', "upper_headset_stack_mm"), ('C', "spacer_stack_mm")] {
+            form.push(c.num(key, &format!("front.{key}"), Unit::Mm, front[key].as_f64()).letter(letter));
+        }
     }
     inspector(c, &mut form, &["headset"]);
     form
