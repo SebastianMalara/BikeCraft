@@ -78,6 +78,10 @@ impl Study {
         if self == Self::LongJohn {
             input["handlebar_deg"] = json!(0);
         }
+        if self == Self::Power && !has_down_tube(doc) {
+            // The engine default hangs the battery on the down tube.
+            input[CONFIG]["battery_mount"] = json!("none");
+        }
         input
     }
 }
@@ -91,7 +95,7 @@ pub const PANELS: &[Panel] = &[
 ];
 
 const fn study_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
-    Panel { cmd, frame_lock: false, build, apply: validate, instant: no_instant, action }
+    Panel { cmd, frame_lock: false, build, apply: validate, instant, action }
 }
 
 /// A project that carries a suspension kinematics study (K1) lists it under
@@ -491,6 +495,24 @@ const POWER_BATTERY: &[Number] = &[
     ("battery_gap_mm", Mm),
 ];
 
+/// The motor drawing's letters, in the order of the fields.
+const POWER_LETTERS: [(&str, char); 14] = [
+    ("rotation_deg", 'A'),
+    ("housing_length_mm", 'B'),
+    ("housing_width_mm", 'C'),
+    ("housing_height_mm", 'D'),
+    ("housing_center_x_mm", 'E'),
+    ("housing_center_z_mm", 'F'),
+    ("output_x_mm", 'G'),
+    ("output_z_mm", 'H'),
+    ("output_chainline_mm", 'I'),
+    ("battery_length_mm", 'J'),
+    ("battery_width_mm", 'K'),
+    ("battery_height_mm", 'L'),
+    ("battery_station_pct", 'M'),
+    ("battery_gap_mm", 'N'),
+];
+
 fn build(ctx: &Ctx, study: Study) -> Form {
     let mut form = Form { window: true, ..Form::default() };
     let inputs = study.inputs(ctx);
@@ -508,13 +530,19 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         );
     }
     let solved = preview(ctx, study, &inputs);
+    let shown_error = ctx.app.panel().and_then(|p| p.error.as_ref());
     if let Err(error) = &solved {
-        form.notes.push(error.clone());
-        if study != Study::Longtail {
+        let message = engine_error(ctx, error);
+        if shown_error != Some(&message) {
+            form.notes.push(message);
+        }
+        if !matches!(study, Study::Longtail | Study::Power) {
             return form;
         }
     }
-    let result = solved.as_ref().ok().map(|p| &p.result);
+    // The motor's readings are not shown beside an error: they would be the last good ones.
+    let stale = study == Study::Power && shown_error.is_some();
+    let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
     let config = result.map_or(&inputs[CONFIG], |value| &value[CONFIG]);
     match study {
         Study::LongJohn => {
@@ -532,6 +560,16 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 "power.kind",
                 &[("mid_drive", "power.mid"), ("gearbox", "power.gearbox"), ("motor_gearbox", "power.motorGearbox")],
             );
+            // The drawing of the numbers below, one letter each (`forms/diagram.rs`).
+            // It follows the battery support: a drawing without a battery, or on the outer side
+            // or on a rack, shows that (`motor` and its variants, `shell-diagram-motor.json`).
+            let drawing = match config["battery_mount"].as_str().unwrap_or_default() {
+                "none" => "motor-none",
+                "downtube_outer" => "motor-outer",
+                "rear_rack" => "motor-rack",
+                _ => "motor",
+            };
+            form.diagram = Some(drawing);
             num(ctx, &mut form, config, "rotation_deg", "power.rotation", Deg);
         }
     }
@@ -587,24 +625,48 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             form.heading(&ctx.t("power.housing"));
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_HOUSING);
             form.heading(&ctx.t("power.battery"));
-            choice(
-                ctx,
-                &mut form,
-                config,
-                "battery_mount",
-                "power.mount",
-                &[
-                    ("none", "power.none"),
-                    ("downtube_inner", "power.inner"),
-                    ("downtube_outer", "power.outer"),
-                    ("rear_rack", "power.rack"),
-                ],
-            );
+            let mounts: &[(&str, &str)] = if has_down_tube(doc) {
+                &[("none", "power.none"), ("downtube_inner", "power.inner"), ("downtube_outer", "power.outer"), ("rear_rack", "power.rack")]
+            } else {
+                &[("none", "power.none"), ("rear_rack", "power.rack")]
+            };
+            // Picking a support checks it at once, with the other typed values (`instant`).
+            let options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect();
+            let mount = config["battery_mount"].as_str().unwrap_or_default();
+            let mut choice = ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant);
+            if mount == "none" {
+                choice = choice.hint(ctx.t("power.noBatteryHint"));
+            }
+            form.push(choice);
+            let first = form.fields.len();
             numbers(ctx, &mut form, config, "special.power-unit.", POWER_BATTERY);
+            for field in form.fields[first..].iter_mut().filter(|_| mount == "none") {
+                field.enabled = false;
+            }
+            // A greyed field has no letter: it is not on the drawing either.
+            for field in form.fields.iter_mut().filter(|f| f.enabled) {
+                field.letter = POWER_LETTERS.iter().find(|(key, _)| *key == field.key).map(|&(_, letter)| letter);
+            }
         }
     }
     form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, ""));
     form
+}
+
+/// Front-cargo and other special topologies leave the standard down tube out.
+fn has_down_tube(doc: &Value) -> bool {
+    engine::geometry(doc)["topology"]["omit_down_tube"] != true
+}
+
+/// The engine words the study window shows; the rest pass through unchanged.
+fn engine_error(ctx: &Ctx, error: &str) -> String {
+    if error.contains("down tube is absent") {
+        ctx.t("power.noDownTube")
+    } else if error.contains("requires a configured rear rack") {
+        ctx.t("special.power.rackError")
+    } else {
+        error.to_owned()
+    }
 }
 
 fn result_table(ctx: &Ctx, form: &mut Form, key: &str, columns: &[&str], rows: Vec<Vec<String>>) {
@@ -701,8 +763,12 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
 fn edited_inputs(ctx: &Ctx, study: Study, edits: impl IntoIterator<Item = (String, Value)>) -> Result<Value, String> {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
-        let baseline = preview(ctx, study, &inputs)?;
-        inputs[CONFIG] = baseline.result[CONFIG].clone();
+        // A stored study that fails keeps its configuration, so an edit can repair it.
+        match preview(ctx, study, &inputs) {
+            Ok(baseline) => inputs[CONFIG] = baseline.result[CONFIG].clone(),
+            Err(_) if ctx.sel.contains_key(&study.input_key(ctx)) => {}
+            Err(error) => return Err(error),
+        }
     }
     for (key, mut value) in edits {
         if key == "handlebar_deg" {
@@ -739,7 +805,7 @@ fn validate(draft: &Draft) -> Outcome {
     let Some(study) = Study::from_command(draft.cmd) else { return Ok(None) };
     let ctx = Ctx { lang: draft.app.lang(), units: draft.app.settings.units, app: draft.app, sel: draft.sel };
     let inputs = edited_inputs(&ctx, study, draft.edits.iter().map(|(field, value)| (field.key.clone(), value.clone())))?;
-    preview(&ctx, study, &inputs)?;
+    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
     Ok(None)
 }
 
@@ -754,8 +820,28 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
+    let edits = typed_edits(&ctx, &form, &panel.draft)?;
+    let inputs = edited_inputs(&ctx, study, edits)?;
+    let solved = preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
+    if key == APPLY_PROJECT {
+        let next = apply_project(app, study, &solved)?;
+        if study.family().is_some() {
+            app.close_panel();
+        }
+        return Ok(Some(next));
+    }
+    let slot = study.input_key(&ctx);
+    if let Some(panel) = app.panel_mut() {
+        panel.sel.insert(slot, inputs.to_string());
+    }
+    app.reset_draft();
+    Ok(None)
+}
+
+/// The values the user typed or picked in the window, parsed.
+fn typed_edits(ctx: &Ctx, form: &Form, draft: &[String]) -> Result<Vec<(String, Value)>, String> {
     let mut edits = Vec::new();
-    for (field, text) in form.fields.iter().zip(&panel.draft) {
+    for (field, text) in form.fields.iter().zip(draft) {
         let text = text.trim();
         if field.behaviour != Behaviour::Draft || !field.enabled || text == field.value {
             continue;
@@ -772,21 +858,26 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         };
         edits.push((field.key.clone(), value));
     }
+    Ok(edits)
+}
+
+/// A support picked in the window: keep it with the typed values and check the
+/// study now, so the message shows (or goes) at once. A failing pick stays in the
+/// window, so the user sees what failed and can pick again.
+fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    let Some(panel) = app.panel() else { return Ok(None) };
+    let Some(study) = Study::from_command(panel.cmd) else { return Ok(None) };
+    let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
+    let mut edits = typed_edits(&ctx, &build(&ctx, study), &panel.draft)?;
+    edits.push((key.to_owned(), json!(value)));
     let inputs = edited_inputs(&ctx, study, edits)?;
-    let solved = preview(&ctx, study, &inputs)?;
-    if key == APPLY_PROJECT {
-        let next = apply_project(app, study, &solved)?;
-        if study.family().is_some() {
-            app.close_panel();
-        }
-        return Ok(Some(next));
-    }
+    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &error));
     let slot = study.input_key(&ctx);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(slot, inputs.to_string());
     }
     app.reset_draft();
-    Ok(None)
+    checked.map(|()| None)
 }
 
 fn apply_project(app: &BikeCraftApp, study: Study, solved: &Preview) -> Result<Value, String> {

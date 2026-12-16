@@ -116,7 +116,9 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     let status = status.map_or("", String::as_str);
     if error != live.previous_error {
         error.clone_into(&mut live.previous_error);
-        if !error.is_empty() {
+        if error.is_empty() {
+            live.alert.clear(); // Do not leave the old error for a screen reader to find.
+        } else {
             live.alert(error);
         }
     }
