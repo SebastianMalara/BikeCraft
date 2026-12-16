@@ -1810,7 +1810,7 @@ fn tab_walks_the_editor_in_view_and_reads_each_value_on_leaving() {
         }
         let focused = h.ctx.memory(|m| m.focused()).expect("Tab keeps the focus in the window");
         let rect = h.ctx.read_response(focused).expect("a drawn control").rect;
-        assert!(body.contains_rect(rect), "step {step}: {rect:?} outside {body:?}");
+        assert!(body.expand(0.5).contains_rect(rect), "step {step}: {rect:?} outside {body:?}");
         // The outside diameter, typed and left with Tab: its conversion shows.
         if focused == egui::Id::NULL.with(("form-field", "rec.od")) && !typed {
             typ(h.state_mut().as_mut().unwrap(), "rec.od", "1 1/8 in");

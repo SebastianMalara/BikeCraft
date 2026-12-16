@@ -13,7 +13,7 @@ use crate::engine::Engine;
 use crate::forms::diagram::{self, Slot, Spec};
 use crate::forms::tubi::section;
 use crate::forms::{ciclista::assisted, Behaviour, Kind};
-use crate::workspace::{header_drag, panel_header, resize_handle, window_moves, Moving};
+use crate::workspace::{card, panel_header, window_moves};
 
 /// An action a window uses as its Apply button when its edits are local to the
 /// window (for example, recalculating a study).
@@ -53,22 +53,32 @@ const ROW_STEP: f32 = 34.0;
 /// The reference caption and its ground/frame switch on top of Dimensioni principali.
 const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
 
-/// The open panel's content height (the §3.7 layout caps it and the body
-/// scrolls), and whether its form opens as a window (then it takes no side-panel
-/// room: Fit view and the dimension labels use the whole work area). The height
-/// is the one measured on the last frame; the estimate only sizes the first one.
-pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
-    if app.panel().is_some_and(|p| p.study.is_some() || matches!(p.cmd, crate::app::DRIVE_CONFIG | "size_run")) {
-        return (0.0, true);
+#[derive(Default)]
+pub(crate) struct CardContent {
+    pub height: f32,
+    pub wide: bool,
+    pub modal: bool,
+    pub drawing: bool,
+}
+
+pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
+    if app.panel().is_some_and(|p| matches!(p.cmd, crate::app::DRIVE_CONFIG | "size_run")) {
+        return CardContent { modal: true, ..Default::default() };
+    }
+    if app.panel().is_some_and(|p| p.study.is_some()) {
+        return CardContent { height: 560.0, wide: true, drawing: true, ..Default::default() };
     }
     let measured = app.panel().and_then(|p| p.measured);
     if let Some(form) = app.form() {
-        if form.window {
-            return (0.0, true);
-        }
-        return (measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 10.0 + form_height(&form) + 12.0 + panels::FOOTER_HEIGHT), false);
+        let height = measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 22.0 + form_height(&form) + panels::FOOTER_HEIGHT);
+        let drawing = form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
+        return CardContent { height, wide: form.window, drawing, ..Default::default() };
     }
-    (measured.unwrap_or_else(|| content_height(app)), false)
+    CardContent {
+        height: measured.unwrap_or_else(|| content_height(app)),
+        drawing: app.panel().is_some_and(|p| p.cmd == "primary"),
+        ..Default::default()
+    }
 }
 
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
@@ -162,13 +172,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     widgets::paint_card(ui, rect, &t);
+    ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
     panel_header(ui, &t, rect, icon, title);
 
-    // Header: drag to move or dock on the other edge (rule 6), collapse, close.
-    let head = Rect::from_min_max(rect.min, pos2(rect.right() - 68.0, rect.top() + panels::HEADER_HEIGHT));
-    if mode == ParamsMode::Floating || mode == ParamsMode::Collapsed {
-        header_drag(app, ui, head, rect, Moving::Params);
-    }
+    card::controls(app, ui, rect, title, false);
     let collapsed = mode == ParamsMode::Collapsed;
     let cb = Rect::from_min_size(pos2(rect.right() - 66.0, rect.top() + 6.0), vec2(28.0, 28.0));
     if mode != ParamsMode::Sheet
@@ -194,9 +201,6 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     if collapsed {
         return;
-    }
-    if mode == ParamsMode::Floating {
-        resize_handle(app, ui, rect, false);
     }
 
     // Footer, always visible.
@@ -235,20 +239,21 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         n.set_role(egui::Role::Region);
         n.set_label(title);
     });
-    if app.panel().is_some_and(|p| p.measured.is_none() && p.focus.is_none()) {
-        child.response().request_focus();
-    }
+    card::focus_on_open(app, &child, &child.response());
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);
     let diagram_top = child.cursor().top();
-    let drawing = form.as_ref().and_then(|form| form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet));
+    let drawing = form.as_ref().and_then(|form| {
+        pinned_schematic(app, &mut child, form);
+        form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet)
+    });
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(form) = &form {
-            form_panel(app, ui, form, mode == ParamsMode::Sheet, body.height(), drawing.and_then(|d| d.datum));
+            form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing.and_then(|d| d.datum));
         } else if let Some(id) = target {
             reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
@@ -305,32 +310,24 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
 }
 
-pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
+pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
     let ctx = ui.ctx();
     let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
-    let area = egui::Modal::default_area(id).fade_in(false);
-    // The shell consumes Esc first. An active editor normally just loses
-    // focus there, so also honor the original event for the study window.
-    if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
-        app.dismiss_panel();
-        if app.panel().is_none() {
-            return;
-        }
-    }
-    // Remembered width and place (§3.7), clamped on screen.
+    let layout = app.probe.layout;
+    let card = layout.and_then(|l| l.params);
+    let modal = card.is_none();
     let screen = ctx.content_rect();
     let mut prefs = app.prefs();
-    let wanted = app.panel().and_then(|p| p.measured);
-    let wanted =
-        wanted.unwrap_or_else(|| form.map_or(screen.height(), |f| panels::HEADER_HEIGHT + 22.0 + form_height(f) + panels::FOOTER_HEIGHT));
-    let placed = panels::window_rect(screen, &prefs, wanted);
-    let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
-    let size = placed.size();
+    let placed = card.unwrap_or_else(|| {
+        let wanted = app
+            .panel()
+            .and_then(|p| p.measured)
+            .unwrap_or_else(|| form.map_or(screen.height(), |f| panels::HEADER_HEIGHT + 22.0 + form_height(f) + panels::FOOTER_HEIGHT));
+        panels::window_rect(screen, &prefs, wanted)
+    });
     let t = app.tokens;
     let lang = app.lang();
-    egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
-        // Allocate first so the fixed-size card and the modal's hit region agree.
-        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut show = |app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect| {
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
@@ -344,10 +341,18 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
                 n.set_busy();
             });
         }
-        let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
-        window_moves(ui, &t, "form", head, rect, &mut prefs);
-        if prefs != app.prefs() {
-            app.set_prefs(prefs);
+        if modal {
+            let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
+            window_moves(ui, &t, "form", head, rect, &mut prefs);
+            if prefs != app.prefs() {
+                app.set_prefs(prefs);
+            }
+        } else {
+            ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+                n.set_role(egui::Role::Group);
+                n.set_label(title);
+            });
+            card::controls(app, ui, rect, title, true);
         }
         // The × is drawn after the content, so the first Tab goes to the content.
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
@@ -384,10 +389,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
         if app.panel().is_some_and(|p| p.cmd == "power_unit") {
             child.label(egui::RichText::new(lang.t("study.powerClearance")).size(size::FONT_SMALL).color(t.text));
         }
-        let drawing = form_diagram(app, &mut child, form, opened, body.height(), screen.width() < 460.0);
+        pinned_schematic(app, &mut child, form);
+        let drawing = form_diagram(app, &mut child, form, opened, body.height(), layout.is_some_and(|l| l.forced_sheet));
         let pinned_height = child.cursor().top() - pinned_top;
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, false, body.height(), drawing.and_then(|d| d.datum));
+            form_panel(app, ui, form, rect.width() >= 460.0, drawing.and_then(|d| d.datum));
         });
         if let Some(index) = drawing.and_then(|d| d.clicked) {
             focus_next_frame(app, &child, index);
@@ -423,7 +429,22 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
         if app.panel().is_some() {
             close_box(app, ui);
         }
-    });
+    };
+    if modal {
+        let area = egui::Modal::default_area(id).fade_in(false).fixed_pos(placed.min);
+        if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
+            app.dismiss_panel();
+            if app.panel().is_none() {
+                return;
+            }
+        }
+        egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(placed.size(), Sense::hover());
+            show(app, ui, rect);
+        });
+    } else {
+        show(app, ui, placed);
+    }
 }
 
 /// Esc pressed this frame without modifiers, even when the shell already
@@ -450,48 +471,26 @@ pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer:
         && app.pending_cmd.is_none()
 }
 
-pub(crate) fn kinematics_window_id(doc_id: u64) -> Id {
-    Id::unique(("form-window", doc_id, Some(crate::app::KINEMATICS)))
-}
-
 /// The suspension kinematics study (K1) in the shared window frame: the shell
 /// places it, routes Esc, × and Cancel through the pending-changes question and
 /// sends Apply through [`BikeCraftApp::apply_kinematics`] and Detach through
 /// [`BikeCraftApp::detach_kinematics`] (one undo step each).
 /// Scrubbing and editing stay in the window's draft.
-fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
-    let ctx = ui.ctx();
-    let id = kinematics_window_id(app.doc().id);
-    let area = egui::Modal::default_area(id).fade_in(false);
-    if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
-        app.dismiss_panel();
-        if app.panel().is_none() {
-            return;
-        }
-    }
-    let screen = ctx.content_rect();
-    let mut prefs = app.prefs();
-    // The study is taller than any screen: take the largest window and scroll.
-    let placed = panels::window_rect(screen, &prefs, screen.height());
-    let area = area.anchor(Align2::CENTER_CENTER, placed.center() - screen.center());
-    let size = placed.size();
+fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &str) {
+    let Some(rect) = app.probe.layout.and_then(|l| l.params) else { return };
     let t = app.tokens;
     let lang = app.lang();
     let tr = move |key: &str| lang.t(key);
     let tyre = tyre_radius(&app.doc().document);
     let Some(mut study) = app.panel_mut().and_then(|p| p.study.take()) else { return };
-    let mut action = crate::kinematics::Footer::None;
-    let mut dismiss = false;
-    egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
-        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let (action, dismiss) = {
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
         panel_header(ui, &t, rect, icon, title);
-        let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
-        window_moves(ui, &t, "form", head, rect, &mut prefs);
+        card::controls(app, ui, rect, title, true);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-        dismiss |= widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
+        let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
         ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
         let body = Rect::from_min_max(
@@ -508,12 +507,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str) {
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         footer.spacing_mut().item_spacing.x = 6.0;
-        action = study.window.footer(&mut footer, &tr, true);
-        dismiss |= widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
-    });
-    if prefs != app.prefs() {
-        app.set_prefs(prefs);
-    }
+        let action = study.window.footer(&mut footer, &tr, true);
+        let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
+        (action, close || cancel)
+    };
     // The panel may have closed or changed meanwhile (a shortcut, a tab switch).
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == crate::app::KINEMATICS && p.study.is_none()) {
         p.study = Some(study);
@@ -758,12 +755,22 @@ enum FormEvent {
     Apply,
 }
 
-/// Whether the form's letters have a drawing to point at: the thumbnail of the frame (dropped
-/// in a short panel) or a diagram of its own. Without one the rows carry no letters.
-fn letters_shown(form: &crate::forms::Form, body_h: f32) -> bool {
-    form.diagram.is_some()
-        || form.schematic && body_h > 300.0
-        || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
+/// Keep the thumbnail above the scrolling fields at every card height.
+fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form) {
+    if !form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_))) {
+        return;
+    }
+    let width = ui.available_width();
+    let height = SCHEMATIC_HEIGHT.min(width * 0.5).max(96.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+    if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form) {
+        focus_next_frame(app, ui, i);
+    }
+    ui.add_space(4.0);
+}
+
+fn letters_shown(form: &crate::forms::Form) -> bool {
+    form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
 }
 
 /// Keep the measurement group for the focused row in view, even as its fields scroll.
@@ -916,7 +923,7 @@ fn form_diagram(
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
-fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, body_h: f32, datum: Option<(usize, Id)>) {
+fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, datum: Option<(usize, Id)>) {
     let t = app.tokens;
     let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
@@ -957,7 +964,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     let units = app.settings.units;
     // Rows without a letter keep their controls in line with the lettered ones.
-    let lettered = letters_shown(form, body_h) && form.fields.iter().any(|f| f.letter.is_some());
+    let lettered = letters_shown(form) && form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
     let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
@@ -968,15 +975,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         ui.spacing_mut().item_spacing.y = 0.0;
     }
     let opened = app.panel().map(|p| p.opened).unwrap_or_default();
-    if form.schematic && body_h > 300.0 && !pinned {
-        let w = ui.available_width();
-        let h = SCHEMATIC_HEIGHT.min(w * 0.5).max(96.0);
-        let (sch, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-        if let Some(i) = form_schematic(ui, &t, sch, &app.doc().drawing.scene, form) {
-            focus_next_frame(app, ui, i);
-        }
-        ui.add_space(4.0);
-    }
     let mut skip_to = 0;
     for (i, f) in form.fields.iter().enumerate() {
         if i < skip_to {
@@ -1803,12 +1801,11 @@ mod tests {
     fn letters_need_a_drawing_to_point_at() {
         use crate::forms::{Field, Form};
         let mut form = Form { schematic: true, ..Form::default() };
-        assert!(!letters_shown(&form, 280.0), "the thumbnail is dropped in a short panel");
-        assert!(letters_shown(&form, 320.0));
+        assert!(letters_shown(&form), "the thumbnail is pinned above the fields");
         form.schematic = false;
-        assert!(!letters_shown(&form, 600.0), "no thumbnail, no diagram");
+        assert!(!letters_shown(&form), "no thumbnail, no diagram");
         form.push(Field::new("d", "Diagram", Kind::Diagram { svg: String::new(), height: 100.0, marks: Vec::new() }, ""));
-        assert!(letters_shown(&form, 280.0), "a diagram of the form's own");
+        assert!(letters_shown(&form), "a diagram of the form's own");
     }
     use egui_kittest::kittest::Queryable;
 
@@ -1858,7 +1855,7 @@ mod tests {
                 return;
             };
             ui.set_width(panels::PARAMS.min - 24.0);
-            form_panel(app, ui, &form, false, 500.0, None);
+            form_panel(app, ui, &form, false, None);
         });
         h.run();
         assert!(h.query_by_role_and_label(egui::Role::Heading, "Dimensions").is_some());

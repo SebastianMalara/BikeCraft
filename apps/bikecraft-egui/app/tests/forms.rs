@@ -921,14 +921,12 @@ fn stem_diagram_letters_mount_and_single_undo_session() {
     settle(&mut h);
     let form = app(&mut h).form().unwrap();
     assert_eq!(form.diagram, None);
-    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
     assert!(form.fields.iter().all(|f| f.letter.is_none()));
 
     // Mount inside Attacco opens the diagram and starts one undo session.
     app(&mut h).form_action("mount_front");
     settle(&mut h);
     assert!(app(&mut h).settings.flags.get("diagram_open_stem").copied().unwrap_or_default());
-    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
     let form = app(&mut h).form().unwrap();
     assert_eq!(form.diagram, Some("stem"));
     let expected = [

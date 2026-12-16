@@ -17,7 +17,7 @@ pub(crate) fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, 
 }
 
 #[inline(never)]
-pub(crate) fn window(app: &mut BikeCraftApp, ui: &egui::Ui, title: &str, icon: &str) {
+pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, icon: &str) {
     let status = deferred::module_status();
     if status == Status::Ready {
         let focus = app.panel_mut().is_some_and(|p| std::mem::take(&mut p.drive_waited));

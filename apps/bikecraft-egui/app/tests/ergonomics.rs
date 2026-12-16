@@ -84,15 +84,9 @@ fn check_frame(app: &BikeCraftApp, label: &str, fitted: bool) -> f32 {
     let sheet = p.sheet.unwrap_or_else(|| panic!("{label}: no sheet"));
     assert!(sheet.width() > 100.0 && sheet.height() > 60.0, "{label}: sheet too small {sheet:?}");
     let all = layout.panels();
-    for (i, panel) in all.iter().enumerate() {
+    for panel in &all {
         assert!(screen.contains_rect(*panel), "{label}: panel {panel:?} outside window {screen:?}");
         assert!(layout.work.contains_rect(*panel), "{label}: panel {panel:?} outside work area");
-        for other in &all[i + 1..] {
-            assert!(!panel.intersects(*other), "{label}: panels overlap");
-        }
-        if let Some(bar) = p.view_bar {
-            assert!(!panel.intersects(bar), "{label}: panel covers the view bar");
-        }
         if fitted {
             assert!(!panel.intersects(sheet), "{label}: after fitting, panel {panel:?} covers the drawing {sheet:?}");
         }
@@ -192,6 +186,8 @@ fn panel_preferences_are_remembered_per_workspace_and_size() {
     let app = hs.state().as_ref().unwrap();
     let l = app.probe.layout.unwrap();
     assert_eq!(l.params.unwrap().width(), 340.0);
+    let legacy: panels::PanelPrefs = serde_json::from_str(r#"{"params_edge":"Left"}"#).unwrap();
+    assert_eq!(legacy.tree_edge(), panels::Edge::Right);
     assert!(l.params.unwrap().left() < l.free.left(), "params docked left");
     check_frame(app, "after re-dock", false);
     // Saved and loaded like eframe does.
@@ -377,30 +373,27 @@ fn screenshots() {
 /// panel: the layout keeps the free drawing area of no panel at all, so Fit view
 /// and the dimension labels use the whole work area.
 #[test]
-fn a_window_takes_no_side_panel_room() {
-    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+fn ordinary_form_windows_use_the_undimmed_card_footprint() {
+    let mut h = harness(vec2(1440.0, 900.0), Settings::default(), false);
     open_project(&mut h, 0, false);
-    let free = |h: &Harness<'static, State>| h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().free;
-    let bare = free(&h);
-    // A side panel narrows the free area: the check below means something.
-    h.state_mut().as_mut().unwrap().open_command("rear");
-    settle(&mut h);
-    assert!(free(&h).width() < bare.width() - 100.0, "a side panel narrows the free area");
+    let bare = layout_of(&h);
     let mut windows = 0;
     for cmd in bikecraft_egui::forms::commands() {
         let app = h.state_mut().as_mut().unwrap();
         app.open_command(cmd);
-        if !app.form().is_some_and(|f| f.window) {
+        if matches!(cmd, "size_run" | bikecraft_egui::app::DRIVE_CONFIG) || !app.form().is_some_and(|f| f.window) {
             continue;
         }
         windows += 1;
         settle(&mut h);
         let app = h.state().as_ref().unwrap();
-        assert_eq!(app.panel().map(|p| p.cmd), Some(cmd));
-        assert!(app.probe.layout.as_ref().unwrap().params.is_none(), "{cmd}: no side panel under the window");
-        assert_eq!(free(&h), bare, "{cmd}: the window leaves the free area as with no panel");
+        let layout = app.probe.layout.unwrap();
+        assert_eq!(app.probe.window, layout.params, "{cmd}: the card is the only window");
+        assert_eq!(layout.tree, bare.tree);
+        assert!(layout.free.width() < bare.free.width() - 100.0);
+        assert!(h.ctx.memory(|m| m.top_modal_layer().is_none()), "{cmd} dims the workspace");
     }
-    assert!(windows > 0, "some registered form opens as a window");
+    assert!(windows > 5);
 }
 
 /// §3.7: a results table in the side panel fits its width (it wraps) instead of
@@ -561,177 +554,201 @@ fn layout_of(h: &Harness<'static, State>) -> panels::Layout {
     h.state().as_ref().unwrap().probe.layout.unwrap()
 }
 
-/// §3.7 rules 4–6 with the pointer: the parameter panel and the tree move by their
-/// header (and snap flush within 24 pt), widen by their inner edge, swap sides when
-/// dropped past the middle, never move the view, and come back after a restart.
 #[test]
-fn panels_move_by_their_header_and_resize_by_their_edge() {
-    // Tall enough that Primary, which has a drawing and takes the free height, can still be dropped lower.
-    let shots = std::env::var("BIKECRAFT_SHOTS").ok();
-    let mut hs = harness(Vec2::new(1920.0, 1300.0), Settings::default(), shots.is_some());
-    open_project(&mut hs, 0, true);
-    let view = hs.state().as_ref().unwrap().probe.sheet.unwrap();
-    let same_view = |hs: &Harness<'static, State>, what: &str| {
-        assert_eq!(hs.state().as_ref().unwrap().probe.sheet.unwrap(), view, "{what} moved the view");
-    };
-    let l0 = layout_of(&hs);
-    let inner = l0.work.shrink(panels::EDGE_GAP);
-    let (p0, t0) = (l0.params.unwrap(), l0.tree.unwrap());
-    assert_eq!(p0.right(), inner.right());
+fn card_tracks_the_pointer_over_the_tree_without_moving_the_view() {
+    let mut hs = harness(Vec2::new(1650.0, 962.0), Settings::default(), false);
+    open_project(&mut hs, 0, false);
+    let initial = layout_of(&hs);
+    hs.state_mut().as_mut().unwrap().open_command("chainstays");
+    settle(&mut hs);
+    let opened = layout_of(&hs);
+    let view = hs.state().as_ref().unwrap().probe.sheet;
+    let history = hs.state().as_ref().unwrap().doc().history.steps().len();
+    let start = opened.params.unwrap();
+    let grab = start.min + vec2(60.0, 20.0);
+    drag(&mut hs, grab, grab + vec2(-380.0, 16.0));
+    let moved = layout_of(&hs);
+    assert!((moved.params.unwrap().left() - start.left() + 380.0).abs() <= 1.0);
+    assert_eq!((moved.tree, moved.free), (initial.tree, opened.free));
 
-    // The parameter panel follows its header.
-    let grab = pos2(p0.left() + 60.0, p0.top() + 20.0);
-    drag(&mut hs, grab, grab + vec2(-150.0, 80.0));
-    let p = layout_of(&hs).params.unwrap();
-    assert_eq!((p.right(), p.top(), p.width()), (inner.right() - 150.0, inner.top() + 80.0, p0.width()), "moved panel {p:?}");
-    same_view(&hs, "moving the parameter panel");
-    check_frame(hs.state().as_ref().unwrap(), "params moved", false);
-    if let Some(dir) = &shots {
-        std::fs::create_dir_all(dir).unwrap();
-        hs.render().expect("render").save(format!("{dir}/panel-moved.png")).unwrap();
-    }
-
-    // Dropped within 24 pt of its edge (and of the top), it snaps flush.
-    let grab = pos2(p.left() + 60.0, p.top() + 20.0);
-    drag(&mut hs, grab, grab + vec2(140.0, -70.0));
-    let p = layout_of(&hs).params.unwrap();
-    assert_eq!((p.right(), p.top()), (inner.right(), inner.top()), "snapped panel {p:?}");
-
-    // The tree moves too, along its edge.
-    let grab = pos2(t0.left() + 60.0, t0.top() + 20.0);
-    drag(&mut hs, grab, grab + vec2(100.0, 40.0));
-    let l = layout_of(&hs);
-    let t = l.tree.unwrap();
-    assert_eq!((t.left(), t.top(), t.height()), (inner.left() + 100.0, t0.top(), t0.height()), "moved tree {t:?}");
-    assert_eq!(l.free.left(), t.right() + panels::EDGE_GAP);
-
-    // Widen both by their inner edge; the outer edge stays.
-    drag(&mut hs, pos2(p.left(), p.center().y), pos2(p.left() - 60.0, p.center().y));
-    let p = layout_of(&hs).params.unwrap();
-    assert_eq!((p.width(), p.right()), (340.0, inner.right()), "widened panel {p:?}");
-    drag(&mut hs, pos2(t.right(), t.center().y + 40.0), pos2(t.right() + 40.0, t.center().y + 40.0));
-    let t = layout_of(&hs).tree.unwrap();
-    assert_eq!((t.width(), t.left()), (280.0, inner.left() + 100.0), "widened tree {t:?}");
-    // Never past the limits.
-    drag(&mut hs, pos2(p.left(), p.center().y), pos2(p.left() - 400.0, p.center().y));
-    assert_eq!(layout_of(&hs).params.unwrap().width(), panels::PARAMS.max);
-    same_view(&hs, "widening the panels");
-    check_frame(hs.state().as_ref().unwrap(), "panels widened", false);
-    if let Some(dir) = &shots {
-        hs.render().expect("render").save(format!("{dir}/panel-widened.png")).unwrap();
-    }
-
-    // Dropped past the middle, the parameter panel takes the left edge, the tree the right,
-    // and the moves share the room rule 3 leaves.
-    let p = layout_of(&hs).params.unwrap();
-    let grab = pos2(p.left() + 60.0, p.top() + 20.0);
-    drag(&mut hs, grab, pos2(400.0, grab.y));
-    let l = layout_of(&hs);
-    assert_eq!(l.params_edge, panels::Edge::Left);
-    assert!(l.tree.unwrap().left() > l.free.right() && l.params.unwrap().right() < l.free.left(), "{l:?}");
-    assert!(l.tree_inset + l.params_inset <= l.slack + 0.01);
-    same_view(&hs, "re-docking the parameter panel");
+    let p = moved.params.unwrap();
+    let grab = p.max - vec2(12.0, 8.0);
+    drag(&mut hs, grab, grab + vec2(60.0, -40.0));
+    let resized = layout_of(&hs).params.unwrap();
+    assert!((resized.width() - p.width() - 60.0).abs() <= 1.0);
+    assert!((resized.height() - p.height() + 40.0).abs() <= 1.0);
+    let tree = initial.tree.unwrap();
+    let grab = resized.min + vec2(60.0, 20.0);
+    drag(&mut hs, grab, pos2(tree.left() + 70.0, grab.y));
+    let overlap = layout_of(&hs).params.unwrap().intersect(tree);
+    assert!(overlap.width() > 100.0);
+    let before = hs.state().as_ref().unwrap().doc().selected.clone();
+    let point = overlap.left_top() + vec2(42.0, 57.0);
+    hs.event(Event::PointerButton { pos: point, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    hs.event(Event::PointerButton { pos: point, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut hs);
+    hs.event(Event::PointerMoved(point));
+    hs.event(Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -180.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    settle(&mut hs);
+    let space = |pressed| Event::Key { key: egui::Key::Space, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    hs.event(space(true));
+    hs.step();
+    drag(&mut hs, point, point + vec2(55.0, 40.0));
+    hs.event(space(false));
+    settle(&mut hs);
     let app = hs.state().as_ref().unwrap();
-    check_frame(app, "params re-docked", false);
-
-    // Remembered after a restart (settings saved and loaded like eframe does).
-    let json = serde_json::to_string(&app.settings).unwrap();
-    let back: Settings = serde_json::from_str(&json).unwrap();
-    let mut again = harness(Vec2::new(1920.0, 1300.0), back, false);
-    open_project(&mut again, 0, true);
-    let l2 = layout_of(&again);
-    assert_eq!((l2.params, l2.tree, l2.params_edge), (l.params, l.tree, l.params_edge), "layout after restart");
-
-    // Reset layout (Settings → Layout) puts everything back.
-    again.state_mut().as_mut().unwrap().settings.layout.reset();
-    settle(&mut again);
-    let l3 = layout_of(&again);
-    assert_eq!((l3.params, l3.tree), (l0.params, l0.tree), "layout after reset");
+    assert_eq!(app.doc().selected, before);
+    assert_eq!(app.panel().unwrap().cmd, "chainstays");
+    assert_eq!(app.probe.sheet, view);
+    assert_eq!(app.doc().history.steps().len(), history);
+    assert_eq!(layout_of(&hs).tree, initial.tree);
+    hs.state_mut().as_mut().unwrap().close_panel();
+    settle(&mut hs);
+    assert_eq!(layout_of(&hs).tree, initial.tree);
 }
 
-/// Rule 6 after a window resize: moved panels are clamped back on screen and
-/// keep rule 3; growing the window back restores the remembered place.
 #[test]
-fn moved_panels_stay_on_screen_after_a_window_resize() {
-    let mut hs = harness(Vec2::new(1790.0, 1000.0), Settings::default(), false);
-    open_project(&mut hs, 0, true);
-    {
-        let app = hs.state_mut().as_mut().unwrap();
-        assert_eq!(app.class, SizeClass::Regular);
-        let mut p = app.prefs();
-        p.tree_inset = 100.0;
-        p.params_inset = 150.0;
-        p.params_drop = 300.0;
-        app.set_prefs(p);
+fn card_can_be_moved_and_resized_with_the_keyboard() {
+    for size in [vec2(1650.0, 962.0), vec2(1280.0, 800.0)] {
+        let mut hs = harness(size, Settings { lang: bikecraft_egui::i18n::Lang::En, ..Settings::default() }, false);
+        open_project(&mut hs, 0, false);
+        hs.state_mut().as_mut().unwrap().open_command("chainstays");
+        settle(&mut hs);
+        hs.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
+        settle(&mut hs);
+        let start = layout_of(&hs);
+        hs.key_press(egui::Key::ArrowLeft);
+        settle(&mut hs);
+        let moved = layout_of(&hs);
+        assert_eq!(moved.params.unwrap().left(), start.params.unwrap().left() - 16.0);
+        hs.key_press_modifiers(Modifiers::ALT, egui::Key::ArrowRight);
+        settle(&mut hs);
+        assert_eq!(layout_of(&hs).params.unwrap().width(), start.params.unwrap().width() + 16.0);
+        hs.key_press_modifiers(Modifiers::ALT, egui::Key::ArrowUp);
+        settle(&mut hs);
+        assert_eq!(layout_of(&hs).params.unwrap().height(), start.params.unwrap().height() - 16.0);
+        hs.key_press(egui::Key::Home);
+        settle(&mut hs);
+        assert_eq!(layout_of(&hs).params.unwrap().min, start.params.unwrap().min - vec2(16.0, 0.0));
+        assert_eq!(layout_of(&hs).tree, start.tree);
+        hs.key_press(egui::Key::Escape);
+        settle(&mut hs);
+        assert!(hs.state().as_ref().unwrap().panel().is_none());
     }
+}
+
+#[test]
+fn mouse_opening_and_menu_picks_keep_card_keyboard_focus() {
+    let settings = Settings { lang: bikecraft_egui::i18n::Lang::It, ..Settings::default() };
+    let mut hs = harness(vec2(1650.0, 962.0), settings, false);
+    open_project(&mut hs, 0, false);
+    hs.get_by_role_and_label(egui::Role::Tab, "Tubi").click();
+    settle(&mut hs);
+    for command in ["Foderi orizzontali", "Passaggio cavi"] {
+        hs.get_by_role_and_label(egui::Role::Button, command).click();
+        settle(&mut hs);
+        hs.key_press(egui::Key::Escape);
+        settle(&mut hs);
+        assert!(hs.state().as_ref().unwrap().panel().is_none(), "{command}: Escape after opening");
+
+        hs.get_by_role_and_label(egui::Role::Button, command).click();
+        settle(&mut hs);
+        hs.get_by_role_and_label(egui::Role::Button, "Sposta pannello").click();
+        settle(&mut hs);
+        hs.get_by_role_and_label(egui::Role::Button, "Al centro").click();
+        settle(&mut hs);
+        let before = layout_of(&hs).params.unwrap();
+        hs.key_press(egui::Key::ArrowLeft);
+        settle(&mut hs);
+        assert_eq!(layout_of(&hs).params.unwrap().left(), before.left() - 16.0, "{command}: Arrow after clicking the menu");
+        hs.key_press(egui::Key::Escape);
+        settle(&mut hs);
+        assert!(hs.state().as_ref().unwrap().panel().is_none(), "{command}: Escape after clicking the menu");
+    }
+}
+
+#[test]
+fn card_resize_corner_leaves_the_footer_button_clickable() {
+    let mut hs = harness(vec2(1650.0, 962.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    let footer = hs.get_by_role_and_label(egui::Role::Button, "Fatto").rect();
+    let point = footer.right_bottom() - vec2(3.0, 6.0);
+    // A small pointer slip on the way to releasing the button is still a click.
+    hs.event(Event::PointerMoved(point));
+    hs.step();
+    assert_ne!(hs.ctx.output(|o| o.cursor_icon), egui::CursorIcon::ResizeNwSe);
+    hs.event(Event::PointerButton { pos: point, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    hs.step();
+    let released = point - vec2(2.0, 2.0);
+    hs.event(Event::PointerMoved(released));
+    hs.event(Event::PointerButton { pos: released, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut hs);
+    assert!(hs.state().as_ref().unwrap().panel().is_none());
+}
+
+#[test]
+fn moved_card_stays_on_screen_after_a_window_resize() {
+    let mut hs = harness(vec2(1790.0, 1000.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    let app = hs.state_mut().as_mut().unwrap();
+    let mut p = app.prefs();
+    p.card = panels::CardPrefs { position: Some([1100.0, 300.0]), size: Some([550.0, 500.0]) };
+    app.set_prefs(p);
     settle(&mut hs);
     let wide = layout_of(&hs);
-    assert_eq!((wide.tree_inset, wide.params_inset), (100.0, 150.0));
-    check_frame(hs.state().as_ref().unwrap(), "moved at 1790x1000", false);
-    // Same size class, much less room: still on screen, rule 3 kept.
-    for size in [Vec2::new(1280.0, 720.0), Vec2::new(1300.0, 560.0)] {
+    for size in [vec2(1280.0, 720.0), vec2(1300.0, 560.0)] {
         hs.set_size(size);
         settle(&mut hs);
-        let app = hs.state().as_ref().unwrap();
-        assert_eq!(app.class, SizeClass::Regular);
-        let l = app.probe.layout.unwrap();
-        assert!(l.tree_inset + l.params_inset <= l.slack + 0.01, "{l:?}");
-        assert!(l.tree_inset < 100.0 && l.params_inset < 150.0);
-        assert!(l.params.unwrap().bottom() <= l.work.bottom() - panels::EDGE_GAP + 0.01);
-        check_frame(app, &format!("moved, then {size:?}"), false);
-        // The remembered place is kept for when there is room again.
-        assert_eq!(app.prefs().params_inset, 150.0);
+        let l = layout_of(&hs);
+        assert!(l.work.contains_rect(l.params.unwrap()));
+        assert_eq!(hs.state().as_ref().unwrap().prefs().card, p.card);
     }
-    hs.set_size(Vec2::new(1790.0, 1000.0));
+    hs.set_size(vec2(1790.0, 1000.0));
     settle(&mut hs);
     assert_eq!(layout_of(&hs).params, wide.params);
 }
 
-/// Windows (here a study window and Settings) move by their header and resize by
-/// their side edges within 560–960, always on screen, remembered with the panels.
+/// Settings stays a modal window with its own position and width.
 #[test]
-fn windows_move_and_resize_on_screen() {
-    let mut hs = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+fn settings_window_keeps_its_modal_layout() {
+    let mut hs = harness(vec2(1440.0, 900.0), Settings::default(), false);
     open_project(&mut hs, 0, false);
-    hs.state_mut().as_mut().unwrap().open_command("beam");
+    hs.state_mut().as_mut().unwrap().settings_open = true;
     settle(&mut hs);
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(1440.0, 900.0));
-    let window = |hs: &Harness<'static, State>| hs.state().as_ref().unwrap().probe.window.expect("window open");
-    let w0 = window(&hs);
-    // Area positions are rounded to whole pixels.
-    let near = |a: Pos2, b: Pos2| (a - b).length() <= 1.0;
-    assert_eq!(w0.width(), panels::WINDOW.default);
-    assert!(near(w0.center(), screen.center()), "{w0:?}");
-    let grab = pos2(w0.left() + 100.0, w0.top() + 20.0);
-    drag(&mut hs, grab, grab + vec2(200.0, 60.0));
-    let w = window(&hs);
-    assert!(near(w.center(), w0.center() + vec2(200.0, 60.0)), "moved window {w:?}");
-    // Its right edge widens it; the left edge stays.
-    drag(&mut hs, pos2(w.right() - 2.0, w.center().y), pos2(w.right() + 98.0, w.center().y));
-    let w2 = window(&hs);
-    assert!(w2.width() == 820.0 && (w2.left() - w.left()).abs() <= 1.0, "widened window {w2:?}");
-    // Thrown far away, it stays whole on screen.
-    let grab = pos2(w2.left() + 100.0, w2.top() + 20.0);
-    drag(&mut hs, grab, grab + vec2(3000.0, 3000.0));
-    let w3 = window(&hs);
-    assert!(screen.shrink(panels::EDGE_GAP - 0.01).contains_rect(w3), "{w3:?}");
-    assert!(hs.state().as_ref().unwrap().panel().is_some(), "dragging never closes the window");
+    let prefs = hs.state().as_ref().unwrap().prefs();
+    let initial = panels::window_rect(screen, &prefs, 600.0);
+    let grab = initial.min + vec2(100.0, 20.0);
+    drag(&mut hs, grab, grab - vec2(120.0, 60.0));
+    let moved = panels::window_rect(screen, &hs.state().as_ref().unwrap().prefs(), 600.0);
+    assert!(moved.left() < initial.left());
+    assert!(screen.contains_rect(moved));
+    assert!(hs.ctx.memory(|m| m.top_modal_layer().is_some()));
+}
 
-    // Settings uses the same remembered place and moves the same way.
-    {
-        let app = hs.state_mut().as_mut().unwrap();
-        app.close_panel();
-        app.settings_open = true;
-    }
+#[test]
+fn the_wizard_blocks_the_card_and_gets_escape_first() {
+    let mut hs = harness(vec2(1650.0, 962.0), Settings::default(), false);
+    open_project(&mut hs, 0, true);
+    let tree = layout_of(&hs).tree;
+    let card = layout_of(&hs).params.unwrap();
+    hs.state_mut().as_mut().unwrap().wizard = Some(bikecraft_egui::wizard::Wizard::new());
     settle(&mut hs);
-    let prefs = hs.state().as_ref().unwrap().prefs();
-    let s0 = panels::window_rect(screen, &prefs, 600.0);
-    assert_eq!(s0.width(), 820.0);
-    let grab = pos2(s0.left() + 100.0, s0.top() + 20.0);
-    drag(&mut hs, grab, grab - vec2(500.0, 300.0));
-    let prefs = hs.state().as_ref().unwrap().prefs();
-    let s1 = panels::window_rect(screen, &prefs, 600.0);
-    assert!(s1.center().x < s0.center().x - 400.0 && s1.top() < s0.top(), "settings window {s0:?} -> {s1:?}");
-    assert!(screen.contains_rect(s1));
-    assert!(hs.state().as_ref().unwrap().settings_open);
+    assert!(hs.ctx.memory(|m| m.top_modal_layer().is_some()));
+    let start = card.min + vec2(70.0, 20.0);
+    drag(&mut hs, start, start - vec2(160.0, 0.0));
+    assert_eq!(layout_of(&hs).params, Some(card));
+    assert_eq!(layout_of(&hs).tree, tree);
+    hs.key_press(egui::Key::Escape);
+    settle(&mut hs);
+    let app = hs.state().as_ref().unwrap();
+    assert!(app.wizard.is_none());
+    assert_eq!(app.panel().map(|p| p.cmd), Some("primary"));
+    assert!(hs.ctx.memory(|m| m.top_modal_layer().is_none()));
 }

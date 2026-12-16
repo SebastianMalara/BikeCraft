@@ -10,7 +10,10 @@ use bikecraft_egui::{
     settings::{Settings, ThemeMode},
 };
 use egui::{Id, Key, Vec2};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use serde_json::{json, Value};
 
 const STUDIES: &[&str] = &["long_john", "longtail", "tandem", "power_unit", "beam"];
@@ -296,20 +299,31 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
                         continue;
                     }
                     let before = app.probe.sheet;
-                    let id = Id::unique(("form-window", app.doc().id, Some(cmd)));
                     settle(&mut h);
-                    let window = h.ctx.memory(|m| m.area_rect(id)).expect(cmd);
-                    let screen = h.ctx.content_rect();
-                    assert!((560.0..=960.0).contains(&window.width()), "{cmd} {window:?}");
-                    assert!(window.width() <= 0.85 * screen.width() + 1.0, "{cmd} {window:?} {screen:?}");
-                    assert!(window.height() <= 0.85 * screen.height() + 1.0, "{cmd} {window:?} {screen:?}");
-                    assert!(window.center().distance(screen.center()) < 2.0, "{cmd} {window:?} {screen:?}");
-                    assert_eq!(h.state().as_ref().unwrap().probe.sheet, before, "{cmd}");
+                    let app = h.state().as_ref().unwrap();
+                    let window = app.probe.window.expect(cmd);
+                    let layout = app.probe.layout.unwrap();
+                    assert_eq!(app.probe.sheet, before, "{cmd}");
+                    if cmd == bikecraft_egui::app::DRIVE_CONFIG {
+                        assert!(h.ctx.content_rect().contains_rect(window), "{cmd} {window:?}");
+                        assert!(layout.params.is_none(), "{cmd}");
+                        assert!(h.ctx.memory(|m| m.top_modal_layer().is_some()), "{cmd}");
+                    } else {
+                        assert!(layout.work.contains_rect(window), "{cmd} {window:?}");
+                        assert_eq!(layout.params, Some(window), "{cmd}");
+                        assert!(h.ctx.memory(|m| m.top_modal_layer().is_none()), "{cmd}");
+                        let close = app.lang().t("close");
+                        h.query_all_by_label(close)
+                            .find(|n| n.accesskit_node().role() == egui::Role::Button && window.contains_rect(n.rect()))
+                            .expect("close in the card")
+                            .focus();
+                    }
                     if cmd == "long_john" {
                         // Esc also cancels while editing a focused field.
-                        h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "handlebar_deg"))));
                         set(h.state_mut().as_mut().unwrap(), "handlebar_deg", "15");
+                        h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "handlebar_deg"))));
                     }
+                    settle(&mut h);
                     h.key_press(Key::Escape);
                     settle(&mut h);
                     let app = h.state().as_ref().unwrap();
@@ -428,8 +442,8 @@ fn motor_drawing_letters_are_not_tab_stops() {
         let at = form.fields.iter().find(|f| h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key)))));
         seen.push(at.map(|f| f.key.clone()).unwrap_or_else(|| format!("{:?}", h.ctx.memory(|m| m.focused()))));
     }
-    // The first stop is the first number, then the next: no letter between.
-    assert_eq!(seen[..2], ["rotation_deg", "housing_length_mm"], "{seen:?}");
+    // The number fields are consecutive, with no diagram badge in between.
+    assert!(seen.windows(2).any(|fields| fields == ["rotation_deg", "housing_length_mm"]), "{seen:?}");
 }
 
 /// With no battery the battery letters leave the drawing and a line says why; the drawing and

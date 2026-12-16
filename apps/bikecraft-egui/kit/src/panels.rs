@@ -1,31 +1,6 @@
-//! Floating panels: sizes, edge docking and the protected drawing area
-//! (UI plan `docs/planning/ui-solidcraft-style.md` §3.7).
-//!
-//! Pure layout: given the work area (under the ribbon, above the bottom bar),
-//! the user's panel preferences and what is open, [`layout`] returns where the
-//! project tree and the parameter panel go and the free rectangle left for the
-//! drawing. The rules, in order:
-//!
-//! 1. Panels sit along the edges, [`EDGE_GAP`] from them, never over the centre:
-//!    the tree on one side, the parameter panel on the other (right by default).
-//! 2. At least [`MIN_FREE_SHARE`] of the work-area width stays free. When the
-//!    user's widths leave less, the panels first narrow to their minimum widths,
-//!    then the tree collapses to a [`RAIL_WIDTH`] icon rail, then the parameter
-//!    panel docks as a sheet under the ribbon. Never two panels side by side.
-//! 3. The parameter panel fits its content up to [`PARAMS_MAX_HEIGHT_SHARE`] of
-//!    the work-area height (its body scrolls, the footer stays visible); a panel
-//!    with a drawing ([`Request::params_drawing`]) may use the whole free height.
-//! 4. Width, collapsed state, docking edge and a user-moved position are
-//!    remembered per workspace and per window size class ([`SizeClass`],
-//!    [`LayoutMemory`]).
-//! 5. Panels move by their header: a moved panel keeps an inset from its edge
-//!    (and the parameter panel a drop from the top); within [`SNAP`] of the edge
-//!    it snaps back flush. The inset only uses the room rule 2 leaves, so after a
-//!    window resize the panel is clamped back on screen, never outside it.
-//!    Windows ([`window_rect`]) move and resize the same way, kept on screen.
-//!
-//! The drawing is then fitted inside [`Layout::free`] with a [`DRAWING_MARGIN`],
-//! so no panel can cover the frame or the dimension being edited.
+//! Panel placement in the workspace beneath the ribbon. The project tree and
+//! the default card footprint leave room for the drawing. The floating card
+//! can move over that space independently. Narrow workspaces use a top sheet.
 
 use egui::{pos2, Rect};
 use serde::{Deserialize, Serialize};
@@ -123,6 +98,14 @@ impl Edge {
     }
 }
 
+/// A user-moved or resized card, relative to the workspace's top left.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardPrefs {
+    pub position: Option<[f32; 2]>,
+    pub size: Option<[f32; 2]>,
+}
+
 /// What the user chose for one workspace at one size class.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -131,8 +114,11 @@ pub struct PanelPrefs {
     pub tree_collapsed: bool,
     pub params_width: f32,
     pub params_collapsed: bool,
-    /// Edge of the parameter panel; the tree takes the other one.
+    /// Legacy parameter dock. Old layouts inferred the tree side from it.
     pub params_edge: Edge,
+    pub tree_edge: Option<Edge>,
+    pub card: CardPrefs,
+    pub wide_card: CardPrefs,
     /// Distance the user moved the tree in from its edge (0 = flush).
     pub tree_inset: f32,
     /// Distance the user moved the parameter panel in from its edge.
@@ -153,6 +139,9 @@ impl Default for PanelPrefs {
             params_width: PARAMS.default,
             params_collapsed: false,
             params_edge: Edge::Right,
+            tree_edge: None,
+            card: CardPrefs::default(),
+            wide_card: CardPrefs::default(),
             tree_inset: 0.0,
             params_inset: 0.0,
             params_drop: 0.0,
@@ -163,10 +152,38 @@ impl Default for PanelPrefs {
 }
 
 impl PanelPrefs {
+    pub fn tree_edge(self) -> Edge {
+        self.tree_edge.unwrap_or_else(|| self.params_edge.other())
+    }
+
+    pub fn card(self, wide: bool) -> CardPrefs {
+        if wide {
+            self.wide_card
+        } else {
+            self.card
+        }
+    }
+
+    pub fn card_mut(&mut self, wide: bool) -> &mut CardPrefs {
+        if wide {
+            &mut self.wide_card
+        } else {
+            &mut self.card
+        }
+    }
+
     /// Only the panel positions back to their defaults (sizes and states kept).
     pub fn without_moves(self) -> Self {
         let d = Self::default();
-        Self { tree_inset: d.tree_inset, params_inset: d.params_inset, params_drop: d.params_drop, window_offset: d.window_offset, ..self }
+        Self {
+            tree_inset: d.tree_inset,
+            params_inset: d.params_inset,
+            params_drop: d.params_drop,
+            card: CardPrefs { position: None, ..self.card },
+            wide_card: CardPrefs { position: None, ..self.wide_card },
+            window_offset: d.window_offset,
+            ..self
+        }
     }
 }
 
@@ -228,6 +245,7 @@ pub struct Request {
     /// The workspace has a tree.
     pub tree: bool,
     pub params_open: bool,
+    pub params_wide: bool,
     /// Height the parameter panel wants: header + body + footer.
     pub params_content: f32,
     /// The panel holds a drawing that explains its numbers (owner rule zero): it may use the
@@ -245,11 +263,10 @@ pub struct Layout {
     pub tree: Option<Rect>,
     pub params_mode: ParamsMode,
     pub params: Option<Rect>,
-    pub params_edge: Edge,
-    /// The insets actually used (the remembered ones, clamped to the room left).
-    pub tree_inset: f32,
-    pub params_inset: f32,
-    /// How far panels may move in from their edges together without breaking rule 2.
+    /// The opening position before a remembered move or resize.
+    pub default_params: Option<Rect>,
+    pub params_min_height: f32,
+    /// How far the tree may move in from its edge.
     pub slack: f32,
     /// Where the drawing may go (it is fitted inside with [`DRAWING_MARGIN`]).
     pub free: Rect,
@@ -284,153 +301,134 @@ fn side(width: Option<f32>) -> f32 {
     width.map_or(0.0, |w| EDGE_GAP + w + EDGE_GAP)
 }
 
+pub const CARD_RESIZE_TARGET: f32 = 24.0;
+
+fn finite(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() {
+        value
+    } else {
+        fallback
+    }
+}
+
+pub fn card_rect(work: Rect, at: egui::Pos2, size: egui::Vec2, min_height: f32) -> Rect {
+    let inner = work.shrink(EDGE_GAP);
+    let room = inner.size().max(egui::Vec2::ZERO);
+    let size =
+        egui::vec2(finite(size.x, PARAMS.default), finite(size.y, min_height)).clamp(egui::vec2(PARAMS.min, min_height).min(room), room);
+    let at = pos2(finite(at.x, inner.left()), finite(at.y, inner.top()));
+    Rect::from_min_size(at.clamp(inner.min, inner.min + room - size), size)
+}
+
 pub fn layout(req: &Request) -> Layout {
     let work = req.work;
-    let w = work.width().max(0.0);
-    let mut tree_w = TREE.clamp(req.prefs.tree_width);
-    let mut params_w = PARAMS.clamp(req.prefs.params_width);
-    let mut tree_mode = match (req.tree, req.prefs.tree_collapsed) {
+    let prefs = req.prefs;
+    let inner = work.shrink(EDGE_GAP);
+    let budget = work.width() * (1.0 - MIN_FREE_SHARE);
+    let tree_edge = prefs.tree_edge();
+    let params_edge = tree_edge.other();
+    // Reserve room for a default card even while it is closed. Opening one
+    // must not change the tree width, side or rail.
+    let tree_limit = budget - side(Some(PARAMS.min)) - 2.0 * EDGE_GAP;
+    let forced_rail = req.tree && !prefs.tree_collapsed && tree_limit < TREE.min;
+    let tree_mode = match (req.tree, prefs.tree_collapsed || forced_rail) {
         (false, _) => TreeMode::Hidden,
         (true, true) => TreeMode::Rail,
         (true, false) => TreeMode::Full,
     };
-    let mut params_mode = match (req.params_open, req.prefs.params_collapsed) {
-        (false, _) => ParamsMode::Closed,
-        (true, true) => ParamsMode::Collapsed,
-        (true, false) => ParamsMode::Floating,
-    };
-    let tree_width = |mode: TreeMode, tw: f32| match mode {
+    let tree_width = match tree_mode {
         TreeMode::Hidden => None,
         TreeMode::Rail => Some(RAIL_WIDTH),
-        TreeMode::Full => Some(tw),
+        TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit)),
     };
-    // A collapsed or sheet-docked parameter panel takes no width beside the drawing.
-    let params_width = |mode: ParamsMode, pw: f32| (mode == ParamsMode::Floating).then_some(pw);
-    let free_w = |tm, tw, pm, pw| w - side(tree_width(tm, tw)) - side(params_width(pm, pw));
-
-    let (mut narrowed, mut forced_rail, mut forced_sheet) = (false, false, false);
-    let need = MIN_FREE_SHARE * w;
-    if free_w(tree_mode, tree_w, params_mode, params_w) < need {
-        // Step 1: minimum widths.
-        narrowed = tree_w > TREE.min || params_w > PARAMS.min;
-        tree_w = TREE.min;
-        params_w = PARAMS.min;
-    }
-    if free_w(tree_mode, tree_w, params_mode, params_w) < need && tree_mode == TreeMode::Full {
-        // Step 2: the tree becomes an icon rail.
-        tree_mode = TreeMode::Rail;
-        forced_rail = true;
-    }
-    if free_w(tree_mode, tree_w, params_mode, params_w) < need && params_mode == ParamsMode::Floating {
-        // Step 3: the parameter panel docks as a sheet under the ribbon.
-        params_mode = ParamsMode::Sheet;
-        forced_sheet = true;
-    }
-
-    // Moved panels: the insets share the room rule 2 leaves (a collapsed header
-    // moves too; the icon rail and the sheet stay docked). Clamped every frame, so a
-    // smaller window brings a moved panel back on screen.
-    let slack = (free_w(tree_mode, tree_w, params_mode, params_w) - need).max(0.0);
+    let tree_take = side(tree_width);
+    let forced_sheet = req.params_open && (budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
+    let params_mode = match (req.params_open, forced_sheet, prefs.params_collapsed && !req.params_wide) {
+        (false, _, _) => ParamsMode::Closed,
+        (true, _, true) => ParamsMode::Collapsed,
+        (true, true, _) => ParamsMode::Sheet,
+        (true, false, _) => ParamsMode::Floating,
+    };
+    let slack = (budget - tree_take - side(Some(PARAMS.min))).max(0.0);
     let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
-    let mut tree_inset = if tree_mode != TreeMode::Full { 0.0 } else { clean(req.prefs.tree_inset) };
-    let mut params_inset =
-        if matches!(params_mode, ParamsMode::Floating | ParamsMode::Collapsed) { clean(req.prefs.params_inset) } else { 0.0 };
-    // A collapsed header takes no width beside the drawing: its inset costs no room.
-    let params_costs = params_mode == ParamsMode::Floating;
-    let used = tree_inset + if params_costs { params_inset } else { 0.0 };
-    if used > slack {
-        let k = slack / used;
-        tree_inset *= k;
-        if params_costs {
-            params_inset *= k;
-        }
-    }
-    let params_edge = req.prefs.params_edge;
-    let tree_edge = params_edge.other();
-    let inner = work.shrink(EDGE_GAP);
-    let tree = tree_width(tree_mode, tree_w).map(|tw| match tree_edge {
-        Edge::Left => {
-            Rect::from_min_max(pos2(inner.left() + tree_inset, inner.top()), pos2(inner.left() + tree_inset + tw, inner.bottom()))
-        }
-        Edge::Right => {
-            Rect::from_min_max(pos2(inner.right() - tree_inset - tw, inner.top()), pos2(inner.right() - tree_inset, inner.bottom()))
-        }
-    });
-    let tree_side = side(tree_width(tree_mode, tree_w)) + if tree.is_some() { tree_inset } else { 0.0 };
-    // A collapsed header may still move along the top, up to the tree.
-    params_inset = params_inset.min((work.width() - tree_side - 2.0 * EDGE_GAP - params_w).max(0.0));
-
-    let min_params = HEADER_HEIGHT + FOOTER_HEIGHT + 56.0;
-    let params = match params_mode {
-        ParamsMode::Closed => None,
-        ParamsMode::Collapsed => Some(params_w),
-        ParamsMode::Floating => Some(params_w),
-        ParamsMode::Sheet => None,
-    }
-    .map(|pw| {
-        let h = if params_mode == ParamsMode::Collapsed {
-            HEADER_HEIGHT
-        } else {
-            let cap = if work.height() < SHORT_WORK_HEIGHT || req.params_drawing {
-                inner.height()
-            } else {
-                PARAMS_MAX_HEIGHT_SHARE * work.height()
-            };
-            req.params_content.max(min_params).min(cap).min(inner.height())
+    let tree_inset = if tree_mode == TreeMode::Full { clean(prefs.tree_inset).min(slack) } else { 0.0 };
+    let tree = tree_width.map(|width| {
+        let x = match tree_edge {
+            Edge::Left => inner.left() + tree_inset,
+            Edge::Right => inner.right() - tree_inset - width,
         };
-        // A collapsed header stays at the top: lower, it would push the drawing down.
-        let drop = if params_mode == ParamsMode::Floating { clean(req.prefs.params_drop).min((inner.height() - h).max(0.0)) } else { 0.0 };
-        let top = inner.top() + drop;
-        match params_edge {
-            Edge::Right => Rect::from_min_size(pos2(inner.right() - params_inset - pw, top), egui::vec2(pw, h)),
-            Edge::Left => Rect::from_min_size(pos2(inner.left() + params_inset, top), egui::vec2(pw, h)),
-        }
-    })
-    .or_else(|| {
-        (params_mode == ParamsMode::Sheet).then(|| {
-            // Across the work area beside the tree rail, under the ribbon.
-            let (l, r) = match tree_edge {
-                Edge::Left => (work.left() + tree_side, inner.right()),
-                Edge::Right => (inner.left(), work.right() - tree_side),
-            };
-            let share = if req.params_expanded_sheet { PARAMS_MAX_HEIGHT_SHARE } else { SHEET_MAX_HEIGHT_SHARE };
-            let h = req.params_content.max(min_params).min(share * work.height());
-            Rect::from_min_size(pos2(l, inner.top()), egui::vec2((r - l).max(0.0), h))
-        })
+        Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, inner.height()))
     });
 
-    // The free area: between the sides, below a collapsed header or the sheet.
-    let params_take = side(params_width(params_mode, params_w)) + if params_costs { params_inset } else { 0.0 };
-    let left_take = match (tree_edge, tree.is_some()) {
-        (Edge::Left, true) => tree_side,
-        _ => 0.0,
-    } + if params_edge == Edge::Left { params_take } else { 0.0 };
-    let right_take = match (tree_edge, tree.is_some()) {
-        (Edge::Right, true) => tree_side,
-        _ => 0.0,
-    } + if params_edge == Edge::Right { params_take } else { 0.0 };
-    let mut free = Rect::from_min_max(pos2(work.left() + left_take, work.top()), pos2(work.right() - right_take, work.bottom()));
-    if matches!(params_mode, ParamsMode::Collapsed | ParamsMode::Sheet) {
-        if let Some(p) = params {
-            // Truly uncovered: it starts below the panel (the drawing margin comes on top).
-            free.min.y = free.min.y.max(p.bottom() + EDGE_GAP).min(free.max.y);
+    let mut free = work;
+    if tree.is_some() {
+        match tree_edge {
+            Edge::Left => free.min.x += tree_take + tree_inset,
+            Edge::Right => free.max.x -= tree_take + tree_inset,
         }
     }
-    if free.width() < 0.0 {
-        free.max.x = free.min.x;
-    }
+    // Leave room for the open drawing, its datum and reference controls, and a
+    // complete labelled field even at the card's minimum width.
+    let params_min_height = HEADER_HEIGHT + FOOTER_HEIGHT + if req.params_drawing { 412.0 } else { 56.0 };
+    let collapsed = params_mode == ParamsMode::Collapsed;
+    let default_params = req.params_open.then(|| {
+        let max_width = (budget - tree_take - tree_inset - 2.0 * EDGE_GAP).max(PARAMS.min);
+        let width = PARAMS.clamp(prefs.params_width).min(max_width);
+        let cap = if forced_sheet {
+            let share = if req.params_expanded_sheet { PARAMS_MAX_HEIGHT_SHARE } else { SHEET_MAX_HEIGHT_SHARE };
+            work.height() * share
+        } else if work.height() < SHORT_WORK_HEIGHT || req.params_drawing {
+            inner.height()
+        } else {
+            PARAMS_MAX_HEIGHT_SHARE * work.height()
+        };
+        let height = if collapsed { HEADER_HEIGHT } else { req.params_content.max(params_min_height).min(cap).min(inner.height()) };
+        let (left, right) = if forced_sheet { (free.left() + EDGE_GAP, free.right() - EDGE_GAP) } else { (inner.left(), inner.right()) };
+        let width = if forced_sheet { (right - left).max(0.0) } else { width.min(inner.width().max(0.0)) };
+        let x = match params_edge {
+            Edge::Left => left,
+            Edge::Right => right - width,
+        };
+        let rect = Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, height));
+        if collapsed || forced_sheet {
+            free.min.y = (rect.bottom() + EDGE_GAP).min(free.bottom());
+        } else {
+            match params_edge {
+                Edge::Left => free.min.x += side(Some(width)),
+                Edge::Right => free.max.x -= side(Some(width)),
+            }
+        }
+        rect
+    });
+    let params = default_params.map(|dock| {
+        if forced_sheet {
+            return dock;
+        }
+        let card = prefs.card(req.params_wide);
+        let size = card.size.map_or(dock.size(), egui::Vec2::from);
+        let size = egui::vec2(size.x, if collapsed { HEADER_HEIGHT } else { size.y });
+        let legacy_x = match prefs.params_edge {
+            Edge::Left => inner.left() + clean(prefs.params_inset),
+            Edge::Right => inner.right() - size.x - clean(prefs.params_inset),
+        };
+        let legacy = pos2(legacy_x, inner.top() + clean(prefs.params_drop));
+        let at = card.position.map_or_else(
+            || if !req.params_wide && (prefs.params_inset != 0.0 || prefs.params_drop != 0.0) { legacy } else { dock.min },
+            |at| work.min + egui::Vec2::from(at),
+        );
+        card_rect(work, at, size, if collapsed { HEADER_HEIGHT } else { params_min_height.min(dock.height()) })
+    });
     Layout {
         work,
         tree_mode,
         tree,
         params_mode,
         params,
-        params_edge,
-        tree_inset,
-        params_inset,
+        default_params,
+        params_min_height,
         slack,
         free,
-        narrowed,
+        narrowed: tree_width.is_some_and(|w| tree_mode == TreeMode::Full && w < TREE.clamp(prefs.tree_width)),
         forced_rail,
         forced_sheet,
     }
@@ -481,6 +479,7 @@ mod tests {
             prefs: PanelPrefs::default(),
             tree: true,
             params_open: true,
+            params_wide: false,
             params_content: 420.0,
             params_drawing: false,
             params_expanded_sheet: false,
@@ -489,13 +488,12 @@ mod tests {
 
     fn check(l: &Layout) {
         assert!(l.free_share() >= MIN_FREE_SHARE - 1e-4, "free share {} at {:?}", l.free_share(), l.work);
-        let area = l.drawing_area();
         for p in l.panels() {
             assert!(l.work.contains_rect(p), "panel {p:?} outside {:?}", l.work);
-            assert!(!p.intersects(area), "panel {p:?} over drawing {area:?}");
         }
-        if let (Some(a), Some(b)) = (l.tree, l.params) {
-            assert!(!a.intersects(b), "panels overlap");
+        let area = l.drawing_area();
+        for p in l.tree.into_iter().chain(l.default_params) {
+            assert!(!p.intersects(area), "default bounds {p:?} over drawing {area:?}");
         }
     }
 
@@ -558,36 +556,32 @@ mod tests {
     }
 
     #[test]
-    fn moved_panels_keep_their_place_and_come_back_on_screen() {
-        let mut r = req(1920.0, 820.0);
+    fn the_card_moves_independently_of_the_tree() {
+        let mut r = req(1650.0, 962.0);
+        r.prefs.params_edge = Edge::Left;
         r.prefs.tree_inset = 60.0;
-        r.prefs.params_inset = 100.0;
-        r.prefs.params_drop = 50.0;
-        let l = layout(&r);
-        let inner = l.work.shrink(EDGE_GAP);
-        assert_eq!(l.tree.unwrap().left(), inner.left() + 60.0);
-        assert_eq!(l.params.unwrap().right(), inner.right() - 100.0);
-        assert_eq!(l.params.unwrap().top(), inner.top() + 50.0);
-        assert_eq!(l.free.left(), l.tree.unwrap().right() + EDGE_GAP);
-        assert_eq!(l.free.right(), l.params.unwrap().left() - EDGE_GAP);
-        check(&l);
-        // A smaller window: the same remembered insets are clamped to the room left.
-        r.work = work(1280.0, 500.0);
-        let l = layout(&r);
-        assert!(l.tree_inset + l.params_inset <= l.slack + 1e-3);
-        assert!(l.params.unwrap().bottom() <= l.work.bottom() - EDGE_GAP + 1e-3);
-        check(&l);
-        // A tablet: the rail stays docked, the panel uses what room is left.
-        r.work = work(1024.0, 500.0);
-        let l = layout(&r);
-        assert_eq!(l.tree_inset, 0.0);
-        assert!(l.params_inset <= l.slack + 1e-3);
-        check(&l);
-        // No room at all (sheet): everything flush.
-        r.work = work(560.0, 500.0);
-        let l = layout(&r);
-        assert_eq!((l.tree_inset, l.params_inset), (0.0, 0.0));
-        check(&l);
+        let initial = layout(&r);
+        assert!(initial.tree.unwrap().left() > initial.work.center().x);
+        r.prefs.card = CardPrefs { position: Some([1100.0, 75.0]), size: Some([450.0, 530.0]) };
+        let moved = layout(&r);
+        assert_eq!((moved.tree, moved.free), (initial.tree, initial.free));
+        assert!(moved.params.unwrap().intersects(moved.tree.unwrap()));
+        r.prefs.params_collapsed = true;
+        let collapsed = layout(&r);
+        assert_eq!(collapsed.params.unwrap().min, moved.params.unwrap().min);
+        assert_eq!(collapsed.tree, initial.tree);
+        r.params_open = false;
+        assert_eq!(layout(&r).tree, initial.tree);
+        r.params_open = true;
+        r.prefs.params_collapsed = false;
+        for (w, h) in [(1650.0, 962.0), (1280.0, 800.0), (853.0, 533.0), (390.0, 844.0)] {
+            r.work = work(w, h);
+            check(&layout(&r));
+        }
+        r.params_wide = true;
+        let phone = layout(&r);
+        assert_eq!(phone.params_mode, ParamsMode::Sheet);
+        assert_eq!(phone.params, phone.default_params);
     }
 
     #[test]

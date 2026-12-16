@@ -280,23 +280,21 @@ fn keyboard_focus_cycles_in_the_dialog_and_returns_to_search() {
     app(&mut h).open_sample();
     settle(&mut h);
     let search = egui::Id::NULL.with("command-search");
-    for dialog in ["templates", "miter_templates"] {
-        h.ctx.memory_mut(|m| m.request_focus(search));
+    h.ctx.memory_mut(|m| m.request_focus(search));
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    app(&mut h).run_command("templates", &ctx);
+    settle(&mut h);
+    let layer = h.ctx.memory(|m| m.top_modal_layer()).unwrap();
+    for _ in 0..18 {
+        h.key_press(egui::Key::Tab);
         settle(&mut h);
-        let ctx = h.ctx.clone();
-        app(&mut h).run_command(dialog, &ctx);
-        settle(&mut h);
-        let layer = h.ctx.memory(|m| m.top_modal_layer()).unwrap();
-        for _ in 0..18 {
-            h.key_press(egui::Key::Tab);
-            settle(&mut h);
-            let id = h.ctx.memory(|m| m.focused()).expect("focus stays in the dialog");
-            assert_eq!(h.ctx.read_response(id).unwrap().layer_id, layer);
-        }
-        h.key_press(egui::Key::Escape);
-        settle(&mut h);
-        assert!(h.ctx.memory(|m| m.has_focus(search)), "{dialog}");
+        let id = h.ctx.memory(|m| m.focused()).expect("focus stays in the dialog");
+        assert_eq!(h.ctx.read_response(id).unwrap().layer_id, layer);
     }
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(search)));
 }
 
 #[test]
