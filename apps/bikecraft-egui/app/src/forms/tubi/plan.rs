@@ -101,7 +101,7 @@ pub(crate) fn active(app: &BikeCraftApp) -> bool {
 }
 
 pub(crate) fn independent(app: &BikeCraftApp) -> bool {
-    app.doc().drawing.scene["effective_geometry"]["rear_triangle"]["chain_stays_per_side"] == true
+    app.doc().drawing.scene["stay_sides"]["chain"]["per_side"] == true
 }
 
 pub(crate) fn selected_side(app: &BikeCraftApp) -> &'static str {

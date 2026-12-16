@@ -464,15 +464,21 @@ pub struct RearTriangle {
     pub kickstand_plate: Option<Value>,
 }
 
-/// The left stay of a family mirrors the drive stay when every declaration
-/// matches except the transverse coordinate of its offsets and bend vertices.
-/// Flanges are expressed inward/outward and catalogue fits mirror by side, so
-/// both compare as they are.
+/// Reflect a stay about the bicycle centre plane. A BB shell host is measured
+/// across the shell, so its station is reflected too. Flanges and catalogue
+/// fits already use side-relative coordinates.
 pub fn mirror_stay(stay: &Stay) -> Stay {
     let mut copy = stay.clone();
     // `0 - y` keeps a zero offset positive instead of writing -0.
     copy.start_offset_mm[1] = 0. - copy.start_offset_mm[1];
     copy.end_offset_mm[1] = 0. - copy.end_offset_mm[1];
+    if let Some(host) = copy
+        .start_host
+        .as_mut()
+        .filter(|host| host.tube == "bb_shell")
+    {
+        host.fraction = 1. - host.fraction;
+    }
     for bend in &mut copy.bends {
         bend.offset_y_mm = 0. - bend.offset_y_mm;
     }
@@ -1672,6 +1678,42 @@ mod per_side_tests {
         assert!(!rear.per_side("chain") && !rear.per_side("seat"));
         // Documents saved before keep their bytes: false flags are omitted.
         assert_eq!(serde_json::to_value(&rear).unwrap(), raw);
+    }
+
+    #[test]
+    fn material_chain_stays_mirror_their_bb_shell_hosts() {
+        let mut geometry = json!({"rear_old":135.});
+        crate::longtail_project::material_rear(geometry.as_object_mut().unwrap());
+        let mut rear: RearTriangle =
+            serde_json::from_value(geometry["rear_triangle"].clone()).unwrap();
+
+        assert!(!rear.per_side("chain") && !rear.per_side("seat"));
+        rear.stays
+            .get_mut("chain_left")
+            .unwrap()
+            .start_host
+            .as_mut()
+            .unwrap()
+            .fraction = 0.15;
+        assert!(rear.per_side("chain") && !rear.declared_per_side("chain"));
+        rear.mirror_onto_other("chain_drive").unwrap();
+        assert_eq!(
+            rear.stays["chain_left"]
+                .start_host
+                .as_ref()
+                .unwrap()
+                .fraction,
+            0.85
+        );
+        assert_eq!(
+            rear.stays["chain_drive"]
+                .start_host
+                .as_ref()
+                .unwrap()
+                .fraction,
+            0.15
+        );
+        assert!(!rear.per_side("chain"));
     }
 
     #[test]
