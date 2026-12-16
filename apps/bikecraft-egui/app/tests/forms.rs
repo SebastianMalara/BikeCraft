@@ -540,6 +540,64 @@ fn modes_locks_and_sources() {
 }
 
 #[test]
+fn driving_diagram_badges_focus_the_selectors_without_editing_the_bike() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("solve_modes");
+    let document = a.doc().document.clone();
+    let original_geometry = geo(a);
+    let history = steps(a);
+    let lang = a.lang();
+    let view = |letter, key| format!("{letter} — {}", lang.t(key));
+    let a_badge = view('A', "geometry.frontMode");
+    let b_badge = view('B', "geometry.rearMode");
+    settle(&mut h);
+    let rect = h.get_by_role_and_label(egui::Role::Button, &a_badge).rect();
+    h.get_by_role_and_label(egui::Role::Button, &b_badge).click();
+    h.run();
+    assert!(h.get_by_role_and_label(egui::Role::ComboBox, lang.t("geometry.rearMode")).is_focused());
+    assert_eq!(h.get_by_role_and_label(egui::Role::Button, &a_badge).rect(), rect);
+    let a = app(&mut h);
+    assert_eq!(a.doc().document, document);
+    assert_eq!(steps(a), history);
+
+    a.form_instant("mode", "effective_top_tube_stack");
+    assert_eq!(a.doc().drawing.scene["constraints"]["mode"], "effective_top_tube_stack");
+    assert_eq!(geo(a), original_geometry);
+    assert_eq!(steps(a), history + 1);
+
+    a.open_command("lock");
+    a.form_instant("frame_locked", "true");
+    a.open_command("solve_modes");
+    settle(&mut h);
+    assert!(app(&mut h).form().unwrap().fields.iter().all(|field| !field.enabled));
+    h.get_by_role_and_label(egui::Role::Button, &b_badge).click();
+    h.run();
+    let caption = format!("{} · CS", lang.t("diagram.solve_modes.set"));
+    assert!(h.query_by_label_contains(&caption).is_some());
+
+    let mut phone = harness_of(Vec2::new(390.0, 844.0));
+    app(&mut phone).open_sample();
+    app(&mut phone).open_command("solve_modes");
+    settle(&mut phone);
+    phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+    settle(&mut phone);
+    for (letter, key) in [('B', "geometry.rearMode"), ('C', "geometry.bbMode")] {
+        let badge_name = view(letter, key);
+        let badge = phone.get_by_role_and_label(egui::Role::Button, &badge_name);
+        let top = badge.rect().bottom();
+        badge.click();
+        phone.run();
+        let selector = phone.get_by_role_and_label(egui::Role::ComboBox, lang.t(key));
+        let footer = phone.get_by_role_and_label(egui::Role::Button, lang.t("done"));
+        assert!(selector.is_focused());
+        assert!(selector.rect().top() >= top && selector.rect().bottom() <= footer.rect().top());
+    }
+}
+
+#[test]
 fn primary_dimensions_switch_between_ground_and_frame() {
     let mut h = with_sample();
     let a = app(&mut h);

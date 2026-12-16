@@ -1,0 +1,192 @@
+{
+ "diagram.solve_modes.front": {
+  "*": "<g data-guide=\"reach\" data-ink=\"\"><path d=\"M150 31V190M262 31V62\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M150 31H262M150 27v8M262 27v8\"/><text x=\"206\" y=\"26\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"stack\" data-ink=\"\"><path d=\"M262 62H373M150 190H373\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M373 62V190M368 62h10M368 190h10\"/><text x=\"363\" y=\"132\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"effective_top_tube\" data-ink=\"\"><path d=\"M115 62L118 73\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M115 62H262M115 58v8M262 58v8\"/><text x=\"190\" y=\"56\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"top_tube_angle\" data-ink=\"\"><path d=\"M118 73H218\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M211 73A93 93 0 0 0 210.73 65.92\"/><text x=\"220\" y=\"95\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"front_center\" data-ink=\"\"><path d=\"M150 190V232M302 160V232\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M150 232H302M150 228v8M302 228v8\"/><text x=\"227\" y=\"226\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"head_length\" data-ink=\"\"><path d=\"M262 62L282 56M271 91L291 85\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M282 56L291 85M278 57l8 -2.5M287 86l8 -2.5\"/><text x=\"301\" y=\"79\" text-anchor=\"start\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"handlebar_x\" data-ink=\"\"><path d=\"M150 1V190M295 1V17\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M150 1H295M150 -3v8M295 -3v8\"/><text x=\"221\" y=\"-5\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"handlebar_z\" data-ink=\"\"><path d=\"M295 17H352M150 190H352\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M352 17V190M348 17h8M348 190h8\"/><text x=\"345\" y=\"97\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"bb_to_handlebar\" data-ink=\"\"><path d=\"M150 190L295 17M145 186l10 8M290 13l10 8\"/><text x=\"177\" y=\"141\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"saddle_to_handlebar\" data-ink=\"\"><path d=\"M108 36L106 15M295 17L293 -4\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M106 15L293 -4M105.5 10l1 10M292.5 -9l1 10\"/><text x=\"194\" y=\"-6\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"bb_to_hands\" data-ink=\"\"><path d=\"M150 190L334 36M146 185l8 10M330 31l8 10\"/><text x=\"208\" y=\"123\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"bb_to_hands_angle\" data-ink=\"\"><path d=\"M150 190H220\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M209 190A59 59 0 0 0 195.25 152.16\"/><text x=\"215\" y=\"170\" text-anchor=\"start\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>"
+ },
+ "diagram.solve_modes.rear": {
+  "*": "<g data-guide=\"chainstay\" data-ink=\"\"><path d=\"M110 118L105 140M253 151L248 173\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M105 140L248 173M103.8 145.4l2.4 -10.8M246.8 178.4l2.4 -10.8\"/><text x=\"167\" y=\"174\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"rear_horizontal\" data-ink=\"\"><path d=\"M110 124V240M253 152V240\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M110 240H253M110 234v12M253 234v12\"/><text x=\"181\" y=\"233\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"rear_wheel_gap\" data-ink=\"\"><path d=\"M208.6 91.7L232 85.5M207 86l3.2 11.4M230.4 79.8l3.2 11.4\"/><text x=\"193\" y=\"81\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"rear_wheel_gap_bb\" data-ink=\"\"><path d=\"M209.4 140.9L244.2 149M208.3 146.2l2.2 -10.6M243.1 154.3l2.2 -10.6\"/><text x=\"228\" y=\"134\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"rear_axle_to_seat_tube\" data-ink=\"\"><path d=\"M110 118L233.2 56.4M107.5 113l5 10M230.7 51.4l5 10M225.2 60.4l-4 -8l8 -4\"/><text x=\"160\" y=\"76\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"seat_bend_offset\" data-ink=\"\"><path d=\"M220 18L253 151M264 106V110\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M242 109H264M242 104v10M264 104v10\"/><text x=\"253\" y=\"135\" text-anchor=\"middle\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"bb_drop\" data-ink=\"\"><path d=\"M117 118H300M262 151H300\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M300 118V151M294 118h12M294 151h12\"/><text x=\"310\" y=\"139\" text-anchor=\"start\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"bb_height\" data-ink=\"\"><path d=\"M263 151H360\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M360 151V220M354 151h12M354 220h12\"/><text x=\"350\" y=\"183\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>\n<g data-guide=\"pedal_axle_height\" data-ink=\"\"><path d=\"M266 191H300\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M300 191V220M294 191h12M294 220h12\"/><text x=\"288\" y=\"210\" text-anchor=\"end\" data-theme=\"{role}\" stroke-dasharray=\"none\" fill=\"#657568\" stroke=\"white\">{name}</text></g>"
+ },
+ "diagram.solve_modes.set": {
+  "it": "Imposti tu",
+  "en": "You set",
+  "fr": "Vous réglez",
+  "de": "Du stellst ein",
+  "es": "Tú ajustas",
+  "pt": "Você define"
+ },
+ "diagram.solve_modes.calculated": {
+  "it": "Calcolata",
+  "en": "Calculated",
+  "fr": "Calculée",
+  "de": "Berechnet",
+  "es": "Calculada",
+  "pt": "Calculada"
+ },
+ "diagram.solve_modes.fixed": {
+  "it": "Fisso",
+  "en": "Fixed",
+  "fr": "Fixe",
+  "de": "Fest",
+  "es": "Fijo",
+  "pt": "Fixo"
+ },
+ "diagram.solve_modes.edit": {
+  "it": "Modifica le quote nei pannelli dei parametri, come Reach e Stack in «Dimensioni principali». Cambiare modo non sposta la bici.",
+  "en": "Edit dimensions in the parameter panels, such as Reach and Stack in “Primary dimensions”. Switching modes keeps the bike geometry.",
+  "fr": "Modifiez les cotes dans les panneaux de paramètres, comme Reach et Stack dans « Dimensions principales ». Changer de mode conserve la géométrie.",
+  "de": "Ändere die Maße in den Parameterfenstern, etwa Reach und Stack unter „Hauptmaße“. Ein Moduswechsel erhält die Geometrie.",
+  "es": "Edita las cotas en los paneles de parámetros, como Reach y Stack en «Dimensiones principales». Cambiar de modo mantiene la geometría.",
+  "pt": "Edite as cotas nos painéis de parâmetros, como Reach e Stack em «Dimensões principais». Mudar de modo mantém a geometria."
+ },
+ "diagram.solve_modes.top_tube_angle": {
+  "it": "∠ tubo sup.",
+  "en": "∠ top tube",
+  "fr": "∠ tube sup.",
+  "de": "∠ Oberrohr",
+  "es": "∠ tubo sup.",
+  "pt": "∠ tubo sup."
+ },
+ "diagram.solve_modes.handlebar_x": {
+  "it": "Manubrio X",
+  "en": "Bar X",
+  "fr": "Cintre X",
+  "de": "Lenker X",
+  "es": "Manillar X",
+  "pt": "Guiador X"
+ },
+ "diagram.solve_modes.handlebar_z": {
+  "it": "Manubrio Z",
+  "en": "Bar Z",
+  "fr": "Cintre Z",
+  "de": "Lenker Z",
+  "es": "Manillar Z",
+  "pt": "Guiador Z"
+ },
+ "diagram.solve_modes.bb_to_handlebar": {
+  "it": "MC–manubrio",
+  "en": "BB–bar",
+  "fr": "Péd.–cintre",
+  "de": "TL–Lenker",
+  "es": "Ped.–manillar",
+  "pt": "MC–guiador"
+ },
+ "diagram.solve_modes.saddle_to_handlebar": {
+  "it": "Sella–manubrio",
+  "en": "Saddle–bar",
+  "fr": "Selle–cintre",
+  "de": "Sattel–Lenker",
+  "es": "Sillín–manillar",
+  "pt": "Selim–guiador"
+ },
+ "diagram.solve_modes.bb_to_hands": {
+  "it": "MC–mani",
+  "en": "BB–hands",
+  "fr": "Péd.–mains",
+  "de": "TL–Hände",
+  "es": "Ped.–manos",
+  "pt": "MC–mãos"
+ },
+ "diagram.solve_modes.bb_to_hands_angle": {
+  "it": "∠ mani",
+  "en": "∠ hands",
+  "fr": "∠ mains",
+  "de": "∠ Hände",
+  "es": "∠ manos",
+  "pt": "∠ mãos"
+ },
+ "diagram.solve_modes.bar_point": {
+  "it": "Centro manubrio",
+  "en": "Bar clamp centre",
+  "fr": "Centre du cintre",
+  "de": "Lenkermitte",
+  "es": "Centro del manillar",
+  "pt": "Centro do guiador"
+ },
+ "diagram.solve_modes.hand_point": {
+  "it": "Contatto mani",
+  "en": "Hand contact",
+  "fr": "Appui des mains",
+  "de": "Handauflage",
+  "es": "Apoyo de manos",
+  "pt": "Apoio das mãos"
+ },
+ "diagram.solve_modes.saddle_point": {
+  "it": "Rif. sella estesa",
+  "en": "Extended saddle ref.",
+  "fr": "Réf. selle prolongée",
+  "de": "Verl. Sattelbezug",
+  "es": "Ref. sillín extendida",
+  "pt": "Ref. selim prolongada"
+ },
+ "diagram.solve_modes.rear_horizontal": {
+  "it": "CS orizz.",
+  "en": "CS horiz.",
+  "fr": "CS horiz.",
+  "de": "CS waagr.",
+  "es": "CS horiz.",
+  "pt": "CS horiz."
+ },
+ "diagram.solve_modes.rear_wheel_gap": {
+  "it": "Luce gomma",
+  "en": "Tyre gap",
+  "fr": "Jeu pneu",
+  "de": "Reifenabstand",
+  "es": "Holgura neum.",
+  "pt": "Folga do pneu"
+ },
+ "diagram.solve_modes.rear_axle_to_seat_tube": {
+  "it": "Asse–piantone",
+  "en": "Axle–seat tube",
+  "fr": "Axe–tube selle",
+  "de": "Achse–Sitzrohr",
+  "es": "Eje–tubo sillín",
+  "pt": "Eixo–tubo selim"
+ },
+ "diagram.solve_modes.seat_bend_offset": {
+  "it": "Offset piega",
+  "en": "Bend offset",
+  "fr": "Décalage cintrage",
+  "de": "Biegeversatz",
+  "es": "Desv. de curva",
+  "pt": "Desvio da curva"
+ },
+ "diagram.solve_modes.bb_height": {
+  "it": "Altezza MC",
+  "en": "BB height",
+  "fr": "Haut. péd.",
+  "de": "TL-Höhe",
+  "es": "Altura pedalier",
+  "pt": "Altura MC"
+ },
+ "diagram.solve_modes.pedal_axle_height": {
+  "it": "H pedale",
+  "en": "Pedal H",
+  "fr": "H pédale",
+  "de": "Pedalhöhe",
+  "es": "H pedal",
+  "pt": "H pedal"
+ },
+ "diagram.solve_modes.gap_seat": {
+  "it": "Luce fino al piantone.",
+  "en": "Gap to the seat tube.",
+  "fr": "Jeu jusqu’au tube de selle.",
+  "de": "Abstand zum Sitzrohr.",
+  "es": "Holgura hasta el tubo del sillín.",
+  "pt": "Folga até ao tubo do selim."
+ },
+ "diagram.solve_modes.gap_bb": {
+  "it": "Luce fino alla scatola MC.",
+  "en": "Gap to the BB shell.",
+  "fr": "Jeu jusqu’à la boîte de pédalier.",
+  "de": "Abstand zum Tretlagergehäuse.",
+  "es": "Holgura hasta la caja de pedalier.",
+  "pt": "Folga até à caixa do movimento central."
+ },
+ "diagram.solve_modes.bend": {
+  "it": "Lo scarto orizzontale è l’offset della piega del piantone. Con sella in XY può variare anche il suo angolo.",
+  "en": "The horizontal offset is the seat-tube bend offset. Saddle XY may also change the seat angle.",
+  "fr": "Le décalage horizontal est celui du cintrage du tube de selle. En mode selle XY, son angle peut aussi changer.",
+  "de": "Der waagerechte Versatz gehört zur Sitzrohrbiegung. Bei Sattel-XY kann sich auch der Sitzrohrwinkel ändern.",
+  "es": "El desfase horizontal corresponde a la curva del tubo del sillín. Con sillín XY también puede variar su ángulo.",
+  "pt": "O desvio horizontal é o da curva do tubo do selim. Com selim XY, o ângulo também pode mudar."
+ }
+}

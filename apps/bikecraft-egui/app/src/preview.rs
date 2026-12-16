@@ -49,6 +49,10 @@ pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> 
                 Some("marker") if attr.name() == "fill" => tokens.accent,
                 Some("marker") => tokens.on_accent,
                 Some("marker-label") => tokens.on_accent,
+                Some("mode-set" | "mode-calculated" | "mode-fixed") if attr.value() == "white" => drawing.bg,
+                Some("mode-set") => theme::Tokens::new(tokens.dark, theme::Accent::Blue).accent,
+                Some("mode-calculated") => tokens.success,
+                Some("mode-fixed") => drawing.dimension,
                 _ if node.has_attribute("data-drawing-annotations") => tokens.accent,
                 _ if node.has_tag_name("text") && node.ancestors().any(|parent| parent.has_attribute("data-drawing-annotations")) => {
                     if attr.name() == "fill" {
