@@ -237,6 +237,7 @@ pub const COMMANDS: &[Command] = &[
     rib!("from_catalog", "book-open", Progetto, "componenti", "catalogo", "U3"),
     rib!("parts_library", "layers", Progetto, "componenti", "catalogo", "U3"),
     rib!("drive_wizard", "sparkles", Progetto, "trasmissione", "impianto", "U3"),
+    rib!("power_unit", "cog", Progetto, "trasmissione", "impianto", "U3"),
     rib!("chainrings", "bc-chainring", Progetto, "trasmissione", "impianto", "U3"),
     rib!("cranks", "bc-crank", Progetto, "trasmissione", "impianto", "U3"),
     rib!("chain", "bc-chain", Progetto, "trasmissione", "trasmissione", "U3"),
@@ -264,7 +265,6 @@ pub const COMMANDS: &[Command] = &[
     rib!("long_john", "bc-long-john", Progetto, "studi", "cargo", "U3"),
     rib!("longtail", "bc-wheelbase", Progetto, "studi", "cargo", "U3"),
     rib!("tandem", "bc-tandem", Progetto, "studi", "altri", "U3"),
-    rib!("power_unit", "cog", Progetto, "studi", "altri", "U3"),
     rib!("beam", "bc-top-tube", Progetto, "studi", "altri", "U3"),
     // K1: the suspension kinematics study window (`docs/planning/k1-plan.md`).
     rib!("kinematics", "spline", Progetto, "studi", "altri", ""),
@@ -520,6 +520,13 @@ mod tests {
         let g = groups(Env::Progetto, "telaio");
         assert_eq!(g.iter().map(|(id, _)| *id).collect::<Vec<_>>(), ["geometria", "forma", "vincoli", "dati"]);
         assert_eq!(g[0].1[0].id, "primary");
+        let drivetrain = groups(Env::Progetto, "trasmissione");
+        assert_eq!(drivetrain[0].0, "impianto");
+        assert_eq!(
+            drivetrain[0].1.iter().map(|command| command.id).collect::<Vec<_>>(),
+            ["drive_wizard", "power_unit", "chainrings", "cranks"]
+        );
+        assert!(groups(Env::Progetto, "studi").iter().flat_map(|(_, commands)| commands).all(|command| command.id != "power_unit"));
         assert_eq!(find("primary").unwrap().phase(), "");
         assert_eq!(find("rear").unwrap().phase(), "", "a registered panel is live");
         assert_eq!(find("special").unwrap().phase(), "", "P1 made the special frames live");
@@ -542,6 +549,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert!(ids("sterzo", Lang::It).contains(&"steering".to_string()));
+        for query in ["motore", "batteria"] {
+            assert_eq!(ids(query, Lang::It).iter().filter(|id| id.as_str() == "power_unit").count(), 1);
+        }
         assert!(ids("salva", Lang::It).iter().take(2).any(|i| i == "save"));
         assert!(ids("save", Lang::It).contains(&"save".to_string()), "English labels match in Italian too");
         assert!(ids("tubi", Lang::It).contains(&"tab:tubi".to_string()));

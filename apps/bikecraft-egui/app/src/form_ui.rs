@@ -350,9 +350,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, f
             close_box(app, ui);
             return;
         };
-        let diagram_top = child.cursor().top();
+        let pinned_top = child.cursor().top();
+        if app.panel().is_some_and(|p| p.cmd == "power_unit") {
+            child.label(egui::RichText::new(lang.t("study.powerClearance")).size(size::FONT_SMALL).color(t.text));
+        }
         let drawing = form_diagram(app, &mut child, form, opened, body.height(), screen.width() < 460.0);
-        let pinned_height = child.cursor().top() - diagram_top;
+        let pinned_height = child.cursor().top() - pinned_top;
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, false, body.height(), drawing.and_then(|d| d.datum));
         });
