@@ -213,7 +213,7 @@ fn headset(c: &Ctx) -> Form {
 }
 
 /// Whether the Attacco panel shows its stem diagram (shared by form and layout).
-pub fn stem_has_diagram(doc: &Value) -> bool {
+pub fn mounted_cockpit(doc: &Value) -> bool {
     doc["special_frame"].is_null() && !doc["front_end"].is_null()
 }
 
@@ -224,7 +224,7 @@ fn stem(c: &Ctx) -> Form {
     }
     let doc = &c.app.doc().document;
     let front = &doc["front_end"];
-    if !stem_has_diagram(doc) {
+    if !mounted_cockpit(doc) {
         action(c, &mut form, "mount_front", "equipment.attachFront");
     } else {
         form.diagram = Some("stem");
@@ -248,33 +248,44 @@ fn handlebar(c: &Ctx) -> Form {
     if !supported(c, &mut form) {
         return form;
     }
-    let front = &c.app.doc().document["front_end"];
-    if front.is_null() {
+    let doc = &c.app.doc().document;
+    if !mounted_cockpit(doc) {
         action(c, &mut form, "mount_front", "equipment.attachFront");
         return form;
     }
+    let front = &doc["front_end"];
     let kind = front["handlebar_kind"].as_str().unwrap_or("flat");
-    form.push(choice(c, "handlebar_kind", "front.barType", &[("flat", "front.flat"), ("drop", "front.drop")], kind));
-    if kind == "drop" {
-        labelled_numbers(
-            c,
-            &mut form,
-            front,
-            "front",
-            &["drop_width_mm", "drop_reach_mm", "drop_depth_mm", "drop_flare_deg", "drop_tail_mm"],
-        );
-        form.push(choice(
-            c,
-            "drop_hand_position",
-            "front.handPosition",
-            &[("tops", "front.tops"), ("hoods", "front.hoods"), ("drops", "front.drops")],
-            front["drop_hand_position"].as_str().unwrap_or("hoods"),
-        ));
+    let drop = kind == "drop";
+    form.diagram = Some(if drop { "handlebar-drop" } else { "handlebar-flat" });
+    form.push(choice(c, "handlebar_kind", "front.barType", &[("flat", "front.flat"), ("drop", "front.drop")], kind).letter('T'));
+    let keys: &[&str] = if drop {
+        &["drop_width_mm", "drop_reach_mm", "drop_depth_mm", "drop_flare_deg", "drop_tail_mm"]
     } else {
-        labelled_numbers(c, &mut form, front, "front", &["handlebar_width_mm", "handlebar_sweep_deg", "handlebar_rise_mm"]);
+        &["handlebar_width_mm", "handlebar_sweep_deg", "handlebar_rise_mm"]
+    };
+    labelled_numbers(c, &mut form, front, "front", keys);
+    for (field, letter) in form.fields[1..].iter_mut().zip('A'..) {
+        field.letter = Some(letter);
     }
-    labelled_numbers(c, &mut form, front, "front", &["handlebar_clamp_diameter_mm", "hand_offset_x_mm", "hand_offset_z_mm"]);
-    mark(&mut form, "handlebar_clamp_diameter_mm", Anchor::Point("head_top"));
+    if drop {
+        form.push(
+            choice(
+                c,
+                "drop_hand_position",
+                "front.handPosition",
+                &[("tops", "front.tops"), ("hoods", "front.hoods"), ("drops", "front.drops")],
+                front["drop_hand_position"].as_str().unwrap_or("hoods"),
+            )
+            .letter('F'),
+        );
+    }
+    for (key, letter) in ["handlebar_clamp_diameter_mm", "hand_offset_x_mm", "hand_offset_z_mm"].into_iter().zip(if drop {
+        ['G', 'H', 'I']
+    } else {
+        ['D', 'E', 'F']
+    }) {
+        form.push(c.num(key, &format!("front.{key}"), Unit::Mm, front[key].as_f64()).letter(letter));
+    }
     inspector(c, &mut form, &["handlebar"]);
     form
 }
@@ -331,18 +342,22 @@ fn apply_mounted(d: &Draft<'_>) -> Outcome {
         keep_cockpit_targets(d.scene(), &mut extra);
     }
     let outcome = geometry(d.app, &frame, extra);
-    if d.cmd == "stem" {
-        outcome.map_err(|err| localize_stem_bore_error(d, err))
+    if matches!(d.cmd, "stem" | "handlebar") {
+        outcome.map_err(|err| localize_cockpit_bore_error(d, err))
     } else {
         outcome
     }
 }
 
-fn localize_stem_bore_error(d: &Draft<'_>, err: String) -> String {
+fn localize_cockpit_bore_error(d: &Draft<'_>, err: String) -> String {
     let (key, mating) = if err.contains("Stem steerer clamp diameter must match steerer diameter") {
         ("diagram.stem.err_steerer_clamp", "steerer_diameter_mm")
     } else if err.contains("Stem bar clamp diameter must match handlebar clamp diameter") {
-        ("diagram.stem.err_bar_clamp", "handlebar_clamp_diameter_mm")
+        if d.cmd == "handlebar" {
+            ("diagram.handlebar.err_clamp", "stem_bar_clamp_diameter_mm")
+        } else {
+            ("diagram.stem.err_bar_clamp", "handlebar_clamp_diameter_mm")
+        }
     } else {
         return err;
     };

@@ -914,7 +914,7 @@ fn stem_diagram_letters_mount_and_single_undo_session() {
     let mut special = before_doc.clone();
     special["special_frame"] = serde_json::json!({"family": "tandem"});
     special["front_end"] = serde_json::json!({"stem_length_mm": 90.});
-    assert!(!bikecraft_egui::forms::componenti::stem_has_diagram(&special));
+    assert!(!bikecraft_egui::forms::componenti::mounted_cockpit(&special));
 
     // Unmounted frame-only project: no stem diagram and no dangling letters.
     app(&mut h).open_command("stem");
@@ -991,6 +991,52 @@ fn stem_diagram_letters_mount_and_single_undo_session() {
     let target = app(&mut h).doc().history.current() - 1;
     app(&mut h).go_to(target);
     assert_eq!(app(&mut h).doc().document, before_doc);
+}
+
+#[test]
+fn handlebar_diagram_remaps_only_on_apply_and_undoes_the_opening() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_sample();
+    let before = app(&mut h).doc().document.clone();
+    let initial_steps = steps(app(&mut h));
+    app(&mut h).open_command("handlebar");
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    app(&mut h).form_action("mount_front");
+    let lang = app(&mut h).lang();
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert_eq!(app(&mut h).settings.flags.get("diagram_open_handlebar"), Some(&true));
+    set(app(&mut h), "handlebar_kind", "drop");
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, Some("handlebar-flat"));
+    assert_eq!(form.field("handlebar_clamp_diameter_mm").unwrap().letter, Some('D'));
+    assert!(h.query_by_label(lang.t("diagram.handlebar.pending")).is_some());
+
+    assert!(app(&mut h).apply_panel());
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, Some("handlebar-drop"));
+    for (key, letter) in [
+        ("handlebar_kind", 'T'),
+        ("drop_hand_position", 'F'),
+        ("handlebar_clamp_diameter_mm", 'G'),
+        ("hand_offset_x_mm", 'H'),
+        ("hand_offset_z_mm", 'I'),
+    ] {
+        assert_eq!(form.field(key).unwrap().letter, Some(letter), "{key}");
+    }
+    assert!(h.query_by_label(lang.t("diagram.handlebar.pending")).is_none());
+    set(app(&mut h), "handlebar_clamp_diameter_mm", "25.4");
+    assert!(!app(&mut h).apply_panel());
+    assert!(app(&mut h).panel().unwrap().error.as_deref().unwrap().contains("attacco"));
+    set(app(&mut h), "handlebar_clamp_diameter_mm", "31.8");
+    set(app(&mut h), "drop_reach_mm", "85");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(app(&mut h).doc().document["front_end"]["drop_reach_mm"], 85.);
+    assert_eq!(steps(app(&mut h)), initial_steps + 1);
+    let target = app(&mut h).doc().history.current() - 1;
+    app(&mut h).go_to(target);
+    assert_eq!(app(&mut h).doc().document, before);
 }
 
 #[test]
