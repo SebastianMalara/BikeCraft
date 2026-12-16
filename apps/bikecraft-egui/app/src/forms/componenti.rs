@@ -212,23 +212,32 @@ fn headset(c: &Ctx) -> Form {
     form
 }
 
+/// Whether the Attacco panel shows its stem diagram (shared by form and layout).
+pub fn stem_has_diagram(doc: &Value) -> bool {
+    doc["special_frame"].is_null() && !doc["front_end"].is_null()
+}
+
 fn stem(c: &Ctx) -> Form {
     let mut form = Form::default();
     if !supported(c, &mut form) {
         return form;
     }
-    let front = &c.app.doc().document["front_end"];
-    if front.is_null() {
+    let doc = &c.app.doc().document;
+    let front = &doc["front_end"];
+    if !stem_has_diagram(doc) {
         action(c, &mut form, "mount_front", "equipment.attachFront");
     } else {
-        labelled_numbers(
-            c,
-            &mut form,
-            front,
-            "front",
-            &["stem_length_mm", "stem_angle_deg", "stem_clamp_height_mm", "stem_steerer_clamp_diameter_mm", "stem_bar_clamp_diameter_mm"],
-        );
-        mark(&mut form, "stem_length_mm", Anchor::Point("head_top"));
+        form.diagram = Some("stem");
+        for (letter, key) in [
+            ('A', "stem_length_mm"),
+            ('B', "stem_angle_deg"),
+            ('C', "stem_clamp_height_mm"),
+            ('D', "stem_steerer_clamp_diameter_mm"),
+            ('E', "stem_bar_clamp_diameter_mm"),
+        ] {
+            let unit = if key.ends_with("_deg") { Unit::Deg } else { Unit::Mm };
+            form.push(c.num(key, &format!("front.{key}"), unit, front[key].as_f64()).letter(letter));
+        }
     }
     inspector(c, &mut form, &["stem"]);
     form
@@ -321,7 +330,28 @@ fn apply_mounted(d: &Draft<'_>) -> Outcome {
         extra.insert("front_end_changes".into(), json!(changes));
         keep_cockpit_targets(d.scene(), &mut extra);
     }
-    geometry(d.app, &frame, extra)
+    let outcome = geometry(d.app, &frame, extra);
+    if d.cmd == "stem" {
+        outcome.map_err(|err| localize_stem_bore_error(d, err))
+    } else {
+        outcome
+    }
+}
+
+fn localize_stem_bore_error(d: &Draft<'_>, err: String) -> String {
+    let (key, mating) = if err.contains("Stem steerer clamp diameter must match steerer diameter") {
+        ("diagram.stem.err_steerer_clamp", "steerer_diameter_mm")
+    } else if err.contains("Stem bar clamp diameter must match handlebar clamp diameter") {
+        ("diagram.stem.err_bar_clamp", "handlebar_clamp_diameter_mm")
+    } else {
+        return err;
+    };
+    let lang = d.app.lang();
+    let Some(expected) = d.doc()["front_end"][mating].as_f64() else { return err };
+    if !lang.has(key) {
+        return err;
+    }
+    lang.f(key, &[("v", &expected.to_string())])
 }
 
 /// Studio's previewPayload keeps ground-position handles fixed in the two

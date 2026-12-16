@@ -1085,6 +1085,26 @@ impl BikeCraftApp {
         }
     }
 
+    /// Fold mount-then-edit and repeated Apply commits from one opening of a panel
+    /// into a single undo step while the panel stays open on that revision.
+    fn commit_form_session(&mut self, document: Value, kind: &str, detail: &str) {
+        let d = self.doc();
+        let live = self.panel().and_then(|p| p.session.clone()).filter(|s| s.rev == d.history.revision() && d.history.dirty());
+        let (len, folding) = (d.history.steps().len(), live.is_some());
+        let mut edits = live.map(|s| s.edits).unwrap_or_default();
+        if !detail.is_empty() && edits.last().is_none_or(|e| e.2 != detail) {
+            edits.push((kind.into(), String::new(), detail.into()));
+        }
+        let named = if edits.is_empty() { detail.into() } else { edits.iter().map(|e| e.2.as_str()).collect::<Vec<_>>().join(" · ") };
+        let changed = self.record_step(document, kind, &named, folding);
+        let d = self.doc();
+        let active = if folding { d.history.steps().len() >= len } else { changed };
+        let session = active.then(|| PanelSession { rev: d.history.revision().to_string(), edits });
+        if let Some(p) = self.panel_mut() {
+            p.session = session;
+        }
+    }
+
     fn recorded(&mut self, changed: bool) {
         let d = self.doc_mut();
         d.document = d.history.document().clone();
@@ -1629,7 +1649,11 @@ impl BikeCraftApp {
         }
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
-                self.commit(next, cmd, &detail);
+                if cmd == "stem" {
+                    self.commit_form_session(next, cmd, &detail);
+                } else {
+                    self.commit(next, cmd, &detail);
+                }
                 true
             }
             Ok(None) => true,
@@ -1795,7 +1819,16 @@ impl BikeCraftApp {
         // The step is named after the button pressed ("Add bend").
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
-            Ok(Some((next, _))) => self.commit(next, cmd, &name),
+            Ok(Some((next, _))) => {
+                if cmd == "stem" {
+                    if key == "mount_front" {
+                        self.settings.flags.insert("diagram_open_stem".into(), true);
+                    }
+                    self.commit_form_session(next, cmd, &name);
+                } else {
+                    self.commit(next, cmd, &name);
+                }
+            }
             Ok(None) => {}
             Err(e) => self.set_panel_error(Some(e)),
         }

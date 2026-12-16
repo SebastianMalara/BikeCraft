@@ -321,7 +321,7 @@ impl Tokens {
             floating: Color32::from_rgba_unmultiplied(250, 251, 252, 238),
             panel_header: rgb(236, 238, 242),
             border: rgb(208, 212, 220),
-            control_border: rgb(195, 203, 214),
+            control_border: rgb(130, 138, 150),
             field: Color32::WHITE,
             text,
             text_dim: rgb(110, 116, 128),
@@ -379,7 +379,7 @@ impl Tokens {
             floating: Color32::from_rgba_unmultiplied(39, 43, 52, 240),
             panel_header: rgb(47, 52, 62),
             border: rgb(63, 69, 82),
-            control_border: rgb(74, 82, 98),
+            control_border: rgb(116, 124, 140),
             field: rgb(30, 34, 41),
             text,
             text_dim: rgb(148, 155, 168),
@@ -584,6 +584,21 @@ mod tests {
         }
         // Handles follow the chosen accent.
         assert_eq!(Tokens::new(true, Accent::Orange).drawing.handle, Tokens::new(true, Accent::Orange).accent);
+    }
+
+    #[test]
+    fn control_borders_meet_non_text_contrast() {
+        let luminance = |c: Color32| {
+            let rgba = egui::Rgba::from(c);
+            0.2126 * rgba.r() + 0.7152 * rgba.g() + 0.0722 * rgba.b()
+        };
+        for t in [Tokens::light(), Tokens::dark()] {
+            let b = luminance(t.control_border);
+            for bg in [t.panel, t.field] {
+                let s = luminance(bg);
+                assert!((b.max(s) + 0.05) / (b.min(s) + 0.05) >= 3.0, "dark={} border={:?} bg={:?}", t.dark, t.control_border, bg);
+            }
+        }
     }
 
     #[test]

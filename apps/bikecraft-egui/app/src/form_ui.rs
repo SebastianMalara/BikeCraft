@@ -33,6 +33,7 @@ fn diagram_open_key(id: &str) -> &'static str {
         "rear" => "diagram_open_rear",
         "fork" => "diagram_open_fork",
         "headset" => "diagram_open_headset",
+        "stem" => "diagram_open_stem",
         "references" => "diagram_open_references",
         "solve_modes" => "diagram_open_solve_modes",
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
@@ -75,13 +76,16 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
         matches!(
             p.cmd,
             "primary" | "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit"
-        )
+        ) || p.cmd == "stem" && crate::forms::componenti::stem_has_diagram(&app.doc().document)
     })
 }
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        matches!(p.cmd, "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit")
+        (matches!(
+            p.cmd,
+            "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit"
+        ) || p.cmd == "stem" && crate::forms::componenti::stem_has_diagram(&app.doc().document))
             && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
     })
 }
@@ -825,6 +829,7 @@ fn form_diagram(
         _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
+        "stem" => (0.65, 184.0, 136.0),
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "references" => (0.63, 180.0, 124.0),
@@ -838,28 +843,28 @@ fn form_diagram(
     };
     let open_key = diagram_open_key(id);
     let at = ui.cursor().top();
-    let spec =
-        Spec {
-            id,
-            height,
-            aspect,
-            min_height: (!grouped).then(|| {
-                if chips {
-                    (body_h - 195.0).clamp(72.0, if driving { 141.0 } else { 190.0 })
-                } else {
-                    desktop_floor
-                }
-            }),
-            chips,
-            room: if chips { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
-            frame: app.reference_frame,
-            context: if grouped {
-                form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
+    let phone_floor = if id == "stem" { 104.0 } else { 72.0 };
+    let spec = Spec {
+        id,
+        height,
+        aspect,
+        min_height: (!grouped).then(|| {
+            if chips {
+                (body_h - 195.0).clamp(phone_floor, if driving { 141.0 } else { 190.0 })
             } else {
-                None
-            },
-            open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
-        };
+                desktop_floor
+            }
+        }),
+        chips,
+        room: if chips { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
+        frame: app.reference_frame,
+        context: if grouped {
+            form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
+        } else {
+            None
+        },
+        open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
+    };
     let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
     let shown = if grouped {
         ui.push_id(start, draw).inner
