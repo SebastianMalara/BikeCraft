@@ -902,6 +902,146 @@ fn front_end_badges_focus_their_rows_in_the_phone_sheet() {
     }
 }
 
+#[test]
+fn stem_diagram_letters_mount_and_single_undo_session() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = with_sample();
+    let before_doc = app(&mut h).doc().document.clone();
+    let before_steps = steps(app(&mut h));
+    assert!(before_doc["front_end"].is_null());
+
+    // Unsupported special frame reserves no diagram even if front_end is present.
+    let mut special = before_doc.clone();
+    special["special_frame"] = serde_json::json!({"family": "tandem"});
+    special["front_end"] = serde_json::json!({"stem_length_mm": 90.});
+    assert!(!bikecraft_egui::forms::componenti::stem_has_diagram(&special));
+
+    // Unmounted frame-only project: no stem diagram and no dangling letters.
+    app(&mut h).open_command("stem");
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, None);
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert!(form.fields.iter().all(|f| f.letter.is_none()));
+
+    // Mount inside Attacco opens the diagram and starts one undo session.
+    app(&mut h).form_action("mount_front");
+    settle(&mut h);
+    assert!(app(&mut h).settings.flags.get("diagram_open_stem").copied().unwrap_or_default());
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, Some("stem"));
+    let expected = [
+        ('A', "stem_length_mm"),
+        ('B', "stem_angle_deg"),
+        ('C', "stem_clamp_height_mm"),
+        ('D', "stem_steerer_clamp_diameter_mm"),
+        ('E', "stem_bar_clamp_diameter_mm"),
+    ];
+    let lang = app(&mut h).lang();
+    // Keyboard focus on a letter badge lights its guide and datum caption without pressing Enter.
+    let diagram_id = egui::Id::NULL.with(("diagram", "stem"));
+    h.ctx.memory_mut(|m| m.request_focus(diagram_id.with('A')));
+    settle(&mut h);
+    for (letter, key) in expected.into_iter().skip(1) {
+        h.key_press(egui::Key::Tab);
+        settle(&mut h);
+        assert!(h.ctx.memory(|m| m.has_focus(diagram_id.with(letter))), "Tab must focus {letter}");
+        assert!(h.query_by_label(lang.t(&format!("diagram.stem.{key}"))).is_some(), "Tab must show the {key} caption");
+    }
+
+    for (letter, key) in expected {
+        let field = form.field(key).unwrap();
+        assert_eq!(field.letter, Some(letter));
+        let badge = format!("{letter} — {}", field.label);
+        h.get_by_role_and_label(egui::Role::Button, &badge).click();
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))), "{key}");
+        assert!(h.query_by_label(lang.t(&format!("diagram.stem.{key}"))).is_some(), "{key} caption");
+    }
+
+    // Incompatible bore edits surface localized errors naming the mating component.
+    set(app(&mut h), "stem_steerer_clamp_diameter_mm", "31.8");
+    assert!(!app(&mut h).apply_panel());
+    let steerer_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
+    assert!(steerer_err.contains("Forcella") && steerer_err.contains("28.6"), "steerer err: {steerer_err}");
+    set(app(&mut h), "stem_steerer_clamp_diameter_mm", "28.6");
+    set(app(&mut h), "stem_bar_clamp_diameter_mm", "25.4");
+    assert!(!app(&mut h).apply_panel());
+    let bar_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
+    assert!(bar_err.contains("Manubrio") && bar_err.contains("31.8"), "bar err: {bar_err}");
+    set(app(&mut h), "stem_bar_clamp_diameter_mm", "31.8");
+
+    // Mount + multiple Apply edits during one opening fold into a single undo step.
+    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    set(app(&mut h), "stem_length_mm", "105");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    set(app(&mut h), "stem_angle_deg", "-10");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    set(app(&mut h), "stem_clamp_height_mm", "44");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    assert_eq!(app(&mut h).doc().document["front_end"]["stem_length_mm"], 105.0);
+    assert_eq!(app(&mut h).doc().document["front_end"]["stem_angle_deg"], -10.0);
+    assert_eq!(app(&mut h).doc().document["front_end"]["stem_clamp_height_mm"], 44.0);
+
+    // One Undo restores the whole opening back to the unmounted state.
+    let target = app(&mut h).doc().history.current() - 1;
+    app(&mut h).go_to(target);
+    assert_eq!(app(&mut h).doc().document, before_doc);
+}
+
+#[test]
+fn stem_phone_sheet_keeps_badges_on_drawing_and_honors_fold_state() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness_of(Vec2::new(390., 844.));
+    let project: Value = serde_json::from_str(include_str!("../../../../examples/gravel-mass.json")).unwrap();
+    assert!(app(&mut h).load(project, None, "opened", true));
+    let lang = app(&mut h).lang();
+
+    // Already-mounted phone panel starts folded (honors saved flag = false).
+    app(&mut h).open_command("stem");
+    settle(&mut h);
+    assert!(!app(&mut h).settings.flags.get("diagram_open_stem").copied().unwrap_or_default());
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+    settle(&mut h);
+    assert!(app(&mut h).settings.flags.get("diagram_open_stem").copied().unwrap_or_default());
+
+    // Open drawing keeps A-E on the drawing (spread in Y, not a single horizontal chip row),
+    // all >= 24x24 pt and non-overlapping.
+    let form = app(&mut h).form().unwrap();
+    let mut rects = Vec::new();
+    for (letter, key) in [
+        ('A', "stem_length_mm"),
+        ('B', "stem_angle_deg"),
+        ('C', "stem_clamp_height_mm"),
+        ('D', "stem_steerer_clamp_diameter_mm"),
+        ('E', "stem_bar_clamp_diameter_mm"),
+    ] {
+        let field = form.field(key).unwrap();
+        let badge = format!("{letter} — {}", field.label);
+        let rect = h.get_by_role_and_label(egui::Role::Button, &badge).rect();
+        assert!(rect.width() >= 24.0 && rect.height() >= 24.0, "{key}: {rect:?}");
+        for (other_key, other) in &rects {
+            assert!(!rect.intersects(*other), "{key} overlaps {other_key}: {rect:?} vs {other:?}");
+        }
+        rects.push((key, rect));
+    }
+    let min_y = rects.iter().map(|(_, r)| r.center().y).fold(f32::INFINITY, f32::min);
+    let max_y = rects.iter().map(|(_, r)| r.center().y).fold(f32::NEG_INFINITY, f32::max);
+    assert!(max_y - min_y > 30.0, "badges must stay on the drawing, not on one chip row: {rects:?}");
+
+    // Clicking Hide persists the folded state across reopen.
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
+    settle(&mut h);
+    app(&mut h).close_panel();
+    app(&mut h).open_command("stem");
+    settle(&mut h);
+    assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some());
+}
+
 /// With `BIKECRAFT_SHOTS=<dir>`: a Telaio panel (Carro e movimento, and Dimensioni
 /// principali on the frame reference) and a Tubi panel (Profilo tubo) in light and
 /// dark (needs a GPU adapter).

@@ -130,5 +130,75 @@
   "es": "Altura total de los anillos entre la tapa de dirección y la cara inferior de la potencia.",
   "fr": "Hauteur totale des bagues entre le capot de direction et le dessous de la potence.",
   "pt": "Altura total dos anéis entre a tampa da caixa de direção e a face inferior do avanço."
+ },
+ "diagram.stem.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 260\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" font-size=\"19\" font-weight=\"700\">\n<path d=\"M134.2 238.2L107.3 150.2L134.1 142.0L161.0 230.0Z\" fill=\"#d9e4dd\" stroke=\"#54735e\" stroke-width=\"2.2\"/>\n<path d=\"M121.4 220.1L161.5 207.9L174.5 219.6L117.1 237.1Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"2.2\"/>\n<path d=\"M115.2 200.0L155.4 187.8L158.5 197.8L118.3 210.1ZM118.3 210.1L158.5 197.8L161.5 207.9L121.4 220.1Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"2.2\"/>\n<path d=\"M148.8 237.9L118.6 139.4\" stroke=\"#54735e\" stroke-width=\"1.8\" stroke-dasharray=\"7 4\"/>\n<path d=\"M99.7 152.5L114.3 200.3L156.3 187.5L150.5 168.3L248.4 99.7A24.0 24.0 0 1 0 235.2 80.9L143.4 145.2L141.7 139.7Z\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path d=\"M107.3 150.2L121.9 198.0M134.1 142.0L148.7 189.8M249.7 56.1L254.4 62.9M271.9 87.8L276.6 94.6\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<circle cx=\"259.1\" cy=\"78.2\" r=\"16.0\" fill=\"#d9e4dd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M128.0 170.0L305.9 115.6M125.1 160.4L134.6 157.5L137.6 167.1\" stroke=\"#963a00\" stroke-width=\"2.6\"/>\n<path d=\"M160.4 197.2L184.4 207.2\" stroke=\"#54735e\" stroke-width=\"2.0\"/>\n<circle cx=\"128.0\" cy=\"170.0\" r=\"3.6\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<circle cx=\"259.1\" cy=\"78.2\" r=\"3.6\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path data-d=\"stem_length_mm\" d=\"M128.0 170.0L95.9 124.1M259.1 78.2L226.9 32.4\" stroke-dasharray=\"5 3.5\"/>\n<path data-d=\"stem_length_mm\" d=\"M95.9 124.1L226.9 32.4M99.0 128.6L92.7 119.6M230.1 36.9L223.8 27.8\"/>\n<path data-d=\"stem_angle_deg\" d=\"M128.0 170.0L259.1 78.2\" stroke-dasharray=\"5 3.5\"/>\n<path data-d=\"stem_angle_deg\" d=\"M227.5 139.6A104.0 104.0 0 0 0 213.2 110.3\"/>\n<path data-d=\"stem_clamp_height_mm\" d=\"M114.3 200.3L93.2 206.8M99.7 152.5L78.6 159.0\" stroke-dasharray=\"5 3.5\"/>\n<path data-d=\"stem_clamp_height_mm\" d=\"M93.2 206.8L78.6 159.0M88.0 208.4L98.5 205.2M73.4 160.6L83.9 157.3\"/>\n<path data-d=\"stem_steerer_clamp_diameter_mm\" d=\"M107.3 150.2L102.9 135.8M134.1 142.0L129.7 127.7\" stroke-dasharray=\"5 3.5\"/>\n<path data-d=\"stem_steerer_clamp_diameter_mm\" d=\"M102.9 135.8L129.7 127.7M104.4 140.6L101.5 131.1M131.2 132.4L128.2 122.9\"/>\n<path data-d=\"stem_bar_clamp_diameter_mm\" d=\"M259.1 62.2L301.1 62.2M259.1 94.2L301.1 94.2\" stroke-dasharray=\"5 3.5\"/>\n<path data-d=\"stem_bar_clamp_diameter_mm\" d=\"M301.1 62.2L301.1 94.2M295.6 62.2h11M295.6 94.2h11\"/>\n<text x=\"311.9\" y=\"123.1\" font-size=\"22\" stroke=\"white\" fill=\"black\" stroke-width=\"3.2\" paint-order=\"stroke\">0°</text>\n<text x=\"190.4\" y=\"213.2\" stroke=\"white\" fill=\"black\" stroke-width=\"3.2\" paint-order=\"stroke\">{spacers}</text>\n</svg>"
+ },
+ "diagram.stem.marks": {
+  "*": "stem_length_mm 0.3945 0.2167;stem_angle_deg 0.6350 0.5846;stem_clamp_height_mm 0.1350 0.7110;stem_steerer_clamp_diameter_mm 0.2050 0.3846;stem_bar_clamp_diameter_mm 0.8327 0.3009"
+ },
+ "diagram.stem.spacers": {
+  "it": "Distanziali",
+  "en": "Spacers",
+  "de": "Spacer",
+  "es": "Espaciadores",
+  "fr": "Entretoises",
+  "pt": "Espaçadores"
+ },
+ "diagram.stem.stem_length_mm": {
+  "it": "Distanza in linea retta dall’asse del cannotto a metà altezza del morsetto al centro del morsetto manubrio.",
+  "en": "Straight centre-to-centre distance from the steerer axis at mid-clamp height to the handlebar clamp centre.",
+  "de": "Gerader Abstand von der Gabelschaftachse auf halber Klemmhöhe bis zur Mitte der Lenkerklemmung.",
+  "es": "Distancia en línea recta del eje del tubo de dirección a media altura de la abrazadera al centro de la abrazadera del manillar.",
+  "fr": "Distance en ligne droite de l’axe du pivot à mi-hauteur du collier au centre du collier de cintre.",
+  "pt": "Distância em linha reta do eixo do tubo de direção a meia altura da abraçadeira ao centro da abraçadeira do guiador."
+ },
+ "diagram.stem.stem_angle_deg": {
+  "it": "Dalla linea 0° perpendicolare al cannotto all’asse dell’attacco: positivo sopra, negativo sotto (inclinazione illustrativa).",
+  "en": "From the 0° ray square to the steerer to the stem axis: positive above, negative below (rise shown is illustrative).",
+  "de": "Von der 0°-Linie senkrecht zum Gabelschaft zur Vorbauachse: positiv darüber, negativ darunter (Neigung schematisch).",
+  "es": "Desde la línea de 0° perpendicular al tubo de dirección al eje de la potencia: positivo arriba, negativo abajo (inclinación ilustrativa).",
+  "fr": "De la ligne 0° perpendiculaire au pivot à l’axe de la potence : positif au-dessus, négatif au-dessous (inclinaison illustrative).",
+  "pt": "Da linha de 0° perpendicular ao tubo de direção ao eixo do avanço: positivo acima, negativo abaixo (inclinação ilustrativa)."
+ },
+ "diagram.stem.stem_clamp_height_mm": {
+  "it": "Altezza del morsetto lungo il cannotto tra le sue due facce, esclusi i distanziali sotto (con zero distanziali appoggia sul coperchio).",
+  "en": "Clamp height along the steerer between its lower and upper faces, excluding the spacers below (with zero spacers it rests on the headset cover).",
+  "de": "Klemmhöhe entlang des Gabelschafts zwischen Unter- und Oberkante, ohne die Spacer darunter (bei null Spacern sitzt er auf der Abdeckung).",
+  "es": "Altura de la abrazadera a lo largo del tubo entre sus dos caras, sin los espaciadores debajo (con cero espaciadores apoya en la tapa).",
+  "fr": "Hauteur du collier le long du pivot entre ses deux faces, hors entretoises dessous (sans entretoise il repose sur le capot).",
+  "pt": "Altura da abraçadeira ao longo do tubo entre as suas duas faces, excluindo os espaçadores abaixo (sem espaçadores assenta na tampa)."
+ },
+ "diagram.stem.stem_steerer_clamp_diameter_mm": {
+  "it": "Diametro interno del morsetto sul cannotto; deve coincidere con il diametro esterno del cannotto della forcella.",
+  "en": "Inside bore diameter of the steerer clamp; must match the fork steerer outside diameter.",
+  "de": "Innendurchmesser der Gabelschaftklemmung; muss zum Außendurchmesser des Gabelschafts passen.",
+  "es": "Diámetro interior de la abrazadera al tubo de dirección; debe coincidir con el diámetro exterior del tubo de la horquilla.",
+  "fr": "Diamètre intérieur du collier sur le pivot ; doit correspondre au diamètre extérieur du pivot de fourche.",
+  "pt": "Diâmetro interno da abraçadeira do tubo de direção; deve coincidir com o diâmetro externo do tubo da forqueta."
+ },
+ "diagram.stem.stem_bar_clamp_diameter_mm": {
+  "it": "Diametro interno del morsetto manubrio; deve coincidere con il diametro della zona di serraggio del manubrio.",
+  "en": "Inside bore diameter of the handlebar clamp; must match the handlebar clamping-zone diameter.",
+  "de": "Innendurchmesser der Lenkerklemmung; muss zum Klemmdurchmesser des Lenkers passen.",
+  "es": "Diámetro interior de la abrazadera del manillar; debe coincidir con el diámetro de la zona de apriete del manillar.",
+  "fr": "Diamètre intérieur du collier de cintre ; doit correspondre au diamètre de la zone de serrage du cintre.",
+  "pt": "Diâmetro interno da abraçadeira do guiador; deve coincidir com o diâmetro da zona de aperto do guiador."
+ },
+ "diagram.stem.err_steerer_clamp": {
+  "it": "Il diametro del morsetto cannotto deve coincidere con il diametro del cannotto in Forcella ({v} mm).",
+  "en": "The steerer clamp diameter must match the steerer diameter in Fork ({v} mm).",
+  "de": "Der Durchmesser der Gabelschaftklemmung muss zum Gabelschaft-Durchmesser in Gabel ({v} mm) passen.",
+  "es": "El diámetro de la abrazadera al tubo debe coincidir con el diámetro del tubo en Horquilla ({v} mm).",
+  "fr": "Le diamètre du collier sur pivot doit correspondre au diamètre du pivot dans Fourche ({v} mm).",
+  "pt": "O diâmetro da abraçadeira do tubo de direção deve coincidir com o diâmetro do tubo em Forqueta ({v} mm)."
+ },
+ "diagram.stem.err_bar_clamp": {
+  "it": "Il diametro del morsetto manubrio deve coincidere con il diametro di serraggio in Manubrio ({v} mm).",
+  "en": "The handlebar clamp diameter must match the clamping diameter in Handlebar ({v} mm).",
+  "de": "Der Durchmesser der Lenkerklemmung muss zum Klemmdurchmesser in Lenker ({v} mm) passen.",
+  "es": "El diámetro de la abrazadera del manillar debe coincidir con el diámetro de apriete en Manillar ({v} mm).",
+  "fr": "Le diamètre du collier de cintre doit correspondre au diamètre de serrage dans Cintre ({v} mm).",
+  "pt": "O diâmetro da abraçadeira do guiador deve coincidir com o diâmetro de aperto em Guiador ({v} mm)."
  }
 }

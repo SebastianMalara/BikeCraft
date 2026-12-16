@@ -37,9 +37,9 @@ fn text(lang: Lang, id: &str, part: &str) -> &'static str {
 
 /// The SVG with the lines of `key` in the accent. A line takes the dimension ink of the
 /// drawing's root unless it is lit.
-pub(crate) fn lit_svg(svg: &str, key: &str) -> String {
+fn lit_svg(svg: &str, key: &str, width: f32) -> String {
     let tag = format!(r#"data-d="{key}""#);
-    svg.replace(&tag, &format!(r##"{tag} data-drawing-annotations="1" stroke="#657568" stroke-width="2""##))
+    svg.replace(&tag, &format!(r##"{tag} data-drawing-annotations="1" stroke="#657568" stroke-width="{width}""##))
 }
 
 fn visible_svg(svg: &str, slots: &[Slot]) -> String {
@@ -228,7 +228,8 @@ fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns:
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (id, width) = (spec.id, ui.available_width());
     let driving = id == "solve_modes";
-    let chips = driving || spec.chips || width < CHIPS_BELOW;
+    let on_drawing = id == "stem";
+    let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
@@ -253,9 +254,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     }
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
     let focused = ui.memory(|mem| {
-        slots
-            .iter()
-            .position(|s| s.enabled && s.field != Id::NULL && mem.has_focus(s.field) || driving && mem.has_focus(state.with(s.letter)))
+        slots.iter().position(|s| {
+            s.enabled && (s.field != Id::NULL && mem.has_focus(s.field) || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
+        })
     });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
@@ -277,11 +278,13 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
         } else if id == "tube_sections" {
             Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
+        } else if id == "stem" {
+            Cow::Owned(text(lang, id, "svg").replace("{spacers}", text(lang, id, "spacers")))
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
         if let Some(i) = lit {
-            Cow::Owned(lit_svg(&svg, slots[i].key))
+            Cow::Owned(lit_svg(&svg, slots[i].key, if on_drawing { 2.8 } else { 2.0 }))
         } else {
             svg
         }
@@ -365,7 +368,7 @@ mod tests {
     fn only_the_lit_field_is_annotated() {
         assert!(annotated(SVG).iter().all(|(_, on)| !on));
         for lit in ["a", "b", "none"] {
-            let lines = annotated(&lit_svg(SVG, lit));
+            let lines = annotated(&lit_svg(SVG, lit, 2.0));
             assert_eq!(lines.len(), 3, "no line is added or lost");
             assert!(lines.iter().all(|(key, on)| *on == (key == lit)), "lit {lit}: {lines:?}");
         }
@@ -375,7 +378,7 @@ mod tests {
     fn the_lit_line_takes_the_accent_in_both_themes() {
         for dark in [false, true] {
             let t = Tokens::new(dark, Accent::Blue);
-            let themed = crate::preview::themed_svg(&lit_svg(SVG, "b"), &t, false, false).unwrap();
+            let themed = crate::preview::themed_svg(&lit_svg(SVG, "b", 2.0), &t, false, false).unwrap();
             let xml = usvg::roxmltree::Document::parse(&themed).unwrap();
             for n in xml.descendants().filter(|n| n.has_attribute("data-d")) {
                 let want = if n.attribute("data-d") == Some("b") { t.accent } else { t.drawing.dimension };
@@ -529,6 +532,36 @@ mod tests {
                 let target = Rect::from_center_size(centre, vec2(24., 24.));
                 for (other_key, other) in &placed {
                     assert!(!target.intersects(*other), "{key} overlaps {other_key}");
+                }
+                placed.push((key, target));
+            }
+        }
+    }
+    #[test]
+    fn stem_diagram_has_localized_datums_labels_and_separate_targets() {
+        let keys =
+            ["stem_length_mm", "stem_angle_deg", "stem_clamp_height_mm", "stem_steerer_clamp_diameter_mm", "stem_bar_clamp_diameter_mm"];
+        for l in Lang::ALL {
+            assert!(l.has("diagram.stem.spacers"), "spacers label in {}", l.code());
+            assert!(l.has("diagram.stem.err_steerer_clamp") && l.has("diagram.stem.err_bar_clamp"), "bore errors in {}", l.code());
+            let svg = text(l, "stem", "svg").replace("{spacers}", text(l, "stem", "spacers"));
+            assert!(svg.contains("0°") && svg.contains(text(l, "stem", "spacers")) && !svg.contains("{spacers}"));
+        }
+        let svg = text(Lang::It, "stem", "svg").replace("{spacers}", text(Lang::It, "stem", "spacers"));
+        let guides = annotated(&svg);
+        assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())));
+        let marks = text(Lang::It, "stem", "marks");
+        for size in [vec2(160., 104.), vec2(209., 136.), vec2(220., 143.), vec2(250., 162.5)] {
+            let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+            let mut placed = Vec::new();
+            for key in keys {
+                assert!(guides.iter().any(|(guide, _)| guide == key), "{key} is drawn");
+                assert!(Lang::ALL.iter().all(|l| l.has(&format!("diagram.stem.{key}"))), "{key} is localized");
+                let [x, y] = mark(marks, key).unwrap();
+                let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                let target = Rect::from_center_size(centre, vec2(24., 24.));
+                for (other_key, other) in &placed {
+                    assert!(!target.intersects(*other), "{key} overlaps {other_key} at {size:?}");
                 }
                 placed.push((key, target));
             }
