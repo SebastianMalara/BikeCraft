@@ -21,10 +21,10 @@ The Progetto commands at `a564fab8`, by tab:
 | Frame | Primary dimensions, Rear end, References, Topologies, Special frames, Add tube, Lock frame, Solve modes, Import geometry, Dimension sources |
 | Tubes | Tube catalog, Profile and bends, Sections, Sleeves, Seatstays, Chainstays, Rear triangle, Tube material, Miters, Cable routing |
 | Components | Fork, Headset, Stem, Handlebar, Saddle, Seatpost, Wheels, Brakes, Bottles, Fenders, Pump, Rack, Bags and loads, From catalog, Parts library |
-| Drivetrain | Configure (the drivetrain configurator window), Chainrings and cogs, Cranks, Chain or belt, Chainline, Derailleurs, Pedals, Lab, Gear table, Compatibility |
+| Drivetrain | Configure (the drivetrain configurator window), Motor and battery (clearance study), Chainrings and cogs, Cranks, Chain or belt, Chainline, Derailleurs, Pedals, Lab, Gear table, Compatibility |
 | Rider | Profile, Posture and pedalling, Shoes and cleats, Assisted fit, Show rider |
 | Checks | Mass and loads, Support tolerances, Steering, Lean clearance, Fork travel, UCI, Project checks, Connections report |
-| Studies | Long John, Longtail, Tandem, Power unit and gearbox, Beam, Suspension kinematics (its own window, see K1) |
+| Studies | Long John, Longtail, Tandem, Beam, Suspension kinematics (its own window, see K1) |
 
 Each is a `forms::Panel` row in `forms::REGISTRY` (`app/src/forms/mod.rs`), except
 Primary dimensions (its own form in `form_ui.rs`), the drivetrain configurator and

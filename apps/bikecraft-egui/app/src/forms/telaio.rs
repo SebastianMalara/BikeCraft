@@ -618,12 +618,12 @@ fn catalog() -> &'static Value {
     CATALOG.get_or_init(bikecraft_core::special_frames::catalog)
 }
 
-fn families() -> Vec<&'static Value> {
-    catalog()["families"].as_array().map(|a| a.iter().collect()).unwrap_or_default()
+fn families() -> impl Iterator<Item = &'static Value> {
+    catalog()["families"].as_array().into_iter().flatten().filter(|fam| fam["apply"] == true)
 }
 
 fn family_def(id: &str) -> Option<&'static Value> {
-    families().into_iter().find(|f| f["id"] == id)
+    families().find(|f| f["id"] == id)
 }
 
 /// Studio's cargo bounds (`front-cargo.js`): deck length, deck height, front BSD, head angle.
@@ -670,20 +670,11 @@ fn special(c: &Ctx) -> Form {
     let (current, config) = current_special(c);
     let chosen = c.sel("family", current.as_deref().unwrap_or("tandem"));
     let options =
-        families().iter().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))).collect();
+        families().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))).collect();
     f.push(c.choice("family", "special.catalog.title", options, &chosen).behaviour(Behaviour::Selector).hint(c.t("frame.typeHelp")));
     let Some(fam) = family_def(&chosen) else { return f };
     if let Some(desc) = fam["description_key"].as_str() {
         f.notes.push(c.t(desc));
-    }
-    if fam["apply"] != true {
-        // Study-only families open their own study.
-        match chosen.as_str() {
-            "beam" => f.push(Field::new("study:beam", c.t("beam.open"), Kind::Button, "")),
-            "power_unit" => f.push(Field::new("study:power_unit", c.t("special.power.open"), Kind::Button, "")),
-            _ => {}
-        }
-        return f;
     }
     let same = current.as_deref() == Some(chosen.as_str());
     let variants: Vec<(String, String)> = fam["variants"]
@@ -774,9 +765,6 @@ fn special_payload(app: &BikeCraftApp, sel: &BTreeMap<String, String>, typed: &T
     let (current, config) = current_special(&c);
     let family = typed.text("family").unwrap_or_else(|| c.sel("family", current.as_deref().unwrap_or("tandem")));
     let fam = family_def(&family).ok_or("family")?;
-    if fam["apply"] != true {
-        return Err(c.t(fam["description_key"].as_str().unwrap_or("special.catalog.studyOnly")));
-    }
     let same = current.as_deref() == Some(family.as_str());
     let variant = typed.text("variant").unwrap_or_else(|| fam["default_variant"].as_str().unwrap_or("diamond").to_string());
     let mut configuration = Map::new();
@@ -823,12 +811,6 @@ fn apply_special(d: &Draft) -> Outcome {
 }
 
 fn special_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if let Some(study) = key.strip_prefix("study:") {
-        if let Some(cmd) = crate::commands::find(study) {
-            app.open_command(cmd.id);
-        }
-        return Ok(None);
-    }
     if key != "apply_special" {
         return Ok(None);
     }

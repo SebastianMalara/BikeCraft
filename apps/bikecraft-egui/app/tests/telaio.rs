@@ -337,17 +337,14 @@ fn each_special_frame_preset_applies_and_the_drawing_solves() {
     let mut h = with_sample();
     let a = app(&mut h);
     let catalog = bikecraft_core::special_frames::catalog();
+    a.open_command("special");
+    let form = a.form().unwrap();
+    let Kind::Choice(options) = &form.field("family").unwrap().kind else { panic!("expected a family selector") };
+    assert_eq!(options.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["tandem", "long_john", "wheel_deck", "longtail"]);
+
     let mut applied = 0;
-    for fam in catalog["families"].as_array().unwrap() {
+    for fam in catalog["families"].as_array().unwrap().iter().filter(|fam| fam["apply"] == true) {
         let id = fam["id"].as_str().unwrap();
-        a.open_sample();
-        a.open_command("special");
-        a.form_select("family", id.into());
-        let form = a.form().unwrap();
-        if fam["apply"] != true {
-            assert!(form.field("apply_special").is_none(), "{id} is study-only");
-            continue;
-        }
         for variant in fam["variants"].as_array().unwrap() {
             let variant = variant.as_str().unwrap();
             a.open_sample();

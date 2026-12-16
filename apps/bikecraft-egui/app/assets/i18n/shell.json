@@ -640,12 +640,12 @@
     "pt": "Postura e pedalada"
   },
   "cmd.power_unit": {
-    "it": "Motore e cambio",
-    "en": "Power unit and gearbox",
-    "de": "Motor und Getriebe",
-    "es": "Motor y caja de cambios",
-    "fr": "Moteur et boîte de vitesses",
-    "pt": "Motor e caixa de velocidades"
+    "it": "Motore e batteria",
+    "en": "Motor and battery",
+    "de": "Motor und Akku",
+    "es": "Motor y batería",
+    "fr": "Moteur et batterie",
+    "pt": "Motor e bateria"
   },
   "primary_applied": {
     "it": "Dimensioni principali applicate.",
