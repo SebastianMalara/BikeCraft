@@ -518,7 +518,9 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
                 f.enabled = false;
             }
         }
-        form.notes.insert(0, c.t("drawing.sideLocked"));
+        if cmd != "add_tube" {
+            form.notes.insert(0, c.t("drawing.sideLocked"));
+        }
     }
     componenti::deferred::freeze(&c, &mut form);
     form
@@ -661,12 +663,15 @@ fn describe(app: &BikeCraftApp, form: &Form, draft: &[String], edits: &[(&Field,
 pub fn apply(app: &BikeCraftApp, cmd: &str, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Applied, String> {
     let Some(p) = panel(cmd) else { return Ok(None) };
     let edits = changed(app, form, draft)?;
-    if edits.is_empty() {
+    let add_tube = cmd == "add_tube";
+    if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() {
         return Ok(None);
     }
-    let detail = describe(app, form, draft, &edits);
     let d = Draft { app, cmd, form, draft, sel, edits };
-    Ok((p.apply)(&d)?.map(|next| (next, detail)))
+    Ok((p.apply)(&d)?.map(|next| {
+        let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
+        (next, detail)
+    }))
 }
 
 /// An instant field changed to `value`: the new document (and the history

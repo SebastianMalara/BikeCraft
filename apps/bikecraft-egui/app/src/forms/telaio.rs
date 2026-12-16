@@ -199,7 +199,12 @@ fn topology(c: &Ctx) -> Form {
         c.choice("preset", "topology.preset.group", options, current)
             .hint(c.t(&format!("topology.preset.{}.description", preset_key(&chosen)))),
     );
-    step_through(c, &mut f);
+    if step_through_shown(c) {
+        step_through(c, &mut f);
+    } else {
+        f.push(c.check("omit_top_tube", "topology.omit", topo["omit_top_tube"] == true));
+        f.push(c.check("omit_down_tube", "topology.omitDown", topo["omit_down_tube"] == true));
+    }
     if current.is_empty() {
         f.notes.push(c.t("topology.configure"));
     } else {
@@ -208,38 +213,33 @@ fn topology(c: &Ctx) -> Form {
     f
 }
 
-fn hosts(c: &Ctx, own: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = ["seat_tube", "down_tube", "head_tube", "top_tube", "bb_shell", "rear_axle"]
-        .iter()
-        .map(|h| (h.to_string(), crate::workspace::part_label(c.lang, h)))
-        .collect();
-    for t in c.geometry()["topology"]["extra_tubes"].as_array().into_iter().flatten() {
-        if let Some(id) = t["id"].as_str().filter(|id| *id != own) {
-            out.push((id.to_string(), id.to_string()));
-        }
-    }
-    out
+pub(super) const STANDARD_HOSTS: &[&str] = &["seat_tube", "down_tube", "head_tube", "top_tube", "bb_shell", "rear_axle"];
+
+pub(crate) fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
+    id.strip_prefix("aggiuntivo-")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))
 }
 
 fn add_tube(c: &Ctx) -> Form {
-    let mut f = Form::default();
-    let topo = &c.geometry()["topology"];
-    f.push(c.check("omit_top_tube", "topology.omit", topo["omit_top_tube"] == true));
-    f.push(c.check("omit_down_tube", "topology.omitDown", topo["omit_down_tube"] == true));
-    for (i, t) in topo["extra_tubes"].as_array().into_iter().flatten().enumerate() {
-        let id = t["id"].as_str().unwrap_or("");
-        f.heading(id);
-        let host = |end: &str| t[end]["tube"].as_str().unwrap_or("").to_string();
-        f.push(c.choice(&format!("x{i}.start"), "topology.startAnchor", hosts(c, id), &host("start")));
-        f.push(c.num(&format!("x{i}.start_fraction"), "topology.startPosition", Unit::Pct, t["start"]["fraction"].as_f64()));
-        f.push(c.choice(&format!("x{i}.end"), "topology.endAnchor", hosts(c, id), &host("end")));
-        f.push(c.num(&format!("x{i}.end_fraction"), "topology.endPosition", Unit::Pct, t["end"]["fraction"].as_f64()));
-        f.push(c.num(&format!("x{i}.diameter_mm"), "tube.diameter", Unit::Mm, t["diameter_mm"].as_f64()));
-        f.push(c.num(&format!("x{i}.wall_mm"), "tube.wall", Unit::Mm, t["wall_mm"].as_f64()));
-        f.push(Field::new(format!("remove:{i}"), c.t("topology.remove"), Kind::Button, ""));
+    super::diagram::add_tube(c)
+}
+
+pub(super) fn host_label_for(lang: crate::i18n::Lang, host: &str) -> String {
+    if host == "rear_axle" {
+        return lang.t("annotation.datum.rear_axle").into();
     }
-    f.push(Field::new("add", c.t("topology.add"), Kind::Button, ""));
-    f
+    if STANDARD_HOSTS.contains(&host) {
+        crate::workspace::part_label(lang, host)
+    } else {
+        extra_tube_label(lang, host)
+    }
+}
+
+pub(crate) fn tube_draft_value<'a>(app: &'a BikeCraftApp, key: &str) -> Option<&'a str> {
+    let p = app.panel().filter(|p| p.cmd == "add_tube")?;
+    let i = p.draft_keys.iter().position(|k| k == key)?;
+    p.draft.get(i).map(String::as_str)
 }
 
 /// The fields a lock can hold (numeric frame inputs of the geometry panel).
@@ -386,6 +386,15 @@ fn apply_topology(d: &Draft) -> Outcome {
             )
             .map(Some);
     }
+    if d.touched("omit_") {
+        let mut topo = d.geometry()["topology"].as_object().cloned().unwrap_or_default();
+        for (f, v) in &d.edits {
+            if f.key.starts_with("omit_") {
+                topo.insert(f.key.clone(), v.clone());
+            }
+        }
+        return d.engine().set_fields(d.doc(), d.scene(), &[("topology", tidy_topology(Value::Object(topo)))], false).map(Some);
+    }
     if d.touched("st.") {
         return apply_step_through(d);
     }
@@ -393,27 +402,7 @@ fn apply_topology(d: &Draft) -> Outcome {
 }
 
 fn apply_add_tube(d: &Draft) -> Outcome {
-    let mut topo = d.geometry()["topology"].clone();
-    if !topo.is_object() {
-        topo = json!({});
-    }
-    for (f, v) in &d.edits {
-        match f.key.as_str() {
-            "omit_top_tube" | "omit_down_tube" => topo[f.key.as_str()] = v.clone(),
-            key => {
-                let Some((i, k)) = key.strip_prefix('x').and_then(|r| r.split_once('.')) else { continue };
-                let Ok(i) = i.parse::<usize>() else { continue };
-                let t = &mut topo["extra_tubes"][i];
-                match k {
-                    "start" | "end" => t[k]["tube"] = v.clone(),
-                    "start_fraction" => t["start"]["fraction"] = v.clone(),
-                    "end_fraction" => t["end"]["fraction"] = v.clone(),
-                    _ => t[k] = v.clone(),
-                }
-            }
-        }
-    }
-    d.engine().set_fields(d.doc(), d.scene(), &[("topology", tidy_topology(topo))], false).map(Some)
+    super::diagram::apply_add_tube(d)
 }
 
 fn apply_sources(d: &Draft) -> Outcome {
@@ -435,7 +424,7 @@ fn apply_sources(d: &Draft) -> Outcome {
 }
 
 /// A topology with nothing left in it is no topology (Studio sends `null`).
-fn tidy_topology(mut topo: Value) -> Value {
+pub(super) fn tidy_topology(mut topo: Value) -> Value {
     if let Some(o) = topo.as_object_mut() {
         if o.get("extra_tubes").and_then(Value::as_array).is_some_and(|t| t.is_empty()) {
             o.remove("extra_tubes");
@@ -481,30 +470,16 @@ fn import_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 }
 
 fn add_tube_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    let d = app.doc();
-    let (doc, scene, eng) = (&d.document, &d.drawing.scene, &app.engine);
-    let g = engine::geometry(doc);
-    if key == "add" {
-        let mut topo = if g["topology"].is_object() { g["topology"].clone() } else { json!({}) };
-        let mut tubes = topo["extra_tubes"].as_array().cloned().unwrap_or_default();
-        let mut n = tubes.len() + 1;
-        while tubes.iter().any(|t| t["id"] == format!("aggiuntivo-{n}")) {
-            n += 1;
-        }
-        let end = if topo["omit_down_tube"] == true { "head_tube" } else { "down_tube" };
-        tubes.push(json!({"id": format!("aggiuntivo-{n}"), "start": {"tube": "seat_tube", "fraction": 0.48},
-            "end": {"tube": end, "fraction": 0.72}, "diameter_mm": 28.6, "wall_mm": 1.0}));
-        topo["extra_tubes"] = json!(tubes);
-        return eng.set_fields(doc, scene, &[("topology", topo)], false).map(Some);
-    }
-    let Some(i) = key.strip_prefix("remove:").and_then(|i| i.parse::<usize>().ok()) else { return Ok(None) };
-    let mut topo = g["topology"].clone();
-    if let Some(t) = topo["extra_tubes"].as_array_mut() {
-        if i < t.len() {
-            t.remove(i);
+    let locked = app.doc().drawing.scene["constraints"]["frame_locked"] == true;
+    if key == "unlock" && locked {
+        app.open_command("lock");
+    } else if key == "remove" && !locked {
+        if let Some(p) = app.panel_mut().filter(|p| p.cmd == "add_tube" && p.sel.get("member").is_some_and(|id| !id.is_empty())) {
+            p.sel.insert("remove".into(), String::new());
+            app.reset_draft();
         }
     }
-    eng.set_fields(doc, scene, &[("topology", tidy_topology(topo))], false).map(Some)
+    Ok(None)
 }
 
 // ----- Topologie: Studio's step-through layout (`step-through.js`) ------------------------------

@@ -90,7 +90,17 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
         }
         matches!(
             p.cmd,
-            "primary" | "rear" | "fork" | "headset" | "references" | "solve_modes" | "sections" | "seatstays" | "chainstays" | "power_unit"
+            "primary"
+                | "rear"
+                | "fork"
+                | "headset"
+                | "references"
+                | "solve_modes"
+                | "sections"
+                | "seatstays"
+                | "chainstays"
+                | "power_unit"
+                | "add_tube"
         ) || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
     })
 }
@@ -211,11 +221,13 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         pos2(rect.right() - 12.0, foot.top() - 6.0),
     );
     let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
+    let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
+    let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
     let footer_status = match cmd_id {
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" => error.map(|message| (message, t.error)),
+        "handlebar" | "add_tube" => error.map(|message| (message, t.error)),
         _ => None,
     };
     if let Some((message, ink)) = footer_status {
@@ -298,6 +310,29 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     let pending = app.panel_pending();
+    if cmd_id == "add_tube" {
+        let (cancel, done) = (lang.t("cancel"), lang.t("done"));
+        let width = [cancel, done]
+            .iter()
+            .map(|text| {
+                (f.painter().layout_no_wrap((*text).to_owned(), theme::font_medium(size::FONT_BUTTON), t.text).size().x + 24.0).max(64.0)
+            })
+            .sum::<f32>()
+            + f.spacing().item_spacing.x;
+        let mut rect = f.max_rect();
+        rect.min.x = rect.right() - width;
+        let mut buttons = f.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let cancel = widgets::button(&mut buttons, cancel, widgets::Kind::Quiet, true);
+        let done = widgets::button(&mut buttons, done, widgets::Kind::Primary, !tube_locked && !tube_loading);
+        if tube_locked {
+            done.clone().on_disabled_hover_text(lang.t("extraTube.locked"));
+            buttons.ctx().accesskit_node_builder(done.id, |node| node.set_description(lang.t("extraTube.locked")));
+        }
+        if cancel.clicked() || done.clicked() && app.apply_panel() {
+            crate::workspace::close_add_tube(app, buttons.ctx());
+        }
+        return;
+    }
     if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !special_locked || !pending).clicked() && app.apply_panel() {
         app.close_panel();
         return;
@@ -622,6 +657,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         room,
         frame: app.reference_frame,
         context: None,
+        tube_ends: None,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
     };
     let drawn = ui.cursor().top();
@@ -860,6 +896,7 @@ fn form_diagram(
         "headset" => (0.8, 184.0, 144.0),
         "stem" => (0.65, 184.0, 136.0),
         "handlebar-flat" | "handlebar-drop" => (0.83, 240.0, 180.0),
+        "add_tube" => (0.60, 170.0, 114.0),
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "references" => (0.63, 180.0, 124.0),
@@ -879,6 +916,18 @@ fn form_diagram(
         "handlebar-flat" | "handlebar-drop" => 180.0,
         _ => 72.0,
     };
+    let tube_ends = (id == "add_tube").then(|| {
+        let end = |host, fraction, default_host, default_fraction| {
+            use crate::forms::{parse, telaio::tube_draft_value, Unit};
+            let host = tube_draft_value(app, host).unwrap_or(default_host);
+            let fraction = tube_draft_value(app, fraction)
+                .and_then(|v| parse(app.settings.units, Unit::Pct, v))
+                .unwrap_or(default_fraction)
+                .clamp(0.0, 1.0);
+            (host, fraction as f32)
+        };
+        [end("start", "start_fraction", "seat_tube", 0.48), end("end", "end_fraction", "down_tube", 0.72)]
+    });
     let spec = Spec {
         id,
         height,
@@ -898,6 +947,7 @@ fn form_diagram(
         } else {
             None
         },
+        tube_ends,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
     };
     let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
@@ -1075,6 +1125,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     // The chosen text wraps in the box; the list is as wide as its longest option.
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
                     let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
+                    let combo = if form.diagram == Some("add_tube") && matches!(f.key.as_str(), "start" | "end") {
+                        combo.height(288.0)
+                    } else {
+                        combo
+                    };
                     let result = combo.show_ui(ui, |ui| {
                         // A long list (catalogue models) gets a filter box on top.
                         let mut filter = String::new();
@@ -1197,7 +1252,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 ui.add_space(4.0);
                 let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
                 let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
+                let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
+                    .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
                 let button = button(ui, &f.label, enabled);
+                if let Some(reason) = lock_reason {
+                    ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
+                }
                 if focus_retry && f.key == "parts.retry" {
                     button.request_focus();
                 }
@@ -1286,7 +1346,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
-    if !form.window && form.field("download_pdf").is_none() && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar")) {
+    if !form.window
+        && form.field("download_pdf").is_none()
+        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube"))
+    {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
         }
@@ -1300,6 +1363,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             FormEvent::Select(k, v) => app.form_select(&k, v),
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
             FormEvent::Action(k) => app.form_action(&k),
+            FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "add_tube") => {
+                if app.apply_panel() {
+                    crate::workspace::close_add_tube(app, ui.ctx());
+                }
+            }
             FormEvent::Apply => apply_form_panel(app, form),
         }
     }

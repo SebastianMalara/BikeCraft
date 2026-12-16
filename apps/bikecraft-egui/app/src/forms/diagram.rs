@@ -40,8 +40,10 @@ use bikecraft_ui_kit::widgets;
 use egui::{Id, Ui};
 
 use super::componenti::deferred::{self, Status};
-use super::panel_diagram;
+use super::{panel_diagram, Ctx, Draft, Form, Outcome};
+use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
+use serde_json::Value;
 
 /// One field of a diagram.
 pub(crate) struct Slot<'a> {
@@ -75,6 +77,8 @@ pub(crate) struct Spec<'a> {
     pub frame: bool,
     /// A qualifier for all captions, such as the stay side being edited.
     pub context: Option<&'a str>,
+    /// Current host and fraction for the Add Tube sketch.
+    pub tube_ends: Option<[(&'a str, f32); 2]>,
     /// The strip is open: only asked when `room` is too small for the drawing next to the
     /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
     pub open: bool,
@@ -160,4 +164,38 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     }
     waiting(ui, lang, status);
     Shown { lit: None, clicked: None, caption: Id::NULL, toggled: None, stand_in: true }
+}
+
+// The form and its preview can use the same second module as the sketch.
+#[inline(never)]
+pub(super) fn add_tube(c: &Ctx) -> Form {
+    if deferred::status_for(c.lang) == Status::Ready {
+        panel_diagram::add_tube::form(c)
+    } else {
+        Form { diagram: Some("add_tube"), ..Form::default() }
+    }
+}
+
+#[inline(never)]
+pub(super) fn apply_add_tube(d: &Draft) -> Outcome {
+    if deferred::status_for(d.app.lang()) == Status::Ready {
+        panel_diagram::add_tube::apply(d)
+    } else {
+        Err(d.app.lang().t("extraTube.refused").into())
+    }
+}
+
+#[inline(never)]
+pub(super) fn tube_history(d: &Draft, next: &Value) -> String {
+    // The form's successful Apply has already checked that the module is here.
+    panel_diagram::add_tube::history(d, next)
+}
+
+#[inline(never)]
+pub(crate) fn tube_preview(app: &BikeCraftApp, ctx: &egui::Context) -> Option<([[f32; 2]; 2], f32)> {
+    if app.panel_shown() && app.panel().is_some_and(|p| p.cmd == "add_tube") && deferred::module_here() {
+        panel_diagram::add_tube::preview(app, ctx)
+    } else {
+        None
+    }
 }

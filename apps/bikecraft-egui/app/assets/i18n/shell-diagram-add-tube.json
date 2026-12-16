@@ -1,0 +1,72 @@
+{
+  "diagram.add_tube.legend": {
+    "en": "Example frame. The section shows diameter and wall thickness.",
+    "it": "Telaio di esempio. La sezione mostra diametro e spessore.",
+    "de": "Beispielrahmen. Der Querschnitt zeigt Durchmesser und Wandstärke.",
+    "es": "Cuadro de ejemplo. La sección muestra el diámetro y el espesor.",
+    "fr": "Cadre type. La coupe montre le diamètre et l’épaisseur.",
+    "pt": "Quadro de exemplo. A secção mostra o diâmetro e a espessura."
+  },
+  "diagram.add_tube.bb": {
+    "en": "0% at the bottom bracket.",
+    "it": "0% alla scatola movimento.",
+    "de": "0 % am Tretlager.",
+    "es": "0 % en el pedalier.",
+    "fr": "0 % au boîtier de pédalier.",
+    "pt": "0% na caixa do movimento pedaleiro."
+  },
+  "diagram.add_tube.head": {
+    "en": "0% at the bottom of the head tube.",
+    "it": "0% al bordo inferiore dello sterzo.",
+    "de": "0 % an der Unterkante des Steuerrohrs.",
+    "es": "0 % en el borde inferior de la dirección.",
+    "fr": "0 % au bord inférieur de la douille.",
+    "pt": "0% na borda inferior do tubo de direção."
+  },
+  "diagram.add_tube.seat_joint": {
+    "en": "0% at the seat-tube joint.",
+    "it": "0% al giunto sul piantone.",
+    "de": "0 % am Anschluss am Sitzrohr.",
+    "es": "0 % en la unión con el tubo del sillín.",
+    "fr": "0 % à la jonction avec le tube de selle.",
+    "pt": "0% na junção com o tubo do selim."
+  },
+  "diagram.add_tube.right": {
+    "en": "0% on the right, across the frame.",
+    "it": "0% sul lato destro, in senso trasversale.",
+    "de": "0 % rechts, quer zum Rahmen.",
+    "es": "0 % en la derecha, en sentido transversal.",
+    "fr": "0 % à droite, dans le sens transversal.",
+    "pt": "0% do lado direito, na direção transversal."
+  },
+  "diagram.add_tube.other": {
+    "en": "0% at the first end of the selected host.",
+    "it": "0% alla prima estremità dell’elemento scelto.",
+    "de": "0 % am ersten Ende des gewählten Bezugsteils.",
+    "es": "0 % en el primer extremo del elemento elegido.",
+    "fr": "0 % à la première extrémité du support choisi.",
+    "pt": "0% na primeira extremidade do apoio escolhido."
+  },
+  "diagram.add_tube.diameter_mm": {
+    "en": "Across the tube, from outside edge to outside edge.",
+    "it": "Da un bordo esterno all’altro, passando per il centro.",
+    "de": "Von Außenkante zu Außenkante durch die Mitte.",
+    "es": "De borde exterior a borde exterior por el centro.",
+    "fr": "D’un bord extérieur à l’autre en passant par le centre.",
+    "pt": "De borda exterior a borda exterior, passando pelo centro."
+  },
+  "diagram.add_tube.wall_mm": {
+    "en": "From the inside to the outside of one wall.",
+    "it": "Dal bordo interno a quello esterno di una parete.",
+    "de": "Von der Innen- zur Außenkante einer Wand.",
+    "es": "Del borde interior al exterior de una pared.",
+    "fr": "Du bord intérieur au bord extérieur d’une paroi.",
+    "pt": "Do bordo interior ao exterior de uma parede."
+  },
+  "diagram.add_tube.marks": {
+    "*": "start 0.085 0.095;start_fraction 0.233 0.095;end 0.415 0.095;end_fraction 0.563 0.095;diameter_mm 0.835 0.165;wall_mm 0.835 0.835"
+  },
+  "diagram.add_tube.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"520\" height=\"286\" viewBox=\"0 0 520 286\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M54 218 L146 100 L303 80 L316 126 L198 240 Z M146 100 L198 240\" stroke=\"#24392d\" stroke-width=\"4\"/><circle cx=\"54\" cy=\"218\" r=\"6\" stroke=\"#24392d\"/><circle cx=\"198\" cy=\"240\" r=\"8\" stroke=\"#24392d\"/>{guides}<g transform=\"translate(327 24) scale(.9)\">{section}</g></svg>"
+  }
+}
