@@ -60,6 +60,7 @@ pub(crate) fn section_label(lang: Lang, section: &str) -> String {
     match section {
         "sliding_dropouts" | "dropout_plates" => lang.t(&format!("cad.{section}")).to_string(),
         "cables" => lang.t("m3d_cables").to_string(),
+        "seating" => lang.t("m3d_seating").to_string(),
         _ => lang.t(&format!("library.field.{section}")).to_string(),
     }
 }
@@ -67,10 +68,21 @@ pub(crate) fn section_label(lang: Lang, section: &str) -> String {
 /// What the preview and its OBJ leave out, when anything: the attached geometry
 /// the CAD plan does not model yet.
 pub(crate) fn omitted_note(lang: Lang, omitted: &[String]) -> Option<String> {
+    omitted_note_for(lang, omitted, crate::commands::online_edition())
+}
+
+pub(crate) fn omitted_note_for(lang: Lang, omitted: &[String], online: bool) -> Option<String> {
     (!omitted.is_empty()).then(|| {
         let names: Vec<String> = omitted.iter().map(|s| section_label(lang, s)).collect();
         let attached_only = omitted.iter().all(|id| bikecraft_core::cad::ATTACHED_SECTIONS.contains(&id.as_str()));
-        lang.f(if attached_only { "m3d_omitted" } else { "cad.omitted" }, &[("sections", &names.join(", "))])
+        let key = if !attached_only {
+            "cad.omitted"
+        } else if online {
+            "m3d_omitted_online"
+        } else {
+            "m3d_omitted"
+        };
+        lang.f(key, &[("sections", &names.join(", "))])
     })
 }
 
@@ -379,4 +391,23 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         .chain(marked)
         .collect();
     vec![TreeGroup { icon: "box", label: lang.t("bodies").to_string(), rows }]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::omitted_note_for;
+    use crate::i18n::Lang;
+
+    #[test]
+    fn omitted_note_drops_native_cad_sentence_on_online_only() {
+        let attached = vec!["rack".to_string(), "fenders".to_string()];
+        let structural = vec!["sliding_dropouts".to_string()];
+        for lang in Lang::ALL {
+            let online = omitted_note_for(lang, &attached, true).expect("Online omission note");
+            let selfhost = omitted_note_for(lang, &attached, false).expect("Self-hosted/native omission note");
+            assert!(selfhost.starts_with(&online), "Online keeps the localized {{sections}} list ({})", lang.code());
+            assert!(online.len() < selfhost.len(), "Online drops the native CAD sentence ({})", lang.code());
+            assert_eq!(omitted_note_for(lang, &structural, true), omitted_note_for(lang, &structural, false));
+        }
+    }
 }

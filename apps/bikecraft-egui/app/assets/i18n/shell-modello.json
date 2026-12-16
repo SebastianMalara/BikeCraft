@@ -199,6 +199,14 @@
   "fr": "Non affichés dans l'aperçu 3D ni dans le fichier OBJ : {sections}. La génération CAO native demande une copie d'étude sans eux.",
   "pt": "Não mostrados na pré-visualização 3D nem no ficheiro OBJ: {sections}. A geração CAD nativa precisa de uma cópia de estudo sem eles."
  },
+ "m3d_omitted_online": {
+  "it": "Non mostrati nell'anteprima 3D né nel file OBJ: {sections}.",
+  "en": "Not shown in the 3D preview or the OBJ file: {sections}.",
+  "de": "Nicht in der 3D-Vorschau und in der OBJ-Datei enthalten: {sections}.",
+  "es": "No se muestran en la vista previa 3D ni en el archivo OBJ: {sections}.",
+  "fr": "Non affichés dans l'aperçu 3D ni dans le fichier OBJ : {sections}.",
+  "pt": "Não mostrados na pré-visualização 3D nem no ficheiro OBJ: {sections}."
+ },
  "m3d_cables": {
   "it": "Cavi",
   "en": "Cables",
@@ -206,6 +214,14 @@
   "es": "Cables",
   "fr": "Câbles",
   "pt": "Cabos"
+ },
+ "m3d_seating": {
+  "it": "Sella e reggisella",
+  "en": "Seating",
+  "de": "Sattel und Sattelstütze",
+  "es": "Sillín y tija",
+  "fr": "Selle et tige",
+  "pt": "Selim e espigão"
  },
  "m3d_unavailable": {
   "it": "Anteprima 3D non disponibile",
