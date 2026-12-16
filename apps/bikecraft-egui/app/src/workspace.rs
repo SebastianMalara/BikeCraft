@@ -381,11 +381,12 @@ pub(crate) fn part_reading(part: &str) -> Option<&'static str> {
 
 /// A part's name in the interface language (Studio's workshop member labels).
 pub fn part_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let key = format!("shop.memberLabels.{id}");
-    if lang.has(&key) || crate::i18n::Lang::En.has(&key) {
+    let slug = id.strip_prefix("extra_tube_").unwrap_or(id);
+    let key = format!("shop.memberLabels.{slug}");
+    if [lang, crate::i18n::Lang::En, crate::i18n::Lang::It].into_iter().any(|l| l.has(&key)) {
         lang.t(&key).to_string()
     } else {
-        id.replace('_', " ")
+        slug.replace('_', " ")
     }
 }
 

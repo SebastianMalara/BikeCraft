@@ -82,7 +82,13 @@ fn report(source: &Value, target: Value) -> Value {
     json!({"document":target,"reset":reset,"kept_components":kept})
 }
 
-fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Resources) -> Value {
+fn restore_geometry(
+    source: &Value,
+    target: Value,
+    family: &str,
+    configuration: &Value,
+    resources: &Resources,
+) -> Value {
     let mut keys: Vec<_> = documents::NUMERIC
         .iter()
         .copied()
@@ -113,6 +119,16 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
                         | "top_joint_inset"
                         | "down_joint_inset"
                 )
+            {
+                return false;
+            }
+            // The Tandem launch controls explicitly set the rear seat tube.
+            if family == "tandem"
+                && match *key {
+                    "seat_length" => configuration.get("stoker_seat_length_mm").is_some(),
+                    "seat_angle" => configuration.get("stoker_seat_angle_deg").is_some(),
+                    _ => false,
+                }
             {
                 return false;
             }
@@ -342,7 +358,7 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
         }
         default["document"].take()
     };
-    target = restore_geometry(before, target, family, resources);
+    target = restore_geometry(before, target, family, &payload["configuration"], resources);
     let target = mount(&source, target, resources);
     Ok(report(&source, target))
 }

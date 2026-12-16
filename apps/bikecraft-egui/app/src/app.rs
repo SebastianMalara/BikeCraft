@@ -461,6 +461,7 @@ pub struct Toast {
     pub at: f64,
     pub(crate) paused_at: Option<f64>,
     pub undo: Option<u64>,
+    pub(crate) undo_label: Option<&'static str>,
 }
 
 /// A question waiting in a modal.
@@ -851,7 +852,7 @@ impl BikeCraftApp {
         // The same message again restarts its timer instead of stacking.
         self.toasts.retain(|t| t.text != text);
         self.announcements.toast = true;
-        self.toasts.push(Toast { text, kind, at: now_ms(), paused_at: None, undo: None });
+        self.toasts.push(Toast { text, kind, at: now_ms(), paused_at: None, undo: None, undo_label: None });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
@@ -1122,6 +1123,10 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         if d.history.go_to(index) {
             d.document = d.history.document().clone();
+            if let Some(p) = d.panel.as_mut().filter(|p| p.cmd == "special") {
+                p.sel.clear();
+                p.session = None;
+            }
             let id = d.id;
             self.toasts.retain(|toast| toast.undo != Some(id));
             self.redraw();
@@ -1358,7 +1363,9 @@ impl BikeCraftApp {
         if let Some(drive) = self.panel().and_then(|p| p.drive.as_ref()) {
             return drive.has_edits();
         }
-        self.panel().is_some_and(|p| p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown))
+        self.panel().is_some_and(|p| {
+            (p.cmd == "special" && !p.sel.is_empty()) || p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown)
+        })
     }
 
     /// The panel holds what replacing it would lose: typed values, My parts'
@@ -1471,6 +1478,39 @@ impl BikeCraftApp {
         self.pending_action = None;
     }
 
+    pub(crate) fn commit_special(&mut self, next: Value, summary: &str, dropped: bool) {
+        let history = &self.doc().history;
+        let index = history.current();
+        let folding = history.dirty()
+            && !history.can_redo()
+            && self.panel().and_then(|p| p.session.as_ref()).is_some_and(|s| s.rev == history.revision());
+        self.panel_mut().unwrap().sel.clear();
+        if next == self.doc().document || !self.record_step(next, "special", summary, folding) {
+            self.reset_draft();
+            return;
+        }
+        let d = self.doc_mut();
+        let id = d.id;
+        // Returning to the start of this opening removes its step.
+        let owns_step = !folding || d.history.current() == index;
+        let session = owns_step.then(|| PanelSession { rev: d.history.revision().to_string(), edits: Vec::new() });
+        d.views = [None; 2];
+        d.plan_view = None;
+        d.model.request_fit();
+        self.panel_mut().unwrap().session = session;
+        let lang = self.lang();
+        let mut message = lang.f("special.applied", &[("frame", summary)]);
+        if dropped {
+            message.push(' ');
+            message.push_str(lang.t("special.partsDropped"));
+        }
+        self.toast(message, false);
+        if let Some(toast) = self.toasts.last_mut() {
+            toast.undo = owns_step.then_some(id);
+            toast.undo_label = Some("special.undo");
+        }
+    }
+
     /// Apply the typed values; false (and an error in the panel) when they do not solve.
     pub fn apply_panel(&mut self) -> bool {
         self.cancel_drag();
@@ -1487,6 +1527,9 @@ impl BikeCraftApp {
         }
         if p.drive.is_some() {
             return self.apply_drive();
+        }
+        if p.cmd == "special" {
+            return crate::forms::telaio::apply_special_panel(self);
         }
         if crate::forms::has_form(p.cmd) {
             return self.apply_form();
@@ -1702,6 +1745,10 @@ impl BikeCraftApp {
                 },
                 &[],
             );
+            return;
+        }
+        if self.panel().is_some_and(|p| p.cmd == "special") {
+            crate::forms::telaio::select_special(self, key, value);
             return;
         }
         if let Some(p) = self.panel_mut() {

@@ -30,7 +30,7 @@ pub const PANELS: &[Panel] = &[
         action: import_action,
     },
     Panel { cmd: "sources", frame_lock: false, build: sources, apply: apply_sources, instant: no_instant, action: no_action },
-    Panel { cmd: "special", frame_lock: true, build: special, apply: apply_special, instant: no_instant, action: special_action },
+    Panel { cmd: "special", frame_lock: false, build: special, apply: apply_none, instant: no_instant, action: no_action },
 ];
 
 /// Rows this tab adds to the project tree (none yet: Geometry and Dimensions are built in).
@@ -649,176 +649,247 @@ fn field_unit(key: &str) -> Unit {
     }
 }
 
-/// The special family the project already is, and its configuration.
-fn current_special(c: &Ctx) -> (Option<String>, Value) {
-    let frame = engine::frame(&c.app.doc().document);
-    let g = c.geometry();
-    if let Some(family) = frame["special_frame"]["family"].as_str() {
-        return (Some(family.to_string()), frame["special_frame"]["configuration"].clone());
+/// Family, variant and launch dimensions as stored by the core.
+fn current_special(document: &Value) -> (&str, &str, Value) {
+    let frame = engine::frame(document);
+    let g = &frame["geometry"];
+    let marker = &frame["special_frame"];
+    if let Some(family) = marker["family"].as_str() {
+        return (family, marker["variant"].as_str().unwrap_or("diamond"), marker["configuration"].clone());
     }
-    if g["tandem_variant"].is_string() {
-        return (Some("tandem".into()), Value::Null);
+    if let Some(variant) = g["tandem_variant"].as_str() {
+        let bb = &g["topology"]["joints"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|joint| joint["id"] == "captain-bb-drive")
+            .unwrap_or(&Value::Null)["position_mm"];
+        return (
+            "tandem",
+            variant,
+            json!({
+                "boom_x_mm": bb[0], "stoker_bb_z_mm": bb[2].as_f64().map(|z| -z),
+                "stoker_seat_length_mm": g["seat_length"], "stoker_seat_angle_deg": g["seat_angle"]
+            }),
+        );
     }
-    if let Some(family) = g["front_cargo"]["family"].as_str() {
-        return (Some(family.to_string()), g["front_cargo"]["inputs"].clone());
+    let cargo = &g["front_cargo"];
+    if let Some(family) = cargo["family"].as_str() {
+        let config = bikecraft_core::special_frames::cargo_configuration(g).unwrap_or_default();
+        return (family, cargo["variant"].as_str().unwrap_or("diamond"), config);
     }
     if g["longtail"].is_object() {
-        return (Some("longtail".into()), g["longtail"].clone());
+        let topo = &g["topology"];
+        let variant = if topo["omit_down_tube"] == true {
+            "branched"
+        } else if topo["extra_tubes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|m| m["id"].as_str().is_some_and(|id| id.starts_with("longherone-")))
+        {
+            "mixte"
+        } else if topo["omit_top_tube"] == true || topo["step_through"].is_object() {
+            "step-through"
+        } else {
+            "diamond"
+        };
+        return ("longtail", variant, g["longtail"].clone());
     }
-    (None, Value::Null)
+    ("", "", Value::Null)
+}
+
+pub(crate) fn special_locked(app: &BikeCraftApp) -> bool {
+    let constraints = &engine::frame(&app.doc().document)["constraints"];
+    constraints["frame_locked"] == true || constraints["locked_fields"].as_array().is_some_and(|v| !v.is_empty())
+}
+
+fn cargo_preset(presets: &[Value], config: &Value) -> String {
+    presets
+        .iter()
+        .position(|p| {
+            p["inputs"].as_object().is_some_and(|inputs| {
+                inputs.iter().all(|(key, value)| config[key].as_f64().zip(value.as_f64()).is_some_and(|(a, b)| (a - b).abs() < 1e-8))
+            })
+        })
+        .map_or_else(|| "custom".into(), |i| i.to_string())
 }
 
 fn special(c: &Ctx) -> Form {
     let mut f = Form::default();
-    let (current, config) = current_special(c);
-    let chosen = c.sel("family", current.as_deref().unwrap_or("tandem"));
-    let options =
-        families().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))).collect();
-    f.push(c.choice("family", "special.catalog.title", options, &chosen).behaviour(Behaviour::Selector).hint(c.t("frame.typeHelp")));
+    let (active, variant, config) = current_special(&c.app.doc().document);
+    let chosen = c.sel("family", active);
+    let options = (active.is_empty())
+        .then(|| (String::new(), c.t("special.choose")))
+        .into_iter()
+        .chain(families().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))))
+        .collect();
+    f.push(c.choice("family", "special.catalog.title", options, &chosen).behaviour(Behaviour::Selector).enabled(!special_locked(c.app)));
     let Some(fam) = family_def(&chosen) else { return f };
-    if let Some(desc) = fam["description_key"].as_str() {
-        f.notes.push(c.t(desc));
-    }
-    let same = current.as_deref() == Some(chosen.as_str());
-    let variants: Vec<(String, String)> = fam["variants"]
+    f.diagram = match chosen.as_str() {
+        "tandem" => Some("special_tandem"),
+        "longtail" => Some("special_longtail"),
+        "long_john" => Some("special_cargo"),
+        "wheel_deck" => Some("special_wheel_deck"),
+        _ => None,
+    };
+    let same = active == chosen;
+    let variants = fam["variants"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .map(|id| {
-            let label =
-                catalog()["variants"].as_array().into_iter().flatten().find(|v| v["id"] == id).and_then(|v| v["label_key"].as_str());
-            (id.to_string(), c.t(label.unwrap_or("special.catalog.studyOnly")))
-        })
+        .map(|id| (id.to_string(), variant_label(c.lang, id).to_string()))
         .collect();
-    let frame = engine::frame(&c.app.doc().document);
-    let variant = frame["special_frame"]["variant"].as_str().filter(|_| same).or(fam["default_variant"].as_str()).unwrap_or("diamond");
+    let variant = if same { variant } else { fam["default_variant"].as_str().unwrap_or("diamond") };
     f.push(c.choice("variant", "topology.preset.group", variants, variant).hint(c.t("special.catalog.variantHelp")));
-    if let Some(fields) = fam["launch_fields"].as_array().filter(|a| !a.is_empty()) {
-        for field in fields {
-            let key = field["key"].as_str().unwrap_or("");
-            let v = config[key].as_f64().filter(|_| same).or(field["default"].as_f64());
-            f.push(number_field(c, &format!("cfg.{key}"), &c.t(field["label_key"].as_str().unwrap_or("")), field_unit(key), v));
-        }
+    for (letter, field) in ('A'..).zip(fam["launch_fields"].as_array().into_iter().flatten()) {
+        let key = field["key"].as_str().unwrap_or("");
+        let v = config[key].as_f64().filter(|_| same).or(field["default"].as_f64());
+        f.push(number_field(c, &format!("cfg.{key}"), &c.t(field["label_key"].as_str().unwrap_or("")), field_unit(key), v).letter(letter));
     }
     if let Some(presets) = fam["cargo_presets"].as_array().filter(|a| !a.is_empty()) {
-        let options: Vec<(String, String)> = presets
+        let mut options: Vec<_> = presets
             .iter()
             .enumerate()
             .map(|(i, p)| (i.to_string(), c.t(p["label_key"].as_str().unwrap_or("cargo.preset.standard"))))
             .collect();
-        let chosen_preset = c.sel("cargo", "0");
-        let from_doc = same && !c.sel.contains_key("cargo");
+        let base = if same { cargo_preset(presets, &config) } else { "0".into() };
+        if base == "custom" {
+            options.insert(0, (base.clone(), c.t("special.custom")));
+        }
+        let chosen_preset = c.sel("cargo", &base);
         f.push(c.choice("cargo", "cargo.preset", options, &chosen_preset).behaviour(Behaviour::Selector));
-        let inputs = &presets[chosen_preset.parse::<usize>().unwrap_or(0).min(presets.len() - 1)]["inputs"];
-        for (key, _) in cargo_bounds(&chosen) {
-            let v = config[key].as_f64().filter(|_| from_doc).or(inputs[key].as_f64());
-            f.push(number_field(c, &format!("cfg.{key}"), &c.t(&format!("cargo.field.{key}")), field_unit(key), v));
+        let inputs = cargo_inputs(presets, c.sel, same, &config);
+        for (letter, (key, _)) in ('A'..).zip(cargo_bounds(&chosen)) {
+            f.push(
+                number_field(c, &format!("cfg.{key}"), &c.t(&format!("cargo.field.{key}")), field_unit(key), inputs[key].as_f64())
+                    .letter(letter),
+            );
         }
     }
-    let label = if fam["launch_fields"].as_array().is_some_and(|a| !a.is_empty()) || fam["cargo_presets"].is_array() {
-        "special.catalog.applyConfiguration"
-    } else {
-        "special.catalog.apply"
-    };
-    f.push(Field::new("apply_special", c.t(label), Kind::Button, ""));
-    f.notes.push(c.t("special.catalog.replace"));
-    if current.is_some() {
-        f.notes.push(c.t("special.catalog.active"));
+    if let Some(desc) = fam["description_key"].as_str() {
+        f.notes.push(c.t(desc));
+    }
+    if special_locked(c.app) {
+        for field in &mut f.fields {
+            field.enabled = false;
+        }
     }
     f
 }
 
-/// Typed values of a panel: the form with its draft texts.
-struct Typed<'a> {
-    form: &'a Form,
-    texts: BTreeMap<String, String>,
-    app: &'a BikeCraftApp,
+fn cargo_inputs<'a>(presets: &'a [Value], sel: &BTreeMap<String, String>, same: bool, config: &'a Value) -> &'a Value {
+    match sel.get("cargo").and_then(|s| s.parse::<usize>().ok()).and_then(|i| presets.get(i)) {
+        Some(preset) => &preset["inputs"],
+        None if same => config,
+        None => &presets[0]["inputs"],
+    }
 }
 
-impl Typed<'_> {
-    fn text(&self, key: &str) -> Option<String> {
-        self.texts.get(key).cloned()
+fn variant_label(lang: Lang, variant: &str) -> &'static str {
+    lang.t(&format!("topology.preset.{}.label", preset_key(variant)))
+}
+
+pub(crate) fn select_special(app: &mut BikeCraftApp, key: &str, value: String) {
+    let p = app.panel().unwrap();
+    let mut sel = p.sel.clone();
+    let variant = p.draft_keys.iter().position(|id| id == "variant").map(|i| (i, p.draft[i].clone()));
+    if key == "family" {
+        sel.clear();
+    } else {
+        sel.remove(key);
     }
-    /// A number in model units: the field's exact value when untouched, else the
-    /// parsed text, inside Studio's closed input range.
-    fn num(&self, key: &str, exact: Option<f64>, range: (f64, f64)) -> Result<f64, String> {
-        let lang = self.app.lang();
-        let units = self.app.settings.units;
-        let f = self.form.field(key).ok_or_else(|| key.to_string())?;
-        let unit = f.unit().unwrap_or(Unit::Plain);
-        let text = self.text(key).unwrap_or_default();
-        let v = match exact {
-            Some(v) if text == f.value.trim() => v,
-            _ => crate::forms::parse(units, unit, &text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", &text)]))?,
-        };
-        if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
-            let u = unit_text(units, unit);
-            let (a, b) = (format!("{}{u}", format(units, unit, range.0)), format!("{}{u}", format(units, unit, range.1)));
-            return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
+    let base = super::build(app, "special", &sel);
+    if base.field(key).is_none_or(|f| f.value != value) {
+        sel.insert(key.into(), value);
+    }
+    app.panel_mut().unwrap().sel = sel;
+    app.reset_draft();
+    if let Some((i, variant)) = variant.filter(|_| key == "cargo") {
+        app.panel_mut().unwrap().draft[i] = variant;
+    }
+}
+
+pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
+    if !app.panel_pending() {
+        return true;
+    }
+    let p = app.panel().unwrap();
+    let Some(form) = app.form() else { return false };
+    if form.fields.len() != p.draft.len() {
+        app.reset_draft();
+        return false;
+    }
+    let draft = Draft { app, cmd: "special", form: &form, draft: &p.draft, sel: &p.sel, edits: Vec::new() };
+    match special_result(&draft) {
+        Ok(Some((next, summary, dropped))) => {
+            app.commit_special(next, &summary, dropped);
+            true
         }
-        Ok(v)
+        Ok(None) => {
+            app.panel_mut().unwrap().sel.clear();
+            app.reset_draft();
+            true
+        }
+        Err(error) => {
+            app.panel_mut().unwrap().error = Some(error);
+            false
+        }
     }
 }
 
-/// The payload Studio's `changeFrameType` sends for the chosen family:
-/// `{document, family, variant, configuration, change_type: true}`.
-fn special_payload(app: &BikeCraftApp, sel: &BTreeMap<String, String>, typed: &Typed) -> Result<Value, String> {
-    let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
-    let (current, config) = current_special(&c);
-    let family = typed.text("family").unwrap_or_else(|| c.sel("family", current.as_deref().unwrap_or("tandem")));
-    let fam = family_def(&family).ok_or("family")?;
-    let same = current.as_deref() == Some(family.as_str());
-    let variant = typed.text("variant").unwrap_or_else(|| fam["default_variant"].as_str().unwrap_or("diamond").to_string());
-    let mut configuration = Map::new();
+fn special_result(d: &Draft) -> Result<Option<(Value, String, bool)>, String> {
+    let app = d.app;
+    let lang = app.lang();
+    if special_locked(app) {
+        return Err(lang.t("special.catalog.locked").into());
+    }
+    let source = &app.doc().document;
+    let (active, active_variant, config) = current_special(source);
+    let family = d.sel.get("family").map_or(active, String::as_str);
+    let fam = family_def(family).ok_or_else(|| lang.t("special.choose").to_string())?;
+    let variant = d.text("variant").unwrap_or_default();
+    let mut configuration =
+        if family == "longtail" && active == family { config.as_object().cloned().unwrap_or_default() } else { Map::new() };
     for field in fam["launch_fields"].as_array().into_iter().flatten() {
         let key = field["key"].as_str().unwrap_or("");
         let range = (field["min"].as_f64().unwrap_or(f64::MIN), field["max"].as_f64().unwrap_or(f64::MAX));
-        let exact = config[key].as_f64().filter(|_| same).or(field["default"].as_f64());
-        configuration.insert(key.to_string(), json!(typed.num(&format!("cfg.{key}"), exact, range)?));
+        let exact = config[key].as_f64().filter(|_| active == family).or(field["default"].as_f64());
+        configuration.insert(key.into(), json!(read_number(d, &format!("cfg.{key}"), exact, range)?));
     }
     if let Some(presets) = fam["cargo_presets"].as_array().filter(|a| !a.is_empty()) {
-        let chosen = sel.get("cargo").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0).min(presets.len() - 1);
-        let from_doc = same && !sel.contains_key("cargo");
-        for (key, range) in cargo_bounds(&family) {
-            let exact = config[key].as_f64().filter(|_| from_doc).or(presets[chosen]["inputs"][key].as_f64());
-            configuration.insert(key.to_string(), json!(typed.num(&format!("cfg.{key}"), exact, range)?));
+        let inputs = cargo_inputs(presets, d.sel, active == family, &config);
+        for (key, range) in cargo_bounds(family) {
+            configuration.insert(key.into(), json!(read_number(d, &format!("cfg.{key}"), inputs[key].as_f64(), range)?));
         }
     }
-    let mut payload = json!({"document": app.doc().document, "family": family, "variant": variant, "change_type": true});
+    if family == active && variant == active_variant && configuration.iter().all(|(key, value)| value.as_f64() == config[key].as_f64()) {
+        return Ok(None);
+    }
+    let mut payload = json!({"document": source, "family": family, "variant": variant, "change_type": true});
     if !configuration.is_empty() {
         payload["configuration"] = Value::Object(configuration);
     }
-    Ok(payload)
-}
-
-/// The core's refusals of a special frame, in Studio's words.
-fn special_error(lang: Lang, message: String) -> String {
-    match message.as_str() {
-        "Unlock the frame and its dimensions before applying a special frame" => lang.t("special.catalog.locked").into(),
-        "Special frame replacement requires a frame document, not an assembly" => lang.t("special.catalog.assembly").into(),
-        // Studio's longtail wording (`longtail.js`); the cargo dialog shows other core messages as they are.
-        m if m.contains("behind the rear axle") => lang.t("longtail.error.deckBehind").into(),
-        _ => message,
-    }
-}
-
-fn run_special(app: &BikeCraftApp, sel: &BTreeMap<String, String>, typed: &Typed) -> Outcome {
-    let payload = special_payload(app, sel, typed)?;
-    app.engine.operation("project.special_frame.apply", payload).map(Some).map_err(|e| special_error(app.lang(), e))
-}
-
-fn apply_special(d: &Draft) -> Outcome {
-    let texts = d.form.fields.iter().zip(d.draft).map(|(f, t)| (f.key.clone(), t.trim().to_string())).collect();
-    run_special(d.app, d.sel, &Typed { form: d.form, texts, app: d.app })
-}
-
-fn special_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if key != "apply_special" {
-        return Ok(None);
-    }
-    let Some(form) = app.form() else { return Ok(None) };
-    let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
-    let texts = super::tubi::typed(app);
-    run_special(app, &sel, &Typed { form: &form, texts, app })
+    let result = app.engine.query("project.special_frame.apply", payload).map_err(|e| {
+        if e.contains("behind the rear axle") {
+            lang.t("longtail.error.deckBehind").into()
+        } else {
+            e
+        }
+    })?;
+    let next = app.engine.settle(&result["document"])?;
+    let (family, variant, _) = current_special(&next);
+    let label = family_def(family).and_then(|f| f["label_key"].as_str()).map_or(family, |k| lang.t(k));
+    let summary = format!("{label} ({})", variant_label(lang, variant));
+    let removed_wheel =
+        ["front", "rear"].into_iter().any(|side| !source["wheels"][side].is_null() && source["wheels"][side] != next["wheels"][side]);
+    let dropped = source["assembly_version"].is_number()
+        && (removed_wheel
+            || result["reset"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|key| key.as_str().is_some_and(|key| source.get(key).is_some_and(|part| !part.is_null()) && next[key].is_null())));
+    Ok(Some((next, summary, dropped)))
 }

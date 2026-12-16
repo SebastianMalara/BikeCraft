@@ -1,4 +1,5 @@
 //! Shared special-frame catalog and atomic replacement of a frame project.
+pub use crate::front_cargo::configuration as cargo_configuration;
 use crate::{documents, geometry, models, projects, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 

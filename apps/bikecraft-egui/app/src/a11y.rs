@@ -143,7 +143,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
                 live.alert(&t.text);
             } else if t.undo.is_some() {
                 let shortcut = if mac(ctx) { "Command+Z" } else { "Ctrl+Z" };
-                live.status(&format!("{} {}: {shortcut}", t.text, lang.t("undo")));
+                live.status(&format!("{} {}: {shortcut}", t.text, lang.t(t.undo_label.unwrap_or("undo"))));
             } else {
                 live.status(&t.text);
             }
