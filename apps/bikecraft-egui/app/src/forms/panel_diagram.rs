@@ -228,7 +228,8 @@ fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns:
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (id, width) = (spec.id, ui.available_width());
     let driving = id == "solve_modes";
-    let on_drawing = id == "stem";
+    let handlebar = id.starts_with("handlebar-");
+    let on_drawing = id == "stem" || handlebar;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -280,11 +281,34 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
         } else if id == "stem" {
             Cow::Owned(text(lang, id, "svg").replace("{spacers}", text(lang, id, "spacers")))
+        } else if handlebar {
+            Cow::Owned(lang.f(
+                &format!("diagram.{id}.svg"),
+                &[
+                    ("bar", lang.t(if id == "handlebar-drop" { "front.drop" } else { "front.flat" })),
+                    ("front", text(lang, id, "front")),
+                    ("top", text(lang, id, "top")),
+                    ("ahead", text(lang, id, "ahead")),
+                    ("up", text(lang, id, "up")),
+                    ("axis", text(lang, id, "axis")),
+                    ("shoulders", text(lang, id, "shoulders")),
+                    ("tops", text(lang, id, "tops")),
+                    ("hoods", text(lang, id, "hoods")),
+                    ("drops", text(lang, id, "drops")),
+                ],
+            ))
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
         if let Some(i) = lit {
-            Cow::Owned(lit_svg(&svg, slots[i].key, if on_drawing { 2.8 } else { 2.0 }))
+            let weight = if handlebar {
+                3.6
+            } else if on_drawing {
+                2.8
+            } else {
+                2.0
+            };
+            Cow::Owned(lit_svg(&svg, slots[i].key, weight))
         } else {
             svg
         }
@@ -310,7 +334,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving { hover.or_else(hovered_field) } else { hover };
+    let hover = if driving || handlebar { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -537,6 +561,33 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn handlebar_schematics_have_six_captions_and_separate_targets() {
+        for (id, count) in [("handlebar-flat", 7), ("handlebar-drop", 10)] {
+            let guides = annotated(text(Lang::It, id, "svg"));
+            let marks = text(Lang::It, id, "marks");
+            let keys: Vec<_> = marks.split(';').map(|entry| entry.split_once(' ').unwrap().0).collect();
+            assert_eq!(keys.len(), count);
+            assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())));
+            for width in [192., 216., 236., 268.] {
+                let size = vec2(width, width * 274. / 340.);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for &key in &keys {
+                    assert!(guides.iter().any(|(guide, _)| guide == key), "{key} is drawn");
+                    assert!(Lang::ALL.iter().all(|&lang| !text(lang, id, key).starts_with("diagram.")), "{key} is localized");
+                    let [x, y] = mark(marks, key).unwrap();
+                    let at = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(at, vec2(24., 24.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{key} overlaps {other_key} at {width}");
+                    }
+                    placed.push((key, target));
+                }
+            }
+        }
+    }
+
     #[test]
     fn stem_diagram_has_localized_datums_labels_and_separate_targets() {
         let keys =
