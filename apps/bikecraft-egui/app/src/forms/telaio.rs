@@ -263,7 +263,7 @@ fn lock(c: &Ctx) -> Form {
 }
 
 fn solve_modes(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { diagram: Some("solve_modes"), ..Form::default() };
     let k = &c.scene()["constraints"];
     let controls = &c.scene()["controls"];
     let opts = |list: &[(&str, &str)]| -> Vec<(String, String)> { list.iter().map(|(v, l)| (v.to_string(), c.t(l))).collect() };
@@ -283,6 +283,7 @@ fn solve_modes(c: &Ctx) -> Form {
     f.push(
         c.choice("mode", "geometry.frontMode", opts(&modes), mode)
             .behaviour(Behaviour::Instant)
+            .letter('A')
             .hint(c.t(&format!("geometry.modeHelp.{mode}"))),
     );
     let mut rear = vec![("chainstay", "metrics.chainstay"), ("rear_horizontal", "metrics.rearHorizontal")];
@@ -295,6 +296,7 @@ fn solve_modes(c: &Ctx) -> Form {
     f.push(
         c.choice("rear_mode", "geometry.rearMode", opts(&rear), k["rear_mode"].as_str().unwrap_or("chainstay"))
             .behaviour(Behaviour::Instant)
+            .letter('B')
             .hint(c.t("geometry.rearModeHelp")),
     );
     let mut bb = vec![("bb_drop", "geometry.field.bb_drop"), ("bb_height", "geometry.groundHeight")];
@@ -304,6 +306,7 @@ fn solve_modes(c: &Ctx) -> Form {
     f.push(
         c.choice("bb_mode", "geometry.bbMode", opts(&bb), k["bb_mode"].as_str().unwrap_or("bb_drop"))
             .behaviour(Behaviour::Instant)
+            .letter('C')
             .hint(c.t("geometry.bbModeHelp")),
     );
     if c.locked() {

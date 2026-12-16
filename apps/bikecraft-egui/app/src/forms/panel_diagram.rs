@@ -12,6 +12,8 @@ use super::diagram::{Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
+mod solve_modes;
+
 const CHIP_ROW: f32 = 28.0;
 /// Below this panel width the letters leave the drawing for the chip row.
 const CHIPS_BELOW: f32 = 240.0;
@@ -107,6 +109,9 @@ fn reference_svg(lang: Lang, slots: &[Slot], frame: bool, lit: Option<usize>) ->
 
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id == "solve_modes" {
+        return Cow::Owned(format!("{}\n{}", solve_modes::caption(lang, slot.map_or("reach_stack", |s| s.key)), solve_modes::note(lang)));
+    }
     if spec.id == "references" {
         let Some(slot) = slot else { return Cow::Borrowed(text(lang, spec.id, "legend")) };
         let family = match slot.key {
@@ -222,11 +227,14 @@ fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns:
 #[inline(never)]
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (id, width) = (spec.id, ui.available_width());
-    let chips = spec.chips || width < CHIPS_BELOW;
+    let driving = id == "solve_modes";
+    let chips = driving || spec.chips || width < CHIPS_BELOW;
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
-    let state = if id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
+    let state = if driving || id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
+    let selected_id = state.with("selected");
+    let selected = driving.then(|| ui.data(|d| d.get_temp::<usize>(selected_id)).unwrap_or_default());
     let mut toggled = None;
     if spec.room < below + floor {
         // Too little room for the drawing next to all the fields (a short window): a strip
@@ -236,12 +244,19 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             toggled = Some(!spec.open);
         }
         if !spec.open {
-            let (_, clicked) = chip_row(ui, state, slots, None, columns);
+            let (_, clicked) = chip_row(ui, state, slots, selected, columns);
+            if let Some(i) = clicked.filter(|_| driving) {
+                ui.data_mut(|d| d.insert_temp(selected_id, i));
+            }
             return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
         }
     }
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
-    let focused = slots.iter().position(|s| s.enabled && ui.memory(|mem| mem.has_focus(s.field)));
+    let focused = ui.memory(|mem| {
+        slots
+            .iter()
+            .position(|s| s.enabled && s.field != Id::NULL && mem.has_focus(s.field) || driving && mem.has_focus(state.with(s.letter)))
+    });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
@@ -251,8 +266,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled)).or(focused);
-    let svg = if id == "references" {
+    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled)).or(focused).or(selected);
+    let svg = if driving {
+        let slot = &slots[lit.unwrap_or_default()];
+        Cow::Owned(solve_modes::svg(lang, slot.key, slot.letter == 'A'))
+    } else if id == "references" {
         Cow::Owned(reference_svg(lang, slots, spec.frame, lit))
     } else {
         let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
@@ -288,7 +306,15 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .id;
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
+    let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
+    let hover = if driving { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
+    if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
+        ui.data_mut(|d| d.insert_temp(selected_id, i));
+        if clicked.is_some() {
+            ui.ctx().request_repaint();
+        }
+    }
     let now = hot.map_or(0, |h| h + 1) | focused.map_or(0, |f| f + 1) << 8 | usize::from(moved_now) << 16;
     if now != packed {
         ui.data_mut(|d| d.insert_temp(state, now));
