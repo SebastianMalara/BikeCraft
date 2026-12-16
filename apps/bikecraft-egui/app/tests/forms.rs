@@ -764,6 +764,35 @@ fn rear_badges_focus_editable_and_derived_rows_below_the_pinned_drawing() {
 }
 
 #[test]
+fn references_pairs_keep_their_order_and_focus_when_the_basis_switches() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness_of(Vec2::new(390., 844.));
+    app(&mut h).open_sample();
+    app(&mut h).open_command("references");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    for (letter, key) in ('A'..='I').zip(engine::REFERENCE_FIELDS) {
+        let field = form.field(key).unwrap();
+        assert_eq!(field.letter, Some(letter));
+        assert!(matches!(field.kind, Kind::Info));
+        let badge = format!("{letter} — {}", field.label);
+        h.get_by_role_and_label(egui::Role::Button, &badge).click();
+        h.run();
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", *key)))), "{key}");
+    }
+    app(&mut h).form_instant("reference", "frame");
+    settle(&mut h);
+    assert!(app(&mut h).reference_frame);
+    let switched = app(&mut h).form().unwrap();
+    for key in engine::REFERENCE_FIELDS {
+        assert_eq!(switched.field(key).unwrap().value, form.field(key).unwrap().value);
+    }
+}
+
+#[test]
 fn fork_diagram_labels_unmounted_component_dimensions() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_sample();

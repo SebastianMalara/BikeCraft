@@ -130,17 +130,17 @@ fn rear_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 }
 
 fn reference_choice(c: &Ctx) -> Field {
-    c.choice(
+    Field::new(
         "reference",
-        "geometry.reference.entry",
-        vec![("ground".into(), c.t("geometry.reference.ground")), ("frame".into(), c.t("geometry.reference.frame"))],
+        c.t("geometry.reference.entry"),
+        Kind::Switch([("ground", c.t("geometry.reference.ground")), ("frame", c.t("geometry.reference.frame"))]),
         if c.frame() { "frame" } else { "ground" },
     )
     .behaviour(Behaviour::Instant)
 }
 
 fn references(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { diagram: Some("references"), ..Default::default() };
     f.push(reference_choice(c).hint(c.t("geometry.reference.note")));
     f.heading(&format!(
         "{} · {} / {}",
@@ -149,13 +149,12 @@ fn references(c: &Ctx) -> Form {
         c.t("geometry.reference.ground")
     ));
     let d = &c.app.doc().drawing;
-    for key in REFERENCE_FIELDS {
+    for (letter, key) in ('A'..='I').zip(REFERENCE_FIELDS) {
         let (Some(frame), Some(ground)) = (Engine::field_value(d, key, true), Engine::field_value(d, key, false)) else { continue };
         let unit = if key.ends_with("_angle") { Unit::Deg } else { Unit::Mm };
         let text = format!("{} / {} {}", format(c.units, unit, frame), format(c.units, unit, ground), unit_text(c.units, unit));
-        f.info(key, &c.t(&format!("geometry.field.{key}")), text);
+        f.push(Field::new(*key, c.t(&format!("geometry.field.{key}")), Kind::Info, text).letter(letter));
     }
-    f.notes.push(c.t("geometry.reference.help"));
     f
 }
 

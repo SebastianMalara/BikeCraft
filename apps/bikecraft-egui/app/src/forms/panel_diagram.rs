@@ -77,8 +77,47 @@ pub(super) fn fork_mark(lang: Lang, key: &str) -> Option<[f32; 2]> {
     mark(text(lang, "fork", "marks"), key)
 }
 
+/// One reference at rest. The selected pair shares the same datums on both axes.
+fn reference_svg(lang: Lang, slots: &[Slot], frame: bool, lit: Option<usize>) -> String {
+    let active = if frame { "frame" } else { "ground" };
+    let mut svg = String::new();
+    for line in text(lang, "references", "svg").lines() {
+        let Some((basis, field)) =
+            line.split_once(r#"data-ref=""#).and_then(|(_, tail)| tail.split('"').next()).and_then(|key| key.split_once(' '))
+        else {
+            svg.push_str(line);
+            continue;
+        };
+        let selected = lit.is_some_and(|i| slots[i].key == field);
+        let tag = line.contains("data-tag");
+        if !selected && (basis != active || tag || !slots.iter().any(|slot| slot.key == field)) {
+            continue;
+        }
+        let ink = if selected {
+            let paint = if basis == "frame" { r##"data-drawing-annotations="1" stroke="#657568""## } else { r##"stroke="#963a00""## };
+            let width = if basis == active { "3" } else { "2.3" };
+            Cow::Owned(format!(r#"{paint} stroke-width="{width}""#))
+        } else {
+            Cow::Borrowed(if lit.is_some() { r#"opacity=".33""# } else { "" })
+        };
+        svg.push_str(&line.replace(r#"data-ink="""#, &ink));
+    }
+    svg.replace("{frame}", text(lang, "references", "frame")).replace("{ground}", text(lang, "references", "ground"))
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id == "references" {
+        let Some(slot) = slot else { return Cow::Borrowed(text(lang, spec.id, "legend")) };
+        let family = match slot.key {
+            "reach" | "stack" | "head_angle" | "seat_angle" => "primary",
+            "bb_drop" | "rear_horizontal" => "rear",
+            _ => spec.id,
+        };
+        let datum = text(lang, family, slot.key);
+        let basis = text(lang, spec.id, if spec.frame { "frame" } else { "ground" });
+        return Cow::Owned(format!("{basis} · {datum}"));
+    }
     let datum = slot.map_or_else(|| lang.t("letter_hint"), |slot| text(lang, spec.id, slot.key));
     if let Some(side) = spec.context {
         Cow::Owned(format!("{side} · {datum}"))
@@ -213,14 +252,22 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
     let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled)).or(focused);
-    let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
-        Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
-    } else if id == "tube_sections" {
-        Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
+    let svg = if id == "references" {
+        Cow::Owned(reference_svg(lang, slots, spec.frame, lit))
     } else {
-        Cow::Borrowed(text(lang, id, "svg"))
+        let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
+            Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
+        } else if id == "tube_sections" {
+            Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
+        } else {
+            Cow::Borrowed(text(lang, id, "svg"))
+        };
+        if let Some(i) = lit {
+            Cow::Owned(lit_svg(&svg, slots[i].key))
+        } else {
+            svg
+        }
     };
-    let svg = if let Some(i) = lit { Cow::Owned(lit_svg(&svg, slots[i].key)) } else { svg };
     let img = form_svg(ui, options, "", &svg, height, false);
     let marks = text(lang, id, "marks");
     let (hover, clicked) = if chips {
@@ -261,6 +308,31 @@ mod tests {
     fn annotated(svg: &str) -> Vec<(String, bool)> {
         let xml = usvg::roxmltree::Document::parse(svg).unwrap();
         xml.descendants().filter_map(|n| Some((n.attribute("data-d")?.to_owned(), n.has_attribute("data-drawing-annotations")))).collect()
+    }
+
+    #[test]
+    fn references_show_the_chosen_basis_at_rest_and_tag_the_lit_pair_in_value_order() {
+        let slots: Vec<_> = ('A'..='I')
+            .zip(crate::engine::REFERENCE_FIELDS)
+            .map(|(letter, key)| Slot { letter, key, name: key, field: Id::NULL, framed: true, enabled: true })
+            .collect();
+        for frame in [true, false] {
+            let basis = if frame { "frame" } else { "ground" };
+            let rest = reference_svg(Lang::It, &slots, frame, None);
+            assert_eq!(rest.matches(&format!(r#"data-ref="{basis} "#)).count(), slots.len());
+            assert!(!rest.contains("data-tag"));
+            for (i, slot) in slots.iter().enumerate() {
+                let svg = reference_svg(Lang::It, &slots, frame, Some(i));
+                let pair = [format!("frame {}", slot.key), format!("ground {}", slot.key)];
+                let xml = usvg::roxmltree::Document::parse(&svg).unwrap();
+                let tags: Vec<_> = xml.descendants().filter(|n| n.has_attribute("data-tag")).collect();
+                assert_eq!(
+                    tags.iter().filter_map(|n| n.attribute("data-ref")).collect::<Vec<_>>(),
+                    pair.iter().map(String::as_str).collect::<Vec<_>>()
+                );
+                assert_eq!(tags.iter().filter_map(|n| n.first_element_child()?.text()).collect::<Vec<_>>(), ["1 Telaio", "2 Suolo"]);
+            }
+        }
     }
 
     #[test]

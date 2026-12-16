@@ -33,6 +33,7 @@ fn diagram_open_key(id: &str) -> &'static str {
         "rear" => "diagram_open_rear",
         "fork" => "diagram_open_fork",
         "headset" => "diagram_open_headset",
+        "references" => "diagram_open_references",
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
             TUBE_DIAGRAM_OPEN
         }
@@ -69,13 +70,14 @@ pub fn panel_content(app: &BikeCraftApp) -> (f32, bool) {
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
-    app.panel()
-        .is_some_and(|p| matches!(p.cmd, "primary" | "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays" | "power_unit"))
+    app.panel().is_some_and(|p| {
+        matches!(p.cmd, "primary" | "rear" | "fork" | "headset" | "references" | "sections" | "seatstays" | "chainstays" | "power_unit")
+    })
 }
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        matches!(p.cmd, "rear" | "fork" | "headset" | "sections" | "seatstays" | "chainstays" | "power_unit")
+        matches!(p.cmd, "rear" | "fork" | "headset" | "references" | "sections" | "seatstays" | "chainstays" | "power_unit")
             && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
     })
 }
@@ -798,6 +800,7 @@ fn form_diagram(
         "headset" => (0.8, 184.0, 144.0),
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
+        "references" => (0.63, 180.0, 124.0),
         _ => (1.05, 260.0, 190.0),
     };
     let height = match (grouped, chips) {
@@ -959,7 +962,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     widgets::segmented(ui, id, &mut selected, options)
                 });
                 if group.inner {
-                    events.push(FormEvent::Select(f.key.clone(), selected.to_owned()));
+                    let event = if f.behaviour == Behaviour::Instant { FormEvent::Instant } else { FormEvent::Select };
+                    events.push(event(f.key.clone(), selected.to_owned()));
                 }
                 ui.add_space(4.0);
             }
