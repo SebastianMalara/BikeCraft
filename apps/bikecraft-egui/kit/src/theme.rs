@@ -248,7 +248,7 @@ impl Tokens {
         let (a, soft) = accent.colors(dark);
         t.accent = a;
         t.accent_soft = soft;
-        let tab = TabAccent { color: a, soft, ink: if dark { t.text } else { a } };
+        let tab = TabAccent { color: a, soft, ink: if dark { t.text } else { mix(a, Color32::BLACK, 0.22) } };
         t.ws_project = tab;
         t.ws_drawing = tab;
         t.ws_model = tab;
@@ -347,7 +347,7 @@ impl Tokens {
             file_primary_ink: rgb(26, 80, 127),
             file_primary_border: rgb(50, 139, 211),
             file_dim: rgb(58, 70, 86),
-            ws_project: TabAccent { color: rgb(28, 109, 200), soft: rgb(214, 230, 250), ink: rgb(28, 109, 200) },
+            ws_project: TabAccent { color: rgb(28, 109, 200), soft: rgb(214, 230, 250), ink: rgb(22, 85, 156) },
             ws_drawing: TabAccent { color: rgb(30, 111, 150), soft: rgb(225, 240, 247), ink: rgb(30, 111, 150) },
             ws_model: TabAccent { color: rgb(115, 73, 205), soft: rgb(238, 232, 250), ink: rgb(115, 73, 205) },
             drawing: DrawingTokens {
@@ -547,13 +547,26 @@ mod tests {
         for accent in Accent::ALL {
             for dark in [false, true] {
                 let t = Tokens::new(dark, accent);
-                for (fill, ink) in
-                    [t.badge_colors(false), t.badge_colors(true), t.primary_colors(true, false), t.primary_colors(true, true)]
-                {
+                for (fill, ink) in [
+                    t.badge_colors(false),
+                    t.badge_colors(true),
+                    t.primary_colors(true, false),
+                    t.primary_colors(true, true),
+                    (t.ws_project.soft, t.ws_project.ink),
+                    (t.ws_drawing.soft, t.ws_drawing.ink),
+                    (t.ws_model.soft, t.ws_model.ink),
+                    (t.file_primary, t.file_primary_ink),
+                ] {
                     let (a, b) = (luminance(fill), luminance(ink));
                     assert_eq!(fill.a(), 255);
                     assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5, "{accent:?} dark={dark} {fill:?} {ink:?}");
                 }
+            }
+        }
+        for t in [Tokens::light(), Tokens::dark()] {
+            for tab in [t.ws_project, t.ws_drawing, t.ws_model] {
+                let (a, b) = (luminance(tab.soft), luminance(tab.ink));
+                assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5, "dark={} {tab:?}", t.dark);
             }
         }
     }

@@ -1070,8 +1070,8 @@ fn bodies_form(c: &Ctx) -> Form {
         let ready = built(c.app).is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
         form.push(button(c, DOWNLOAD_BODY_STEP, "componentExport.step", ready));
         build_controls(c, &mut form, &state);
-    } else {
-        form.notes.push(c.t("genera.stepNative"));
+    } else if let Some(note) = step_native_note(c.lang, STEP, crate::commands::online_edition()) {
+        form.notes.push(note);
     }
     form
 }
@@ -1100,8 +1100,8 @@ fn reports_form(c: &Ctx) -> Form {
         let ready = built(c.app).is_some_and(|b| b.output.report.is_some());
         form.push(button(c, DOWNLOAD_VALIDATION, "build.report.validation", ready));
         build_controls(c, &mut form, &state);
-    } else {
-        form.notes.push(c.t("genera.stepNative"));
+    } else if let Some(note) = step_native_note(c.lang, STEP, crate::commands::online_edition()) {
+        form.notes.push(note);
     }
     form.push(button(c, DOWNLOAD_MASS, "build.report.mass", true));
     form.push(button(c, DOWNLOAD_BOM, "build.report.bom", true));
@@ -1308,4 +1308,31 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         }
     }
     vec![TreeGroup { icon: "bc-generate-model", label: lang.t("genera.generated").into(), rows }]
+}
+
+/// The STEP-availability note shown in `bodies_form` and `reports_form` on
+/// packaged Self-hosted Studio; Online Studio omits it and the native executable
+/// shows real STEP controls instead.
+fn step_native_note(lang: crate::i18n::Lang, step: bool, online: bool) -> Option<String> {
+    (!step && !online).then(|| lang.t("genera.stepNative").to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::step_native_note;
+    use crate::i18n::Lang;
+
+    #[test]
+    fn step_native_note_is_omitted_on_online_and_kept_on_selfhost() {
+        for lang in Lang::ALL {
+            assert_eq!(step_native_note(lang, false, true), None, "Online omits note ({})", lang.code());
+            assert_eq!(
+                step_native_note(lang, false, false),
+                Some(lang.t("genera.stepNative").to_owned()),
+                "Self-hosted keeps note ({})",
+                lang.code()
+            );
+            assert_eq!(step_native_note(lang, true, false), None, "Native executable has STEP buttons ({})", lang.code());
+        }
+    }
 }

@@ -1,6 +1,8 @@
 //! Hand the packaged host's tools the active document, or open a server revision.
 //! The static edition has no host tools and makes no service requests.
 
+use std::sync::OnceLock;
+
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
@@ -44,6 +46,20 @@ fn tools() -> Option<JsValue> {
     let window = web_sys::window()?;
     let value = Reflect::get(&window, &"bikecraftServerTools".into()).ok()?;
     (!value.is_undefined()).then_some(value)
+}
+
+/// Whether this browser session runs inside packaged Self-hosted Studio
+/// (`selfhost-tools.js`), as distinct from static Online Studio. Cached on first
+/// check so the edition stays stable from the very first frame.
+pub fn active() -> bool {
+    static ACTIVE: OnceLock<bool> = OnceLock::new();
+    *ACTIVE.get_or_init(|| {
+        tools().is_some()
+            || web_sys::window()
+                .and_then(|w| w.document())
+                .and_then(|d| d.query_selector(r#"script[src*="selfhost-tools.js"]"#).ok().flatten())
+                .is_some()
+    })
 }
 
 fn call(tools: &JsValue, name: &str, value: &JsValue) -> Option<JsValue> {

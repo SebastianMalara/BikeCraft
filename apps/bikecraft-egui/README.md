@@ -320,9 +320,11 @@ registry (the plan's "Sharing the registry with K1"). The packages:
 - **P5 3D view**: the wgpu model view (orbit, section, Fit view and zoom on the
   camera, an eye per body in the tree).
 - **P6 Generate, Export 3D, Open in**: the Rust CAD plan (C1–C4) builds the bodies;
-  OBJ meshes everywhere (no STL), STEP natively through OCCT; Open in SolidCraft or
-  FreeCAD only shows when the program is installed and reads "native app only" on
-  the web.
+  OBJ meshes everywhere (no STL). Online Studio hides native-only CAD commands and
+  opens 3D directly on Vista; packaged Self-hosted Studio keeps the 3D ribbon and
+  provides server-side STEP/FreeCAD export through **Archivio e CAD**; the native
+  executable builds STEP locally through OCCT and shows Open in SolidCraft or
+  FreeCAD only when the program is installed.
 - **Appearance**: the 2D canvas paints frame, fork and decals with the project's
   colours in both themes.
 
@@ -338,27 +340,29 @@ paths empty. **Not met:** the wasm is 4.67 MB brotli, 484 545 bytes over the U4
 budget of 4.19 MB (see Measurements); the split is U5's work (since done: the
 encoders run in a lazy worker, see **Exports**).
 
-## Exports (Online and native)
+## Exports (Online Studio, packaged Self-hosted Studio, and native executable)
 
-Checked against `forms/esporta.rs`, `forms/genera.rs` and the U5 worker at
-`a564fab8`. Online is the WebAssembly build; native is the packaged app.
+Checked against `forms/esporta.rs`, `forms/genera.rs` and the U5 worker.
+Online Studio is the static WebAssembly build; packaged Self-hosted Studio serves
+the same WebAssembly UI with `selfhost-tools.js` (**Archivio e CAD**); the native
+executable links OCCT locally.
 
-| Where | Control | File | Online | Native |
-| --- | --- | --- | --- | --- |
-| Disegno › Export › SVG | Download SVG | sheet or view SVG | yes | yes |
-| Disegno › Export › DXF | Download DXF | `bikecraft-<view>.dxf` (editable linework, mm) | yes, worker | yes |
-| Disegno › Export › PNG/JPG | Image format PNG, JPG or BMP | raster of the sheet or view | yes, worker | yes |
-| Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes |
-| Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes |
-| Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes |
-| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes |
-| Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes |
-| 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes |
-| 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ and STEP |
-| 3D › Export › Reports | Mass report; Bill of materials CSV; Verification report | `mass-report.json`; `BOM.csv`; `validation.json` | mass report and BOM | all three |
-| 3D › Export › STEP | Download STEP | `frame.step` | no ("native app only") | yes, after Generate |
-| 3D › Generate | Generate STEP; Open in SolidCraft / FreeCAD | STEP build, then the external program | no ("native app only") | yes (Open in only when installed) |
-| Tubes › Rear triangle | Export plates DXF (1:1, mm) | `<project>-dropout-plates.dxf` | yes | yes |
+| Where | Control | File | Online Studio | Packaged Self-hosted Studio | Native executable |
+| --- | --- | --- | --- | --- | --- |
+| Disegno › Export › SVG | Download SVG | sheet or view SVG | yes | yes | yes |
+| Disegno › Export › DXF | Download DXF | `bikecraft-<view>.dxf` (editable linework, mm) | yes, worker | yes, worker | yes |
+| Disegno › Export › PNG/JPG | Image format PNG, JPG or BMP | raster of the sheet or view | yes, worker | yes, worker | yes |
+| Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes, worker | yes |
+| Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes | yes |
+| Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes | yes |
+| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes | yes |
+| Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes | yes |
+| 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes | yes |
+| 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ only | OBJ and STEP |
+| 3D › Export › Reports | Mass report; Bill of materials CSV; Verification report | `mass-report.json`; `BOM.csv`; `validation.json` | mass report and BOM | mass report and BOM | all three |
+| 3D › Export › STEP | Download STEP | `frame.step` | hidden | disabled (use **Archivio e CAD → STEP**) | yes, after Generate |
+| 3D › Generate | Generate STEP; Open in SolidCraft / FreeCAD | STEP build, then the external program | hidden (3D opens on Vista) | disabled (use **Archivio e CAD**) | yes (Open in only when installed) |
+| Tubes › Rear triangle | Export plates DXF (1:1, mm) | `<project>-dropout-plates.dxf` | yes | yes | yes |
 
 The two CSV families live in different panels on purpose: Components only
 exports the BOM of the picked parts, Bill of materials the whole bike's mass BOM
