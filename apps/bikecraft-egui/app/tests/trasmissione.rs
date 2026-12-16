@@ -123,6 +123,14 @@ fn settle_grid(h: &mut Harness<'static, State>) {
     h.run_steps(4);
 }
 
+/// Leave room for the full-width grid gestures. The card's default width
+/// keeps the drawing visible, and the same grid scrolls at that width.
+fn widen_grid(app: &mut BikeCraftApp) {
+    let mut prefs = app.prefs();
+    prefs.wide_card.size = Some([720.0, 740.0]);
+    app.set_prefs(prefs);
+}
+
 fn pointer(h: &mut Harness<'static, State>, pos: Pos2, pressed: bool) {
     h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
     h.step();
@@ -148,6 +156,7 @@ fn drag_cog(h: &mut Harness<'static, State>, n: u64, delta: Vec2) {
 fn grid_drags_move_and_remove_one_undo_step_each_with_studio_payloads() {
     let mut h = harness();
     app(&mut h).open_command("chainrings");
+    widen_grid(app(&mut h));
     settle_grid(&mut h);
     let a = app(&mut h);
     let doc = a.doc().document.clone();
@@ -236,6 +245,7 @@ fn grid_keyboard_move_and_remove_keep_focus_and_announce() {
 fn grid_add_uses_nearest_free_tooth_and_presets_stay_editable() {
     let mut h = harness();
     app(&mut h).open_command("chainrings");
+    widen_grid(app(&mut h));
     settle_grid(&mut h);
     let lang = app(&mut h).lang();
     let source = format!("+ {}", lang.t("driveGrid.cog.source"));
@@ -286,6 +296,7 @@ fn grid_works_on_every_openable_example_with_drivetrain() {
         }
         count += 1;
         a.open_command("chainrings");
+        widen_grid(a);
         let d = a.doc();
         let part = &d.document["drivetrain"];
         let active = part["selected_cog"].as_u64().unwrap() as usize;

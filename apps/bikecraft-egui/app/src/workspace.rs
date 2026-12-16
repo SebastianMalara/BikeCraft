@@ -17,11 +17,12 @@ use crate::raster;
 use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
 
+pub(crate) mod card;
 mod chainstay_plan;
 mod plan_door;
 pub(crate) use plan_door::clear_nudges as clear_plan_nudges;
 
-pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
+pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: &[(&str, Rect)]) {
     apply_pending_component(app, ui.ctx());
     let t = app.tokens;
     let lang = app.lang();
@@ -97,22 +98,20 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
 
     // Panels (§3.7).
     let prefs = app.prefs();
-    // A form that opens as a window (studies, wizard, lab, catalog) takes no side
-    // panel: the layout, Fit view and the dimension labels ignore it.
-    let (params_content, windowed) = crate::form_ui::panel_content(app);
+    let content = crate::form_ui::panel_content(app);
     // Another workspace's panel (kept for its typed values) stays hidden here.
     let shown = app.panel_shown();
-    let params_open = shown && !windowed;
-    let layout = panels::layout(&Request {
+    let params_open = shown && !content.modal;
+    let mut layout = panels::layout(&Request {
         work: panel_area,
         prefs,
         tree: ws.tree,
         params_open,
-        params_content,
-        params_drawing: crate::form_ui::panel_has_drawing(app),
+        params_wide: content.wide,
+        params_content: content.height,
+        params_drawing: content.drawing,
         params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app),
     });
-    app.probe.layout = Some(layout);
     app.probe.canvas = Some(work);
 
     // Where Fit view puts the frame: the area the panels leave uncovered, above
@@ -120,6 +119,26 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let mut fit_area = layout.drawing_area();
     fit_area.max.y -= 34.0;
     let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
+    let session_id = card_session_id(app);
+    let opened = app.panel().filter(|_| params_open).map_or(0, |p| p.opened);
+    let ctx = ui.ctx();
+    let (previous, mut fallback, opener) = ctx.data(|d| d.get_temp::<CardSession>(session_id)).unwrap_or_default();
+    if opened != previous {
+        let focused = app.panel_opener(ctx).filter(|id| ctx.read_response(*id).is_some_and(|r| r.layer_id.id != card_id(app))).or(opener);
+        if opened == 0 {
+            if let Some(opener) = opener {
+                ctx.memory_mut(|m| m.request_focus(opener));
+            }
+        }
+        fallback = layout.params.zip(layout.default_params).is_some_and(|(card, dock)| {
+            card != dock && edited_bounds(app, work, fit_area, previous_readings).is_some_and(|bounds| card.intersects(bounds))
+        });
+        ctx.data_mut(|d| d.insert_temp(session_id, (opened, fallback, focused)));
+    }
+    if fallback {
+        layout.params = layout.default_params;
+    }
+    app.probe.layout = Some(layout);
     // What lies over the canvas: the wheel and drags there belong to it, not to the view.
     let mut covered = layout.panels();
     covered.push(bar);
@@ -146,13 +165,63 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         crate::tree::tree_panel(app, ui, tree, layout.tree_mode, layout.forced_rail);
     }
     if let Some(p) = layout.params {
-        crate::form_ui::params_panel(app, ui, p, layout.params_mode);
-    } else if windowed && shown {
-        // The window places itself on the screen; the rect is not used.
+        let hit = if layout.forced_sheet { p } else { p.expand(panels::CARD_RESIZE_TARGET / 2.0) };
+        let id = card_id(app);
+        egui::Area::new(id).order(egui::Order::Middle).fixed_pos(hit.min).default_size(hit.size()).constrain(false).fade_in(false).show(
+            ui.ctx(),
+            |ui| {
+                ui.allocate_exact_size(hit.size(), Sense::hover());
+                crate::form_ui::params_panel(app, ui, p, layout.params_mode);
+            },
+        );
+    } else if content.modal && shown {
         crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode);
     }
 
+    // egui releases ordinary widget focus at the start of the Escape frame.
+    // Save whether the last focus belonged to this card before that can happen.
+    let id = card_id(app);
+    let focus_in_card = layout.params.is_some()
+        && ui.memory(|m| m.focused()).and_then(|focused| ui.ctx().read_response(focused)).is_some_and(|r| r.layer_id.id == id);
+    ui.data_mut(|d| d.insert_temp(id.with("focused"), focus_in_card));
     crate::bottom::bottom_bar(app, ui, bar, open_h);
+}
+
+type CardSession = (u64, bool, Option<Id>);
+
+fn card_session_id(app: &BikeCraftApp) -> Id {
+    Id::NULL.with(("card-session", app.doc().id))
+}
+
+fn card_id(app: &BikeCraftApp) -> Id {
+    Id::NULL.with(("floating-card", app.doc().id))
+}
+
+pub(crate) fn card_owns_escape(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(card_id(app).with("focused"))).unwrap_or_default()
+}
+
+fn edited_bounds(app: &BikeCraftApp, work: Rect, fit: Rect, readings: &[(&str, Rect)]) -> Option<Rect> {
+    let doc = app.doc();
+    if let Some((_, rect)) = readings.iter().find(|(id, _)| app.panel().and_then(|p| p.target) == Some(*id)) {
+        return Some(*rect);
+    }
+    let selected = doc.selected.as_deref()?;
+    let drawing = &doc.drawing;
+    let vb = drawing.view_box;
+    let view = doc.views[0].unwrap_or_else(|| ViewXf::fit(vb, fit, work));
+    let origin = view.to_screen(work, vb).min;
+    let screen = |p: [f32; 2]| origin + vec2(p[0] - vb[0], p[1] - vb[1]) * view.scale;
+    if let Some(part) = drawing.parts.iter().find(|part| part.id == selected && !part.points.is_empty()) {
+        let bounds = part.points.iter().fold(Rect::NOTHING, |bounds, p| bounds.union(Rect::from_pos(screen(*p))));
+        return Some(bounds.expand((part.diameter * view.scale / 2.0).max(4.0)));
+    }
+    drawing
+        .nodes
+        .iter()
+        .chain(&drawing.component_nodes)
+        .find(|node| node.id == selected)
+        .map(|node| Rect::from_center_size(screen(node.xy), vec2(24.0, 24.0)))
 }
 
 pub(crate) fn paint_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color32) {
@@ -1139,10 +1208,11 @@ fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, plan: bool) {
 
 pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &str) {
     let head = Rect::from_min_size(rect.min, vec2(rect.width(), panels::HEADER_HEIGHT));
-    let heading = ui.interact(head, ui.unique_id().with(("heading", title)), Sense::hover());
+    let heading = ui.interact(head, ui.unique_id().with(("heading", title)), Sense::hover()).on_hover_text(title);
     crate::a11y::heading(ui, &heading, title);
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
-    let clip = Rect::from_min_max(head.min, pos2(head.right() - 64.0, head.bottom()));
+    let reserved = if ui.layer_id().order == egui::Order::Middle { 100.0 } else { 64.0 };
+    let clip = Rect::from_min_max(head.min, pos2(head.right() - reserved, head.bottom()));
     ui.painter().with_clip_rect(clip).text(
         pos2(head.left() + 36.0, head.center().y),
         Align2::LEFT_CENTER,
@@ -1155,20 +1225,12 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
 
 /// Drag the inner edge of a panel to change its width (kept within its limits).
 /// A short grip on the edge shows where (§3.7 rule 6); it lights up on hover.
-pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: bool) {
-    let prefs = app.prefs();
-    let params_on_right = prefs.params_edge == Edge::Right;
-    let inner_left = if tree { params_on_right } else { !params_on_right };
-    let x = if inner_left { rect.right() } else { rect.left() };
+pub(crate) fn resize_tree(app: &mut BikeCraftApp, ui: &Ui, rect: Rect) {
+    let mut prefs = app.prefs();
+    let left = prefs.tree_edge() == Edge::Left;
+    let x = if left { rect.right() } else { rect.left() };
     let handle = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, rect.height() - 24.0));
-    let resp = ui.interact(handle, Id::NULL.with(("panel-resize", tree)), Sense::drag());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, app.lang().t("resize_panel")));
-    ui.ctx().accesskit_node_builder(resp.id, |n| {
-        let limits = if tree { panels::TREE } else { panels::PARAMS };
-        n.set_min_numeric_value(limits.min.into());
-        n.set_max_numeric_value(limits.max.into());
-        n.set_numeric_value(rect.width().into());
-    });
+    let resp = ui.interact(handle, Id::NULL.with("tree-resize"), Sense::drag());
     let live = resp.hovered() || resp.dragged();
     grip(ui, &app.tokens, x, rect.center().y, live);
     if live {
@@ -1176,14 +1238,9 @@ pub(crate) fn resize_handle(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, tree: b
         ui.painter().vline(x, handle.y_range(), Stroke::new(2.0, app.tokens.accent.gamma_multiply(0.6)));
     }
     if resp.dragged() {
-        let dx = resp.drag_delta().x * if inner_left { 1.0 } else { -1.0 };
-        let mut p = prefs;
-        if tree {
-            p.tree_width = panels::TREE.clamp(p.tree_width + dx);
-        } else {
-            p.params_width = panels::PARAMS.clamp(p.params_width + dx);
-        }
-        app.set_prefs(p);
+        let dx = resp.drag_delta().x * if left { 1.0 } else { -1.0 };
+        prefs.tree_width = panels::TREE.clamp(prefs.tree_width + dx);
+        app.set_prefs(prefs);
     }
 }
 
@@ -1194,24 +1251,13 @@ fn grip(ui: &Ui, t: &Tokens, x: f32, y: f32, live: bool) {
     ui.painter().rect(pill, CornerRadius::same(2), fill, Stroke::new(1.0, t.panel), StrokeKind::Outside);
 }
 
-/// The panel a header drag moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Moving {
-    Tree,
-    Params,
-}
-
-/// Move a panel by its header (§3.7 rule 6). The panel follows the pointer,
-/// docks to the edge nearer its centre (the tree and the parameter panel always
-/// take opposite edges), snaps flush within [`panels::SNAP`] and keeps to the
-/// room rule 3 leaves, so it can never end up off-screen. Only the remembered
-/// layout changes, never the view (rule 2).
-pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rect, which: Moving) {
-    let id = Id::NULL.with(("panel-move", which));
+/// The tree follows only its own header gesture and keeps its edge snap.
+pub(crate) fn move_tree(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rect) {
+    let id = Id::NULL.with("tree-move");
     let resp = ui.interact(head, id, Sense::DRAG);
     if resp.drag_started() {
         let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(rect.min);
-        ui.ctx().data_mut(|d| d.insert_temp(id, origin - rect.min));
+        ui.data_mut(|d| d.insert_temp(id, origin - rect.min));
     }
     if !resp.dragged() {
         if resp.hovered() {
@@ -1221,35 +1267,19 @@ pub(crate) fn header_drag(app: &mut BikeCraftApp, ui: &Ui, head: Rect, rect: Rec
     }
     ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     let (Some(layout), Some(pointer)) = (app.probe.layout, resp.interact_pointer_pos()) else { return };
-    let grab: egui::Vec2 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
+    let grab: egui::Vec2 = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     let min = pointer - grab;
     let inner = layout.work.shrink(panels::EDGE_GAP);
-    let w = rect.width();
-    let edge = panels::dock_edge(layout.work, min.x + w / 2.0);
+    let edge = panels::dock_edge(layout.work, min.x + rect.width() / 2.0);
     let inset = match edge {
         Edge::Left => min.x - inner.left(),
-        Edge::Right => inner.right() - (min.x + w),
+        Edge::Right => inner.right() - (min.x + rect.width()),
     };
-    let floating = layout.params_mode == panels::ParamsMode::Floating;
-    let before = app.prefs();
-    let mut p = before;
-    match which {
-        Moving::Tree => {
-            let room = layout.slack - if floating { layout.params_inset } else { 0.0 };
-            p.tree_inset = panels::snap(inset.min(room));
-            p.params_edge = edge.other();
-        }
-        Moving::Params => {
-            let room = if floating { layout.slack - layout.tree_inset } else { inner.width() - w };
-            p.params_inset = panels::snap(inset.min(room));
-            p.params_edge = edge;
-            if floating {
-                p.params_drop = panels::snap((min.y - inner.top()).min(inner.height() - rect.height()));
-            }
-        }
-    }
-    if p != before {
-        app.set_prefs(p);
+    let mut prefs = app.prefs();
+    prefs.tree_edge = Some(edge);
+    prefs.tree_inset = panels::snap(inset.min(layout.slack));
+    if prefs != app.prefs() {
+        app.set_prefs(prefs);
     }
 }
 

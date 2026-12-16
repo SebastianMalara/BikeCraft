@@ -572,10 +572,10 @@ fn export_panels_draw_at_each_size_scale_and_theme() {
                     check_frame(a, &format!("{size:?} {theme:?} @{scale} {}", panel.cmd));
                     if a.form().unwrap().window {
                         let window = a.probe.window.unwrap();
-                        let screen = Rect::from_min_size(Pos2::ZERO, a.probe.screen_size);
-                        assert!(screen.contains_rect(window));
-                        assert!(window.width() <= screen.width() * 0.85 + 0.5);
-                        assert!(window.height() <= screen.height() * 0.85 + 0.5);
+                        let layout = a.probe.layout.unwrap();
+                        assert!(layout.work.contains_rect(window));
+                        assert_eq!(layout.params, Some(window));
+                        assert!(h.ctx.memory(|m| m.top_modal_layer().is_none()));
                     }
                 }
             }

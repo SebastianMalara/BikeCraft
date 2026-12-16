@@ -177,22 +177,6 @@ fn open_panel(h: &mut Harness<'static, State>) -> Rect {
     a.probe.window.or(a.probe.layout.and_then(|l| l.params)).expect("an open panel")
 }
 
-/// The tallest the open panel may grow (§3.7): a side panel up to its share of
-/// the work area (all of a short one), a window up to its share of the screen.
-fn height_cap(h: &mut Harness<'static, State>) -> f32 {
-    let a = app(h);
-    if a.probe.window.is_some() {
-        return panels::WINDOW_MAX_SHARE * a.probe.screen_size.y;
-    }
-    let work = a.probe.layout.expect("layout").work;
-    let inner = work.height() - 2.0 * panels::EDGE_GAP;
-    if work.height() < panels::SHORT_WORK_HEIGHT {
-        inner
-    } else {
-        (panels::PARAMS_MAX_HEIGHT_SHARE * work.height()).min(inner)
-    }
-}
-
 /// Every labelled node on screen with its box.
 fn labelled(h: &Harness<'static, State>) -> Vec<(String, Rect)> {
     // Structural groups and live regions have no painted rectangle of their own.
@@ -239,8 +223,9 @@ fn panels_open_with_their_last_row_above_the_footer() {
                 let panel = open_panel(&mut h);
                 let body = body(panel);
                 let at = format!("{cmd} on {starter} at {}x{}", size.x, size.y);
-                if panel.height() < height_cap(&mut h) - 1.0 {
-                    // Below its cap the panel fits its content: nothing is cut by
+                let content = app(&mut h).panel().and_then(|p| p.measured);
+                if content.is_none_or(|height| height <= panel.height() + 1.0) {
+                    // When the content fits, nothing is cut by
                     // the footer, so the last row reads in full.
                     let cut = cut_by_footer(&mut h, panel, body, &before);
                     assert!(cut.is_empty(), "{at}: the footer cuts {cut:?} ({panel:?})");
@@ -257,6 +242,28 @@ fn panels_open_with_their_last_row_above_the_footer() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn expanded_drawings_leave_a_full_field_at_minimum_card_size() {
+    for (command, key, label) in [("primary", "diagram_open", "Reach"), ("chainstays", "tube_diagram_open", "Diameter")] {
+        let mut h = project(Vec2::new(1650.0, 962.0), "road");
+        let a = app(&mut h);
+        let mut prefs = a.prefs();
+        prefs.card.size = Some([248.0, 410.0]); // A saved minimum from the previous build.
+        a.set_prefs(prefs);
+        a.settings.flags.insert(key.to_owned(), true);
+        run(&mut h, command);
+        let card = params(&mut h);
+        assert!(card.height() > 410.0);
+        let input = h
+            .query_all_by_role_and_label(egui::Role::TextInput, label)
+            .map(|n| n.rect())
+            .find(|rect| rect.left() >= card.left() && rect.right() <= card.right())
+            .expect("field in the card");
+        assert!(input.top() >= card.top() + panels::HEADER_HEIGHT);
+        assert!(input.bottom() <= card.bottom() - panels::FOOTER_HEIGHT - 6.0, "{command}: {input:?} clipped by {card:?}");
     }
 }
 

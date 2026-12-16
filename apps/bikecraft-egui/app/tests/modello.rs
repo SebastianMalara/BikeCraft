@@ -291,12 +291,12 @@ fn a_measurement_between_two_picked_vertices_equals_their_distance() {
     let (_, dist) = model3d::distance(pa.unwrap(), pb.unwrap());
     assert!((dist - want).abs() < 1e-9);
     assert!(form_text(a).contains(&format!("{dist:.2}")));
-    // Esc clears it (and closes the panel, as everywhere).
+    // Esc in the canvas clears the measurement and leaves its card available.
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(a.doc().model.measure, model3d::Measure::default());
-    assert!(a.panel().is_none());
+    assert_eq!(a.panel().map(|p| p.cmd), Some("measure3d"));
 }
 
 /// #216: a quick tap whose key-down and key-up reach the same frame still

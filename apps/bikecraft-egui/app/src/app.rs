@@ -2636,6 +2636,10 @@ impl BikeCraftApp {
         self.dialog_focus.opener = Some(id);
     }
 
+    pub(crate) fn panel_opener(&self, ctx: &egui::Context) -> Option<egui::Id> {
+        ctx.memory(|m| m.focused()).or(self.dialog_focus.opener)
+    }
+
     // ----- shortcuts ----------------------------------------------------------------------------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -2710,6 +2714,8 @@ impl BikeCraftApp {
                 if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
+                } else if self.panel_shown() && crate::workspace::card_owns_escape(self, ctx) {
+                    self.dismiss_panel();
                 } else if typing {
                     ctx.memory_mut(|m| {
                         if let Some(id) = m.focused() {
@@ -2718,9 +2724,6 @@ impl BikeCraftApp {
                     });
                 } else if self.screen == Screen::Home && self.has_doc() {
                     self.screen = Screen::Work;
-                } else if self.panel_shown() {
-                    // Esc closes the parameter panel (= Cancel); the study asks first.
-                    self.dismiss_panel();
                 }
             }
         }
@@ -2748,12 +2751,7 @@ impl BikeCraftApp {
     fn history_shortcuts(&mut self, ctx: &egui::Context, editing: bool) {
         // TextEdit processes the key while drawing. It can report a change
         // even when an edit and its undo arrive together and leave equal text.
-        let modal = ctx.memory(|m| m.top_modal_layer());
-        // Kinematics owns the document steps created by its Apply and Detach.
-        let modal_blocks_history = modal.is_some_and(|layer| {
-            editing || !self.panel().is_some_and(|p| p.study.is_some()) || layer.id != crate::form_ui::kinematics_window_id(self.doc().id)
-        });
-        if modal_blocks_history
+        if ctx.memory(|m| m.top_modal_layer().is_some())
             || ctx.output(|o| {
                 o.events.iter().any(|e| {
                     e.widget_info().prev_text_value.is_some()
@@ -2809,6 +2807,7 @@ impl BikeCraftApp {
         }
         let screen = ctx.content_rect();
         self.class = SizeClass::of(screen.width());
+        let previous_readings = std::mem::take(&mut self.probe.readings);
         self.probe = Probe { screen_size: screen.size(), ..Default::default() };
         let t = self.tokens;
         ui.painter().rect_filled(screen, 0.0, t.panel);
@@ -2818,7 +2817,7 @@ impl BikeCraftApp {
         let below = Rect::from_min_max(egui::pos2(screen.left(), bar.bottom()), screen.max);
         match self.screen {
             Screen::Home => crate::home::show(self, ui, below),
-            Screen::Work => crate::workspace::show(self, ui, below),
+            Screen::Work => crate::workspace::show(self, ui, below, &previous_readings),
         }
         // A separate sheet window (U4 P1) stays live while another workspace or
         // Home shows; the Disegno canvas registers it itself.

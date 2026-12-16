@@ -2063,6 +2063,94 @@
     "fr": "Les largeurs, les positions, le côté d’ancrage, les panneaux réduits et les fenêtres reviennent aux valeurs par défaut dans tous les espaces de travail",
     "pt": "Larguras, posições, lado de ancoragem, painéis recolhidos e janelas voltam aos valores predefinidos em todos os espaços de trabalho"
   },
+  "move_panel": {
+    "it": "Sposta pannello",
+    "en": "Move panel",
+    "de": "Panel verschieben",
+    "es": "Mover panel",
+    "fr": "Déplacer le panneau",
+    "pt": "Mover painel"
+  },
+  "panel_dock_left": {
+    "it": "A sinistra",
+    "en": "Dock left",
+    "de": "Links anordnen",
+    "es": "Acoplar a la izquierda",
+    "fr": "Ancrer à gauche",
+    "pt": "Ancorar à esquerda"
+  },
+  "panel_dock_right": {
+    "it": "A destra",
+    "en": "Dock right",
+    "de": "Rechts anordnen",
+    "es": "Acoplar a la derecha",
+    "fr": "Ancrer à droite",
+    "pt": "Ancorar à direita"
+  },
+  "panel_centre": {
+    "it": "Al centro",
+    "en": "Centre",
+    "de": "Zentrieren",
+    "es": "Centrar",
+    "fr": "Centrer",
+    "pt": "Centrar"
+  },
+  "panel_reset_position": {
+    "it": "Ripristina posizione",
+    "en": "Reset position",
+    "de": "Position zurücksetzen",
+    "es": "Restablecer posición",
+    "fr": "Rétablir la position",
+    "pt": "Repor posição"
+  },
+  "panel_moved": {
+    "it": "Pannello spostato",
+    "en": "Panel moved",
+    "de": "Panel verschoben",
+    "es": "Panel movido",
+    "fr": "Panneau déplacé",
+    "pt": "Painel movido"
+  },
+  "panel_resized": {
+    "it": "Larghezza {width}, altezza {height}",
+    "en": "Width {width}, height {height}",
+    "de": "Breite {width}, Höhe {height}",
+    "es": "Ancho {width}, alto {height}",
+    "fr": "Largeur {width}, hauteur {height}",
+    "pt": "Largura {width}, altura {height}"
+  },
+  "panel_wider": {
+    "it": "Allarga",
+    "en": "Make wider",
+    "de": "Breiter machen",
+    "es": "Ensanchar",
+    "fr": "Élargir",
+    "pt": "Alargar"
+  },
+  "panel_narrower": {
+    "it": "Stringi",
+    "en": "Make narrower",
+    "de": "Schmaler machen",
+    "es": "Estrechar",
+    "fr": "Rétrécir",
+    "pt": "Estreitar"
+  },
+  "panel_taller": {
+    "it": "Aumenta altezza",
+    "en": "Make taller",
+    "de": "Höher machen",
+    "es": "Aumentar altura",
+    "fr": "Augmenter la hauteur",
+    "pt": "Aumentar altura"
+  },
+  "panel_shorter": {
+    "it": "Riduci altezza",
+    "en": "Make shorter",
+    "de": "Niedriger machen",
+    "es": "Reducir altura",
+    "fr": "Réduire la hauteur",
+    "pt": "Reduzir altura"
+  },
   "resize_panel": {
     "it": "Ridimensiona il pannello",
     "en": "Resize panel",

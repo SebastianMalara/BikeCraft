@@ -281,7 +281,9 @@ fn unapplied_edits_ask_before_the_window_closes() {
     settle(&mut h);
     assert!(app(&mut h).pending_cmd.is_none());
     assert!(app(&mut h).panel_pending(), "the draft is kept");
-    // Esc asks too; Discard closes without an edit.
+    // Esc inside the card asks too; Discard closes without an edit.
+    h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
+    settle(&mut h);
     h.key_press(Key::Escape);
     settle(&mut h);
     assert!(app(&mut h).pending_cmd.is_some(), "Esc asks first");
@@ -393,13 +395,16 @@ fn window_angle(a: &BikeCraftApp) -> f64 {
 }
 
 #[test]
-fn the_study_needs_a_project_and_takes_no_side_panel_room() {
+fn the_study_needs_a_project_and_opens_as_a_non_modal_card() {
     let mut h = harness(english(), false);
     let ctx = h.ctx.clone();
+    app(&mut h).run_command(KINEMATICS, &ctx);
+    settle(&mut h);
+    assert!(ctx.memory(|m| m.top_modal_layer().is_none()));
     let a = app(&mut h);
-    a.run_command(KINEMATICS, &ctx);
     assert!(study_open(a));
-    assert_eq!(bikecraft_egui::form_ui::panel_content(a), (0.0, true), "a window, not the side panel");
+    assert_eq!(a.probe.layout.unwrap().params, a.probe.window);
+    assert!(a.probe.window.is_some());
     a.close_doc(0);
     a.run_command(KINEMATICS, &ctx);
     assert!(a.panel().is_none() || !a.has_doc());
