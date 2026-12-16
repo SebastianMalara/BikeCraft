@@ -102,6 +102,9 @@ pub enum Kind {
         svg: String,
         height: f32,
     },
+    /// A dimension drawing loaded through the shared lazy door. Its letters
+    /// address the following lettered fields, up to the next drawing.
+    PanelDiagram(&'static str),
     /// The shared diagram slot (#267): an SVG like [`Kind::Svg`] with lettered
     /// badges at `marks` (fractions of the drawing's width and height, from its
     /// top left). A badge's letter is the letter of the field it stands for, and
@@ -238,6 +241,9 @@ pub struct Form {
 impl Form {
     pub fn push(&mut self, f: Field) {
         self.fields.push(f);
+    }
+    pub fn dimension_view(&mut self, id: &'static str) {
+        self.push(Field::new(format!("#{}", self.fields.len()), "", Kind::PanelDiagram(id), ""));
     }
     pub fn heading(&mut self, label: &str) {
         self.push(Field::new(format!("#{}", self.fields.len()), label, Kind::Heading, ""));
@@ -504,7 +510,10 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     if p.frame_lock && c.locked() {
         for f in &mut form.fields {
             if f.behaviour == Behaviour::Draft
-                && !matches!(f.kind, Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. } | Kind::Svg { .. })
+                && !matches!(
+                    f.kind,
+                    Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. } | Kind::Svg { .. } | Kind::PanelDiagram(_)
+                )
             {
                 f.enabled = false;
             }

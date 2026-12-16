@@ -89,8 +89,7 @@ pub(super) fn view(c: &Ctx, f: &mut Form, chain: bool, side: &str) {
             .unwrap();
     }
     svg.push_str("</svg>");
-    let marks = vec![('A', [0.23, if drive { 0.77 } else { 0.23 }]), ('B', [if chain { 0.075 } else { 0.94 }, 0.5])];
-    let kind = Kind::Diagram { svg, height: 175., marks };
+    let kind = Kind::Svg { svg, height: 175. };
     f.push(Field::new("stay_plan", c.t(&format!("plan.{side}")), kind, "").hint(hint));
 }
 

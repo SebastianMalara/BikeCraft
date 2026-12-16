@@ -35,6 +35,16 @@ pub(crate) fn lit_svg(svg: &str, key: &str) -> String {
     svg.replace(&tag, &format!(r##"{tag} data-drawing-annotations="1" stroke="#657568" stroke-width="2""##))
 }
 
+fn visible_svg(svg: &str, slots: &[Slot]) -> String {
+    // Optional dimensions occupy their own SVG line and draw only when their field exists.
+    svg.lines()
+        .filter(|line| {
+            let Some((_, key)) = line.split_once(r#"data-optional="1" data-d=""#) else { return true };
+            key.split_once('"').is_some_and(|(key, _)| slots.iter().any(|s| s.key == key))
+        })
+        .collect()
+}
+
 /// Where the letter of `key` sits on the drawing, from the diagram's `marks` text.
 fn mark(marks: &str, key: &str) -> Option<[f32; 2]> {
     marks.split(';').find_map(|entry| {
@@ -62,12 +72,13 @@ pub(super) fn fork_mark(lang: Lang, key: &str) -> Option<[f32; 2]> {
     mark(text(lang, "fork", "marks"), key)
 }
 
-/// A slot's caption: its datum, and when the panel reads on the frame axes the note that
-/// says so (the datum names the ground's horizontal).
-fn datum(lang: Lang, id: &str, slot: &Slot, frame: bool) -> Cow<'static, str> {
-    let datum = text(lang, id, slot.key);
-    if frame && slot.framed {
-        Cow::Owned(format!("{datum}\n{}", text(lang, id, "frame")))
+/// The datum or idle hint, with the qualifier for this view.
+fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    let datum = slot.map_or_else(|| lang.t("letter_hint"), |slot| text(lang, spec.id, slot.key));
+    if let Some(side) = spec.context {
+        Cow::Owned(format!("{side} · {datum}"))
+    } else if spec.frame && slot.is_some_and(|s| s.framed) {
+        Cow::Owned(format!("{datum}\n{}", text(lang, spec.id, "frame")))
     } else {
         Cow::Borrowed(datum)
     }
@@ -78,17 +89,14 @@ fn datum(lang: Lang, id: &str, slot: &Slot, frame: bool) -> Cow<'static, str> {
 fn caption_height(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
     let (font, width, dim) = (theme::font(size::FONT_SMALL), ui.available_width(), theme::tokens(ui.ctx()).text_dim);
     let height = |s: &str| ui.painter().layout(s.to_owned(), font.clone(), dim, width).size().y;
-    slots.iter().map(|s| height(&datum(lang, spec.id, s, spec.frame))).fold(height(lang.t("letter_hint")), f32::max)
+    slots.iter().map(|s| height(&caption(lang, spec, Some(s)))).fold(height(&caption(lang, spec, None)), f32::max)
 }
 
 /// What the caption and the chip row take under a drawing at the current width, spacing
 /// included.
-fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool) -> f32 {
+fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool, columns: usize) -> f32 {
     let sp = ui.spacing().item_spacing.y;
-    caption_height(ui, lang, spec, slots)
-        + sp
-        + 4.0
-        + if chips { CHIP_ROW * slots.len().div_ceil(chips_per_row(ui)) as f32 + sp } else { 0.0 }
+    caption_height(ui, lang, spec, slots) + sp + 4.0 + if chips { CHIP_ROW * slots.len().div_ceil(columns) as f32 + sp } else { 0.0 }
 }
 
 /// The strip's button: full width, bordered, with a chevron that points down while it is
@@ -140,8 +148,8 @@ fn letters(
     let (mut hover, mut clicked) = (None, None);
     for (i, s) in slots.iter().enumerate() {
         let Some((bounds, at)) = place(i) else { continue };
-        let response = badge(ui, state.with(s.letter), bounds, at, (&s.letter.to_string(), s.name), lit == Some(i), false);
-        hover = hover.or(response.hovered().then_some(i));
+        let response = badge(ui, state.with(s.letter), bounds, at, (&s.letter.to_string(), s.name, s.enabled), lit == Some(i), false);
+        hover = hover.or((s.enabled && response.hovered()).then_some(i));
         clicked = clicked.or(response.clicked().then_some(i));
     }
     (hover, clicked)
@@ -153,8 +161,7 @@ fn chips_per_row(ui: &Ui) -> usize {
 }
 
 /// Letter targets under the drawing, wrapping when the form has more than one row can hold.
-fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>) -> (Option<usize>, Option<usize>) {
-    let columns = chips_per_row(ui);
+fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns: usize) -> (Option<usize>, Option<usize>) {
     let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
     let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
     letters(ui, state, slots, lit, |i| {
@@ -168,8 +175,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (id, width) = (spec.id, ui.available_width());
     let chips = spec.chips || width < CHIPS_BELOW;
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
-    let below = below(ui, lang, spec, slots, chips);
-    let state = Id::NULL.with(("diagram", id));
+    let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
+    let below = below(ui, lang, spec, slots, chips, columns);
+    let state = if id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
     let mut toggled = None;
     if spec.room < below + floor {
         // Too little room for the drawing next to all the fields (a short window): a strip
@@ -179,12 +187,12 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             toggled = Some(!spec.open);
         }
         if !spec.open {
-            let (_, clicked) = chip_row(ui, state, slots, None);
+            let (_, clicked) = chip_row(ui, state, slots, None, columns);
             return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
         }
     }
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
-    let focused = slots.iter().position(|s| ui.memory(|mem| mem.has_focus(s.field)));
+    let focused = slots.iter().position(|s| s.enabled && ui.memory(|mem| mem.has_focus(s.field)));
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
@@ -194,9 +202,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|&i| i < slots.len() && !focus_moved).or(focused);
+    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled)).or(focused);
     let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
         Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
+    } else if id == "tube_sections" {
+        Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
     } else {
         Cow::Borrowed(text(lang, id, "svg"))
     };
@@ -204,7 +214,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let img = form_svg(ui, options, "", &svg, height, false);
     let marks = text(lang, id, "marks");
     let (hover, clicked) = if chips {
-        chip_row(ui, state, slots, lit)
+        chip_row(ui, state, slots, lit, columns)
     } else {
         letters(ui, state, slots, lit, |i| {
             let img = img?;
@@ -214,7 +224,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     };
     let dim = theme::tokens(ui.ctx()).text_dim;
     let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, spec, slots)), Sense::hover());
-    let datum = lit.map_or(Cow::Borrowed(lang.t("letter_hint")), |i| datum(lang, id, &slots[i], spec.frame));
+    let datum = caption(lang, spec, lit.map(|i| &slots[i]));
     let caption = ui
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
@@ -273,6 +283,43 @@ mod tests {
         assert_eq!(mark("a .5 .1;b 0.94 0.5", "a"), Some([0.5, 0.1]));
         assert_eq!(mark("a .5 .1", "c"), None);
         assert_eq!(mark("a .5", "a"), None);
+    }
+
+    #[test]
+    fn tube_dimensions_have_space_and_six_captions() {
+        for (id, keys) in [
+            ("tube_sections", &["seat_od", "seat_wall", "head_od", "head_id", "head_upper_od", "bb_od", "bb_bore"][..]),
+            ("seatstay_section", &["diameter_mm", "wall_mm", "seat_stay_drop"]),
+            ("chainstay_section", &["diameter_mm", "wall_mm", "rear_old"]),
+            ("stay_bend", &["offset_y_mm", "radius_mm", "offset_z_mm", "fraction"]),
+        ] {
+            let svg = text(Lang::It, id, "svg");
+            let lines = annotated(svg);
+            let marks = text(Lang::It, id, "marks");
+            let places: Vec<_> = keys.iter().map(|key| mark(marks, key).unwrap()).collect();
+            for key in keys {
+                assert!(lines.iter().any(|(line, _)| line == key), "{id}: {key} has no line");
+                for lang in Lang::ALL {
+                    assert!(lang.has(&format!("diagram.{id}.{key}")), "{id}: {key} missing in {}", lang.code());
+                }
+            }
+            for width in [232.0, 250.0, 260.0] {
+                let height = width * 286.0 / 520.0;
+                let centres: Vec<_> = places
+                    .iter()
+                    .map(|&[x, y]| pos2((x * width).clamp(12.0, width - 12.0), (y * height).clamp(12.0, height - 12.0)))
+                    .collect();
+                for (i, a) in centres.iter().enumerate() {
+                    for b in &centres[i + 1..] {
+                        assert!((a.x - b.x).abs() >= 24.0 || (a.y - b.y).abs() >= 24.0, "{id}: {a:?} and {b:?} at {width}");
+                    }
+                }
+            }
+        }
+        let svg = visible_svg(text(Lang::It, "tube_sections", "svg"), &[]);
+        let lines = annotated(&svg);
+        assert!(lines.iter().any(|(key, _)| key == "bb_od"));
+        assert!(lines.iter().all(|(key, _)| !matches!(key.as_str(), "head_upper_od" | "bb_bore")));
     }
 
     /// The Primary diagram: every field has its own tagged lines, a letter place that does

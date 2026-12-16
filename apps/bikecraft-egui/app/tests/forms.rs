@@ -1102,13 +1102,16 @@ fn stay_plans_keep_drafts_and_use_sheet_clearances() {
         let rows = a.doc().drawing.scene["rear_triangle"]["clearance"]["rows"].as_array().unwrap();
         let gap = rows.iter().find(|r| r["stay_id"] == role && r["target_id"] == "rear_tire").unwrap();
         let reading = format!("{:.2}", gap["lower_mm"].as_f64().unwrap());
+        let (drawing, third) = if cmd == "chainstays" { ("chainstay_section", "rear_old") } else { ("seatstay_section", "seat_stay_drop") };
+        assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(id) if id == drawing)));
+        for (key, letter) in [("diameter_mm", 'A'), ("wall_mm", 'B'), (third, 'C')] {
+            assert_eq!(form.field(key).unwrap().letter, Some(letter), "{cmd} keeps {key} lettered in plan view");
+        }
         if cmd == "chainstays" {
             assert!(form.field("stay_plan").is_none(), "Project hosts the only chainstay plan");
-            assert!(form.fields.iter().all(|field| field.letter.is_none()), "plan fields omit the side schematic badges");
         } else {
             let field = form.field("stay_plan").unwrap();
-            let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
-            assert_eq!(marks.len(), 2);
+            let Kind::Svg { svg, .. } = &field.kind else { panic!() };
             assert!(svg.contains(&format!("data-rear-part=\"{role}\"")));
             assert!(!svg.contains("data-chainring-envelope"));
             assert!(svg.contains(&format!("{reading} mm")));
