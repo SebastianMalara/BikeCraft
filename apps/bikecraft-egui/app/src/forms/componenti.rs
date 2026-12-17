@@ -642,7 +642,9 @@ fn wheels(c: &Ctx) -> Form {
         form.fields[first].anchor = Some(anchor);
     } else {
         let (bsd, height) = if side == "front" { ("front_bsd", "front_tire_height") } else { ("rear_bsd", "rear_tire_height") };
-        form.push(c.num(bsd, &format!("geometry.field.{bsd}"), Unit::Mm, c.geometry()[bsd].as_f64()).at(anchor).enabled(!c.locked()).letter('A'));
+        form.push(
+            c.num(bsd, &format!("geometry.field.{bsd}"), Unit::Mm, c.geometry()[bsd].as_f64()).at(anchor).enabled(!c.locked()).letter('A'),
+        );
         form.push(c.geo(height, Unit::Mm).enabled(!c.locked()).letter('C'));
         if side == "rear" {
             form.push(c.geo("rear_tire_width", Unit::Mm).enabled(!c.locked()).letter('D'));
@@ -698,7 +700,10 @@ fn apply_wheels(d: &Draft<'_>) -> Outcome {
             ("Hub, axle and rim dimensions leave no valid radial section", "diagram.wheels.radial"),
             ("Measured tire dimensions require a measurement reference", "diagram.wheels.reference"),
         ];
-        translations.iter().find(|(message, key)| error.contains(message) && d.app.lang().has(key)).map_or(error, |(_, key)| d.app.lang().t(key).to_owned())
+        translations
+            .iter()
+            .find(|(message, key)| error.contains(message) && d.app.lang().has(key))
+            .map_or(error, |(_, key)| d.app.lang().t(key).to_owned())
     })
 }
 

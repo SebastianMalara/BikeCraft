@@ -1,0 +1,304 @@
+{
+  "diagram.chainrings.left": {
+    "en": "Face",
+    "it": "Fronte",
+    "de": "Vorderseite",
+    "fr": "Face",
+    "es": "Frente",
+    "pt": "Frente"
+  },
+  "diagram.chainrings.right": {
+    "en": "Edge",
+    "it": "Profilo",
+    "de": "Kante",
+    "fr": "Tranche",
+    "es": "Canto",
+    "pt": "Perfil"
+  },
+  "diagram.chainrings.teeth": {
+    "en": "Count the teeth around the rim.",
+    "it": "Conta i denti lungo il bordo.",
+    "de": "Zähle die Zähne am Umfang.",
+    "fr": "Comptez les dents sur le pourtour.",
+    "es": "Cuenta los dientes del perímetro.",
+    "pt": "Conta os dentes ao longo do bordo."
+  },
+  "diagram.chainrings.chainline_mm": {
+    "en": "Measure from the frame centre plane to the gear mid-plane, positive toward the drive side.",
+    "it": "Dal piano mediano del telaio al piano mediano della ruota dentata, positivo verso la trasmissione.",
+    "de": "Von der Rahmenmitte zur Mittelebene des Zahnrads, positiv zur Antriebsseite.",
+    "fr": "Du plan médian du cadre au plan médian de la roue dentée, positif côté transmission.",
+    "es": "Del plano medio del cuadro al plano medio de la rueda dentada, positivo hacia la transmisión.",
+    "pt": "Do plano médio do quadro ao plano médio da roda dentada, positivo para o lado da transmissão."
+  },
+  "diagram.chainrings.thickness_mm": {
+    "en": "Measure between the two gear faces about the mid-plane.",
+    "it": "Misura tra le due facce della ruota dentata, attorno al piano mediano.",
+    "de": "Abstand zwischen den Zahnradflächen beidseits der Mittelebene.",
+    "fr": "Mesurez entre les deux faces de part et d’autre du plan médian.",
+    "es": "Mide entre ambas caras a los lados del plano medio.",
+    "pt": "Mede entre as duas faces em torno do plano médio."
+  },
+  "diagram.chainrings.outer_diameter_mm": {
+    "en": "If known, enter the maximum diameter over the teeth or clearance envelope.",
+    "it": "Se noto, indica il diametro massimo sui denti o sull’ingombro.",
+    "de": "Falls bekannt, maximalen Durchmesser über Zähne oder Hüllkontur angeben.",
+    "fr": "Si connu, indiquez le diamètre maximal sur les dents ou l’enveloppe.",
+    "es": "Si se conoce, indica el diámetro máximo sobre los dientes o la envolvente.",
+    "pt": "Se conhecido, indica o diâmetro máximo sobre os dentes ou o contorno."
+  },
+  "diagram.chainrings.bolts/count": {
+    "en": "Count the evenly spaced heads. With head modelling off, these are study values.",
+    "it": "Conta le teste equidistanti. Con la modellazione disattivata sono valori di studio.",
+    "de": "Zähle die gleichmäßig verteilten Köpfe. Ohne Modellierung sind es Studienwerte.",
+    "fr": "Comptez les têtes régulièrement espacées. Sans modélisation, ce sont des valeurs d’étude.",
+    "es": "Cuenta las cabezas equidistantes. Sin modelado son valores de estudio.",
+    "pt": "Conta as cabeças equidistantes. Sem modelação são valores de estudo."
+  },
+  "diagram.chainrings.bolts/bolt_circle_mm": {
+    "en": "The bolt circle passes through the bolt centres. With head modelling off, these are study values.",
+    "it": "Il giro bulloni passa per il centro di ogni bullone. Con la modellazione disattivata sono valori di studio.",
+    "de": "Der Lochkreis verläuft durch die Schraubenmitten. Ohne Modellierung sind es Studienwerte.",
+    "fr": "Le cercle de perçage passe par le centre des vis. Sans modélisation, ce sont des valeurs d’étude.",
+    "es": "El círculo de pernos pasa por sus centros. Sin modelado son valores de estudio.",
+    "pt": "O círculo de furação passa pelos centros dos parafusos. Sem modelação são valores de estudo."
+  },
+  "diagram.chainrings.bolts/head_diameter_mm": {
+    "en": "Measure across one bolt head. With head modelling off, these are study values.",
+    "it": "Misura il diametro di una singola testa. Con la modellazione disattivata sono valori di studio.",
+    "de": "Miss den Durchmesser eines Schraubenkopfs. Ohne Modellierung sind es Studienwerte.",
+    "fr": "Mesurez le diamètre d’une seule tête. Sans modélisation, ce sont des valeurs d’étude.",
+    "es": "Mide el diámetro de una cabeza. Sin modelado son valores de estudio.",
+    "pt": "Mede o diâmetro de uma cabeça. Sem modelação são valores de estudo."
+  },
+  "diagram.chainrings.bolts/inward_projection_mm": {
+    "en": "Measure from the inboard ring face toward the frame. With head modelling off, these are study values.",
+    "it": "Misura dalla faccia interna della corona verso il telaio. Con la modellazione disattivata sono valori di studio.",
+    "de": "Von der inneren Blattfläche zum Rahmen messen. Ohne Modellierung sind es Studienwerte.",
+    "fr": "Mesurez de la face intérieure du plateau vers le cadre. Sans modélisation, ce sont des valeurs d’étude.",
+    "es": "Mide desde la cara interior del plato hacia el cuadro. Sin modelado son valores de estudio.",
+    "pt": "Mede da face interior do prato para o quadro. Sem modelação são valores de estudo."
+  },
+  "diagram.chainrings.bolts/phase_offset_deg": {
+    "en": "From the right crank to bolt 0, positive in the direction that raises a forward crank. With head modelling off, these are study values.",
+    "it": "Dalla pedivella destra al bullone 0, positivo nel verso che alza la pedivella rivolta in avanti. Con la modellazione disattivata sono valori di studio.",
+    "de": "Von der rechten Kurbel zur Schraube 0, positiv in Richtung der ansteigenden vorderen Kurbel. Ohne Modellierung sind es Studienwerte.",
+    "fr": "De la manivelle droite à la vis 0, positif dans le sens qui relève la manivelle vers l’avant. Sans modélisation, ce sont des valeurs d’étude.",
+    "es": "De la biela derecha al perno 0, positivo en el sentido que eleva la biela orientada hacia delante. Sin modelado son valores de estudio.",
+    "pt": "Do pedaleiro direito ao parafuso 0, positivo no sentido que eleva o braço voltado para a frente. Sem modelação são valores de estudo."
+  },
+  "diagram.chainrings.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"250\" viewBox=\"0 0 480 250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.5\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"21\"><text x=\"12\" y=\"24\">{left}</text><text x=\"280\" y=\"24\">{right}</text><text x=\"170\" y=\"90\" font-size=\"16\">0</text></g><circle cx=\"130\" cy=\"129\" r=\"63\"/><circle cx=\"130\" cy=\"129\" r=\"67\" stroke-dasharray=\"3 4\"/><circle cx=\"130\" cy=\"129\" r=\"7\"/><path d=\"M368 52V211\" stroke-dasharray=\"4 5\"/><path d=\"M414 76h15v106h-15z\"/><path d=\"M395 124h19v12h-19z\"/><path data-d=\"teeth\" d=\"M77 88l-9-5m18-6l-7-8m18 2l-5-9\"/><path data-d=\"chainline_mm\" d=\"M368 197H422m-47-5l-7 5 7 5m40-10l7 5-7 5\"/><path data-d=\"thickness_mm\" d=\"M414 52V76m15-24v24M401 58h13l-6-4m6 4l-6 4M442 58h-13l6-4m-6 4l6 4\"/><path data-d=\"outer_diameter_mm\" d=\"M63 198H197m-134-6v15m134-15v15M63 193V130m134 63v-63\"/><path data-d=\"bolts/count\" d=\"M99 104a6 6 0 1 0 12 0a6 6 0 1 0-12 0M149 104a6 6 0 1 0 12 0a6 6 0 1 0-12 0M99 154a6 6 0 1 0 12 0a6 6 0 1 0-12 0M149 154a6 6 0 1 0 12 0a6 6 0 1 0-12 0\"/><path data-d=\"bolts/bolt_circle_mm\" stroke-dasharray=\"4 3\" d=\"M94.65 129a35.35 35.35 0 1 0 70.7 0a35.35 35.35 0 1 0-70.7 0Z\"/><path data-d=\"bolts/head_diameter_mm\" d=\"M149 99l12 12m-12-12h6m6 12v-6\"/><path data-d=\"bolts/inward_projection_mm\" d=\"M395 117h19m-19-5v10m19-10v10\"/><path data-d=\"bolts/phase_offset_deg\" d=\"M130 129l24 33m-24-33l33-33m-18 54a26 26 0 0 0 3-39l2 7\"/></svg>"
+  },
+  "diagram.chainrings.marks": {
+    "*": "teeth 0.06667 0.32800;chainline_mm 0.69792 0.87200;thickness_mm 0.94375 0.26800;outer_diameter_mm 0.06667 0.86400;bolts/count 0.47083 0.73200;bolts/bolt_circle_mm 0.06667 0.59200;bolts/head_diameter_mm 0.47083 0.47200;bolts/inward_projection_mm 0.83750 0.62800;bolts/phase_offset_deg 0.41667 0.21600"
+  },
+  "diagram.chainrings-cassette.left": {
+    "en": "Face",
+    "it": "Fronte",
+    "de": "Vorderseite",
+    "fr": "Face",
+    "es": "Frente",
+    "pt": "Frente"
+  },
+  "diagram.chainrings-cassette.right": {
+    "en": "Edge",
+    "it": "Profilo",
+    "de": "Kante",
+    "fr": "Tranche",
+    "es": "Canto",
+    "pt": "Perfil"
+  },
+  "diagram.chainrings-cassette.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"250\" viewBox=\"0 0 480 250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.5\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"21\"><text x=\"12\" y=\"24\">{left}</text><text x=\"280\" y=\"24\">{right}</text></g><circle cx=\"130\" cy=\"129\" r=\"63\"/><circle cx=\"130\" cy=\"129\" r=\"67\" stroke-dasharray=\"3 4\"/><circle cx=\"130\" cy=\"129\" r=\"7\"/><path d=\"M368 52V211\" stroke-dasharray=\"4 5\"/><path d=\"M414 76h15v106h-15z\"/><path data-d=\"teeth\" d=\"M77 88l-9-5m18-6l-7-8m18 2l-5-9\"/><path data-d=\"chainline_mm\" d=\"M368 197H422m-47-5l-7 5 7 5m40-10l7 5-7 5\"/><path data-d=\"thickness_mm\" d=\"M414 52V76m15-24v24M401 58h13l-6-4m6 4l-6 4M442 58h-13l6-4m-6 4l6 4\"/><path data-d=\"outer_diameter_mm\" d=\"M63 198H197m-134-6v15m134-15v15M63 193V130m134 63v-63\"/></svg>"
+  },
+  "diagram.chainrings-cassette.marks": {
+    "*": "teeth 0.06667 0.32800;chainline_mm 0.69792 0.87200;thickness_mm 0.94375 0.26800;outer_diameter_mm 0.06667 0.86400"
+  },
+  "diagram.cranks.left": {
+    "en": "Side",
+    "it": "Lato",
+    "de": "Seite",
+    "fr": "Côté",
+    "es": "Lado",
+    "pt": "Lado"
+  },
+  "diagram.cranks.right": {
+    "en": "Rear",
+    "it": "Retro",
+    "de": "Hinten",
+    "fr": "Arrière",
+    "es": "Atrás",
+    "pt": "Trás"
+  },
+  "diagram.cranks.crank_length_mm": {
+    "en": "Centre of bottom bracket to centre of pedal mount.",
+    "it": "Dal centro del movimento centrale al centro dell’attacco del pedale.",
+    "de": "Tretlagermitte bis Mitte der Pedalaufnahme.",
+    "fr": "Du centre du boîtier au centre de la fixation de pédale.",
+    "es": "Del centro del pedalier al centro de la fijación del pedal.",
+    "pt": "Do centro do movimento pedaleiro ao centro da fixação do pedal."
+  },
+  "diagram.cranks.q_factor_mm": {
+    "en": "Between the two pedal mounting faces, on the outside of the arms.",
+    "it": "Tra le due facce di attacco dei pedali, all’esterno delle pedivelle.",
+    "de": "Zwischen den Pedal-Anlageflächen außen an den Kurbeln.",
+    "fr": "Entre les deux faces de fixation des pédales, à l’extérieur des manivelles.",
+    "es": "Entre las caras de montaje del pedal, por fuera de las bielas.",
+    "pt": "Entre as faces de montagem dos pedais, no exterior dos braços."
+  },
+  "diagram.cranks.cadence_rpm": {
+    "en": "Cadence counts full crank turns per minute.",
+    "it": "La cadenza conta i giri completi delle pedivelle al minuto.",
+    "de": "Die Trittfrequenz zählt volle Kurbelumdrehungen pro Minute.",
+    "fr": "La cadence compte les tours complets du pédalier par minute.",
+    "es": "La cadencia cuenta vueltas completas de las bielas por minuto.",
+    "pt": "A cadência conta voltas completas dos braços por minuto."
+  },
+  "diagram.cranks.crank_phase_deg": {
+    "en": "Zero points horizontally forward. Positive rotation raises the right crank from there.",
+    "it": "Lo zero punta in avanti in orizzontale. La rotazione positiva alza la pedivella destra.",
+    "de": "Null zeigt waagerecht nach vorn. Positive Drehung hebt die rechte Kurbel.",
+    "fr": "Le zéro pointe horizontalement vers l’avant. La rotation positive relève la manivelle droite.",
+    "es": "El cero apunta horizontalmente hacia delante. El giro positivo eleva la biela derecha.",
+    "pt": "O zero aponta horizontalmente para a frente. A rotação positiva eleva o braço direito."
+  },
+  "diagram.cranks.crank_arm_width_mm": {
+    "en": "Across the crank arm in side view.",
+    "it": "Misura trasversale della pedivella vista di lato.",
+    "de": "Quer über den Kurbelarm in der Seitenansicht.",
+    "fr": "En travers de la manivelle, vue de côté.",
+    "es": "A través de la biela, en vista lateral.",
+    "pt": "Através do braço, em vista lateral."
+  },
+  "diagram.cranks.crank_arm_thickness_mm": {
+    "en": "Across the arm along the spindle axis, in rear view.",
+    "it": "Attraverso la pedivella lungo l’asse del perno, vista da dietro.",
+    "de": "Entlang der Wellenachse durch den Kurbelarm, von hinten.",
+    "fr": "À travers la manivelle, suivant l’axe, en vue arrière.",
+    "es": "A través de la biela a lo largo del eje, en vista trasera.",
+    "pt": "Através do braço ao longo do eixo, em vista traseira."
+  },
+  "diagram.cranks.spindle_diameter_mm": {
+    "en": "Across the spindle, perpendicular to its axis.",
+    "it": "Diametro del perno, perpendicolare al suo asse.",
+    "de": "Durchmesser der Welle senkrecht zu ihrer Achse.",
+    "fr": "Diamètre de l’axe, mesuré perpendiculairement à celui-ci.",
+    "es": "Diámetro del eje, medido perpendicularmente a él.",
+    "pt": "Diâmetro do veio, medido perpendicularmente ao seu eixo."
+  },
+  "diagram.cranks.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"250\" viewBox=\"0 0 480 250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.5\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"21\"><text x=\"12\" y=\"24\">{left}</text><text x=\"280\" y=\"24\">{right}</text><text x=\"95\" y=\"188\" font-size=\"16\">0° →</text></g><path d=\"M55 159L179 76l16 23-123 83zM296 72h17v107h-17zM426 72h18v107h-18zM313 111h113v28H313z\"/><circle cx=\"65\" cy=\"169\" r=\"6\"/><circle cx=\"187\" cy=\"88\" r=\"6\"/><path data-d=\"crank_length_mm\" d=\"M52 136L171 55m-119 81l9-2m110-79l-9 2\"/><path data-d=\"q_factor_mm\" d=\"M296 195H444m-148-15v24m148-24v24\"/><path data-d=\"cadence_rpm\" d=\"M62 197a28 28 0 0 1-25-30l-5 7m5-7l6 7\"/><path data-d=\"crank_phase_deg\" d=\"M65 169h90m-42 0a48 48 0 0 0-8-26l1 9\"/><path data-d=\"crank_arm_width_mm\" d=\"M131 110l16 23m-17-20l1-3 4 1m11 18l1 4-4-1\"/><path data-d=\"crank_arm_thickness_mm\" d=\"M296 58h17m-17-5v10m17-10v10\"/><path data-d=\"spindle_diameter_mm\" d=\"M351 111v28m-5-28h10m-10 28h10\"/></svg>"
+  },
+  "diagram.cranks.marks": {
+    "*": "crank_length_mm 0.20417 0.27200;q_factor_mm 0.76458 0.88000;cadence_rpm 0.06250 0.88800;crank_phase_deg 0.35833 0.80400;crank_arm_width_mm 0.44792 0.52800;crank_arm_thickness_mm 0.55208 0.82800;spindle_diameter_mm 0.77083 0.31600"
+  },
+  "diagram.chain.left": {
+    "en": "Chain",
+    "it": "Catena",
+    "de": "Kette",
+    "fr": "Chaîne",
+    "es": "Cadena",
+    "pt": "Corrente"
+  },
+  "diagram.chain.right": {
+    "en": "Belt",
+    "it": "Cinghia",
+    "de": "Riemen",
+    "fr": "Courroie",
+    "es": "Correa",
+    "pt": "Correia"
+  },
+  "diagram.chain.chain_pitch_mm": {
+    "en": "Pitch is measured from one pin centre to the next.",
+    "it": "Il passo si misura tra i centri di due perni consecutivi.",
+    "de": "Teilung von Bolzenmitte zu Bolzenmitte.",
+    "fr": "Le pas se mesure entre les centres de deux axes voisins.",
+    "es": "El paso se mide entre los centros de dos pasadores consecutivos.",
+    "pt": "O passo mede-se entre centros de dois pinos consecutivos."
+  },
+  "diagram.chain.extra_pairs": {
+    "en": "One inner and one outer link span two pitches. Add or subtract pairs from the minimum loop.",
+    "it": "Una maglia interna e una esterna coprono due passi. Aggiungi o sottrai coppie alla catena minima.",
+    "de": "Ein Innen- und ein Außenglied ergeben zwei Teilungen. Paare zur Mindestlänge addieren oder abziehen.",
+    "fr": "Un maillon intérieur et un extérieur couvrent deux pas. Ajoutez ou retirez des paires à la boucle minimale.",
+    "es": "Un eslabón interior y uno exterior abarcan dos pasos. Suma o resta pares al bucle mínimo.",
+    "pt": "Um elo interior e um exterior abrangem dois passos. Soma ou subtrai pares ao comprimento mínimo."
+  },
+  "diagram.chain.belt_pitch_mm": {
+    "en": "Measure between corresponding points on consecutive teeth.",
+    "it": "Misura tra punti corrispondenti di due denti consecutivi.",
+    "de": "Zwischen gleichen Punkten benachbarter Zähne messen.",
+    "fr": "Mesurez entre des points homologues de deux dents voisines.",
+    "es": "Mide entre puntos equivalentes de dientes consecutivos.",
+    "pt": "Mede entre pontos correspondentes de dentes consecutivos."
+  },
+  "diagram.chain.belt_teeth": {
+    "en": "Each available tooth count times the pitch gives the full loop length.",
+    "it": "Ogni numero di denti disponibile moltiplicato per il passo dà la lunghezza totale.",
+    "de": "Jede verfügbare Zähnezahl mal Teilung ergibt die gesamte Riemenlänge.",
+    "fr": "Chaque nombre de dents disponible multiplié par le pas donne la longueur totale.",
+    "es": "Cada número de dientes disponible por el paso da la longitud completa.",
+    "pt": "Cada número de dentes disponível vezes o passo dá o comprimento total."
+  },
+  "diagram.chain.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"250\" viewBox=\"0 0 480 250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.5\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"21\"><text x=\"12\" y=\"24\">{left}</text><text x=\"280\" y=\"24\">{right}</text></g><rect x=\"34\" y=\"105\" rx=\"18\" width=\"106\" height=\"36\"/><rect x=\"111\" y=\"109\" rx=\"14\" width=\"102\" height=\"28\"/><circle cx=\"51\" cy=\"123\" r=\"6\"/><circle cx=\"122\" cy=\"123\" r=\"6\"/><circle cx=\"194\" cy=\"123\" r=\"6\"/><rect x=\"276\" y=\"87\" width=\"179\" height=\"89\" rx=\"42\"/><rect x=\"284\" y=\"97\" width=\"163\" height=\"70\" rx=\"35\"/><path d=\"M315 99v13h9V99m21 0v13h9V99m21 0v13h9V99m21 0v13h9V99\"/><path data-d=\"chain_pitch_mm\" d=\"M51 83h71m-71-7v30m71-30v30\"/><path data-d=\"extra_pairs\" d=\"M51 169H194m-143-7v14m143-14v14\"/><path data-d=\"belt_pitch_mm\" d=\"M319 78h30m-30-6v18m30-18v18\"/><path data-d=\"belt_teeth\" d=\"M318 176h96a44 44 0 0 0 0-89h-96a44 44 0 0 0 0 89z\"/></svg>"
+  },
+  "diagram.chain.marks": {
+    "*": "chain_pitch_mm 0.36458 0.23200;extra_pairs 0.23958 0.88800;belt_pitch_mm 0.83333 0.22000;belt_teeth 0.78125 0.88800"
+  },
+  "diagram.pedals.left": {
+    "en": "Top",
+    "it": "Pianta",
+    "de": "Oben",
+    "fr": "Dessus",
+    "es": "Planta",
+    "pt": "Topo"
+  },
+  "diagram.pedals.right": {
+    "en": "Side",
+    "it": "Lato",
+    "de": "Seite",
+    "fr": "Côté",
+    "es": "Lado",
+    "pt": "Lado"
+  },
+  "diagram.pedals.pedal_length_mm": {
+    "en": "Fore-aft distance between the front and rear edges.",
+    "it": "Distanza longitudinale tra il bordo anteriore e quello posteriore.",
+    "de": "Längsabstand zwischen Vorder- und Hinterkante.",
+    "fr": "Distance longitudinale entre le bord avant et le bord arrière.",
+    "es": "Distancia longitudinal entre el borde delantero y el trasero.",
+    "pt": "Distância longitudinal entre os bordos dianteiro e traseiro."
+  },
+  "diagram.pedals.pedal_width_mm": {
+    "en": "From the crank mounting face outward across the pedal.",
+    "it": "Dalla faccia di attacco sulla pedivella verso l’esterno del pedale.",
+    "de": "Von der Kurbel-Anlagefläche nach außen über das Pedal.",
+    "fr": "De la face d’appui sur la manivelle vers l’extérieur de la pédale.",
+    "es": "Desde la cara de montaje de la biela hacia el exterior del pedal.",
+    "pt": "Da face de montagem no braço para o exterior do pedal."
+  },
+  "diagram.pedals.pedal_thickness_mm": {
+    "en": "Between the top and bottom faces of the pedal.",
+    "it": "Tra la faccia superiore e quella inferiore del pedale.",
+    "de": "Zwischen Ober- und Unterseite des Pedals.",
+    "fr": "Entre les faces supérieure et inférieure de la pédale.",
+    "es": "Entre las caras superior e inferior del pedal.",
+    "pt": "Entre as faces superior e inferior do pedal."
+  },
+  "diagram.pedals.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"250\" viewBox=\"0 0 480 250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2.5\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"21\"><text x=\"12\" y=\"24\">{left}</text><text x=\"280\" y=\"24\">{right}</text></g><path d=\"M62 89q58-18 126 2l10 14v68l-12 12H68l-17-12v-67zM51 71v132m235-70h130l13 7v17l-13 7H286zM23 119h28v25H23z\"/><path data-d=\"pedal_length_mm\" d=\"M205 89v96m-7-96h14m-14 96h14\"/><path data-d=\"pedal_width_mm\" d=\"M51 201H198m-147-6v12m147-12v12\"/><path data-d=\"pedal_thickness_mm\" d=\"M441 133v31m-6-31h12m-12 31h12\"/></svg>"
+  },
+  "diagram.pedals.marks": {
+    "*": "pedal_length_mm 0.46458 0.53600;pedal_width_mm 0.25208 0.89600;pedal_thickness_mm 0.93958 0.76800"
+  },
+  "diagram.chain.pending": {
+    "en": "Mode change pending Apply.",
+    "it": "Premi Applica per cambiare modalità.",
+    "de": "Moduswechsel mit Anwenden bestätigen.",
+    "fr": "Cliquez sur Appliquer pour changer de mode.",
+    "es": "Pulsa Aplicar para cambiar de modo.",
+    "pt": "Prime Aplicar para mudar de modo."
+  }
+}

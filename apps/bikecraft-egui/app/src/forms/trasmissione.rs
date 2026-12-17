@@ -132,47 +132,35 @@ fn schematic() -> Form {
     Form { schematic: true, ..Form::default() }
 }
 
-fn dimensions(c: &Ctx, form: &mut Form, specs: &[(&str, Unit, Anchor)]) {
-    for &(key, unit, anchor) in specs {
-        form.push(c.num(key, &format!("drive.{key}"), unit, drive(c)[key].as_f64()).at(anchor));
+fn dimensions(c: &Ctx, id: &'static str, specs: &[(&str, Unit)]) -> Form {
+    let mut form = Form::default();
+    if installed(c, &mut form) {
+        form.diagram = Some(id);
+        for (letter, &(key, unit)) in ('A'..='Z').zip(specs) {
+            form.push(c.num(key, &format!("drive.{key}"), unit, drive(c)[key].as_f64()).letter(letter));
+        }
     }
+    form
 }
 
 fn cranks(c: &Ctx) -> Form {
-    let mut f = schematic();
-    if installed(c, &mut f) {
-        use Anchor::{Between, Point};
-        dimensions(
-            c,
-            &mut f,
-            &[
-                ("crank_length_mm", Unit::Mm, Point("bb")),
-                ("q_factor_mm", Unit::Mm, Between("bb", "seat_top")),
-                ("cadence_rpm", Unit::Plain, Point("seat_top")),
-                ("crank_phase_deg", Unit::Deg, Between("bb", "rear_axle")),
-                ("crank_arm_width_mm", Unit::Mm, Point("bb")),
-                ("crank_arm_thickness_mm", Unit::Mm, Point("bb")),
-                ("spindle_diameter_mm", Unit::Mm, Point("bb")),
-            ],
-        );
-    }
-    f
+    dimensions(
+        c,
+        "cranks",
+        &[
+            ("crank_length_mm", Unit::Mm),
+            ("q_factor_mm", Unit::Mm),
+            ("cadence_rpm", Unit::Plain),
+            ("crank_phase_deg", Unit::Deg),
+            ("crank_arm_width_mm", Unit::Mm),
+            ("crank_arm_thickness_mm", Unit::Mm),
+            ("spindle_diameter_mm", Unit::Mm),
+        ],
+    )
 }
 
 fn pedals(c: &Ctx) -> Form {
-    let mut f = schematic();
-    if installed(c, &mut f) {
-        dimensions(
-            c,
-            &mut f,
-            &[
-                ("pedal_length_mm", Unit::Mm, Anchor::Point("bb")),
-                ("pedal_width_mm", Unit::Mm, Anchor::Between("bb", "rear_axle")),
-                ("pedal_thickness_mm", Unit::Mm, Anchor::Between("bb", "seat_top")),
-            ],
-        );
-    }
-    f
+    dimensions(c, "pedals", &[("pedal_length_mm", Unit::Mm), ("pedal_width_mm", Unit::Mm), ("pedal_thickness_mm", Unit::Mm)])
 }
 
 #[derive(Clone, Copy)]
@@ -355,7 +343,7 @@ fn gears(c: &Ctx) -> Form {
         installed(c, &mut f);
         return f;
     }
-    let mut f = Form { window: true, schematic: true, ..Form::default() };
+    let mut f = Form { window: true, ..Form::default() };
     f.push(Field::new(GRID_FIELD, "", Kind::Heading, ""));
     f.heading(&c.t("driveGrid.dimensions"));
     let p = gear_part(c);
@@ -363,6 +351,7 @@ fn gears(c: &Ctx) -> Form {
         c.choice("part", "p3.part", options(c, &[(RINGS.key, "drive.chainrings"), (COGS.key, "drive.cassette")]), p.key)
             .behaviour(Behaviour::Instant),
     );
+    f.diagram = Some(if p.key == RINGS.key { "chainrings" } else { "chainrings-cassette" });
     gear_dimensions(c, &mut f, p);
     f
 }
@@ -432,17 +421,18 @@ fn gear_dimensions(c: &Ctx, f: &mut Form, p: GearPart) {
     if row_index != active {
         f.push(button(c, "make_active", "p3.make_active"));
     }
-    let anchor = Anchor::Point(if p.key == RINGS.key { "bb" } else { "rear_axle" });
-    f.push(c.num("teeth", &format!("driveWizard.edit.{}", p.grid), Unit::Plain, row["teeth"].as_f64()).at(anchor));
-    for (field, label) in
-        [("chainline_mm", "drive.chainline_mm"), ("thickness_mm", "drive.thickness_mm"), ("outer_diameter_mm", "drive.outerDiameter")]
-    {
-        f.push(c.num(field, label, Unit::Mm, row[field].as_f64()).at(anchor));
+    f.push(c.num("teeth", &format!("driveWizard.edit.{}", p.grid), Unit::Plain, row["teeth"].as_f64()).letter('A'));
+    for (letter, (field, label)) in ('B'..='D').zip([
+        ("chainline_mm", "drive.chainline_mm"),
+        ("thickness_mm", "drive.thickness_mm"),
+        ("outer_diameter_mm", "drive.outerDiameter"),
+    ]) {
+        f.push(c.num(field, label, Unit::Mm, row[field].as_f64()).letter(letter));
     }
     if p.key == RINGS.key {
         f.push(c.check("bolts", "drive.boltEnable", row["bolt_heads"].is_object()));
-        for &(key, label, unit, default) in BOLTS {
-            f.push(c.num(&format!("bolts/{key}"), label, unit, row["bolt_heads"][key].as_f64().or(Some(default))));
+        for (letter, &(key, label, unit, default)) in ('E'..='I').zip(BOLTS) {
+            f.push(c.num(&format!("bolts/{key}"), label, unit, row["bolt_heads"][key].as_f64().or(Some(default))).letter(letter));
         }
     }
 }
@@ -732,17 +722,17 @@ fn integer(n: Option<f64>) -> Value {
 const SIZING: &[(&str, &str)] = &[("derailleur", "sizing.derailleur"), ("single_speed", "sizing.single"), ("belt", "sizing.belt")];
 
 fn chain(c: &Ctx) -> Form {
-    let mut f = schematic();
-    if !installed(c, &mut f) {
+    let mut f = dimensions(c, "chain", &[("chain_pitch_mm", Unit::Mm)]);
+    if f.diagram.is_none() {
         return f;
     }
-    dimensions(c, &mut f, &[("chain_pitch_mm", Unit::Mm, Anchor::Between("bb", "rear_axle"))]);
     let sizing = &drive(c)["sizing"];
     let mode = sizing["mode"].as_str().unwrap_or("derailleur");
     f.push(c.choice("mode", "sizing.mode", options(c, SIZING), mode));
-    f.push(c.num("extra_pairs", "sizing.extra", Unit::Plain, sizing["extra_pairs"].as_f64()));
+    f.push(c.num("extra_pairs", "sizing.extra", Unit::Plain, sizing["extra_pairs"].as_f64()).letter('B'));
     f.push(
         c.num("belt_pitch_mm", "sizing.pitch", Unit::Mm, sizing["belt_pitch_mm"].as_f64().or(Some(11.0)))
+            .letter('C')
             .enabled(sizing["gates"].is_null()),
     );
     f.push(
@@ -752,6 +742,7 @@ fn chain(c: &Ctx) -> Form {
             Kind::Text,
             array(&sizing["belt_teeth"]).iter().map(value).collect::<Vec<_>>().join(", "),
         )
+        .letter('D')
         .enabled(sizing["gates"].is_null()),
     );
     sizing_results(c, &mut f, &c.scene()["drivetrain"]["metrics"]["sizing"]);
